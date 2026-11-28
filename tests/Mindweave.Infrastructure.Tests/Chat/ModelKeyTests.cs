@@ -141,13 +141,13 @@ public class ModelKeyTests
         var credentials = new MemoryCredentialStore();
         credentials.Items["c/left-behind"] = "sk-old";
         credentials.Items[active] = "sk-test";
-        using var retired = new RetiredCredentials(new SqliteModelSettingsStore(database), store, credentials, NullLogger<RetiredCredentials>.Instance);
+        using var sweep = TestKeySweep.For(database, store, credentials);
         var startup = new StartupCoordinator(
             database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),
-            NullLogger<StartupCoordinator>.Instance, new NoResources(), retired);
+            NullLogger<StartupCoordinator>.Instance, new NoResources(), sweep);
 
         Assert.IsType<StartupOutcome.ReadyToWork>(await startup.StartAsync(Ct));
-        await retired.Latest;
+        await sweep.Latest;
 
         Assert.Equal(active, Assert.Single(credentials.Items).Key);
         Assert.Empty(await new SqliteModelSettingsStore(database).RetiredCredentialRefsAsync(Ct));
@@ -240,5 +240,7 @@ public class ModelKeyTests
         public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken) => new TaskCompletionSource().Task;
 
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) => new TaskCompletionSource().Task;
+
+        public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => new TaskCompletionSource<IReadOnlyList<StoredCredential>>().Task;
     }
 }

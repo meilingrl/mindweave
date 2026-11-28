@@ -34,7 +34,7 @@ public sealed partial class StartupCoordinator(
     ILocationStore locations,
     ILogger<StartupCoordinator> logger,
     Resources.IResources resources,
-    Credentials.RetiredCredentials retiredKeys)
+    Credentials.KeySweep keys)
 {
     public Task<StartupOutcome> StartAsync(CancellationToken cancellationToken) => StartAsync(null, cancellationToken);
 
@@ -132,9 +132,10 @@ public sealed partial class StartupCoordinator(
         // §15.2). In the background: it never delays the window and its failure is only logged.
         _ = Task.Run(() => resources.CleanUpAsync(CancellationToken.None), CancellationToken.None);
 
-        // Replaced model keys that the interrupted tasks held, or that a restored backup listed, leave the system's key store
-        // (D2 §2.3). In the background too: a key store that waits for the user to unlock it never holds up the window.
-        retiredKeys.CleanUpSoon();
+        // Replaced model keys that the interrupted tasks held, or that a restored backup listed, leave the system's key store,
+        // then every item of this channel nothing refers to (D2 §2.3). In the background too: a key store that waits for the
+        // user to unlock it never holds up the window.
+        keys.SweepSoon();
 
         var all = await workspaces.ListAsync(cancellationToken).ConfigureAwait(false);
         if (all.Count == 0)

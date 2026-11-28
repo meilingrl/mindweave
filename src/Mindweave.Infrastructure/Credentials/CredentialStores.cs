@@ -72,6 +72,8 @@ public static class CredentialStores
         }
 
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) => inner.DeleteAsync(reference, cancellationToken);
+
+        public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
     }
 
     /// <summary><paramref name="inner"/>, with every call failing as unavailable once it has taken <paramref name="wait"/>.</summary>
@@ -93,6 +95,9 @@ public static class CredentialStores
 
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) =>
             LimitAsync(inner.DeleteAsync(reference, cancellationToken), cancellationToken);
+
+        public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) =>
+            LimitAsync(inner.ListAsync(cancellationToken), cancellationToken);
 
         private async Task LimitAsync(Task call, CancellationToken cancellationToken)
         {
@@ -136,6 +141,8 @@ public static class CredentialStores
         public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken) => throw Unsupported();
 
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) => throw Unsupported();
+
+        public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => throw Unsupported();
 
         private static CredentialUnavailableException Unsupported() =>
             new("No supported credential store on this platform yet.");

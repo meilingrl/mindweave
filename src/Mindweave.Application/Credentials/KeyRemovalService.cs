@@ -1,0 +1,40 @@
+using Mindweave.Application.Models;
+using Mindweave.Application.Preferences;
+
+namespace Mindweave.Application.Credentials;
+
+/// <summary>What “移除所有密钥” did: how many items went, and how many the system's key store would not delete.</summary>
+public sealed record AllKeysRemoval(int Removed, int Left);
+
+/// <summary>
+/// “移除所有密钥” on 诊断 (D2 §2.3, requirements §10.8): every key of Mindweave leaves this computer's key store, for before the
+/// app is deleted. Running requests that use the model key are stopped, and the model connection and web search are marked as
+/// without a key, as their own Remove key does, so they read as not configured. MCP servers keep their settings and say their
+/// secrets are missing. Then every item left (MCP secrets, retired keys, items nothing refers to) is deleted.
+/// </summary>
+public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings webSearch, KeySweep sweep)
+{
+    /// <summary>
+    /// Removes every key; the user has been asked once. Throws <see cref="CredentialUnavailableException"/> when the store is
+    /// locked or does not answer, before anything changes. An item the store will not delete is counted in
+    /// <see cref="AllKeysRemoval.Left"/>; running it again tries those again.
+    /// </summary>
+    public async Task<AllKeysRemoval> RemoveAllAsync(CancellationToken cancellationToken)
+    {
+        // Listing first: a locked store stops everything here, with nothing changed.
+        var before = await sweep.CountAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await models.RemoveKeyAsync(stopRequests: true, cancellationToken).ConfigureAwait(false);
+        }
+        catch (CredentialUnavailableException)
+        {
+            // The store would not delete the model key: the connection keeps it, and the count below says one is left.
+        }
+
+        await webSearch.RemoveKeyAsync(cancellationToken).ConfigureAwait(false);
+        // The model and web search keys went with their own removal, so the last pass counts only what was left of the rest.
+        var (_, left) = await sweep.RemoveEveryItemAsync(cancellationToken).ConfigureAwait(false);
+        return new AllKeysRemoval(Math.Max(before - left, 0), left);
+    }
+}

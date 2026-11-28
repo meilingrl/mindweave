@@ -42,6 +42,8 @@ public static class ApplicationServices
         services.AddSingleton<ContextCompressor>();
         services.AddSingleton<GenerationRequests>();
         services.AddSingleton<Application.Credentials.RetiredCredentials>();
+        services.AddSingleton<Application.Credentials.KeySweep>();
+        services.AddSingleton<Application.Credentials.KeyRemovalService>();
         services.AddSingleton<GenerationCoordinator>();
         services.AddSingleton<ModelSettingsService>();
         services.AddSingleton<ConversationService>();

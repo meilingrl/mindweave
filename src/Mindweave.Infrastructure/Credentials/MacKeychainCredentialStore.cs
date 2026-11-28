@@ -7,7 +7,8 @@ namespace Mindweave.Infrastructure.Credentials;
 
 /// <summary>
 /// Generic-password items in the user's login keychain via Security.framework (SecItem API).
-/// Service name is per channel, so tracks and builds never share secrets; the account is the reference.
+/// Service name is per channel, so tracks and builds never share secrets; the account is the reference. Listing asks for
+/// attributes only, never data, so it raises no prompt (D2 §2.3).
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal sealed partial class MacKeychainCredentialStore(string service) : ICredentialStore
@@ -22,6 +23,9 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
 
     private static readonly Lazy<Constants> Keys = new(Constants.Load);
 
+    /// <summary>The origin of a CFDate (CFAbsoluteTime counts seconds from it).</summary>
+    private static readonly DateTimeOffset ReferenceDate = new(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken) =>
         Task.Run(() => Read(reference), cancellationToken);
 
@@ -30,6 +34,9 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
 
     public Task DeleteAsync(string reference, CancellationToken cancellationToken) =>
         Task.Run(() => Delete(reference), cancellationToken);
+
+    public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) =>
+        Task.Run(List, cancellationToken);
 
     private string? Read(string reference)
     {
@@ -99,6 +106,87 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
         }
     }
 
+    private IReadOnlyList<StoredCredential> List()
+    {
+        var k = Keys.Value;
+        using var scope = new CfScope();
+        var query = scope.Dictionary(
+            (k.Class, k.ClassGenericPassword),
+            (k.AttrService, scope.String(service)),
+            (k.ReturnAttributes, k.True),
+            (k.MatchLimit, k.MatchLimitAll));
+        var status = SecItemCopyMatching(query, out var result);
+        if (status == ErrSecItemNotFound)
+        {
+            return [];
+        }
+
+        Check(status, "list");
+        try
+        {
+            // With kSecMatchLimitAll the result is an array of attribute dictionaries; a dictionary alone is taken as one.
+            var type = CFGetTypeID(result);
+            if (type == CFDictionaryGetTypeID())
+            {
+                return Item(result) is { } one ? [one] : [];
+            }
+
+            if (type != CFArrayGetTypeID())
+            {
+                throw new CredentialUnavailableException("Keychain list returned an unexpected result.");
+            }
+
+            var items = new List<StoredCredential>();
+            var count = CFArrayGetCount(result);
+            for (nint i = 0; i < count; i++)
+            {
+                if (Item(CFArrayGetValueAtIndex(result, i)) is { } item)
+                {
+                    items.Add(item);
+                }
+            }
+
+            return items;
+        }
+        finally
+        {
+            CFRelease(result);
+        }
+
+        StoredCredential? Item(IntPtr attributes)
+        {
+            if (attributes == IntPtr.Zero || CFGetTypeID(attributes) != CFDictionaryGetTypeID())
+            {
+                return null;
+            }
+
+            var account = CFDictionaryGetValue(attributes, k.AttrAccount);
+            if (account == IntPtr.Zero || CFGetTypeID(account) != CFStringGetTypeID())
+            {
+                return null;
+            }
+
+            var modified = CFDictionaryGetValue(attributes, k.AttrModificationDate);
+            DateTimeOffset? at = modified != IntPtr.Zero && CFGetTypeID(modified) == CFDateGetTypeID()
+                ? ReferenceDate.AddSeconds(CFDateGetAbsoluteTime(modified))
+                : null;
+            return new StoredCredential(Text(account), at);
+        }
+    }
+
+    /// <summary>A CFString as managed text.</summary>
+    private static string Text(IntPtr cfString)
+    {
+        var size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(cfString), KCFStringEncodingUTF8) + 1;
+        var buffer = new byte[size];
+        if (!CFStringGetCString(cfString, buffer, size, KCFStringEncodingUTF8))
+        {
+            throw new CredentialUnavailableException("Keychain list returned an unreadable account.");
+        }
+
+        return Encoding.UTF8.GetString(buffer, 0, Array.IndexOf(buffer, (byte)0) is var end and >= 0 ? end : buffer.Length);
+    }
+
     private static void Check(int status, string operation)
     {
         if (status != ErrSecSuccess)
@@ -134,6 +222,43 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
 
     [LibraryImport(CoreFoundationPath)]
     private static partial IntPtr CFDataGetBytePtr(IntPtr data);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nuint CFGetTypeID(IntPtr cf);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nuint CFArrayGetTypeID();
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nuint CFDictionaryGetTypeID();
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nuint CFStringGetTypeID();
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nuint CFDateGetTypeID();
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nint CFArrayGetCount(IntPtr array);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial IntPtr CFArrayGetValueAtIndex(IntPtr array, nint index);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial IntPtr CFDictionaryGetValue(IntPtr dictionary, IntPtr key);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nint CFStringGetLength(IntPtr text);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial nint CFStringGetMaximumSizeForEncoding(nint length, uint encoding);
+
+    [LibraryImport(CoreFoundationPath)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool CFStringGetCString(IntPtr text, [Out] byte[] buffer, nint bufferSize, uint encoding);
+
+    [LibraryImport(CoreFoundationPath)]
+    private static partial double CFDateGetAbsoluteTime(IntPtr date);
 
     [LibraryImport(CoreFoundationPath)]
     private static partial IntPtr CFDictionaryCreate(IntPtr allocator, IntPtr[] keys, IntPtr[] values, nint count, IntPtr keyCallBacks, IntPtr valueCallBacks);
@@ -186,10 +311,13 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
         IntPtr AttrService,
         IntPtr AttrAccount,
         IntPtr AttrLabel,
+        IntPtr AttrModificationDate,
         IntPtr ValueData,
         IntPtr ReturnData,
+        IntPtr ReturnAttributes,
         IntPtr MatchLimit,
         IntPtr MatchLimitOne,
+        IntPtr MatchLimitAll,
         IntPtr True,
         IntPtr KeyCallBacks,
         IntPtr ValueCallBacks)
@@ -205,10 +333,13 @@ internal sealed partial class MacKeychainCredentialStore(string service) : ICred
                 Value(security, "kSecAttrService"),
                 Value(security, "kSecAttrAccount"),
                 Value(security, "kSecAttrLabel"),
+                Value(security, "kSecAttrModificationDate"),
                 Value(security, "kSecValueData"),
                 Value(security, "kSecReturnData"),
+                Value(security, "kSecReturnAttributes"),
                 Value(security, "kSecMatchLimit"),
                 Value(security, "kSecMatchLimitOne"),
+                Value(security, "kSecMatchLimitAll"),
                 Value(cf, "kCFBooleanTrue"),
                 NativeLibrary.GetExport(cf, "kCFTypeDictionaryKeyCallBacks"),
                 NativeLibrary.GetExport(cf, "kCFTypeDictionaryValueCallBacks"));

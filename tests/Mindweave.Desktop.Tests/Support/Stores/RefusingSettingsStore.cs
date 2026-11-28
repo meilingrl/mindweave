@@ -19,6 +19,8 @@ internal sealed class RefusingSettingsStore
                 ? Task.FromException(new StorageWriteException(StorageFailureKind.Full, "simulated full disk", null))
                 : inner.SaveActiveAsync(settings, at, cancellationToken);
 
+        public Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken) => inner.ConnectionCredentialRefsAsync(cancellationToken);
+
         public Task<IReadOnlyList<string>> RetiredCredentialRefsAsync(CancellationToken cancellationToken) => inner.RetiredCredentialRefsAsync(cancellationToken);
 
         public Task SetRetiredCredentialRefsAsync(IReadOnlyList<string> references, CancellationToken cancellationToken) =>

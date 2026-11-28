@@ -5,13 +5,23 @@ namespace Mindweave.Testing;
 
 public sealed class MemoryCredentialStore : ICredentialStore
 {
+    /// <summary>The items. One put here directly has no write time, as an item a previous run left behind.</summary>
     public ConcurrentDictionary<string, string> Items { get; } = new();
+
+    /// <summary>When each item was last written through <see cref="WriteAsync"/>.</summary>
+    public ConcurrentDictionary<string, DateTimeOffset> Written { get; } = new();
+
+    /// <summary>The time a write records; the system's clock unless a test sets it.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
 
     /// <summary>Simulates a locked or missing system credential service.</summary>
     public bool Unavailable { get; set; }
 
     /// <summary>Simulates a store that does not answer (a locked keychain waiting for the user): reads never complete.</summary>
     public bool Hangs { get; set; }
+
+    /// <summary>How many times the items were listed.</summary>
+    public int Listed { get; private set; }
 
     public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken)
     {
@@ -23,6 +33,7 @@ public sealed class MemoryCredentialStore : ICredentialStore
     {
         ThrowIfUnavailable();
         Items[reference] = secret;
+        Written[reference] = Time.GetUtcNow();
         return Task.CompletedTask;
     }
 
@@ -30,7 +41,16 @@ public sealed class MemoryCredentialStore : ICredentialStore
     {
         ThrowIfUnavailable();
         Items.TryRemove(reference, out _);
+        Written.TryRemove(reference, out _);
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfUnavailable();
+        Listed++;
+        return Task.FromResult<IReadOnlyList<StoredCredential>>(
+            [.. Items.Keys.Order(StringComparer.Ordinal).Select(r => new StoredCredential(r, Written.TryGetValue(r, out var at) ? at : null))]);
     }
 
     private void ThrowIfUnavailable()

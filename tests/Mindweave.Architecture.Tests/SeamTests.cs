@@ -24,6 +24,9 @@ public partial class SeamTests
             // Deletes replaced model keys once nothing uses them (D2 §2.3); never reads one.
             "RetiredCredentials.cs",
 
+            // Lists this channel's items and deletes those nothing refers to, or all of them (D2 §2.3); never reads one.
+            "KeySweep.cs",
+
             // The search service's key (phase 3, decision W14): read only for a search request or 测试.
             "WebSearchSettings.cs",
 

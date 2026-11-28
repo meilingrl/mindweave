@@ -68,6 +68,22 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
             cancellationToken);
     }
 
+    public Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<string>>(
+            connection =>
+            {
+                using var command = connection.Command(null, "SELECT DISTINCT credential_ref FROM service_connection WHERE credential_ref <> '';");
+                using var reader = command.ExecuteReader();
+                var references = new List<string>();
+                while (reader.Read())
+                {
+                    references.Add(reader.GetString(0));
+                }
+
+                return references;
+            },
+            cancellationToken);
+
     public Task<IReadOnlyList<string>> RetiredCredentialRefsAsync(CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<string>>(
             connection =>

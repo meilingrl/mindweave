@@ -21,6 +21,9 @@ public interface IModelSettingsStore
     /// <summary>Saves connection and model config and marks them active, in one transaction.</summary>
     Task SaveActiveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken);
 
+    /// <summary>The key reference of every stored connection, the active one and any other, without the empty ones.</summary>
+    Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken);
+
     /// <summary>References replaced by newer credentials, waiting to be deleted once no task uses them.</summary>
     Task<IReadOnlyList<string>> RetiredCredentialRefsAsync(CancellationToken cancellationToken);
 
