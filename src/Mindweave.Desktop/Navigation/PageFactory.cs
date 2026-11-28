@@ -54,7 +54,8 @@ internal sealed class PageFactory(
     Application.Diagnostics.IFailureDetailsSource failures,
     Application.Diagnostics.IRequestList requestList,
     DiagnosticPackageViewModel diagnosticPackage,
-    Application.Credentials.KeyRemovalService keyRemoval) : IPageFactory
+    Application.Credentials.KeyRemovalService keyRemoval,
+    Application.Preferences.IPersonalNote personalNote) : IPageFactory
 {
     public PageViewModel Create(ContentRoute route, PageContext context) => route switch
     {
@@ -66,7 +67,7 @@ internal sealed class PageFactory(
         ArchivedRoute => new ArchivedViewModel(context.Workspace, conversations, context.Navigator, dispatcher, conversationDeletion, conversationDeletionPrompt),
         SettingsHomeRoute => new SettingsHomeViewModel(environment, new ModelSettingsViewModel(models), context.Navigator, appearance, theme, context.Workspaces, newsAlerts, recommendationSettings,
             new ToolSettingsPanel(toolSettings, models, new WebSearchSettingsPanel(webSearch), new McpServersPanel(mcpServers, mcpConnections, dispatcher)),
-            language, textWidth),
+            language, textWidth, new PersonalNotePanel(personalNote)),
         StorageDetailsRoute => new StorageDetailsViewModel(environment, backupFiles, shell, backupPrompts),
         DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time, keyRemoval),
         UsageStatisticsRoute => new UsageStatisticsViewModel(context.Workspace, statistics, prices, context.Navigator),
