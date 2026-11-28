@@ -53,8 +53,8 @@ public static partial class UiText
         }
 
         return T(
-            string.Join(" and ", english) + (answers + summaries == 1 ? " is" : " are") + " still running; erasing stops them first.",
-            "还有" + string.Join("、", chinese) + "在进行，清除前会先停止。");
+            string.Join(" and ", english) + (answers + summaries == 1 ? " is still running; erasing stops it first." : " are still running; erasing stops them first."),
+            "还有 " + string.Join("、", chinese) + "在进行，清除前会先停止。");
     }
 
     public static string EraseConfirm => T("Erase", "彻底清除");

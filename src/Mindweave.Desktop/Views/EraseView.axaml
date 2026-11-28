@@ -22,10 +22,22 @@
         <Button Name="EraseCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}"
                 IsDefault="{Binding !IsDone}" IsCancel="{Binding !IsDone}" IsVisible="{Binding !IsDone}" />
         <Button Name="EraseAgain" Classes="secondary" Content="{x:Static t:UiText.EraseAgain}" Command="{Binding EraseCommand}"
-                IsVisible="{Binding IsDone}" IsEnabled="{Binding Copies.Count, Converter={x:Static d:Converters.IsPositive}}" />
+                IsVisible="{Binding CanEraseAgain}" />
         <Button Name="EraseClose" Classes="primary" Content="{x:Static t:UiText.ShareClose}" Command="{Binding CancelCommand}"
                 IsDefault="{Binding IsDone}" IsCancel="{Binding IsDone}" IsVisible="{Binding IsDone}" />
       </StackPanel>
+      <Border DockPanel.Dock="Bottom" Classes="notice error" Margin="0,12,0,0" IsVisible="{Binding SpaceProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <TextBlock Classes="notice-icon" Text="!" />
+          <TextBlock Name="EraseSpaceProblem" Text="{Binding SpaceProblem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Name="EraseProblem" Classes="notice error" Margin="0,12,0,0" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <TextBlock Classes="notice-icon" Text="!" />
+          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </DockPanel>
+      </Border>
       <ScrollViewer Classes="autohide" Margin="0,0,-14,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" Margin="0,0,14,0">
           <TextBlock Name="EraseChecking" Classes="dialog-body" Text="{x:Static t:UiText.EraseChecking}" IsVisible="{Binding IsChecking}" />
@@ -81,18 +93,6 @@
             <DockPanel>
               <TextBlock Classes="notice-icon" Text="!" />
               <TextBlock Name="EraseNotReached" Text="{x:Static t:UiText.EraseNotReached}" TextWrapping="Wrap" />
-            </DockPanel>
-          </Border>
-          <Border Classes="notice error" IsVisible="{Binding SpaceProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Name="EraseSpaceProblem" Text="{Binding SpaceProblem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-            </DockPanel>
-          </Border>
-          <Border Name="EraseProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
             </DockPanel>
           </Border>
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsErasing}">

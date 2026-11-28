@@ -55,7 +55,7 @@ public sealed partial class EraseViewModel : ViewModelBase, IDisposable
     public partial bool IsOpen { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsConfirming), nameof(IsErasing), nameof(IsDone), nameof(ShowsPlan))]
+    [NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsConfirming), nameof(IsErasing), nameof(IsDone), nameof(ShowsPlan), nameof(CanEraseAgain))]
     [NotifyCanExecuteChangedFor(nameof(EraseCommand), nameof(CancelCommand))]
     public partial EraseStage Stage { get; private set; }
 
@@ -66,6 +66,9 @@ public sealed partial class EraseViewModel : ViewModelBase, IDisposable
     public bool IsErasing => Stage == EraseStage.Erasing;
 
     public bool IsDone => Stage == EraseStage.Done;
+
+    /// <summary>After a partial erase: the copies that were left can be tried again.</summary>
+    public bool CanEraseAgain => Stage == EraseStage.Done && Copies.Count > 0;
 
     /// <summary>The steps and the list are shown while confirming and while erasing.</summary>
     public bool ShowsPlan => Stage is EraseStage.Confirm or EraseStage.Erasing;
