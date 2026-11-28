@@ -2,7 +2,9 @@
 # The daily-use build of Mindweave on this Mac, kept apart from development (macOS only).
 #
 #   scripts/daily.sh publish [REF] [--accept-upgrade]  build REF (default main) as the new daily build
-#   scripts/daily.sh trial [REF|current]               run a build on a copy of the daily data; the real data is untouched
+#   scripts/daily.sh trial [REF|current] [--with-backups]
+#                                                      run a build on a copy of the daily data; the real data is untouched;
+#                                                      --with-backups copies the app's own backups and replaced data too
 #   scripts/daily.sh run                               start the current daily build
 #   scripts/daily.sh rollback                          switch back to the previous daily build
 #   scripts/daily.sh app                               (re)install ~/Applications/Mindweave.app from the current build
@@ -252,7 +254,13 @@ cmd_publish() {
 }
 
 cmd_trial() {
-  local ref="${1:-$MAINLINE}" app sha trial
+  local ref="$MAINLINE" with_backups="" app sha trial
+  for arg in "$@"; do
+    case "$arg" in
+      --with-backups) with_backups=1 ;;
+      *) ref="$arg" ;;
+    esac
+  done
   trial="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/mindweave-trial.XXXXXX")" && pwd -P)"
   if [[ "$ref" == "current" ]]; then
     app="$APP_BUNDLE/Contents/MacOS"
@@ -273,6 +281,19 @@ cmd_trial() {
       || note "not every attachment could be copied (the daily app may be writing one)"
   fi
   if [[ -f "$DATA/language" ]]; then cp "$DATA/language" "$trial/data/language"; fi
+  # The app's own backups (with the attachment copies beside them) and the databases a restore replaced, for trying what
+  # works on them, such as erasing deleted content (D2). APFS clones where possible, so they take no extra space.
+  if [[ -n "$with_backups" ]]; then
+    if [[ -d "$DATA/backups" ]]; then
+      mkdir "$trial/data/backups"
+      cp -cR "$DATA/backups/." "$trial/data/backups/" 2>/dev/null || cp -R "$DATA/backups/." "$trial/data/backups/" \
+        || note "not every backup could be copied"
+    fi
+    for replaced in "$DATA"/mindweave.db.replaced-*; do
+      [[ -e "$replaced" ]] || continue
+      cp -c "$replaced" "$trial/data/" 2>/dev/null || cp "$replaced" "$trial/data/" || note "could not copy $(basename "$replaced")"
+    done
+  fi
   note "trial data (a copy; delete when done): $trial/data"
   note "the trial build uses the daily keychain entries, so your saved API keys work in it"
   MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
