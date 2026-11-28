@@ -119,6 +119,10 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
         _prompts.Delete([row.Entry]);
     }
 
+    /// <summary>彻底清除已删除的内容… (requirements §10.8): the dialog over the window says what it found first.</summary>
+    [RelayCommand]
+    private void Erase() => _prompts.Erase();
+
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DeleteSelected() => _prompts.Delete([.. Rows.Where(r => r.IsChecked).Select(r => r.Entry)]);
 

@@ -115,6 +115,22 @@
           </ItemsControl>
         </StackPanel>
       </Border>
+
+      <!-- 彻底清除 (requirements §10.8): every copy the app keeps made to match the current data, after a dialog that says
+           what it found and what it does not reach. -->
+      <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.EraseSection}" />
+      <Border Classes="card settings">
+        <StackPanel Spacing="12">
+          <TextBlock Name="EraseIntro" Classes="muted" TextWrapping="Wrap" Text="{x:Static t:UiText.EraseIntro}" />
+          <Button Name="EraseDeletedButton" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding EraseCommand}"
+                  AutomationProperties.Name="{x:Static t:UiText.EraseButton}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+              <TextBlock Text="{x:Static t:UiText.EraseButton}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </Grid>
   </ScrollViewer>

@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:d="using:Mindweave.Desktop"
+             x:Class="Mindweave.Desktop.Views.EraseView"
+             x:DataType="vm:EraseViewModel">
+  <!-- Erasing deleted content for good (requirements §10.8, design diagnostics-and-upkeep.md §2.4): the three steps, the
+       backups the third deletes, what it does not reach, and that it cannot be undone. 彻底清除 in the danger colour, 取消
+       the default and the primary, as for deleting backups. Never taller than the window: the list scrolls. -->
+  <Border Classes="dialog wide" Margin="24">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Name="EraseTitle" Classes="dialog-title" Text="{x:Static t:UiText.EraseTitle}" TextWrapping="Wrap" Margin="0,0,0,12" />
+      <StackPanel DockPanel.Dock="Bottom" Classes="dialog-buttons" Margin="0,14,0,0">
+        <Button Name="EraseConfirm" Classes="secondary danger" Command="{Binding EraseCommand}" IsVisible="{Binding !IsDone}"
+                AutomationProperties.Name="{Binding ConfirmText}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+            <TextBlock Text="{Binding ConfirmText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="EraseCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}"
+                IsDefault="{Binding !IsDone}" IsCancel="{Binding !IsDone}" IsVisible="{Binding !IsDone}" />
+        <Button Name="EraseAgain" Classes="secondary" Content="{x:Static t:UiText.EraseAgain}" Command="{Binding EraseCommand}"
+                IsVisible="{Binding IsDone}" IsEnabled="{Binding Copies.Count, Converter={x:Static d:Converters.IsPositive}}" />
+        <Button Name="EraseClose" Classes="primary" Content="{x:Static t:UiText.ShareClose}" Command="{Binding CancelCommand}"
+                IsDefault="{Binding IsDone}" IsCancel="{Binding IsDone}" IsVisible="{Binding IsDone}" />
+      </StackPanel>
+      <ScrollViewer Classes="autohide" Margin="0,0,-14,0" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12" Margin="0,0,14,0">
+          <TextBlock Name="EraseChecking" Classes="dialog-body" Text="{x:Static t:UiText.EraseChecking}" IsVisible="{Binding IsChecking}" />
+          <StackPanel Spacing="12" IsVisible="{Binding ShowsPlan}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Classes="dialog-step" Text="1" />
+              <TextBlock Classes="dialog-body" Text="{x:Static t:UiText.EraseStepRewrite}" />
+            </DockPanel>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Classes="dialog-step" Text="2" />
+              <TextBlock Classes="dialog-body" Text="{x:Static t:UiText.EraseStepBackup}" />
+            </DockPanel>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Classes="dialog-step" Text="3" />
+              <TextBlock Name="EraseDeleteStep" Classes="dialog-body" Text="{Binding DeleteStep}" />
+            </DockPanel>
+          </StackPanel>
+          <TextBlock Name="EraseResult" Classes="dialog-body" Text="{Binding ResultText}" IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Border Name="EraseCopies" Classes="share-contents" IsVisible="{Binding Copies.Count, Converter={x:Static d:Converters.IsPositive}}">
+            <ItemsControl ItemsSource="{Binding Copies}" Grid.IsSharedSizeScope="True">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ErasableCopyRowViewModel">
+                  <Grid ColumnSpacing="10" ToolTip.Tip="{Binding Hint}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="EraseTime" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="EraseSize" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" Text="{Binding TimeText}" />
+                    <Border Grid.Column="1" Classes="badge" HorizontalAlignment="Left" Classes.warning="{Binding IsUnreadable}"
+                            IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <TextBlock Text="{Binding Badge}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Grid.Column="2" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SizeText}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Border Name="EraseRunningWork" Classes="notice warning" IsVisible="{Binding RunningWork, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <TextBlock Classes="notice-icon" Text="!" />
+              <TextBlock Name="EraseRunningWorkText" Text="{Binding RunningWork}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+          <Border Classes="notice warning" IsVisible="{Binding ShowsPlan}">
+            <DockPanel>
+              <TextBlock Classes="notice-icon" Text="!" />
+              <TextBlock Name="EraseNotReached" Text="{x:Static t:UiText.EraseNotReached}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+          <Border Classes="notice error" IsVisible="{Binding SpaceProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <TextBlock Classes="notice-icon" Text="!" />
+              <TextBlock Name="EraseSpaceProblem" Text="{Binding SpaceProblem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+          </Border>
+          <Border Name="EraseProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <TextBlock Classes="notice-icon" Text="!" />
+              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsErasing}">
+            <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+            <TextBlock Name="EraseRunning" Classes="caption" Text="{x:Static t:UiText.EraseRunning}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

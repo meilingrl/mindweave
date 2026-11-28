@@ -133,6 +133,7 @@ public static class CompositionRoot
         services.TryAddSingleton<ConversationDeletionViewModel>(); // Tests give it their own clock.
         services.AddSingleton<BackupRestoreViewModel>();
         services.AddSingleton<BackupDeletionViewModel>();
+        services.AddSingleton<EraseViewModel>();
         services.AddSingleton<ShareViewModel>();
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ManualBackupViewModel>();

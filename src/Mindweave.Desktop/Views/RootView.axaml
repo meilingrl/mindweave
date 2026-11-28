@@ -98,6 +98,10 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Erasing deleted content for good (requirements §10.8), from the storage page. -->
+    <Border Name="EraseDialog" Classes="dialog-scrim" IsVisible="{Binding Erase.IsOpen}">
+      <v:EraseView DataContext="{Binding Erase}" />
+    </Border>
     <!-- Sharing a thinking path (docs/design/sharing.md §6.3). The exit sequence's prompts below draw over it. -->
     <Border Name="ShareDialog" Classes="dialog-scrim" IsVisible="{Binding Share.IsOpen}">
       <v:ShareView DataContext="{Binding Share}" />

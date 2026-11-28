@@ -48,7 +48,12 @@ public sealed class BackupRequests
 
     public event EventHandler<IReadOnlyList<BackupEntry>>? DeleteRequested;
 
+    /// <summary>彻底清除已删除的内容 (requirements §10.8) was chosen.</summary>
+    public event EventHandler? EraseRequested;
+
     public void Restore(BackupInfo backup) => RestoreRequested?.Invoke(this, backup);
+
+    public void Erase() => EraseRequested?.Invoke(this, EventArgs.Empty);
 
     public void Delete(IReadOnlyList<BackupEntry> entries) => DeleteRequested?.Invoke(this, entries);
 
