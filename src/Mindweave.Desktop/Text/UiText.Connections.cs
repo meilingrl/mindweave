@@ -1,0 +1,97 @@
+using System.Globalization;
+using Mindweave.Core.Models;
+using static Mindweave.Application.Languages.Bilingual;
+
+namespace Mindweave.Desktop.Text;
+
+// Several model connections and the current model (requirements v0.34 §10.11.2; design ask-anywhere.md).
+public static partial class UiText
+{
+    public static string AddConnection => T("Add connection", "添加连接");
+    public static string AddModel => T("Add model", "添加模型");
+    public static string UseModel => T("Use", "使用");
+    public static string UseModelTip(string model) => T($"Make {model} the current model for new questions", $"把 {model} 设为新提问的当前模型");
+    public static string CurrentModelBadge => T("Current", "当前");
+    public static string EditModel => T("Edit", "编辑");
+    public static string EditModelName(string model) => T($"Edit {model}", $"编辑 {model}");
+    public static string RemoveConnection => T("Remove connection", "移除连接");
+    public static string RemoveModel => T("Remove model", "移除模型");
+    public static string ConnectionsListName => T("Saved connections", "已保存的连接");
+
+    /// <summary>What goes where (requirements §10.11.2, item 10).</summary>
+    public static string ModelRolesHint => T(
+        "Questions go to the connection of the current model. You choose the current model beside the input box, or with Use here.",
+        "提问发送到当前模型所在的连接。当前模型在输入框旁选择，也可以在这里点“使用”。");
+
+    /// <summary>The heading over the form: what it edits.</summary>
+    public static string NewConnectionHeading => T("New connection", "新连接");
+    public static string NewModelHeading(string connection) => T($"New model on {connection}", $"为“{connection}”添加模型");
+    public static string EditingHeading(string connection, string model) => $"{connection} › {model}";
+
+    /// <summary>A model's capabilities in a few words, under its name in the list.</summary>
+    public static string CapabilitySummary(ModelCapabilities capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(capabilities);
+        var parts = new List<string>();
+        if (capabilities.ToolCalls)
+        {
+            parts.Add(T("tools", "工具"));
+        }
+
+        if (capabilities.ImageInput)
+        {
+            parts.Add(T("images", "图片"));
+        }
+
+        if (capabilities.ReasoningOutput)
+        {
+            parts.Add(T("reasoning", "推理"));
+        }
+
+        if (capabilities.ContextWindowTokens is { } window)
+        {
+            parts.Add(T($"{CompactTokens(window)} context", $"上下文 {CompactTokens(window)}"));
+        }
+
+        return parts.Count == 0 ? T("text only", "仅文字") : string.Join(" · ", parts);
+    }
+
+    public static string ProtocolName(ChatProtocol protocol) => protocol switch
+    {
+        ChatProtocol.ChatCompletions => "Chat Completions",
+        _ => protocol.ToString(),
+    };
+
+    /// <summary>The picker's tooltip: which model and where the next question goes.</summary>
+    public static string ModelPickerTip(string connection, string host) => T(
+        $"Current model. Questions go to {connection} ({host}).",
+        $"当前模型。提问发送到 {connection}（{host}）。");
+    public static string ModelPickerName(string? model) => T($"Current model: {model}", $"当前模型：{model}");
+
+    /// <summary>Under an answer: the model that wrote it; the tooltip names the connection, or says it was removed.</summary>
+    public static string AnsweredByTip(string model, string? connection, string host) => connection is null
+        ? T($"Answered by {model} at {host}; that connection has been removed.", $"由 {model} 回答（{host}），这个连接已移除。")
+        : T($"Answered by {model} on {connection} ({host}).", $"由 {connection}（{host}）的 {model} 回答。");
+
+    public static string RemoveConnectionQuestion(string connection, int models) => T(
+        $"Remove “{connection}” and its {Plural(models, "model", "models")}? Its key is deleted from the system’s key store. Answers keep the name of the model that wrote them.",
+        string.Format(CultureInfo.CurrentCulture, "移除“{0}”及其 {1} 个模型？它的密钥会从系统的密钥存储中删除。已有的回答仍保留写下它们的模型名称。", connection, models));
+    public static string RemoveModelQuestion(string model) => T(
+        $"Remove the model {model} from this connection? Answers keep the name of the model that wrote them.",
+        $"从这个连接中移除模型 {model}？已有的回答仍保留写下它们的模型名称。");
+    public static string ConfirmRemove => T("Remove", "移除");
+    public static string ConnectionKeyInUse(int count) => T(
+        Plural(count, "request is", "requests are") + " using this connection’s key. Removing the connection stops " + (count == 1 ? "it" : "them") + "; what has arrived is kept.",
+        string.Format(CultureInfo.CurrentCulture, "有 {0} 个请求正在使用这个连接的密钥。移除会停止它们，已收到的内容保留。", count));
+    public static string ConnectionHoldsCurrentModel => T(
+        "This connection holds the current model. Choose another model first, beside the input box or with Use in the list.",
+        "当前模型在这个连接里。请先选择另一个模型（在输入框旁，或在列表中点“使用”）。");
+    public static string ModelIsCurrent => T(
+        "This is the current model. Choose another model first, beside the input box or with Use in the list.",
+        "这是当前模型。请先选择另一个模型（在输入框旁，或在列表中点“使用”）。");
+    public static string ConnectionRemoved => T("Connection removed.", "连接已移除。");
+    public static string ModelRemoved => T("Model removed.", "模型已移除。");
+    public static string ModelSaved => T(
+        "Saved. It is listed beside the input box; the current model is unchanged.",
+        "已保存，可在输入框旁选用；当前模型没有改变。");
+}

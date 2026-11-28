@@ -199,6 +199,8 @@ public static partial class UiText
         ModelSettingsProblem.InvalidContextWindow => T(
             string.Create(Culture, $"The context window must be between {ModelSettingsInput.MinContextWindow:N0} and {ModelSettingsInput.MaxContextWindow:N0} tokens. If you aren’t sure, leave it blank."),
             $"上下文容量应在 {ModelSettingsInput.MinContextWindow:N0} 到 {ModelSettingsInput.MaxContextWindow:N0} token 之间，不清楚可留空。"),
+        ModelSettingsProblem.DuplicateModel => T("This connection already has a model of that name.", "这个连接里已经有同名的模型。"),
+        ModelSettingsProblem.MissingConnection => T("This connection or model was removed meanwhile.", "这个连接或模型已被移除。"),
         _ => T("The settings are not valid.", "设置无效。"),
     };
 

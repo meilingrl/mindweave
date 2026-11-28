@@ -94,6 +94,21 @@ public sealed class DiagnosticPackageTests : IDisposable
         Assert.Contains("\r\n", entries["requests.csv"], StringComparison.Ordinal);
     }
 
+    /// <summary>Several connections (requirements §10.11.2): the key of a connection that is not the current one is scrubbed too.</summary>
+    [Fact]
+    public async Task The_key_of_every_saved_connection_is_scrubbed()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "other-model", ShapelessKey), ModelTarget.NewConnection, Ct);
+        Directory.CreateDirectory(h.Paths.LogDirectory);
+        await File.WriteAllTextAsync(Path.Combine(h.Paths.LogDirectory, "mindweave-20261128.log"), $"2026-11-28T10:00:00.000Z WRN test: echo {ShapelessKey}\n", Ct);
+
+        var entries = Read(await SaveAsync(h, new DiagnosticChoice()));
+
+        Assert.Contains("echo [redacted]", entries["logs/mindweave-20261128.log"], StringComparison.Ordinal);
+        Assert.Contains("saved: 2 connections, 2 models", entries["settings.txt"], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Leaving_out_model_names_and_hosts_and_the_logs_takes_them_out_of_every_file()
     {

@@ -19,6 +19,12 @@ public enum ModelSettingsProblem
 
     /// <summary>A user name or password in the address (low finding security-5): it would be stored and sent in plain text.</summary>
     CredentialsInUrl,
+
+    /// <summary>The connection already holds a model of this name.</summary>
+    DuplicateModel,
+
+    /// <summary>The connection or model being edited was removed meanwhile.</summary>
+    MissingConnection,
 }
 
 /// <param name="ContextWindowTokens">The model's context capacity as the user declared it; null when unknown (a default applies).</param>
@@ -82,11 +88,48 @@ public sealed record ConnectionTestResult(
     Diagnostics.FailureDetails? Details = null);
 
 /// <summary>
-/// The one active connection and model (first version manages a single configuration). Keys go to the
-/// credential store under a new reference each time they change; the old reference is deleted only once no
-/// unfinished task still uses it (MW-C15). The key can be removed (D2 §2.3): the connection keeps its address and model
-/// with an empty reference, which reads as not configured. An empty reference is stored, never a missing one, so nothing
-/// stored changes shape.
+/// Which saved model a save writes (requirements §10.11.2): a new connection with its first model, a new model on a saved
+/// connection, or a saved model (and with it the fields of its connection, which all its models share).
+/// </summary>
+public sealed record ModelTarget(string? ConnectionId, string? ModelConfigId)
+{
+    public static ModelTarget NewConnection { get; } = new(null, null);
+
+    public static ModelTarget NewModel(string connectionId) => new(connectionId, null);
+
+    public static ModelTarget Existing(ModelSettings model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return new(model.ConnectionId, model.ModelConfigId);
+    }
+
+    public bool IsNewConnection => ConnectionId is null;
+}
+
+public enum ConnectionRemovalOutcome
+{
+    Removed,
+
+    /// <summary>It holds the current model, and another saved model can be chosen first (requirements §10.11.2, item 9).</summary>
+    HoldsCurrentModel,
+
+    /// <summary>Requests use the connection's key; they are stopped only when the user agrees (D2 §2.3).</summary>
+    KeyInUse,
+
+    /// <summary>The only model of its connection: the connection itself is what is removed.</summary>
+    LastModel,
+}
+
+/// <summary>What removing a connection or a model did, and how many requests use the key when that is why not.</summary>
+public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int RequestsUsingKey = 0);
+
+/// <summary>
+/// The saved connections and their models, and which of them is the current model (requirements §10.11.2; architecture
+/// §7.5). Keys go to the credential store under a new reference each time they change; the old reference is deleted only
+/// once no unfinished task still uses it (MW-C15). A connection's key can be removed (D2 §2.3): the connection keeps its
+/// address and models with an empty reference, which reads as not configured. An empty reference is stored, never a missing
+/// one, so nothing stored changes shape. Nothing here switches models on its own: the current model changes only when the
+/// user chooses one, or when the connection holding it is the last one and is removed.
 /// </summary>
 public sealed partial class ModelSettingsService(
     IModelSettingsStore store,
@@ -102,12 +145,22 @@ public sealed partial class ModelSettingsService(
 
     public Task<ModelSettings?> GetAsync(CancellationToken cancellationToken) => store.GetActiveAsync(cancellationToken);
 
+    public Task<IReadOnlyList<ModelSettings>> ListAsync(CancellationToken cancellationToken) => store.ListAsync(cancellationToken);
+
     public async Task<bool> ActiveModelHasAsync(ModelCapability capability, CancellationToken cancellationToken) =>
         ((await store.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.Capabilities ?? ModelCapabilities.None).Has(capability);
 
-    public async Task<bool> SavedKeyExistsAsync(CancellationToken cancellationToken)
+    public async Task<bool> SavedKeyExistsAsync(CancellationToken cancellationToken) =>
+        await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is { } current
+        && await KeyExistsAsync(current.CredentialRef, cancellationToken).ConfigureAwait(false);
+
+    public async Task<bool> SavedKeyExistsAsync(string connectionId, CancellationToken cancellationToken) =>
+        await ConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false) is { } connection
+        && await KeyExistsAsync(connection.CredentialRef, cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> KeyExistsAsync(string reference, CancellationToken cancellationToken)
     {
-        if (await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is not { CredentialRef: { Length: > 0 } reference })
+        if (reference.Length == 0)
         {
             return false;
         }
@@ -123,17 +176,50 @@ public sealed partial class ModelSettingsService(
     }
 
     /// <summary>The frozen snapshot new tasks are accepted with, or null when nothing is configured or the key was removed.</summary>
-    public async Task<ModelSnapshot?> GetActiveSnapshotAsync(CancellationToken cancellationToken)
-    {
-        var settings = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
-        return settings is null || settings.CredentialRef.Length == 0
+    public async Task<ModelSnapshot?> GetActiveSnapshotAsync(CancellationToken cancellationToken) =>
+        SnapshotOf(await store.GetActiveAsync(cancellationToken).ConfigureAwait(false));
+
+    private static ModelSnapshot? SnapshotOf(ModelSettings? settings) =>
+        settings is null || settings.CredentialRef.Length == 0
             ? null
             : new ModelSnapshot(settings.ModelConfigId, settings.BaseUrl, settings.Protocol, settings.Model, settings.CredentialRef, settings.MaxOutputTokens, settings.Capabilities);
+
+    /// <summary>
+    /// Makes a saved model the current model for every question accepted from now on (requirements §10.11.2, item 2). A
+    /// question already accepted keeps its model.
+    /// </summary>
+    public async Task SetCurrentAsync(string modelConfigId, CancellationToken cancellationToken)
+    {
+        var models = await store.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (models.All(m => m.ModelConfigId != modelConfigId))
+        {
+            throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+        }
+
+        await store.SetActiveAsync(modelConfigId, cancellationToken).ConfigureAwait(false);
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Which model, and which connection while it exists, wrote each of these answers (requirements §10.11.2, item 7).</summary>
+    public Task<IReadOnlyDictionary<Core.Conversations.MessageId, AnsweringModel>> AnsweredByAsync(
+        IReadOnlyCollection<Core.Conversations.MessageId> answers, CancellationToken cancellationToken) =>
+        store.AnsweredByAsync(answers, cancellationToken);
+
+    /// <summary>Saves the current model and its connection; with none saved, the first connection, which becomes current.</summary>
     public async Task SaveAsync(ModelSettingsInput input, CancellationToken cancellationToken)
     {
+        var current = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+        await SaveAsync(input, current is null ? ModelTarget.NewConnection : ModelTarget.Existing(current), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves one model and the fields of its connection (<paramref name="target"/>). The first model saved, or any model
+    /// saved while none is current, becomes the current model; otherwise the current model stays.
+    /// </summary>
+    public async Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(target);
         var baseUrl = NormalizeBaseUrl(input.BaseUrl);
         var model = input.Model.Trim();
         if (model.Length == 0)
@@ -151,17 +237,37 @@ public sealed partial class ModelSettingsService(
             throw new ModelSettingsException(ModelSettingsProblem.InvalidOutputLimit);
         }
 
-        var existing = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
-        var connectionId = existing?.ConnectionId ?? Guid.CreateVersion7().ToString("D");
+        var all = await store.ListAsync(cancellationToken).ConfigureAwait(false);
+        var siblings = target.IsNewConnection ? [] : all.Where(m => m.ConnectionId == target.ConnectionId).ToList();
+        if (!target.IsNewConnection && siblings.Count == 0)
+        {
+            // The connection was removed meanwhile (another page): nothing to add to.
+            throw new ModelSettingsException(ModelSettingsProblem.MissingConnection);
+        }
+
+        var existing = target.ModelConfigId is { } id ? siblings.FirstOrDefault(m => m.ModelConfigId == id) : null;
+        if (target.ModelConfigId is not null && existing is null)
+        {
+            throw new ModelSettingsException(ModelSettingsProblem.MissingConnection);
+        }
+
+        if (siblings.Any(m => m.ModelConfigId != target.ModelConfigId && string.Equals(m.Model, model, StringComparison.Ordinal)))
+        {
+            throw new ModelSettingsException(ModelSettingsProblem.DuplicateModel);
+        }
+
+        var connection = existing ?? siblings.FirstOrDefault();
+        var connectionId = connection?.ConnectionId ?? Guid.CreateVersion7().ToString("D");
+
         // A saved key belongs to the service it was saved for: another host needs its own key.
-        var credentialRef = existing is not null && ServiceAddress.SameService(existing.BaseUrl, baseUrl) ? existing.CredentialRef : null;
+        var credentialRef = connection is not null && ServiceAddress.SameService(connection.BaseUrl, baseUrl) ? connection.CredentialRef : null;
         string? replaced = null;
 
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
             var newRef = $"{connectionId}/{Guid.CreateVersion7():D}";
             await credentials.WriteAsync(newRef, input.NewApiKey.Trim(), cancellationToken).ConfigureAwait(false);
-            replaced = existing?.CredentialRef;
+            replaced = connection?.CredentialRef;
             credentialRef = newRef;
         }
 
@@ -170,49 +276,152 @@ public sealed partial class ModelSettingsService(
             throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
         }
 
-        var name = string.IsNullOrWhiteSpace(input.Name) ? new Uri(baseUrl).Host : input.Name.Trim();
-        await store.SaveActiveAsync(
-                new ModelSettings(
-                    connectionId,
-                    name,
-                    baseUrl,
-                    ChatProtocol.ChatCompletions,
-                    credentialRef,
-                    existing?.ModelConfigId ?? Guid.CreateVersion7().ToString("D"),
-                    model,
-                    input.MaxOutputTokens,
-                    // What the form declares wins. Otherwise declared capabilities belong to a model, and a different model
-                    // starts from the protocol defaults. The context capacity is what the form says now.
-                    (input.Capabilities
-                     ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions)))
-                        with { ContextWindowTokens = input.ContextWindowTokens }),
-                clock.UtcNow,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (!string.IsNullOrEmpty(replaced))
+        // A blank name is the host; a model added to a saved connection keeps the connection's name.
+        var name = !string.IsNullOrWhiteSpace(input.Name) ? input.Name.Trim()
+            : existing is null && connection is not null ? connection.ConnectionName
+            : new Uri(baseUrl).Host;
+        var saved = new ModelSettings(
+            connectionId,
+            name,
+            baseUrl,
+            ChatProtocol.ChatCompletions,
+            credentialRef,
+            existing?.ModelConfigId ?? Guid.CreateVersion7().ToString("D"),
+            model,
+            input.MaxOutputTokens,
+            // What the form declares wins. Otherwise declared capabilities belong to a model, and a different model
+            // starts from the protocol defaults. The context capacity is what the form says now.
+            (input.Capabilities
+             ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions)))
+                with { ContextWindowTokens = input.ContextWindowTokens });
+        await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+
+        // The connection's other models share its name, address and key: they are written with it.
+        foreach (var sibling in siblings.Where(m => m.ModelConfigId != saved.ModelConfigId)
+                     .Where(m => (m.ConnectionName, m.BaseUrl, m.CredentialRef) != (saved.ConnectionName, saved.BaseUrl, saved.CredentialRef)))
+        {
+            await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef }, clock.UtcNow, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrEmpty(replaced) && replaced != credentialRef)
         {
             await retired.RetireAsync(replaced, cancellationToken).ConfigureAwait(false);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
         await retired.CleanUpAsync(cancellationToken).ConfigureAwait(false);
+        return saved;
     }
 
-    /// <summary>How many unfinished requests use the saved key: what removing it would stop.</summary>
+    /// <summary>
+    /// Removes a connection with its models and its key (requirements §10.11.2, item 9). It is refused while it holds the
+    /// current model and another model is saved: that one is chosen first. While requests use its key nothing happens unless
+    /// <paramref name="stopRequests"/>, as with removing the key. A locked key store throws
+    /// <see cref="CredentialUnavailableException"/> before anything is deleted.
+    /// </summary>
+    public async Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
+    {
+        var all = await store.ListAsync(cancellationToken).ConfigureAwait(false);
+        var models = all.Where(m => m.ConnectionId == connectionId).ToList();
+        if (models.Count == 0)
+        {
+            return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+        }
+
+        var current = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+        if (current is not null && current.ConnectionId == connectionId && all.Count > models.Count)
+        {
+            return new ConnectionRemoval(ConnectionRemovalOutcome.HoldsCurrentModel);
+        }
+
+        var reference = models[0].CredentialRef;
+        if (reference.Length > 0)
+        {
+            if (generation.CountUsing(reference) is var count && count > 0)
+            {
+                if (!stopRequests)
+                {
+                    return new ConnectionRemoval(ConnectionRemovalOutcome.KeyInUse, count);
+                }
+
+                await generation.StopUsingAsync(reference).ConfigureAwait(false);
+            }
+
+            await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
+        }
+
+        await store.DeleteConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+        if (reference.Length > 0)
+        {
+            // A task accepted between the stop and the delete still names it; when it ends it finds no key and says so.
+            await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
+        }
+
+        LogConnectionRemoved(logger, models.Count);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+    }
+
+    /// <summary>
+    /// Removes one model of a connection. The current model is not removed (another is chosen first), nor the only model of
+    /// its connection (that is removing the connection). Answers keep the recorded name of their model.
+    /// </summary>
+    public async Task<ConnectionRemoval> RemoveModelAsync(string modelConfigId, CancellationToken cancellationToken)
+    {
+        var all = await store.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (all.FirstOrDefault(m => m.ModelConfigId == modelConfigId) is not { } model)
+        {
+            return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+        }
+
+        if (all.Count(m => m.ConnectionId == model.ConnectionId) == 1)
+        {
+            return new ConnectionRemoval(ConnectionRemovalOutcome.LastModel);
+        }
+
+        if ((await store.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.ModelConfigId == modelConfigId)
+        {
+            return new ConnectionRemoval(ConnectionRemovalOutcome.HoldsCurrentModel);
+        }
+
+        await store.DeleteModelAsync(modelConfigId, cancellationToken).ConfigureAwait(false);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+    }
+
+    /// <summary>One model of the connection, standing for the connection's shared fields; null when it is not saved.</summary>
+    private async Task<ModelSettings?> ConnectionAsync(string connectionId, CancellationToken cancellationToken) =>
+        (await store.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(m => m.ConnectionId == connectionId);
+
+    /// <summary>How many unfinished requests use the current model's key: what removing it would stop.</summary>
     public async Task<int> RequestsUsingKeyAsync(CancellationToken cancellationToken) =>
-        await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is { CredentialRef: { Length: > 0 } reference }
+        await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is { } current
+            ? await RequestsUsingKeyAsync(current.ConnectionId, cancellationToken).ConfigureAwait(false)
+            : 0;
+
+    /// <summary>How many unfinished requests use the key of this connection.</summary>
+    public async Task<int> RequestsUsingKeyAsync(string connectionId, CancellationToken cancellationToken) =>
+        await ConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false) is { CredentialRef: { Length: > 0 } reference }
             ? generation.CountUsing(reference)
             : 0;
 
+    /// <summary>Removes the key of the current model's connection; see the overload with a connection.</summary>
+    public async Task<KeyRemoval> RemoveKeyAsync(bool stopRequests, CancellationToken cancellationToken) =>
+        await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is { } current
+            ? await RemoveKeyAsync(current.ConnectionId, stopRequests, cancellationToken).ConfigureAwait(false)
+            : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
+
     /// <summary>
-    /// Removes the saved key (D2 §2.3). While requests use it nothing happens unless <paramref name="stopRequests"/>: they
-    /// are counted for the user to decide. Otherwise those requests are stopped, the item is deleted from the system's key
-    /// store, and only then is the connection marked as without a key: a store that is locked or does not answer throws
-    /// <see cref="CredentialUnavailableException"/> and leaves the key and the settings as they were.
+    /// Removes a connection's saved key (D2 §2.3). While requests use it nothing happens unless <paramref name="stopRequests"/>:
+    /// they are counted for the user to decide. Otherwise those requests are stopped, the item is deleted from the system's
+    /// key store, and only then are the connection's models marked as without a key: a store that is locked or does not
+    /// answer throws <see cref="CredentialUnavailableException"/> and leaves the key and the settings as they were.
     /// </summary>
-    public async Task<KeyRemoval> RemoveKeyAsync(bool stopRequests, CancellationToken cancellationToken)
+    public async Task<KeyRemoval> RemoveKeyAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
-        if (await store.GetActiveAsync(cancellationToken).ConfigureAwait(false) is not { CredentialRef: { Length: > 0 } reference } existing)
+        var models = (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Where(m => m.ConnectionId == connectionId).ToList();
+        if (models is not [{ CredentialRef: { Length: > 0 } reference }, ..])
         {
             return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
         }
@@ -228,7 +437,10 @@ public sealed partial class ModelSettingsService(
         }
 
         await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
-        await store.SaveActiveAsync(existing with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        foreach (var model in models)
+        {
+            await store.SaveAsync(model with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        }
 
         // A task accepted between the stop and the delete still names the reference; when it ends it finds no key and says
         // so. Retired, the reference is deleted again then: harmless, as the item is gone.
@@ -237,19 +449,29 @@ public sealed partial class ModelSettingsService(
         return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
     }
 
+    /// <summary>Lists models for the current model's connection; see the overload with a connection.</summary>
+    public async Task<IReadOnlyList<string>> DiscoverModelsAsync(string baseUrl, string? typedKey, CancellationToken cancellationToken) =>
+        await DiscoverModelsAsync((await store.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.ConnectionId, baseUrl, typedKey, cancellationToken)
+            .ConfigureAwait(false);
+
     /// <summary>
-    /// Lists models with the typed key, or with the saved key when none is typed and the address is the saved service's.
-    /// Not a generation request.
+    /// Lists models with the typed key, or with the saved key of <paramref name="connectionId"/> when none is typed and the
+    /// address is still that connection's service. A new connection (null) has no saved key. Not a generation request.
     /// </summary>
-    public async Task<IReadOnlyList<string>> DiscoverModelsAsync(string baseUrl, string? typedKey, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> DiscoverModelsAsync(string? connectionId, string baseUrl, string? typedKey, CancellationToken cancellationToken)
     {
         var normalized = NormalizeBaseUrl(baseUrl);
-        var key = await KeyForAsync(normalized, typedKey, cancellationToken).ConfigureAwait(false);
+        var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
         return await client.ListModelsAsync(normalized, key, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Tests the current model's connection; see the overload with a connection.</summary>
+    public async Task<ConnectionTestResult> TestAsync(string baseUrl, string model, string? typedKey, CancellationToken cancellationToken) =>
+        await TestAsync((await store.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.ConnectionId, baseUrl, model, typedKey, cancellationToken)
+            .ConfigureAwait(false);
+
     /// <summary>Explicit connection test: one very short generation, which the provider may bill.</summary>
-    public async Task<ConnectionTestResult> TestAsync(string baseUrl, string model, string? typedKey, CancellationToken cancellationToken)
+    public async Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken)
     {
         var started = clock.UtcNow;
         var name = model.Trim();
@@ -259,7 +481,7 @@ public sealed partial class ModelSettingsService(
         ConnectionTestResult result;
         try
         {
-            var key = await KeyForAsync(normalized, typedKey, cancellationToken).ConfigureAwait(false);
+            var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
             secrets.Add(key); // A typed key never passes the key store; the log scrubs it all the same (D2).
             var snapshot = new ModelSnapshot("connection-test", normalized, ChatProtocol.ChatCompletions, name, "connection-test", MaxOutputTokens: 16, ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions));
             var request = new ChatRequest(snapshot, [new ChatTurn(ChatRole.User, "Reply with the single word OK.")]);
@@ -323,22 +545,25 @@ public sealed partial class ModelSettingsService(
         return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
 
-    private async Task<string> KeyForAsync(string normalizedBaseUrl, string? typedKey, CancellationToken cancellationToken)
+    private async Task<string> KeyForAsync(string? connectionId, string normalizedBaseUrl, string? typedKey, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(typedKey))
         {
             return typedKey.Trim();
         }
 
-        var saved = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
-        if (saved is not null && !ServiceAddress.SameService(saved.BaseUrl, normalizedBaseUrl))
+        var saved = connectionId is null ? null : await ConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+        if (saved is null || !ServiceAddress.SameService(saved.BaseUrl, normalizedBaseUrl))
         {
             throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
         }
 
-        var key = saved is not { CredentialRef: { Length: > 0 } reference } ? null : await credentials.ReadAsync(reference, cancellationToken).ConfigureAwait(false);
+        var key = saved.CredentialRef.Length == 0 ? null : await credentials.ReadAsync(saved.CredentialRef, cancellationToken).ConfigureAwait(false);
         return key ?? throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A model connection was removed, with {Models} models")]
+    private static partial void LogConnectionRemoved(ILogger logger, int models);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection test to {Host}, model {Model}: {Outcome}, status {Status}, {Milliseconds} ms")]
     private static partial void LogTested(ILogger logger, string host, string model, string outcome, int? status, long milliseconds);

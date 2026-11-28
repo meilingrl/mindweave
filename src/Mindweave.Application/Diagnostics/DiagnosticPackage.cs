@@ -234,7 +234,9 @@ public sealed partial class DiagnosticPackageService(
     {
         var text = new StringBuilder();
         var model = await models.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+        var saved = await models.ListAsync(cancellationToken).ConfigureAwait(false);
         Line("Model connection");
+        Line(string.Create(CultureInfo.InvariantCulture, $"  saved: {saved.Select(m => m.ConnectionId).Distinct().Count()} connections, {saved.Count} models; the current model:"));
         if (model is null)
         {
             Line("  not configured");

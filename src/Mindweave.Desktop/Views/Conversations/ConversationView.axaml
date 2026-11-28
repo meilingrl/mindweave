@@ -437,6 +437,10 @@
                   <!-- Round 4: how long it took ("09:30 · 用时 14 秒"); none for failed, interrupted or older answers. -->
                   <TextBlock Name="AnswerDuration" Classes="timestamp" Text="{Binding DurationText, StringFormat='· {0}'}" VerticalAlignment="Center" Margin="1,0,0,0"
                              IsVisible="{Binding DurationText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <!-- Which model wrote it (requirements §10.11.2); its connection on hover. -->
+                  <TextBlock Name="AnsweredBy" Classes="timestamp" Text="{Binding AnsweredByText, StringFormat='· {0}'}" VerticalAlignment="Center" Margin="1,0,0,0"
+                             Background="Transparent" ToolTip.Tip="{Binding AnsweredByTip}" AutomationProperties.HelpText="{Binding AnsweredByTip}"
+                             IsVisible="{Binding AnsweredByText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
                 <!-- Branches made from this answer: a list that belongs to it, each entry a whole tappable row. -->
                 <Border Name="BranchSection" Classes="card" HorizontalAlignment="Left" MinWidth="340" MaxWidth="640" Padding="4,5,4,3" Margin="0,2,0,0"

@@ -77,13 +77,19 @@ public static partial class UiText
 
     // The note under an answer whose request sent only parts or a summary of an attachment (§10.4.3, item 3 of 发送什么).
     public static string AttachmentReducedNote => T("The attachment is long; only the parts relevant to the question were sent", "附件较长，只发送了与问题相关的部分");
+    /// <summary>Only earlier images went, as text, because the current model cannot see them (requirements §10.11.2, item 8).</summary>
+    public static string AttachmentImagesAsTextNote => T(
+        "Earlier images were sent as text descriptions: the current model can’t view images",
+        "较早的图片以文字说明代替发送：当前模型不能查看图片");
     public static string AttachmentSummaryNote => T("Only digests of earlier attachments were sent", "较早的附件只发送了摘要");
     public static string AttachmentReducedDetails => T("What was sent", "发送了哪些");
 
     public static string AttachmentNoteOf(IReadOnlyList<ResourceInput> inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);
-        return inputs.Any(i => i.Form == ResourceForm.Parts) ? AttachmentReducedNote : AttachmentSummaryNote;
+        return inputs.Any(i => i.Form == ResourceForm.Parts) ? AttachmentReducedNote
+            : inputs.Any(i => i.Form is ResourceForm.Summary or ResourceForm.ImageOmitted) ? AttachmentSummaryNote
+            : AttachmentImagesAsTextNote;
     }
 
     /// <summary>One line per attachment: what of it went out.</summary>

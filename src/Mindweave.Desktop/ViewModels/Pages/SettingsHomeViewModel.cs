@@ -44,9 +44,11 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         IRecommendationSettings? recommendationSettings = null,
         ToolSettingsPanel? tools = null,
         LanguageSwitch? language = null,
-        TextWidth? textWidth = null)
+        TextWidth? textWidth = null,
+        ModelConnectionsViewModel? connections = null)
         : base(SettingsHomeRoute.Instance)
     {
+        Connections = connections;
         _textWidth = textWidth;
         _language = language;
         if (language is not null)
@@ -59,6 +61,12 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         {
             // Declaring or undeclaring tool calls for the model changes whether 设置 › 工具 can be used.
             model.Saved += (_, _) => _ = tools.RefreshAvailabilityAsync();
+
+            // So does choosing another current model (requirements §10.11.2).
+            if (connections is not null)
+            {
+                connections.Refreshed += (_, _) => _ = tools.RefreshAvailabilityAsync();
+            }
         }
 
         _newsAlerts = newsAlerts;
@@ -101,6 +109,11 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     }
 
     public ModelSettingsViewModel Model { get; }
+
+    /// <summary>The saved connections and their models above the form (requirements §10.11.2); null where not wired.</summary>
+    public ModelConnectionsViewModel? Connections { get; }
+
+    public bool HasConnectionList => Connections is not null;
 
     /// <summary>设置 › 工具 (requirements §10.4.4); null where tool settings are not wired.</summary>
     public ToolSettingsPanel? Tools { get; }
@@ -474,6 +487,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
         // 设置 › 工具 › MCP 服务器 listens to the servers' state and settings (phase 4).
         Tools?.Mcp?.Dispose();
+        Connections?.Dispose();
         if (_language is not null)
         {
             _language.Changed -= OnLanguageSwitchChanged;

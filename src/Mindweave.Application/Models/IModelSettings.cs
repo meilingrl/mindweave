@@ -3,10 +3,51 @@ using Mindweave.Core.Models;
 
 namespace Mindweave.Application.Models;
 
-/// <summary>The model connection settings as the settings page uses them (course requirement C3).</summary>
+/// <summary>
+/// The model connections as the settings page and the model picker use them (course requirement C3; requirements
+/// §10.11.2). The members without a connection act on the current model and its connection.
+/// </summary>
 public interface IModelSettings
 {
+    /// <summary>Something saved, chosen or removed: the list, the current model or a key.</summary>
+    event EventHandler? Changed;
+
+    /// <summary>The current model with its connection, or null when none is chosen.</summary>
     Task<ModelSettings?> GetAsync(CancellationToken cancellationToken);
+
+    /// <summary>Every saved model with its connection, by connection in the order they were added.</summary>
+    Task<IReadOnlyList<ModelSettings>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Makes a saved model the current model for all questions accepted from now on.</summary>
+    Task SetCurrentAsync(string modelConfigId, CancellationToken cancellationToken);
+
+    /// <summary>Saves one model and its connection's fields; returns what was saved.</summary>
+    Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
+
+    /// <summary>Removes a connection, its models and its key; see <see cref="ConnectionRemovalOutcome"/> for when it is refused.</summary>
+    Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken);
+
+    /// <summary>Removes one model of a connection that holds others, unless it is the current model.</summary>
+    Task<ConnectionRemoval> RemoveModelAsync(string modelConfigId, CancellationToken cancellationToken);
+
+    /// <summary>Which model, and which connection while it exists, wrote each of these answers.</summary>
+    Task<IReadOnlyDictionary<Core.Conversations.MessageId, AnsweringModel>> AnsweredByAsync(
+        IReadOnlyCollection<Core.Conversations.MessageId> answers, CancellationToken cancellationToken);
+
+    /// <summary>Whether the connection's key is still in the system's credential store (as <see cref="SavedKeyExistsAsync(CancellationToken)"/>).</summary>
+    Task<bool> SavedKeyExistsAsync(string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>How many unfinished requests use the connection's key.</summary>
+    Task<int> RequestsUsingKeyAsync(string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Removes the connection's key (as <see cref="RemoveKeyAsync(bool, CancellationToken)"/>).</summary>
+    Task<KeyRemoval> RemoveKeyAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken);
+
+    /// <summary>Lists models with the typed key, or the saved key of <paramref name="connectionId"/> (null: a new connection).</summary>
+    Task<IReadOnlyList<string>> DiscoverModelsAsync(string? connectionId, string baseUrl, string? typedKey, CancellationToken cancellationToken);
+
+    /// <summary>The explicit connection test with the typed key, or the saved key of <paramref name="connectionId"/>.</summary>
+    Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether the active model can do <paramref name="capability"/> (take images, call tools, …): the one question a
