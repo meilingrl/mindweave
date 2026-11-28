@@ -62,9 +62,16 @@ public class KeySweepTests
         Assert.True(h.Credentials.Items.ContainsKey(old));
         Assert.True(h.Credentials.Items.ContainsKey(current));
 
+        // When the task ends, the retired key goes (increment 2). The cleanup is scheduled just after the answer is stored, so
+        // the test waits for its result rather than for a particular cleanup.
         held.Finish("完");
         Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
-        await h.RetiredKeys.Latest;
+        var until = DateTime.UtcNow.AddSeconds(10);
+        while (h.Credentials.Items.Count > 1 && DateTime.UtcNow < until)
+        {
+            await Task.Delay(20, Ct);
+        }
+
         Assert.Equal(current, Assert.Single(h.Credentials.Items).Key);
     }
 
@@ -84,7 +91,9 @@ public class KeySweepTests
         h.Credentials.Items["c/an-hour-ago"] = "sk-old";
         h.Credentials.Written["c/an-hour-ago"] = now - TimeSpan.FromHours(1);
 
-        Assert.Equal(1, await h.Get<KeySweep>().SweepAsync(Ct));
+        using var sweep = new KeySweep(h.RetiredKeys, h.Credentials, h.Settings, h.Store, h.Preferences, new FixedClock(now), NullLogger<KeySweep>.Instance);
+
+        Assert.Equal(1, await sweep.SweepAsync(Ct));
 
         Assert.False(h.Credentials.Items.ContainsKey("c/an-hour-ago"));
         Assert.True(h.Credentials.Items.ContainsKey("c/being-saved"));
@@ -216,6 +225,12 @@ public class KeySweepTests
     private static StartupCoordinator Startup(SqliteDatabase database, SqliteConversationStore store, KeySweep sweep) =>
         new(database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),
             NullLogger<StartupCoordinator>.Instance, new NoResources(), sweep);
+
+    /// <summary>The sweep's clock, fixed, so a loaded machine cannot move "just before" out of the margin.</summary>
+    private sealed class FixedClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset UtcNow => now;
+    }
 
     /// <summary>The memory store, refusing to delete one item as the keychain refuses an item another program owns.</summary>
     private sealed class RefusingDeletes(MemoryCredentialStore inner, string refused) : ICredentialStore
