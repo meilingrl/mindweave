@@ -27,7 +27,7 @@ public class EraseUiTests
     public async Task A_deleted_conversation_with_branches_once_erased_is_in_no_file_and_one_fresh_backup_is_left()
     {
         await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 760);
+        var window = app.ShowWindow(1100, 1000);
         var workspace = await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var conversations = app.Services.GetRequiredService<ConversationService>();
@@ -90,7 +90,7 @@ public class EraseUiTests
     public async Task With_too_little_free_space_erasing_is_refused_and_nothing_changes()
     {
         await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 760);
+        var window = app.ShowWindow(1100, 1000);
         var seed = await BackupRestoreUiTests.SeedAsync(app);
         var database = app.Services.GetRequiredService<SqliteDatabase>();
         database.FreeSpaceForTests = _ => 1;
@@ -128,7 +128,7 @@ public class EraseUiTests
     public async Task A_running_answer_is_named_kept_on_cancel_and_stopped_only_after_the_yes()
     {
         await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 760);
+        var window = app.ShowWindow(1100, 1000);
         await BackupRestoreUiTests.SeedAsync(app);
         var running = await ExitScenario.RunningAnswerAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
@@ -162,7 +162,7 @@ public class EraseUiTests
     public async Task With_nothing_left_in_backups_it_still_rewrites_and_says_no_backup_is_deleted()
     {
         await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 760);
+        var window = app.ShowWindow(1100, 1000);
         await app.StartWithWorkspaceAsync("火车");
         await BackupRestoreUiTests.OpenStorageAsync(app, window);
 

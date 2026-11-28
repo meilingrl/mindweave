@@ -38,23 +38,20 @@ public static partial class UiText
     /// <summary>Running work is stopped first, and only after the user's yes (design §2.6).</summary>
     public static string EraseStopsWork(int answers, int summaries)
     {
-        var english = new List<string>();
-        var chinese = new List<string>();
+        var parts = new List<string>();
         if (answers > 0)
         {
-            english.Add(Plural(answers, "answer", "answers"));
-            chinese.Add(string.Format(CultureInfo.CurrentCulture, "{0} 个回答", answers));
+            parts.Add(T(Plural(answers, "answer", "answers"), string.Format(CultureInfo.CurrentCulture, "{0} 个回答", answers)));
         }
 
         if (summaries > 0)
         {
-            english.Add(Plural(summaries, "summary", "summaries"));
-            chinese.Add(string.Format(CultureInfo.CurrentCulture, "{0} 个总结", summaries));
+            parts.Add(T(Plural(summaries, "summary", "summaries"), string.Format(CultureInfo.CurrentCulture, "{0} 个总结", summaries)));
         }
 
         return T(
-            string.Join(" and ", english) + (answers + summaries == 1 ? " is still running; erasing stops it first." : " are still running; erasing stops them first."),
-            "还有 " + string.Join("、", chinese) + "在进行，清除前会先停止。");
+            string.Join(" and ", parts) + (answers + summaries == 1 ? " is still running; erasing stops it first." : " are still running; erasing stops them first."),
+            "还有 " + string.Join("、", parts) + "在进行，清除前会先停止。");
     }
 
     public static string EraseConfirm => T("Erase", "彻底清除");

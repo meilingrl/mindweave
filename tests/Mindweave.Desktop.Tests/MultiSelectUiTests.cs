@@ -169,7 +169,7 @@ public class MultiSelectUiTests
         Assert.Equal(UiText.ConversationDeleteTitle(2), Find<TextBlock>(window, "ConversationDeleteTitle").Text);
         Assert.Equal(UiText.ConversationDeleteContents(4, 3, 3), Find<TextBlock>(window, "ConversationDeleteContents").Text);
         Assert.Equal("删除所选 2 个会话？", dialog.Title);
-        Assert.Equal("4 个会话（含 3 个分支）、3 个总结将被永久删除，应用内无法撤销。删除前的备份会列在“数据与存储”中。", dialog.Contents);
+        Assert.Equal("4 个会话（含 3 个分支）、3 个总结将被永久删除，应用内无法撤销。删除前的备份会列在“数据与存储”中。这份备份会保留被删除的内容，可在那里用“彻底清除已删除的内容”清除。", dialog.Contents);
         var cancel = Find<Button>(window, "ConversationDeleteCancel");
         Assert.True(cancel.IsDefault && cancel.IsCancel);
         Assert.True(cancel.IsFocused);

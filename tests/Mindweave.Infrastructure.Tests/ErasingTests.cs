@@ -131,6 +131,24 @@ public sealed class ErasingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reader_holding_the_log_fails_the_rewrite_within_seconds_and_nothing_changes()
+    {
+        await using var database = await OpenAsync();
+        await WriteAsync(database, "UPDATE conversation SET title = 'in the log' WHERE id = 'c1';");
+        using var reader = SqliteConnections.OpenReadOnly(_dir.Paths.DatabasePath);
+        SqliteConnections.Execute(reader, "BEGIN;");
+        Assert.Equal(1, SqliteConnections.Scalar<long>(reader, "SELECT count(*) FROM conversation;"));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        await Assert.ThrowsAsync<IOException>(() => database.RewriteAsync(Ct));
+
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), $"took {clock.Elapsed}");
+        SqliteConnections.Execute(reader, "ROLLBACK;");
+        Assert.Equal("in the log", await database.ReadAsync(c => SqliteConnections.Scalar<string>(c, "SELECT title FROM conversation WHERE id = 'c1';"), Ct));
+        await WriteAsync(database, "UPDATE conversation SET title = 'after' WHERE id = 'c1';");
+    }
+
+    [Fact]
     public async Task The_space_needed_is_three_times_the_data_in_use_and_the_free_space_is_read_from_the_disk()
     {
         await using var database = await OpenAsync();

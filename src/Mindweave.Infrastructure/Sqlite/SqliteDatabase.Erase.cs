@@ -77,14 +77,14 @@ public sealed partial class SqliteDatabase : IDeletedContentStore
         return writer.EnqueueWithoutTransactionAsync(
             connection =>
             {
-                Checkpoint(connection);
+                Checkpoint(connection, _busyTimeoutMs);
                 foreach (var table in FullTextTables(connection))
                 {
                     SqliteConnections.Execute(connection, $"INSERT INTO \"{table}\" (\"{table}\") VALUES ('optimize');");
                 }
 
                 SqliteConnections.Execute(connection, "VACUUM;");
-                Checkpoint(connection);
+                Checkpoint(connection, _busyTimeoutMs);
                 LogRewritten(_logger);
                 return 0;
             },
@@ -176,8 +176,25 @@ public sealed partial class SqliteDatabase : IDeletedContentStore
         return tables;
     }
 
-    /// <summary>Folds the whole log into the file and empties it; throws when a reader keeps part of it past the waits.</summary>
-    private static void Checkpoint(SqliteConnection connection)
+    /// <summary>
+    /// Folds the whole log into the file and empties it; throws when a reader keeps part of it past the waits. Each try
+    /// waits only briefly for readers (as the exit's checkpoint does), so a reader that holds on cannot keep the single
+    /// writer, and every write queued behind it, waiting long: about six seconds in all.
+    /// </summary>
+    private static void Checkpoint(SqliteConnection connection, int busyTimeoutMs)
+    {
+        SqliteConnections.Execute(connection, $"PRAGMA busy_timeout = {(int)CheckpointWait.TotalMilliseconds};");
+        try
+        {
+            CheckpointCore(connection);
+        }
+        finally
+        {
+            SqliteConnections.Execute(connection, $"PRAGMA busy_timeout = {busyTimeoutMs};");
+        }
+    }
+
+    private static void CheckpointCore(SqliteConnection connection)
     {
         for (var attempt = 1; ; attempt++)
         {
