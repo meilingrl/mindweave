@@ -274,4 +274,21 @@ public class ModelConnectionsTests
 
         Assert.Equal(first, await h.Models.GetAsync(Ct));
     }
+
+    /// <summary>Step 3: a connection speaks Messages; its models share the protocol, and tasks freeze it.</summary>
+    [Fact]
+    public async Task A_connection_that_speaks_messages_keeps_its_protocol_for_every_model_and_task()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var claude = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
+        var second = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5", null) { Protocol = ChatProtocol.Messages }, ModelTarget.NewModel(claude.ConnectionId), Ct);
+        await h.Models.SetCurrentAsync(second.ModelConfigId, Ct);
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+
+        Assert.All((await h.Models.ListAsync(Ct)).Where(m => m.ConnectionId == claude.ConnectionId), m => Assert.Equal(ChatProtocol.Messages, m.Protocol));
+        Assert.Equal(ChatProtocol.Messages, Assert.Single(h.Client.Requests, Testing.FakeChatClient.IsAnswer).Model.Protocol);
+        Assert.Equal(ChatProtocol.Messages, (await h.Models.GetActiveSnapshotAsync(Ct))!.Protocol);
+    }
 }

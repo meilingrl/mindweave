@@ -9,6 +9,14 @@ using Mindweave.Core.Models;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
+/// <summary>One protocol in the picker, with its name.</summary>
+public sealed record ProtocolChoice(ChatProtocol Value)
+{
+    public string Name => UiText.ProtocolName(Value);
+
+    public override string ToString() => Name;
+}
+
 /// <summary>
 /// One saved model and its connection, or a new one (requirements §10.11.2): <see cref="Target"/> says which; without one it
 /// follows the current model, or a new connection while none is saved (first-run onboarding). The key field is write-only: a saved key is never shown again,
@@ -101,6 +109,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         Name = string.Empty;
         BaseUrl = string.Empty;
         Model = string.Empty;
+        Protocol = ChatProtocol.ChatCompletions;
         _settingModel = false;
         _loading = false;
         ApiKey = string.Empty;
@@ -145,14 +154,15 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         ModelCapabilities Capabilities,
         string? ModelsFrom,
         IReadOnlyList<string> Models,
-        ModelTarget? Target);
+        ModelTarget? Target,
+        ChatProtocol Protocol);
 
     /// <summary>The unsaved input, or null when the form shows what was last read and nothing more.</summary>
     public object? CaptureViewState() =>
         !IsAdvancedOpen && ApiKey.Length == 0 && AvailableModels.Count == 0
             && (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput) == _shownValues
             ? null
-            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target);
+            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target, Protocol);
 
     /// <summary>Puts the carried input back once the stored settings have been read, so the read does not overwrite it.</summary>
     public void RestoreViewState(object state)
@@ -176,6 +186,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _settingModel = true;
         Name = input.Name;
         BaseUrl = input.BaseUrl;
+        Protocol = input.Protocol;
         Model = input.Model;
         _settingModel = false;
         _loading = false;
@@ -207,6 +218,29 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     public partial string BaseUrl { get; set; } = string.Empty;
 
     public IReadOnlyList<ProviderPreset> Providers { get; } = ProviderPresets.All;
+
+    /// <summary>The protocols a connection can speak, for the picker (requirements §10.11.2, item 1).</summary>
+    public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages)];
+
+    /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedProtocol))]
+    public partial ChatProtocol Protocol { get; set; } = ChatProtocol.ChatCompletions;
+
+    /// <summary>The picker's side of <see cref="Protocol"/>.</summary>
+    public ProtocolChoice SelectedProtocol
+    {
+        get => Protocols.First(p => p.Value == Protocol);
+        set
+        {
+            if (value is not null)
+            {
+                Protocol = value.Value;
+            }
+        }
+    }
+
+    partial void OnProtocolChanged(ChatProtocol value) => FillCapabilities();
 
     /// <summary>
     /// The preset matching the address, <see cref="ProviderPresets.Custom"/> for any other address, null while the
@@ -429,7 +463,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ApiKey,
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
-                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)),
+                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)) { Protocol = Protocol },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
@@ -574,7 +608,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _capabilities = _saved is not null && _saved.Model == model && ServiceAddress.SameService(_saved.BaseUrl, BaseUrl)
                                             && WasDeclared(_saved.Capabilities)
             ? _saved.Capabilities
-            : ModelCapabilityPresets.Suggest(BaseUrl, model);
+            : ModelCapabilityPresets.Suggest(BaseUrl, model, Protocol);
         DeclaresToolCalls = _capabilities.ToolCalls;
         DeclaresImageInput = _capabilities.ImageInput;
     }
@@ -611,6 +645,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _applyingPreset = true;
         BaseUrl = url;
         _applyingPreset = false;
+        Protocol = value.Protocol;
 
         DropModels();
         if (followsPreset)
@@ -647,7 +682,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task TestAsync() => RunAsync(async () =>
     {
-        var result = await _settings.TestAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, CancellationToken.None);
+        var result = await _settings.TestAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, Protocol, CancellationToken.None);
         if (result.Succeeded)
         {
             Report(UiText.TestSucceeded, isError: false);
@@ -696,6 +731,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
         _saved = saved;
         _loading = true;
+        Protocol = saved.Protocol;
         Name = saved.ConnectionName;
         BaseUrl = saved.BaseUrl;
         _settingModel = true;

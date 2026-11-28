@@ -268,6 +268,27 @@ public class RunLoopTests
         Assert.Equal(["完成 1", "完成 2", "完成 3"], next.Select(t => t.Content));
     }
 
+    /// <summary>
+    /// Messages (architecture §7.5): the adapter's record of the reasoning behind the calls goes back with them, to the same
+    /// model in the same run, as it came.
+    /// </summary>
+    [Fact]
+    public async Task The_adapters_record_of_the_reasoning_goes_back_with_the_calls_it_led_to()
+    {
+        var tool = new CountingTool("count_tool", ToolRisk.LocalRead);
+        await using var h = await ChatHarness.StartAsync(model: ToolModel, tools: [tool]);
+        tool.Open();
+        h.Client.CallTools("", [new ChatToolCall("c1", "count_tool", "{\"n\":1}")], reasoning: "想", reasoningState: "[{\"type\":\"thinking\",\"signature\":\"s\"}]");
+        h.Client.Reply("好。");
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+
+        var next = h.Client.Requests.Where(FakeChatClient.IsAnswer).Last();
+        var asked = Assert.Single(next.Turns, t => t.ToolCalls is { Count: > 0 });
+        Assert.Equal(("想", "[{\"type\":\"thinking\",\"signature\":\"s\"}]"), (asked.Reasoning, asked.ReasoningState));
+    }
+
     [Fact]
     public async Task Stopping_while_calls_run_at_once_stops_them_all()
     {

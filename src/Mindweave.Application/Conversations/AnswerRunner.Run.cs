@@ -303,7 +303,7 @@ internal sealed partial class AnswerRunner
                     : new RunEnding(MessageState.Failed, GenerationErrorKind.InvalidResponse, "The service finished without any text.");
             }
 
-            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning });
+            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
             var batch = new List<(ChatToolCall Call, int Ordinal)>();
             var repeats = new List<(ChatToolCall Call, int Ordinal, string Key)>();
             var skipped = new List<ChatToolCall>();

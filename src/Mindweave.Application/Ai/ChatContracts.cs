@@ -45,6 +45,13 @@ public sealed record ChatTurn(ChatRole Role, string Content, IReadOnlyList<ChatI
     public string? ToolCallId { get; init; }
 
     public string? Reasoning { get; init; }
+
+    /// <summary>
+    /// What an adapter needs back with the tool calls of this turn to continue the same model's reasoning (the Messages
+    /// protocol's signed thinking blocks): opaque above the adapter, taken from <see cref="ChatStreamEvent.ToolCalls.ReasoningState"/>,
+    /// held in memory for the run only (decision R10) and never sent to another model.
+    /// </summary>
+    public string? ReasoningState { get; init; }
 }
 
 public static class ChatTurns
@@ -114,7 +121,11 @@ public abstract record ChatStreamEvent
     /// <see cref="Completed"/>. Streamed argument fragments are already joined. <paramref name="Reasoning"/> is the reasoning
     /// the service sent in this reply, to be handed back with the calls in later requests of the run; null when there was none.
     /// </summary>
-    public sealed record ToolCalls(IReadOnlyList<ChatToolCall> Calls, string? Reasoning) : ChatStreamEvent;
+    public sealed record ToolCalls(IReadOnlyList<ChatToolCall> Calls, string? Reasoning) : ChatStreamEvent
+    {
+        /// <summary>The adapter's own record of the reasoning, handed back with the calls (<see cref="ChatTurn.ReasoningState"/>).</summary>
+        public string? ReasoningState { get; init; }
+    }
 
     /// <summary>
     /// Token counts the service reported, if it did (usually with the last chunk). Diagnostic only. <paramref name="PromptTokens"/>

@@ -467,7 +467,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             host.Equals(domain, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static JsonNode SchemaOf(ChatTool tool)
+    internal static JsonNode SchemaOf(ChatTool tool)
     {
         if (string.IsNullOrWhiteSpace(tool.ParametersSchema))
         {
@@ -485,7 +485,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
     }
 
-    private static async Task<string?> ReadAsync(SseReader reader, bool afterCompletion, CancellationToken idle, CancellationToken user)
+    internal static async Task<string?> ReadAsync(SseReader reader, bool afterCompletion, CancellationToken idle, CancellationToken user)
     {
         try
         {
@@ -800,7 +800,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
     }
 
-    private static async Task ThrowIfFailedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    internal static async Task ThrowIfFailedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var status = (int)response.StatusCode;
         if (status is >= 200 and < 300)
@@ -855,14 +855,14 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             _ => error.ToJsonString(),
         };
 
-    private static ChatClientException Unexpected(Exception ex, string apiKey) =>
+    internal static ChatClientException Unexpected(Exception ex, string apiKey) =>
         new(GenerationErrorKind.InvalidResponse, ScrubbedAndShort($"Unexpected failure reading the response: {ex.Message}", apiKey), ex);
 
     /// <summary>Every failure leaving this client is scrubbed of the key it was called with (services echo keys).</summary>
-    private static ChatClientException Redacted(ChatClientException ex, string apiKey) =>
+    internal static ChatClientException Redacted(ChatClientException ex, string apiKey) =>
         new(ex.Kind, ScrubbedAndShort(ex.Message, apiKey), ex.InnerException, ex.HttpStatus) { RetryAfter = ex.RetryAfter, ProviderRequestId = ex.ProviderRequestId };
 
-    private static string? ProviderRequestId(HttpResponseMessage response) =>
+    internal static string? ProviderRequestId(HttpResponseMessage response) =>
         response.Headers.TryGetValues("x-request-id", out var values) || response.Headers.TryGetValues("request-id", out values)
             ? values.FirstOrDefault() is { } id ? (id.Length > 128 ? id[..128] : id) : null
             : null;

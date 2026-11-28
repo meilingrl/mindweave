@@ -34,8 +34,11 @@ case "${1:-}" in
   configure)
     mkdir -p "$CONFIG_DIR"
     chmod 700 "$CONFIG_DIR"
-    read -r -p "Base URL (OpenAI-compatible, e.g. https://api.deepseek.com or https://api.example.com/v1): " base
+    read -r -p "Base URL (OpenAI-compatible, e.g. https://api.deepseek.com or https://api.example.com/v1; Anthropic: https://api.anthropic.com/v1): " base
     read -r -p "Model ID: " model
+    read -r -p "Protocol, chat_completions or messages [chat_completions]: " protocol
+    protocol="${protocol:-chat_completions}"
+    [[ "$protocol" == chat_completions || "$protocol" == messages ]] || { echo "The protocol is chat_completions or messages." >&2; exit 1; }
     # http only for this machine itself: http://localhost.example.com would otherwise pass a prefix match.
     [[ "$base" == https://* || "$base" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$) ]] || { echo "Use an https:// address." >&2; exit 1; }
     [[ -n "$model" ]] || { echo "Model ID is required." >&2; exit 1; }
@@ -43,7 +46,7 @@ case "${1:-}" in
     # -w as the last option makes `security` prompt for the secret itself; -U updates an existing item.
     security add-generic-password -U -s "$SERVICE" -a "$PROFILE" -l "$SERVICE ($PROFILE)" -w
     umask 077
-    printf 'MINDWEAVE_REAL_API_URL=%q\nMINDWEAVE_REAL_API_MODEL=%q\n' "$base" "$model" > "$CONFIG_DIR/$PROFILE.env"
+    printf 'MINDWEAVE_REAL_API_URL=%q\nMINDWEAVE_REAL_API_MODEL=%q\nMINDWEAVE_REAL_API_PROTOCOL=%q\n' "$base" "$model" "$protocol" > "$CONFIG_DIR/$PROFILE.env"
     echo "Saved profile '$PROFILE'. Run: scripts/real-api.sh test $PROFILE"
     ;;
   test)
@@ -52,6 +55,7 @@ case "${1:-}" in
     source "$CONFIG_DIR/$PROFILE.env"
     key="$(security find-generic-password -s "$SERVICE" -a "$PROFILE" -w)" || { echo "Key for '$PROFILE' not found in the keychain." >&2; exit 1; }
     MINDWEAVE_REAL_API_URL="$MINDWEAVE_REAL_API_URL" MINDWEAVE_REAL_API_MODEL="$MINDWEAVE_REAL_API_MODEL" MINDWEAVE_REAL_API_KEY="$key" \
+      MINDWEAVE_REAL_API_PROTOCOL="${MINDWEAVE_REAL_API_PROTOCOL:-chat_completions}" \
       dotnet test "$ROOT/tests/Mindweave.Infrastructure.Tests" --filter "Category=RealApi${3:+&FullyQualifiedName~$3}" --logger "console;verbosity=normal"
     ;;
   eval)

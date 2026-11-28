@@ -46,6 +46,9 @@ public sealed record ModelSettingsInput(
     ModelCapabilities? Capabilities = null,
     int? MaxOutputTokens = null)
 {
+    /// <summary>The protocol the connection speaks (requirements §10.11.2, item 1); Chat Completions unless chosen.</summary>
+    public ChatProtocol Protocol { get; init; } = ChatProtocol.ChatCompletions;
+
     public const int MinContextWindow = 2_000;
     public const int MaxContextWindow = 10_000_000;
 
@@ -324,7 +327,7 @@ public sealed partial class ModelSettingsService(
             connectionId,
             name,
             baseUrl,
-            ChatProtocol.ChatCompletions,
+            input.Protocol,
             credentialRef,
             existing?.ModelConfigId ?? Guid.CreateVersion7().ToString("D"),
             model,
@@ -332,15 +335,15 @@ public sealed partial class ModelSettingsService(
             // What the form declares wins. Otherwise declared capabilities belong to a model, and a different model
             // starts from the protocol defaults. The context capacity is what the form says now.
             (input.Capabilities
-             ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions)))
+             ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(input.Protocol)))
                 with { ContextWindowTokens = input.ContextWindowTokens });
         await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
 
         // The connection's other models share its name, address and key: they are written with it.
         foreach (var sibling in siblings.Where(m => m.ModelConfigId != saved.ModelConfigId)
-                     .Where(m => (m.ConnectionName, m.BaseUrl, m.CredentialRef) != (saved.ConnectionName, saved.BaseUrl, saved.CredentialRef)))
+                     .Where(m => (m.ConnectionName, m.BaseUrl, m.CredentialRef, m.Protocol) != (saved.ConnectionName, saved.BaseUrl, saved.CredentialRef, saved.Protocol)))
         {
-            await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef }, clock.UtcNow, cancellationToken)
+            await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef, Protocol = saved.Protocol }, clock.UtcNow, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -527,7 +530,11 @@ public sealed partial class ModelSettingsService(
             .ConfigureAwait(false);
 
     /// <summary>Explicit connection test: one very short generation, which the provider may bill.</summary>
-    public async Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken)
+    public Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken) =>
+        TestAsync(connectionId, baseUrl, model, typedKey, ChatProtocol.ChatCompletions, cancellationToken);
+
+    /// <summary>Explicit connection test in <paramref name="protocol"/>: one very short generation, which the provider may bill.</summary>
+    public async Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, ChatProtocol protocol, CancellationToken cancellationToken)
     {
         var started = clock.UtcNow;
         var name = model.Trim();
@@ -539,7 +546,7 @@ public sealed partial class ModelSettingsService(
         {
             var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
             secrets.Add(key); // A typed key never passes the key store; the log scrubs it all the same (D2).
-            var snapshot = new ModelSnapshot("connection-test", normalized, ChatProtocol.ChatCompletions, name, "connection-test", MaxOutputTokens: 16, ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions));
+            var snapshot = new ModelSnapshot("connection-test", normalized, protocol, name, "connection-test", MaxOutputTokens: 16, ModelCapabilities.DefaultsFor(protocol));
             var request = new ChatRequest(snapshot, [new ChatTurn(ChatRole.User, "Reply with the single word OK.")]);
             result = Failed(Core.Conversations.GenerationErrorKind.InvalidResponse, "The stream ended without completing.");
             await foreach (var item in client.StreamAsync(request, key, cancellationToken).ConfigureAwait(false))

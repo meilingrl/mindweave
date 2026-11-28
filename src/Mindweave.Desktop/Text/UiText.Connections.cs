@@ -7,6 +7,11 @@ namespace Mindweave.Desktop.Text;
 // Several model connections and the current model (requirements v0.34 §10.11.2; design ask-anywhere.md).
 public static partial class UiText
 {
+    public static string ProviderAnthropic => T("Anthropic (Claude)", "Anthropic（Claude）");
+    public static string ProtocolLabel => T("Protocol", "协议");
+    public static string ProtocolHint => T(
+        "Messages is Anthropic’s own protocol: with it Claude shows its reasoning and reuses cached input. Chat Completions is the compatible one most services speak.",
+        "Messages 是 Anthropic 自己的协议，用它时 Claude 会显示推理，也能复用缓存的输入；Chat Completions 是大多数服务都支持的兼容协议。");
     public static string AddConnection => T("Add connection", "添加连接");
     public static string AddModel => T("Add model", "添加模型");
     public static string UseModel => T("Use", "使用");
@@ -59,6 +64,7 @@ public static partial class UiText
     public static string ProtocolName(ChatProtocol protocol) => protocol switch
     {
         ChatProtocol.ChatCompletions => "Chat Completions",
+        ChatProtocol.Messages => "Messages",
         _ => protocol.ToString(),
     };
 

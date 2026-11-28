@@ -8,6 +8,9 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 /// </summary>
 public sealed record ProviderPreset(Func<string> NameOf, string? BaseUrl, Func<string>? KeyPlaceholderOf = null, params string[] Aliases)
 {
+    /// <summary>The protocol the preset's service is used with (requirements §10.11.2, item 1).</summary>
+    public Mindweave.Core.Models.ChatProtocol Protocol { get; init; } = Mindweave.Core.Models.ChatProtocol.ChatCompletions;
+
     public string Name => NameOf();
 
     public string? KeyPlaceholder => KeyPlaceholderOf?.Invoke();
@@ -26,6 +29,9 @@ public static class ProviderPresets
     public static ProviderPreset DeepSeek { get; } = new(() => "DeepSeek", "https://api.deepseek.com", null, "https://api.deepseek.com/v1");
 
     public static ProviderPreset OpenAI { get; } = new(() => "OpenAI", "https://api.openai.com/v1");
+
+    /// <summary>Anthropic's own service in its Messages protocol, where reasoning and prompt caching work (design ask-anywhere.md).</summary>
+    public static ProviderPreset Anthropic { get; } = new(() => UiText.ProviderAnthropic, "https://api.anthropic.com/v1") { Protocol = Mindweave.Core.Models.ChatProtocol.Messages };
 
     public static ProviderPreset DashScope { get; } = new(() => UiText.ProviderDashScope, "https://dashscope.aliyuncs.com/compatible-mode/v1");
 
@@ -46,7 +52,7 @@ public static class ProviderPresets
     public static ProviderPreset Custom { get; } = new(() => UiText.ProviderCustom, null);
 
     public static IReadOnlyList<ProviderPreset> All { get; } =
-        [DeepSeek, OpenAI, DashScope, Moonshot, Zhipu, OpenRouter, SiliconFlow, Ollama, Custom];
+        [DeepSeek, OpenAI, Anthropic, DashScope, Moonshot, Zhipu, OpenRouter, SiliconFlow, Ollama, Custom];
 
     /// <summary>The preset whose address (or an alias) is <paramref name="baseUrl"/>, ignoring case of scheme and host and a trailing slash.</summary>
     public static ProviderPreset? Match(string? baseUrl)

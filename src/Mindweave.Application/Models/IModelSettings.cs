@@ -58,6 +58,9 @@ public interface IModelSettings
     /// <summary>The explicit connection test with the typed key, or the saved key of <paramref name="connectionId"/>.</summary>
     Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);
 
+    /// <summary>The explicit connection test in the connection's protocol.</summary>
+    Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, ChatProtocol protocol, CancellationToken cancellationToken);
+
     /// <summary>
     /// Whether the active model can do <paramref name="capability"/> (take images, call tools, …): the one question a
     /// feature asks before offering something that needs it, instead of looking at the service or model name (E4).
