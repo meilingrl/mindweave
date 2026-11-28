@@ -54,7 +54,7 @@ internal sealed class PageFactory(
     Application.Diagnostics.IFailureDetailsSource failures,
     Application.Diagnostics.IRequestList requestList,
     DiagnosticPackageViewModel diagnosticPackage,
-    Application.Credentials.KeyRemovalService keyRemoval,
+    Application.Credentials.IKeyRemoval keyRemoval,
     Application.Preferences.IPersonalNote personalNote) : IPageFactory
 {
     public PageViewModel Create(ContentRoute route, PageContext context) => route switch

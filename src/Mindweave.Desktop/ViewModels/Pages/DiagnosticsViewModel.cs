@@ -79,11 +79,11 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     private readonly ISystemShell _shell;
     private readonly Action _export;
     private readonly TimeProvider _time;
-    private readonly KeyRemovalService _keys;
+    private readonly IKeyRemoval _keys;
     private MessageId? _pendingAnswer;
     private int _reads;
 
-    public DiagnosticsViewModel(AppEnvironment environment, IRequestList requests, ISystemShell shell, Action export, TimeProvider time, KeyRemovalService keys)
+    public DiagnosticsViewModel(AppEnvironment environment, IRequestList requests, ISystemShell shell, Action export, TimeProvider time, IKeyRemoval keys)
         : base(DiagnosticsRoute.Instance)
     {
         Environment = environment;
@@ -135,9 +135,6 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
 
     [ObservableProperty]
     public partial bool KeysStatusIsError { get; private set; }
-
-    /// <summary>The latest removal of every key (tests).</summary>
-    internal Task KeysRemoved { get; private set; } = Task.CompletedTask;
 
     /// <summary>The latest read (tests).</summary>
     internal Task Loaded { get; private set; }
@@ -202,9 +199,7 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     private void CancelRemoveAllKeys() => IsConfirmingKeysRemoval = false;
 
     [RelayCommand(CanExecute = nameof(CanRemoveKeys))]
-    private Task ConfirmRemoveAllKeys() => KeysRemoved = RemoveAllKeysAsync();
-
-    private async Task RemoveAllKeysAsync()
+    private async Task ConfirmRemoveAllKeysAsync()
     {
         IsConfirmingKeysRemoval = false;
         IsRemovingKeys = true;
