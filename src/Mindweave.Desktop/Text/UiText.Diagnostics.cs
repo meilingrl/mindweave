@@ -113,4 +113,40 @@ public static partial class UiText
     public static string DiagnosticLogs(int files, long bytes) => files == 0 ? T("Logs: none yet", "日志：暂无") : T(
         string.Format(Culture, "Logs: {0} {1}, {2}", files, files == 1 ? "file" : "files", FormatSize(bytes)),
         string.Format(CultureInfo.CurrentCulture, "日志：{0} 个文件，{1}", files, FormatSize(bytes)));
+
+    // 密钥 on 诊断 (D2 §2.3): removing every key of Mindweave, for before the app is deleted. It asks once.
+    public static string KeysSection => T("Keys", "密钥");
+
+    /// <summary>Where the keys are, named as the system names its store.</summary>
+    public static string KeysIntro => OperatingSystem.IsWindows()
+        ? T(
+            "The model key, the web search key and the secrets of MCP servers are kept in Windows Credential Manager, not in Mindweave’s data. Deleting the app leaves them there, so remove them here first.",
+            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 Windows 凭据管理器中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在这里移除。")
+        : T(
+            "The model key, the web search key and the secrets of MCP servers are kept in the macOS keychain, not in Mindweave’s data. Deleting the app leaves them there, so remove them here first.",
+            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 macOS 钥匙串中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在这里移除。");
+
+    public static string RemoveAllKeys => T("Remove all keys…", "移除所有密钥…");
+    public static string RemoveAllKeysQuestion => T(
+        "Remove every key of Mindweave from this computer? Running answers stop. The model connection and web search need their keys again, and MCP servers with secrets must be added again. This can’t be undone.",
+        "要从这台电脑移除 Mindweave 的所有密钥吗？正在进行的回答会停止。模型连接和网络搜索需要重新填写密钥，带密钥的 MCP 服务器需要重新添加。此操作无法撤销。");
+    public static string RemoveAllKeysYes => T("Remove all keys", "移除所有密钥");
+    public static string RemoveAllKeysNo => T("Cancel", "取消");
+    public static string RemovingAllKeys => T("Removing the keys…", "正在移除密钥…");
+
+    /// <summary>What “移除所有密钥” did; <paramref name="left"/> items the store would not delete.</summary>
+    public static string AllKeysRemoved(int removed, int left) => (removed, left) switch
+    {
+        (0, 0) => T("This computer holds no keys of Mindweave.", "这台电脑上没有 Mindweave 的密钥。"),
+        (_, 0) => T(
+            "Removed " + Plural(removed, "key", "keys") + " of Mindweave from this computer.",
+            string.Format(CultureInfo.CurrentCulture, "已从这台电脑移除 Mindweave 的 {0} 个密钥。", removed)),
+        _ => T(
+            string.Format(Culture, "Removed {0}; {1} couldn’t be removed. Unlock the system’s key store and try again. If they stay, delete the items whose name starts with “Mindweave” in {2}.", removed, left, OperatingSystem.IsWindows() ? "Credential Manager" : "Keychain Access"),
+            string.Format(CultureInfo.CurrentCulture, "已移除 {0} 个，另有 {1} 个未能移除。请解锁系统的密钥存储后重试；如果仍然留着，请在{2}中删除名称以“Mindweave”开头的项目。", removed, left, OperatingSystem.IsWindows() ? "凭据管理器" : "钥匙串访问")),
+    };
+
+    public static string AllKeysRemoveFailed(string detail) => T(
+        $"The keys couldn’t be removed: the system’s key store is unavailable ({detail}). Unlock it and try again; nothing was removed.",
+        $"未能移除密钥：系统的密钥存储不可用（{detail}）。请解锁后重试；没有移除任何密钥。");
 }

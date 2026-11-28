@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Avalonia.VisualTree;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Mindweave.Application.Languages;
@@ -80,6 +83,55 @@ public class DiagnosticsGalleryTests
             window.UpdateLayout();
             Screenshots.Capture(window, $"diagnostics-4-dialog-{look}");
             app.Root.DiagnosticPackage.CloseCommand.Execute(null);
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>The 密钥 card (D2 §2.3): as it is, asking, and after the removal. keys-*.png.</summary>
+    [AvaloniaTheory]
+    [InlineData("Light", UiLanguage.English)]
+    [InlineData("Dark", UiLanguage.English)]
+    [InlineData("Light", UiLanguage.Chinese)]
+    [InlineData("Dark", UiLanguage.Chinese)]
+    public async Task Keys_as_they_look(string theme, UiLanguage language)
+    {
+        var shots = Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR");
+        Assert.SkipWhen(string.IsNullOrEmpty(shots), "Screenshots only.");
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language);
+        try
+        {
+            var english = language == UiLanguage.English;
+            await using var app = DesktopHarness.Create();
+            var window = app.ShowWindow(1100, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+            var look = $"{theme.ToLowerInvariant()}-{(english ? "en" : "zh")}";
+            await app.StartWithWorkspaceAsync(english ? "History of railways" : "铁路史");
+            await app.ConfigureModelAsync();
+            await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
+            app.Credentials.Items["c/left-behind"] = "sk-old";
+
+            app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
+            Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);
+            var diagnostics = Assert.IsType<DiagnosticsViewModel>(app.Workbench.CurrentPage);
+            await diagnostics.Loaded;
+
+            async Task ShotAsync(string name)
+            {
+                window.UpdateLayout();
+                window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "KeysCard").BringIntoView();
+                await Task.Delay(300, CancellationToken.None);
+                window.UpdateLayout();
+                Screenshots.Capture(window, $"keys-{name}-{look}");
+            }
+
+            await ShotAsync("1-card");
+            diagnostics.RemoveAllKeysCommand.Execute(null);
+            await ShotAsync("2-asked");
+            await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+            await ShotAsync("3-removed");
         }
         finally
         {

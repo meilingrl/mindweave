@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using System.IO.Compression;
 using Avalonia.Headless.XUnit;
+using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Export;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Text;
@@ -73,6 +75,59 @@ public sealed class DiagnosticsUiTests : IDisposable
         var open = Assert.Single(diagnostics.Rows, r => r.IsOpen);
         Assert.Equal(page.Messages[1].Id, open.Row.Answer);
         Assert.Contains("req_link_1", open.Details.DetailsText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// D2 §2.3: “移除所有密钥” asks once and removes nothing before the yes; then every item goes and the model connection
+    /// reads as not set up. With the store locked nothing is removed and the page says to unlock and retry.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Remove_all_keys_asks_once_then_removes_every_key()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
+        await app.StartWithWorkspaceAsync("铁路史");
+        await app.ConfigureModelAsync();
+        await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
+        app.Credentials.Items["c/left-behind"] = "sk-old";
+        var diagnostics = await OpenDiagnosticsAsync(app);
+        window.UpdateLayout();
+        var button = UiTree.Find<Button>(window, "RemoveAllKeys");
+
+        diagnostics.RemoveAllKeysCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.True(diagnostics.IsConfirmingKeysRemoval);
+        Assert.False(button.IsVisible);
+        Assert.True(UiTree.Find<Border>(window, "RemoveAllKeysConfirm").IsVisible);
+        diagnostics.CancelRemoveAllKeysCommand.Execute(null);
+        Assert.False(diagnostics.IsConfirmingKeysRemoval);
+        Assert.Equal(3, app.Credentials.Items.Count);
+
+        app.Credentials.Unavailable = true;
+        diagnostics.RemoveAllKeysCommand.Execute(null);
+        await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+        Assert.True(diagnostics.KeysStatusIsError);
+        Assert.StartsWith(UiText.AllKeysRemoveFailed("x")[..12], diagnostics.KeysStatus, StringComparison.Ordinal);
+        app.Credentials.Unavailable = false;
+        Assert.Equal(3, app.Credentials.Items.Count);
+
+        diagnostics.RemoveAllKeysCommand.Execute(null);
+        await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+
+        Assert.Empty(app.Credentials.Items);
+        Assert.False(diagnostics.KeysStatusIsError);
+        Assert.Equal(UiText.AllKeysRemoved(3, 0), diagnostics.KeysStatus);
+        Assert.True(button.IsVisible);
+        Assert.Null(await app.Services.GetRequiredService<Application.Models.ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
+    }
+
+    private static async Task<DiagnosticsViewModel> OpenDiagnosticsAsync(DesktopHarness app)
+    {
+        app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
+        Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);
+        var diagnostics = Assert.IsType<DiagnosticsViewModel>(app.Workbench.CurrentPage);
+        await diagnostics.Loaded;
+        return diagnostics;
     }
 
     [AvaloniaFact]
