@@ -52,10 +52,10 @@ internal sealed class PageFactory(
     LanguageSwitch language,
     TextWidth textWidth,
     Application.Diagnostics.IFailureDetailsSource failures,
+    Application.Preferences.IPersonalNote personalNote,
     Application.Diagnostics.IRequestList requestList,
     DiagnosticPackageViewModel diagnosticPackage,
-    Application.Credentials.IKeyRemoval keyRemoval,
-    Application.Preferences.IPersonalNote personalNote) : IPageFactory
+    Application.Credentials.IKeyRemoval keyRemoval) : IPageFactory
 {
     public PageViewModel Create(ContentRoute route, PageContext context) => route switch
     {
