@@ -123,6 +123,7 @@ public class ModelConnectionsTests
         await h.Models.SetCurrentAsync(other.ModelConfigId, Ct);
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.TitleEndedAsync(sent.Conversation); // The title is asked with the same key; removing would stop it.
         var answer = sent.Answer!.Value;
 
         Assert.Equal(new AnsweringModel("other-model", "Other", "other.example"), (await h.Models.AnsweredByAsync([answer], Ct))[answer]);

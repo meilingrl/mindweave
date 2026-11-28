@@ -37,8 +37,11 @@ public static class ProviderPresets
 
     public static ProviderPreset SiliconFlow { get; } = new(() => UiText.ProviderSiliconFlow, "https://api.siliconflow.cn/v1");
 
-    /// <summary>Ollama on this machine does not check the key, but a key is still required to save (any text will do).</summary>
-    public static ProviderPreset Ollama { get; } = new(() => UiText.ProviderOllama, "http://localhost:11434/v1", () => UiText.OllamaKeyPlaceholder, "http://127.0.0.1:11434/v1");
+    /// <summary>
+    /// The ready entry for a model server on this machine (requirements §10.11.2, item 5): Ollama's address, no key. Mindweave
+    /// neither installs nor starts it; the settings link to how.
+    /// </summary>
+    public static ProviderPreset Ollama { get; } = new(() => UiText.ProviderOllama, "http://localhost:11434/v1", null, "http://127.0.0.1:11434/v1");
 
     public static ProviderPreset Custom { get; } = new(() => UiText.ProviderCustom, null);
 

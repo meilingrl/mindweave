@@ -95,7 +95,7 @@ internal sealed partial class ConversationTitler
             return;
         }
 
-        var model = await _models.GetActiveSnapshotAsync(CancellationToken.None).ConfigureAwait(false);
+        var model = await _models.GetSnapshotAsync(Models.ModelRole.Background, CancellationToken.None).ConfigureAwait(false);
         if (model is null || _health.IsBlocked)
         {
             return;

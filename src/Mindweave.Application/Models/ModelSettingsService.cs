@@ -74,6 +74,13 @@ public static class ServiceAddress
         Uri.TryCreate((savedBaseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var saved)
         && Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var current)
         && Uri.Compare(saved, current, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
+    /// <summary>
+    /// A server on this machine (requirements §10.11.2, item 5): it may be saved and asked without a key, and what is sent to
+    /// it stays on the machine.
+    /// </summary>
+    public static bool IsOnThisMachine(string? baseUrl) =>
+        Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback;
 }
 
 /// <summary>What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.</summary>
@@ -179,8 +186,38 @@ public sealed partial class ModelSettingsService(
     public async Task<ModelSnapshot?> GetActiveSnapshotAsync(CancellationToken cancellationToken) =>
         SnapshotOf(await store.GetActiveAsync(cancellationToken).ConfigureAwait(false));
 
+    /// <summary>
+    /// The snapshot a task of <paramref name="role"/> is accepted with (architecture §7.5): the model for background work is
+    /// the current model while none is chosen. Null when the model the role resolves to cannot be used (nothing configured,
+    /// or its key removed); nothing else is chosen in its place.
+    /// </summary>
+    public async Task<ModelSnapshot?> GetSnapshotAsync(ModelRole role, CancellationToken cancellationToken) => role switch
+    {
+        ModelRole.Current => await GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false),
+        ModelRole.Background => await store.GetRoleAsync(ModelRole.Background, cancellationToken).ConfigureAwait(false) is { } chosen
+            ? SnapshotOf(chosen)
+            : await GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false),
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+    };
+
+    /// <summary>The model chosen for background work; null means the current model (the default).</summary>
+    public Task<ModelSettings?> GetBackgroundAsync(CancellationToken cancellationToken) => store.GetRoleAsync(ModelRole.Background, cancellationToken);
+
+    /// <summary>Chooses the model for background work, or null for "the same as the current model".</summary>
+    public async Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken)
+    {
+        if (modelConfigId is not null && (await store.ListAsync(cancellationToken).ConfigureAwait(false)).All(m => m.ModelConfigId != modelConfigId))
+        {
+            throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+        }
+
+        await store.SetRoleAsync(ModelRole.Background, modelConfigId, cancellationToken).ConfigureAwait(false);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A usable snapshot: a key is saved, or none is needed because the server is on this machine.</summary>
     private static ModelSnapshot? SnapshotOf(ModelSettings? settings) =>
-        settings is null || settings.CredentialRef.Length == 0
+        settings is null || (settings.CredentialRef.Length == 0 && !ServiceAddress.IsOnThisMachine(settings.BaseUrl))
             ? null
             : new ModelSnapshot(settings.ModelConfigId, settings.BaseUrl, settings.Protocol, settings.Model, settings.CredentialRef, settings.MaxOutputTokens, settings.Capabilities);
 
@@ -271,10 +308,13 @@ public sealed partial class ModelSettingsService(
             credentialRef = newRef;
         }
 
-        if (string.IsNullOrEmpty(credentialRef))
+        // A server on this machine needs no key (requirements §10.11.2, item 5): it is saved with an empty reference.
+        if (string.IsNullOrEmpty(credentialRef) && !ServiceAddress.IsOnThisMachine(baseUrl))
         {
             throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
         }
+
+        credentialRef ??= string.Empty;
 
         // A blank name is the host; a model added to a saved connection keeps the connection's name.
         var name = !string.IsNullOrWhiteSpace(input.Name) ? input.Name.Trim()
@@ -465,6 +505,22 @@ public sealed partial class ModelSettingsService(
         return await client.ListModelsAsync(normalized, key, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// What a server on this machine says about <paramref name="model"/> (requirements §10.11.2, item 5): its capabilities and
+    /// context, where it tells; null for any other server or when it tells nothing. Not a generation request.
+    /// </summary>
+    public async Task<ModelDetails?> DescribeModelAsync(string? connectionId, string baseUrl, string? typedKey, string model, CancellationToken cancellationToken)
+    {
+        var normalized = NormalizeBaseUrl(baseUrl);
+        if (!ServiceAddress.IsOnThisMachine(normalized) || string.IsNullOrWhiteSpace(model))
+        {
+            return null;
+        }
+
+        var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
+        return await client.DescribeModelAsync(normalized, key, model.Trim(), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Tests the current model's connection; see the overload with a connection.</summary>
     public async Task<ConnectionTestResult> TestAsync(string baseUrl, string model, string? typedKey, CancellationToken cancellationToken) =>
         await TestAsync((await store.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.ConnectionId, baseUrl, model, typedKey, cancellationToken)
@@ -553,13 +609,12 @@ public sealed partial class ModelSettingsService(
         }
 
         var saved = connectionId is null ? null : await ConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
-        if (saved is null || !ServiceAddress.SameService(saved.BaseUrl, normalizedBaseUrl))
-        {
-            throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
-        }
+        var key = saved is null || !ServiceAddress.SameService(saved.BaseUrl, normalizedBaseUrl) || saved.CredentialRef.Length == 0
+            ? null
+            : await credentials.ReadAsync(saved.CredentialRef, cancellationToken).ConfigureAwait(false);
 
-        var key = saved.CredentialRef.Length == 0 ? null : await credentials.ReadAsync(saved.CredentialRef, cancellationToken).ConfigureAwait(false);
-        return key ?? throw new ModelSettingsException(ModelSettingsProblem.MissingKey);
+        // A server on this machine is asked without a key when it has none.
+        return key ?? (ServiceAddress.IsOnThisMachine(normalizedBaseUrl) ? string.Empty : throw new ModelSettingsException(ModelSettingsProblem.MissingKey));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A model connection was removed, with {Models} models")]

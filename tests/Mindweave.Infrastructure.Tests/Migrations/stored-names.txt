@@ -354,6 +354,7 @@ json ToolResultData.findings
 json ToolResultData.status
 key active_model_config_id
 key appearance
+key background_model_config_id
 key bold-colour
 key conversations.unread
 key last_workspace_id

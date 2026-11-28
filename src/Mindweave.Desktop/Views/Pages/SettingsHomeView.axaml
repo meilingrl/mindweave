@@ -247,12 +247,30 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button Name="AddConnection" Classes="secondary" HorizontalAlignment="Left" Command="{Binding AddConnectionCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" />
-              <TextBlock Text="{x:Static t:UiText.AddConnection}" />
-            </StackPanel>
-          </Button>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Name="AddConnection" Classes="secondary" Command="{Binding AddConnectionCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" />
+                <TextBlock Text="{x:Static t:UiText.AddConnection}" />
+              </StackPanel>
+            </Button>
+            <!-- The ready entry for a model server on this machine (requirements §10.11.2, item 5). -->
+            <Button Name="AddLocalServer" Classes="secondary" Command="{Binding AddLocalServerCommand}" Content="{x:Static t:UiText.AddLocalServer}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="2,-4,0,0">
+            <TextBlock Name="LocalServerHint" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{x:Static t:UiText.LocalServerHint}" />
+            <Button Grid.Column="1" Name="LocalServerHowTo" Classes="quiet small" VerticalAlignment="Center" Content="{x:Static t:UiText.LocalServerHowTo}"
+                    ToolTip.Tip="https://ollama.com/download" Click="OnLocalServerHowTo" />
+          </Grid>
+          <!-- The model for background work (requirements §10.11.2, item 3): the current model unless another is chosen. -->
+          <Grid Name="BackgroundModelRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,8,0,0">
+            <TextBlock Classes="field-label" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.BackgroundModelLabel}" />
+            <ComboBox Grid.Column="1" Name="BackgroundModel" Classes="settings" MinWidth="260" HorizontalAlignment="Left"
+                      ItemsSource="{Binding BackgroundChoices}" SelectedItem="{Binding Background}" AutomationProperties.Name="{x:Static t:UiText.BackgroundModelLabel}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static t:UiText.BackgroundModelHint}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="BackgroundModelStatus" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="{Binding BackgroundStatus}" IsVisible="{Binding BackgroundStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Grid>
         </StackPanel>
         <StackPanel DataContext="{Binding Model}" x:DataType="vm:ModelSettingsViewModel" Spacing="12">
           <!-- What the form below edits; only with the list (onboarding shows the form alone). -->

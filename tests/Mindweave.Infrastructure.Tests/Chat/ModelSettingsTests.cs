@@ -92,9 +92,10 @@ public class ModelSettingsTests
         await h.WaitForAnswerAsync(sent.Answer!.Value);
 
         // D2 §2.7 scenario 7: the end of the task cleans up, without another save.
+        // The cleanup deletes the item first and writes the shorter list after it, so both are waited for.
         await ChatHarness.UntilAsync(() => !h.Credentials.Items.ContainsKey(oldRef));
+        await ChatHarness.UntilAsync(async () => (await h.Settings.RetiredCredentialRefsAsync(Ct)).Count == 0);
         Assert.Equal("sk-new", Assert.Single(h.Credentials.Items).Value);
-        Assert.Empty(await h.Settings.RetiredCredentialRefsAsync(Ct));
     }
 
     private static IEnumerable<string> Rows(Microsoft.Data.Sqlite.SqliteConnection c)

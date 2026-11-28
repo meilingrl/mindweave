@@ -26,6 +26,11 @@ internal sealed class RefusingSettingsStore
         public Task SetActiveAsync(string modelConfigId, CancellationToken cancellationToken) =>
             Refused() ?? inner.SetActiveAsync(modelConfigId, cancellationToken);
 
+        public Task<ModelSettings?> GetRoleAsync(Application.Models.ModelRole role, CancellationToken cancellationToken) => inner.GetRoleAsync(role, cancellationToken);
+
+        public Task SetRoleAsync(Application.Models.ModelRole role, string? modelConfigId, CancellationToken cancellationToken) =>
+            Refused() ?? inner.SetRoleAsync(role, modelConfigId, cancellationToken);
+
         public Task DeleteModelAsync(string modelConfigId, CancellationToken cancellationToken) =>
             Refused() ?? inner.DeleteModelAsync(modelConfigId, cancellationToken);
 

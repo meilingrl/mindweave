@@ -200,7 +200,11 @@ public sealed class SummaryService : ISummaries
 
         var task = new GenerationTaskRecord(
             GenerationTaskId.New(), GenerationTaskKind.Summary, conversation, null, model, [.. plan.RawItems.Select(i => i.Message.Id).Where(id => id != request.Id)], now,
-            toSeq, existing?.Node.Current.Value);
+            toSeq, existing?.Node.Current.Value)
+        {
+            // The summary is the current model's; compressing older content is background work (architecture §7.5).
+            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
+        };
         try
         {
             // Checked inside the write: a hidden conversation never gets a summary task, whatever the page showed.

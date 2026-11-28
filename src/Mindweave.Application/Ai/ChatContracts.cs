@@ -182,4 +182,17 @@ public interface IChatClient
 
     /// <summary>Lists model identifiers the service reports. Does not generate and should not be billed.</summary>
     Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What a server says about one of its models (requirements §10.11.2, item 5): what it can do and the context it runs with,
+    /// where it tells. Null when it tells nothing. Does not generate.
+    /// </summary>
+    Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken) =>
+        Task.FromResult<ModelDetails?>(null);
 }
+
+/// <summary>
+/// What a server said about a model: its capabilities (only those it named are on; a capability it did not name is off) and
+/// the context it runs with. Either may be unknown.
+/// </summary>
+public sealed record ModelDetails(ModelCapabilities? Capabilities, int? ContextWindowTokens);

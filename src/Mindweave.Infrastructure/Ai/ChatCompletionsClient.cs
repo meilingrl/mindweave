@@ -184,6 +184,19 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter");
     }
 
+    /// <summary>
+    /// The reason a connection failed. For a server on this machine it says that nothing answers there (requirements §10.11.2,
+    /// the local server not running): the usual cause, and the fix is on this machine.
+    /// </summary>
+    internal static string Unreachable(string baseUrl, HttpRequestException ex) =>
+        Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) && uri.IsLoopback && ex.InnerException is System.Net.Sockets.SocketException
+            ? $"Nothing answers at {uri.Authority} on this computer; is the model server running? ({ex.Message})"
+            : ex.Message;
+
+    /// <summary>What a server on this machine says about a model (<see cref="LocalModelDetails"/>); nothing for any other server.</summary>
+    public Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken) =>
+        LocalModelDetails.ReadAsync(http, baseUrl, apiKey, model, options.ModelListTimeout, cancellationToken);
+
     public async Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
         try
@@ -215,7 +228,10 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
         else
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            if (apiKey.Length > 0)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            }
         }
 
         try
@@ -239,7 +255,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
         catch (HttpRequestException ex)
         {
-            throw new ChatClientException(GenerationErrorKind.Network, ex.Message, ex);
+            throw new ChatClientException(GenerationErrorKind.Network, Unreachable(baseUrl, ex), ex);
         }
         catch (JsonException ex)
         {
@@ -333,7 +349,12 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         {
             Content = JsonContent.Create(body),
         };
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        if (apiKey.Length > 0)
+        {
+            // A server on this machine saved without a key is asked without one (requirements §10.11.2, item 5).
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        }
+
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
         using var firstByte = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -353,7 +374,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         catch (HttpRequestException ex)
         {
             response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Network, ex.Message, ex);
+            throw new ChatClientException(GenerationErrorKind.Network, Unreachable(request.Model.BaseUrl, ex), ex);
         }
         catch
         {

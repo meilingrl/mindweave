@@ -11,12 +11,24 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
     private const string ActiveKey = "active_model_config_id";
     private const string RetiredKey = "retired_credential_refs";
 
+    /// <summary>The model for background work (requirements §10.11.2, item 3); no row means the current model.</summary>
+    private const string BackgroundKey = "background_model_config_id";
+
     /// <summary>The keys of <c>app_state</c> that name a model by its ID: each is unset when that model goes.</summary>
-    private static readonly string[] RoleKeys = [ActiveKey];
+    private static readonly string[] RoleKeys = [ActiveKey, BackgroundKey];
+
+    private static string KeyOf(Application.Models.ModelRole role) => role switch
+    {
+        Application.Models.ModelRole.Current => ActiveKey,
+        Application.Models.ModelRole.Background => BackgroundKey,
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Not stored yet."),
+    };
 
     private const string Columns = "c.id, c.name, c.base_url, c.protocol, c.credential_ref, m.id, m.model, m.max_output_tokens, m.capabilities";
 
-    public Task<ModelSettings?> GetActiveAsync(CancellationToken cancellationToken) =>
+    public Task<ModelSettings?> GetActiveAsync(CancellationToken cancellationToken) => GetRoleAsync(Application.Models.ModelRole.Current, cancellationToken);
+
+    public Task<ModelSettings?> GetRoleAsync(Application.Models.ModelRole role, CancellationToken cancellationToken) =>
         database.ReadAsync(
             connection =>
             {
@@ -26,7 +38,7 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
                     JOIN model_config m ON m.id = s.value
                     JOIN service_connection c ON c.id = m.connection_id
                     WHERE s.key = $key;
-                    """, ("$key", ActiveKey));
+                    """, ("$key", KeyOf(role)));
                 using var reader = command.ExecuteReader();
                 return reader.Read() ? Read(reader) : null;
             },
@@ -109,6 +121,15 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
 
     public Task SetActiveAsync(string modelConfigId, CancellationToken cancellationToken) =>
         database.WriteAsync((connection, transaction) => SetActive(connection, transaction, modelConfigId), cancellationToken);
+
+    public Task SetRoleAsync(Application.Models.ModelRole role, string? modelConfigId, CancellationToken cancellationToken) =>
+        database.WriteAsync(
+            (connection, transaction) => modelConfigId is null
+                ? connection.Execute(transaction, "DELETE FROM app_state WHERE key = $key;", ("$key", KeyOf(role)))
+                : connection.Execute(transaction,
+                    "INSERT INTO app_state (key, value) VALUES ($key, $value) ON CONFLICT (key) DO UPDATE SET value = excluded.value;",
+                    ("$key", KeyOf(role)), ("$value", modelConfigId)),
+            cancellationToken);
 
     private static int SetActive(SqliteConnection connection, SqliteTransaction transaction, string modelConfigId) =>
         connection.Execute(transaction,

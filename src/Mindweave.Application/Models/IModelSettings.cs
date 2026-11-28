@@ -21,6 +21,12 @@ public interface IModelSettings
     /// <summary>Makes a saved model the current model for all questions accepted from now on.</summary>
     Task SetCurrentAsync(string modelConfigId, CancellationToken cancellationToken);
 
+    /// <summary>The model chosen for background work; null means the same as the current model.</summary>
+    Task<ModelSettings?> GetBackgroundAsync(CancellationToken cancellationToken);
+
+    /// <summary>Chooses the model for background work; null returns it to the current model.</summary>
+    Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken);
+
     /// <summary>Saves one model and its connection's fields; returns what was saved.</summary>
     Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
 
@@ -45,6 +51,9 @@ public interface IModelSettings
 
     /// <summary>Lists models with the typed key, or the saved key of <paramref name="connectionId"/> (null: a new connection).</summary>
     Task<IReadOnlyList<string>> DiscoverModelsAsync(string? connectionId, string baseUrl, string? typedKey, CancellationToken cancellationToken);
+
+    /// <summary>What a server on this machine says about one of its models; null elsewhere or when it tells nothing.</summary>
+    Task<Ai.ModelDetails?> DescribeModelAsync(string? connectionId, string baseUrl, string? typedKey, string model, CancellationToken cancellationToken);
 
     /// <summary>The explicit connection test with the typed key, or the saved key of <paramref name="connectionId"/>.</summary>
     Task<ConnectionTestResult> TestAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);

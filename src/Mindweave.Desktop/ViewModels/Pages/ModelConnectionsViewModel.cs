@@ -69,6 +69,12 @@ public sealed class ModelConnectionItem
     public IAsyncRelayCommand AddModelCommand { get; }
 }
 
+/// <summary>One choice of the model for background work: "same as the current model" (null) or a saved model.</summary>
+public sealed record BackgroundChoice(string? ModelConfigId, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// 设置 › 模型连接 as a list (requirements §10.11.2, item 1): the saved connections with their models, which is current, and
 /// the way to add a connection or a model. The form under it (<see cref="ModelSettingsViewModel"/>) edits one of them.
@@ -100,6 +106,57 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 
     [ObservableProperty]
     public partial bool HasConnections { get; private set; }
+
+    /// <summary>The choices for the model for background work: the current model first, then every saved model.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<BackgroundChoice> BackgroundChoices { get; private set; } = [];
+
+    /// <summary>The model for background work (requirements §10.11.2, item 3); choosing one saves it at once.</summary>
+    [ObservableProperty]
+    public partial BackgroundChoice? Background { get; set; }
+
+    /// <summary>Why the last choice could not be saved; null after a save that worked.</summary>
+    [ObservableProperty]
+    public partial string? BackgroundStatus { get; private set; }
+
+    private bool _showingBackground;
+
+    partial void OnBackgroundChanged(BackgroundChoice? value)
+    {
+        if (!_showingBackground && value is not null)
+        {
+            _ = SaveBackgroundAsync(value);
+        }
+    }
+
+    private async Task SaveBackgroundAsync(BackgroundChoice choice)
+    {
+        try
+        {
+            await _settings.SetBackgroundAsync(choice.ModelConfigId, CancellationToken.None);
+            BackgroundStatus = null;
+        }
+#pragma warning disable CA1031 // Said beside the choice; the next read shows what is saved.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            BackgroundStatus = UiText.BackgroundModelSaveFailed;
+        }
+    }
+
+    /// <summary>
+    /// The ready entry for a model server on this machine (requirements §10.11.2, item 5): a new connection with the local
+    /// server's address and no key, and its models listed at once (nothing leaves the machine, nothing is billed).
+    /// </summary>
+    [RelayCommand]
+    private async Task AddLocalServerAsync()
+    {
+        await Editor.ShowAsync(ModelTarget.NewConnection);
+        Editor.SelectedProvider = ProviderPresets.Ollama;
+        MarkEditing();
+        await Editor.DiscoverCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
     private async Task AddConnectionAsync()
@@ -204,6 +261,23 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
 
         HasConnections = Connections.Count > 0;
+        string? background;
+        try
+        {
+            background = (await _settings.GetBackgroundAsync(CancellationToken.None))?.ModelConfigId;
+        }
+#pragma warning disable CA1031 // A display: the choice shows the default until the setting can be read.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            background = null;
+        }
+
+        _showingBackground = true;
+        BackgroundChoices = [new BackgroundChoice(null, UiText.BackgroundModelSame), .. all.Select(m => new BackgroundChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
+        Background = BackgroundChoices.FirstOrDefault(c => c.ModelConfigId == background) ?? BackgroundChoices[0];
+        _showingBackground = false;
         MarkEditing();
         Refreshed?.Invoke(this, EventArgs.Empty);
     }

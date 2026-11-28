@@ -258,6 +258,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// </summary>
     public string KeyPlaceholder =>
         SavedKeyApplies ? UiText.KeySavedPlaceholder
+        : ServiceAddress.IsOnThisMachine(BaseUrl) ? UiText.KeyNotNeededPlaceholder
         : SelectedProvider?.KeyPlaceholder ?? (HasSavedKey ? UiText.KeyOtherServicePlaceholder : UiText.KeyMissingPlaceholder);
 
     /// <summary>Every model the service listed at the last fetch.</summary>
@@ -451,6 +452,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
 
         Report(models.Count == 0 ? UiText.NoModelsFound : UiText.ModelsFound(models.Count), isError: models.Count == 0);
+        if (models.Contains(Model.Trim()))
+        {
+            await ReadLocalDetailsAsync();
+        }
 
         // Show what was found at once, whatever is already typed; typing narrows it from here.
         OpenModelList();
@@ -475,6 +480,52 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         Model = model;
         _settingModel = false;
         IsModelListOpen = false;
+        _ = ReadLocalDetailsAsync();
+    }
+
+    /// <summary>
+    /// For a server on this machine, what it says about the model in the field (requirements §10.11.2, item 5): its capabilities
+    /// and the context it runs with fill the form, as a preset would; anything it does not tell stays as declared.
+    /// </summary>
+    internal async Task ReadLocalDetailsAsync()
+    {
+        var model = Model.Trim();
+        if (!ServiceAddress.IsOnThisMachine(BaseUrl) || model.Length == 0)
+        {
+            return;
+        }
+
+        Application.Ai.ModelDetails? details;
+        try
+        {
+            details = await _settings.DescribeModelAsync(Target.ConnectionId, BaseUrl, ApiKey, model, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Only a help to fill the form: what is not read is declared by hand.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(swallowed);
+            return;
+        }
+
+        if (details is null || Model.Trim() != model)
+        {
+            return;
+        }
+
+        if (details.Capabilities is { } capabilities)
+        {
+            _capabilities = capabilities;
+            DeclaresToolCalls = capabilities.ToolCalls;
+            DeclaresImageInput = capabilities.ImageInput;
+        }
+
+        if (details.ContextWindowTokens is { } window)
+        {
+            ContextWindow = window.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Report(UiText.LocalDetailsRead((details.Capabilities ?? _capabilities) with { ContextWindowTokens = details.ContextWindowTokens }), isError: false);
     }
 
     partial void OnModelChanged(string value)
@@ -657,12 +708,12 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _shownValues = (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
         CanRemoveKey = saved.CredentialRef.Length > 0;
         HasSavedKey = await _settings.SavedKeyExistsAsync(saved.ConnectionId, CancellationToken.None);
-        if (!CanRemoveKey)
+        if (!CanRemoveKey && !ServiceAddress.IsOnThisMachine(saved.BaseUrl))
         {
             // The key was removed: the connection is not set up until one is entered.
             Report(UiText.ModelKeyNotSet, isError: false);
         }
-        else if (!HasSavedKey)
+        else if (CanRemoveKey && !HasSavedKey)
         {
             // A restored backup can point at a key replaced and deleted since: say so instead of "saved".
             Report(UiText.SavedKeyMissing, isError: true);

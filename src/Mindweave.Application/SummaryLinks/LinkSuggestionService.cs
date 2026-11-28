@@ -275,7 +275,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
 
     private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, CancellationToken stop)
     {
-        var model = await _models.GetActiveSnapshotAsync(stop).ConfigureAwait(false);
+        var model = await _models.GetSnapshotAsync(Models.ModelRole.Background, stop).ConfigureAwait(false);
         if (model is null)
         {
             return RecommendationOutcome.Refused(RecommendationProblem.NotConfigured);

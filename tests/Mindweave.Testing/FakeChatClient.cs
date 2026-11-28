@@ -395,6 +395,15 @@ public sealed class FakeChatClient : IChatClient
     /// <summary>What listing the models returns.</summary>
     public IReadOnlyList<string> Models { get; set; } = ["fake-model"];
 
+    /// <summary>What the service says about a model, by name; null tells nothing (as any server but a local one).</summary>
+    public Func<string, ModelDetails?>? Describe { get; set; }
+
+    public Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken)
+    {
+        KeysSent.Enqueue((baseUrl, apiKey));
+        return Task.FromResult(Describe?.Invoke(model));
+    }
+
     public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
         KeysSent.Enqueue((baseUrl, apiKey));

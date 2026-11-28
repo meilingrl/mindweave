@@ -344,7 +344,11 @@ public sealed partial class ConversationService : IConversations
         var run = await RunPlanAsync(workspace, id, inputs, model, options, question, cancellationToken).ConfigureAwait(false);
         var whole = budget;
         (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run);
+        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
+        {
+            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
+            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
+        };
         try
         {
             await (parent is { } received
@@ -436,7 +440,11 @@ public sealed partial class ConversationService : IConversations
         var run = await RunPlanAsync(null, id, inputs, model, options, question, cancellationToken).ConfigureAwait(false);
         var whole = budget;
         (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run);
+        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
+        {
+            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
+            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
+        };
 
         Message storedAnswer;
         try
@@ -499,7 +507,11 @@ public sealed partial class ConversationService : IConversations
         var run = await RunPlanAsync(null, id, inputs, model, options, ContentBlocks.TypedTextOf(question.Blocks), cancellationToken).ConfigureAwait(false);
         var whole = budget;
         (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run);
+        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
+        {
+            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
+            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
+        };
 
         Message stored;
         try

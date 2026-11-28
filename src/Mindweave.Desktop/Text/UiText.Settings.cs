@@ -64,7 +64,6 @@ public static partial class UiText
     public static string SavedKeyMissing => T(
         "The saved key is no longer in the system’s key store (for example, after restoring an older backup). Enter the key again and save.",
         "保存的密钥已不在系统的密钥存储中（例如恢复了较早的备份）。请重新填写密钥并保存。");
-    public static string OllamaKeyPlaceholder => T("Not checked by the service on this computer; enter anything", "本机服务不校验，可填任意内容");
     public static string ConnectionNamePlaceholder => T("Optional", "可选");
     public static string ModelPlaceholder => T("Choose or enter a model name", "选择或输入模型名称");
     public static string ShowModels => T("Show model list", "显示模型列表");

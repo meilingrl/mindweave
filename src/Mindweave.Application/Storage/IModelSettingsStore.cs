@@ -44,6 +44,12 @@ public interface IModelSettingsStore
     /// <summary>Makes a saved model the current model.</summary>
     Task SetActiveAsync(string modelConfigId, CancellationToken cancellationToken);
 
+    /// <summary>The model chosen for <paramref name="role"/>; null when none is (the current model's own role reads <see cref="GetActiveAsync"/>).</summary>
+    Task<ModelSettings?> GetRoleAsync(Models.ModelRole role, CancellationToken cancellationToken);
+
+    /// <summary>Chooses a saved model for <paramref name="role"/>, or none (null): the role's default applies.</summary>
+    Task SetRoleAsync(Models.ModelRole role, string? modelConfigId, CancellationToken cancellationToken);
+
     /// <summary>Deletes one model. A role that pointed at it is unset.</summary>
     Task DeleteModelAsync(string modelConfigId, CancellationToken cancellationToken);
 

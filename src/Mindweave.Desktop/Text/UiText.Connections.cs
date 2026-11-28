@@ -20,8 +20,8 @@ public static partial class UiText
 
     /// <summary>What goes where (requirements §10.11.2, item 10).</summary>
     public static string ModelRolesHint => T(
-        "Questions go to the connection of the current model. You choose the current model beside the input box, or with Use here.",
-        "提问发送到当前模型所在的连接。当前模型在输入框旁选择，也可以在这里点“使用”。");
+        "Questions go to the connection of the current model, which you choose beside the input box or with Use here. Background work goes to the connection of its own model, chosen below.",
+        "提问发送到当前模型所在的连接，当前模型在输入框旁选择，也可以在这里点“使用”。后台任务发送到它自己的模型所在的连接，在下方选择。");
 
     /// <summary>The heading over the form: what it edits.</summary>
     public static string NewConnectionHeading => T("New connection", "新连接");
@@ -94,4 +94,22 @@ public static partial class UiText
     public static string ModelSaved => T(
         "Saved. It is listed beside the input box; the current model is unchanged.",
         "已保存，可在输入框旁选用；当前模型没有改变。");
+
+    // A server on this machine and the model for background work (requirements §10.11.2, items 3, 5 and 10).
+    public static string KeyNotNeededPlaceholder => T("Not needed for a server on this computer", "本机服务无需密钥");
+    public static string AddLocalServer => T("Add a server on this computer", "添加本机模型服务");
+    public static string LocalServerHint => T(
+        "Answers from a model on this computer stay on this computer. Mindweave doesn’t install or start the server, and doesn’t download models.",
+        "本机模型的回答不离开这台电脑。Mindweave 不安装、不启动服务，也不下载模型。");
+    public static string LocalServerHowTo => T("How to set up Ollama", "如何安装 Ollama");
+    public static string BackgroundModelLabel => T("Background work", "后台任务");
+    public static string BackgroundModelSame => T("Same as the current model", "与当前模型相同");
+    public static string BackgroundModelHint => T(
+        "Titles, names, compressing long conversations, attachment digests, recommended questions and link suggestions go to this model’s connection. Summaries use the current model. A weaker model gives weaker titles and suggestions.",
+        "标题、名称、长对话的压缩、附件摘要、推荐问题与关联建议发送到这个模型所在的连接；总结使用当前模型。较弱的模型给出的标题和建议也较弱。");
+    public static string BackgroundModelSaveFailed => T("The model for background work couldn’t be saved.", "后台任务的模型未能保存。");
+    public static string BackgroundModelEntry(string connection, string model) => $"{model} · {connection}";
+    public static string LocalDetailsRead(ModelCapabilities capabilities) => T(
+        $"Read from the server: {CapabilitySummary(capabilities)}.",
+        $"已从服务读取：{CapabilitySummary(capabilities)}。");
 }

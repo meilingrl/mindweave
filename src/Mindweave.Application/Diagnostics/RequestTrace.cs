@@ -34,10 +34,11 @@ internal sealed class RequestTrace
     private readonly string? _purpose;
 
     /// <summary>A request without a task row, counted for a workspace and a kind (2026-11-11); its model is recorded with it.</summary>
-    public RequestTrace(Conversations.RequestAttribution attribution, IClock clock, ChatRequest request)
+    public RequestTrace(Conversations.RequestAttribution attribution, IClock clock, ChatRequest request, string? purpose = null)
         : this(clock, request)
     {
         _attribution = attribution;
+        _purpose = purpose;
     }
 
     private RequestTrace(IClock clock, ChatRequest request)
