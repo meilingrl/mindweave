@@ -640,9 +640,11 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             : UiText.HiddenByAncestors([.. archive.ArchivedAncestors.Select(a => Lineage.FirstOrDefault(l => l.Id == a)?.Title ?? UiText.NewConversation)]);
         MessageListReconciler.Reconcile(Messages, content, branches, archivedBranches, IsArchived, NewItem, continuations, IsReceived);
         HasBranches = Messages.Any(m => m.IsAnswer && m.Branches.Count > 0);
-        await ShowAnsweringModelsAsync();
         Volatile.Write(ref _related, lineage.Select(l => l.Conversation.Id).Concat(branches.Select(b => b.Child)).ToHashSet());
         UpdateRunning();
+
+        // After the page's state is whole: a read of its own, which must not hold back what the answers show.
+        await ShowAnsweringModelsAsync();
         ContextUsage = await _conversations.GetContextUsageAsync(content, CancellationToken.None);
         if (firstLoad)
         {
