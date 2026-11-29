@@ -48,7 +48,7 @@
             </DockPanel>
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Classes="dialog-step" Text="2" />
-              <TextBlock Classes="dialog-body" Text="{x:Static t:UiText.EraseStepBackup}" />
+              <TextBlock Name="EraseBackupStep" Classes="dialog-body" Text="{Binding BackupStep}" />
             </DockPanel>
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Classes="dialog-step" Text="3" />

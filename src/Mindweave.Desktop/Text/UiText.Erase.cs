@@ -22,7 +22,12 @@ public static partial class UiText
         "Rewrite the database file, so no deleted text is left in it.",
         "重写数据库文件，不留下已删除的文字。");
 
-    public static string EraseStepBackup => T("Make one fresh backup of the current data.", "为当前数据新做一份备份。");
+    /// <summary>The second step; it also says when the fresh backup takes the place of the one an earlier erase made.</summary>
+    public static string EraseStepBackup(bool replacesEarlier) => replacesEarlier
+        ? T(
+            "Make one fresh backup of the current data, in place of the backup the last erase made.",
+            "为当前数据新做一份备份，替换上次清除时做的那份。")
+        : T("Make one fresh backup of the current data.", "为当前数据新做一份备份。");
 
     /// <summary>The third step, with the list below it; with none to delete, that it deletes none.</summary>
     public static string EraseStepDelete(int copies, long bytes) => copies == 0
@@ -94,7 +99,12 @@ public static partial class UiText
         "This file can’t be read, so it may hold deleted content; it can’t be restored either.",
         "这个文件无法读取，可能保留着已删除的内容，也无法用来恢复。");
 
-    public static string BackupAfterErase => T("After erasing", "彻底清除后");
+    /// <summary>The badge of the backup an erase made: when it was made, not a state it keeps (owner, 2026-11-30).</summary>
+    public static string BackupMadeWhenErasing => T("Made when erasing", "清除时");
+
+    public static string EraseBackupHint => T(
+        "Made when deleted content was erased for good. What you delete after that is still in it until the next erase.",
+        "彻底清除已删除的内容时做的备份。此后删除的内容仍在其中，直到下一次清除。");
 
     public static string EraseAgain => T("Erase again", "再次清除");
 

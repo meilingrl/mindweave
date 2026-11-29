@@ -11,6 +11,7 @@ namespace Mindweave.Application.Startup;
 public sealed partial class ErasureService(
     IDeletedContentStore store,
     IDatabaseBackup backup,
+    IBackupFiles files,
     IResourceBlobStore blobs,
     StorageHealth health,
     ILogger<ErasureService> logger) : IErasure
@@ -19,7 +20,11 @@ public sealed partial class ErasureService(
     {
         var copies = await store.FindCopiesWithDeletedContentAsync(cancellationToken).ConfigureAwait(false);
         var space = await store.MeasureSpaceAsync(cancellationToken).ConfigureAwait(false);
-        return new ErasePlan(copies, space);
+        var superseded = files.ListBackups()
+            .Where(b => b.Reason == BackupReason.AfterErase && !copies.Any(c => c.Backup?.Path == b.Path))
+            .Select(b => new ErasableCopy(b, null))
+            .ToArray();
+        return new ErasePlan(copies, space, superseded);
     }
 
     public async Task<EraseOutcome> EraseAsync(ErasePlan confirmed, CancellationToken cancellationToken)
@@ -73,8 +78,9 @@ public sealed partial class ErasureService(
             return new EraseOutcome(EraseStatus.BackupFailed, plan);
         }
 
+        // The copies that held deleted content, then the backups earlier erases made: the fresh one takes their place.
         var left = new List<ErasableCopy>();
-        foreach (var copy in plan.Copies)
+        foreach (var copy in plan.Copies.Concat(plan.Superseded))
         {
             try
             {

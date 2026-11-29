@@ -28,9 +28,15 @@ public sealed record EraseSpace(long Needed, long? Available)
     public bool IsEnough => Available is not { } available || available >= Needed;
 }
 
-/// <summary>What erasing found: the copies it will delete, and the space.</summary>
-public sealed record ErasePlan(IReadOnlyList<ErasableCopy> Copies, EraseSpace Space)
+/// <summary>
+/// What erasing found: the copies it will delete, and the space. <paramref name="Superseded"/> are the backups earlier
+/// erases made that hold nothing deleted since: the fresh backup takes their place, so they go after it is made and there
+/// is never more than one (owner, 2026-11-30).
+/// </summary>
+public sealed record ErasePlan(IReadOnlyList<ErasableCopy> Copies, EraseSpace Space, IReadOnlyList<ErasableCopy>? Superseded = null)
 {
+    public IReadOnlyList<ErasableCopy> Superseded { get; } = Superseded ?? [];
+
     public long CopiesBytes => Copies.Sum(c => c.SizeBytes);
 
     /// <summary>The same copies as <paramref name="other"/>, by identity.</summary>

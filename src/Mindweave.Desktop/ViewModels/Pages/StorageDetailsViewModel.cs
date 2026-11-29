@@ -185,7 +185,8 @@ public sealed partial class BackupRowViewModel(BackupEntry entry, int schemaVers
     /// <summary>Why 恢复… is disabled (its tooltip), or what a leftover is.</summary>
     public string? Hint => Restorable is { } backup && backup.SchemaVersion > schemaVersion
         ? UiText.BackupTooNew(backup.SchemaVersion, schemaVersion)
-        : Entry.Backup is null ? UiText.LeftoverHint : null;
+        : Entry.Backup is null ? UiText.LeftoverHint
+        : Entry.Backup.Reason == BackupReason.AfterErase ? UiText.EraseBackupHint : null;
 
     /// <summary>The row as a screen reader names it, inside each of its controls' names.</summary>
     public string RowName => Entry.Backup is { } b

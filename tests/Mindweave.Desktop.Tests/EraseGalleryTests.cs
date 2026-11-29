@@ -17,7 +17,7 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>
 /// Erasing deleted content for good (requirements §10.8), for looking at (MINDWEAVE_SCREENSHOT_DIR, run with
 /// <c>--filter FullyQualifiedName~EraseGallery</c>): erase-1 the delete confirmation's new line, erase-2 the card in
-/// 数据与存储, erase-3 the dialog with a running answer, erase-4 too little space, erase-5 done.
+/// 数据与存储, erase-3 the dialog with a running answer, erase-4 too little space, erase-5 done, erase-6 数据与存储 afterwards, with the backup badged 清除时.
 /// </summary>
 [Trait("Category", "Gallery")]
 [Collection(Text.LanguageTests.Name)]
@@ -103,6 +103,10 @@ public class EraseGalleryTests
             Screenshots.Capture(window, $"erase-5-done-{look}");
             Assert.True((await ExitScenario.StoredAsync(app, running)).IsFinished);
             dialog.CancelCommand.Execute(null);
+            storage.Refresh();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Screenshots.Capture(window, $"erase-6-storage-after-{look}");
             window.Close();
             SqliteConnection.ClearAllPools();
         }

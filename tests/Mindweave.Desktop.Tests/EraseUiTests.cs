@@ -52,6 +52,7 @@ public class EraseUiTests
         Assert.Equal(deleted.BackupPath, copy.Copy.Backup!.Path);
         Assert.Equal(UiText.BackupBeforeConversationDelete, copy.Badge);
         Assert.Equal(UiText.EraseStepDelete(1, copy.Copy.SizeBytes), dialog.DeleteStep);
+        Assert.Equal(UiText.EraseStepBackup(replacesEarlier: false), dialog.BackupStep);
         Assert.Equal(UiText.EraseNotReached, Find<TextBlock>(window, "EraseNotReached").Text);
         Assert.False(Find<Control>(window, "EraseRunningWork").IsEffectivelyVisible);
         var cancel = Find<Button>(window, "EraseCancel");
@@ -73,9 +74,22 @@ public class EraseUiTests
         Assert.Equal(BackupReason.AfterErase, fresh.Reason);
         Assert.Equal(BackupProblem.None, files.Check(fresh));
         var row = Assert.Single(page.Rows);
-        Assert.Equal(UiText.BackupAfterErase, row.Badge);
+        Assert.Equal(UiText.BackupMadeWhenErasing, row.Badge);
+        Assert.Equal(UiText.EraseBackupHint, row.Hint);
         UiInput.Click(window, Find<Button>(window, "EraseClose"));
         Assert.False(dialog.IsOpen);
+
+        // Erasing again replaces that backup with its own: there is never more than one.
+        ClickErase(window);
+        await dialog.Loading;
+        Assert.Empty(dialog.Copies);
+        Assert.Equal(UiText.EraseStepBackup(replacesEarlier: true), dialog.BackupStep);
+        await dialog.EraseCommand.ExecuteAsync(null);
+        await dialog.Running;
+        var second = Assert.Single(files.ListBackups());
+        Assert.Equal(BackupReason.AfterErase, second.Reason);
+        Assert.NotEqual(fresh.Path, second.Path);
+        dialog.CancelCommand.Execute(null);
 
         // The app goes on, and opens normally on the rewritten data.
         await SummaryNetworkScenario.AskAsync(app, conversations, kept, workspace.Id, "再问一个");

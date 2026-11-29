@@ -74,12 +74,14 @@ public sealed partial class EraseViewModel : ViewModelBase, IDisposable
     public bool ShowsPlan => Stage is EraseStage.Confirm or EraseStage.Erasing;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DeleteStep))]
+    [NotifyPropertyChangedFor(nameof(DeleteStep), nameof(BackupStep))]
     [NotifyCanExecuteChangedFor(nameof(EraseCommand))]
     public partial ErasePlan? Plan { get; private set; }
 
     /// <summary>The copies the third step deletes, or after a partial erase those that were left.</summary>
     public ObservableCollection<ErasableCopyRowViewModel> Copies { get; } = [];
+
+    public string BackupStep => UiText.EraseStepBackup(replacesEarlier: Plan?.Superseded.Count > 0);
 
     public string DeleteStep => UiText.EraseStepDelete(Plan?.Copies.Count ?? 0, Plan?.CopiesBytes ?? 0);
 

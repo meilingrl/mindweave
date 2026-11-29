@@ -81,7 +81,7 @@ public static partial class UiText
         BackupReason.BeforeConversationDelete => T("before deleting conversations", "删除会话前"),
         BackupReason.BeforeRestore => T("before restoring another backup", "恢复另一份备份前"),
         BackupReason.Replaced => T("when a restore replaced it", "在一次恢复替换它时"),
-        BackupReason.AfterErase => T("after deleted content was erased for good", "彻底清除已删除的内容后"),
+        BackupReason.AfterErase => T("when deleted content was erased for good", "在彻底清除已删除的内容时"),
         _ => T("before a data upgrade", "数据升级前"),
     };
 

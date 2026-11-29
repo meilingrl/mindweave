@@ -149,7 +149,7 @@ public static partial class UiText
         BackupReason.BeforeConversationDelete => BackupBeforeConversationDelete,
         BackupReason.BeforeRestore => BackupBeforeRestore,
         BackupReason.Replaced => LeftoverDatabase,
-        BackupReason.AfterErase => BackupAfterErase,
+        BackupReason.AfterErase => BackupMadeWhenErasing,
         _ => null,
     };
 
