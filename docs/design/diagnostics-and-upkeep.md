@@ -266,7 +266,7 @@ No increment needs a migration.
 ## 5. To check when building
 
 - Whether the search index keeps deleted text until it is merged; the rewrite in §2.4 step 2 must include that merge. Yes: tried on 2026-11-28, a deleted term stayed in `resource_chunk_fts_data` through `VACUUM`. The rewrite merges every FTS5 index (`optimize`) before `VACUUM`.
-- What the fresh backup of §2.4 step 3 is called. A backup of its own kind, "after erasing" (彻底清除后), with the file name ending `-after-erase.db`. It is never rotated. An older build does not list it, as it does not list any name it does not know; the database itself is unchanged, so no schema version is needed.
+- What the fresh backup of §2.4 step 3 is called. A backup of its own kind, badged “清除时” (Made when erasing), with the file name ending `-after-erase.db`. The badge says when it was made, not that it is clean: what is deleted afterwards stays in it until the next erase, and its tooltip says so. Each erase deletes the backups earlier erases made once its own exists, so there is at most one (owner, 2026-11-30). An older build does not list it, as it does not list any name it does not know; the database itself is unchanged, so no schema version is needed.
 - Whether the macOS key store tests raise a prompt. No: tried on 2026-11-27, the round trip passed in 36 ms; `scripts/test.sh full` runs them on macOS.
 - Whether hosted Windows runners allow the key store tests.
 - How many of the 29 interfaces are used only inside one project.
