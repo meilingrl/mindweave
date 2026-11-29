@@ -119,6 +119,12 @@ public sealed class DiagnosticsUiTests : IDisposable
         Assert.Equal(UiText.AllKeysRemoved(3, 0), diagnostics.KeysStatus);
         Assert.True(button.IsVisible);
         Assert.Null(await app.Services.GetRequiredService<Application.Models.ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
+
+        // Back on 设置, web search reads as without a key at once (found on Windows, 2026-11-30: it said Set until a restart).
+        app.Workbench.GoBack();
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Tools!.Web!.Loaded;
+        Assert.False(settings.Tools.Web.HasKey);
     }
 
     private static async Task<DiagnosticsViewModel> OpenDiagnosticsAsync(DesktopHarness app)

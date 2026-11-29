@@ -146,6 +146,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         _chosen.Clear();
         Loaded = LoadAsync();
         Model.ReloadIfUnchanged();
+        Tools?.Web?.Reload();
         Note?.Refresh();
     }
 

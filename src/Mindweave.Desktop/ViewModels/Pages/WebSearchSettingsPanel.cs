@@ -23,7 +23,17 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
         Loaded = LoadAsync();
     }
 
-    public Task Loaded { get; }
+    public Task Loaded { get; private set; }
+
+    /// <summary>
+    /// Reads whether a key is set again, when the settings page is shown again: 诊断's 移除所有密钥 or another workspace's page
+    /// may have changed it. A key typed and not yet saved stays.
+    /// </summary>
+    public void Reload()
+    {
+        _loading = true;
+        Loaded = LoadAsync();
+    }
 
     /// <summary>A key typed and not yet saved, carried over a language switch (bilingual-ui.md §6.6).</summary>
     public object? CaptureViewState() => NewKey.Length > 0 ? NewKey : null;
