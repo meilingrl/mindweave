@@ -9,8 +9,17 @@ using Mindweave.Core.Models;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
+/// <summary>One protocol in the picker, with its name.</summary>
+public sealed record ProtocolChoice(ChatProtocol Value)
+{
+    public string Name => UiText.ProtocolName(Value);
+
+    public override string ToString() => Name;
+}
+
 /// <summary>
-/// The single active connection and model. The key field is write-only: a saved key is never shown again,
+/// One saved model and its connection, or a new one (requirements §10.11.2): <see cref="Target"/> says which; without one it
+/// follows the current model, or a new connection while none is saved (first-run onboarding). The key field is write-only: a saved key is never shown again,
 /// and leaving the field empty keeps it. Fetching models and the (possibly billed) test are separate,
 /// explicit actions. A provider preset fills the address; the fetched models are offered as suggestions under the
 /// model field, which still takes any typed name. The saved key belongs to the saved service: once the address points
@@ -23,6 +32,12 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     private bool _settingModel;
     private bool _loading;
     private ModelSettings? _saved;
+
+    /// <summary>What the form edits; null follows the current model (and a new connection while none is saved).</summary>
+    private ModelTarget? _target;
+
+    /// <summary>How many models the edited connection holds (removing its last one removes the connection).</summary>
+    private int _connectionModels;
 
     /// <summary>
     /// The capabilities the form declares for the model as typed: the saved ones for the saved model, otherwise the
@@ -44,6 +59,72 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>The settings were saved (first-run onboarding moves on to its next step).</summary>
     public event EventHandler? Saved;
+
+    /// <summary>What the form edits now: a new connection, a new model on a saved one, or a saved model.</summary>
+    public ModelTarget Target => _target ?? ModelTarget.NewConnection;
+
+    /// <summary>The form edits a saved model (not a new connection or model).</summary>
+    public bool EditsSavedModel => Target.ModelConfigId is not null;
+
+    /// <summary>The heading over the form on the settings page: what it edits.</summary>
+    [ObservableProperty]
+    public partial string Heading { get; private set; } = UiText.NewConnectionHeading;
+
+    /// <summary>Removing the model alone is possible: the connection holds others.</summary>
+    [ObservableProperty]
+    public partial bool CanRemoveModel { get; private set; }
+
+    /// <summary>The removal waiting for the user's yes: its question, and whether it is the connection's or the model's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingRemoval))]
+    public partial string? RemovalQuestion { get; private set; }
+
+    public bool IsConfirmingRemoval => RemovalQuestion is not null;
+
+    private bool _removingConnection;
+    private bool _stopRequestsOnRemoval;
+
+    /// <summary>Shows <paramref name="target"/> in the form, dropping anything typed for what was shown before.</summary>
+    public Task ShowAsync(ModelTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _target = target;
+        Loaded = ResetAndLoadAsync();
+        return Loaded;
+    }
+
+    /// <summary>Shows the current model again (or a new connection while none is saved).</summary>
+    public Task ShowCurrentAsync()
+    {
+        _target = null;
+        Loaded = ResetAndLoadAsync();
+        return Loaded;
+    }
+
+    private async Task ResetAndLoadAsync()
+    {
+        _saved = null;
+        _loading = true;
+        _settingModel = true;
+        Name = string.Empty;
+        BaseUrl = string.Empty;
+        Model = string.Empty;
+        Protocol = ChatProtocol.ChatCompletions;
+        _settingModel = false;
+        _loading = false;
+        ApiKey = string.Empty;
+        ContextWindow = string.Empty;
+        OutputLimit = string.Empty;
+        IsAdvancedOpen = false;
+        IsConfirmingKeyRemoval = false;
+        KeyRemovalQuestion = null;
+        RemovalQuestion = null;
+        Status = null;
+        Failure = null;
+        DropModels();
+        FillCapabilities();
+        await LoadAsync();
+    }
 
     /// <summary>
     /// Shown again (health check 2026-11-12, ui-vm-3): the settings are the application's, and another workspace's
@@ -72,20 +153,28 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         bool AdvancedOpen,
         ModelCapabilities Capabilities,
         string? ModelsFrom,
-        IReadOnlyList<string> Models);
+        IReadOnlyList<string> Models,
+        ModelTarget? Target,
+        ChatProtocol Protocol);
 
     /// <summary>The unsaved input, or null when the form shows what was last read and nothing more.</summary>
     public object? CaptureViewState() =>
         !IsAdvancedOpen && ApiKey.Length == 0 && AvailableModels.Count == 0
             && (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput) == _shownValues
             ? null
-            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels]);
+            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target, Protocol);
 
     /// <summary>Puts the carried input back once the stored settings have been read, so the read does not overwrite it.</summary>
     public void RestoreViewState(object state)
     {
         if (state is Input input)
         {
+            if (input.Target is { } target && target != _target)
+            {
+                _target = target;
+                Loaded = LoadAsync();
+            }
+
             Loaded = RestoreAsync(Loaded, input);
         }
     }
@@ -97,6 +186,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _settingModel = true;
         Name = input.Name;
         BaseUrl = input.BaseUrl;
+        Protocol = input.Protocol;
         Model = input.Model;
         _settingModel = false;
         _loading = false;
@@ -128,6 +218,29 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     public partial string BaseUrl { get; set; } = string.Empty;
 
     public IReadOnlyList<ProviderPreset> Providers { get; } = ProviderPresets.All;
+
+    /// <summary>The protocols a connection can speak, for the picker (requirements §10.11.2, item 1).</summary>
+    public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages)];
+
+    /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedProtocol))]
+    public partial ChatProtocol Protocol { get; set; } = ChatProtocol.ChatCompletions;
+
+    /// <summary>The picker's side of <see cref="Protocol"/>.</summary>
+    public ProtocolChoice SelectedProtocol
+    {
+        get => Protocols.First(p => p.Value == Protocol);
+        set
+        {
+            if (value is not null)
+            {
+                Protocol = value.Value;
+            }
+        }
+    }
+
+    partial void OnProtocolChanged(ChatProtocol value) => FillCapabilities();
 
     /// <summary>
     /// The preset matching the address, <see cref="ProviderPresets.Custom"/> for any other address, null while the
@@ -179,6 +292,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// </summary>
     public string KeyPlaceholder =>
         SavedKeyApplies ? UiText.KeySavedPlaceholder
+        : ServiceAddress.IsOnThisMachine(BaseUrl) ? UiText.KeyNotNeededPlaceholder
         : SelectedProvider?.KeyPlaceholder ?? (HasSavedKey ? UiText.KeyOtherServicePlaceholder : UiText.KeyMissingPlaceholder);
 
     /// <summary>Every model the service listed at the last fetch.</summary>
@@ -204,7 +318,8 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     public bool HasFailure => Failure is not null;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscoverCommand), nameof(TestCommand), nameof(RemoveKeyCommand), nameof(ConfirmKeyRemovalCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscoverCommand), nameof(TestCommand), nameof(RemoveKeyCommand), nameof(ConfirmKeyRemovalCommand),
+        nameof(RemoveConnectionCommand), nameof(RemoveModelCommand), nameof(ConfirmRemovalCommand))]
     public partial bool IsBusy { get; private set; }
 
     /// <summary>The saved connection names a key (found or not), so 移除密钥 is offered (D2 §2.3).</summary>
@@ -240,7 +355,9 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         KeyRemoval removal;
         try
         {
-            removal = await _settings.RemoveKeyAsync(stopRequests, CancellationToken.None);
+            removal = Target.ConnectionId is { } connection
+                ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
+                : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
         }
         catch (CredentialUnavailableException ex)
         {
@@ -260,30 +377,107 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         Report(UiText.ModelKeyRemoved, isError: false);
     });
 
+    /// <summary>移除连接: asks first, then removes the connection with its models and key (requirements §10.11.2, item 9).</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private void RemoveConnection()
+    {
+        if (_saved is null || Target.ConnectionId is null)
+        {
+            return;
+        }
+
+        _removingConnection = true;
+        _stopRequestsOnRemoval = false;
+        RemovalQuestion = UiText.RemoveConnectionQuestion(_saved.ConnectionName, _connectionModels);
+    }
+
+    /// <summary>移除模型: one model of a connection that holds others; asks first.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private void RemoveModel()
+    {
+        if (_saved is null || !CanRemoveModel)
+        {
+            return;
+        }
+
+        _removingConnection = false;
+        _stopRequestsOnRemoval = false;
+        RemovalQuestion = UiText.RemoveModelQuestion(_saved.Model);
+    }
+
+    [RelayCommand]
+    private void CancelRemoval() => RemovalQuestion = null;
+
+    /// <summary>The user's yes to the question asked; a key in use asks once more, about stopping its requests.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task ConfirmRemovalAsync() => RunAsync(async () =>
+    {
+        RemovalQuestion = null;
+        ConnectionRemoval removal;
+        try
+        {
+            removal = _removingConnection
+                ? await _settings.RemoveConnectionAsync(Target.ConnectionId!, _stopRequestsOnRemoval, CancellationToken.None)
+                : await _settings.RemoveModelAsync(Target.ModelConfigId!, CancellationToken.None);
+        }
+        catch (CredentialUnavailableException ex)
+        {
+            Report(UiText.ModelKeyRemoveFailed(ex.Message), isError: true);
+            return;
+        }
+
+        switch (removal.Outcome)
+        {
+            case ConnectionRemovalOutcome.KeyInUse:
+                _stopRequestsOnRemoval = true;
+                RemovalQuestion = UiText.ConnectionKeyInUse(removal.RequestsUsingKey);
+                return;
+            case ConnectionRemovalOutcome.HoldsCurrentModel:
+                Report(_removingConnection ? UiText.ConnectionHoldsCurrentModel : UiText.ModelIsCurrent, isError: true);
+                return;
+            case ConnectionRemovalOutcome.LastModel:
+                _removingConnection = true;
+                RemovalQuestion = UiText.RemoveConnectionQuestion(_saved?.ConnectionName ?? string.Empty, 1);
+                return;
+        }
+
+        // What was shown is gone: the form shows the current model (or a new connection when none is left).
+        var connection = _removingConnection;
+        await ShowCurrentAsync();
+        Report(connection ? UiText.ConnectionRemoved : UiText.ModelRemoved, isError: false);
+    });
+
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task SaveAsync() => RunAsync(async () =>
     {
         var declared = _capabilities
             .With(ModelCapability.ToolCalls, DeclaresToolCalls)
             .With(ModelCapability.ImageInput, DeclaresImageInput);
-        await _settings.SaveAsync(new ModelSettingsInput(
+        var wasCurrent = _saved is not null && EditsSavedModel
+                         && (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == Target.ModelConfigId;
+        var saved = await _settings.SaveAsync(
+            new ModelSettingsInput(
                 Name,
                 BaseUrl,
                 Model,
                 ApiKey,
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
-                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)), CancellationToken.None);
+                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)) { Protocol = Protocol },
+            Target,
+            CancellationToken.None);
+        _target = ModelTarget.Existing(saved);
         ApiKey = string.Empty;
         await LoadAsync();
-        Report(UiText.SettingsSaved, isError: false);
+        var isCurrent = (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == saved.ModelConfigId;
+        Report(isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved, isError: false);
         Saved?.Invoke(this, EventArgs.Empty);
     });
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task DiscoverAsync() => RunAsync(async () =>
     {
-        var models = await _settings.DiscoverModelsAsync(BaseUrl, ApiKey, CancellationToken.None);
+        var models = await _settings.DiscoverModelsAsync(Target.ConnectionId, BaseUrl, ApiKey, CancellationToken.None);
         _modelsFrom = BaseUrl;
         AvailableModels.Clear();
         foreach (var model in models)
@@ -292,6 +486,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
 
         Report(models.Count == 0 ? UiText.NoModelsFound : UiText.ModelsFound(models.Count), isError: models.Count == 0);
+        if (models.Contains(Model.Trim()))
+        {
+            await ReadLocalDetailsAsync();
+        }
 
         // Show what was found at once, whatever is already typed; typing narrows it from here.
         OpenModelList();
@@ -316,6 +514,52 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         Model = model;
         _settingModel = false;
         IsModelListOpen = false;
+        _ = ReadLocalDetailsAsync();
+    }
+
+    /// <summary>
+    /// For a server on this machine, what it says about the model in the field (requirements §10.11.2, item 5): its capabilities
+    /// and the context it runs with fill the form, as a preset would; anything it does not tell stays as declared.
+    /// </summary>
+    internal async Task ReadLocalDetailsAsync()
+    {
+        var model = Model.Trim();
+        if (!ServiceAddress.IsOnThisMachine(BaseUrl) || model.Length == 0)
+        {
+            return;
+        }
+
+        Application.Ai.ModelDetails? details;
+        try
+        {
+            details = await _settings.DescribeModelAsync(Target.ConnectionId, BaseUrl, ApiKey, model, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Only a help to fill the form: what is not read is declared by hand.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(swallowed);
+            return;
+        }
+
+        if (details is null || Model.Trim() != model)
+        {
+            return;
+        }
+
+        if (details.Capabilities is { } capabilities)
+        {
+            _capabilities = capabilities;
+            DeclaresToolCalls = capabilities.ToolCalls;
+            DeclaresImageInput = capabilities.ImageInput;
+        }
+
+        if (details.ContextWindowTokens is { } window)
+        {
+            ContextWindow = window.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Report(UiText.LocalDetailsRead((details.Capabilities ?? _capabilities) with { ContextWindowTokens = details.ContextWindowTokens }), isError: false);
     }
 
     partial void OnModelChanged(string value)
@@ -364,7 +608,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _capabilities = _saved is not null && _saved.Model == model && ServiceAddress.SameService(_saved.BaseUrl, BaseUrl)
                                             && WasDeclared(_saved.Capabilities)
             ? _saved.Capabilities
-            : ModelCapabilityPresets.Suggest(BaseUrl, model);
+            : ModelCapabilityPresets.Suggest(BaseUrl, model, Protocol);
         DeclaresToolCalls = _capabilities.ToolCalls;
         DeclaresImageInput = _capabilities.ImageInput;
     }
@@ -401,6 +645,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _applyingPreset = true;
         BaseUrl = url;
         _applyingPreset = false;
+        Protocol = value.Protocol;
 
         DropModels();
         if (followsPreset)
@@ -437,7 +682,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task TestAsync() => RunAsync(async () =>
     {
-        var result = await _settings.TestAsync(BaseUrl, Model, ApiKey, CancellationToken.None);
+        var result = await _settings.TestAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, Protocol, CancellationToken.None);
         if (result.Succeeded)
         {
             Report(UiText.TestSucceeded, isError: false);
@@ -452,14 +697,41 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     private async Task LoadAsync()
     {
-        var saved = await _settings.GetAsync(CancellationToken.None);
+        var all = await _settings.ListAsync(CancellationToken.None);
+        if (_target is null || (_target.ConnectionId is { } c && all.All(m => m.ConnectionId != c))
+                            || (_target.ModelConfigId is { } m && all.All(x => x.ModelConfigId != m)))
+        {
+            // Following the current model, or what was shown is gone: the current model, else a new connection.
+            _target = await _settings.GetAsync(CancellationToken.None) is { } current ? ModelTarget.Existing(current) : null;
+        }
+
+        var connection = all.Where(m => m.ConnectionId == Target.ConnectionId).ToList();
+        _connectionModels = connection.Count;
+        CanRemoveModel = EditsSavedModel && _connectionModels > 1;
+        OnPropertyChanged(nameof(Target));
+        OnPropertyChanged(nameof(EditsSavedModel));
+        var saved = Target.ModelConfigId is { } id
+            ? connection.FirstOrDefault(m => m.ModelConfigId == id)
+            : connection.FirstOrDefault() is { } sibling
+                ? sibling with { ModelConfigId = string.Empty, Model = string.Empty, MaxOutputTokens = null, Capabilities = ModelCapabilities.DefaultsFor(sibling.Protocol) }
+                : null;
+        Heading = saved is null ? UiText.NewConnectionHeading
+            : EditsSavedModel ? UiText.EditingHeading(saved.ConnectionName, saved.Model)
+            : UiText.NewModelHeading(saved.ConnectionName);
         if (saved is null)
         {
+            _saved = null;
+            CanRemoveKey = false;
+            HasSavedKey = false;
+            _shownValues = (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
+            OnPropertyChanged(nameof(SavedKeyApplies));
+            OnPropertyChanged(nameof(KeyPlaceholder));
             return;
         }
 
         _saved = saved;
         _loading = true;
+        Protocol = saved.Protocol;
         Name = saved.ConnectionName;
         BaseUrl = saved.BaseUrl;
         _settingModel = true;
@@ -471,13 +743,13 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         OutputLimit = saved.MaxOutputTokens?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         _shownValues = (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
         CanRemoveKey = saved.CredentialRef.Length > 0;
-        HasSavedKey = await _settings.SavedKeyExistsAsync(CancellationToken.None);
-        if (!CanRemoveKey)
+        HasSavedKey = await _settings.SavedKeyExistsAsync(saved.ConnectionId, CancellationToken.None);
+        if (!CanRemoveKey && !ServiceAddress.IsOnThisMachine(saved.BaseUrl))
         {
             // The key was removed: the connection is not set up until one is entered.
             Report(UiText.ModelKeyNotSet, isError: false);
         }
-        else if (!HasSavedKey)
+        else if (CanRemoveKey && !HasSavedKey)
         {
             // A restored backup can point at a key replaced and deleted since: say so instead of "saved".
             Report(UiText.SavedKeyMissing, isError: true);

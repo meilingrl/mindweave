@@ -64,9 +64,7 @@ internal sealed class PageFactory(
         ConversationRoute conversation => new ConversationViewModel(conversation, context, conversations, reading, dispatcher, storage, summaries, time, conversationDeletion, conversationDeletionPrompt, resources, models, Switch(), textWidth, failures),
         NewConversationRoute fresh => new NewConversationViewModel(context.Workspace.Id, conversations, context.Navigator, context.Navigator, recommendations, dispatcher, fresh, recommendationSettings, reading, models, resources, Switch(), context.Replayed),
         ArchivedRoute => new ArchivedViewModel(context.Workspace, conversations, context.Navigator, dispatcher, conversationDeletion, conversationDeletionPrompt),
-        SettingsHomeRoute => new SettingsHomeViewModel(environment, new ModelSettingsViewModel(models), context.Navigator, appearance, theme, context.Workspaces, newsAlerts, recommendationSettings,
-            new ToolSettingsPanel(toolSettings, models, new WebSearchSettingsPanel(webSearch), new McpServersPanel(mcpServers, mcpConnections, dispatcher)),
-            language, textWidth, new PersonalNotePanel(personalNote)),
+        SettingsHomeRoute => SettingsHome(context),
         StorageDetailsRoute => new StorageDetailsViewModel(environment, backupFiles, shell, backupPrompts),
         DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time),
         UsageStatisticsRoute => new UsageStatisticsViewModel(context.Workspace, statistics, prices, context.Navigator),
@@ -84,4 +82,13 @@ internal sealed class PageFactory(
 
     /// <summary>A composer page's web search switch (requirements §10.4.5).</summary>
     private WebSearchSwitch Switch() => new(webSearch, toolSettings, models, dispatcher);
+
+    /// <summary>设置: the model form with the list of connections above it (requirements §10.11.2).</summary>
+    private SettingsHomeViewModel SettingsHome(PageContext context)
+    {
+        var model = new ModelSettingsViewModel(models);
+        return new SettingsHomeViewModel(environment, model, context.Navigator, appearance, theme, context.Workspaces, newsAlerts, recommendationSettings,
+            new ToolSettingsPanel(toolSettings, models, new WebSearchSettingsPanel(webSearch), new McpServersPanel(mcpServers, mcpConnections, dispatcher)),
+            language, textWidth, new PersonalNotePanel(personalNote), new ModelConnectionsViewModel(models, model, dispatcher));
+    }
 }

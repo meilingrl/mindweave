@@ -98,7 +98,7 @@ public sealed partial class WorkspaceNameSuggester(
         ArgumentNullException.ThrowIfNull(current);
 
         // Without a model nothing else matters; an empty workspace is normally already told by the disabled button.
-        var model = await models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        var model = await models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false);
         if (model is null)
         {
             return NameSuggestions.Refused(NameSuggestionProblem.NotConfigured);

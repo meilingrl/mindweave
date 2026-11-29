@@ -30,6 +30,39 @@ public sealed partial class ComposerView : UserControl
         ComposerBox.AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
+    /// <summary>
+    /// The picker's menu (requirements §10.11.2): each connection's name, greyed, above its models; the current one checked.
+    /// Built again whenever the saved models change, so it is ready before it opens.
+    /// </summary>
+    private void FillModelMenu()
+    {
+        if (ModelPickerButton.Flyout is not MenuFlyout menu)
+        {
+            return;
+        }
+
+        menu.Items.Clear();
+        if (_composer?.ModelPicker is not { } picker)
+        {
+            return;
+        }
+
+        foreach (var entry in picker.Entries)
+        {
+            menu.Items.Add(entry.IsHeading
+                ? new MenuItem { Header = entry.Text, IsEnabled = false, Classes = { "model-heading" } }
+                : new MenuItem
+                {
+                    Header = entry.Text,
+                    Command = picker.ChooseCommand,
+                    CommandParameter = entry.ModelConfigId,
+                    Icon = entry.IsCurrent && this.TryFindResource("IconCheck", out var check) && check is Avalonia.Media.Geometry geometry
+                        ? new PathIcon { Data = geometry, Width = 12, Height = 12 }
+                        : null,
+                });
+        }
+    }
+
     /// <summary>Raised when the "go to settings" link in a notice is clicked; the owning page handles it.</summary>
     public event EventHandler? SettingsRequested;
 
@@ -45,6 +78,10 @@ public sealed partial class ComposerView : UserControl
         {
             _composer.FillRequested -= OnFillRequested;
             _composer.TextInserted -= OnTextInserted;
+            if (_composer.ModelPicker is { } old)
+            {
+                old.PropertyChanged -= OnModelPickerChanged;
+            }
         }
 
         _composer = DataContext as Composer;
@@ -52,9 +89,23 @@ public sealed partial class ComposerView : UserControl
         {
             _composer.FillRequested += OnFillRequested;
             _composer.TextInserted += OnTextInserted;
+            if (_composer.ModelPicker is { } picker)
+            {
+                picker.PropertyChanged += OnModelPickerChanged;
+            }
         }
 
+        FillModelMenu();
+
         base.OnDataContextChanged(e);
+    }
+
+    private void OnModelPickerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ModelPicker.Entries))
+        {
+            FillModelMenu();
+        }
     }
 
     /// <summary>A recommended question was put in: the input takes the focus, the caret after the text, nothing selected.</summary>

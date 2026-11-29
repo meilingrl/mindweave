@@ -459,6 +459,20 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         ? UiText.AnswerDuration(end - StartedAt)
         : null;
 
+    /// <summary>
+    /// The model that wrote this answer, as recorded when it was accepted (requirements §10.11.2, item 7); null for a question,
+    /// an imported answer and until the page has read it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AnsweredByText), nameof(AnsweredByTip))]
+    public partial Application.Storage.AnsweringModel? AnsweredBy { get; set; }
+
+    /// <summary>The model's name in the quiet row under the answer.</summary>
+    public string? AnsweredByText => AnsweredBy?.Model;
+
+    /// <summary>The model and its connection (or that the connection was removed), on hover.</summary>
+    public string? AnsweredByTip => AnsweredBy is { } by ? UiText.AnsweredByTip(by.Model, by.ConnectionName, by.Host) : null;
+
     /// <summary>Re-reads the clock for <see cref="ElapsedText"/>; the page calls it on its one-second tick.</summary>
     public void RefreshElapsed()
     {

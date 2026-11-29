@@ -73,7 +73,8 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         Func<AiRequestRecord, Task> record,
         CancellationToken stop,
         Func<bool>? admit = null,
-        IReadOnlyDictionary<MessageId, TurnMaterials>? materials = null)
+        IReadOnlyDictionary<MessageId, TurnMaterials>? materials = null,
+        RequestAttribution? attribution = null)
     {
         materials ??= new Dictionary<MessageId, TurnMaterials>();
         var known = (await summaries.ListAsync([.. plan.Summaries.Select(c => c.Key.Conversation)], CancellationToken.None).ConfigureAwait(false))
@@ -88,7 +89,7 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
                     throw new StorageAdmissionRefusedException();
                 }
 
-                var text = await SummarizeAsync(task, chunk, apiKey, record, stop).ConfigureAwait(false);
+                var text = await SummarizeAsync(task, chunk, apiKey, record, attribution, stop).ConfigureAwait(false);
                 summary = await summaries.AddAsync(new ContextSummary(Guid.CreateVersion7(), chunk.Key, task.Model.Model, text, clock.UtcNow), CancellationToken.None).ConfigureAwait(false);
             }
 
@@ -158,7 +159,8 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         return texts.Count == 0 ? summary : summary + "\n\n" + string.Join("\n\n", texts);
     }
 
-    private async Task<string> SummarizeAsync(GenerationTaskRecord task, ContextChunk chunk, string apiKey, Func<AiRequestRecord, Task> record, CancellationToken stop)
+    private async Task<string> SummarizeAsync(
+        GenerationTaskRecord task, ContextChunk chunk, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
     {
         var transcript = new StringBuilder();
         foreach (var item in chunk.Items)
@@ -175,7 +177,7 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         string? problem = null;
         for (var attempt = 1; attempt <= SummaryAttempts; attempt++)
         {
-            var (summary, outcome) = await RequestSummaryAsync(task, request, apiKey, record, stop).ConfigureAwait(false);
+            var (summary, outcome) = await RequestSummaryAsync(task, request, apiKey, record, attribution, stop).ConfigureAwait(false);
             if (summary is not null)
             {
                 return summary;
@@ -210,9 +212,12 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
 
     /// <summary>One summary request; returns the summary, or null with the reason it cannot be used.</summary>
     private async Task<(string? Summary, string Problem)> RequestSummaryAsync(
-        GenerationTaskRecord task, ChatRequest request, string apiKey, Func<AiRequestRecord, Task> record, CancellationToken stop)
+        GenerationTaskRecord task, ChatRequest request, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
     {
-        var trace = new RequestTrace(task.Id, clock, request, RequestPurpose.Compression);
+        // Sent to the model for background work, a request is counted for that model, outside the task (architecture §7.5).
+        var trace = attribution is not null
+            ? new RequestTrace(attribution, clock, request, RequestPurpose.Compression)
+            : new RequestTrace(task.Id, clock, request, RequestPurpose.Compression);
         var text = new StringBuilder();
         ChatStreamEvent.Completed? completed = null;
         try

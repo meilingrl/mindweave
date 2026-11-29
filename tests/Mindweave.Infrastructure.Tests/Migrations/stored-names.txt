@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 20
+schema 21
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -354,6 +354,7 @@ json ToolResultData.findings
 json ToolResultData.status
 key active_model_config_id
 key appearance
+key background_model_config_id
 key bold-colour
 key conversations.unread
 key last_workspace_id
@@ -431,6 +432,7 @@ value Approval not_needed
 value Approval pending
 value AttachmentBlockKind attachment
 value ChatProtocol chat_completions
+value ChatProtocol messages
 value CitationBlockKind citation
 value DerivativeKind image_scaled
 value DerivativeKind summary
