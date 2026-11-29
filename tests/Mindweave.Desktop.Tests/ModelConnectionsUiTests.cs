@@ -112,6 +112,43 @@ public class ModelConnectionsUiTests
         Assert.True(list.Connections[0].Models[0].IsEditing);
     }
 
+    /// <summary>
+    /// The list is shown whole or not at all: while a slow read (here the model for background work) is still under way, the
+    /// rows of the new list are not there yet, so a row never shows without its marks (CI run 46287980932, 0.6.44: the new
+    /// connection's row was found unmarked as the one being edited).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_slow_read_never_shows_the_new_rows_without_their_marks()
+    {
+        var store = new RefusingSettingsStore();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IModelSettingsStore>(sp => store.Wrap(sp.GetRequiredService<Infrastructure.Sqlite.SqliteDatabase>())));
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = await OpenSettingsAsync(app);
+        var list = settings.Connections!;
+        await list.AddConnectionCommand.ExecuteAsync(null);
+        var form = settings.Model;
+        form.Name = "Other";
+        form.BaseUrl = "https://other.example/v1";
+        form.ApiKey = "sk-other";
+        form.Model = "big";
+        store.RoleReadGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await form.SaveCommand.ExecuteAsync(null);
+        for (var i = 0; i < 20; i++)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10);
+            Assert.True(list.Connections.Count == 1 || list.Connections[1].Models[0].IsEditing, "A row of the new list showed before its marks.");
+        }
+
+        store.RoleReadGate.TrySetResult();
+        await UiWait.UntilAsync(() => list.Connections.Count == 2);
+        Assert.True(list.Connections[1].Models[0].IsEditing);
+        Assert.False(list.Connections[1].Models[0].IsCurrent);
+        Assert.Equal(3, list.BackgroundChoices.Count);
+    }
+
     /// <summary>Scenario 3: switched in the picker, the next answer — in this and another conversation — is by the new model.</summary>
     [AvaloniaFact]
     public async Task The_picker_switches_the_current_model_and_each_answer_names_the_model_that_wrote_it()

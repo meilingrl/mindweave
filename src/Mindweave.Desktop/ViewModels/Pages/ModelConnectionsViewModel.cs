@@ -92,7 +92,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         Editor = editor;
         _settings.Changed += OnChanged;
         Editor.PropertyChanged += OnEditorChanged;
-        Loaded = RefreshAsync();
+        Loaded = Refresh();
     }
 
     internal Task Loaded { get; private set; }
@@ -125,9 +125,12 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
     {
         if (!_showingBackground && value is not null)
         {
-            _ = SaveBackgroundAsync(value);
+            BackgroundSaved = SaveBackgroundAsync(value);
         }
     }
+
+    /// <summary>The latest save of the model for background work (tests).</summary>
+    internal Task BackgroundSaved { get; private set; } = Task.CompletedTask;
 
     private async Task SaveBackgroundAsync(BackgroundChoice choice)
     {
@@ -190,7 +193,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
             DesktopLog.Swallowed(swallowed);
         }
 
-        Loaded = RefreshAsync();
+        Loaded = Refresh();
         await Loaded;
     }
 
@@ -205,11 +208,11 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
     {
         if (_dispatcher is null)
         {
-            Loaded = RefreshAsync();
+            Loaded = Refresh();
         }
         else
         {
-            _dispatcher.Post(() => Loaded = RefreshAsync());
+            _dispatcher.Post(() => Loaded = Refresh());
         }
     }
 
@@ -230,7 +233,24 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
     }
 
-    private async Task RefreshAsync()
+    /// <summary>The latest refresh started; an earlier one that ends after it shows nothing (its reads may be older).</summary>
+    private int _refreshes;
+
+    /// <summary>
+    /// Reads the list, the current model and the model for background work, then shows them in one step: no row of the new list
+    /// is visible before its marks (the current model, the one being edited) and the choices are set (CI run 46287980932).
+    /// </summary>
+    /// <summary>The newest refresh: one that is superseded waits for it, so whoever awaits a refresh sees what is saved now.</summary>
+    private Task _latest = Task.CompletedTask;
+
+    private Task Refresh()
+    {
+        var refresh = RefreshAsync(++_refreshes);
+        _latest = refresh;
+        return refresh;
+    }
+
+    private async Task RefreshAsync(int refresh)
     {
         IReadOnlyList<ModelSettings> all;
         string? current;
@@ -247,20 +267,6 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
             return;
         }
 
-        if (_disposed)
-        {
-            return;
-        }
-
-        Connections.Clear();
-        foreach (var connection in all.GroupBy(m => m.ConnectionId))
-        {
-            Connections.Add(new ModelConnectionItem(
-                [.. connection.Select(m => new ModelConnectionModel(m, m.ModelConfigId == current, EditAsync, UseAsync))],
-                AddModelAsync));
-        }
-
-        HasConnections = Connections.Count > 0;
         string? background;
         try
         {
@@ -274,11 +280,31 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
             background = null;
         }
 
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (refresh != _refreshes)
+        {
+            await _latest;
+            return;
+        }
+
+        var editing = Editor.Target.ModelConfigId;
+        Connections.Clear();
+        foreach (var connection in all.GroupBy(m => m.ConnectionId))
+        {
+            Connections.Add(new ModelConnectionItem(
+                [.. connection.Select(m => new ModelConnectionModel(m, m.ModelConfigId == current, EditAsync, UseAsync) { IsEditing = m.ModelConfigId == editing })],
+                AddModelAsync));
+        }
+
+        HasConnections = Connections.Count > 0;
         _showingBackground = true;
         BackgroundChoices = [new BackgroundChoice(null, UiText.BackgroundModelSame), .. all.Select(m => new BackgroundChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
         Background = BackgroundChoices.FirstOrDefault(c => c.ModelConfigId == background) ?? BackgroundChoices[0];
         _showingBackground = false;
-        MarkEditing();
         Refreshed?.Invoke(this, EventArgs.Empty);
     }
 }

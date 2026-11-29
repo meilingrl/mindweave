@@ -105,7 +105,8 @@ public class ModelRolesUiTests
         Assert.Null(list.Background!.ModelConfigId);
 
         list.Background = list.BackgroundChoices[2];
-        await UiWait.UntilAsync(() => Models(app).GetBackgroundAsync(CancellationToken.None).Result?.ModelConfigId == local.ModelConfigId);
+        await list.BackgroundSaved;
+        Assert.Equal(local.ModelConfigId, (await Models(app).GetBackgroundAsync(CancellationToken.None))?.ModelConfigId);
 
         await list.Connections[1].Models[0].EditCommand.ExecuteAsync(null);
         settings.Model.RemoveConnectionCommand.Execute(null);
