@@ -79,8 +79,10 @@ internal sealed partial class AnswerRunner
     private static SentResult Sent(int turnIndex, ToolOutcome outcome, string tool) =>
         new(turnIndex, outcome.Line) { Tool = tool, Failed = outcome.Failed, Findings = outcome.Findings ?? [], Numbers = outcome.Numbers ?? [], Cut = outcome.Cut };
 
-    private async Task<RunEnding> RunAsync(AnswerWork work, RunPlan run, RunServices services, ChatRequest request, string key, CancellationToken stop)
+    private async Task<RunEnding> RunAsync(AnswerWork work, RunPlan run, RunServices services, ChatRequest request, int ancestorTurns, string key, CancellationToken stop)
     {
+        // Where the previous request ended (its last turn): each step begins with it, so it is cached (architecture §18.5).
+        int? previousEnd = null;
         var live = work.Live;
         var task = work.Task;
         var limits = run.Limits;
@@ -170,6 +172,7 @@ internal sealed partial class AnswerRunner
 
             // What this request ends with; it stays in the history once the model replies to it (see below).
             var sentNote = note;
+            var sentEnd = next.Turns.Count - 1;
 
             // One model request.
             requests++;
@@ -318,6 +321,7 @@ internal sealed partial class AnswerRunner
             // and the reply and the results follow it. A request that brought no reply leaves no note behind.
             RequestNote.AppendTo(turns, sentNote);
             noted = true;
+            previousEnd = sentEnd;
             turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
             var batch = new List<(ChatToolCall Call, int Ordinal)>();
             var repeats = new List<(ChatToolCall Call, int Ordinal, string Key)>();
@@ -416,7 +420,7 @@ internal sealed partial class AnswerRunner
             // that belong to this question.
             var line = reached is not null ? FinalInstruction : cutOff ? CutOffInstruction : RunPrompt.BudgetLine(limits, requests, calls);
             note = noted ? RequestNote.Of(line) : RequestNote.Of([.. opening, line]);
-            return Compose(request, turns, results, shortened, offered, instructions, note);
+            return Compose(request, turns, results, shortened, offered, instructions, note, ancestorTurns, previousEnd);
         }
     }
 
@@ -424,7 +428,8 @@ internal sealed partial class AnswerRunner
     /// The request for the next step: the run's system turn first (its instructions, the same in every step), then the turns so
     /// far (older results shortened as needed), then this step's note, and the tools.
     /// </summary>
-    private static ChatRequest Compose(ChatRequest request, List<ChatTurn> turns, List<SentResult> results, HashSet<int> shortened, List<ITool> offered, string system, string note)
+    private static ChatRequest Compose(
+        ChatRequest request, List<ChatTurn> turns, List<SentResult> results, HashSet<int> shortened, List<ITool> offered, string system, string note, int ancestorTurns, int? previousEnd)
     {
         var sent = new List<ChatTurn>(turns);
         foreach (var result in results.Where(r => shortened.Contains(r.TurnIndex)))
@@ -432,7 +437,13 @@ internal sealed partial class AnswerRunner
             sent[result.TurnIndex] = sent[result.TurnIndex] with { Content = result.Line };
         }
 
-        return request with { Turns = RequestNote.Append(Opened(sent, system), note), Tools = offered.Count == 0 ? null : [.. offered.Select(ToolRegistry.Definition)] };
+        var composed = RequestNote.Append(Opened(sent, system), note);
+        return request with
+        {
+            Turns = composed,
+            Tools = offered.Count == 0 ? null : [.. offered.Select(ToolRegistry.Definition)],
+            CachePoints = CachePoints.For(composed, ancestorTurns, inRun: true, previousEnd),
+        };
     }
 
     /// <summary>

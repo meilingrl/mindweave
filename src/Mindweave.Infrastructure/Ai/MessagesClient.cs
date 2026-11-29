@@ -242,14 +242,17 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         var system = new StringBuilder();
         var messages = new JsonArray();
         var leading = true;
+        var leadingSystem = -1;
         string? pendingSystem = null;
-        foreach (var turn in request.Turns)
+        for (var index = 0; index < request.Turns.Count; index++)
         {
+            var turn = request.Turns[index];
             if (turn.Role == ChatRole.System)
             {
                 if (leading)
                 {
                     system.Append(system.Length > 0 ? "\n\n" : string.Empty).Append(turn.Content);
+                    leadingSystem = index;
                 }
                 else
                 {
@@ -271,6 +274,12 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             if (content.Count == 0)
             {
                 continue;
+            }
+
+            // Which turn each block came from, for the cache points (removed before sending).
+            foreach (var block in content)
+            {
+                block![TurnTag] = index;
             }
 
             if (messages.Count > 0 && messages[^1]!["role"]!.GetValue<string>() == role)
@@ -300,6 +309,8 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         {
             body["system"] = system.ToString();
         }
+
+        MarkCachePoints(request, body, messages, leadingSystem);
 
         if (request.Model.Capabilities.Has(ModelCapability.ReasoningOutput))
         {
@@ -368,6 +379,47 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
 
         return content;
     }
+
+    /// <summary>The temporary property that tells which turn a block came from.</summary>
+    private const string TurnTag = "__turn";
+
+    /// <summary>
+    /// The request's cache points (architecture §18.5) as the protocol's marks, for a model that declares prompt caching and a
+    /// connection whose lifetime is not off: on the instructions (tools render before them, so they are included), and on the
+    /// last block of each other marked turn. Five minutes is the protocol's default; an hour is asked for by name.
+    /// </summary>
+    private static void MarkCachePoints(ChatRequest request, JsonObject body, JsonArray messages, int leadingSystem)
+    {
+        var blocks = messages.SelectMany(m => ((JsonArray)m!["content"]!).OfType<JsonObject>()).ToList();
+        var points = request.CachePoints ?? [];
+        if (request.Model.Capabilities.Has(ModelCapability.PromptCaching) && request.Model.CacheLifetime != CacheLifetime.Off && points.Count > 0)
+        {
+            foreach (var point in points.Distinct().Take(4))
+            {
+                var mark = request.Model.CacheLifetime == CacheLifetime.OneHour
+                    ? new JsonObject { ["type"] = "ephemeral", ["ttl"] = "1h" }
+                    : new JsonObject { ["type"] = "ephemeral" };
+                if (point <= leadingSystem && body["system"]?.GetValue<string>() is { } instructions)
+                {
+                    body["system"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = instructions, ["cache_control"] = mark });
+                    continue;
+                }
+
+                // The end of the turn as sent: its last block, or that of the nearest turn before it that sent one.
+                if ((blocks.LastOrDefault(b => Turn(b) == point) ?? blocks.LastOrDefault(b => Turn(b) < point)) is { } end)
+                {
+                    end["cache_control"] = mark;
+                }
+            }
+        }
+
+        foreach (var block in blocks)
+        {
+            block.Remove(TurnTag);
+        }
+    }
+
+    private static int Turn(JsonObject block) => block[TurnTag] is JsonValue v && v.TryGetValue<int>(out var turn) ? turn : -1;
 
     private static bool IsResult(JsonNode? block) => block?["type"]?.GetValue<string>() == "tool_result";
 

@@ -24,7 +24,7 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Not stored yet."),
     };
 
-    private const string Columns = "c.id, c.name, c.base_url, c.protocol, c.credential_ref, m.id, m.model, m.max_output_tokens, m.capabilities";
+    private const string Columns = "c.id, c.name, c.base_url, c.protocol, c.credential_ref, m.id, m.model, m.max_output_tokens, m.capabilities, c.cache_lifetime";
 
     public Task<ModelSettings?> GetActiveAsync(CancellationToken cancellationToken) => GetRoleAsync(Application.Models.ModelRole.Current, cancellationToken);
 
@@ -77,7 +77,10 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
             reader.GetString(5),
             reader.GetString(6),
             reader.NullableInt64(7) is { } max ? (int)max : null,
-            SqlNames.ParseCapabilities(reader.NullableString(8), protocol));
+            SqlNames.ParseCapabilities(reader.NullableString(8), protocol))
+        {
+            CacheLifetime = SqlNames.ParseCacheLifetime(reader.NullableString(9)),
+        };
     }
 
     public Task SaveActiveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken) =>
@@ -93,11 +96,13 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
             (connection, transaction) =>
             {
                 connection.Execute(transaction, """
-                    INSERT INTO service_connection (id, name, base_url, protocol, credential_ref, created_at, updated_at)
-                    VALUES ($id, $name, $url, $protocol, $cred, $at, $at)
+                    INSERT INTO service_connection (id, name, base_url, protocol, credential_ref, created_at, updated_at, cache_lifetime)
+                    VALUES ($id, $name, $url, $protocol, $cred, $at, $at, $lifetime)
                     ON CONFLICT (id) DO UPDATE SET name = excluded.name, base_url = excluded.base_url,
-                        protocol = excluded.protocol, credential_ref = excluded.credential_ref, updated_at = excluded.updated_at;
+                        protocol = excluded.protocol, credential_ref = excluded.credential_ref, updated_at = excluded.updated_at,
+                        cache_lifetime = excluded.cache_lifetime;
                     """,
+                    ("$lifetime", SqlNames.Of(settings.CacheLifetime)),
                     ("$id", settings.ConnectionId), ("$name", settings.ConnectionName), ("$url", settings.BaseUrl),
                     ("$protocol", SqlNames.Of(settings.Protocol)), ("$cred", settings.CredentialRef), ("$at", at.Ms()));
                 connection.Execute(transaction, """

@@ -63,6 +63,35 @@ public class MessagesConnectionUiTests
         Assert.Equal(ChatProtocol.Messages, form.Protocol);
     }
 
+    /// <summary>Caching step 3: the lifetime is offered under 高级设置 for Messages only, one hour by default, and saved.</summary>
+    [AvaloniaFact]
+    public async Task The_cache_lifetime_is_chosen_under_advanced_settings_for_a_messages_connection()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = await OpenSettingsAsync(app);
+        var form = settings.Model;
+        form.IsAdvancedOpen = true;
+        Assert.False(form.ShowsCacheLifetime);
+
+        await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
+        form.SelectedProvider = ProviderPresets.Anthropic;
+        form.ApiKey = "sk-ant-test";
+        form.Model = "claude-opus-5-5";
+        form.IsAdvancedOpen = true;
+        Assert.True(form.ShowsCacheLifetime);
+        Assert.Equal(CacheLifetime.OneHour, form.SelectedCacheLifetime.Value);
+
+        form.SelectedCacheLifetime = form.CacheLifetimes.Single(c => c.Value == CacheLifetime.FiveMinutes);
+        await form.SaveCommand.ExecuteAsync(null);
+
+        var saved = (await app.Services.GetRequiredService<ModelSettingsService>().ListAsync(CancellationToken.None))[1];
+        Assert.Equal(CacheLifetime.FiveMinutes, saved.CacheLifetime);
+        await settings.Connections.Connections[0].Models[0].EditCommand.ExecuteAsync(null);
+        Assert.Equal(CacheLifetime.OneHour, form.CacheLifetime);
+    }
+
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~MessagesConnectionUiTests.Gallery</c>):
     /// messages-1-form, in each theme and language.
@@ -96,6 +125,15 @@ public class MessagesConnectionUiTests
             scroller.Offset = new Vector(0, Math.Max(0, scroller.Offset.Y + target.TranslatePoint(default, scroller)!.Value.Y - 40));
             window.UpdateLayout();
             Screenshots.Capture(window, $"messages-1-form-{look}");
+
+            // 高级设置 open: the capabilities, the output limit and how long the cache is kept.
+            var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+            settings.Model.IsAdvancedOpen = true;
+            window.UpdateLayout();
+            var lifetime = Find<Control>(view, "CacheLifetimePicker");
+            scroller.Offset = new Vector(0, Math.Max(0, scroller.Offset.Y + lifetime.TranslatePoint(default, scroller)!.Value.Y - 420));
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"messages-2-cache-lifetime-{look}");
             window.Close();
         }
         finally

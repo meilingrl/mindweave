@@ -109,6 +109,7 @@ internal sealed partial class AnswerRunner(
         }
 
         var request = work.Request;
+        var sentPlan = work.Plan;
         if (work.Plan is { } plan && (plan.IsCompressed || plan.Resources.Count > 0))
         {
             // Summaries (of older context, of attachments) are a prerequisite run in this slot, so the answer never waits for
@@ -122,6 +123,7 @@ internal sealed partial class AnswerRunner(
             {
                 var (prepared, sent) = await _requests.PrepareContextAsync(task, plan, work.Budget, work.Inputs, key.Secret!, stop).ConfigureAwait(false);
                 request = request with { Turns = prepared.Turns };
+                sentPlan = sent;
                 live.SetPhase(AnswerPhase.Waiting);
                 if (sent.IsCompressed)
                 {
@@ -159,7 +161,7 @@ internal sealed partial class AnswerRunner(
 
         if (work.Run is { } run)
         {
-            var ending = await RunAsync(work, run, _requests.Runs, request, key.Secret!, stop).ConfigureAwait(false);
+            var ending = await RunAsync(work, run, _requests.Runs, request, CachePoints.AncestorTurns(sentPlan, task.ConversationId), key.Secret!, stop).ConfigureAwait(false);
             if (ending.State is MessageState.Complete or MessageState.Stopped && run.Scope.Sources.All.Count > 0)
             {
                 // 出处 (requirements §10.4.5, L11): the numbers the text cites that name a source of this run, web or local, located in it.
@@ -174,7 +176,8 @@ internal sealed partial class AnswerRunner(
 
         // The answer instructions open the request (requirements §10.9); a run adds its own to them. What belongs to this
         // conversation only, the branch part, goes with the question, so the start stays the same for every request (§10.11.4).
-        request = request with { Turns = RequestNote.Append(Opened(request.Turns, work.Inputs?.Instructions ?? string.Empty), RequestNote.Of(work.Inputs?.Note)) };
+        var opened = RequestNote.Append(Opened(request.Turns, work.Inputs?.Instructions ?? string.Empty), RequestNote.Of(work.Inputs?.Note));
+        request = request with { Turns = opened, CachePoints = CachePoints.For(opened, CachePoints.AncestorTurns(sentPlan, task.ConversationId), inRun: false) };
         MessageState final;
         GenerationErrorKind? error = null;
         string? detail = null;

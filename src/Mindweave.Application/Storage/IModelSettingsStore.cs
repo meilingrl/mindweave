@@ -13,7 +13,11 @@ public sealed record ModelSettings(
     string ModelConfigId,
     string Model,
     int? MaxOutputTokens,
-    ModelCapabilities Capabilities);
+    ModelCapabilities Capabilities)
+{
+    /// <summary>How long a Messages connection asks its cache to be kept (requirements §10.11.4, item 3); shared by its models.</summary>
+    public CacheLifetime CacheLifetime { get; init; } = CacheLifetime.OneHour;
+}
 
 /// <summary>
 /// The model that wrote an answer, as recorded when the answer was accepted (requirements §10.11.2, item 7):

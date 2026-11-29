@@ -19,4 +19,8 @@ public sealed record ModelSnapshot(
     string Model,
     string CredentialRef,
     int? MaxOutputTokens,
-    ModelCapabilities Capabilities);
+    ModelCapabilities Capabilities)
+{
+    /// <summary>How long the provider is asked to keep a cached start (Messages only; requirements §10.11.4, item 3).</summary>
+    public CacheLifetime CacheLifetime { get; init; } = CacheLifetime.OneHour;
+}
