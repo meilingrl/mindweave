@@ -130,18 +130,20 @@ public sealed class ManualBackupUiTests : IDisposable
     [AvaloniaFact]
     public async Task Cancel_while_saving_stops_it_and_leaves_no_file()
     {
-        await using var app = DesktopHarness.Create();
+        var held = new HeldFileWriter();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IExportFileWriter>(held));
         app.ShowWindow(1100, 720);
         await SeedAsync(app);
         var backup = await OpenAsync(app);
-        app.Shell.NextBackup = _ =>
-        {
-            // The panel has closed; the save starts right after and is cancelled at once.
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => backup.CancelCommand.Execute(null));
-            return new ExportDestination("Mindweave.mwbackup", Target, null);
-        };
+        app.Shell.NextBackup = _ => new ExportDestination("Mindweave.mwbackup", Target, null);
 
-        await backup.SaveCommand.ExecuteAsync(null);
+        // The save is held inside its write, its temporary file beside the target; then Cancel is pressed.
+        held.Hold = true;
+        var saving = backup.SaveCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => held.Reached.IsCompleted);
+        Assert.NotEmpty(Directory.EnumerateFileSystemEntries(_dir));
+        backup.CancelCommand.Execute(null);
+        await saving;
 
         Assert.Equal(UiText.ManualBackupCancelled, backup.Notice);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_dir));
