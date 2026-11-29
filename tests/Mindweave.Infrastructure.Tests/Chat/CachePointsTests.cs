@@ -18,12 +18,12 @@ public class CachePointsTests
     private static ChatTurn T(ChatRole role) => new(role, role.ToString());
 
     [Fact]
-    public void A_question_in_a_branch_marks_the_instructions_the_ancestors_and_the_conversation_before_it()
+    public void A_question_in_a_branch_marks_the_instructions_the_ancestors_the_conversation_before_it_and_itself()
     {
         ChatTurn[] turns = [T(ChatRole.System), T(ChatRole.User), T(ChatRole.Assistant), T(ChatRole.User), T(ChatRole.Assistant), T(ChatRole.User)];
 
-        Assert.Equal([0, 2, 4], CachePoints.For(turns, ancestorTurns: 2, inRun: false));
-        Assert.Equal([0, 4], CachePoints.For(turns, ancestorTurns: 0, inRun: false));
+        Assert.Equal([0, 2, 4, 5], CachePoints.For(turns, ancestorTurns: 2));
+        Assert.Equal([0, 4, 5], CachePoints.For(turns, ancestorTurns: 0));
     }
 
     [Fact]
@@ -32,16 +32,16 @@ public class CachePointsTests
         ChatTurn[] first = [T(ChatRole.System), T(ChatRole.User), T(ChatRole.Assistant), T(ChatRole.User)];
         ChatTurn[] later = [.. first, T(ChatRole.Assistant), T(ChatRole.Tool), T(ChatRole.User)];
 
-        Assert.Equal([0, 2, 3], CachePoints.For(first, ancestorTurns: 0, inRun: true));
-        Assert.Equal([0, 1, 3, 6], CachePoints.For(later, ancestorTurns: 1, inRun: true, previousEnd: 3));
-        Assert.True(CachePoints.For(later, 2, inRun: true, previousEnd: 3).Count <= CachePoints.Most);
+        Assert.Equal([0, 2, 3], CachePoints.For(first, ancestorTurns: 0));
+        Assert.Equal([0, 1, 3, 6], CachePoints.For(later, ancestorTurns: 1, previousEnd: 3));
+        Assert.True(CachePoints.For(later, 2, previousEnd: 3).Count <= CachePoints.Most);
     }
 
     [Fact]
-    public void A_first_question_without_history_marks_only_the_instructions()
+    public void A_first_question_marks_the_instructions_and_itself()
     {
-        Assert.Equal([0], CachePoints.For([T(ChatRole.System), T(ChatRole.User)], 0, inRun: false));
-        Assert.Empty(CachePoints.For([], 0, inRun: false));
+        Assert.Equal([0, 1], CachePoints.For([T(ChatRole.System), T(ChatRole.User)], 0));
+        Assert.Empty(CachePoints.For([], 0));
     }
 
     /// <summary>Through the real runner: a branch's answer marks its parent's turns; the marked turns are what a sibling repeats.</summary>
@@ -57,7 +57,7 @@ public class CachePointsTests
         var request = h.Client.Requests.Last(FakeChatClient.IsAnswer);
 
         Assert.Equal(ChatRole.System, request.Turns[0].Role);
-        Assert.Equal([0, request.Turns.Count - 2], request.CachePoints);
+        Assert.Equal([0, request.Turns.Count - 2, request.Turns.Count - 1], request.CachePoints);
     }
 
     /// <summary>Scenario 6's ground: sibling branches mark the end of what they share, their ancestors, at the same turn.</summary>

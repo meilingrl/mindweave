@@ -177,7 +177,7 @@ internal sealed partial class AnswerRunner(
         // The answer instructions open the request (requirements §10.9); a run adds its own to them. What belongs to this
         // conversation only, the branch part, goes with the question, so the start stays the same for every request (§10.11.4).
         var opened = RequestNote.Append(Opened(request.Turns, work.Inputs?.Instructions ?? string.Empty), RequestNote.Of(work.Inputs?.Note));
-        request = request with { Turns = opened, CachePoints = CachePoints.For(opened, CachePoints.AncestorTurns(sentPlan, task.ConversationId), inRun: false) };
+        request = request with { Turns = opened, CachePoints = CachePoints.For(opened, CachePoints.AncestorTurns(sentPlan, task.ConversationId)) };
         MessageState final;
         GenerationErrorKind? error = null;
         string? detail = null;

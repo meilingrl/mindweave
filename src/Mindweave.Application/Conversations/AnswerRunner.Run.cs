@@ -442,7 +442,7 @@ internal sealed partial class AnswerRunner
         {
             Turns = composed,
             Tools = offered.Count == 0 ? null : [.. offered.Select(ToolRegistry.Definition)],
-            CachePoints = CachePoints.For(composed, ancestorTurns, inRun: true, previousEnd),
+            CachePoints = CachePoints.For(composed, ancestorTurns, previousEnd),
         };
     }
 

@@ -9,9 +9,12 @@ namespace Mindweave.Application.Conversations;
 /// <list type="number">
 /// <item>the instructions (and the tools, which a protocol puts before them): the same for every conversation;</item>
 /// <item>the ancestors: what sibling branches share;</item>
-/// <item>the conversation before this question: what the next question begins with (the question's own note is not sent
-/// again), or, in a later step of a run, the whole previous request, which the step repeats exactly;</item>
-/// <item>in a run, the whole request: the next step begins with it, the note included.</item>
+/// <item>the conversation before this question, or, in a later step of a run, the whole previous request, which the step
+/// repeats exactly;</item>
+/// <item>the whole request: the next step of a run begins with it, the note included, and the next question begins with it
+/// as long as the question carried no note (a note is not sent again, so the mark then buys nothing). Without it a first
+/// question would cache only the instructions, which are shorter than a provider's least cacheable start (real service,
+/// 2026-11-30: a second question read nothing).</item>
 /// </list>
 /// The previous request's end in a run is the further mark the protocol's look-back needs when a step adds many blocks.
 /// </summary>
@@ -22,9 +25,8 @@ public static class CachePoints
 
     /// <param name="turns">The request's turns as sent.</param>
     /// <param name="ancestorTurns">How many turns after the instructions come from the ancestors.</param>
-    /// <param name="inRun">A step of a run: its whole request is the start of the next.</param>
     /// <param name="previousEnd">In a later step of a run, the index of the last turn the previous request sent.</param>
-    public static IReadOnlyList<int> For(IReadOnlyList<ChatTurn> turns, int ancestorTurns, bool inRun, int? previousEnd = null)
+    public static IReadOnlyList<int> For(IReadOnlyList<ChatTurn> turns, int ancestorTurns, int? previousEnd = null)
     {
         ArgumentNullException.ThrowIfNull(turns);
         var last = turns.Count - 1;
@@ -59,11 +61,7 @@ public static class CachePoints
             points.Add(last - 1);
         }
 
-        if (inRun)
-        {
-            points.Add(last);
-        }
-
+        points.Add(last);
         return [.. points.Take(Most)];
     }
 
