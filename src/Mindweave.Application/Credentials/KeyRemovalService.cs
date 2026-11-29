@@ -14,7 +14,7 @@ public interface IKeyRemoval
 
 /// <summary>
 /// “移除所有密钥” on 诊断 (D2 §2.3, requirements §10.8): every key of Mindweave leaves this computer's key store, for before the
-/// app is deleted. Running requests that use the model key are stopped, and the model connection and web search are marked as
+/// app is deleted. Running requests that use a model key are stopped, and every model connection and web search are marked as
 /// without a key, as their own Remove key does, so they read as not configured. MCP servers keep their settings and say their
 /// secrets are missing. Then every item left (MCP secrets, retired keys, items nothing refers to) is deleted.
 /// </summary>
@@ -29,13 +29,21 @@ public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings 
     {
         // Listing first: a locked store stops everything here, with nothing changed.
         var before = await sweep.CountAsync(cancellationToken).ConfigureAwait(false);
-        try
+        // Every connection, not only the current model's: each is marked as without a key and reads as not set up.
+        var connections = (await models.ListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(m => m.CredentialRef.Length > 0)
+            .Select(m => m.ConnectionId)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var connection in connections)
         {
-            await models.RemoveKeyAsync(stopRequests: true, cancellationToken).ConfigureAwait(false);
-        }
-        catch (CredentialUnavailableException)
-        {
-            // The store would not delete the model key: the connection keeps it, and the count below says one is left.
+            try
+            {
+                await models.RemoveKeyAsync(connection, stopRequests: true, cancellationToken).ConfigureAwait(false);
+            }
+            catch (CredentialUnavailableException)
+            {
+                // The store would not delete this key: the connection keeps it, and the count below says one is left.
+            }
         }
 
         await webSearch.RemoveKeyAsync(cancellationToken).ConfigureAwait(false);

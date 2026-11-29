@@ -184,6 +184,26 @@ public class KeySweepTests
         Assert.Equal(SendRejection.NotConfigured, (await h.Conversations.StartAsync(h.Workspace, "还在吗？", Ct)).Rejection);
     }
 
+    /// <summary>
+    /// Several connections (0.6.42): a connection that is not the current model keeps its key through the sweep, and Remove all
+    /// keys marks every connection as without one.
+    /// </summary>
+    [Fact]
+    public async Task Every_connection_counts_for_the_sweep_and_for_removing_all_keys()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        Assert.NotEqual(other.ConnectionId, (await h.Models.GetAsync(Ct))!.ConnectionId);
+        h.Credentials.Written.Clear();
+
+        Assert.Equal(0, await h.Get<KeySweep>().SweepAsync(Ct));
+        Assert.Equal(2, h.Credentials.Items.Count);
+
+        Assert.Equal(new AllKeysRemoval(2, 0), await h.Get<KeyRemovalService>().RemoveAllAsync(Ct));
+        Assert.Empty(h.Credentials.Items);
+        Assert.All(await h.Models.ListAsync(Ct), m => Assert.Equal(string.Empty, m.CredentialRef));
+    }
+
     /// <summary>§2.6: with the store locked nothing is removed and nothing is marked removed; the user is told to unlock and retry.</summary>
     [Fact]
     public async Task Removing_all_keys_with_a_locked_store_changes_nothing()
