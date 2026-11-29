@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.46 · 2026-11-30
+
+- Fixed the manual backup's cancel test, which a fast runner could finish saving before the cancel arrived: the test holds the real atomic write open until it cancels, and checks that nothing is left
+- Try: `scripts/test.sh full`
+- Not verified: Windows and Linux before CI
+
 ## 0.6.45 · 2026-11-30
 
 - Fixed the list of connections showing a new connection's row unmarked for a moment: the rows are built in one step after everything is read, and a slower, older read never replaces a newer one; the model picker beside the input gets the same guard
