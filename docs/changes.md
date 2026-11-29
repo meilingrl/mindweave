@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.44 · 2026-11-30
+
+- Fixed the erase tests on Windows: they read a database file the app holds open through a reader that shares it, as the app allows, instead of asking it to give up write access
+- Try: `scripts/test.sh full`
+- Not verified: Windows before CI
+
 ## 0.6.43 · 2026-11-30
 
 - Added 彻底清除 (erase for good) under Settings › Data and storage: the database is rewritten without deleted content, one fresh backup is made, and the backups that still held deleted content are deleted; it checks the free space first and names a running answer before it stops it (D-042, D2 increment 5)

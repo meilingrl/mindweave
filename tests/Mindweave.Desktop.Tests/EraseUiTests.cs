@@ -126,7 +126,7 @@ public class EraseUiTests
         dialog.Open();
         await dialog.Loading;
         Assert.True(dialog.EraseCommand.CanExecute(null));
-        var before = await File.ReadAllBytesAsync(app.Paths.DatabasePath, CancellationToken.None);
+        var before = ReadWhileOpen(app.Paths.DatabasePath); // The app holds it open: read with full sharing, as Windows requires.
         database.FreeSpaceForTests = _ => 1;
         await dialog.EraseCommand.ExecuteAsync(null);
         await dialog.Running;
@@ -134,7 +134,7 @@ public class EraseUiTests
         Assert.Equal(EraseStage.Confirm, dialog.Stage);
         Assert.Equal(UiText.EraseNotEnoughSpace(needed, 1), dialog.SpaceProblem);
         Assert.Equal([seed.Backup.Path], app.Services.GetRequiredService<IBackupFiles>().ListBackups().Select(b => b.Path));
-        Assert.Equal(before, await File.ReadAllBytesAsync(app.Paths.DatabasePath, CancellationToken.None));
+        Assert.Equal(before, ReadWhileOpen(app.Paths.DatabasePath));
         window.Close();
     }
 
@@ -235,7 +235,11 @@ public class EraseUiTests
     /// </summary>
     internal static bool HoldsContent(string file) => !file.EndsWith("-shm", StringComparison.Ordinal);
 
-    /// <summary>A file the app may be writing just then; a busy one is tried again for a moment.</summary>
+    /// <summary>
+    /// A file the app may hold open or be writing just then. It is opened with full sharing, which Windows requires while
+    /// the database holds it (File.ReadAllBytes asks the writer to give up its write access); a busy one is tried again
+    /// for a moment.
+    /// </summary>
     internal static byte[] ReadWhileOpen(string file)
     {
         for (var attempt = 1; ; attempt++)
