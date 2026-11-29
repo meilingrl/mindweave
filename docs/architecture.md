@@ -880,6 +880,22 @@ Product basis: requirements §10.8 (v0.31). Reasons, failure cases and the incre
 
 None.
 
+### 17.5 Erasing all data
+
+Product basis: requirements §10.8, "Erasing all data" (v0.38).
+
+- **Application** holds the steps and their order, **Infrastructure** moves and deletes the files and lists and deletes the key items (the "remove all keys" of design §2.3), and **Desktop** holds the dialog.
+- The order is fixed:
+  1. Running work is asked about, stopped and saved, as for a restore (§12.3).
+  2. Every key item of the channel is deleted. When the key store does not answer, the reset stops here, and work goes on with nothing changed.
+  3. The session ends and the database closes.
+  4. Every file the app wrote for its data is moved by rename into one folder `erasing-<time>` inside the data folder: the database with its log files, replaced databases, `backups/`, `resources/` and `logs/`.
+  5. That folder is deleted.
+  6. A new session starts on the empty data folder, which shows first-launch setup.
+- The language file, the single-instance lock and any file the app did not write stay where they are.
+- Start-up deletes a leftover `erasing-*` folder before it opens the data. An interrupted reset therefore finishes at the next start, and half-erased data is never opened.
+- Nothing is recorded about the reset, and no migration is needed.
+
 ## 18. Quoting, search by meaning and prompt caching (after the first release)
 
 Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the increments are in [Ask from anywhere, connections, search and caching](design/ask-anywhere.md). Several connections and the protocols are in §7.5.

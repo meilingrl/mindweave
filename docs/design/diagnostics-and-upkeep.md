@@ -164,6 +164,38 @@ The confirmation of a cascading delete gets one line: the backup made now keeps 
 
 `secure_delete` stays off, as decided: the rewrite does the same work once, when the user asks.
 
+### 2.4.1 Erasing all data (owner, 2026-11-30)
+
+The owner's trial of §2.4 showed that it is not the reset they had in mind. §2.4 makes the copies match the current data. A reset, like a phone's "erase all content and settings", removes the data itself. Both are kept. The reset is decided as follows:
+
+- **Where.** 设置 › 数据与存储, in the same card as §2.4, as a second button “清除全部数据…” (Erase all data…).
+- **What goes.**
+  - Always: the database (every workspace and conversation, summaries, attachments, the settings kept in it), every backup and replaced database, the attachment originals, and the log.
+  - Also: every key of the channel in the system's key store. This uses "remove all keys" (§2.3, increment 4).
+  - What stays: the interface language, so first-launch setup speaks it.
+- **The dialog.**
+  - It lists what goes, with the sizes.
+  - It lists what it does not reach: Time Machine or File History, synced folders, shared or exported files, and the copies `scripts/daily.sh` keeps in `MINDWEAVE_DAILY_BACKUP_DIR`.
+  - A button “先保存手动备份…” (Save a manual backup first…) opens the manual backup's dialog. Once that is saved, the user comes back to this dialog.
+  - The erase button works only after the user types “清除全部数据” or “Erase all data”, in the interface language, as deleting a workspace asks for its name.
+  - 取消 is the default.
+- **The order** is architecture §17.5. The keys go first, while the session still runs, so a locked key store changes nothing. The files are moved into one folder before anything is deleted, so an interrupted reset finishes at the next start and never leaves data half-erased.
+
+| Case | What happens |
+| --- | --- |
+| Answers or summaries are running | Asked first, as for a restore; nothing is stopped without a yes |
+| The key store is locked | Nothing is removed; the dialog says to unlock it and try again |
+| A key item cannot be deleted (another program owns it) | Counted and named as for "remove all keys"; the files are still erased |
+| A file cannot be moved (in use) | The ones moved are moved back; the data opens as before; the dialog names the file |
+| The app is killed after the move | The next start deletes the `erasing-*` folder first and shows first-launch setup |
+
+Acceptance:
+
+1. A reset with two workspaces, a backup, a replaced database, an attachment and a stored key leaves the data folder with only the language file, the lock and a fresh empty database. The key items of the channel are gone, and the app shows first-launch setup.
+2. A reset whose folder deletion is cut short is finished by the next start, before any data is opened.
+3. A locked key store: nothing changes.
+4. Until the name is typed, the button does nothing.
+
 ### 2.5 The renderer on model output (dependencies-4)
 
 A formula or Markdown the model wrote wrongly must not take the app down every time that message is drawn.
@@ -213,6 +245,7 @@ The quick fix security-4 (one stream line without a line break is read without l
 | 3. Diagnostics page | The request list and the package, also from the recovery page | Nothing stored changes |
 | 4. Keys left behind | Listing in both stores, the sweep, "remove all keys" | A run on Windows hardware |
 | 5. Erase for good | §2.4 | A trial on a copy of the daily data |
+| 6. Erase all data | §2.4.1 | Increment 4 merged; a trial on a copy of the daily data |
 | With any of them | §2.5 | — |
 
 No increment needs a migration.
@@ -262,6 +295,7 @@ No increment needs a migration.
 | 2026-11-27 | The D2 design of §2 is approved as written: the failure block and the request list, the diagnostic package, the keys (with the automatic removal of items nothing refers to), erasing all deleted content at once, the renderer guard, and the five increments |
 | 2026-11-27 | The 15 upkeep rows of §3 are decided as written. Among them: the schema version is the only gate for stored formats; "Quit without saving" after a failed retry; an old dangling row does not stop an upgrade; no lock files before 1.0.0; performance budgets run in CI without blocking; no coverage figure |
 | 2026-11-27 | The requirement and architecture text for §2 and §3 is confirmed: requirements v0.31 (§9.3, §10.6, new §10.8) and architecture (§2, §7.3, §12.2, §12.3, new §17) |
+| 2026-11-30 | After the trial of §2.4: its backup is badged 清除时 and at most one is kept; a reset “清除全部数据” is added (§2.4.1): keys go too, the language stays, a manual backup is offered first, and the name is typed to confirm. Requirements v0.38, architecture §17.5 |
 
 ## 5. To check when building
 
