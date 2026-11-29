@@ -73,6 +73,8 @@ public static class ApplicationServices
         services.AddSingleton<UsageStatisticsService>();
         services.AddSingleton<UsagePricesService>();
         services.AddSingleton<RecommendationSettingsService>();
+        services.AddSingleton<PersonalNoteService>();
+        services.AddSingleton<MatchingSummaries>();
         services.TryAddSingleton(new RecommendationOptions()); // Tests stand its clock still.
         services.AddSingleton<RecommendationService>();
         services.AddSingleton<SummaryLinkService>();
@@ -88,6 +90,7 @@ public static class ApplicationServices
         services.AddSingleton<WebSearchSettingsService>();
         services.AddSingleton<Application.Credentials.StoredKeys>();
         services.AddSingleton<Application.Diagnostics.DiagnosticPackageService>();
+        services.AddSingleton<Application.Diagnostics.IDiagnosticPackage>(sp => sp.GetRequiredService<Application.Diagnostics.DiagnosticPackageService>());
         services.AddSingleton<IWebSearchSettings>(sp => sp.GetRequiredService<WebSearchSettingsService>());
         services.TryAddSingleton(new Application.Tools.Mcp.McpOptions()); // Tests shorten the timings.
         services.AddSingleton<Application.Tools.Mcp.McpServerSettings>();
@@ -127,6 +130,7 @@ public static class ApplicationServices
         services.TryAddSingleton<IUsageStatistics>(sp => sp.GetRequiredService<UsageStatisticsService>());
         services.AddSingleton<IUsagePrices>(sp => sp.GetRequiredService<UsagePricesService>());
         services.AddSingleton<IRecommendationSettings>(sp => sp.GetRequiredService<RecommendationSettingsService>());
+        services.AddSingleton<IPersonalNote>(sp => sp.GetRequiredService<PersonalNoteService>());
         // A test may hold the recommendations (to see the page while they load), as for the conversations interface.
         services.TryAddSingleton<IRecommendations>(sp => sp.GetRequiredService<RecommendationService>());
         services.AddSingleton<ISummaryLinks>(sp => sp.GetRequiredService<SummaryLinkService>());
