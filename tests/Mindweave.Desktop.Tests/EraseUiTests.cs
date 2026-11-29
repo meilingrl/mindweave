@@ -223,17 +223,34 @@ public class EraseUiTests
     internal static bool MarkerInDataFolder(DesktopHarness app, string marker = Marker)
     {
         var needle = Encoding.UTF8.GetBytes(marker);
-        foreach (var file in Directory.EnumerateFiles(app.Paths.DataDirectory, "*", SearchOption.AllDirectories))
+        return Directory.EnumerateFiles(app.Paths.DataDirectory, "*", SearchOption.AllDirectories)
+            .Where(HoldsContent)
+            .Any(file => ReadWhileOpen(file).AsSpan().IndexOf(needle) >= 0);
+    }
+
+    /// <summary>
+    /// Every file but the write-ahead log's shared-memory index ("-shm"). It holds only page numbers and checksums, never
+    /// row content, and the open database keeps it locked: .NET's own file lock on macOS then refuses to open it, sharing
+    /// or not (the dispatcher's merge run, 2026-11-30).
+    /// </summary>
+    internal static bool HoldsContent(string file) => !file.EndsWith("-shm", StringComparison.Ordinal);
+
+    /// <summary>A file the app may be writing just then; a busy one is tried again for a moment.</summary>
+    internal static byte[] ReadWhileOpen(string file)
+    {
+        for (var attempt = 1; ; attempt++)
         {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var memory = new MemoryStream();
-            stream.CopyTo(memory);
-            if (memory.ToArray().AsSpan().IndexOf(needle) >= 0)
+            try
             {
-                return true;
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                return memory.ToArray();
+            }
+            catch (IOException) when (attempt < 20 && File.Exists(file))
+            {
+                Thread.Sleep(50);
             }
         }
-
-        return false;
     }
 }

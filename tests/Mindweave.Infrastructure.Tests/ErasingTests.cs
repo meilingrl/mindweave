@@ -245,26 +245,45 @@ public sealed class ErasingTests : IDisposable
     private static string Resource(string id) =>
         $"INSERT INTO resource (id, workspace_id, conversation_id, sha256, media_type, byte_size, origin, name, source_url, provenance, created_at) VALUES ('{id}', 'w', 'c1', '{new string('c', 64)}', 'text/plain', 6, 'paste', NULL, NULL, 'user', 1);";
 
-    /// <summary>Whether any file under the data folder holds the marker, as UTF-8 bytes.</summary>
+    /// <summary>
+    /// Whether any file under the data folder holds the marker, as UTF-8 bytes. The write-ahead log's shared-memory index
+    /// ("-shm") is left out: it holds only page numbers and checksums, never row content, and while the database is open
+    /// .NET's own file lock on macOS can refuse to open it. A busy file is tried again for a moment.
+    /// </summary>
     private bool MarkerInDataFolder(string marker)
     {
         var needle = Encoding.UTF8.GetBytes(marker);
         foreach (var file in Directory.EnumerateFiles(_dir.Paths.DataDirectory, "*", SearchOption.AllDirectories))
         {
-            byte[] bytes;
-            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var memory = new MemoryStream())
+            if (file.EndsWith("-shm", StringComparison.Ordinal))
             {
-                stream.CopyTo(memory);
-                bytes = memory.ToArray();
+                continue;
             }
 
-            if (bytes.AsSpan().IndexOf(needle) >= 0)
+            if (ReadWhileOpen(file).AsSpan().IndexOf(needle) >= 0)
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static byte[] ReadWhileOpen(string file)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                return memory.ToArray();
+            }
+            catch (IOException) when (attempt < 20 && File.Exists(file))
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }
