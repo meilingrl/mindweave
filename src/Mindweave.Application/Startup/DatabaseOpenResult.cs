@@ -71,6 +71,12 @@ public enum BackupReason
     /// name. It can be restored like a backup (gap-schema-5, D-042); its <see cref="BackupInfo.Path"/> is that file.
     /// </summary>
     Replaced,
+
+    /// <summary>
+    /// The one fresh backup erasing makes of the current data (requirements §10.8, architecture §17.3), once the database
+    /// has been rewritten and before the copies that held deleted content are deleted. Never pruned.
+    /// </summary>
+    AfterErase,
 }
 
 /// <summary>Why a backup cannot be restored, as checked before anything is changed.</summary>

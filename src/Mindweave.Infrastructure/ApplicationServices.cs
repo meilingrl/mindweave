@@ -37,6 +37,7 @@ public static class ApplicationServices
         services.AddSingleton<WorkspaceService>();
         services.AddSingleton<WorkspaceDeletionService>();
         services.AddSingleton<ConversationDeletionService>();
+        services.AddSingleton<ErasureService>();
         services.TryAddSingleton(new GenerationOptions());
         services.AddSingleton<ContextBudgets>();
         services.AddSingleton<ContextCompressor>();
@@ -119,6 +120,7 @@ public static class ApplicationServices
         services.TryAddSingleton<IWorkspaceNameSuggestions>(sp => sp.GetRequiredService<WorkspaceNameSuggester>());
         services.AddSingleton<IWorkspaceDeletion>(sp => sp.GetRequiredService<WorkspaceDeletionService>());
         services.AddSingleton<IConversationDeletion>(sp => sp.GetRequiredService<ConversationDeletionService>());
+        services.AddSingleton<IErasure>(sp => sp.GetRequiredService<ErasureService>());
         services.AddSingleton<IAppearance>(sp => sp.GetRequiredService<AppearanceService>());
         services.AddSingleton<ISidebarLayout>(sp => sp.GetRequiredService<SidebarLayoutService>());
         services.AddSingleton<ITextWidth>(sp => sp.GetRequiredService<TextWidthService>());

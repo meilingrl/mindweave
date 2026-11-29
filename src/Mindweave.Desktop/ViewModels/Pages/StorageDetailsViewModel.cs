@@ -119,6 +119,10 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
         _prompts.Delete([row.Entry]);
     }
 
+    /// <summary>彻底清除已删除的内容… (requirements §10.8): the dialog over the window says what it found first.</summary>
+    [RelayCommand]
+    private void Erase() => _prompts.Erase();
+
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DeleteSelected() => _prompts.Delete([.. Rows.Where(r => r.IsChecked).Select(r => r.Entry)]);
 
@@ -181,7 +185,8 @@ public sealed partial class BackupRowViewModel(BackupEntry entry, int schemaVers
     /// <summary>Why 恢复… is disabled (its tooltip), or what a leftover is.</summary>
     public string? Hint => Restorable is { } backup && backup.SchemaVersion > schemaVersion
         ? UiText.BackupTooNew(backup.SchemaVersion, schemaVersion)
-        : Entry.Backup is null ? UiText.LeftoverHint : null;
+        : Entry.Backup is null ? UiText.LeftoverHint
+        : Entry.Backup.Reason == BackupReason.AfterErase ? UiText.EraseBackupHint : null;
 
     /// <summary>The row as a screen reader names it, inside each of its controls' names.</summary>
     public string RowName => Entry.Backup is { } b

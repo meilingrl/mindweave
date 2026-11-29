@@ -18,6 +18,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
     private const string BeforeDeleteSuffix = "-before-delete";
     private const string BeforeConversationDeleteSuffix = "-before-conversation-delete";
     private const string BeforeRestoreSuffix = "-before-restore";
+    private const string AfterEraseSuffix = "-after-erase";
     private const string ReplacedInfix = ".replaced-";
 
     private static readonly Regex BackupName = BackupNameRegex();
@@ -102,6 +103,40 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
         File.Delete(full);
         Resources.BackupResources.DeleteFor(full);
         LogDeleted(logger, full);
+    }
+
+    /// <summary>
+    /// Removes what is left of earlier backups without the backup itself (erasing, architecture §17.3): an attachment-copy
+    /// folder whose backup file is gone, and an unfinished copy a killed write left. Only names of this scheme are touched;
+    /// best effort, a failure is logged.
+    /// </summary>
+    public void DeleteStrayPieces()
+    {
+        if (!Directory.Exists(paths.BackupDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(paths.BackupDirectory, "mindweave-v*.db" + Resources.BackupResources.Suffix))
+            {
+                var backup = folder[..^Resources.BackupResources.Suffix.Length];
+                if (BackupName.IsMatch(Path.GetFileName(backup)) && !File.Exists(backup))
+                {
+                    Resources.BackupResources.DeleteFor(backup);
+                }
+            }
+
+            foreach (var partial in Directory.EnumerateFiles(paths.BackupDirectory, "mindweave-v*.db.partial*"))
+            {
+                TryDelete(partial);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogStraysFailed(logger, ex);
+        }
     }
 
     /// <summary>
@@ -493,6 +528,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
         BackupReason.BeforeWorkspaceDelete => BeforeDeleteSuffix,
         BackupReason.BeforeConversationDelete => BeforeConversationDeleteSuffix,
         BackupReason.BeforeRestore => BeforeRestoreSuffix,
+        BackupReason.AfterErase => AfterEraseSuffix,
         _ => string.Empty,
     };
 
@@ -501,6 +537,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
         BeforeDeleteSuffix => BackupReason.BeforeWorkspaceDelete,
         BeforeConversationDeleteSuffix => BackupReason.BeforeConversationDelete,
         BeforeRestoreSuffix => BackupReason.BeforeRestore,
+        AfterEraseSuffix => BackupReason.AfterErase,
         _ => BackupReason.Migration,
     };
 
@@ -574,7 +611,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
         }
     }
 
-    [GeneratedRegex(@"^mindweave-v(?<version>\d+)-(?<time>\d{8}T\d{9}Z)(?<reason>-before-delete|-before-conversation-delete|-before-restore)?\.db$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^mindweave-v(?<version>\d+)-(?<time>\d{8}T\d{9}Z)(?<reason>-before-delete|-before-conversation-delete|-before-restore|-after-erase)?\.db$", RegexOptions.CultureInvariant)]
     private static partial Regex BackupNameRegex();
 
     [GeneratedRegex(@"^(?<time>\d{8}T\d{9}Z)(-wal|-shm)?$", RegexOptions.CultureInvariant)]
@@ -591,6 +628,9 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Old migration backups could not be pruned")]
     private static partial void LogPruneFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pieces of earlier backups could not all be removed")]
+    private static partial void LogStraysFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Unneeded backup {Path} could not be removed")]
     private static partial void LogDiscardFailed(ILogger logger, Exception exception, string path);

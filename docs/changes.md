@@ -17,6 +17,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.43 · 2026-11-30
+
+- Added 彻底清除 (erase for good) under Settings › Data and storage: the database is rewritten without deleted content, one fresh backup is made, and the backups that still held deleted content are deleted; it checks the free space first and names a running answer before it stops it (D-042, D2 increment 5)
+- Added the badge 清除时 to the backup an erase makes; only the latest such backup is kept, and the delete confirmations say that a deleted conversation stays in the backups until an erase
+- Added `--with-backups` to `scripts/daily.sh trial`, so a trial copy carries the backups too
+- Documents: requirements v0.38 §10.8 and architecture §17.5 add 清除全部数据 (Erase all data), a reset to first launch, which is not built yet; design §2.4.1 adds it as increment 6
+- Try: `scripts/daily.sh trial --with-backups`, delete a conversation, then Settings › Data and storage › 彻底清除
+- Not verified: Windows and Linux before CI; a real window; a disk that is nearly full; the rewrite's time on large data
+
 ## 0.6.42 · 2026-11-30
 
 - Added several connections: Settings › Model connection lists every connection and its models, with Use, Edit, Add connection, Add model, Remove model and Remove connection (D-045, several connections step 1)

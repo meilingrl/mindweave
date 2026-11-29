@@ -41,6 +41,7 @@ public static class InfrastructureServices
         services.AddSingleton<IStorageProbe>(sp => sp.GetRequiredService<SqliteDatabase>());
         services.AddSingleton<IDatabaseBackup>(sp => sp.GetRequiredService<SqliteDatabase>());
         services.AddSingleton<IBackupFiles>(sp => sp.GetRequiredService<SqliteDatabase>());
+        services.AddSingleton<IDeletedContentStore>(sp => sp.GetRequiredService<SqliteDatabase>());
         services.AddSingleton<IWorkspaceStore, SqliteWorkspaceStore>();
         services.AddSingleton<ILocationStore, SqliteLocationStore>();
         services.TryAddSingleton<IPreferenceStore, SqlitePreferenceStore>();

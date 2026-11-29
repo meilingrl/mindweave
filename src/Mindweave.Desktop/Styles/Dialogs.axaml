@@ -165,6 +165,15 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Fill" Value="{DynamicResource MutedText}" />
   </Style>
+  <!-- A numbered step in a dialog whose steps run in a fixed order (erasing, requirements §10.8). -->
+  <Style Selector="Border.dialog TextBlock.dialog-step">
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="LineHeight" Value="21" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+  </Style>
   <Style Selector="Border.dialog TextBlock.dialog-title">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="SemiBold" />

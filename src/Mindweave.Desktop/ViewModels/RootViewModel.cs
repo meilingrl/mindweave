@@ -10,6 +10,7 @@ public sealed partial class RootViewModel(
     ConversationDeletionViewModel conversationDeletion,
     BackupRestoreViewModel backupRestore,
     BackupDeletionViewModel backupDeletion,
+    EraseViewModel erase,
     ShareViewModel share,
     ImportViewModel import,
     ManualBackupViewModel manualBackup,
@@ -29,6 +30,9 @@ public sealed partial class RootViewModel(
 
     /// <summary>Deleting backups from the storage page (2026-11-12).</summary>
     public BackupDeletionViewModel BackupDeletion { get; } = backupDeletion;
+
+    /// <summary>Erasing deleted content for good, from the storage page (requirements §10.8).</summary>
+    public EraseViewModel Erase { get; } = erase;
 
     /// <summary>Sharing a thinking path as a file (docs/design/sharing.md §6.3).</summary>
     public ShareViewModel Share { get; } = share;
