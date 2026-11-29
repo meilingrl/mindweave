@@ -29,7 +29,7 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
         _models = models;
         _dispatcher = dispatcher;
         _models.Changed += OnChanged;
-        Loaded = RefreshAsync();
+        Loaded = Refresh();
     }
 
     /// <summary>The latest read (tests).</summary>
@@ -72,7 +72,7 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
             DesktopLog.Swallowed(swallowed);
         }
 
-        Loaded = RefreshAsync();
+        Loaded = Refresh();
         await Loaded;
     }
 
@@ -86,15 +86,27 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
     {
         if (_dispatcher is null)
         {
-            Loaded = RefreshAsync();
+            Loaded = Refresh();
         }
         else
         {
-            _dispatcher.Post(() => Loaded = RefreshAsync());
+            _dispatcher.Post(() => Loaded = Refresh());
         }
     }
 
-    private async Task RefreshAsync()
+    /// <summary>The latest read started; an earlier one that ends after it waits for it instead of showing older data.</summary>
+    private int _refreshes;
+
+    private Task _latest = Task.CompletedTask;
+
+    private Task Refresh()
+    {
+        var refresh = RefreshAsync(++_refreshes);
+        _latest = refresh;
+        return refresh;
+    }
+
+    private async Task RefreshAsync(int refresh)
     {
         IReadOnlyList<ModelSettings> all;
         ModelSettings? current;
@@ -113,6 +125,12 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
 
         if (_disposed)
         {
+            return;
+        }
+
+        if (refresh != _refreshes)
+        {
+            await _latest;
             return;
         }
 
