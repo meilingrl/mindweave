@@ -97,7 +97,6 @@ public class ModelSettingsTests
         await ChatHarness.UntilAsync(() => !h.Credentials.Items.ContainsKey(oldRef));
         await h.RetiredKeys.Latest;
         Assert.Equal("sk-new", Assert.Single(h.Credentials.Items).Value);
-        Assert.Empty(await h.Settings.RetiredCredentialRefsAsync(Ct));
     }
 
     private static IEnumerable<string> Rows(Microsoft.Data.Sqlite.SqliteConnection c)

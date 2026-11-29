@@ -37,6 +37,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private readonly ISummaries? _summaries;
     private readonly IWorkbenchNavigator _navigator;
     private readonly Application.Diagnostics.IFailureDetailsSource? _failures;
+    private readonly Application.Models.IModelSettings? _models;
     private readonly IUiDispatcher _dispatcher;
     private readonly TimeProvider _time;
     private readonly ViewerSlotKey _slot;
@@ -77,6 +78,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         : base(route)
     {
         _failures = failures;
+        _models = models;
         TextWidth = textWidth;
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(context);
@@ -102,6 +104,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             StopCommand = StopCommand,
             HostShowsStoragePause = true,
             WebSearch = webSearch,
+            ModelPicker = models is null ? null : new ModelPicker(models, dispatcher),
         };
         _conversations.ConversationChanged += OnConversationChanged;
         _conversations.ModelChanged += OnModelChanged;
@@ -460,6 +463,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _conversations.ConversationChanged -= OnConversationChanged;
         _conversations.ModelChanged -= OnModelChanged;
         Composer.WebSearch?.Dispose();
+        Composer.ModelPicker?.Dispose();
         _storage.Changed -= OnStorageStateChanged;
         if (_summaries is not null)
         {
@@ -638,6 +642,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         HasBranches = Messages.Any(m => m.IsAnswer && m.Branches.Count > 0);
         Volatile.Write(ref _related, lineage.Select(l => l.Conversation.Id).Concat(branches.Select(b => b.Child)).ToHashSet());
         UpdateRunning();
+
+        // After the page's state is whole: a read of its own, which must not hold back what the answers show.
+        await ShowAnsweringModelsAsync();
         ContextUsage = await _conversations.GetContextUsageAsync(content, CancellationToken.None);
         if (firstLoad)
         {
@@ -648,6 +655,31 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         await RefreshAttachmentCapabilitiesAsync();
         await MarkMissingOriginalsAsync();
         await Summary.LoadAsync();
+    }
+
+    /// <summary>Names the model under each answer that does not show one yet (requirements §10.11.2, item 7).</summary>
+    private async Task ShowAnsweringModelsAsync()
+    {
+        var unnamed = Messages.Where(m => m.IsAnswer && m.AnsweredBy is null && !IsReceived).ToList();
+        if (_models is null || unnamed.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var found = await _models.AnsweredByAsync([.. unnamed.Select(m => m.Id)], CancellationToken.None);
+            foreach (var item in unnamed)
+            {
+                item.AnsweredBy = found.GetValueOrDefault(item.Id);
+            }
+        }
+#pragma warning disable CA1031 // A quiet detail: the answer reads without it.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+        }
     }
 
     /// <summary>A branch that left from no sentence is listed by its own title.</summary>

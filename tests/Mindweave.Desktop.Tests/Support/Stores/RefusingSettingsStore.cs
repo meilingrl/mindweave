@@ -1,4 +1,5 @@
 using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 
 namespace Mindweave.Desktop.Tests;
@@ -14,14 +15,37 @@ internal sealed class RefusingSettingsStore
     {
         public Task<ModelSettings?> GetActiveAsync(CancellationToken cancellationToken) => inner.GetActiveAsync(cancellationToken);
 
+        public Task<IReadOnlyList<ModelSettings>> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
+
         public Task SaveActiveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken) =>
-            gate.Refuse
-                ? Task.FromException(new StorageWriteException(StorageFailureKind.Full, "simulated full disk", null))
-                : inner.SaveActiveAsync(settings, at, cancellationToken);
+            Refused() ?? inner.SaveActiveAsync(settings, at, cancellationToken);
+
+        public Task SaveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken) =>
+            Refused() ?? inner.SaveAsync(settings, at, cancellationToken);
+
+        public Task SetActiveAsync(string modelConfigId, CancellationToken cancellationToken) =>
+            Refused() ?? inner.SetActiveAsync(modelConfigId, cancellationToken);
+
+        public Task<ModelSettings?> GetRoleAsync(Application.Models.ModelRole role, CancellationToken cancellationToken) => inner.GetRoleAsync(role, cancellationToken);
+
+        public Task SetRoleAsync(Application.Models.ModelRole role, string? modelConfigId, CancellationToken cancellationToken) =>
+            Refused() ?? inner.SetRoleAsync(role, modelConfigId, cancellationToken);
+
+        public Task DeleteModelAsync(string modelConfigId, CancellationToken cancellationToken) =>
+            Refused() ?? inner.DeleteModelAsync(modelConfigId, cancellationToken);
+
+        public Task DeleteConnectionAsync(string connectionId, CancellationToken cancellationToken) =>
+            Refused() ?? inner.DeleteConnectionAsync(connectionId, cancellationToken);
+
+        public Task<IReadOnlyDictionary<MessageId, AnsweringModel>> AnsweredByAsync(IReadOnlyCollection<MessageId> answers, CancellationToken cancellationToken) =>
+            inner.AnsweredByAsync(answers, cancellationToken);
 
         public Task<IReadOnlyList<string>> RetiredCredentialRefsAsync(CancellationToken cancellationToken) => inner.RetiredCredentialRefsAsync(cancellationToken);
 
         public Task SetRetiredCredentialRefsAsync(IReadOnlyList<string> references, CancellationToken cancellationToken) =>
             inner.SetRetiredCredentialRefsAsync(references, cancellationToken);
+
+        private Task? Refused() =>
+            gate.Refuse ? Task.FromException(new StorageWriteException(StorageFailureKind.Full, "simulated full disk", null)) : null;
     }
 }

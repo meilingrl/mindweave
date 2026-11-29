@@ -37,7 +37,7 @@ public sealed record ModelCapabilities(
     /// <summary>What every service speaking <paramref name="protocol"/> is assumed to support until told otherwise.</summary>
     public static ModelCapabilities DefaultsFor(ChatProtocol protocol) => protocol switch
     {
-        ChatProtocol.ChatCompletions => new(Streaming: true, ToolCalls: false, ImageInput: false, ReasoningOutput: false, PromptCaching: false, ContextWindowTokens: null),
+        ChatProtocol.ChatCompletions or ChatProtocol.Messages => new(Streaming: true, ToolCalls: false, ImageInput: false, ReasoningOutput: false, PromptCaching: false, ContextWindowTokens: null),
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, null),
     };
 

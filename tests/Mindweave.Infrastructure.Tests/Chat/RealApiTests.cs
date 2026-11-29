@@ -20,6 +20,10 @@ public class RealApiTests
     private static readonly string? Model = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_MODEL");
     private static readonly string? Key = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_KEY");
 
+    /// <summary>The profile's protocol (requirements §10.11.2): these checks run over Messages too.</summary>
+    private static readonly Core.Models.ChatProtocol Protocol =
+        Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_PROTOCOL") == "messages" ? Core.Models.ChatProtocol.Messages : Core.Models.ChatProtocol.ChatCompletions;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -427,14 +431,14 @@ public class RealApiTests
     {
         Assert.SkipWhen(Key is null || Url is null || Model is null, "Run through scripts/real-api.sh test.");
         var http = new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan };
-        IChatClient client = new ChatCompletionsClient(http, new ChatClientOptions());
+        IChatClient client = new ProtocolChatClient(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()));
         if (recorder is not null)
         {
             recorder.Inner = client;
             client = recorder;
         }
 
-        return await ChatHarness.StartAsync(client: client, model: new ModelSettingsInput("real", Url!, Model!, Key!, contextWindow));
+        return await ChatHarness.StartAsync(client: client, model: new ModelSettingsInput("real", Url!, Model!, Key!, contextWindow) { Protocol = Protocol });
     }
 
     /// <summary>Passes requests through and keeps them in order, to compare the estimate with reported usage.</summary>

@@ -57,7 +57,9 @@ public sealed partial class ModelConnectionNote : ViewModelBase, IDisposable
         try
         {
             // Never saved, or saved and its key removed since (D2 §2.3).
-            missing = await _models.GetAsync(CancellationToken.None) is not { CredentialRef.Length: > 0 };
+            // A server on this machine needs no key (requirements §10.11.2, item 5).
+            missing = await _models.GetAsync(CancellationToken.None) is not { } current
+                      || (current.CredentialRef.Length == 0 && !ServiceAddress.IsOnThisMachine(current.BaseUrl));
         }
 #pragma warning disable CA1031 // A hint: when the settings cannot be read, sending says what is wrong.
         catch (Exception swallowed)

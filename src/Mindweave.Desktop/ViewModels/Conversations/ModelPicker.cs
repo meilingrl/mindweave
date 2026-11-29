@@ -1,0 +1,137 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Mindweave.Application.Models;
+using Mindweave.Application.Storage;
+using Mindweave.Desktop.Services;
+
+namespace Mindweave.Desktop.ViewModels.Conversations;
+
+/// <summary>One line of the picker's menu: a connection's name above its models, or one saved model.</summary>
+/// <param name="ModelConfigId">The model; null for a connection's heading.</param>
+public sealed record ModelPickerEntry(string? ModelConfigId, string Text, bool IsCurrent)
+{
+    public bool IsHeading => ModelConfigId is null;
+}
+
+/// <summary>
+/// The picker beside the input box (requirements §10.11.2, item 2): it shows the current model and where the next question
+/// goes, and lists the saved models by connection. Choosing one makes it the current model for all new questions, in every
+/// conversation; a question already accepted keeps its model. Hidden while no model is saved.
+/// </summary>
+public sealed partial class ModelPicker : ViewModelBase, IDisposable
+{
+    private readonly IModelSettings _models;
+    private readonly IUiDispatcher? _dispatcher;
+    private bool _disposed;
+
+    public ModelPicker(IModelSettings models, IUiDispatcher? dispatcher = null)
+    {
+        _models = models;
+        _dispatcher = dispatcher;
+        _models.Changed += OnChanged;
+        Loaded = RefreshAsync();
+    }
+
+    /// <summary>The latest read (tests).</summary>
+    internal Task Loaded { get; private set; }
+
+    /// <summary>The saved models by connection, each connection's name first.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ModelPickerEntry> Entries { get; private set; } = [];
+
+    /// <summary>The current model's name, shown on the button; null while none is chosen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasModels), nameof(AccessibleName))]
+    public partial string? CurrentName { get; private set; }
+
+    /// <summary>Where the next question goes, in words: the tooltip and the accessible name.</summary>
+    [ObservableProperty]
+    public partial string? Tip { get; private set; }
+
+    public bool HasModels => CurrentName is not null;
+
+    public string AccessibleName => UiText.ModelPickerName(CurrentName);
+
+    /// <summary>A model was chosen and saved as current (or choosing it failed).</summary>
+    [RelayCommand]
+    private async Task ChooseAsync(string? modelConfigId)
+    {
+        if (modelConfigId is null || Entries.Any(e => e.ModelConfigId == modelConfigId && e.IsCurrent))
+        {
+            return;
+        }
+
+        try
+        {
+            await _models.SetCurrentAsync(modelConfigId, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // The picker stays as it was; the next read shows what is saved.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+        }
+
+        Loaded = RefreshAsync();
+        await Loaded;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _models.Changed -= OnChanged;
+    }
+
+    private void OnChanged(object? sender, EventArgs e)
+    {
+        if (_dispatcher is null)
+        {
+            Loaded = RefreshAsync();
+        }
+        else
+        {
+            _dispatcher.Post(() => Loaded = RefreshAsync());
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        IReadOnlyList<ModelSettings> all;
+        ModelSettings? current;
+        try
+        {
+            all = await _models.ListAsync(CancellationToken.None);
+            current = await _models.GetAsync(CancellationToken.None);
+        }
+#pragma warning disable CA1031 // A display: when the settings cannot be read, sending says what is wrong.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            return;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        Entries = [.. Build(all, current?.ModelConfigId)];
+        CurrentName = current?.Model;
+        Tip = current is null ? null : UiText.ModelPickerTip(current.ConnectionName, HostOf(current.BaseUrl));
+    }
+
+    private static IEnumerable<ModelPickerEntry> Build(IReadOnlyList<ModelSettings> all, string? current)
+    {
+        foreach (var connection in all.GroupBy(m => m.ConnectionId))
+        {
+            yield return new ModelPickerEntry(null, connection.First().ConnectionName, IsCurrent: false);
+            foreach (var model in connection)
+            {
+                yield return new ModelPickerEntry(model.ModelConfigId, model.Model, model.ModelConfigId == current);
+            }
+        }
+    }
+
+    internal static string HostOf(string baseUrl) => Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ? uri.Authority : baseUrl;
+}

@@ -102,10 +102,7 @@ public sealed class StoredKeys(
     private async Task<IReadOnlyList<string>> ReferencesAsync(CancellationToken cancellationToken)
     {
         var references = new List<string>();
-        if (await models.GetActiveAsync(cancellationToken).ConfigureAwait(false) is { CredentialRef: { Length: > 0 } model })
-        {
-            references.Add(model);
-        }
+        references.AddRange((await models.ListAsync(cancellationToken).ConfigureAwait(false)).Select(m => m.CredentialRef).Where(r => r.Length > 0).Distinct(StringComparer.Ordinal));
 
         if (await preferences.GetAsync(WebSearchSettingsService.CredentialKey, cancellationToken).ConfigureAwait(false) is { Length: > 0 } search)
         {

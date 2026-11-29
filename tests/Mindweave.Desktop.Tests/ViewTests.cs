@@ -31,6 +31,7 @@ public class ViewTests
             typeof(ViewModels.Conversations.WebSearchSwitch), typeof(ViewModels.Pages.WebSearchSettingsPanel),
             typeof(ViewModels.Pages.McpServersPanel), typeof(ViewModels.Pages.McpServerItem), typeof(ViewModels.Pages.McpToolItem),
             typeof(FailureViewModel), typeof(DiagnosticPackageViewModel), typeof(ViewModels.Pages.RequestRowViewModel),
+            typeof(ViewModels.Pages.ModelConnectionsViewModel), typeof(ViewModels.Conversations.ModelPicker),
         };
         var hosted = typeof(ViewModelBase).Assembly.GetTypes()
             .Where(t => t is { IsAbstract: false, IsClass: true } && typeof(ViewModelBase).IsAssignableFrom(t))

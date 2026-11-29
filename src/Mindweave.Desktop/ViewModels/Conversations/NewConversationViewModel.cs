@@ -92,6 +92,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             attachments)
         {
             WebSearch = webSearch,
+            ModelPicker = models is null ? null : new ModelPicker(models, dispatcher),
         };
         if (attachments is not null)
         {
@@ -330,6 +331,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
         ModelNote?.Dispose();
         Composer.WebSearch?.Dispose();
+        Composer.ModelPicker?.Dispose();
         Composer.PropertyChanged -= OnComposerChanged;
         if (_recommendations is not null)
         {

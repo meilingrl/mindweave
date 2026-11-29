@@ -193,12 +193,14 @@ internal static class SqlNames
     public static string Of(ChatProtocol protocol) => protocol switch
     {
         ChatProtocol.ChatCompletions => "chat_completions",
+        ChatProtocol.Messages => "messages",
         _ => throw new ArgumentOutOfRangeException(nameof(protocol)),
     };
 
     public static ChatProtocol ParseProtocol(string value) => value switch
     {
         "chat_completions" => ChatProtocol.ChatCompletions,
+        "messages" => ChatProtocol.Messages,
         _ => throw new InvalidDataException($"Unknown protocol '{value}'."),
     };
 

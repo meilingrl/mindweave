@@ -3,6 +3,9 @@ namespace Mindweave.Core.Models;
 public enum ChatProtocol
 {
     ChatCompletions,
+
+    /// <summary>The Messages protocol (requirements §10.11.2, item 6; architecture §7.5).</summary>
+    Messages,
 }
 
 /// <summary>

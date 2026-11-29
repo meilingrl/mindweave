@@ -364,7 +364,7 @@ public class AttachmentUiTests
     }
 
     /// <summary>A small picture: a sky, a hill and a sun.</summary>
-    private static byte[] Png()
+    internal static byte[] Png()
     {
         using var bitmap = new SkiaSharp.SKBitmap(240, 160);
         using (var canvas = new SkiaSharp.SKCanvas(bitmap))

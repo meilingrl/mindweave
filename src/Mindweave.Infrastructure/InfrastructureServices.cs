@@ -80,9 +80,13 @@ public static class InfrastructureServices
         services.TryAddSingleton(sp => CredentialStores.ForPlatform(paths.Channel, sp.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<KnownSecrets>(); // The composition gives its own to the file log first.
         services.TryAddSingleton(new ChatClientOptions());
-        services.TryAddSingleton<IChatClient>(sp => new ChatCompletionsClient(
-            new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan },
-            sp.GetRequiredService<ChatClientOptions>()));
+        // One adapter per protocol behind one client (architecture §7.5); each request goes to its model's protocol.
+        services.TryAddSingleton<IChatClient>(sp =>
+        {
+            var http = new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan };
+            var options = sp.GetRequiredService<ChatClientOptions>();
+            return new ProtocolChatClient(new ChatCompletionsClient(http, options), new MessagesClient(http, options));
+        });
 
         // Web search and page reading (phase 3, architecture §15.13): each with its own client, per-request limits inside.
         services.TryAddSingleton<ISearchProvider>(_ => new TavilySearchProvider(

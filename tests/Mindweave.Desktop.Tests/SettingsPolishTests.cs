@@ -124,7 +124,7 @@ public class SettingsPolishTests
         Assert.Equal(UiText.ProviderOllama, model.Name);
         Assert.Empty(model.AvailableModels);
         Assert.False(model.IsModelListOpen);
-        Assert.Equal(UiText.OllamaKeyPlaceholder, Find<TextBox>(window, "ApiKey").PlaceholderText);
+        Assert.Equal(UiText.KeyNotNeededPlaceholder, Find<TextBox>(window, "ApiKey").PlaceholderText);
 
         // A name the reader typed is not replaced.
         model.Name = "我的服务";

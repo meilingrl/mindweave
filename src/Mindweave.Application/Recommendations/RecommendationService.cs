@@ -356,7 +356,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
     /// <summary>A model is configured (whether its key works is known only by asking).</summary>
     private async Task<bool> HasModelAsync(CancellationToken cancellationToken) =>
-        await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false) is not null;
+        await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false) is not null;
 
     /// <summary>
     /// Recommendations may be shown: a model is configured and its key was not refused by the last recommendation request
@@ -629,7 +629,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, CancellationToken stop)
     {
         var start = _clock.UtcNow;
-        var model = await _models.GetActiveSnapshotAsync(stop).ConfigureAwait(false);
+        var model = await _models.GetSnapshotAsync(Models.ModelRole.Background, stop).ConfigureAwait(false);
         if (model is null)
         {
             return RecommendationOutcome.Refused(RecommendationProblem.NotConfigured);

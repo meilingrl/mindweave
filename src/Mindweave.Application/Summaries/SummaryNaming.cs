@@ -147,7 +147,7 @@ internal sealed partial class SummaryNaming
             return;
         }
 
-        if (await _models.GetActiveSnapshotAsync(CancellationToken.None).ConfigureAwait(false) is not { } model || !_namingQueued.TryAdd((detail.Node.Workspace, key), 0))
+        if (await _models.GetSnapshotAsync(Models.ModelRole.Background, CancellationToken.None).ConfigureAwait(false) is not { } model || !_namingQueued.TryAdd((detail.Node.Workspace, key), 0))
         {
             return;
         }
