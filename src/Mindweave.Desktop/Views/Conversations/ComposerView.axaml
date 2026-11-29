@@ -81,6 +81,20 @@
             </MenuFlyout>
           </Button.Flyout>
         </Button>
+        <!-- The current model (requirements §10.11.2): its name in a quiet pill; the menu lists the saved models by connection,
+             and choosing one makes it the current model for every new question. The tooltip says where the question goes. -->
+        <Button Name="ModelPickerButton" DockPanel.Dock="Left" Classes="attach model-picker" VerticalAlignment="Bottom" Margin="0,0,4,1"
+                DataContext="{Binding ModelPicker}" x:DataType="vm:ModelPicker" IsVisible="{Binding HasModels, FallbackValue=False}"
+                ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Tip}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Name="ModelPickerName" Classes="model-name" Text="{Binding CurrentName}" />
+            <PathIcon Data="{StaticResource IconChevronDown}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <!-- Filled from the picker's entries each time it opens (ComposerView.axaml.cs). -->
+            <MenuFlyout Placement="TopEdgeAlignedLeft" />
+          </Button.Flyout>
+        </Button>
         <!-- Send is the page's one primary button; while an answer runs, stop takes its place. The slot keeps send's
              width while stop shows (an unseen copy of its label holds it), so the input does not widen and rewrap when
              an answer starts or ends (2026-11-10). -->

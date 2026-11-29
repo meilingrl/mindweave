@@ -64,7 +64,6 @@ public static partial class UiText
     public static string SavedKeyMissing => T(
         "The saved key is no longer in the system’s key store (for example, after restoring an older backup). Enter the key again and save.",
         "保存的密钥已不在系统的密钥存储中（例如恢复了较早的备份）。请重新填写密钥并保存。");
-    public static string OllamaKeyPlaceholder => T("Not checked by the service on this computer; enter anything", "本机服务不校验，可填任意内容");
     public static string ConnectionNamePlaceholder => T("Optional", "可选");
     public static string ModelPlaceholder => T("Choose or enter a model name", "选择或输入模型名称");
     public static string ShowModels => T("Show model list", "显示模型列表");
@@ -216,6 +215,8 @@ public static partial class UiText
         ModelSettingsProblem.InvalidContextWindow => T(
             string.Create(Culture, $"The context window must be between {ModelSettingsInput.MinContextWindow:N0} and {ModelSettingsInput.MaxContextWindow:N0} tokens. If you aren’t sure, leave it blank."),
             $"上下文容量应在 {ModelSettingsInput.MinContextWindow:N0} 到 {ModelSettingsInput.MaxContextWindow:N0} token 之间，不清楚可留空。"),
+        ModelSettingsProblem.DuplicateModel => T("This connection already has a model of that name.", "这个连接里已经有同名的模型。"),
+        ModelSettingsProblem.MissingConnection => T("This connection or model was removed meanwhile.", "这个连接或模型已被移除。"),
         _ => T("The settings are not valid.", "设置无效。"),
     };
 

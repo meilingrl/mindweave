@@ -814,5 +814,25 @@ internal static class SchemaMigrations
             ALTER TABLE ai_request ADD COLUMN cache_read_tokens INTEGER CHECK (cache_read_tokens >= 0);
             ALTER TABLE ai_request ADD COLUMN cache_write_tokens INTEGER CHECK (cache_write_tokens >= 0);
             """),
+
+        Migration.Sql(21, "more protocols of a connection", """
+            -- Several connections (requirements §10.11.2, item 1; architecture §7.5): a connection speaks Chat Completions,
+            -- Messages or Responses. The check on protocol is widened by rebuilding the table (foreign keys are off while
+            -- migrating, so model_config's reference to it carries over). Responses is allowed already, so its adapter needs
+            -- no rebuild of its own; nothing writes it yet.
+            CREATE TABLE service_connection_v21 (
+                id             TEXT    NOT NULL PRIMARY KEY,
+                name           TEXT    NOT NULL,
+                base_url       TEXT    NOT NULL,
+                protocol       TEXT    NOT NULL CHECK (protocol IN ('chat_completions', 'messages', 'responses')),
+                credential_ref TEXT    NOT NULL,
+                created_at     INTEGER NOT NULL,
+                updated_at     INTEGER NOT NULL
+            ) STRICT;
+            INSERT INTO service_connection_v21 (id, name, base_url, protocol, credential_ref, created_at, updated_at)
+            SELECT id, name, base_url, protocol, credential_ref, created_at, updated_at FROM service_connection;
+            DROP TABLE service_connection;
+            ALTER TABLE service_connection_v21 RENAME TO service_connection;
+            """),
     ];
 }

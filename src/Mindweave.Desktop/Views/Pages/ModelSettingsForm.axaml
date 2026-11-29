@@ -10,7 +10,7 @@
        keep their defaults until changed in 设置; so do the model capabilities under 高级设置, filled from the preset. -->
   <Border Classes="card settings">
     <StackPanel Spacing="12">
-      <Grid Classes="labelled" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+      <Grid Classes="labelled" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
           <ColumnDefinition Width="*" />
@@ -29,6 +29,20 @@
         <TextBlock Grid.Row="1" Classes="field-label" Text="{x:Static t:UiText.BaseUrlLabel}" />
         <TextBox Grid.Row="1" Grid.Column="1" Name="BaseUrl" Text="{Binding BaseUrl}" PlaceholderText="{x:Static t:UiText.BaseUrlPlaceholder}"
                  AutomationProperties.Name="{x:Static t:UiText.BaseUrlLabel}" />
+
+        <!-- 协议 (requirements §10.11.2, item 1): a preset sets it; any address can use either. -->
+        <TextBlock Grid.Row="4" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.ProtocolLabel}" />
+        <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6">
+          <ComboBox Name="ProtocolPicker" Classes="settings" MinWidth="240" HorizontalAlignment="Left"
+                    ItemsSource="{Binding Protocols}" SelectedItem="{Binding SelectedProtocol}" AutomationProperties.Name="{x:Static t:UiText.ProtocolLabel}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProtocolChoice">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ProtocolHint}" />
+        </StackPanel>
 
         <TextBlock Grid.Row="2" Classes="field-label" Text="{x:Static t:UiText.ApiKeyLabel}" />
         <TextBox Grid.Row="2" Grid.Column="1" Name="ApiKey" Text="{Binding ApiKey}" PasswordChar="•" RevealPassword="False"

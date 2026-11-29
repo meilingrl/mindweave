@@ -267,7 +267,9 @@ internal sealed class SqliteResourceStore(SqliteDatabase database) : IResourceSt
                 {
                     var rows = System.Text.Json.JsonSerializer.Deserialize<List<InputRow>>(reader.GetString(1), InputJson) ?? [];
                     var inputs = rows.Select(r => new ResourceInput(ResourceId.Parse(r.Resource), r.Name, SqlNames.ParseResourceForm(r.Form), r.Chunks ?? [], r.Of)).ToList();
-                    if (inputs.Any(i => i.Form is Core.Context.ResourceForm.Summary or Core.Context.ResourceForm.Parts or Core.Context.ResourceForm.ImageOmitted))
+                    // An earlier image sent as text because the current model cannot see it counts too (requirements §10.11.2, item 8).
+                    if (inputs.Any(i => i.Form is Core.Context.ResourceForm.Summary or Core.Context.ResourceForm.Parts or Core.Context.ResourceForm.ImageOmitted
+                            or Core.Context.ResourceForm.ImageUnsupported))
                     {
                         result[MessageId.Parse(reader.GetString(0))] = inputs;
                     }

@@ -282,8 +282,8 @@ public sealed class FakeChatClient : IChatClient
     /// The next answer request (a run's model step) streams <paramref name="text"/> and then asks for <paramref name="calls"/>,
     /// as a service with native tool calling does (phase 2); <paramref name="reasoning"/> comes with them when given.
     /// </summary>
-    public void CallTools(string text, IReadOnlyList<ChatToolCall> calls, string? reasoning = null) =>
-        _scripts.Enqueue(new Script(null, text.Length == 0 ? [] : [text], Calls: calls, Reasoning: reasoning));
+    public void CallTools(string text, IReadOnlyList<ChatToolCall> calls, string? reasoning = null, string? reasoningState = null) =>
+        _scripts.Enqueue(new Script(null, text.Length == 0 ? [] : [text], Calls: calls, Reasoning: reasoning, ReasoningState: reasoningState));
 
     /// <summary>The next answer request asks for one call of <paramref name="tool"/> with <paramref name="arguments"/> (JSON).</summary>
     public void CallTool(string tool, string arguments, string text = "") =>
@@ -421,7 +421,7 @@ public sealed class FakeChatClient : IChatClient
 
         if (script.Calls is { } calls)
         {
-            yield return new ChatStreamEvent.ToolCalls(calls, script.Reasoning);
+            yield return new ChatStreamEvent.ToolCalls(calls, script.Reasoning) { ReasoningState = script.ReasoningState };
         }
 
         if (script.NoEnd)
@@ -447,6 +447,15 @@ public sealed class FakeChatClient : IChatClient
 
     /// <summary>What listing the models returns.</summary>
     public IReadOnlyList<string> Models { get; set; } = ["fake-model"];
+
+    /// <summary>What the service says about a model, by name; null tells nothing (as any server but a local one).</summary>
+    public Func<string, ModelDetails?>? Describe { get; set; }
+
+    public Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken)
+    {
+        KeysSent.Enqueue((baseUrl, apiKey));
+        return Task.FromResult(Describe?.Invoke(model));
+    }
 
     public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
@@ -495,5 +504,5 @@ public sealed class FakeChatClient : IChatClient
         }
     }
 
-    private sealed record Script(HeldReply? Held, string[]? Chunks = null, GenerationErrorKind? FailWith = null, string? Detail = null, Exception? Crash = null, ChatStreamEvent.Completed? End = null, bool NoEnd = false, IReadOnlyList<ChatToolCall>? Calls = null, string? Reasoning = null, int? HttpStatus = null, TimeSpan? RetryAfter = null, string? RequestId = null);
+    private sealed record Script(HeldReply? Held, string[]? Chunks = null, GenerationErrorKind? FailWith = null, string? Detail = null, Exception? Crash = null, ChatStreamEvent.Completed? End = null, bool NoEnd = false, IReadOnlyList<ChatToolCall>? Calls = null, string? Reasoning = null, int? HttpStatus = null, TimeSpan? RetryAfter = null, string? RequestId = null, string? ReasoningState = null);
 }

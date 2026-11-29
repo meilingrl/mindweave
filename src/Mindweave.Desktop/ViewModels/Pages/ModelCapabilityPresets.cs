@@ -78,7 +78,26 @@ public static class ModelCapabilityPresets
     /// vendors' models under <c>vendor/model</c> names (OpenRouter, SiliconFlow) use that vendor's rules for the part
     /// after the slash; their caching is not automatic for every vendor, so it is left off there.
     /// </summary>
-    public static ModelCapabilities Suggest(string? baseUrl, string? model)
+    public static ModelCapabilities Suggest(string? baseUrl, string? model) => Suggest(baseUrl, model, ChatProtocol.ChatCompletions);
+
+    /// <summary>
+    /// The suggestion in <paramref name="protocol"/>. On Anthropic's own service in Messages, a Claude model keeps what the
+    /// compatible layer loses: reasoning and prompt caching, besides tools and images.
+    /// </summary>
+    public static ModelCapabilities Suggest(string? baseUrl, string? model, ChatProtocol protocol)
+    {
+        if (protocol == ChatProtocol.Messages)
+        {
+            var claude = (model ?? string.Empty).Trim();
+            return claude.Length > 0 && ClaudeOnMessages.IsMatch(claude) ? Off with { ToolCalls = true, ImageInput = true, ReasoningOutput = true, PromptCaching = true } : Off;
+        }
+
+        return SuggestCompatible(baseUrl, model);
+    }
+
+    private static readonly Regex ClaudeOnMessages = new("^claude-.*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static ModelCapabilities SuggestCompatible(string? baseUrl, string? model)
     {
         var name = (model ?? string.Empty).Trim();
         if (name.Length == 0)

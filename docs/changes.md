@@ -17,6 +17,24 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.42 · 2026-11-30
+
+- Added several connections: Settings › Model connection lists every connection and its models, with Use, Edit, Add connection, Add model, Remove model and Remove connection (D-045, several connections step 1)
+- Added the model picker beside the input, and the model's name under every answer
+- Added a model server on this computer: an address on this machine needs no key, "Add a server on this computer" fills in Ollama's address and lists its models, and a local model's context length is read from the server (step 2)
+- Added the model for background work: titles, names, recommendations, link suggestions, compression and attachment digests can go to another model
+- Added the Messages protocol, with an "Anthropic (Claude)" preset: reasoning, images, tools and the cache numbers over Anthropic's own protocol (step 3); migration v21 lets a connection's protocol be `messages` or `responses`
+- Changed an earlier image that the current model cannot see: it is sent as text, and the answer's note says so
+- Try: `scripts/daily.sh trial` to see the upgrade to v21 on a copy of your data; then add a second connection and pick it beside the input
+- Not verified: Windows and Linux before CI; a real local server (Ollama, LM Studio; only recorded responses); Messages beyond three real checks against api.anthropic.com with claude-opus-5-5 (3 of 3 passed); listing a Messages relay that is not api.anthropic.com; a real window
+
+## 0.6.41 · 2026-11-28
+
+- Fixed three tests that failed under load: the key cleanup test waits for the shorter retired list, the double click is sent as one double click, and the motion tests read a motion mid-way with it slowed down, through an internal scale that stays 1 in the app
+- Fixed the test runner's hang watch, which ended healthy desktop shards under load: a shard is ended only when tests are running and none has finished for the limit, and it names them
+- Try: `scripts/test.sh full`
+- Not verified: Windows and Linux before CI; RunUiTests' attachment search answer timed out once at a load average of about 28 and passed after, with no race found
+
 ## 0.6.40 · 2026-11-28
 
 - Added 设置 › 诊断 (Diagnostics): the requests of the last 14 days, newest 200, with a 只看失败 | 全部 switch; a row opens in place into its failure details, with the service, usage, cache (未返回 when not reported, never 0) and timings (D-042 §2.2, increment 3)

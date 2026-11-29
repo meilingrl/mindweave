@@ -61,12 +61,13 @@ public sealed partial class RetiredCredentials(
             }
 
             var inUse = await conversations.CredentialRefsInUseAsync(cancellationToken).ConfigureAwait(false);
-            var active = (await settings.GetActiveAsync(cancellationToken).ConfigureAwait(false))?.CredentialRef;
+            // A reference a connection still names is no longer retired (several connections, requirements §10.11.2).
+            var live = (await settings.ListAsync(cancellationToken).ConfigureAwait(false)).Select(m => m.CredentialRef).ToHashSet(StringComparer.Ordinal);
             var keep = new List<string>();
             var removed = 0;
             foreach (var reference in retired)
             {
-                if (inUse.Contains(reference) || reference == active)
+                if (inUse.Contains(reference) || live.Contains(reference))
                 {
                     keep.Add(reference);
                     continue;

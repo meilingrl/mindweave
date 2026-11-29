@@ -318,7 +318,7 @@ internal sealed partial class AnswerRunner
             // and the reply and the results follow it. A request that brought no reply leaves no note behind.
             RequestNote.AppendTo(turns, sentNote);
             noted = true;
-            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning });
+            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
             var batch = new List<(ChatToolCall Call, int Ordinal)>();
             var repeats = new List<(ChatToolCall Call, int Ordinal, string Key)>();
             var skipped = new List<ChatToolCall>();

@@ -50,7 +50,15 @@ public sealed record GenerationTaskRecord(
     int? SummaryToSeq = null,
     Guid? SummaryBaseline = null,
     IReadOnlyList<OfferedTool>? Tools = null,
-    Core.Runs.RunLimits? Limits = null);
+    Core.Runs.RunLimits? Limits = null)
+{
+    /// <summary>
+    /// The model for background work frozen with the task when it was accepted (architecture §7.5): compression and
+    /// attachment digests inside the task go to it. Null: the task's own model. Held in memory only, as a task is never
+    /// resumed after a restart.
+    /// </summary>
+    public ModelSnapshot? Background { get; init; }
+}
 
 /// <summary>A tool frozen into a run: its name and a hash of its definition (architecture §15.6).</summary>
 public sealed record OfferedTool(string Name, string DefinitionHash);
