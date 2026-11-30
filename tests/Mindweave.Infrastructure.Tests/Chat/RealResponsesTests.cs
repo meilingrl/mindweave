@@ -52,7 +52,7 @@ public class RealResponsesTests
         Assert.Equal(new ChatStreamEvent.Completed(false), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
         var usage = events.OfType<ChatStreamEvent.Usage>().SingleOrDefault();
         Assert.True(usage is null || (usage.PromptTokens > 0 && usage.CompletionTokens > 0), $"{usage}");
-        TestContext.Current.SendDiagnosticMessage(
+        Report(
             $"reasoning deltas {events.OfType<ChatStreamEvent.ReasoningDelta>().Count()}, text {string.Concat(events.OfType<ChatStreamEvent.TextDelta>().Select(t => t.Text)).Length} chars, usage {usage}");
     }
 
@@ -94,7 +94,7 @@ public class RealResponsesTests
         Assert.Contains("1804", answer.Text, StringComparison.Ordinal);
         var later = recorder.Requests.Where(Testing.FakeChatClient.IsAnswer).Skip(1).ToList();
         Assert.NotEmpty(later);
-        TestContext.Current.SendDiagnosticMessage(
+        Report(
             $"{recorder.Requests.Count(Testing.FakeChatClient.IsAnswer)} answer requests; thinking handed back: {later.Any(r => r.Turns.Any(t => t.ReasoningState is not null))}");
     }
 
@@ -177,6 +177,16 @@ public class RealResponsesTests
         {
             Interlocked.Increment(ref _calls);
             return Task.FromResult(new ToolOutput("The first steam locomotive ran in 1804 (Trevithick, Penydarren).", "1804", ResourceProvenance.Workspace, []));
+        }
+    }
+
+    /// <summary>What a check saw also goes to the file <c>MINDWEAVE_REAL_REPORT</c> names, to state what it spent.</summary>
+    private static void Report(string line)
+    {
+        TestContext.Current.SendDiagnosticMessage(line);
+        if (Environment.GetEnvironmentVariable("MINDWEAVE_REAL_REPORT") is { Length: > 0 } file)
+        {
+            File.AppendAllText(file, line + Environment.NewLine);
         }
     }
 
