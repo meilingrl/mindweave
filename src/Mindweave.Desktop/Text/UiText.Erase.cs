@@ -10,8 +10,8 @@ public static partial class UiText
     public static string EraseSection => T("Erase data and keys", "清除数据与密钥");
 
     public static string EraseIntro => T(
-        "Deleted content is gone from Mindweave, but a backup made before the delete still keeps it, and the database file can hold traces of it until the file is rewritten.",
-        "已删除的内容在 Mindweave 中不再出现，但删除前的备份仍保留着它，数据库文件在重写之前也可能留有痕迹。");
+        "Deleted content can still be in backups and in the database file. This removes it from every copy Mindweave keeps.",
+        "已删除的内容可能仍留在备份和数据库文件里。这会把它从 Mindweave 保留的每一份副本中清除。");
 
     public static string EraseButton => T("Erase deleted content for good…", "彻底清除已删除的内容…");
 
@@ -119,11 +119,11 @@ public static partial class UiText
     /// <summary>The line above “移除所有密钥…” in 数据与存储: the lighter choice, only the keys (requirements v0.39 §10.8).</summary>
     public static string RemoveAllKeysIntro => OperatingSystem.IsWindows()
         ? T(
-            "To remove only the keys Mindweave saved in Windows Credential Manager, for example before deleting the app, and keep your data:",
-            "如果只想移除 Mindweave 保存在 Windows 凭据管理器中的密钥（例如在删除应用之前），并保留数据：")
+            "Only the keys Mindweave saved in Windows Credential Manager; your data stays. For example, before deleting the app.",
+            "只移除 Mindweave 保存在 Windows 凭据管理器中的密钥，数据保留。例如在删除应用之前。")
         : T(
-            "To remove only the keys Mindweave saved in the macOS keychain, for example before deleting the app, and keep your data:",
-            "如果只想移除 Mindweave 保存在 macOS 钥匙串中的密钥（例如在删除应用之前），并保留数据：");
+            "Only the keys Mindweave saved in the macOS keychain; your data stays. For example, before deleting the app.",
+            "只移除 Mindweave 保存在 macOS 钥匙串中的密钥，数据保留。例如在删除应用之前。");
 
     public static string RemoveAllKeys => T("Remove all keys…", "移除所有密钥…");
     public static string RemoveAllKeysQuestion => T(

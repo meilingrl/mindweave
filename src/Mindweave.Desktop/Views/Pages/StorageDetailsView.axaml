@@ -121,8 +121,13 @@
           <!-- 移除所有密钥 (requirements v0.39 §10.8): the lighter choice, only the keys. Asks once, in place, as 移除密钥 of the
                model connection does. -->
           <TextBlock Name="RemoveAllKeysIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysIntro}" />
-          <Button Name="RemoveAllKeys" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.RemoveAllKeys}"
-                  Command="{Binding RemoveAllKeysCommand}" IsVisible="{Binding !IsConfirmingKeysRemoval}" />
+          <Button Name="RemoveAllKeys" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding RemoveAllKeysCommand}"
+                  IsVisible="{Binding !IsConfirmingKeysRemoval}" AutomationProperties.Name="{x:Static t:UiText.RemoveAllKeys}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+              <TextBlock Text="{x:Static t:UiText.RemoveAllKeys}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Border Name="RemoveAllKeysConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeysRemoval}">
             <StackPanel Spacing="6">
               <TextBlock TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysQuestion}" />

@@ -10,8 +10,8 @@ public static partial class UiText
     public static string EraseAllButton => T("Erase all data…", "清除全部数据…");
 
     public static string EraseAllIntro => T(
-        "To start over as on first launch, for example before deleting the app or passing this computer on, erase all data instead.",
-        "如需像第一次启动那样从头开始，例如在删除应用或把电脑交给别人之前，可以清除全部数据。");
+        "Everything, keys included, back to first launch. For example, before passing this computer on.",
+        "移除全部数据和密钥，回到第一次启动时的样子。例如在把电脑交给别人之前。");
 
     /// <summary>The action's name, which the user types to confirm, in the interface language.</summary>
     public static string EraseAllName => T("Erase all data", "清除全部数据");

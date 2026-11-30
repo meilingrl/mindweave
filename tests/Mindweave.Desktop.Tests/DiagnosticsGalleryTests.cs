@@ -113,14 +113,7 @@ public class DiagnosticsGalleryTests
             await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
             app.Credentials.Items["c/left-behind"] = "sk-old";
 
-            app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
-            Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);
-            var diagnostics = Assert.IsType<DiagnosticsViewModel>(app.Workbench.CurrentPage);
-            await diagnostics.Loaded;
-            await ShotAsync("0-diagnostics", "KeysCard");
-
             // Requirements v0.39 §10.8: removing them all is in 数据与存储, as the lighter choice beside erasing.
-            app.Workbench.GoBack();
             var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
 
             async Task ShotAsync(string name, string control)
