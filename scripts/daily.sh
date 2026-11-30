@@ -2,9 +2,11 @@
 # The daily-use build of Mindweave on this Mac, kept apart from development (macOS only).
 #
 #   scripts/daily.sh publish [REF] [--accept-upgrade]  build REF (default main) as the new daily build
-#   scripts/daily.sh trial [REF|current] [--with-backups]
+#   scripts/daily.sh trial [REF|current] [--with-backups] [--own-keys]
 #                                                      run a build on a copy of the daily data; the real data is untouched;
-#                                                      --with-backups copies the app's own backups and replaced data too
+#                                                      --with-backups copies the app's own backups and replaced data too;
+#                                                      --own-keys builds it on a channel of its own, so it cannot reach the
+#                                                      daily keychain entries (saved keys then do not work in it)
 #   scripts/daily.sh run                               start the current daily build
 #   scripts/daily.sh rollback                          switch back to the previous daily build
 #   scripts/daily.sh app                               (re)install ~/Applications/Mindweave.app from the current build
@@ -32,6 +34,8 @@
 set -euo pipefail
 
 CHANNEL="claude-auto"
+# A channel of its own for `trial --own-keys`: what the trial does to keys never reaches the daily keychain entries.
+TRIAL_CHANNEL="daily-trial"
 MAINLINE="main"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 APP_HOME="${MINDWEAVE_DAILY_HOME:-$HOME/Applications/Mindweave-daily}"
@@ -106,13 +110,13 @@ backup_db() {
 
 # Publishes an exact commit (git archive, so no uncommitted or untracked files) stamped with the daily channel.
 build_release() {
-  local sha="$1" out="$2" src
+  local sha="$1" out="$2" channel="${3:-$CHANNEL}" src
   # Physical path: /var and /tmp are symlinks on macOS, and the build mixes both spellings otherwise.
   src="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/mindweave-daily-src.XXXXXX")" && pwd -P)"
   git -C "$ROOT" archive "$sha" | tar -x -C "$src"
   note "building $(git -C "$ROOT" log -1 --format='%h %s' "$sha") for $RID ..."
   if ! dotnet publish "$src/src/Mindweave.Desktop" -c Release -r "$RID" --self-contained \
-      -p:MindweaveChannel="$CHANNEL" -p:SourceRevisionId="$(git -C "$ROOT" rev-parse "$sha")" \
+      -p:MindweaveChannel="$channel" -p:SourceRevisionId="$(git -C "$ROOT" rev-parse "$sha")" \
       -p:MindweaveCommitDate="$(git -C "$ROOT" log -1 --format=%cs "$sha")" -o "$out" -nologo -v quiet >"$src/publish.log" 2>&1; then
     tail -30 "$src/publish.log" >&2
     die "build failed (log: $src/publish.log)"
@@ -120,8 +124,8 @@ build_release() {
   rm -rf "$src"
   # The channel decides which data and keychain entries the build opens; check it really is the daily one.
   # The attribute blob is the length-prefixed key then the length-prefixed value, so this matches the exact value.
-  perl -0777 -ne 'exit(/MindweaveChannel\x0bclaude-auto(?!-)/ ? 0 : 1)' "$out/Mindweave.dll" \
-    || die "build is not stamped with channel $CHANNEL; refusing"
+  CHANNEL_STAMP="$channel" perl -0777 -ne 'my $c = $ENV{CHANNEL_STAMP}; exit(/MindweaveChannel\Q@{[chr(length $c)]}$c\E(?!-)/ ? 0 : 1)' "$out/Mindweave.dll" \
+    || die "build is not stamped with channel $channel; refusing"
   {
     echo "commit=$(git -C "$ROOT" rev-parse "$sha")"
     echo "subject=$(git -C "$ROOT" log -1 --format=%s "$sha")"
@@ -254,21 +258,23 @@ cmd_publish() {
 }
 
 cmd_trial() {
-  local ref="$MAINLINE" with_backups="" app sha trial
+  local ref="$MAINLINE" with_backups="" channel="$CHANNEL" app sha trial
   for arg in "$@"; do
     case "$arg" in
       --with-backups) with_backups=1 ;;
+      --own-keys) channel="$TRIAL_CHANNEL" ;;
       *) ref="$arg" ;;
     esac
   done
   trial="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/mindweave-trial.XXXXXX")" && pwd -P)"
   if [[ "$ref" == "current" ]]; then
+    [[ "$channel" == "$CHANNEL" ]] || die "--own-keys needs a build of its own; name a commit or branch instead of current"
     app="$APP_BUNDLE/Contents/MacOS"
     [[ -x "$app/Mindweave" ]] || die "no current daily build; run: scripts/daily.sh app"
   else
     sha="$(resolve_commit "$ref")"
     app="$trial/app"
-    build_release "$sha" "$app"
+    build_release "$sha" "$app" "$channel"
   fi
   mkdir -p "$trial/data"
   if [[ -f "$DB" ]]; then
@@ -295,7 +301,11 @@ cmd_trial() {
     done
   fi
   note "trial data (a copy; delete when done): $trial/data"
-  note "the trial build uses the daily keychain entries, so your saved API keys work in it"
+  if [[ "$channel" == "$CHANNEL" ]]; then
+    note "the trial build uses the daily keychain entries, so your saved API keys work in it"
+  else
+    note "the trial build has a channel of its own ($channel): it cannot reach the daily keychain entries, and saved API keys do not work in it"
+  fi
   MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
 }
 
