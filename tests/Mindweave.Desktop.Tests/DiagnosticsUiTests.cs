@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using System.IO.Compression;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Export;
 using Mindweave.Core.Conversations;
@@ -82,49 +83,17 @@ public sealed class DiagnosticsUiTests : IDisposable
     /// reads as not set up. With the store locked nothing is removed and the page says to unlock and retry.
     /// </summary>
     [AvaloniaFact]
-    public async Task Remove_all_keys_asks_once_then_removes_every_key()
+    public async Task Diagnostics_says_where_the_keys_are_kept_and_leaves_removing_them_to_data_and_storage()
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("铁路史");
-        await app.ConfigureModelAsync();
-        await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
-        app.Credentials.Items["c/left-behind"] = "sk-old";
-        var diagnostics = await OpenDiagnosticsAsync(app);
+        await OpenDiagnosticsAsync(app);
         window.UpdateLayout();
-        var button = UiTree.Find<Button>(window, "RemoveAllKeys");
 
-        diagnostics.RemoveAllKeysCommand.Execute(null);
-        window.UpdateLayout();
-        Assert.True(diagnostics.IsConfirmingKeysRemoval);
-        Assert.False(button.IsVisible);
-        Assert.True(UiTree.Find<Border>(window, "RemoveAllKeysConfirm").IsVisible);
-        diagnostics.CancelRemoveAllKeysCommand.Execute(null);
-        Assert.False(diagnostics.IsConfirmingKeysRemoval);
-        Assert.Equal(3, app.Credentials.Items.Count);
-
-        app.Credentials.Unavailable = true;
-        diagnostics.RemoveAllKeysCommand.Execute(null);
-        await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
-        Assert.True(diagnostics.KeysStatusIsError);
-        Assert.StartsWith(UiText.AllKeysRemoveFailed("x")[..12], diagnostics.KeysStatus, StringComparison.Ordinal);
-        app.Credentials.Unavailable = false;
-        Assert.Equal(3, app.Credentials.Items.Count);
-
-        diagnostics.RemoveAllKeysCommand.Execute(null);
-        await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
-
-        Assert.Empty(app.Credentials.Items);
-        Assert.False(diagnostics.KeysStatusIsError);
-        Assert.Equal(UiText.AllKeysRemoved(3, 0), diagnostics.KeysStatus);
-        Assert.True(button.IsVisible);
-        Assert.Null(await app.Services.GetRequiredService<Application.Models.ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
-
-        // Back on 设置, web search reads as without a key at once (found on Windows, 2026-11-30: it said Set until a restart).
-        app.Workbench.GoBack();
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Tools!.Web!.Loaded;
-        Assert.False(settings.Tools.Web.HasKey);
+        // Requirements v0.39 §10.8: Remove all keys moved to 设置 › 数据与存储; 诊断 says where the keys are kept.
+        Assert.Equal(UiText.KeysKeptWhere, UiTree.Find<Avalonia.Controls.TextBlock>(window, "KeysWhere").Text);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(), c => c.Name is "RemoveAllKeys" or "RemoveAllKeysConfirm");
     }
 
     private static async Task<DiagnosticsViewModel> OpenDiagnosticsAsync(DesktopHarness app)

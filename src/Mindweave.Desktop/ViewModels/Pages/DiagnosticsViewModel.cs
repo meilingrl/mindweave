@@ -67,8 +67,8 @@ public sealed partial class RequestRowViewModel : ViewModelBase
 
 /// <summary>
 /// 设置 › 诊断 (D2 §2.1, §2.2; requirements §10.8): the requests of the last 14 days, failures only at first, each opening in
-/// place; the log folder; the diagnostic package; and removing every key of Mindweave (§2.3), which asks once. The list holds
-/// no content, because none is stored.
+/// place; the log folder; the diagnostic package; and where the keys are kept (removing them is in 数据与存储, requirements
+/// v0.39 §10.8). The list holds no content, because none is stored.
 /// </summary>
 public sealed partial class DiagnosticsViewModel : PageViewModel
 {
@@ -79,15 +79,13 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     private readonly ISystemShell _shell;
     private readonly Action _export;
     private readonly TimeProvider _time;
-    private readonly IKeyRemoval _keys;
     private MessageId? _pendingAnswer;
     private int _reads;
 
-    public DiagnosticsViewModel(AppEnvironment environment, IRequestList requests, ISystemShell shell, Action export, TimeProvider time, IKeyRemoval keys)
+    public DiagnosticsViewModel(AppEnvironment environment, IRequestList requests, ISystemShell shell, Action export, TimeProvider time)
         : base(DiagnosticsRoute.Instance)
     {
         Environment = environment;
-        _keys = keys;
         _requests = requests;
         _shell = shell;
         _export = export;
@@ -120,21 +118,6 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string? Problem { get; private set; }
-
-    /// <summary>The question of “移除所有密钥” is shown.</summary>
-    [ObservableProperty]
-    public partial bool IsConfirmingKeysRemoval { get; private set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RemoveAllKeysCommand), nameof(ConfirmRemoveAllKeysCommand))]
-    public partial bool IsRemovingKeys { get; private set; }
-
-    /// <summary>What the last removal did, or why it could not.</summary>
-    [ObservableProperty]
-    public partial string? KeysStatus { get; private set; }
-
-    [ObservableProperty]
-    public partial bool KeysStatusIsError { get; private set; }
 
     /// <summary>The latest read (tests).</summary>
     internal Task Loaded { get; private set; }
@@ -184,43 +167,6 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
 
     [RelayCommand]
     private void Export() => _export();
-
-    private bool CanRemoveKeys => !IsRemovingKeys;
-
-    /// <summary>Asks once (D2 §2.3); nothing is removed before the yes.</summary>
-    [RelayCommand(CanExecute = nameof(CanRemoveKeys))]
-    private void RemoveAllKeys()
-    {
-        KeysStatus = null;
-        IsConfirmingKeysRemoval = true;
-    }
-
-    [RelayCommand]
-    private void CancelRemoveAllKeys() => IsConfirmingKeysRemoval = false;
-
-    [RelayCommand(CanExecute = nameof(CanRemoveKeys))]
-    private async Task ConfirmRemoveAllKeysAsync()
-    {
-        IsConfirmingKeysRemoval = false;
-        IsRemovingKeys = true;
-        KeysStatus = UiText.RemovingAllKeys;
-        KeysStatusIsError = false;
-        try
-        {
-            var removal = await _keys.RemoveAllAsync(CancellationToken.None);
-            KeysStatus = UiText.AllKeysRemoved(removal.Removed, removal.Left);
-            KeysStatusIsError = removal.Left > 0;
-        }
-        catch (CredentialUnavailableException ex)
-        {
-            KeysStatus = UiText.AllKeysRemoveFailed(ex.Message);
-            KeysStatusIsError = true;
-        }
-        finally
-        {
-            IsRemovingKeys = false;
-        }
-    }
 
     private async Task LoadAsync()
     {

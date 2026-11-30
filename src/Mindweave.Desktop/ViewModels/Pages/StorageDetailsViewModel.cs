@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application;
+using Mindweave.Application.Credentials;
 using Mindweave.Application.Startup;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
@@ -20,11 +21,13 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
     private readonly ISystemShell _shell;
     private readonly IBackupFiles _files;
     private readonly BackupRequests _prompts;
+    private readonly IKeyRemoval _keys;
 
-    public StorageDetailsViewModel(AppEnvironment environment, IBackupFiles files, ISystemShell shell, BackupRequests prompts)
+    public StorageDetailsViewModel(AppEnvironment environment, IBackupFiles files, ISystemShell shell, BackupRequests prompts, IKeyRemoval keys)
         : base(StorageDetailsRoute.Instance)
     {
         ArgumentNullException.ThrowIfNull(prompts);
+        _keys = keys;
         Environment = environment;
         _files = files;
         _shell = shell;
@@ -48,6 +51,21 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
     public string DeleteSelectedText => UiText.DeleteSelectedBackups(SelectedCount, Rows.Where(r => r.IsChecked).Sum(r => r.Entry.SizeBytes));
 
     public override string Title => UiText.StorageTitle;
+
+    /// <summary>The question of “移除所有密钥” is shown.</summary>
+    [ObservableProperty]
+    public partial bool IsConfirmingKeysRemoval { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveAllKeysCommand), nameof(ConfirmRemoveAllKeysCommand))]
+    public partial bool IsRemovingKeys { get; private set; }
+
+    /// <summary>What the last removal did, or why it could not.</summary>
+    [ObservableProperty]
+    public partial string? KeysStatus { get; private set; }
+
+    [ObservableProperty]
+    public partial bool KeysStatusIsError { get; private set; }
 
     /// <summary>Reads the list again, keeping what was checked where it is still there.</summary>
     public void Refresh()
@@ -126,6 +144,43 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
     /// <summary>清除全部数据… (requirements v0.38 §10.8): a reset to first launch, after a dialog that asks for its name.</summary>
     [RelayCommand]
     private void EraseAll() => _prompts.EraseAll();
+
+    private bool CanRemoveKeys => !IsRemovingKeys;
+
+    /// <summary>Asks once (D2 §2.3); nothing is removed before the yes.</summary>
+    [RelayCommand(CanExecute = nameof(CanRemoveKeys))]
+    private void RemoveAllKeys()
+    {
+        KeysStatus = null;
+        IsConfirmingKeysRemoval = true;
+    }
+
+    [RelayCommand]
+    private void CancelRemoveAllKeys() => IsConfirmingKeysRemoval = false;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveKeys))]
+    private async Task ConfirmRemoveAllKeysAsync()
+    {
+        IsConfirmingKeysRemoval = false;
+        IsRemovingKeys = true;
+        KeysStatus = UiText.RemovingAllKeys;
+        KeysStatusIsError = false;
+        try
+        {
+            var removal = await _keys.RemoveAllAsync(CancellationToken.None);
+            KeysStatus = UiText.AllKeysRemoved(removal.Removed, removal.Left);
+            KeysStatusIsError = removal.Left > 0;
+        }
+        catch (CredentialUnavailableException ex)
+        {
+            KeysStatus = UiText.AllKeysRemoveFailed(ex.Message);
+            KeysStatusIsError = true;
+        }
+        finally
+        {
+            IsRemovingKeys = false;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DeleteSelected() => _prompts.Delete([.. Rows.Where(r => r.IsChecked).Select(r => r.Entry)]);

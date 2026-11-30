@@ -129,6 +129,23 @@
               <TextBlock Text="{x:Static t:UiText.EraseButton}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- 移除所有密钥 (requirements v0.39 §10.8): the lighter choice, only the keys. Asks once, in place, as 移除密钥 of the
+               model connection does. -->
+          <TextBlock Name="RemoveAllKeysIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysIntro}" />
+          <Button Name="RemoveAllKeys" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.RemoveAllKeys}"
+                  Command="{Binding RemoveAllKeysCommand}" IsVisible="{Binding !IsConfirmingKeysRemoval}" />
+          <Border Name="RemoveAllKeysConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeysRemoval}">
+            <StackPanel Spacing="6">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysQuestion}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="RemoveAllKeysYes" Classes="danger small" Content="{x:Static t:UiText.RemoveAllKeysYes}" Command="{Binding ConfirmRemoveAllKeysCommand}" />
+                <Button Name="RemoveAllKeysNo" Classes="quiet small" Content="{x:Static t:UiText.RemoveAllKeysNo}" Command="{Binding CancelRemoveAllKeysCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="KeysStatus" v:Motion.Appear="Fade" TextWrapping="Wrap" FontSize="13" Text="{Binding KeysStatus}"
+                     Classes.muted="{Binding !KeysStatusIsError}" Classes.error="{Binding KeysStatusIsError}"
+                     IsVisible="{Binding KeysStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Name="EraseAllIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.EraseAllIntro}" />
           <Button Name="EraseAllButton" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding EraseAllCommand}"
                   AutomationProperties.Name="{x:Static t:UiText.EraseAllButton}">

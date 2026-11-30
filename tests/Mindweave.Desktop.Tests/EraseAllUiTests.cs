@@ -157,6 +157,55 @@ public class EraseAllUiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Remove_all_keys_sits_in_data_and_storage_asks_once_then_removes_every_key()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 1000);
+        await app.StartWithWorkspaceAsync("铁路史");
+        await app.ConfigureModelAsync();
+        await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
+        app.Credentials.Items["c/left-behind"] = "sk-old";
+        var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        window.UpdateLayout();
+        var button = Find<Button>(window, "RemoveAllKeys");
+        Assert.True(button.IsEffectivelyVisible);
+        Assert.Equal(UiText.RemoveAllKeysIntro, Find<TextBlock>(window, "RemoveAllKeysIntro").Text);
+
+        storage.RemoveAllKeysCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.True(storage.IsConfirmingKeysRemoval);
+        Assert.False(button.IsVisible);
+        Assert.True(Find<Border>(window, "RemoveAllKeysConfirm").IsVisible);
+        storage.CancelRemoveAllKeysCommand.Execute(null);
+        Assert.False(storage.IsConfirmingKeysRemoval);
+        Assert.Equal(3, app.Credentials.Items.Count);
+
+        app.Credentials.Unavailable = true;
+        storage.RemoveAllKeysCommand.Execute(null);
+        await storage.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+        Assert.True(storage.KeysStatusIsError);
+        Assert.StartsWith(UiText.AllKeysRemoveFailed("x")[..12], storage.KeysStatus, StringComparison.Ordinal);
+        app.Credentials.Unavailable = false;
+        Assert.Equal(3, app.Credentials.Items.Count);
+
+        storage.RemoveAllKeysCommand.Execute(null);
+        await storage.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+
+        Assert.Empty(app.Credentials.Items);
+        Assert.False(storage.KeysStatusIsError);
+        Assert.Equal(UiText.AllKeysRemoved(3, 0), storage.KeysStatus);
+        Assert.True(button.IsVisible);
+        Assert.Null(await app.Services.GetRequiredService<Application.Models.ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
+
+        // Back on 设置, web search reads as without a key at once (found on Windows, 2026-11-30: it said Set until a restart).
+        app.Workbench.GoBack();
+        var settings = Assert.IsType<ViewModels.Pages.SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Tools!.Web!.Loaded;
+        Assert.False(settings.Tools.Web.HasKey);
+        window.Close();
+    }
+
     /// <summary>清除全部数据… is at the foot of the storage page: scrolled into view and focused first, as the user does.</summary>
     internal static void ClickEraseAll(Window window)
     {

@@ -117,14 +117,26 @@ public static partial class UiText
     // 密钥 on 诊断 (D2 §2.3): removing every key of Mindweave, for before the app is deleted. It asks once.
     public static string KeysSection => T("Keys", "密钥");
 
-    /// <summary>Where the keys are, named as the system names its store.</summary>
-    public static string KeysIntro => OperatingSystem.IsWindows()
+    /// <summary>
+    /// 诊断's line on the keys (requirements v0.39 §10.8): where they are, named as the system names its store, and where they
+    /// are removed.
+    /// </summary>
+    public static string KeysKeptWhere => OperatingSystem.IsWindows()
         ? T(
-            "The model key, the web search key and the secrets of MCP servers are kept in Windows Credential Manager, not in Mindweave’s data. Deleting the app leaves them there, so remove them here first.",
-            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 Windows 凭据管理器中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在这里移除。")
+            "The model key, the web search key and the secrets of MCP servers are kept in Windows Credential Manager, not in Mindweave’s data. Deleting the app leaves them there; remove them first in Settings › Data and storage.",
+            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 Windows 凭据管理器中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在 设置 › 数据与存储 中移除。")
         : T(
-            "The model key, the web search key and the secrets of MCP servers are kept in the macOS keychain, not in Mindweave’s data. Deleting the app leaves them there, so remove them here first.",
-            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 macOS 钥匙串中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在这里移除。");
+            "The model key, the web search key and the secrets of MCP servers are kept in the macOS keychain, not in Mindweave’s data. Deleting the app leaves them there; remove them first in Settings › Data and storage.",
+            "模型密钥、网络搜索密钥和 MCP 服务器的密钥保存在 macOS 钥匙串中，不在 Mindweave 的数据里。删除应用不会删除它们，请先在 设置 › 数据与存储 中移除。");
+
+    /// <summary>The line above “移除所有密钥…” in 数据与存储: the lighter choice, only the keys (requirements v0.39 §10.8).</summary>
+    public static string RemoveAllKeysIntro => OperatingSystem.IsWindows()
+        ? T(
+            "To remove only the keys Mindweave saved in Windows Credential Manager, for example before deleting the app, and keep your data:",
+            "如果只想移除 Mindweave 保存在 Windows 凭据管理器中的密钥（例如在删除应用之前），并保留数据：")
+        : T(
+            "To remove only the keys Mindweave saved in the macOS keychain, for example before deleting the app, and keep your data:",
+            "如果只想移除 Mindweave 保存在 macOS 钥匙串中的密钥（例如在删除应用之前），并保留数据：");
 
     public static string RemoveAllKeys => T("Remove all keys…", "移除所有密钥…");
     public static string RemoveAllKeysQuestion => T(
