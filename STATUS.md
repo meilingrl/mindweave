@@ -8,24 +8,38 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 - Security, diagnostics and upkeep (evolution D2, [diagnostics-and-upkeep.md](docs/design/diagnostics-and-upkeep.md)): adopted (D-042). The four code fixes are built: performance-5 and -9 (0.6.21), architecture-4 and -5 (0.6.29). The upkeep of data, upgrades, backups and exit is built (0.6.34); two of its rules were settled while building it (D-048). Removing keys and the guard on drawing model output are built (0.6.35). Failures you can read, the log lines and the code of the diagnostic package are built (0.6.36), and the diagnostics page (0.6.40). Erasing for good is built (0.6.43). Keys nothing refers to and Remove all keys are built (0.6.48). Increment 6, 清除全部数据 (a reset to first launch, requirements v0.38), is next.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 3 are built (0.6.42, migration v21), the Messages adapter among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
+## Roadmap
+
+Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
+
+1. **Finish 0.6.x, then 0.7.0: sharing a thinking path.**
+   - Several connections step 4, the Responses adapter ([ask-anywhere.md](docs/design/ask-anywhere.md)). The check against OpenAI's own service stays open until there is a key.
+   - D2 increment 6, 清除全部数据 (erase all data).
+   - A full health check: audits per area, each finding verified, fixes by class of defect, and a full Windows run at the candidate commit. What does not block 0.7.0 is listed in this file.
+   - Tidy-up: the daily trial of migrations v21 and v22 and a daily build you use; finished designs moved to `docs/history/design/`; merged worktrees removed.
+2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
+   - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
+   - Return and review, increments 1 to 3 ([return-and-review.md](docs/design/return-and-review.md)): recaps in the summary network (a migration), recaps at the branch entry and on the new exploration page, answers that build on recaps.
+   - Collapsing branches in the sidebar. The questions in [evolution D1](docs/evolution.md) are settled with you on screenshots first.
+3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
+   - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)).
+   - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
+   - Zoom, font size and other UI details. They are new requirements, so the requirements change comes first, for you to confirm.
+   - Deferred tuning: MCP; the agent, from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`; measured performance (evolution D4); the maintainability items below; dropping `node_layout`, the positions of the earlier summary-only view (D-038).
+   - Charts (phase 5, requirements §10.4.7) if 0.8.x stays under control; otherwise later.
+   - What 0.9.0 requires is written down and agreed with you before it is called.
+4. **Then 1.0.0, the first build given to other people.**
+
+Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Windows and Linux for ask from anywhere, if put off; two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
+
 ## Next steps
 
-- Next optimization round, opened as its own task: collapsing branches in the sidebar (you, 2026-11-27); the questions to settle with you first are in [evolution D1](docs/evolution.md).
+- The first stage of the roadmap.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
-- Later directions, no schedule ([evolution.md](docs/evolution.md) §3):
-  - D1 two-pane side-by-side reading;
-  - D2 a diagnostics view and a redacted diagnostic package;
-  - D4 measured performance work;
-  - D5 phase 5, generated charts and audio (requirements §10.4.7);
-  - D6 map-based exploration (prototype first);
-  - D7 asking with multiple quotes;
-  - D9 the free trial, adopted ([free-trial.md](docs/design/free-trial.md)).
-- `node_layout` (the positions of the earlier summary-only view) is dropped in a later migration, once you have used a daily build of 0.6.0 or later and are satisfied (D-038).
 - Verify in daily use:
   - agent platform phases 2–4;
   - the run loop (L1–L11);
   - the English prompts of bilingual merge 3 (D-031).
-- Then keep improving the agent from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`.
 - Other candidates:
   - a full run and a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
