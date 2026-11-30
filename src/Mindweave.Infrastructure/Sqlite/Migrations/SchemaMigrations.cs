@@ -841,5 +841,12 @@ internal static class SchemaMigrations
             -- 2026-11-26); every existing connection has it.
             ALTER TABLE service_connection ADD COLUMN cache_lifetime TEXT CHECK (cache_lifetime IS NULL OR cache_lifetime IN ('off', '5m', '1h'));
             """),
+
+        Migration.Sql(23, "a connection that speaks Responses", """
+            -- Several connections, step 4 (requirements §10.11.2, item 6; architecture §7.5): a connection may now be stored with
+            -- the protocol 'responses', which the check of v21 already allows. Nothing changes shape; the version rises so that
+            -- a build before this one, which cannot read that protocol, does not open the data.
+            SELECT 1;
+            """),
     ];
 }
