@@ -160,7 +160,8 @@ One batch in `docs/reviews/`, in English:
 
 - `README.md`: one page. The findings that stand, each in three or four lines with a link; what was reviewed and found sound; what was not looked at; the cost.
 - one file per promise and per code reviewer, with the full findings, the reproduction tests or the challenger's objections;
-- the facts of §5.1 as a table.
+- the facts of §5.1 as tables, with the scripts that made them;
+- the results of the mechanical checks, and the file lists with the estimated and actual cost per wave.
 
 Nothing else is written. This design moves to `docs/history/design/` in the merge that finishes the check.
 
