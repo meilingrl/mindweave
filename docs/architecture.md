@@ -859,7 +859,7 @@ Product basis: requirements §10.8 (v0.31). Reasons, failure cases and the incre
 
 - **Application** holds what a failure's details are, the request list (read from `ai_request`), the content of the diagnostic package, and the erase steps and their order.
 - **Infrastructure** writes the package with the atomic file write, lists and deletes credential items, rewrites the database file and deletes backup files.
-- **Desktop** holds the one failure block used by every page, the “诊断” page and the dialogs.
+- **Desktop** holds the one failure block used by every page, the “诊断” page, the card in 数据与存储 that holds erasing deleted content, erasing all data and removing all keys (v0.39), and the dialogs.
 
 ### 17.2 The diagnostic package
 

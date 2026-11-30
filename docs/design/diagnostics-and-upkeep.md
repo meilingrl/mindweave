@@ -141,7 +141,7 @@ A zip file the user saves and sends by their own means. The app sends nothing an
 - **Remove the model key.** The model connection gets “移除密钥” (Remove key), as the web search key has. When requests are using the key, the app asks first: stop them and remove, or cancel. Afterwards the connection reads "not configured".
 - **Retired keys are cleaned at start-up and when a task ends**, not only when settings are saved.
 - **Keys left behind.** Both systems can list the items of one channel (macOS by service name, Windows by target prefix). At start-up the app removes every item of its channel that nothing refers to: no connection, no web search setting, no MCP server, no unfinished task. It writes a log line with the count, never the value. The cost: after restoring an older backup, a key entered later may have to be typed again; the text for that exists.
-- **Leaving.** “诊断” has "Remove all keys of Mindweave from this computer", for before the app is deleted. It asks once.
+- **Leaving.** 设置 › 数据与存储 has "Remove all keys of Mindweave from this computer", for before the app is deleted. It asks once. It sits in the card with erasing (§2.4, §2.4.1), as the lighter choice: only the keys go. “诊断” keeps a line saying where the keys are kept (owner, 2026-11-30; it was on “诊断” until then).
 - **A key store that does not answer** (gap-native-interop-1). A read waits 30 seconds, then the request fails as "the system's key store did not answer; unlock it and retry". It no longer holds a place in the queue. This covers the model key, the web search key and MCP secrets.
 - **Secrets in an MCP command line.** Arguments are stored and shown in plain. The form says so in one line and points to the environment fields, which are kept in the key store.
 
@@ -168,7 +168,7 @@ The confirmation of a cascading delete gets one line: the backup made now keeps 
 
 The owner's trial of §2.4 showed that it is not the reset they had in mind. §2.4 makes the copies match the current data. A reset, like a phone's "erase all content and settings", removes the data itself. Both are kept. The reset is decided as follows:
 
-- **Where.** 设置 › 数据与存储, in the same card as §2.4, as a second button “清除全部数据…” (Erase all data…).
+- **Where.** 设置 › 数据与存储, in the same card as §2.4, as a second button “清除全部数据…” (Erase all data…). “移除所有密钥…” (Remove all keys…, §2.3) is in the same card, as the lighter choice.
 - **What goes.**
   - Always: the database (every workspace and conversation, summaries, attachments, the settings kept in it), every backup and replaced database, the attachment originals, and the log.
   - Also: every key of the channel in the system's key store. This uses "remove all keys" (§2.3, increment 4).
@@ -295,6 +295,7 @@ No increment needs a migration.
 | 2026-11-27 | The D2 design of §2 is approved as written: the failure block and the request list, the diagnostic package, the keys (with the automatic removal of items nothing refers to), erasing all deleted content at once, the renderer guard, and the five increments |
 | 2026-11-27 | The 15 upkeep rows of §3 are decided as written. Among them: the schema version is the only gate for stored formats; "Quit without saving" after a failed retry; an old dangling row does not stop an upgrade; no lock files before 1.0.0; performance budgets run in CI without blocking; no coverage figure |
 | 2026-11-27 | The requirement and architecture text for §2 and §3 is confirmed: requirements v0.31 (§9.3, §10.6, new §10.8) and architecture (§2, §7.3, §12.2, §12.3, new §17) |
+| 2026-11-30 | “移除所有密钥” moves from “诊断” to the card in 数据与存储, beside erasing deleted content and erasing all data, as the lighter choice (requirements v0.39) |
 | 2026-11-30 | After the trial of §2.4: its backup is badged 清除时 and at most one is kept; a reset “清除全部数据” is added (§2.4.1): keys go too, the language stays, a manual backup is offered first, and the name is typed to confirm. Requirements v0.38, architecture §17.5 |
 
 ## 5. To check when building
