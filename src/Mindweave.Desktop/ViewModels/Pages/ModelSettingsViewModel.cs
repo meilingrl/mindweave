@@ -231,7 +231,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     public IReadOnlyList<ProviderPreset> Providers { get; } = ProviderPresets.All;
 
     /// <summary>The protocols a connection can speak, for the picker (requirements §10.11.2, item 1).</summary>
-    public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages)];
+    public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages), new(ChatProtocol.Responses)];
 
     /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
     [ObservableProperty]

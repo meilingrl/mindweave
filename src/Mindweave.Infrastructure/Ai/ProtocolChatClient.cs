@@ -8,7 +8,7 @@ namespace Mindweave.Infrastructure.Ai;
 /// task. Listing and describing models are asked with the Chat Completions adapter, which knows the hosts that list models in
 /// their own way.
 /// </summary>
-public sealed class ProtocolChatClient(ChatCompletionsClient chatCompletions, MessagesClient messages) : IChatClient
+public sealed class ProtocolChatClient(ChatCompletionsClient chatCompletions, MessagesClient messages, ResponsesClient? responses = null) : IChatClient
 {
     public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
     {
@@ -16,6 +16,8 @@ public sealed class ProtocolChatClient(ChatCompletionsClient chatCompletions, Me
         return request.Model.Protocol switch
         {
             ChatProtocol.Messages => messages.StreamAsync(request, apiKey, cancellationToken),
+            ChatProtocol.Responses when responses is not null => responses.StreamAsync(request, apiKey, cancellationToken),
+            ChatProtocol.Responses => throw new ChatClientException(Core.Conversations.GenerationErrorKind.InvalidResponse, "This build has no Responses adapter."),
             _ => chatCompletions.StreamAsync(request, apiKey, cancellationToken),
         };
     }

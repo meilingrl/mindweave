@@ -6,6 +6,9 @@ public enum ChatProtocol
 
     /// <summary>The Messages protocol (requirements §10.11.2, item 6; architecture §7.5).</summary>
     Messages,
+
+    /// <summary>The Responses protocol, used without state kept on the provider's side (requirements §10.11.2, item 6).</summary>
+    Responses,
 }
 
 /// <summary>

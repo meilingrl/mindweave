@@ -86,6 +86,24 @@ public static class ModelCapabilityPresets
     /// </summary>
     public static ModelCapabilities Suggest(string? baseUrl, string? model, ChatProtocol protocol)
     {
+        if (protocol == ChatProtocol.Responses)
+        {
+            // A GPT model on Responses, wherever it is served: what it does there, which includes tools for GPT-6 (only
+            // through this protocol) and reasoning summaries for the reasoning models. A local server tells its own.
+            var gpt = (model ?? string.Empty).Trim();
+            if (gpt.Length == 0 || Application.Models.ServiceAddress.IsOnThisMachine(baseUrl))
+            {
+                return Off;
+            }
+
+            var rule = First(OpenAI, gpt);
+            return rule with
+            {
+                ToolCalls = rule.ToolCalls || GptSix.IsMatch(gpt),
+                ReasoningOutput = Reasoning.IsMatch(gpt),
+            };
+        }
+
         if (protocol == ChatProtocol.Messages)
         {
             var claude = (model ?? string.Empty).Trim();
@@ -94,6 +112,10 @@ public static class ModelCapabilityPresets
 
         return SuggestCompatible(baseUrl, model);
     }
+
+    private static readonly Regex GptSix = new("^gpt-6.*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex Reasoning = new("^(?:gpt-5|gpt-6|o[0-9]).*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex ClaudeOnMessages = new("^claude-.*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

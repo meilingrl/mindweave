@@ -86,7 +86,7 @@ public static class InfrastructureServices
         {
             var http = new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan };
             var options = sp.GetRequiredService<ChatClientOptions>();
-            return new ProtocolChatClient(new ChatCompletionsClient(http, options), new MessagesClient(http, options));
+            return new ProtocolChatClient(new ChatCompletionsClient(http, options), new MessagesClient(http, options), new ResponsesClient(http, options));
         });
 
         // Web search and page reading (phase 3, architecture §15.13): each with its own client, per-request limits inside.

@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.52 · 2026-12-01
+
+- Added the Responses protocol: a third choice in a connection's Protocol picker, with streaming text, tool calls, images, reasoning and token counts; each request sends the whole conversation and the provider keeps nothing (several connections step 4, D-045); migration v23 is empty and marks data that may hold a Responses connection
+- Try: `scripts/daily.sh trial` on a copy of your data (v21 to v23), then add a connection with Protocol set to Responses and ask a question with a tool call
+- Not verified: Windows and Linux before CI; images and reasoning over Responses (your relay strips images and sent no reasoning); a local Ollama server (the check runs on your Windows laptop); OpenAI's own service. Through your relay with gpt-6.1-sol: a streamed answer and a tool run passed, about USD 0.03
+
 ## 0.6.51 · 2026-12-01
 
 - Documents: the design of the health check before 0.7.0 and its execution plan. Six promises are each traced through all layers, and the code is judged from above the features (structure, hotspots, redundancy); a promise finding must be reproduced by a failing test and a code finding must survive a challenger; there is no budget step

@@ -43,9 +43,9 @@ case "${1:-}" in
     chmod 700 "$CONFIG_DIR"
     read -r -p "Base URL (OpenAI-compatible, e.g. https://api.deepseek.com or https://api.example.com/v1; Anthropic: https://api.anthropic.com/v1): " base
     read -r -p "Model ID: " model
-    read -r -p "Protocol, chat_completions or messages [chat_completions]: " protocol
+    read -r -p "Protocol, chat_completions, messages or responses [chat_completions]: " protocol
     protocol="${protocol:-chat_completions}"
-    [[ "$protocol" == chat_completions || "$protocol" == messages ]] || { echo "The protocol is chat_completions or messages." >&2; exit 1; }
+    [[ "$protocol" == chat_completions || "$protocol" == messages || "$protocol" == responses ]] || { echo "The protocol is chat_completions, messages or responses." >&2; exit 1; }
     # http only for this machine itself: http://localhost.example.com would otherwise pass a prefix match.
     [[ "$base" == https://* || "$base" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$) ]] || { echo "Use an https:// address." >&2; exit 1; }
     [[ -n "$model" ]] || { echo "Model ID is required." >&2; exit 1; }
