@@ -211,10 +211,12 @@
         <TextBlock Classes="caption" Margin="0,0,0,2" TextWrapping="Wrap" Text="{x:Static t:UiText.PrivacyHint}" />
         <!-- The saved connections and their models (requirements §10.11.2): which is current, Use to make one current, Edit to
              show it in the form below; a connection adds a model, the end of the list adds a connection. -->
+        <!-- Shown whenever the page has the list; before the first connection only the ready entry for a server on this
+             computer (requirements §10.11.2, item 5), as the form below already makes a new connection. -->
         <StackPanel Name="ConnectionList" DataContext="{Binding Connections}" x:DataType="vm:ModelConnectionsViewModel" Spacing="10"
-                    IsVisible="{Binding HasConnections, FallbackValue=False}" Margin="0,6,0,8">
-          <TextBlock Name="ModelRolesHint" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelRolesHint}" />
-          <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">
+                    IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,6,0,8">
+          <TextBlock Name="ModelRolesHint" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelRolesHint}" IsVisible="{Binding HasConnections}" />
+          <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ModelConnectionItem">
                 <StackPanel Classes="connection" Margin="0,0,0,10">
@@ -253,7 +255,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Name="AddConnection" Classes="secondary" Command="{Binding AddConnectionCommand}">
+            <Button Name="AddConnection" Classes="secondary" Command="{Binding AddConnectionCommand}" IsVisible="{Binding HasConnections}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" />
                 <TextBlock Text="{x:Static t:UiText.AddConnection}" />
@@ -268,7 +270,7 @@
                     ToolTip.Tip="https://ollama.com/download" Click="OnLocalServerHowTo" />
           </Grid>
           <!-- The model for background work (requirements §10.11.2, item 3): the current model unless another is chosen. -->
-          <Grid Name="BackgroundModelRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,8,0,0">
+          <Grid Name="BackgroundModelRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,8,0,0" IsVisible="{Binding HasConnections}">
             <TextBlock Classes="field-label" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.BackgroundModelLabel}" />
             <ComboBox Grid.Column="1" Name="BackgroundModel" Classes="settings" MinWidth="260" HorizontalAlignment="Left"
                       ItemsSource="{Binding BackgroundChoices}" SelectedItem="{Binding Background}" AutomationProperties.Name="{x:Static t:UiText.BackgroundModelLabel}" />

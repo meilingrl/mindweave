@@ -70,7 +70,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - In a real window: the language switch, and English short names on the summary network canvas.
 - The network's quiet links and the new link suggestions: on Windows; the suggestions with a real model (the prompts changed). Recommended nodes counted by conversations (0.6.0): with a real model.
 - Exploration places (option C): on Windows; an extremely spread-out workspace, where a coarse packing grid can still push an untouched exploration; a title made very long can do the same (rare: 1 of 660 tried). Keeping it out needs a migration.
-- Responses (0.6.52): images and reasoning; a local Ollama server (running on your Windows laptop); OpenAI's own service.
+- Responses (0.6.52): images; tool calls on a local Ollama (deepseek-r1:1.5b makes none; answers and reasoning streamed there, 0.6.53 fixed the small-context refusal it found); OpenAI's own service.
 - Erase all data and the two pages (0.6.50): on Windows; a very large data folder.
 - The key sweep (0.6.48): the fixes after 286d7f8 on Windows; Linux.
 - Cache points (0.6.47): a long run and the 5-minute lifetime against the real service; Windows.
@@ -105,7 +105,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | the Responses adapter, 0.6.52 | 2026-12-01 | passed: Core 943, Architecture 41, Infrastructure 1621 + 30 skipped, Desktop 4 shards 0 failed |
+| macOS full run | the small-context fix, 0.6.53 | 2026-12-01 | passed: Core 946, Architecture 41, Infrastructure 1622 + 30 skipped, Desktop 4 shards 0 failed |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | 3e90875 (0.6.29) | 2026-11-27 | passed: 3329 passed, 0 failed, 128 skipped of 3457; Credential Manager test ran |

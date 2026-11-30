@@ -186,4 +186,21 @@ public class ModelRolesTests
         Assert.Contains(rows, r => r.Model == "qwen3:8b" && r.Kind == "answer");
         _ = last;
     }
+
+    /// <summary>
+    /// The context a local server tells (Ollama's default 4,096) with no output limit set: a question is accepted and answered
+    /// (Windows check of 8613ba6, 2026-12-01: every question was refused as too long for the model).
+    /// </summary>
+    [Fact]
+    public async Task A_local_model_with_the_servers_small_context_and_no_output_limit_answers()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var local = await AddLocalAsync(h, window: 4_096);
+        await h.Models.SetCurrentAsync(local.ModelConfigId, Ct);
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "What is 17 times 23?", Ct);
+
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
+    }
 }

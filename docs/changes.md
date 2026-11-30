@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.53 · 2026-12-01
+
+- Changed Settings › Model connection to offer "Add a server on this computer" before the first connection, with its hint; the list, Add connection and the background model appear with the first connection
+- Fixed every question being refused on a model with a small context and no output limit (a local server's 4,096 tokens): the answer's reserve drops to a quarter of the context when the usual 4,096 would leave less than half for the question; a limit you set is kept, and contexts of 12,000 and more are unchanged
+- Try: with no connection yet, Settings › Model connection › Add a server on this computer
+- Not verified: Windows and Linux before CI. On your Windows laptop (Ollama 0.30.10, deepseek-r1:1.5b): Responses streamed an answer with reasoning; tool calls there unverified, since that model makes none
+
 ## 0.6.52 · 2026-12-01
 
 - Added the Responses protocol: a third choice in a connection's Protocol picker, with streaming text, tool calls, images, reasoning and token counts; each request sends the whole conversation and the provider keeps nothing (several connections step 4, D-045); migration v23 is empty and marks data that may hold a Responses connection
