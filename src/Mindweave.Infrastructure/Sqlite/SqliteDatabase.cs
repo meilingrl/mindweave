@@ -67,7 +67,15 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
         try
         {
             await CloseCoreAsync().ConfigureAwait(false);
-            return await Task.Run(() => OpenCore(), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(
+                    () =>
+                    {
+                        // An interrupted reset to first launch is finished before anything is read (architecture §17.5).
+                        Hosting.DataFolderReset.FinishInterrupted(_paths, _logger);
+                        return OpenCore();
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {

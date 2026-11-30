@@ -15,7 +15,7 @@
       <!-- 位置 -->
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.LocationSection}" />
       <Border Classes="card settings">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="12">
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" MinWidth="96" />
             <ColumnDefinition Width="*" />
@@ -36,17 +36,6 @@
                                ToolTip.Tip="{Binding Environment.DatabasePath}" />
           <TextBlock Grid.Row="2" Classes="field-label" Text="{x:Static t:UiText.SchemaVersionLabel}" />
           <TextBlock Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Text="{Binding Environment.SchemaVersion}" />
-          <!-- D2: the log folder, for a report of a problem. -->
-          <TextBlock Grid.Row="3" Classes="field-label" Text="{x:Static t:UiText.LogFolderLabel}" />
-          <SelectableTextBlock Grid.Row="3" Grid.Column="1" Name="LogFolder" Classes="path" Text="{Binding Environment.LogDirectory}"
-                               ToolTip.Tip="{x:Static t:UiText.LogFolderHint}" />
-          <Button Grid.Row="3" Grid.Column="2" Name="OpenLogFolder" Classes="quiet" Command="{Binding OpenLogFolderCommand}"
-                  ToolTip.Tip="{x:Static t:UiText.LogFolderHint}" AutomationProperties.Name="{x:Static t:UiText.OpenLogFolder}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconFolder}" />
-              <TextBlock Text="{x:Static t:UiText.OpenFolder}" />
-            </StackPanel>
-          </Button>
         </Grid>
       </Border>
 
@@ -116,8 +105,8 @@
         </StackPanel>
       </Border>
 
-      <!-- 彻底清除 (requirements §10.8): every copy the app keeps made to match the current data, after a dialog that says
-           what it found and what it does not reach. -->
+      <!-- 清除数据与密钥 (requirements v0.39 §10.8): everything that removes data or keys, from least to most: erasing deleted
+           content for good, removing only the keys, erasing all data. Each says what it does first. -->
       <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.EraseSection}" />
       <Border Classes="card settings">
         <StackPanel Spacing="12">
@@ -127,6 +116,36 @@
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
               <TextBlock Text="{x:Static t:UiText.EraseButton}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- 移除所有密钥 (requirements v0.39 §10.8): the lighter choice, only the keys. Asks once, in place, as 移除密钥 of the
+               model connection does. -->
+          <TextBlock Name="RemoveAllKeysIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysIntro}" />
+          <Button Name="RemoveAllKeys" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding RemoveAllKeysCommand}"
+                  IsVisible="{Binding !IsConfirmingKeysRemoval}" AutomationProperties.Name="{x:Static t:UiText.RemoveAllKeys}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+              <TextBlock Text="{x:Static t:UiText.RemoveAllKeys}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Name="RemoveAllKeysConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeysRemoval}">
+            <StackPanel Spacing="6">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysQuestion}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="RemoveAllKeysYes" Classes="danger small" Content="{x:Static t:UiText.RemoveAllKeysYes}" Command="{Binding ConfirmRemoveAllKeysCommand}" />
+                <Button Name="RemoveAllKeysNo" Classes="quiet small" Content="{x:Static t:UiText.RemoveAllKeysNo}" Command="{Binding CancelRemoveAllKeysCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="KeysStatus" v:Motion.Appear="Fade" TextWrapping="Wrap" FontSize="13" Text="{Binding KeysStatus}"
+                     Classes.muted="{Binding !KeysStatusIsError}" Classes.error="{Binding KeysStatusIsError}"
+                     IsVisible="{Binding KeysStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Name="EraseAllIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.EraseAllIntro}" />
+          <Button Name="EraseAllButton" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding EraseAllCommand}"
+                  AutomationProperties.Name="{x:Static t:UiText.EraseAllButton}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+              <TextBlock Text="{x:Static t:UiText.EraseAllButton}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>

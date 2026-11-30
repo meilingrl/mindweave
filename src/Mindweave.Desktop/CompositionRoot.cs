@@ -68,6 +68,7 @@ public static class CompositionRoot
         services.AddSingleton(shell ?? new SystemShell());
         services.TryAddSingleton(SystemAlertSound.ForPlatform()); // Tests count calls with their own.
         services.TryAddSingleton<IInAppRestore, UnavailableInAppRestore>(); // The application session registers itself first.
+        services.TryAddSingleton<IInAppReset, UnavailableInAppReset>(); // So does it for a reset.
         services.TryAddSingleton<IViewSession, UnavailableViewSession>(); // So does it here.
 
         // A language switch replaces the view it is called from, so it lives here, with the services (§6).
@@ -134,6 +135,7 @@ public static class CompositionRoot
         services.AddSingleton<BackupRestoreViewModel>();
         services.AddSingleton<BackupDeletionViewModel>();
         services.AddSingleton<EraseViewModel>();
+        services.AddSingleton<EraseAllViewModel>();
         services.AddSingleton<ShareViewModel>();
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ManualBackupViewModel>();

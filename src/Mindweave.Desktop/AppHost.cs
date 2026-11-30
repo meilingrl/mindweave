@@ -74,7 +74,7 @@ internal sealed class AppHost(SingleInstance instance, AppSession session) : IAs
 /// then starts from the restored data exactly as after a fresh start, which resetting the state held by some twenty
 /// singletons one by one could not promise.
 /// </summary>
-public sealed class AppSession : IInAppRestore, IViewSession
+public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
 {
     private readonly Func<Action<IServiceCollection>, ServiceProvider> _buildRoot;
     private readonly Func<IServiceProvider, ServiceProvider> _buildView;
@@ -103,6 +103,9 @@ public sealed class AppSession : IInAppRestore, IViewSession
 
     /// <summary>The last restore's hand-over and start, for tests; the UI never awaits it.</summary>
     internal Task LastRestore { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The last reset's hand-over and start, for tests; the UI never awaits it.</summary>
+    internal Task LastReset { get; private set; } = Task.CompletedTask;
 
     /// <summary>A logger that writes through the current root each time, so it outlives a restore.</summary>
     internal ILogger Logger(string category) => new SessionLogger(this, category);
@@ -184,6 +187,48 @@ public sealed class AppSession : IInAppRestore, IViewSession
 
     private async Task RunAsync(BackupInfo backup, string keptCopy)
     {
+        var (_, nextView) = await HandOverAsync("Mindweave.Restore");
+        await nextView.GetRequiredService<AppStartup>().RestoreInPlaceAsync(backup, keptCopy);
+    }
+
+    /// <summary>
+    /// Called by 清除全部数据 once the old session has stopped its work, saved everything and removed the keys (requirements
+    /// v0.38 §10.8, architecture §17.5). The window moves to new services showing the start page, the old ones end (their
+    /// database closes), every data file is moved aside, and the new services start as on first launch, which deletes
+    /// what was moved. When a file cannot be moved, everything is put back and the data opens as before, with a notice.
+    /// </summary>
+    public Task EraseAllAsync()
+    {
+        LastReset = ResetAsync();
+        return LastReset;
+    }
+
+    private async Task ResetAsync()
+    {
+        var (nextRoot, nextView) = await HandOverAsync("Mindweave.EraseAll");
+        DataResetException? failure = null;
+        try
+        {
+            await Task.Run(nextRoot.GetRequiredService<IDataReset>().MoveDataAside);
+        }
+        catch (DataResetException ex)
+        {
+            failure = ex;
+        }
+
+        await nextView.GetRequiredService<AppStartup>().RunAsync();
+        if (failure is not null)
+        {
+            nextView.GetRequiredService<ShellViewModel>().ShowRestoreNotice(UiText.EraseAllMoveFailed(failure.Path), isError: true);
+        }
+    }
+
+    /// <summary>
+    /// The window moves to a new session showing the start page, and the old one ends: its pages are released and its
+    /// database closes. Returns the new session's providers, not started yet.
+    /// </summary>
+    private async Task<(ServiceProvider Root, ServiceProvider View)> HandOverAsync(string category)
+    {
         var (oldRoot, oldView) = (Root, View);
         var (nextRoot, nextView) = Build();
         nextView.GetRequiredService<IRootNavigator>().Show(new StartupViewModel());
@@ -204,10 +249,10 @@ public sealed class AppSession : IInAppRestore, IViewSession
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            nextRoot.GetRequiredService<ILoggerFactory>().CreateLogger("Mindweave.Restore").LogOldSessionEndFailed(ex);
+            nextRoot.GetRequiredService<ILoggerFactory>().CreateLogger(category).LogOldSessionEndFailed(ex);
         }
 
-        await nextView.GetRequiredService<AppStartup>().RestoreInPlaceAsync(backup, keptCopy);
+        return (nextRoot, nextView);
     }
 
     private (ServiceProvider Root, ServiceProvider View) Build()
@@ -215,6 +260,7 @@ public sealed class AppSession : IInAppRestore, IViewSession
         var root = _buildRoot(services =>
         {
             services.AddSingleton<IInAppRestore>(this);
+            services.AddSingleton<IInAppReset>(this);
             services.AddSingleton<IViewSession>(this);
         });
         try
