@@ -15,7 +15,7 @@ Goals:
 - Review in depth the few things the product stands on, each traced through every layer.
 - Judge the code itself from above the level of features: structure, hotspots, redundancy, and code that keeps breaking.
 - Every finding the owner sees is reliable: reproduced, or backed by evidence anyone can check.
-- The spend is known before each wave and can be stopped between waves.
+- Quality comes before cost. No step is cut, and no reviewer is hurried, to save tokens (the owner, 2026-12-01).
 
 Not goals:
 
@@ -132,19 +132,18 @@ Run once at the audited commit, by script, with no reviewer: the build with warn
 - Reviewers, reproducers and challengers all run on the strongest model.
 - Windows-specific claims are marked as read from code until the Windows run of §8.
 
-## 8. Order and control
+## 8. Order
 
 The check starts when the code changes of roadmap stage 1 are merged: the Responses adapter and 清除全部数据. The tidy-up items that wait on the owner do not hold it back. The audited commit gets the tag `health-0.7-audited`. Step 0 is read-only and may be prepared and tried earlier; its scripts live in the report batch, not in `scripts/`.
 
-| Step | What runs | Agents, about | The owner decides after it |
-| --- | --- | --- | --- |
-| 0 | Mechanical checks and the facts of §5.1 | scripts only | nothing |
-| 1 | P1 to P4, then their reproductions | 4 + up to 24 | whether wave 2 runs as planned |
-| 2 | P5, P6, C1 to C4, then reproductions and challenges | 6 + up to 44 | which findings are fixed before 0.7.0 |
-| 3 | Fixes | by task | accepts refactorings; calls 0.7.0 |
-| 4 | Full macOS run, CI, and a full Windows run at the candidate commit | none | |
+| Step | What runs | The owner decides after it |
+| --- | --- | --- |
+| 0 | Mechanical checks and the facts of §5.1 | nothing |
+| 1 | The ten reviews, P1 to P6 and C1 to C4, together; then one reproduction or challenge per finding | which findings are fixed before 0.7.0 |
+| 2 | Fixes | accepts refactorings; calls 0.7.0 |
+| 3 | Full macOS run, CI, and a full Windows run at the candidate commit | |
 
-The second number is the ceiling, reached only if every reviewer fills its limit; about 40 agents in all is the expectation, against 181. Before wave 1, step 0 counts the tokens of each file list, and the owner sees an estimate for the wave and gives the go-ahead. The estimate for wave 2 is corrected by what wave 1 actually used. Each wave reports its token use, and the next wave does not start before the owner has seen the report of the one before. A wave that reaches the usage limit resumes; it is not restarted.
+There is no budget step: no estimate, no ceiling and no stop for cost. The limits on findings in §4 and §5.3 are there to keep the review on what matters, not to save tokens. A run that reaches the usage limit resumes where it stopped; it is not restarted.
 
 Fixes:
 
@@ -158,10 +157,10 @@ Fixes:
 
 One batch in `docs/reviews/`, in English:
 
-- `README.md`: one page. The findings that stand, each in three or four lines with a link; what was reviewed and found sound; what was not looked at; the cost.
+- `README.md`: one page. The findings that stand, each in three or four lines with a link; what was reviewed and found sound; what was not looked at.
 - one file per promise and per code reviewer, with the full findings, the reproduction tests or the challenger's objections;
 - the facts of §5.1 as tables, with the scripts that made them;
-- the results of the mechanical checks, and the file lists with the estimated and actual cost per wave.
+- the results of the mechanical checks, and the file list of each reviewer.
 
 Nothing else is written. This design moves to `docs/history/design/` in the merge that finishes the check.
 
@@ -170,4 +169,4 @@ Nothing else is written. This design moves to `docs/history/design/` in the merg
 - The exact file lists, drawn at the audited commit.
 - The tools for the facts of §5.1 (a clone detector, the dependency graph), as long as they run locally and add no package to the product.
 - The wording of the reviewers' instructions, within §4, §5 and §7.
-- Whether a wave runs as one workflow or as separate agents.
+- Whether the reviews run as one workflow or as separate agents.

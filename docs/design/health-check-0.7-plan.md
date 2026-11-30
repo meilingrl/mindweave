@@ -4,7 +4,7 @@
 
 **Goal:** Carry out the review designed in [health-check-0.7.md](health-check-0.7.md) and bring the owner a short list of reliable findings, then see the chosen fixes through to a 0.7.0 candidate.
 
-**How:** One session runs the check from a worktree at the audited commit. Scripts gather facts first; reviewers run in two waves; every finding gets a second agent; the session reads each surviving finding against the code and writes one report batch. Fixes are separate tasks under the rules of [AGENTS.md](../../AGENTS.md).
+**How:** One session runs the check from a worktree at the audited commit. Scripts gather facts first; the ten reviewers run together; every finding gets a second agent; the session reads each surviving finding against the code and writes one report batch. Fixes are separate tasks under the rules of [AGENTS.md](../../AGENTS.md).
 
 **Tools:** `git`, `python3`, `dotnet`, `gh`, `npx jscpd` for duplicated blocks, `scripts/test.sh`, `scripts/windows.sh`, `scripts/mailbox.sh`; the Agent and Workflow tools for reviewers.
 
@@ -15,7 +15,7 @@
 - The review changes no product code, test or document outside `docs/reviews/health-0.7/` (§2).
 - Reviewers, reproducers and challengers run on the strongest model (§7).
 - At most 6 findings per promise reviewer and 8 per code reviewer (§4, §5.3). No severity scale, no grades.
-- A wave starts only after the owner has seen the estimate (wave 1) or the previous wave's report (wave 2) and said to go on (§8).
+- Quality comes before cost (§2): no estimate, no ceiling, no stop for cost. Nothing is skipped or shortened to save tokens.
 - Throwaway worktrees for reproductions go under `.claude/worktrees/` and are removed when their agent is done. A run from one sets `MINDWEAVE_DATA_DIR` to a folder inside it.
 - The batch is written in English. Tags are created locally; pushing is on the owner's say.
 - `STATUS.md`, `docs/changes.md` and the version change only in merges into `main`.
@@ -26,7 +26,7 @@ The ways this check itself is most likely to go wrong, and the step that guards 
 
 1. A reviewer drifts into local details and fills its limit with small things. Guard: the instructions of Task 4 Step 1, and the session's read in Task 4 Step 3 drops any finding without a concrete failure.
 2. A reproduction test fails for a reason other than the finding. Guard: Task 4 Step 4 requires the failure message quoted and tied to the finding's path; the session checks it in Step 5.
-3. A wave hits the usage limit part-way. Guard: every agent writes its file before it reports, and Task 4 Step 2 resumes by running only the agents whose files are missing.
+3. The run hits the usage limit part-way. Guard: every agent writes its file before it reports, and Task 4 Step 2 resumes by running only the agents whose files are missing.
 4. `main` moves while the check runs, so a finding points at changed code. Guard: all reviewers read the tag `health-0.7-audited`; Task 7 Step 1 re-checks each finding at the tip of `main` before its fix starts.
 5. The same defect arrives from two promises and is fixed twice, or its class is missed. Guard: Task 6 Step 1 merges duplicates and names the class; Task 7 Step 2 searches the class before fixing.
 
@@ -37,7 +37,7 @@ Everything the check writes is in `docs/reviews/health-0.7/`:
 | File | Content |
 | --- | --- |
 | `README.md` | The one-page report (§9) |
-| `scope.md` | The file list per reviewer, token counts, the estimate, actual use per wave |
+| `scope.md` | The file list per reviewer |
 | `mechanical.md` | Results of the mechanical checks (§6) |
 | `facts/hotspots.py`, `facts/namespaces.py`, `facts/types.py`, `facts/clones.sh` | The fact scripts (§5.1) |
 | `facts/hotspots.csv`, `facts/namespace-deps.csv`, `facts/cycles.txt`, `facts/fan-in.csv`, `facts/types.csv`, `facts/clones.md` | Their output |
@@ -68,16 +68,17 @@ All scripts take the repository root as their only argument, read `src/` only, s
 - [ ] **Step 6: `facts/clones.sh` → `clones.md`.** `npx jscpd src --format csharp --min-lines 12 --min-tokens 100 --reporters markdown --output docs/reviews/health-0.7/facts`. Generated files and migrations are excluded with `--ignore`.
 - [ ] **Step 7: Commit** the scripts and their output: `git commit -m "Health check 0.7: facts"`.
 
-### Task 3: Mechanical checks, scope and estimate
+### Task 3: Mechanical checks and scope
 
 - [ ] **Step 1: Run the checks of §6** and write each command, its result and its duration into `mechanical.md`: `dotnet build Mindweave.slnx -warnaserror`; `scripts/test.sh full`; `dotnet format --verify-no-changes`; `dotnet list package --vulnerable --include-transitive`; `dotnet list package --outdated`; `gh run list --branch main --limit 5`; a Release publish that is started once and shows its window. A failure is recorded as a finding `M-<n>`.
 - [ ] **Step 2: Draw the file lists.** For each of the ten reviewers, list in `scope.md` the files it starts from: for P1 to P6 from the table in §4, for C1 to C4 from §5.2 and the facts (C2 and C3: the first 12 rows of `hotspots.csv` in their projects). Include the tests of those files for P1 to P5.
-- [ ] **Step 3: Estimate.** For each list, tokens = characters / 3.5. Estimate per reviewer = list tokens × 3. Estimate per second agent = 150,000. Write per wave: the expected total (2 findings per reviewer) and the ceiling (every limit filled). These factors are starting figures; Task 4 Step 6 corrects them.
-- [ ] **Step 4: Commit**, then show the owner `mechanical.md` and the estimate for wave 1. **Stop until the owner says to go on.**
+- [ ] **Step 3: Commit** and go straight on. A failed mechanical check does not hold the reviews back.
 
-### Task 4: Wave 1 (P1 to P4)
+### Task 4: The promise reviews (P1 to P6)
 
-- [ ] **Step 1: Dispatch the four reviewers at once**, each with these instructions, with its promise, its file list and its output file filled in:
+Tasks 4 and 5 run at the same time: all ten reviewers are dispatched together.
+
+- [ ] **Step 1: Dispatch the six promise reviewers**, each with these instructions, with its promise, its file list and its output file filled in:
 
 ```
 You review one promise of Mindweave at the commit tagged health-0.7-audited.
@@ -105,7 +106,7 @@ sound" (what you examined and trust, in a few lines), then "Not looked at".
 Report back only the IDs and one line each.
 ```
 
-- [ ] **Step 2: Wait for all four.** If the usage limit stops the wave, resume later by dispatching only the reviewers whose output file is missing.
+- [ ] **Step 2: Wait for all of them.** If the usage limit stops the run, resume later by dispatching only the reviewers whose output file is missing.
 - [ ] **Step 3: Read every finding against the code yourself.** Drop a finding that has no concrete failure or whose path does not exist as described; note each drop and its reason at the end of the reviewer's file.
 - [ ] **Step 4: Dispatch one reproducer per surviving finding**, each in its own throwaway worktree at the tag:
 
@@ -122,15 +123,14 @@ could not reproduce it, say what you tried and whether you think the claim
 is wrong or only hard to reach.
 ```
 
-For a P6 finding (wave 2) the second paragraph instead reads: "Show it by breaking the product code the test or CI step should guard, and running that test or step: quote that it stays green. Give the exact change you made."
+For a P6 finding the second paragraph instead reads: "Show it by breaking the product code the test or CI step should guard, and running that test or step: quote that it stays green. Give the exact change you made."
 
 - [ ] **Step 5: Check each reproduction.** The quoted failure follows from the finding's path. Mark each finding in its file as reproduced, not reproduced (moved to a short list at the end), or dropped. Remove the throwaway worktrees.
-- [ ] **Step 6: Record the cost** in `scope.md`: tokens per agent and the wave's total, and the corrected factors for wave 2 (actual ÷ estimated).
-- [ ] **Step 7: Commit**, then show the owner the reproduced findings of wave 1 in a few lines each, the cost, and the corrected estimate for wave 2. **Stop until the owner says to go on.**
+- [ ] **Step 6: Commit.**
 
-### Task 5: Wave 2 (P5, P6, C1 to C4)
+### Task 5: The code reviews (C1 to C4)
 
-- [ ] **Step 1: Dispatch P5 and P6** with the instructions of Task 4 Step 1, **and C1 to C4** with these:
+- [ ] **Step 1: Dispatch C1 to C4** with these instructions:
 
 ```
 You review the code of Mindweave from above the level of features, at the
@@ -165,8 +165,7 @@ Report back only the IDs and one line each.
 ```
 
 - [ ] **Step 2: Wait, resume if needed, and read every finding against the code**, as in Task 4 Steps 2 and 3. A code finding is dropped when its evidence cannot be checked or it offers no better shape.
-- [ ] **Step 3: Reproduce the P5 and P6 findings** as in Task 4 Steps 4 and 5.
-- [ ] **Step 4: Dispatch one challenger per surviving code finding.** It receives parts 1, 2 and 4 of the finding, not the reviewer's reasoning:
+- [ ] **Step 3: Dispatch one challenger per surviving code finding.** It receives parts 1, 2 and 4 of the finding, not the reviewer's reasoning:
 
 ```
 Someone proposes this change to Mindweave's code: <problem, evidence,
@@ -178,14 +177,14 @@ verdict: stands / stands with a different shape / does not stand, and your
 strongest objection in three sentences.
 ```
 
-- [ ] **Step 5: Settle each code finding.** It stays when its evidence stands and a better shape survives; the challenger's strongest objection is appended to it. A finding the challenger defeats is moved to a short "did not stand" list with the reason.
-- [ ] **Step 6: Record the cost** in `scope.md` and **commit**.
+- [ ] **Step 4: Settle each code finding.** It stays when its evidence stands and a better shape survives; the challenger's strongest objection is appended to it. A finding the challenger defeats is moved to a short "did not stand" list with the reason.
+- [ ] **Step 5: Commit.**
 
 ### Task 6: The report
 
 - [ ] **Step 1: Merge duplicates and name classes.** Where two findings are one defect, keep one and cite the other. For each finding, name the class it belongs to (for example "a write that is not checked after a refusal").
 - [ ] **Step 2: Classify the code findings.** Architectural (names a section of `architecture.md`; fixed before 0.7.0 by D-042) or ranked (the owner picks).
-- [ ] **Step 3: Write `README.md`**, one page: the findings that stand, three or four lines each with a link, promise findings first, then architectural code findings, then the ranked ones; what was reviewed and found sound; what was not looked at, with the Windows claims read from code marked; the cost against the estimate.
+- [ ] **Step 3: Write `README.md`**, one page: the findings that stand, three or four lines each with a link, promise findings first, then architectural code findings, then the ranked ones; what was reviewed and found sound; what was not looked at, with the Windows claims read from code marked.
 - [ ] **Step 4: Add the batch's row** to `docs/reviews/README.md` and commit.
 - [ ] **Step 5: Give the owner the report.** The owner decides which promise findings are put off, changes any classification, and picks the ranked code findings to fix before 0.7.0. **Stop until the owner has decided.**
 - [ ] **Step 6: Merge the batch into `main`** under AGENTS.md "Parallel agents": the version's third number, a `docs/changes.md` section, STATUS.md (the fixes chosen under "In progress"; what is put off, with its roadmap stage), the tag `v<version>`.
