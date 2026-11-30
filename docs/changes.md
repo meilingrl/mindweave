@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.51 · 2026-12-01
+
+- Documents: the design of the health check before 0.7.0 and its execution plan. Six promises are each traced through all layers, and the code is judged from above the features (structure, hotspots, redundancy); a promise finding must be reproduced by a failing test and a code finding must survive a challenger; there is no budget step
+- Try: nothing on screen changed
+- Not verified: the check itself has not run; the fact scripts and the reviewers' instructions are untried
+
 ## 0.6.50 · 2026-11-30
 
 - Added 清除全部数据 (Erase all data) under 数据与存储: a reset to first launch that removes all workspaces, conversations, summaries and attachments, the settings kept with the data, every backup and replaced database, the MCP folders, the log and every key Mindweave saved; the interface language stays. It offers a manual backup first and goes ahead only after the name is typed; keys go first, so a locked key store changes nothing, and a reset cut off is finished at the next start (D2 increment 6)

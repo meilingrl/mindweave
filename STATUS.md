@@ -14,7 +14,7 @@ Agreed with you on 2026-11-30. Each stage ends when you call the next version ([
 
 1. **Finish 0.6.x, then 0.7.0: sharing a thinking path.**
    - Several connections step 4, the Responses adapter ([ask-anywhere.md](docs/design/ask-anywhere.md)). The check against OpenAI's own service stays open until there is a key.
-   - A full health check: audits per area, each finding verified, fixes by class of defect, and a full Windows run at the candidate commit. What does not block 0.7.0 is listed in this file.
+   - A full health check ([health-check-0.7.md](docs/design/health-check-0.7.md), [plan](docs/design/health-check-0.7-plan.md); you approved the design on 2026-11-30): six promises each traced through all layers, the code judged from above the features, each finding reproduced or challenged, fixes by class of defect, and a full Windows run at the candidate commit. It starts when the Responses adapter is merged. What does not block 0.7.0 is listed in this file.
    - Tidy-up: the daily trial of migrations v21 and v22 and a daily build you use; finished designs moved to `docs/history/design/`; merged worktrees removed.
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
