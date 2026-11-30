@@ -67,8 +67,8 @@ public sealed partial class RequestRowViewModel : ViewModelBase
 
 /// <summary>
 /// 设置 › 诊断 (D2 §2.1, §2.2; requirements §10.8): the requests of the last 14 days, failures only at first, each opening in
-/// place; the log folder; the diagnostic package; and where the keys are kept (removing them is in 数据与存储, requirements
-/// v0.39 §10.8). The list holds no content, because none is stored.
+/// place; the log folder; the diagnostic package. Nothing else: keys and erasing are in 数据与存储 (owner, 2026-11-30). The
+/// list holds no content, because none is stored.
 /// </summary>
 public sealed partial class DiagnosticsViewModel : PageViewModel
 {

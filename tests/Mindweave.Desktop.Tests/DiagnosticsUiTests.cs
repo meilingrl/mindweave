@@ -83,7 +83,7 @@ public sealed class DiagnosticsUiTests : IDisposable
     /// reads as not set up. With the store locked nothing is removed and the page says to unlock and retry.
     /// </summary>
     [AvaloniaFact]
-    public async Task Diagnostics_says_where_the_keys_are_kept_and_leaves_removing_them_to_data_and_storage()
+    public async Task Diagnostics_holds_only_the_requests_the_log_and_the_package()
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow();
@@ -91,9 +91,12 @@ public sealed class DiagnosticsUiTests : IDisposable
         await OpenDiagnosticsAsync(app);
         window.UpdateLayout();
 
-        // Requirements v0.39 §10.8: Remove all keys moved to 设置 › 数据与存储; 诊断 says where the keys are kept.
-        Assert.Equal(UiText.KeysKeptWhere, UiTree.Find<Avalonia.Controls.TextBlock>(window, "KeysWhere").Text);
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(), c => c.Name is "RemoveAllKeys" or "RemoveAllKeysConfirm");
+        // Owner, 2026-11-30: 诊断 is for diagnosing only. Keys, erasing and the reset live in 数据与存储, without a line here.
+        var view = window.GetVisualDescendants().OfType<Views.Pages.DiagnosticsView>().Single();
+        Assert.Equal(
+            [UiText.RecentRequestsSection, UiText.LogSection, UiText.DiagnosticPackageSection],
+            view.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.Classes.Contains("section-heading")).Select(t => t.Text));
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<Control>(), c => c.Name is "KeysCard" or "RemoveAllKeys");
     }
 
     private static async Task<DiagnosticsViewModel> OpenDiagnosticsAsync(DesktopHarness app)

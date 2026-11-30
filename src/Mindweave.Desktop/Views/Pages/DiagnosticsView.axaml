@@ -101,11 +101,6 @@
         </StackPanel>
       </Border>
 
-      <!-- 密钥 (D2 §2.3): where the keys are kept. Removing them all is in 设置 › 数据与存储 (requirements v0.39 §10.8). -->
-      <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.KeysSection}" />
-      <Border Name="KeysCard" Classes="card settings">
-        <TextBlock Name="KeysWhere" Classes="muted" TextWrapping="Wrap" Text="{x:Static t:UiText.KeysKeptWhere}" />
-      </Border>
     </StackPanel>
   </Grid>
   </ScrollViewer>

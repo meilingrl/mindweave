@@ -14,7 +14,9 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 /// Where data lives, and its backups (2026-11-12): each can be restored (except one from a newer build, which says why)
 /// or deleted, several at once through their check boxes; the total size is shown, and the files earlier restores put
 /// aside are listed with them so they can be removed too. Nothing is ever removed without a confirmation. The list is
-/// read again when the page is shown again and after a restore or delete dialog changed something.
+/// read again when the page is shown again and after a restore or delete dialog changed something. Its last card holds
+/// everything that removes data or keys, from least to most (requirements v0.39 §10.8): erasing deleted content for good,
+/// removing all keys, erasing all data.
 /// </summary>
 public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
 {
@@ -103,22 +105,6 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
 
     [RelayCommand]
     private void OpenDataFolder() => _shell.OpenFolder(Environment.DataDirectory);
-
-    /// <summary>D2: the log is what a report of a problem needs first; the folder is made if nothing was logged yet.</summary>
-    [RelayCommand]
-    private void OpenLogFolder()
-    {
-        try
-        {
-            Directory.CreateDirectory(Environment.LogDirectory);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            DesktopLog.Swallowed(ex); // The system's own message about a missing folder says enough.
-        }
-
-        _shell.OpenFolder(Environment.LogDirectory);
-    }
 
     [RelayCommand]
     private void Restore(BackupRowViewModel row)

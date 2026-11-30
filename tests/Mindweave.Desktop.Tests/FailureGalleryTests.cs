@@ -76,8 +76,8 @@ public class FailureGalleryTests
             window.UpdateLayout();
             Screenshots.Capture(window, $"failure-3-connection-test-{look}");
 
-            // The log folder on the storage page.
-            settings.ShowStorageDetailsCommand.Execute(null);
+            // The log folder, on 诊断 (its only place since 2026-11-30).
+            settings.ShowDiagnosticsCommand.Execute(null);
             await Task.Delay(300, CancellationToken.None);
             window.UpdateLayout();
             Screenshots.Capture(window, $"failure-4-log-folder-{look}");

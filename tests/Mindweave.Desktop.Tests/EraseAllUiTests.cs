@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
@@ -154,6 +155,30 @@ public class EraseAllUiTests
 
         Assert.True(app.Root.ManualBackup.IsOpen);
         Assert.True(dialog.IsOpen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Data_and_storage_holds_one_card_from_least_to_most_and_no_second_log_folder()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 1000);
+        await app.StartWithWorkspaceAsync("铁路史");
+        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        window.UpdateLayout();
+        var view = window.GetVisualDescendants().OfType<Views.Pages.StorageDetailsView>().Single();
+
+        // Owner, 2026-11-30: everything that keeps or removes data and keys is here, in one card ordered from least to most;
+        // the log folder is 诊断's alone.
+        Assert.Equal(
+            [UiText.LocationSection, UiText.BackupsLabel, UiText.EraseSection],
+            view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("section-heading")).Select(t => t.Text));
+        Assert.Equal(Bilingual.T("Erase data and keys", "清除数据与密钥"), UiText.EraseSection);
+        var order = new[] { "EraseDeletedButton", "RemoveAllKeys", "EraseAllButton" }
+            .Select(name => Avalonia.VisualExtensions.TranslatePoint(Find<Button>(window, name), new Avalonia.Point(0, 0), view)!.Value.Y)
+            .ToArray();
+        Assert.Equal(order.Order(), order);
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<Control>(), c => c.Name is "OpenLogFolder" or "LogFolder");
         window.Close();
     }
 
