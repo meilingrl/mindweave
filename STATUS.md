@@ -77,6 +77,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 | Item | Reason | Blocks |
 | --- | --- | --- |
 | Before you publish a daily build of 0.6.42 or later: `scripts/daily.sh trial` on a copy of your data | Migrations v21 and v22 upgrade your real data; a build before v22 cannot open it afterwards | Several connections in daily use |
+| In a trial, never press Remove all keys (0.6.48), and later 清除全部数据: `scripts/daily.sh trial` copies the data but uses your real keys, so these remove your real keys. The Try line of 0.6.48 in changes.md is wrong about this | The trial is not yet isolated from the keychain; the reset increment adds a safe trial | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
 | Look at the icon size in a real window (direction A looks smaller than before; making it bigger is one size in the style) | Look and feel is yours to judge | Nothing |
 | Real service checks (paid, optional): DeepSeek images + tools, Kimi K3 base64 images, GPT-6 tool calls, DashScope streaming tools | Only within the budget you give | The capability presets of phases 1–2 |
