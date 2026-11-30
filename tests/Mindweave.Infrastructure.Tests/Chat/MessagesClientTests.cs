@@ -220,6 +220,64 @@ public class MessagesClientTests
         Assert.Equal(["https://api.anthropic.com/v1/messages", "https://api.example.com/v1/chat/completions"], handler.Requests.Select(r => r.Uri));
     }
 
+    /// <summary>Caching step 3 (architecture §18.5): the request's points become marks, with the connection's lifetime.</summary>
+    [Fact]
+    public void Cache_points_mark_the_instructions_and_the_ends_of_the_marked_turns_for_an_hour()
+    {
+        var request = new ChatRequest(Claude,
+        [
+            new ChatTurn(ChatRole.System, "指令"),
+            new ChatTurn(ChatRole.User, "祖先问"),
+            new ChatTurn(ChatRole.Assistant, "祖先答"),
+            new ChatTurn(ChatRole.User, "本会话问"),
+            new ChatTurn(ChatRole.Assistant, "本会话答"),
+            new ChatTurn(ChatRole.User, "<app-notes>…</app-notes>\n\n新问题"),
+        ]) { CachePoints = [0, 2, 4] };
+
+        var body = MessagesClient.Body(request);
+
+        var system = body["system"]!.AsArray();
+        Assert.Equal("指令", system[0]!["text"]!.GetValue<string>());
+        Assert.Equal("1h", system[0]!["cache_control"]!["ttl"]!.GetValue<string>());
+        var marked = body["messages"]!.AsArray().Select(m => m!["content"]!.AsArray().Any(b => b!["cache_control"] is not null)).ToList();
+        Assert.Equal([false, true, false, true, false], marked);
+        Assert.DoesNotContain("__turn", body.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void In_a_run_the_mark_of_a_joined_turn_lands_on_its_own_last_block()
+    {
+        var request = new ChatRequest(Claude,
+        [
+            new ChatTurn(ChatRole.System, "指令"),
+            new ChatTurn(ChatRole.User, "问"),
+            new ChatTurn(ChatRole.Assistant, string.Empty) { ToolCalls = [new ChatToolCall("t1", "a", "{}")] },
+            new ChatTurn(ChatRole.Tool, "结果") { ToolCallId = "t1" },
+            new ChatTurn(ChatRole.User, "<app-notes>还剩 2 轮</app-notes>"),
+        ]) { CachePoints = [0, 3, 4] };
+
+        var last = MessagesClient.Body(request)["messages"]!.AsArray()[^1]!["content"]!.AsArray();
+
+        Assert.Equal(["tool_result", "text"], last.Select(b => b!["type"]!.GetValue<string>()));
+        Assert.NotNull(last[0]!["cache_control"]);
+        Assert.NotNull(last[1]!["cache_control"]);
+    }
+
+    [Theory]
+    [InlineData(CacheLifetime.FiveMinutes, true, true, false)]
+    [InlineData(CacheLifetime.Off, true, false, false)]
+    [InlineData(CacheLifetime.OneHour, false, false, false)]
+    public void Five_minutes_is_the_protocols_default_and_off_or_a_model_without_caching_sends_no_marks(CacheLifetime lifetime, bool caching, bool marked, bool hour)
+    {
+        var model = Claude with { Capabilities = Claude.Capabilities with { PromptCaching = caching } };
+        var request = new ChatRequest(model with { CacheLifetime = lifetime }, [new ChatTurn(ChatRole.System, "指令"), new ChatTurn(ChatRole.User, "问")]) { CachePoints = [0] };
+
+        var json = MessagesClient.Body(request).ToJsonString();
+
+        Assert.Equal(marked, json.Contains("cache_control", StringComparison.Ordinal));
+        Assert.Equal(hour, json.Contains("\"ttl\"", StringComparison.Ordinal));
+    }
+
     private sealed class Recorder(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         public List<(string Uri, Dictionary<string, string> Headers, JsonObject Body)> Requests { get; } = [];

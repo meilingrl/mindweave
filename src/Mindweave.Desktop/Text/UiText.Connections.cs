@@ -118,4 +118,16 @@ public static partial class UiText
     public static string LocalDetailsRead(ModelCapabilities capabilities) => T(
         $"Read from the server: {CapabilitySummary(capabilities)}.",
         $"已从服务读取：{CapabilitySummary(capabilities)}。");
+
+    // Prompt caching, step 3 (requirements §10.11.4, item 3): how long a Messages connection's cache is kept.
+    public static string CacheLifetimeLabel => T("Prompt cache", "提示缓存");
+    public static string CacheLifetimeName(CacheLifetime lifetime) => lifetime switch
+    {
+        CacheLifetime.FiveMinutes => T("5 minutes", "5 分钟"),
+        CacheLifetime.Off => T("Off", "关闭"),
+        _ => T("1 hour", "1 小时"),
+    };
+    public static string CacheLifetimeHint => T(
+        "The service keeps the start of each request for this long, so a later question or branch reads it at about a tenth of the input price. Writing it costs more than plain input: about 1.25 times for 5 minutes, 2 times for an hour. Mindweave sends nothing just to keep it.",
+        "服务把每次请求的开头保留这么久，之后的提问或分支读取它时，大约只按输入价格的十分之一计费。写入比普通输入贵：保留 5 分钟约 1.25 倍，保留 1 小时约 2 倍。Mindweave 不会为保留缓存额外发送请求。");
 }

@@ -9,6 +9,14 @@ using Mindweave.Core.Models;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
+/// <summary>One cache lifetime in the picker, with its name.</summary>
+public sealed record CacheLifetimeChoice(CacheLifetime Value)
+{
+    public string Name => UiText.CacheLifetimeName(Value);
+
+    public override string ToString() => Name;
+}
+
 /// <summary>One protocol in the picker, with its name.</summary>
 public sealed record ProtocolChoice(ChatProtocol Value)
 {
@@ -110,6 +118,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         BaseUrl = string.Empty;
         Model = string.Empty;
         Protocol = ChatProtocol.ChatCompletions;
+        CacheLifetime = CacheLifetime.OneHour;
         _settingModel = false;
         _loading = false;
         ApiKey = string.Empty;
@@ -155,14 +164,15 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         string? ModelsFrom,
         IReadOnlyList<string> Models,
         ModelTarget? Target,
-        ChatProtocol Protocol);
+        ChatProtocol Protocol,
+        CacheLifetime CacheLifetime);
 
     /// <summary>The unsaved input, or null when the form shows what was last read and nothing more.</summary>
     public object? CaptureViewState() =>
         !IsAdvancedOpen && ApiKey.Length == 0 && AvailableModels.Count == 0
             && (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput) == _shownValues
             ? null
-            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target, Protocol);
+            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target, Protocol, CacheLifetime);
 
     /// <summary>Puts the carried input back once the stored settings have been read, so the read does not overwrite it.</summary>
     public void RestoreViewState(object state)
@@ -187,6 +197,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         Name = input.Name;
         BaseUrl = input.BaseUrl;
         Protocol = input.Protocol;
+        CacheLifetime = input.CacheLifetime;
         Model = input.Model;
         _settingModel = false;
         _loading = false;
@@ -240,7 +251,37 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
     }
 
-    partial void OnProtocolChanged(ChatProtocol value) => FillCapabilities();
+    partial void OnProtocolChanged(ChatProtocol value)
+    {
+        FillCapabilities();
+        OnPropertyChanged(nameof(ShowsCacheLifetime));
+    }
+
+    /// <summary>The choices of how long a Messages connection's cache is kept (requirements §10.11.4, item 3).</summary>
+    public IReadOnlyList<CacheLifetimeChoice> CacheLifetimes { get; } = [new(CacheLifetime.OneHour), new(CacheLifetime.FiveMinutes), new(CacheLifetime.Off)];
+
+    /// <summary>How long the connection's cache is kept; one hour unless chosen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedCacheLifetime))]
+    public partial CacheLifetime CacheLifetime { get; set; } = CacheLifetime.OneHour;
+
+    /// <summary>The picker's side of <see cref="CacheLifetime"/>.</summary>
+    public CacheLifetimeChoice SelectedCacheLifetime
+    {
+        get => CacheLifetimes.First(c => c.Value == CacheLifetime);
+        set
+        {
+            if (value is not null)
+            {
+                CacheLifetime = value.Value;
+            }
+        }
+    }
+
+    /// <summary>The lifetime is shown under 高级设置 for a Messages connection, the one protocol whose cache is asked for.</summary>
+    public bool ShowsCacheLifetime => IsAdvancedOpen && Protocol == ChatProtocol.Messages;
+
+    partial void OnIsAdvancedOpenChanged(bool value) => OnPropertyChanged(nameof(ShowsCacheLifetime));
 
     /// <summary>
     /// The preset matching the address, <see cref="ProviderPresets.Custom"/> for any other address, null while the
@@ -463,7 +504,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ApiKey,
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
-                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)) { Protocol = Protocol },
+                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)) { Protocol = Protocol, CacheLifetime = CacheLifetime },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
@@ -732,6 +773,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _saved = saved;
         _loading = true;
         Protocol = saved.Protocol;
+        CacheLifetime = saved.CacheLifetime;
         Name = saved.ConnectionName;
         BaseUrl = saved.BaseUrl;
         _settingModel = true;

@@ -197,6 +197,22 @@ internal static class SqlNames
         _ => throw new ArgumentOutOfRangeException(nameof(protocol)),
     };
 
+    public static string Of(CacheLifetime lifetime) => lifetime switch
+    {
+        CacheLifetime.OneHour => "1h",
+        CacheLifetime.FiveMinutes => "5m",
+        CacheLifetime.Off => "off",
+        _ => throw new ArgumentOutOfRangeException(nameof(lifetime)),
+    };
+
+    public static CacheLifetime ParseCacheLifetime(string? value) => value switch
+    {
+        null or "1h" => CacheLifetime.OneHour,
+        "5m" => CacheLifetime.FiveMinutes,
+        "off" => CacheLifetime.Off,
+        _ => throw new InvalidDataException($"Unknown cache lifetime '{value}'."),
+    };
+
     public static ChatProtocol ParseProtocol(string value) => value switch
     {
         "chat_completions" => ChatProtocol.ChatCompletions,

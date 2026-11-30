@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.47 · 2026-11-30
+
+- Added cache points on Messages connections: a request marks the end of the instructions and tools, the end of the ancestors and the end of the conversation so far, so a later question and a sibling branch read them from the provider's cache (prompt caching step 3, D-045)
+- Added the cache lifetime to a Messages connection's advanced settings: off, 5 minutes or 1 hour, 1 hour by default; Mindweave sends nothing on its own to keep a cache alive; migration v22 stores it per connection
+- Try: `scripts/daily.sh trial` on a copy of your data (v21 and v22), then a Messages connection to Claude: ask twice, or ask in a sibling branch, and see the cached input in the request's details on 诊断
+- Not verified: Windows and Linux before CI; a long run against the real service; the 5-minute lifetime against it. Against api.anthropic.com with claude-opus-5-5: a second question read 9,354 tokens from the cache, a sibling branch 9,421, and with the lifetime off nothing was written (about USD 0.25)
+
 ## 0.6.46 · 2026-11-30
 
 - Fixed the manual backup's cancel test, which a fast runner could finish saving before the cancel arrived: the test holds the real atomic write open until it cancels, and checks that nothing is left

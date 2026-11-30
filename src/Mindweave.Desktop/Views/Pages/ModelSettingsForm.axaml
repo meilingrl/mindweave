@@ -76,7 +76,7 @@
         </Grid>
       </Grid>
 
-      <Grid Classes="labelled" Name="DetailRows" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+      <Grid Classes="labelled" Name="DetailRows" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
           <ColumnDefinition Width="*" />
@@ -130,6 +130,21 @@
             </Border>
           </StackPanel>
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.OutputLimitHint}" />
+        </StackPanel>
+
+        <!-- 提示缓存 (requirements §10.11.4, item 3): how long a Messages connection's cache is kept; what the longer time costs. -->
+        <TextBlock Grid.Row="5" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.CacheLifetimeLabel}"
+                   IsVisible="{Binding ShowsCacheLifetime}" />
+        <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" IsVisible="{Binding ShowsCacheLifetime}">
+          <ComboBox Name="CacheLifetimePicker" Classes="settings" MinWidth="180" HorizontalAlignment="Left"
+                    ItemsSource="{Binding CacheLifetimes}" SelectedItem="{Binding SelectedCacheLifetime}" AutomationProperties.Name="{x:Static t:UiText.CacheLifetimeLabel}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:CacheLifetimeChoice">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.CacheLifetimeHint}" />
         </StackPanel>
       </Grid>
     </StackPanel>

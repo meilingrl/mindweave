@@ -49,6 +49,9 @@ public sealed record ModelSettingsInput(
     /// <summary>The protocol the connection speaks (requirements §10.11.2, item 1); Chat Completions unless chosen.</summary>
     public ChatProtocol Protocol { get; init; } = ChatProtocol.ChatCompletions;
 
+    /// <summary>How long the connection asks its cache to be kept (requirements §10.11.4, item 3); one hour unless chosen.</summary>
+    public CacheLifetime CacheLifetime { get; init; } = CacheLifetime.OneHour;
+
     public const int MinContextWindow = 2_000;
     public const int MaxContextWindow = 10_000_000;
 
@@ -222,7 +225,10 @@ public sealed partial class ModelSettingsService(
     private static ModelSnapshot? SnapshotOf(ModelSettings? settings) =>
         settings is null || (settings.CredentialRef.Length == 0 && !ServiceAddress.IsOnThisMachine(settings.BaseUrl))
             ? null
-            : new ModelSnapshot(settings.ModelConfigId, settings.BaseUrl, settings.Protocol, settings.Model, settings.CredentialRef, settings.MaxOutputTokens, settings.Capabilities);
+            : new ModelSnapshot(settings.ModelConfigId, settings.BaseUrl, settings.Protocol, settings.Model, settings.CredentialRef, settings.MaxOutputTokens, settings.Capabilities)
+            {
+                CacheLifetime = settings.CacheLifetime,
+            };
 
     /// <summary>
     /// Makes a saved model the current model for every question accepted from now on (requirements §10.11.2, item 2). A
@@ -336,14 +342,17 @@ public sealed partial class ModelSettingsService(
             // starts from the protocol defaults. The context capacity is what the form says now.
             (input.Capabilities
              ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(input.Protocol)))
-                with { ContextWindowTokens = input.ContextWindowTokens });
+                with { ContextWindowTokens = input.ContextWindowTokens })
+        {
+            CacheLifetime = input.CacheLifetime,
+        };
         await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
 
         // The connection's other models share its name, address and key: they are written with it.
         foreach (var sibling in siblings.Where(m => m.ModelConfigId != saved.ModelConfigId)
-                     .Where(m => (m.ConnectionName, m.BaseUrl, m.CredentialRef, m.Protocol) != (saved.ConnectionName, saved.BaseUrl, saved.CredentialRef, saved.Protocol)))
+                     .Where(m => (m.ConnectionName, m.BaseUrl, m.CredentialRef, m.Protocol, m.CacheLifetime) != (saved.ConnectionName, saved.BaseUrl, saved.CredentialRef, saved.Protocol, saved.CacheLifetime)))
         {
-            await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef, Protocol = saved.Protocol }, clock.UtcNow, cancellationToken)
+            await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef, Protocol = saved.Protocol, CacheLifetime = saved.CacheLifetime }, clock.UtcNow, cancellationToken)
                 .ConfigureAwait(false);
         }
 

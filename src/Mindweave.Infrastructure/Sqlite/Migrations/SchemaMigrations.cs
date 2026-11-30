@@ -834,5 +834,12 @@ internal static class SchemaMigrations
             DROP TABLE service_connection;
             ALTER TABLE service_connection_v21 RENAME TO service_connection;
             """),
+
+        Migration.Sql(22, "how long a connection's cache is kept", """
+            -- Prompt caching, step 3 (requirements §10.11.4, item 3; architecture §18.5): on a Messages connection, how long the
+            -- provider is asked to keep the start of a request: 'off', '5m' or '1h'. NULL is the default, one hour (owner,
+            -- 2026-11-26); every existing connection has it.
+            ALTER TABLE service_connection ADD COLUMN cache_lifetime TEXT CHECK (cache_lifetime IS NULL OR cache_lifetime IN ('off', '5m', '1h'));
+            """),
     ];
 }

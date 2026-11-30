@@ -291,4 +291,24 @@ public class ModelConnectionsTests
         Assert.Equal(ChatProtocol.Messages, Assert.Single(h.Client.Requests, Testing.FakeChatClient.IsAnswer).Model.Protocol);
         Assert.Equal(ChatProtocol.Messages, (await h.Models.GetActiveSnapshotAsync(Ct))!.Protocol);
     }
+
+    /// <summary>Caching step 3: the lifetime belongs to the connection, its models share it, and a task freezes it.</summary>
+    [Fact]
+    public async Task The_cache_lifetime_is_saved_with_the_connection_and_frozen_into_its_tasks()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var claude = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
+        Assert.Equal(CacheLifetime.OneHour, claude.CacheLifetime);
+        var second = await h.Models.SaveAsync(
+            new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5", null) { Protocol = ChatProtocol.Messages, CacheLifetime = CacheLifetime.FiveMinutes },
+            ModelTarget.NewModel(claude.ConnectionId),
+            Ct);
+        await h.Models.SetCurrentAsync(claude.ModelConfigId, Ct);
+
+        Assert.All((await h.Models.ListAsync(Ct)).Where(m => m.ConnectionId == claude.ConnectionId), m => Assert.Equal(CacheLifetime.FiveMinutes, m.CacheLifetime));
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        Assert.Equal(CacheLifetime.FiveMinutes, Assert.Single(h.Client.Requests, Testing.FakeChatClient.IsAnswer).Model.CacheLifetime);
+        _ = second;
+    }
 }

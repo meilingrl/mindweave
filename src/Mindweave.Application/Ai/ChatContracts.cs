@@ -88,6 +88,13 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     public IReadOnlyList<ChatTool>? Tools { get; init; }
 
     public bool HasTools => Tools is { Count: > 0 };
+
+    /// <summary>
+    /// Cache points (architecture §18.5): the indexes of the turns at whose end the provider may cache the request's start, at
+    /// most four, in order. Neutral: an adapter whose protocol marks them turns them into its marks (with the instructions,
+    /// the tools before them are included); others ignore them. Null or empty: none.
+    /// </summary>
+    public IReadOnlyList<int>? CachePoints { get; init; }
 }
 
 public abstract record ChatStreamEvent
