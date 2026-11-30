@@ -123,6 +123,10 @@ public sealed partial class StorageDetailsViewModel : PageViewModel, IDisposable
     [RelayCommand]
     private void Erase() => _prompts.Erase();
 
+    /// <summary>清除全部数据… (requirements v0.38 §10.8): a reset to first launch, after a dialog that asks for its name.</summary>
+    [RelayCommand]
+    private void EraseAll() => _prompts.EraseAll();
+
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DeleteSelected() => _prompts.Delete([.. Rows.Where(r => r.IsChecked).Select(r => r.Entry)]);
 

@@ -129,6 +129,14 @@
               <TextBlock Text="{x:Static t:UiText.EraseButton}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <TextBlock Name="EraseAllIntro" Classes="muted" Margin="0,8,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.EraseAllIntro}" />
+          <Button Name="EraseAllButton" Classes="secondary danger" HorizontalAlignment="Left" Command="{Binding EraseAllCommand}"
+                  AutomationProperties.Name="{x:Static t:UiText.EraseAllButton}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+              <TextBlock Text="{x:Static t:UiText.EraseAllButton}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
       </Border>
     </StackPanel>

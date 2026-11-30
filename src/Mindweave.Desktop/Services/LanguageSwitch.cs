@@ -361,6 +361,7 @@ public sealed partial class LanguageSwitch
             || root.BackupDeletion.IsOpen
             || root.BackupDeletion.IsBusy
             || root.Erase.IsOpen
+            || root.EraseAll.IsOpen
             || root.Share.IsOpen
             || root.Import.IsOpen
             || root.ManualBackup.IsOpen)
