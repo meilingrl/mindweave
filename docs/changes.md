@@ -17,6 +17,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.50 · 2026-11-30
+
+- Added 清除全部数据 (Erase all data) under 数据与存储: a reset to first launch that removes all workspaces, conversations, summaries and attachments, the settings kept with the data, every backup and replaced database, the MCP folders, the log and every key Mindweave saved; the interface language stays. It offers a manual backup first and goes ahead only after the name is typed; keys go first, so a locked key store changes nothing, and a reset cut off is finished at the next start (D2 increment 6)
+- Added `--own-keys` to `scripts/daily.sh trial`: the trial build runs on a channel of its own and cannot reach your saved keys
+- Changed 诊断 to diagnose only: the requests, the log folder and the diagnostic package
+- Changed 数据与存储: one card, 清除数据与密钥, holds the three ways to remove data or keys, from least to most: erase deleted content, remove all keys, erase all data. Remove all keys moved here from 诊断, and the second Open log folder row is gone
+- Documents: requirements v0.39 and architecture §17.1 and §17.5 (诊断 for diagnosing only; one card for removing; the reset also clears the MCP folders, and a log folder held open is emptied)
+- Try: `scripts/daily.sh trial --with-backups --own-keys`, type a key into the trial, then 数据与存储 › 清除全部数据
+- Not verified: Windows and Linux before CI; a real window on Windows; the reset on a very large data folder
+
 ## 0.6.49 · 2026-11-30
 
 - Documents: STATUS.md gets the roadmap agreed with you: finish 0.6.x and call 0.7.0 for sharing; 0.7.x builds ask from anywhere (macOS first), return and review increments 1 to 3 and collapsing branches, then 0.8.0; 0.8.x leads to 0.9.0, the first stable version; then 1.0.0

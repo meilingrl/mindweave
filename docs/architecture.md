@@ -859,7 +859,7 @@ Product basis: requirements §10.8 (v0.31). Reasons, failure cases and the incre
 
 - **Application** holds what a failure's details are, the request list (read from `ai_request`), the content of the diagnostic package, and the erase steps and their order.
 - **Infrastructure** writes the package with the atomic file write, lists and deletes credential items, rewrites the database file and deletes backup files.
-- **Desktop** holds the one failure block used by every page, the “诊断” page and the dialogs.
+- **Desktop** holds the one failure block used by every page, the “诊断” page (requests, the log folder, the package), the card in 数据与存储 that holds erasing deleted content, removing all keys and erasing all data (v0.39), and the dialogs.
 
 ### 17.2 The diagnostic package
 
@@ -889,7 +889,7 @@ Product basis: requirements §10.8, "Erasing all data" (v0.38).
   1. Running work is asked about, stopped and saved, as for a restore (§12.3).
   2. Every key item of the channel is deleted. When the key store does not answer, the reset stops here, and work goes on with nothing changed.
   3. The session ends and the database closes.
-  4. Every file the app wrote for its data is moved by rename into one folder `erasing-<time>` inside the data folder: the database with its log files, replaced databases, `backups/`, `resources/` and `logs/`.
+  4. Every file the app wrote for its data is moved by rename into one folder `erasing-<time>` inside the data folder: the database with its log files, replaced databases, `backups/`, `resources/`, the MCP servers' working folders `mcp/`, and `logs/`. When the session starting next already holds the day's log open (Windows will not move it), the log's files are deleted where they can be, and the reset goes on.
   5. That folder is deleted.
   6. A new session starts on the empty data folder, which shows first-launch setup.
 - The language file, the single-instance lock and any file the app did not write stay where they are.

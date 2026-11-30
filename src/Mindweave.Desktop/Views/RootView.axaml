@@ -102,6 +102,10 @@
     <Border Name="EraseDialog" Classes="dialog-scrim" IsVisible="{Binding Erase.IsOpen}">
       <v:EraseView DataContext="{Binding Erase}" />
     </Border>
+    <!-- Erasing all data (requirements v0.38 §10.8). The manual backup's dialog, which it can open, draws over it. -->
+    <Border Name="EraseAllDialog" Classes="dialog-scrim" IsVisible="{Binding EraseAll.IsOpen}">
+      <v:EraseAllView DataContext="{Binding EraseAll}" />
+    </Border>
     <!-- Sharing a thinking path (docs/design/sharing.md §6.3). The exit sequence's prompts below draw over it. -->
     <Border Name="ShareDialog" Classes="dialog-scrim" IsVisible="{Binding Share.IsOpen}">
       <v:ShareView DataContext="{Binding Share}" />

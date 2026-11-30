@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.38  
+**Version:** v0.39  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -721,7 +721,7 @@ The user's decisions of 2026-11-27 (design in [Security, diagnostics and upkeep]
 1. A failure looks the same wherever it is shown: an answer, a summary, a tool step, the connection test, the web search test, an MCP server. It states what failed and the kind of failure, then says in one sentence what to do, with a link to the setting that fixes it when there is one.
 2. Details can be opened: the time, the model, the status the service returned, the service's request number, the duration and the service's own text. All of it can be selected, and one action copies it together with the app version and the system. It holds no conversation text and no key.
 3. A request the user did not start (an automatic title or name) fails silently on the page.
-4. Settings has a page “诊断” (Diagnostics). It lists recent requests with time, purpose, model, result and duration, failures first; a row opens the same details. The list holds no conversation content.
+4. Settings has a page “诊断” (Diagnostics), for diagnosing only (v0.39): the request list, the log folder and the diagnostic package. It lists recent requests with time, purpose, model, result and duration, failures first; a row opens the same details. The list holds no conversation content.
 
 **Diagnostic package.**
 
@@ -736,7 +736,7 @@ The user's decisions of 2026-11-27 (design in [Security, diagnostics and upkeep]
 
 1. The key of the model connection can be removed, as the web search key can. When requests are using it, the user is asked first.
 2. A key that nothing uses any more does not stay in the system's key store: a replaced key is removed once no unfinished request uses it, and at start-up the app removes the items of its own that nothing refers to. After restoring an older backup, a key may therefore have to be entered again.
-3. “诊断” can remove all keys of Mindweave from this computer, for before the app is deleted. It asks once.
+3. 设置 › 数据与存储 can remove all keys of Mindweave from this computer, for before the app is deleted (v0.39). It sits with erasing below, as the lighter choice: only the keys go, and it says where they are kept. It asks once.
 4. When the system's key store does not answer, the request fails with that reason after a wait and does not hold up other requests.
 
 **Erasing deleted content for good.**
@@ -1215,5 +1215,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.34 · 2026-11-27:** Following the user's decisions of 2026-11-25 to 2026-11-27 ([ask-anywhere.md](design/ask-anywhere.md); D-045), added §10.11: quoting (a numbered quote list with notes, fed by passages of the conversation, by text selected in another application and by a rectangle of the screen; the app keeps running after its main window is closed); several model connections with one current model, a model for background work, a local server entry and the Messages and Responses protocols; search by meaning with an embedding model on a saved connection, for the user and for the tools; recording cached tokens, a stable order of each request, and cache points with a one-hour default on Messages connections. §4 adds the quote; §9.2, §9.4, §9.6 and §10.1 point to §10.11; §11 adds its acceptance. Does not change the first-release scope and acceptance; two migrations and new stored preferences come with the increments.
 - **v0.35 · 2026-11-26:** Following the user's decisions of 2026-11-26 on device copies (D-046; [device copies note](design/sharing-backup.md)), §10.7: a device copy is a backup, not a sync. It holds all workspaces by default; importing it only adds, and what differs keeps this device's value; questions asked on both sides in one conversation join into one line by time; deletions do not travel, and what was deleted comes back from a copy. This replaces v0.29 and v0.30's "the newer value wins", the offer of deletions, and the separate conversation for another continuation. §4 and §11 follow. Does not change the first-release scope and acceptance.
 - **v0.37 · 2026-11-28:** Following the user's requests of 2026-11-28 after using the app: a branch can be made without selecting a passage, continuing from the end of the conversation with all of it as context (§6.2, point 6); a double click on a conversation in the sidebar renames it (§10.6).
+- **v0.39 · 2026-11-30:** Following the user's decision of 2026-11-30: “移除所有密钥” (Remove all keys) moves from “诊断” to 设置 › 数据与存储, beside erasing deleted content and erasing all data, as the lighter choice that removes only the keys (§10.8, keys item 3). “诊断” holds only diagnosing: the request list, the log folder and the diagnostic package; everything that keeps or removes data and keys is in 数据与存储, in one card ordered from least to most.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

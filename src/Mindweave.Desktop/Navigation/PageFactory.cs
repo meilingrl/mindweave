@@ -66,8 +66,8 @@ internal sealed class PageFactory(
         NewConversationRoute fresh => new NewConversationViewModel(context.Workspace.Id, conversations, context.Navigator, context.Navigator, recommendations, dispatcher, fresh, recommendationSettings, reading, models, resources, Switch(), context.Replayed),
         ArchivedRoute => new ArchivedViewModel(context.Workspace, conversations, context.Navigator, dispatcher, conversationDeletion, conversationDeletionPrompt),
         SettingsHomeRoute => SettingsHome(context),
-        StorageDetailsRoute => new StorageDetailsViewModel(environment, backupFiles, shell, backupPrompts),
-        DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time, keyRemoval),
+        StorageDetailsRoute => new StorageDetailsViewModel(environment, backupFiles, shell, backupPrompts, keyRemoval),
+        DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time),
         UsageStatisticsRoute => new UsageStatisticsViewModel(context.Workspace, statistics, prices, context.Navigator),
         WorkspacesRoute => new WorkspacesViewModel(
             context.Workspaces ?? throw new InvalidOperationException("The workspaces page needs the workbench's list."),

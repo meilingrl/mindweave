@@ -71,15 +71,22 @@ public sealed partial class ExitCoordinator(
     [NotifyPropertyChangedFor(nameof(TaskTitle), nameof(TaskConfirm), nameof(TaskCancel), nameof(BusyText), nameof(FailedBody), nameof(FailedRetry))]
     public partial bool IsForRestore { get; private set; }
 
-    public string TaskTitle => IsForRestore ? UiText.RestoreTaskTitle : UiText.ExitTitle;
+    /// <summary>The restore-like sequence erases all data instead (requirements v0.38 §10.8); the prompts say so.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TaskTitle), nameof(TaskConfirm), nameof(BusyText), nameof(FailedBody))]
+    public partial bool IsForEraseAll { get; private set; }
 
-    public string TaskConfirm => IsForRestore ? UiText.RestoreTaskConfirm : UiText.ExitConfirm;
+    public string TaskTitle => IsForEraseAll ? UiText.EraseAllTaskTitle : IsForRestore ? UiText.RestoreTaskTitle : UiText.ExitTitle;
+
+    public string TaskConfirm => IsForEraseAll ? UiText.EraseAllTaskConfirm : IsForRestore ? UiText.RestoreTaskConfirm : UiText.ExitConfirm;
 
     public string TaskCancel => IsForRestore ? UiText.Cancel : UiText.ExitCancel;
 
-    public string BusyText => Stage == ExitStage.Restoring ? UiText.RestoreRunning : IsForRestore ? UiText.RestoreSaving : UiText.ExitSaving;
+    public string BusyText => Stage == ExitStage.Restoring ? (IsForEraseAll ? UiText.EraseAllRunning : UiText.RestoreRunning)
+        : IsForEraseAll ? UiText.EraseAllSaving
+        : IsForRestore ? UiText.RestoreSaving : UiText.ExitSaving;
 
-    public string FailedBody => (IsForRestore ? UiText.RestoreSaveFailedBody : UiText.ExitSaveFailedBody)
+    public string FailedBody => (IsForEraseAll ? UiText.EraseAllSaveFailedBody : IsForRestore ? UiText.RestoreSaveFailedBody : UiText.ExitSaveFailedBody)
         + UiText.UnsaveableSummaryEdits(UnsaveableSummaries)
         + (CanQuitWithoutSaving ? UiText.QuitWithoutSavingLoses(Unsaved) : string.Empty);
 
@@ -217,7 +224,9 @@ public sealed partial class ExitCoordinator(
     /// did not go ahead (the backup of the current data failed): new work is accepted again. <paramref name="ended"/> runs
     /// whenever the sequence ends without the restore having gone ahead. False when an exit or restore is already under way.
     /// </summary>
-    public bool BeginRestore(Func<Task<bool>> restore, Action ended)
+    public bool BeginRestore(Func<Task<bool>> restore, Action ended) => BeginRestore(restore, ended, eraseAll: false);
+
+    private bool BeginRestore(Func<Task<bool>> restore, Action ended, bool eraseAll)
     {
         ArgumentNullException.ThrowIfNull(restore);
         ArgumentNullException.ThrowIfNull(ended);
@@ -229,9 +238,17 @@ public sealed partial class ExitCoordinator(
         _restore = restore;
         _restoreEnded = ended;
         IsForRestore = true;
+        IsForEraseAll = eraseAll;
         Begin();
         return true;
     }
+
+    /// <summary>
+    /// The same sequence for erasing all data (requirements v0.38 §10.8, architecture §17.5): the running-task prompt in the
+    /// reset's words, stopping and saving, then <paramref name="erase"/>, which removes the keys and hands over to the next
+    /// session. It returns false when it did not go ahead (the key store did not answer): new work is accepted again.
+    /// </summary>
+    public bool BeginEraseAll(Func<Task<bool>> erase, Action ended) => BeginRestore(erase, ended, eraseAll: true);
 
     /// <summary>Back to idle with nothing irreversible done (a prompt cancelled, or "return" after a failed save).</summary>
     private void BackToIdle()
@@ -241,6 +258,7 @@ public sealed partial class ExitCoordinator(
         _restore = null;
         _restoreEnded = null;
         IsForRestore = false;
+        IsForEraseAll = false;
         ended?.Invoke();
     }
 
@@ -249,7 +267,9 @@ public sealed partial class ExitCoordinator(
         var work = generation.UnfinishedUserWork;
         if (work.Any)
         {
-            TaskMessage = IsForRestore ? UiText.RestoreWithUnfinished(work.Answers, work.Summaries) : UiText.ExitWithUnfinished(work.Answers, work.Summaries);
+            TaskMessage = IsForEraseAll ? UiText.EraseAllWithUnfinished(work.Answers, work.Summaries)
+                : IsForRestore ? UiText.RestoreWithUnfinished(work.Answers, work.Summaries)
+                : UiText.ExitWithUnfinished(work.Answers, work.Summaries);
             Stage = ExitStage.TaskPrompt;
         }
         else

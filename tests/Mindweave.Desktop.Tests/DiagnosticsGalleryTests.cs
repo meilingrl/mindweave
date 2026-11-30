@@ -113,25 +113,23 @@ public class DiagnosticsGalleryTests
             await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
             app.Credentials.Items["c/left-behind"] = "sk-old";
 
-            app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
-            Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);
-            var diagnostics = Assert.IsType<DiagnosticsViewModel>(app.Workbench.CurrentPage);
-            await diagnostics.Loaded;
+            // Requirements v0.39 §10.8: removing them all is in 数据与存储, as the lighter choice beside erasing.
+            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
 
-            async Task ShotAsync(string name)
+            async Task ShotAsync(string name, string control)
             {
                 window.UpdateLayout();
-                window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "KeysCard").BringIntoView();
+                window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == control).BringIntoView();
                 await Task.Delay(300, CancellationToken.None);
                 window.UpdateLayout();
                 Screenshots.Capture(window, $"keys-{name}-{look}");
             }
 
-            await ShotAsync("1-card");
-            diagnostics.RemoveAllKeysCommand.Execute(null);
-            await ShotAsync("2-asked");
-            await diagnostics.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
-            await ShotAsync("3-removed");
+            await ShotAsync("1-card", "RemoveAllKeys");
+            storage.RemoveAllKeysCommand.Execute(null);
+            await ShotAsync("2-asked", "RemoveAllKeysConfirm");
+            await storage.ConfirmRemoveAllKeysCommand.ExecuteAsync(null);
+            await ShotAsync("3-removed", "KeysStatus");
         }
         finally
         {

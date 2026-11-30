@@ -45,7 +45,6 @@ public static partial class UiText
     public static string BackupsLabel => T("Backups", "备份");
     public static string ChannelLabel => T("Data channel", "数据通道");
     public static string OpenDataFolder => T("Open data location", "打开数据位置");
-    public static string LogFolderLabel => T("Log", "日志");
     public static string OpenLogFolder => T("Open log folder", "打开日志文件夹");
     public static string LogFolderHint => T(
         "One file per day, the last 14 days. It holds errors and timings, never conversation text or keys.",
