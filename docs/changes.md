@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.49 · 2026-11-30
+
+- Documents: STATUS.md gets the roadmap agreed with you: finish 0.6.x and call 0.7.0 for sharing; 0.7.x builds ask from anywhere (macOS first), return and review increments 1 to 3 and collapsing branches, then 0.8.0; 0.8.x leads to 0.9.0, the first stable version; then 1.0.0
+- Try: nothing on screen changed
+- Not verified: nothing to verify
+
 ## 0.6.48 · 2026-11-30
 
 - Added a sweep at start-up: the keys of this channel in the system's key store that no connection, web search, MCP server or unfinished task refers to are deleted; the log gives only counts (D-042, D2 increment 4)
