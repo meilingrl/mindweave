@@ -40,6 +40,9 @@ public interface IModelSettingsStore
     /// <summary>Saves connection and model config and marks the model current, in one transaction.</summary>
     Task SaveActiveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken);
 
+    /// <summary>The key reference of every stored connection, the active one and any other, without the empty ones.</summary>
+    Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken);
+
     /// <summary>
     /// Saves connection and model config. The current model stays as it is, unless none is chosen: then this model becomes it.
     /// </summary>

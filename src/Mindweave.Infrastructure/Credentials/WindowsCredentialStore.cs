@@ -5,7 +5,10 @@ using Mindweave.Application.Credentials;
 
 namespace Mindweave.Infrastructure.Credentials;
 
-/// <summary>Generic credentials in Windows Credential Manager; target names are prefixed per channel.</summary>
+/// <summary>
+/// Generic credentials in Windows Credential Manager; target names are prefixed per channel. Listing enumerates the targets
+/// under the prefix (D2 §2.3); the values it returns with them are never read.
+/// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed partial class WindowsCredentialStore(string prefix) : ICredentialStore
 {
@@ -22,7 +25,43 @@ internal sealed partial class WindowsCredentialStore(string prefix) : ICredentia
     public Task DeleteAsync(string reference, CancellationToken cancellationToken) =>
         Task.Run(() => Delete(Target(reference)), cancellationToken);
 
+    public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) =>
+        Task.Run(List, cancellationToken);
+
     private string Target(string reference) => $"{prefix}/{reference}";
+
+    private IReadOnlyList<StoredCredential> List()
+    {
+        var start = $"{prefix}/";
+        if (!CredEnumerateW(start + "*", 0, out var count, out var array))
+        {
+            var error = Marshal.GetLastPInvokeError();
+            return error == ErrorNotFound ? [] : throw Unavailable("list", error);
+        }
+
+        try
+        {
+            var items = new List<StoredCredential>(count);
+            for (var i = 0; i < count; i++)
+            {
+                // Only the target name and the write time are taken; the blob is left where it is.
+                var credential = Marshal.PtrToStructure<Credential>(Marshal.ReadIntPtr(array, i * IntPtr.Size));
+                var target = Marshal.PtrToStringUni(credential.TargetName);
+                if (credential.Type != CredTypeGeneric || target is null || !target.StartsWith(start, StringComparison.Ordinal) || target.Length == start.Length)
+                {
+                    continue;
+                }
+
+                items.Add(new StoredCredential(target[start.Length..], DateTimeOffset.FromFileTime(credential.LastWritten)));
+            }
+
+            return items;
+        }
+        finally
+        {
+            CredFree(array);
+        }
+    }
 
     private static string? Read(string target)
     {
@@ -106,6 +145,10 @@ internal sealed partial class WindowsCredentialStore(string prefix) : ICredentia
     [LibraryImport("advapi32.dll", EntryPoint = "CredDeleteW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CredDeleteW(string target, int type, int flags);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "CredEnumerateW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredEnumerateW(string filter, int flags, out int count, out IntPtr credentials);
 
     [LibraryImport("advapi32.dll")]
     private static partial void CredFree(IntPtr buffer);

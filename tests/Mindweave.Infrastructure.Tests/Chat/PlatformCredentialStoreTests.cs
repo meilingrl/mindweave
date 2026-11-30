@@ -32,4 +32,48 @@ public class PlatformCredentialStoreTests
         Assert.Null(await store.ReadAsync(reference, ct));
         await store.DeleteAsync(reference, ct);
     }
+
+    /// <summary>
+    /// D2 §2.3: listing gives this channel's items only, by reference and write time, and asks for no value. On macOS it ran
+    /// with no prompt (2026-11-28). Uses throwaway channels, never a real one.
+    /// </summary>
+    [Fact]
+    public async Task Listing_gives_this_channels_references_and_write_times_only()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_CREDENTIAL_TESTS") == "1", "Set MINDWEAVE_CREDENTIAL_TESTS=1 to touch the real credential store.");
+        Assert.SkipUnless(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "No platform credential store.");
+        var ct = TestContext.Current.CancellationToken;
+        var channel = $"test-{Guid.NewGuid():N}";
+        var store = CredentialStores.ForPlatform(channel, TimeProvider.System);
+        var neighbour = CredentialStores.ForPlatform(channel + "x", TimeProvider.System);
+        var references = new[] { $"{Guid.NewGuid():D}/{Guid.NewGuid():D}", $"websearch/tavily/{Guid.NewGuid():D}" };
+        var before = DateTimeOffset.UtcNow.AddMinutes(-1);
+        try
+        {
+            Assert.Empty(await store.ListAsync(ct));
+            foreach (var reference in references)
+            {
+                await store.WriteAsync(reference, "sk-list-测试", ct);
+            }
+
+            await neighbour.WriteAsync("other", "sk-neighbour", ct);
+
+            var listed = await store.ListAsync(ct);
+            Assert.Equal(references.Order(StringComparer.Ordinal), listed.Select(i => i.Reference).Order(StringComparer.Ordinal));
+            Assert.All(listed, i => Assert.InRange(i.LastWritten!.Value, before, DateTimeOffset.UtcNow.AddMinutes(1)));
+            Assert.Equal("other", Assert.Single(await neighbour.ListAsync(ct)).Reference);
+        }
+        finally
+        {
+            foreach (var reference in references)
+            {
+                await store.DeleteAsync(reference, ct);
+            }
+
+            await neighbour.DeleteAsync("other", ct);
+        }
+
+        Assert.Empty(await store.ListAsync(ct));
+        Assert.Empty(await neighbour.ListAsync(ct));
+    }
 }

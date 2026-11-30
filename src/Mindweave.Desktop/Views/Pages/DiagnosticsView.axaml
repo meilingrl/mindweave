@@ -100,6 +100,29 @@
                   Command="{Binding ExportCommand}" />
         </StackPanel>
       </Border>
+
+      <!-- 密钥 (D2 §2.3): every key of Mindweave leaves this computer, for before the app is deleted. Asks once, in place, as
+           移除密钥 of the model connection does. -->
+      <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.KeysSection}" />
+      <Border Name="KeysCard" Classes="card settings">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{x:Static t:UiText.KeysIntro}" />
+          <Button Name="RemoveAllKeys" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.RemoveAllKeys}"
+                  Command="{Binding RemoveAllKeysCommand}" IsVisible="{Binding !IsConfirmingKeysRemoval}" />
+          <Border Name="RemoveAllKeysConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeysRemoval}">
+            <StackPanel Spacing="6">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static t:UiText.RemoveAllKeysQuestion}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="RemoveAllKeysYes" Classes="danger small" Content="{x:Static t:UiText.RemoveAllKeysYes}" Command="{Binding ConfirmRemoveAllKeysCommand}" />
+                <Button Name="RemoveAllKeysNo" Classes="quiet small" Content="{x:Static t:UiText.RemoveAllKeysNo}" Command="{Binding CancelRemoveAllKeysCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="KeysStatus" v:Motion.Appear="Fade" TextWrapping="Wrap" FontSize="13" Text="{Binding KeysStatus}"
+                     Classes.muted="{Binding !KeysStatusIsError}" Classes.error="{Binding KeysStatusIsError}"
+                     IsVisible="{Binding KeysStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
     </StackPanel>
   </Grid>
   </ScrollViewer>

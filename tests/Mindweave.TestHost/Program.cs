@@ -273,6 +273,8 @@ internal sealed class OneKey : ICredentialStore
     public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task DeleteAsync(string reference, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StoredCredential>>([]);
 }
 
 /// <summary>Emits a piece of text every 20 ms and never finishes.</summary>

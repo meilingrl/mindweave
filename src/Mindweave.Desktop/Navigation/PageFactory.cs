@@ -54,7 +54,8 @@ internal sealed class PageFactory(
     Application.Diagnostics.IFailureDetailsSource failures,
     Application.Preferences.IPersonalNote personalNote,
     Application.Diagnostics.IRequestList requestList,
-    DiagnosticPackageViewModel diagnosticPackage) : IPageFactory
+    DiagnosticPackageViewModel diagnosticPackage,
+    Application.Credentials.IKeyRemoval keyRemoval) : IPageFactory
 {
     public PageViewModel Create(ContentRoute route, PageContext context) => route switch
     {
@@ -66,7 +67,7 @@ internal sealed class PageFactory(
         ArchivedRoute => new ArchivedViewModel(context.Workspace, conversations, context.Navigator, dispatcher, conversationDeletion, conversationDeletionPrompt),
         SettingsHomeRoute => SettingsHome(context),
         StorageDetailsRoute => new StorageDetailsViewModel(environment, backupFiles, shell, backupPrompts),
-        DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time),
+        DiagnosticsRoute => new DiagnosticsViewModel(environment, requestList, shell, () => diagnosticPackage.Open(dataAvailable: true), time, keyRemoval),
         UsageStatisticsRoute => new UsageStatisticsViewModel(context.Workspace, statistics, prices, context.Navigator),
         WorkspacesRoute => new WorkspacesViewModel(
             context.Workspaces ?? throw new InvalidOperationException("The workspaces page needs the workbench's list."),

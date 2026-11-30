@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.48 · 2026-11-30
+
+- Added a sweep at start-up: the keys of this channel in the system's key store that no connection, web search, MCP server or unfinished task refers to are deleted; the log gives only counts (D-042, D2 increment 4)
+- Added 诊断 › 密钥 with Remove all keys, which asks once, stops the answers using a key, and changes nothing when the key store is locked
+- Try: 设置 › 诊断 › 密钥 › Remove all keys on a trial copy, then look at the key store (Keychain Access, or `cmdkey /list` on Windows)
+- Not verified: Linux before CI. On your Windows laptop at 286d7f8: the key store tests 20/20 and a real window (the sweep at start, Remove all keys, `cmdkey` before and after); the fixes since then were not run there
+
 ## 0.6.47 · 2026-11-30
 
 - Added cache points on Messages connections: a request marks the end of the instructions and tools, the end of the ancestors and the end of the conversation so far, so a later question and a sibling branch read them from the provider's cache (prompt caching step 3, D-045)

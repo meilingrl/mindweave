@@ -51,6 +51,8 @@ internal sealed class RefusingSettingsStore
         public Task<IReadOnlyDictionary<MessageId, AnsweringModel>> AnsweredByAsync(IReadOnlyCollection<MessageId> answers, CancellationToken cancellationToken) =>
             inner.AnsweredByAsync(answers, cancellationToken);
 
+        public Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken) => inner.ConnectionCredentialRefsAsync(cancellationToken);
+
         public Task<IReadOnlyList<string>> RetiredCredentialRefsAsync(CancellationToken cancellationToken) => inner.RetiredCredentialRefsAsync(cancellationToken);
 
         public Task SetRetiredCredentialRefsAsync(IReadOnlyList<string> references, CancellationToken cancellationToken) =>
