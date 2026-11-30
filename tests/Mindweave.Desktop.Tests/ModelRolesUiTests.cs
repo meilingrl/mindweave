@@ -116,6 +116,31 @@ public class ModelRolesUiTests
         Assert.Null(await Models(app).GetBackgroundAsync(CancellationToken.None));
     }
 
+    /// <summary>Before the first connection the ready entry for a local server is offered; the list and its other parts are not.</summary>
+    [AvaloniaFact]
+    public async Task Before_any_connection_the_settings_offer_a_server_on_this_computer()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 760);
+        await app.StartWithWorkspaceAsync("火车");
+        var settings = await OpenSettingsAsync(app);
+        window.UpdateLayout();
+        var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
+
+        Assert.False(settings.Connections!.HasConnections);
+        Assert.True(Find<Button>(view, "AddLocalServer").IsEffectivelyVisible);
+        Assert.True(Find<TextBlock>(view, "LocalServerHint").IsEffectivelyVisible);
+        Assert.False(Find<Button>(view, "AddConnection").IsVisible);
+        Assert.False(Find<Control>(view, "BackgroundModelRow").IsVisible);
+        Assert.False(Find<Control>(view, "Connections").IsVisible);
+
+        await app.ConfigureModelAsync();
+        await UiWait.UntilAsync(() => settings.Connections.HasConnections);
+        window.UpdateLayout();
+        Assert.True(Find<Button>(view, "AddConnection").IsEffectivelyVisible);
+        window.Close();
+    }
+
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~ModelRolesUiTests.Gallery</c>): roles-1-local and
     /// roles-2-background, in each theme and language.
@@ -156,6 +181,21 @@ public class ModelRolesUiTests
 
             ShowAt("AddConnection", 330);
             Screenshots.Capture(window, $"roles-2-background-{look}");
+
+            await using (var fresh = DesktopHarness.Create())
+            {
+                var first = fresh.ShowWindow(1100, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+                await fresh.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
+                await OpenSettingsAsync(fresh);
+                var firstView = first.GetVisualDescendants().OfType<SettingsHomeView>().Single();
+                var firstScroller = Find<ScrollViewer>(firstView, "Scroller");
+                first.UpdateLayout();
+                var section = Find<Control>(firstView, "ModelSection");
+                firstScroller.Offset = new Vector(0, Math.Max(0, firstScroller.Offset.Y + section.TranslatePoint(default, firstScroller)!.Value.Y));
+                first.UpdateLayout();
+                Screenshots.Capture(first, $"roles-3-first-run-{look}");
+                first.Close();
+            }
 
             await settings.Connections!.AddLocalServerCommand.ExecuteAsync(null);
             settings.Model.ChooseModelCommand.Execute("deepseek-r1:14b");

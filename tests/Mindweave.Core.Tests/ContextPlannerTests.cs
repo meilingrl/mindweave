@@ -34,6 +34,22 @@ public class ContextPlannerTests
         Assert.Equal(new ContextBudget(8_000, 1_000, 1_000), small);
     }
 
+    /// <summary>
+    /// A small context with no output limit set (a local server's 4,096, Windows check of 8613ba6, 2026-12-01): the answer is
+    /// reserved at most a quarter of the context, so a question still fits; without that every question was refused.
+    /// </summary>
+    [Theory]
+    [InlineData(4_096, 1_024, 1_000)]
+    [InlineData(2_000, 500, 1_000)]
+    [InlineData(16_384, 4_096, 1_638)]
+    public void A_small_context_without_an_output_limit_still_leaves_room_for_the_question(int window, int reserve, int margin)
+    {
+        var budget = ContextBudget.For(Model(contextWindow: window, maxOutput: null));
+
+        Assert.Equal(new ContextBudget(window, reserve, margin), budget);
+        Assert.True(budget.AvailableTokens > 0, $"{budget}");
+    }
+
     [Fact]
     public void Material_that_fits_is_sent_as_it_is()
     {

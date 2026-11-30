@@ -186,6 +186,14 @@ public sealed record ContextBudget(int Capacity, int OutputReserve, int Margin, 
     {
         ArgumentNullException.ThrowIfNull(model);
         var capacity = model.Capabilities.ContextWindowTokens is > 0 and var declared ? declared : DefaultCapacity;
-        return new ContextBudget(capacity, model.MaxOutputTokens ?? DefaultOutputReserve, Math.Max(MinimumMargin, capacity / 10), calibration);
+
+        var margin = Math.Max(MinimumMargin, capacity / 10);
+
+        // Without an output limit, the answer keeps its usual reserve unless that would leave less than half the context for
+        // the question; then it is reserved a quarter. A small context (a local server's 4,096) would otherwise leave no room
+        // for any question (Windows check, 2026-12-01). A limit the user sets is kept as it is.
+        var reserve = model.MaxOutputTokens
+                      ?? (capacity - DefaultOutputReserve - margin >= capacity / 2 ? DefaultOutputReserve : capacity / 4);
+        return new ContextBudget(capacity, reserve, margin, calibration);
     }
 }
