@@ -149,6 +149,29 @@ public class ContextPlannerTests
         Assert.NotEqual(before.InputHash, after.InputHash);
     }
 
+    /// <summary>
+    /// Health check P5-4: a run of conversation is never replaced by a summary that is not smaller. A branch whose parent
+    /// left one short exchange before the source: that run costs a few tokens raw and about 830 as a summary not written
+    /// yet. The branch's own three long turns are summarized and the parent's exchange stays as it is; before, the short run
+    /// was summarized first (it comes first in the chain), the request grew, and this budget refused the question.
+    /// </summary>
+    [Fact]
+    public void A_run_whose_summary_would_not_be_smaller_stays_raw()
+    {
+        var root = Segment(Root, null, Turns(Root, 2, "短"), null);
+        var own = Segment(Child, "短", Turns(Child, 3, Long), "现在的问题");
+        var whole = ContextPlanner.Plan([root], own, budget: int.MaxValue, _ => null, TestPhrases.Chinese).Plan!;
+        var ownRaw = whole.RawItems.Where(i => i.Message.ConversationId == Child && i.Message.Seq is > 0 and < 6).Sum(i => TokenEstimator.Message(i.Text));
+        var budget = whole.EstimatedTokens - ownRaw + 900;
+
+        var plan = ContextPlanner.Plan([root], own, budget, _ => null, TestPhrases.Chinese).Plan;
+
+        Assert.NotNull(plan);
+        var summary = Assert.Single(plan.Summaries);
+        Assert.Equal(Child, summary.Key.Conversation);
+        Assert.Equal(["问题 0", "短", "问题 1", "短"], plan.RawItems.Where(i => i.Message.ConversationId == Root).Select(i => i.Text));
+    }
+
     private static ContextSegment Segment(ConversationId conversation, string? quote, IReadOnlyList<ContextItem> turns, string? question)
     {
         var messages = turns.Select(t => t.Message).ToList();
