@@ -183,7 +183,7 @@ public class TimelineLayoutTests
 
     [Fact]
     [Trait("Category", "Performance")]
-    public void Thousand_dots_within_100_ms()
+    public void Thousand_dots_are_arranged_as_the_network_opens()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_PERF") == "1", "Run through scripts/perf.sh.");
         var nodes = RandomForest(1_000, seed: 1000);
@@ -195,8 +195,7 @@ public class TimelineLayoutTests
 
         Assert.Equal(nodes.Count, positions.Count);
         TestContext.Current.TestOutputHelper?.WriteLine($"timeline of 1,000 dots: {elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} ms");
-        var budget = PerfBudget.Ms(100);
-        Assert.True(elapsed < budget, $"Arranging 1,000 dots took {elapsed.TotalMilliseconds:F1} ms (budget {budget.TotalMilliseconds} ms).");
+        Assert.Null(PerfCase.Check("timeline layout: 1,000 dots", elapsed, PerfMoment.Opening));
     }
 
     /// <summary>

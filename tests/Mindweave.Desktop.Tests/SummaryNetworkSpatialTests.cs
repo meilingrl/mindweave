@@ -198,7 +198,7 @@ public class SummaryNetworkSpatialTests
 
     [Fact]
     [Trait("Category", "Performance")]
-    public async Task Thousand_conversations_load_within_300_ms_in_release()
+    public async Task Thousand_conversations_load_as_the_network_opens()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_PERF") == "1", "Run through scripts/perf.sh.");
         var projection = Conversations(1_000);
@@ -211,8 +211,7 @@ public class SummaryNetworkSpatialTests
 
         Assert.Equal(1_000, session.Positions.Count);
         TestContext.Current.TestOutputHelper?.WriteLine($"network load of 1,000 conversations: {elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} ms");
-        var budget = PerfBudget.Ms(300);
-        Assert.True(elapsed < budget, $"Loading 1,000 conversations took {elapsed.TotalMilliseconds:F1} ms (budget {budget.TotalMilliseconds} ms, spec §6.4).");
+        Assert.Null(PerfCase.Check("network: load 1,000 conversations", elapsed, PerfMoment.Opening));
     }
 
     private static NodeView View(SummaryNetworkNode n, NodePosition at, SpatialLabel? placed = null, bool dated = false) =>

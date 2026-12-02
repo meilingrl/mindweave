@@ -7,28 +7,12 @@ using Mindweave.Testing;
 namespace Mindweave.Infrastructure.Tests.Performance;
 
 /// <summary>
-/// Storage read budgets on generated data (docs/evolution.md E6). The full-size run is opt-in
+/// Storage reads on generated data (docs/evolution.md E6), each a case of the performance run (D-051, PerfCase). The full-size run is opt-in
 /// (MINDWEAVE_PERF=1, see scripts/perf.sh) because seeding takes a while; the smoke run keeps the seed and
 /// the measured paths working on every pass and asserts nothing about time.
 /// </summary>
 public class StoragePerformanceTests
 {
-    /// <summary>Sidebar of a full workspace.</summary>
-    private static readonly TimeSpan ListBudget = PerfBudget.Ms(200);
-
-    /// <summary>Opening the long conversation: every message and block.</summary>
-    private static readonly TimeSpan LoadBudget = PerfBudget.Ms(300);
-
-    /// <summary>Assembling what the deepest branch sends: every ancestor cut to its frozen range.</summary>
-    private static readonly TimeSpan ContextBudget = PerfBudget.Ms(300);
-
-    /// <summary>
-    /// The verified copy made before a cascading delete (performance-7, D-042; D-030 keeps it). Not a read: it grows with
-    /// the data, and the delete dialog shows progress once it passes a second. A copy slower than this comes back to the
-    /// owner with the numbers.
-    /// </summary>
-    private static readonly TimeSpan BackupBudget = TimeSpan.FromSeconds(1);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -72,10 +56,16 @@ public class StoragePerformanceTests
             $"{shape}: seed {seeding.ElapsedMilliseconds} ms, list {list.TotalMilliseconds:F1} ms, load {load.TotalMilliseconds:F1} ms, deepest branch context {context.TotalMilliseconds:F1} ms, backup before a delete {backup.TotalMilliseconds:F0} ms ({size / 1_048_576.0:F1} MB)");
         if (enforceBudgets)
         {
-            Assert.True(list <= ListBudget, $"Listing took {list.TotalMilliseconds:F1} ms (budget {ListBudget.TotalMilliseconds} ms).");
-            Assert.True(load <= LoadBudget, $"Loading took {load.TotalMilliseconds:F1} ms (budget {LoadBudget.TotalMilliseconds} ms).");
-            Assert.True(context <= ContextBudget, $"Assembling the deepest branch took {context.TotalMilliseconds:F1} ms (budget {ContextBudget.TotalMilliseconds} ms).");
-            Assert.True(backup <= BackupBudget, $"The backup before a delete took {backup.TotalMilliseconds:F0} ms (budget {BackupBudget.TotalMilliseconds} ms).");
+            // The sidebar of a full workspace and the long conversation are read when they open.
+            Assert.Null(PerfCase.Check("storage: list 1,000 conversations", list, PerfMoment.Opening));
+            Assert.Null(PerfCase.Check("storage: load 200 turns", load, PerfMoment.Opening));
+
+            // Assembling what the deepest branch sends happens between sending and the request: the question shows at once.
+            Assert.Null(PerfCase.Check("storage: deepest branch context", context, PerfMoment.Opening));
+
+            // The verified copy before a cascading delete (performance-7, D-042; D-030 keeps it) grows with the data; the
+            // delete dialog shows progress once it passes a second.
+            Assert.Null(PerfCase.Check("storage: backup before a delete", backup, PerfMoment.Progress));
         }
     }
 

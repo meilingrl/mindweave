@@ -148,7 +148,7 @@ These are things that must not happen, not what the layout aims for: arrangement
 - No two branch lines cross, and no branch line runs through a dot other than its own two.
 - Same input, same coordinates, whatever the input order.
 - Adding one conversation moves no dot of another exploration, except in an extremely spread-out workspace (§16).
-- Layout budgets: arrange of 1,000 dots within 300 ms, and the timeline for 1,000 dots within 100 ms, on the development Mac in Release.
+- Layout times: laying out 1,000 dots, in either view, is part of opening the network, so it stays inside the class of about 1 s and is compared with its baseline (D-051, [testing.md](testing.md) "Performance"). On 2026-12-02 on the development Mac in Release, alone: about 210 ms for the spatial layout of 220 explorations, about 4 ms for the timeline.
 
 The final judge is the owner, on screenshots and on `scripts/daily.sh trial` (AGENTS.md, "Human in the loop").
 

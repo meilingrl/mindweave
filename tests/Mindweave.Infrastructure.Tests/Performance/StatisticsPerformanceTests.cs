@@ -14,9 +14,6 @@ namespace Mindweave.Infrastructure.Tests.Performance;
 /// </summary>
 public class StatisticsPerformanceTests
 {
-    /// <summary>One whole page load (usage for the period and every activity fact): "well under a second".</summary>
-    private static readonly TimeSpan LoadBudget = PerfBudget.Ms(500);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -62,9 +59,10 @@ public class StatisticsPerformanceTests
             $"{shape}: seed {seeding.ElapsedMilliseconds} ms, all/daily {all.TotalMilliseconds:F1} ms, all/monthly {monthly.TotalMilliseconds:F1} ms, workspace/monthly {scoped.TotalMilliseconds:F1} ms");
         if (enforceBudget)
         {
+            // One whole page load: usage for the period and every activity fact.
             foreach (var (name, took) in new[] { ("all workspaces, by day", all), ("all workspaces, by month", monthly), ("one workspace, by month", scoped) })
             {
-                Assert.True(took <= LoadBudget, $"Loading the statistics ({name}) took {took.TotalMilliseconds:F1} ms (budget {LoadBudget.TotalMilliseconds} ms).");
+                Assert.Null(PerfCase.Check($"statistics: {name}", took, PerfMoment.Opening));
             }
         }
     }

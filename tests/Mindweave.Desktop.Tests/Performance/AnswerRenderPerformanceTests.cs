@@ -19,30 +19,12 @@ using Mindweave.Testing;
 namespace Mindweave.Desktop.Tests.Performance;
 
 /// <summary>
-/// Rendering budgets for very long answers (docs/history/design/s2-branching.md “性能”). Real Skia text layout in the
+/// Rendering of very long answers, each a case of the performance run (D-051, PerfCase) (docs/history/design/s2-branching.md “性能”). Real Skia text layout in the
 /// headless window. The full-size run is opt-in (MINDWEAVE_PERF=1, see scripts/perf.sh) because it takes tens of
 /// seconds; the smoke run keeps the generator and every measured path working on each pass and asserts no times.
 /// </summary>
 public class AnswerRenderPerformanceTests
 {
-    /// <summary>Showing a finished answer: parse, build the controls and lay them out once (the answer view alone).</summary>
-    private static readonly Dictionary<int, TimeSpan> ShowBudget = new() { [30_000] = PerfBudget.Ms(400), [100_000] = PerfBudget.Ms(1_000) };
-
-    /// <summary>Opening the conversation from the sidebar until it is placed at its reading position.</summary>
-    private static readonly Dictionary<int, TimeSpan> OpenBudget = new() { [30_000] = PerfBudget.Ms(500), [100_000] = PerfBudget.Ms(1_500) };
-
-    /// <summary>UI-thread work per streamed update (apply the new parse and lay out): within one frame at 60 Hz.</summary>
-    private static readonly TimeSpan ChunkUiBudget = PerfBudget.Ms(16);
-
-    /// <summary>The background parse per streamed update; above the 50 ms update interval, updates merge rather than queue.</summary>
-    private static readonly TimeSpan ChunkParseBudget = PerfBudget.Ms(50);
-
-    /// <summary>
-    /// UI-thread work per streamed chunk in the whole app (view model, page, scrolling included): at most half of the
-    /// 50 ms interval at which a running answer's text is refreshed, so the window stays responsive while it streams.
-    /// </summary>
-    private static readonly TimeSpan AppChunkBudget = PerfBudget.Ms(25);
-
     private const int ChunkCharacters = 40;
 
     private static bool Full => Environment.GetEnvironmentVariable("MINDWEAVE_PERF") == "1";
@@ -126,7 +108,8 @@ public class AnswerRenderPerformanceTests
         Report($"show {Size(characters)} ({blocks} text blocks): parse+build {Ms(Median(build))}, first layout {Ms(Median(layout))}, first frame {Ms(Median(frame))}; parse+build+layout {Ms(total)}");
         if (enforce)
         {
-            Assert.True(total <= ShowBudget[characters], $"Showing {Size(characters)} took {Ms(total)} (budget {Ms(ShowBudget[characters])}).");
+            // Part of opening the conversation that holds the answer.
+            Assert.Null(PerfCase.Check($"answer: show {Size(characters)}", total, PerfMoment.Opening));
         }
     }
 
@@ -184,10 +167,11 @@ public class AnswerRenderPerformanceTests
         window.Close();
         if (enforce)
         {
+            // A streamed chunk is a direct reaction: the UI thread's part and the worker's parse each before it shows.
             foreach (var (target, parse, ui) in perLength)
             {
-                Assert.True(ui <= ChunkUiBudget, $"An update at {Size(target)} kept the UI thread {Ms(ui)} (budget {Ms(ChunkUiBudget)}).");
-                Assert.True(parse <= ChunkParseBudget, $"Parsing at {Size(target)} took {Ms(parse)} (budget {Ms(ChunkParseBudget)}).");
+                Assert.Null(PerfCase.Check($"stream: apply and lay out at {Size(target)}", ui, PerfMoment.Direct));
+                Assert.Null(PerfCase.Check($"stream: parse at {Size(target)}", parse, PerfMoment.Direct));
             }
         }
     }
@@ -235,7 +219,7 @@ public class AnswerRenderPerformanceTests
             Report($"stream in the app at {Size(target)}: UI-thread work per {ChunkCharacters}-character chunk {Ms(median)}, max {Ms(busy.Max())}");
             if (enforce)
             {
-                Assert.True(median <= AppChunkBudget, $"A chunk at {Size(target)} kept the UI thread {Ms(median)} (budget {Ms(AppChunkBudget)}).");
+                Assert.Null(PerfCase.Check($"stream in the app: chunk at {Size(target)}", median, PerfMoment.Direct));
             }
         }
     }
@@ -305,7 +289,7 @@ public class AnswerRenderPerformanceTests
         Report($"open {Size(characters)} from the sidebar: {Ms(median)} (median of {samples.Count})");
         if (enforce)
         {
-            Assert.True(median <= OpenBudget[characters], $"Opening {Size(characters)} took {Ms(median)} (budget {Ms(OpenBudget[characters])}).");
+            Assert.Null(PerfCase.Check($"conversation: open one answer of {Size(characters)}", median, PerfMoment.Opening));
         }
     }
 
@@ -317,6 +301,7 @@ public class AnswerRenderPerformanceTests
     [Trait("Category", "Performance")]
     public async Task Opening_a_conversation_with_many_turns_stays_within_budget()
     {
+        // 60 turns of 2,500 characters (150,000 in all): a long but ordinary study conversation.
         Assert.SkipUnless(Full, "Run through scripts/perf.sh.");
         await OpenManyTurnsAsync(turns: 60, characters: 2_500, runs: 3, enforce: true);
     }
@@ -374,18 +359,13 @@ public class AnswerRenderPerformanceTests
         Report($"open {turns} turns of {Size(characters)} ({Size(turns * characters)} in all, {rows} answers) from the sidebar: placed after {Ms(median)} (median of {samples.Count}); the rest rendered in steps of at most {longestStep:F1} ms");
         if (enforce)
         {
-            Assert.True(longestStep <= RenderStepBudget.TotalMilliseconds, $"A background render step took {longestStep:F1} ms (budget {Ms(RenderStepBudget)}).");
-            Assert.True(median <= ManyTurnsOpenBudget, $"Opening {turns} turns took {Ms(median)} (budget {Ms(ManyTurnsOpenBudget)}).");
+            // Each answer rendered after the page is placed is short enough that input between steps is not delayed.
+            Assert.Null(PerfCase.Check($"conversation: render step after opening {turns} turns", TimeSpan.FromMilliseconds(longestStep), PerfMoment.Direct));
+            Assert.Null(PerfCase.Check($"conversation: open {turns} turns", median, PerfMoment.Opening));
         }
 
         return median;
     }
-
-    /// <summary>Opening 60 turns of 2,500 characters (150,000 in all): what a long but ordinary study conversation is.</summary>
-    private static readonly TimeSpan ManyTurnsOpenBudget = PerfBudget.Ms(500);
-
-    /// <summary>Each answer rendered after the page is placed: short enough that input between steps is not noticeably delayed.</summary>
-    private static readonly TimeSpan RenderStepBudget = PerfBudget.Ms(100);
 
     private static async Task<ConversationId> AskAsync(DesktopHarness app, string question, string answer, bool fresh = false)
     {

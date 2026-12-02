@@ -310,7 +310,7 @@ public partial class SpatialLayoutTests
 
     [Fact]
     [Trait("Category", "Performance")]
-    public void Thousand_dots_within_300_ms()
+    public void Thousand_dots_are_laid_out_as_the_network_opens()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_PERF") == "1", "Run through scripts/perf.sh.");
         var shapes = new[]
@@ -336,8 +336,7 @@ public partial class SpatialLayoutTests
             var report = SpatialLayout.Measure(nodes, arrangement!);
             Output($"spatial layout of {nodes.Count:N0} dots ({name}), median of three: {elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} ms; {report}");
             Assert.Equal(0, report.DotOverlaps);
-            var budget = PerfBudget.Ms(300);
-            Assert.True(elapsed < budget, $"Laying out {nodes.Count:N0} dots ({name}) took {elapsed.TotalMilliseconds:F1} ms (budget {budget.TotalMilliseconds} ms).");
+            Assert.Null(PerfCase.Check($"spatial layout: {name}", elapsed, PerfMoment.Opening));
         }
     }
 

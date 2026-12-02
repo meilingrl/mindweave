@@ -275,7 +275,7 @@ No increment needs a migration.
 
 | Row | Decided | Cost |
 | --- | --- | --- |
-| ci-build-9 | The performance budgets run in CI on `main`, as a job of its own that does not block a merge, with budgets three times the local ones. It catches a large regression early. The gallery stays manual: it exists for the eye | About 5 CI minutes per merge |
+| ci-build-9 | The performance budgets run in CI on `main`, as a job of its own that does not block a merge, with budgets three times the local ones. It catches a large regression early. Since D-051 (2026-12-02) the budgets are perceptible classes and a per-machine baseline ([testing.md](testing.md) "Performance"). The gallery stays manual: it exists for the eye | About 5 CI minutes per merge |
 | tests-7 | CI ends a hanging test after 5 minutes and names it. No coverage figure: nobody would act on the number | One flag |
 | tests-10 | No new test project. The two parts no test names (`ServiceAddress`, `SelectionCarry`) get direct tests in the existing projects | Small |
 | cross-platform-5 | The Windows key store tests run in CI. The macOS ones run in the full local run if they raise no prompt; this is tried once. It matters more with §2.3 | Small |

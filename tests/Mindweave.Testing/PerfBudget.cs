@@ -3,19 +3,19 @@ using System.Globalization;
 namespace Mindweave.Testing;
 
 /// <summary>
-/// The time a performance budget allows. Budgets are written for the development machines; on a CI runner each is
-/// three times as long. The CI job that runs them on <c>main</c> does not block a merge and is there to catch a large
-/// regression early, not to time the runner (docs/design/diagnostics-and-upkeep.md §3.3, ci-build-9).
+/// How much longer a perceptible class (<see cref="PerfCase"/>) is allowed on this machine. The classes are what a person
+/// notices on the development machines; on a CI runner each is three times as long, a coarse guard only, since the
+/// baseline of the runner's own machine is the real check there (D-051, docs/design/testing.md "Performance").
 /// <c>MINDWEAVE_PERF_BUDGET_SCALE</c> (a whole number, 1 or more) sets the factor anywhere.
 /// </summary>
 public static class PerfBudget
 {
     public static int Scale { get; } = ReadScale();
 
-    /// <summary>The time allowed for a budget written as <paramref name="budget"/>.</summary>
+    /// <summary>The time allowed for <paramref name="budget"/> on this machine.</summary>
     public static TimeSpan Of(TimeSpan budget) => budget * Scale;
 
-    /// <summary>The time allowed for a budget written as <paramref name="milliseconds"/>.</summary>
+    /// <summary>The time allowed for <paramref name="milliseconds"/> on this machine.</summary>
     public static TimeSpan Ms(double milliseconds) => Of(TimeSpan.FromMilliseconds(milliseconds));
 
     private static int ReadScale()
