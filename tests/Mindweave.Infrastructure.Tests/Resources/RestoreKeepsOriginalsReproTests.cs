@@ -160,8 +160,7 @@ public sealed class RestoreKeepsOriginalsReproTests
         new(h.RetiredKeys, h.Credentials, h.Settings, h.Store, h.Preferences, new SystemClock(), NullLogger<KeySweep>.Instance);
 
     private static StartupCoordinator Startup(ChatHarness h, KeySweep keys) =>
-        new(h.Database, h.Workspaces, h.Store, new SystemClock(), new SqliteLocationStore(h.Database, new SystemClock()),
-            NullLogger<StartupCoordinator>.Instance, h.ResourceService, keys);
+        TestStartup.For(h.Database, h.Store, keys, h.Workspaces, h.ResourceService);
 
     private static async Task<ResourceId> FileAsync(ChatHarness h, string name, byte[] content)
     {
