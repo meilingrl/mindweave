@@ -68,8 +68,9 @@ public interface IDiagnosticPackage
 
 /// <summary>
 /// The diagnostic package (D2 §2.2, requirements §10.8, architecture §17.2): a zip of plain files the user saves and sends by
-/// their own means. It is built from a list of allowed fields, never by serializing storage records (the E5 rule); the log is
-/// its only free text, scrubbed again with every stored key and with the home folder written as <c>~</c>. In the log an MCP
+/// their own means. It is built from a list of allowed fields, never by serializing storage records (the E5 rule); the log and
+/// a request's error text are its only free text, scrubbed again with every stored key and the log with the home folder
+/// written as <c>~</c>. In the log an MCP
 /// server's command and arguments are masked, and with model names and hosts left out they are replaced in the log and in a
 /// request's error text as in the tables. Without the database (the recovery page) it holds the summary and the logs only.
 /// </summary>
