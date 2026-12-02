@@ -735,7 +735,7 @@ The user's decisions of 2026-11-27 (design in [Security, diagnostics and upkeep]
 **Keys.**
 
 1. The key of the model connection can be removed, as the web search key can. When requests are using it, the user is asked first.
-2. A key that nothing uses any more does not stay in the system's key store: a replaced key is removed once no unfinished request uses it, and at start-up the app removes the items of its own that nothing refers to. After restoring an older backup, a key may therefore have to be entered again.
+2. A key that nothing uses any more does not stay in the system's key store: a replaced key is removed once no unfinished request uses it, and at start-up the app removes the items its own data once referred to and nothing refers to now. A key that another data folder of the same channel refers to is never removed this way (health check P3-2, 2026-12-02). After restoring an older backup, a key entered later stays in the key store until all keys are removed.
 3. 设置 › 数据与存储 can remove all keys of Mindweave from this computer, for before the app is deleted (v0.39). It sits with erasing below, as the lighter choice: only the keys go, and it says where they are kept. It asks once.
 4. When the system's key store does not answer, the request fails with that reason after a wait and does not hold up other requests.
 
