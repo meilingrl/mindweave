@@ -8,8 +8,8 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
   1. data and keys: P1-1, P1-2, P3-2 with C1-4, P2-1, P2-2 with the read-back of C4-3, C4-6 (D-050);
   2. what leaves the machine: P2-3, P3-1, P5-2, P3-3, P3-4, P3-5;
   3. how a run ends: the record half of C2-1, P4-1 to P4-4, the first-byte slip of C2-3;
-  4. what the model receives: P5-1, P5-3, P5-4;
-  5. the safety net and the structure D-042 requires: P6-1 with C1-3, P6-2, M-2, C4-2, C3-4, M-1.
+  4. what the model receives: P5-1, P5-3 (D-051), P5-4;
+  5. the safety net and the structure D-042 requires: P6-1 with C1-3, P6-2, M-2, C4-2, C3-4, M-1 (D-051).
 
   Then the candidate runs: macOS, CI, and one Windows run for all five batches.
 - Sharing (evolution D8, [sharing.md](docs/design/sharing.md)), the theme of 0.6.x towards 0.7: the design is adopted (D-039) and step 1 is built: the structure-only share (0.6.13) and the share with content (0.6.15). The import design is adopted (D-041, [sharing-import.md](docs/design/sharing-import.md)); step 2 is built: importing a structure-only share (0.6.18, migration v19) and a share with content (0.6.19). Step 3, the manual backup, is built: saving (0.6.26) and importing with joining by time (0.6.27) (D-046, D-047, [sharing-backup.md](docs/design/sharing-backup.md)). The three steps of sharing are all in.
@@ -110,8 +110,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 ## Open decisions
 
-- How the performance limits are set (health check M-1). The present limits were chosen when the tests were written and are not in the requirements. A proposal is in the conversation of 2026-12-02; batch 5 measures first.
-- Whether a failed or interrupted answer's text on screen is sent with the next question, and the complete answer before a regenerate that failed without text (health check P5-3). Both are intended rules today; the finding is that the user cannot tell.
 - The contrast of the “输出” (Output) colour in the statistics chart is below 3:1: deferred, not blocking (you, 2026-11-16).
 
 ## Last verified
