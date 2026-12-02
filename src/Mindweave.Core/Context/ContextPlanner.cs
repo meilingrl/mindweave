@@ -143,6 +143,12 @@ public static class ContextPlanner
             }
         }
 
+        // 2b. When the summaries of single runs are still too many, older runs are summarized together in larger runs.
+        if (rest > restBudget)
+        {
+            rest = Coarsen(chunks, summarized, cost, rest, restBudget, knownSummaryTokens, phrases);
+        }
+
         // 3. The current question's attachments as summary and relevant parts, in the room left.
         total = rest + current;
         if (total > budget)
@@ -194,6 +200,89 @@ public static class ContextPlanner
 
     private static int SummaryTokens(ContextChunk chunk, Func<SummaryKey, int?> known, IModelPhrases phrases) =>
         known(chunk.Key) ?? SummaryTokens(chunk.Key, string.Empty, phrases) + UnknownSummaryTokens;
+
+    /// <summary>
+    /// Summarizes older runs together when the summaries of single runs do not fit (the owner's hand test of P5-1,
+    /// 2026-12-03: a conversation of 60,000 tokens left fifteen summaries, too many for a window of 8,000–12,000). First,
+    /// within each conversation, aligned blocks of two, four, eight… closed runs whose summaries are all in place become one
+    /// run, oldest first; the blocks are counted from the conversation's start, so their summaries are reused as the
+    /// conversation grows. When that is still not enough, each conversation's oldest runs are joined into one, oldest
+    /// conversation first. A joined run is written from the original messages like any other (in pieces when large), never
+    /// from the summaries it replaces, and only when its summary is smaller than what it replaces.
+    /// </summary>
+    /// <param name="summarized">The runs summarized so far, in order; replaced by the result.</param>
+    /// <returns>The size of the request without the current attachments.</returns>
+    private static int Coarsen(
+        List<ContextChunk> chunks, List<ContextChunk> summarized, Dictionary<ContextItem, int> cost, int rest, int target, Func<SummaryKey, int?> known, IModelPhrases phrases)
+    {
+        var isSummary = summarized.ToHashSet();
+        var conversations = chunks.Select(c => c.Key.Conversation).Distinct().ToList();
+        var units = conversations.ToDictionary(c => c, c => chunks.Where(k => k.Key.Conversation == c)
+            .Select((k, i) => new Unit(k, isSummary.Contains(k), isSummary.Contains(k) ? SummaryTokens(k, known, phrases) : k.Items.Sum(item => cost[item]), i, 1)).ToList());
+
+        bool Join(ConversationId conversation, int from, int count)
+        {
+            var list = units[conversation];
+            var members = list.GetRange(from, count);
+            var joined = Chunk(conversation, [.. members.SelectMany(m => m.Chunk.Items)], closed: members.All(m => m.Chunk.Closed));
+            var joinedCost = SummaryTokens(joined, known, phrases);
+            var replaced = members.Sum(m => m.Cost);
+            if (joinedCost >= replaced)
+            {
+                return false;
+            }
+
+            list.RemoveRange(from, count);
+            list.Insert(from, new Unit(joined, true, joinedCost, members[0].First, members.Sum(m => m.Runs)));
+            rest -= replaced - joinedCost;
+            return true;
+        }
+
+        // Aligned blocks of closed runs, all summarized.
+        var closed = conversations.ToDictionary(c => c, c => chunks.Count(k => k.Key.Conversation == c && k.Closed));
+        for (var size = 2; rest > target && size <= closed.Values.DefaultIfEmpty(0).Max(); size *= 2)
+        {
+            foreach (var conversation in conversations)
+            {
+                for (var start = 0; rest > target && start + size <= closed[conversation]; start += size)
+                {
+                    var list = units[conversation];
+                    var from = list.FindIndex(u => u.First == start);
+                    var to = list.FindIndex(u => u.First + u.Runs == start + size);
+                    if (from >= 0 && to > from && list.GetRange(from, to - from + 1).All(u => u.Summary))
+                    {
+                        Join(conversation, from, to - from + 1);
+                    }
+                }
+            }
+        }
+
+        // The oldest runs of each conversation joined into one, oldest conversation first.
+        foreach (var conversation in conversations)
+        {
+            var list = units[conversation];
+            while (rest > target && list.Count > 1)
+            {
+                var count = 2;
+                while (count <= list.Count && !Join(conversation, 0, count))
+                {
+                    count++;
+                }
+
+                if (count > list.Count)
+                {
+                    break;
+                }
+            }
+        }
+
+        summarized.Clear();
+        summarized.AddRange(conversations.SelectMany(c => units[c]).Where(u => u.Summary).Select(u => u.Chunk));
+        return rest;
+    }
+
+    /// <summary>A run as it stands while runs are joined: <paramref name="Runs"/> chunks from chunk <paramref name="First"/> on.</summary>
+    private sealed record Unit(ContextChunk Chunk, bool Summary, int Cost, int First, int Runs);
 
     private static HashSet<ContextItem> Required(IReadOnlyList<ContextItem> items, IReadOnlyList<ContextSegment> ancestors, ContextSegment own)
     {
