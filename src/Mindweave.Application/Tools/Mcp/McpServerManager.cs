@@ -75,7 +75,8 @@ public interface IMcpConnections
 /// Keeps the connections to third-party servers (architecture §15.14, decision M11): a server is started (or connected to) on
 /// demand, once at a time; when it exits, the next connection waits 1, 2, 4… up to 60 seconds; after five exits within ten
 /// minutes it is not restarted until the user starts it. Every connection is closed when the app quits (the host disposes
-/// this). Its standard error goes to the log without secrets (decision M13).
+/// this). Its standard error goes to the log without secrets (decision M13); what it logs about a server names neither its
+/// command nor its arguments (requirements §10.8).
 /// </summary>
 public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 {
@@ -388,7 +389,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             }
 
             Raise(server.Id);
-            LogStartFailed(_logger, server.Name, message.ToString());
+            LogStartFailed(_logger, server.Name, server.WithoutCommandLine(message.ToString()));
             throw new McpServerException(ex is McpServerException failure ? failure.Kind : McpFailureKind.StartFailed, message, ex);
         }
     }
@@ -413,7 +414,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 
         if (counted)
         {
-            LogExited(_logger, server.Name, reason?.ToString() ?? string.Empty);
+            LogExited(_logger, server.Name, server.WithoutCommandLine(reason?.ToString() ?? string.Empty));
             Raise(server.Id);
             await CloseAsync(connection).ConfigureAwait(false);
         }
@@ -487,7 +488,8 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 
         if (logged <= _options.MaxLoggedLines)
         {
-            LogStandardError(_logger, server.Name, clean);
+            var logLine = server.WithoutCommandLine(clean);
+            LogStandardError(_logger, server.Name, logLine);
         }
         else if (logged == _options.MaxLoggedLines + 1)
         {
