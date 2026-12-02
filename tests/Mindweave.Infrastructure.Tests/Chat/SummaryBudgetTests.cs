@@ -101,6 +101,44 @@ public class SummaryBudgetTests(ITestOutputHelper output)
         Assert.Null(await h.SummaryService.LatestTaskAsync(conversation, Ct));
     }
 
+    /// <summary>
+    /// The owner's hand test of P5-1 (2026-12-03): a conversation written on the default model, then summarized after
+    /// declaring a window of 7,000. Each context-summary request held a whole run of about 7,300 estimated tokens and kept
+    /// only 2,048 for output, which a reasoning model spent before writing anything, twice; the summary failed. A run too
+    /// large for its window is now summarized in pieces, each leaving half the usable window for output, and merged; the
+    /// same holds for a single message larger than a piece.
+    /// </summary>
+    [Theory]
+    [InlineData(4, 1_000)]
+    [InlineData(1, 5_000)]
+    public async Task On_a_small_window_every_context_summary_request_leaves_half_the_window_for_output(int turns, int answerLength)
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Reply(new string('史', answerLength));
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        for (var i = 1; i < turns; i++)
+        {
+            h.Client.Reply(new string('史', answerLength));
+            await h.AskAsync(sent.Conversation, $"问题 {i}");
+        }
+
+        var settings = (await h.Models.GetActiveSnapshotAsync(Ct))!;
+        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", settings.Model, null, 7_000), Ct);
+
+        var node = await h.SummarizeAsync(sent.Conversation);
+
+        var compression = h.Client.Requests.Where(FakeChatClient.IsSummary).ToList();
+        Assert.True(compression.Count >= 3, $"{compression.Count} context-summary requests: the run should go in pieces, then a merge");
+        var usable = 7_000 - ContextBudget.For(settings with { Capabilities = settings.Capabilities with { ContextWindowTokens = 7_000 } }).Margin;
+        Assert.All(compression, r =>
+        {
+            Assert.True(r.Model.MaxOutputTokens >= usable / 2, $"output {r.Model.MaxOutputTokens} of {usable}");
+            Assert.True(Fits(r), $"{TokenEstimator.Request(r.Turns.Select(t => t.Content))} + {r.Model.MaxOutputTokens} over {usable}");
+        });
+        Assert.True((await h.SummaryService.GetAsync(node, Ct))!.Versions.Single().MadeFromContextSummaries);
+    }
+
     /// <summary>The estimated input and the output asked for stay within the default capacity, less the margin.</summary>
     private static bool Fits(ChatRequest request)
     {

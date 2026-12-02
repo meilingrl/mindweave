@@ -1,0 +1,3 @@
+You are writing a background summary of a long conversation from the background summaries of its parts, given below in order; the conversation was too long to summarize at once. It is not a summary for a reader.
+In the language of the conversation, combine them into one summary with the same four parts, a few points each, at most 400 words in all: background and confirmed facts; the user's requests, preferences, rules and corrections; questions and decisions still open; what references such as "it" or "this" point to. Where a later part corrects an earlier one, keep only the corrected version and mark it "corrected"; do not drop a negation.
+Write only what appears in the summaries; do not add, guess or judge.

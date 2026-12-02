@@ -31,12 +31,6 @@ public sealed partial class ResourceContext(IResourceStore store, ResourceServic
     public const int SummaryOutputTokens = ContextCompressor.SummaryOutputTokens;
 
     /// <summary>
-    /// Input a digest request keeps in a window too small for the whole <see cref="SummaryOutputTokens"/> as well: the rest
-    /// of the window goes to output.
-    /// </summary>
-    private const int DigestInputFloor = 4_000;
-
-    /// <summary>
     /// The candidates of every attachment in <paramref name="items"/>, in order. Chunks of the current question's attachments
     /// are ranked by keyword relevance to <paramref name="question"/> (matches first, best first, then the rest in text order);
     /// an image is an image only for a model that declares <see cref="ModelCapability.ImageInput"/> and whose original is there.
@@ -111,11 +105,11 @@ public sealed partial class ResourceContext(IResourceStore store, ResourceServic
         var phrases = ModelPhrases.Current;
         var name = attachment.NameIn(phrases);
         var instructions = PromptLibrary.Get("attachment-digest");
-        // Each request leaves the whole digest allowance for output, or all but a small input in a small window: a reasoning
-        // model spends part of it before writing, and a segment as large as the input space allows left it too little
-        // (docs/design/agent-loop.md §8).
+        // Each request leaves the whole digest allowance for output, or half the window in a small one: a reasoning model
+        // spends part of it before writing, and a segment as large as the input space allows left it too little
+        // (docs/design/agent-loop.md §8; a 7,000 window, 2026-12-03).
         var budget = ContextBudget.For(model);
-        var output = Math.Clamp(budget.Capacity - budget.Margin - DigestInputFloor, ContextCompressor.MinimumSummaryOutputTokens, SummaryOutputTokens);
+        var output = ContextCompressor.BackgroundOutput(model);
         budget = budget with { OutputReserve = Math.Max(budget.OutputReserve, output) };
         var room = Math.Max(2_000, budget.Available - TokenEstimator.Estimate(instructions) - 200);
 
