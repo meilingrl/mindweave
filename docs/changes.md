@@ -17,6 +17,19 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.57 · 2026-12-02
+
+- Fixed a Claude (Messages) run that reached a limit after using tools failing instead of answering: its last request now sends the same tools with "none" to call (health check P4-1, D-052)
+- Fixed a run cut by its time limit while writing showing half an answer and then a second one; it now ends as stopped at the time limit with the one answer (P4-2)
+- Fixed an empty reply after tool results ending the answer as complete; the run asks once more for the answer, and an empty last reply ends as stopped (P4-3, requirements v0.41)
+- Fixed a reply cut off while it was calling a tool being taken as an answer on every protocol; it goes to the last request (P4-4)
+- Fixed a stream that ended without finishing, or a reply with no text, being recorded as completed in the request list and the steps (C2-1)
+- Fixed the Claude and Responses services waiting without limit for an error body that never finished; it ends at the first-byte limit as Chat Completions already did (C2-3)
+- Fixed a question with only an attachment and web search on sending the attachment's text as the search query; no search runs before the answer then (P5-2)
+- Fixed a local model server being reached through a proxy set in the environment, with its key; addresses on this computer always connect directly (P3-5)
+- Try: with a Claude connection, set Settings › Tools › Model requests to 2, attach a text file and ask the model to search it with "检索附件" before answering
+- Not verified: Windows; P3-5 against a real local model server and the macOS system proxy setting (proxy environment variables only); how often real models give an empty reply. Your hand test (P4-1, P5-2) passed on 2026-12-02 on macOS
+
 ## 0.6.56 · 2026-12-02
 
 - Changed the MCP confirmation to say when a request header would go to a plain http address off this computer; such an address stays allowed (health check P3-3, requirements v0.40)
