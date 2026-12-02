@@ -145,7 +145,8 @@ public class MessagesConnectionUiTests
             await app.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
             await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
                 new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant-test", 1_000_000,
-                    ModelCapabilities.DefaultsFor(ChatProtocol.Messages) with { ToolCalls = true, ImageInput = true, ReasoningOutput = true, PromptCaching = true }) { Protocol = ChatProtocol.Messages },
+                    ModelCapabilities.DefaultsFor(ChatProtocol.Messages) with { ToolCalls = true, ImageInput = true, ReasoningOutput = true, PromptCaching = true })
+                { Protocol = ChatProtocol.Messages },
                 CancellationToken.None);
             await OpenSettingsAsync(app);
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();

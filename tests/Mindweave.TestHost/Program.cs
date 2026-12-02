@@ -29,26 +29,26 @@ var paths = new AppPaths("test", args[1]);
 switch (args[0])
 {
     case "hold-lock":
-    {
-        await using var instance = SingleInstance.TryAcquire(paths);
-        if (instance is null)
         {
-            Console.WriteLine("busy");
-            return 1;
+            await using var instance = SingleInstance.TryAcquire(paths);
+            if (instance is null)
+            {
+                Console.WriteLine("busy");
+                return 1;
+            }
+
+            instance.StartListening(() => Console.WriteLine("activated"));
+            Console.WriteLine("ready");
+            await Task.Delay(Timeout.Infinite);
+            return 0;
         }
 
-        instance.StartListening(() => Console.WriteLine("activated"));
-        Console.WriteLine("ready");
-        await Task.Delay(Timeout.Infinite);
-        return 0;
-    }
-
     case "hang-in-migration":
-    {
-        // Schema 2 inserts a row, then blocks forever inside the still-open upgrade transaction.
-        var catalog = new MigrationCatalog(
-        [
-            .. MigrationCatalog.Default.Migrations,
+        {
+            // Schema 2 inserts a row, then blocks forever inside the still-open upgrade transaction.
+            var catalog = new MigrationCatalog(
+            [
+                .. MigrationCatalog.Default.Migrations,
             new Migration(MigrationCatalog.Default.LatestVersion + 1, "hang", (connection, transaction) =>
             {
                 using var command = connection.CreateCommand();
@@ -59,172 +59,172 @@ switch (args[0])
                 Thread.Sleep(Timeout.Infinite);
             }),
         ]);
-        await using var database = new SqliteDatabase(paths, catalog, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
-        await database.OpenAsync(CancellationToken.None);
-        return 2;
-    }
+            await using var database = new SqliteDatabase(paths, catalog, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
+            await database.OpenAsync(CancellationToken.None);
+            return 2;
+        }
 
     case "hang-in-backup":
-    {
-        // Opening needs a migration, so it first writes the pre-migration backup with VACUUM INTO; once part of the
-        // copy is on disk, the process blocks inside that statement so the test can kill it there.
-        var catalog = new MigrationCatalog(
-        [
-            .. MigrationCatalog.Default.Migrations,
+        {
+            // Opening needs a migration, so it first writes the pre-migration backup with VACUUM INTO; once part of the
+            // copy is on disk, the process blocks inside that statement so the test can kill it there.
+            var catalog = new MigrationCatalog(
+            [
+                .. MigrationCatalog.Default.Migrations,
             Migration.Sql(MigrationCatalog.Default.LatestVersion + 1, "add note", "CREATE TABLE note (id TEXT PRIMARY KEY) STRICT;"),
         ]);
-        await using var database = new SqliteDatabase(paths, catalog, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions())
-        {
-            BeforeBackupForTests = (connection, partial) => SQLitePCL.raw.sqlite3_progress_handler(
-                connection.Handle,
-                100,
-                _ =>
-                {
-                    if (File.Exists(partial) && new FileInfo(partial).Length > 0)
+            await using var database = new SqliteDatabase(paths, catalog, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions())
+            {
+                BeforeBackupForTests = (connection, partial) => SQLitePCL.raw.sqlite3_progress_handler(
+                    connection.Handle,
+                    100,
+                    _ =>
                     {
-                        Console.WriteLine("in-backup");
-                        Thread.Sleep(Timeout.Infinite);
-                    }
+                        if (File.Exists(partial) && new FileInfo(partial).Length > 0)
+                        {
+                            Console.WriteLine("in-backup");
+                            Thread.Sleep(Timeout.Infinite);
+                        }
 
-                    return 0;
-                },
-                null),
-        };
-        await database.OpenAsync(CancellationToken.None);
-        return 4;
-    }
+                        return 0;
+                    },
+                    null),
+            };
+            await database.OpenAsync(CancellationToken.None);
+            return 4;
+        }
 
     case "commit-then-hang":
-    {
-        var database = new SqliteDatabase(paths, MigrationCatalog.Default, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
-        var result = await database.OpenAsync(CancellationToken.None);
-        if (!result.IsReady)
         {
-            Console.WriteLine($"not-ready {result.Status}");
-            return 3;
-        }
-
-        await database.WriteAsync(
-            (connection, transaction) =>
+            var database = new SqliteDatabase(paths, MigrationCatalog.Default, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
+            var result = await database.OpenAsync(CancellationToken.None);
+            if (!result.IsReady)
             {
-                using var command = connection.CreateCommand();
-                command.Transaction = transaction;
-                command.CommandText = "INSERT INTO app_state (key, value) VALUES ('committed', 'yes');";
-                return command.ExecuteNonQuery();
-            },
-            CancellationToken.None);
-        Console.WriteLine("committed");
-        await Task.Delay(Timeout.Infinite);
-        return 0;
-    }
+                Console.WriteLine($"not-ready {result.Status}");
+                return 3;
+            }
+
+            await database.WriteAsync(
+                (connection, transaction) =>
+                {
+                    using var command = connection.CreateCommand();
+                    command.Transaction = transaction;
+                    command.CommandText = "INSERT INTO app_state (key, value) VALUES ('committed', 'yes');";
+                    return command.ExecuteNonQuery();
+                },
+                CancellationToken.None);
+            Console.WriteLine("committed");
+            await Task.Delay(Timeout.Infinite);
+            return 0;
+        }
 
     case "stream-then-hang":
-    {
-        // A real coordinator streams an answer until its partial text is checkpointed, then the process hangs
-        // mid-answer so the test can kill it.
-        // The app's own wiring with a fake key and AI; the process is killed, so nothing is disposed.
-        var services = new ServiceCollection();
-        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        services.AddSingleton<ICredentialStore>(new OneKey());
-        services.AddSingleton<IChatClient>(new EndlessClient());
-        services.AddSingleton<Mindweave.Application.Share.IShareMarkdown>(new NoMarkdown());
-        services.AddSingleton(new Mindweave.Application.AppEnvironment( // The desktop's composition makes it; the diagnostic package needs it.
-            paths.Channel, "0.0.0", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, 0));
-        services.AddSingleton(new GenerationOptions { CheckpointInterval = TimeSpan.FromMilliseconds(50) });
-        services.AddMindweaveInfrastructure(paths);
-        services.AddMindweaveApplication();
-        var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        var database = provider.GetRequiredService<SqliteDatabase>();
-        await database.OpenAsync(CancellationToken.None);
-        var store = provider.GetRequiredService<IConversationStore>();
-        var models = provider.GetRequiredService<ModelSettingsService>();
-        await models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "m", "sk"), CancellationToken.None);
-        var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("w"), DateTimeOffset.UtcNow);
-        await provider.GetRequiredService<IWorkspaceStore>().AddAsync(workspace, CancellationToken.None);
-        var conversations = provider.GetRequiredService<ConversationService>();
-        var sent = await conversations.StartAsync(workspace.Id, "问", CancellationToken.None);
-        while ((await store.GetMessagesAsync(sent.Conversation, CancellationToken.None))[1].Text.Length == 0)
         {
-            await Task.Delay(20);
-        }
+            // A real coordinator streams an answer until its partial text is checkpointed, then the process hangs
+            // mid-answer so the test can kill it.
+            // The app's own wiring with a fake key and AI; the process is killed, so nothing is disposed.
+            var services = new ServiceCollection();
+            services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+            services.AddSingleton<ICredentialStore>(new OneKey());
+            services.AddSingleton<IChatClient>(new EndlessClient());
+            services.AddSingleton<Mindweave.Application.Share.IShareMarkdown>(new NoMarkdown());
+            services.AddSingleton(new Mindweave.Application.AppEnvironment( // The desktop's composition makes it; the diagnostic package needs it.
+                paths.Channel, "0.0.0", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, 0));
+            services.AddSingleton(new GenerationOptions { CheckpointInterval = TimeSpan.FromMilliseconds(50) });
+            services.AddMindweaveInfrastructure(paths);
+            services.AddMindweaveApplication();
+            var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+            var database = provider.GetRequiredService<SqliteDatabase>();
+            await database.OpenAsync(CancellationToken.None);
+            var store = provider.GetRequiredService<IConversationStore>();
+            var models = provider.GetRequiredService<ModelSettingsService>();
+            await models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "m", "sk"), CancellationToken.None);
+            var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("w"), DateTimeOffset.UtcNow);
+            await provider.GetRequiredService<IWorkspaceStore>().AddAsync(workspace, CancellationToken.None);
+            var conversations = provider.GetRequiredService<ConversationService>();
+            var sent = await conversations.StartAsync(workspace.Id, "问", CancellationToken.None);
+            while ((await store.GetMessagesAsync(sent.Conversation, CancellationToken.None))[1].Text.Length == 0)
+            {
+                await Task.Delay(20);
+            }
 
-        Console.WriteLine($"streaming {sent.Answer}");
-        await Task.Delay(Timeout.Infinite);
-        return 0;
-    }
+            Console.WriteLine($"streaming {sent.Answer}");
+            await Task.Delay(Timeout.Infinite);
+            return 0;
+        }
 
     case "use-local-model":
-    {
-        // Reproduction P3-5: the app's own wiring with the production model client, so a request leaves this process the
-        // way it leaves the app. Only the key store is in memory. Saves a connection to a server on this machine with a
-        // key, fetches the model list, tests the connection and asks a question.
-        var baseUrl = args[2];
-        var services = new ServiceCollection();
-        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        services.AddSingleton<ICredentialStore>(new MemoryKeys());
-        services.AddSingleton<Mindweave.Application.Share.IShareMarkdown>(new NoMarkdown());
-        services.AddSingleton(new Mindweave.Application.AppEnvironment(
-            paths.Channel, "0.0.0", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, 0));
-        services.AddMindweaveInfrastructure(paths);
-        services.AddMindweaveApplication();
-        var provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<SqliteDatabase>().OpenAsync(CancellationToken.None);
-        var models = provider.GetRequiredService<ModelSettingsService>();
-        await models.SaveAsync(new ModelSettingsInput("local", baseUrl, "local-model", "sk-local-test-key"), CancellationToken.None);
-        Console.WriteLine("saved");
-        var listed = await models.DiscoverModelsAsync(baseUrl, null, CancellationToken.None);
-        Console.WriteLine($"listed {string.Join(',', listed)}");
-        var tested = await models.TestAsync(baseUrl, "local-model", null, CancellationToken.None);
-        Console.WriteLine($"tested {tested.Succeeded} {tested.Detail}");
-        var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("w"), DateTimeOffset.UtcNow);
-        await provider.GetRequiredService<IWorkspaceStore>().AddAsync(workspace, CancellationToken.None);
-        var sent = await provider.GetRequiredService<ConversationService>().StartAsync(workspace.Id, "QUESTION-MARKER-P3-5", CancellationToken.None);
-        var store = provider.GetRequiredService<IConversationStore>();
-        var answer = string.Empty;
-        for (var i = 0; i < 500 && answer.Length == 0; i++)
         {
-            await Task.Delay(20);
-            answer = (await store.GetMessagesAsync(sent.Conversation, CancellationToken.None))[1].Text;
-        }
+            // Reproduction P3-5: the app's own wiring with the production model client, so a request leaves this process the
+            // way it leaves the app. Only the key store is in memory. Saves a connection to a server on this machine with a
+            // key, fetches the model list, tests the connection and asks a question.
+            var baseUrl = args[2];
+            var services = new ServiceCollection();
+            services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+            services.AddSingleton<ICredentialStore>(new MemoryKeys());
+            services.AddSingleton<Mindweave.Application.Share.IShareMarkdown>(new NoMarkdown());
+            services.AddSingleton(new Mindweave.Application.AppEnvironment(
+                paths.Channel, "0.0.0", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, 0));
+            services.AddMindweaveInfrastructure(paths);
+            services.AddMindweaveApplication();
+            var provider = services.BuildServiceProvider();
+            await provider.GetRequiredService<SqliteDatabase>().OpenAsync(CancellationToken.None);
+            var models = provider.GetRequiredService<ModelSettingsService>();
+            await models.SaveAsync(new ModelSettingsInput("local", baseUrl, "local-model", "sk-local-test-key"), CancellationToken.None);
+            Console.WriteLine("saved");
+            var listed = await models.DiscoverModelsAsync(baseUrl, null, CancellationToken.None);
+            Console.WriteLine($"listed {string.Join(',', listed)}");
+            var tested = await models.TestAsync(baseUrl, "local-model", null, CancellationToken.None);
+            Console.WriteLine($"tested {tested.Succeeded} {tested.Detail}");
+            var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("w"), DateTimeOffset.UtcNow);
+            await provider.GetRequiredService<IWorkspaceStore>().AddAsync(workspace, CancellationToken.None);
+            var sent = await provider.GetRequiredService<ConversationService>().StartAsync(workspace.Id, "QUESTION-MARKER-P3-5", CancellationToken.None);
+            var store = provider.GetRequiredService<IConversationStore>();
+            var answer = string.Empty;
+            for (var i = 0; i < 500 && answer.Length == 0; i++)
+            {
+                await Task.Delay(20);
+                answer = (await store.GetMessagesAsync(sent.Conversation, CancellationToken.None))[1].Text;
+            }
 
-        Console.WriteLine($"answered {answer}");
-        return 0;
-    }
+            Console.WriteLine($"answered {answer}");
+            return 0;
+        }
 
     case "hang-before-commit":
-    {
-        // One runtime write runs through its real store; once its statements have run, the process blocks before
-        // COMMIT so the test can kill it inside the transaction. The page cache is kept tiny so a larger write spills
-        // uncommitted pages into the WAL first, as a big transaction does once it outgrows the cache.
-        await using var database = new SqliteDatabase(paths, MigrationCatalog.Default, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
-        var opened = await database.OpenAsync(CancellationToken.None);
-        if (!opened.IsReady)
         {
-            Console.WriteLine($"not-ready {opened.Status}");
-            return 3;
-        }
-
-        var baseline = await database.WriteAsync(
-            (connection, transaction) =>
+            // One runtime write runs through its real store; once its statements have run, the process blocks before
+            // COMMIT so the test can kill it inside the transaction. The page cache is kept tiny so a larger write spills
+            // uncommitted pages into the WAL first, as a big transaction does once it outgrows the cache.
+            await using var database = new SqliteDatabase(paths, MigrationCatalog.Default, TimeProvider.System, NullLogger<SqliteDatabase>.Instance, new SqliteDatabaseOptions());
+            var opened = await database.OpenAsync(CancellationToken.None);
+            if (!opened.IsReady)
             {
-                connection.Execute(transaction, "PRAGMA cache_size = 1;");
-                return connection.Scalar<long>(transaction, "SELECT total_changes();");
-            },
-            CancellationToken.None);
-        var wal = paths.DatabasePath + "-wal";
-        var walBefore = File.Exists(wal) ? new FileInfo(wal).Length : 0;
-        database.BeforeCommitForTests = (connection, transaction) =>
-        {
-            var changes = connection.Scalar<long>(transaction, "SELECT total_changes();") - baseline;
-            var walNow = File.Exists(wal) ? new FileInfo(wal).Length : 0;
-            Console.WriteLine($"in-transaction {changes} {walNow - walBefore}");
-            Thread.Sleep(Timeout.Infinite);
-        };
+                Console.WriteLine($"not-ready {opened.Status}");
+                return 3;
+            }
 
-        await KillPoint.RunAsync(database, args[2], args[3..]);
-        Console.WriteLine("committed");
-        return 5;
-    }
+            var baseline = await database.WriteAsync(
+                (connection, transaction) =>
+                {
+                    connection.Execute(transaction, "PRAGMA cache_size = 1;");
+                    return connection.Scalar<long>(transaction, "SELECT total_changes();");
+                },
+                CancellationToken.None);
+            var wal = paths.DatabasePath + "-wal";
+            var walBefore = File.Exists(wal) ? new FileInfo(wal).Length : 0;
+            database.BeforeCommitForTests = (connection, transaction) =>
+            {
+                var changes = connection.Scalar<long>(transaction, "SELECT total_changes();") - baseline;
+                var walNow = File.Exists(wal) ? new FileInfo(wal).Length : 0;
+                Console.WriteLine($"in-transaction {changes} {walNow - walBefore}");
+                Thread.Sleep(Timeout.Infinite);
+            };
+
+            await KillPoint.RunAsync(database, args[2], args[3..]);
+            Console.WriteLine("committed");
+            return 5;
+        }
 
     default:
         Console.Error.WriteLine($"unknown command {args[0]}");

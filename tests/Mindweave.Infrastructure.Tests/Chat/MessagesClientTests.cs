@@ -276,7 +276,8 @@ public class MessagesClientTests
             new ChatTurn(ChatRole.User, "本会话问"),
             new ChatTurn(ChatRole.Assistant, "本会话答"),
             new ChatTurn(ChatRole.User, "<app-notes>…</app-notes>\n\n新问题"),
-        ]) { CachePoints = [0, 2, 4] };
+        ])
+        { CachePoints = [0, 2, 4] };
 
         var body = MessagesClient.Body(request);
 
@@ -298,7 +299,8 @@ public class MessagesClientTests
             new ChatTurn(ChatRole.Assistant, string.Empty) { ToolCalls = [new ChatToolCall("t1", "a", "{}")] },
             new ChatTurn(ChatRole.Tool, "结果") { ToolCallId = "t1" },
             new ChatTurn(ChatRole.User, "<app-notes>还剩 2 轮</app-notes>"),
-        ]) { CachePoints = [0, 3, 4] };
+        ])
+        { CachePoints = [0, 3, 4] };
 
         var last = MessagesClient.Body(request)["messages"]!.AsArray()[^1]!["content"]!.AsArray();
 

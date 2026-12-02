@@ -34,7 +34,8 @@ public class RealCacheTests
         return await ChatHarness.StartAsync(
             client: client,
             model: new ModelSettingsInput("real", Url!, Model!, Key!, MaxOutputTokens: 1_024,
-                Capabilities: ModelCapabilities.DefaultsFor(ChatProtocol.Messages) with { PromptCaching = true }) { Protocol = ChatProtocol.Messages, CacheLifetime = lifetime });
+                Capabilities: ModelCapabilities.DefaultsFor(ChatProtocol.Messages) with { PromptCaching = true })
+            { Protocol = ChatProtocol.Messages, CacheLifetime = lifetime });
     }
 
     private static async Task<AiRequestRecord> AnswerRequestAsync(ChatHarness h, MessageId answer)

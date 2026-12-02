@@ -64,13 +64,16 @@ public class ImportContentGalleryTests
             var root = SharedParts.Conversation(null, T("Why 1435 mm", "为什么是 1435 毫米"), null, asked, told, askedMore, toldMore) with { Id = Id(1) };
             var branch = SharedParts.Conversation(root, T("Colliery wagonways", "煤矿轨道车"), SharedParts.From(told, T("colliery wagonways", "煤矿轨道车")),
                 SharedParts.Question(0, T("What ran on them?", "上面跑什么？")) with { Id = Said(5) },
-                SharedParts.Answer(1, T("Horse-drawn carts with coal.", "马拉的运煤车。")) with { Id = Said(6) }) with { Id = Id(2) };
+                SharedParts.Answer(1, T("Horse-drawn carts with coal.", "马拉的运煤车。")) with { Id = Said(6) }) with
+            { Id = Id(2) };
             branch = branch.With(SharedParts.Summary(T("Rails before engines", "先有轨道，后有机车"), 1));
             var document = SharedParts.Document(root, branch) with { Title = T("Where the gauge comes from", "轨距的由来") };
             var further = SharedParts.Conversation(branch, T("The first iron rails", "最早的铁轨"), SharedParts.From(branch.Content!.Messages[1], T("carts", "运煤车")),
-                SharedParts.Question(0, T("When did rails become iron?", "轨道什么时候变成铁的？")), SharedParts.Answer(1, T("In the 1760s.", "十八世纪六十年代。"))) with { Id = Id(3) };
+                SharedParts.Question(0, T("When did rails become iron?", "轨道什么时候变成铁的？")), SharedParts.Answer(1, T("In the 1760s.", "十八世纪六十年代。"))) with
+            { Id = Id(3) };
             var newer = SharedParts.Document(
-                root.And(SharedParts.Question(4, T("And Brunel?", "布鲁内尔呢？")), SharedParts.Answer(5, T("He kept seven feet until 1892.", "他的七英尺轨距用到 1892 年。"))), branch, further) with { Title = document.Title };
+                root.And(SharedParts.Question(4, T("And Brunel?", "布鲁内尔呢？")), SharedParts.Answer(5, T("He kept seven feet until 1892.", "他的七英尺轨距用到 1892 年。"))), branch, further) with
+            { Title = document.Title };
 
             async Task SaveAsync(ExchangeDocument shared, string path) =>
                 await File.WriteAllBytesAsync(path, SharePage.Encode(shared, app.Services.GetRequiredService<IShareMarkdown>()), CancellationToken.None);
