@@ -18,7 +18,8 @@ public static class ManualBackupImportRules
     /// Whether the package's documents can be true: each a workspace's, every identity once across them, parents in the same
     /// document and no path deeper than <see cref="ImportLimits.MaxDepth"/>, messages numbered upwards that begin with a
     /// question, summaries whose current version is theirs, links between summarized conversations, and every material a
-    /// message refers to described, in the message's own conversation.
+    /// message refers to described, in the message's own conversation or one it branched from (a run reads the material of
+    /// the whole chain, so a branch's answer may cite its parent's attachment: health check P2-1).
     /// </summary>
     public static bool IsSound(IReadOnlyList<ExchangeDocument> documents)
     {
@@ -43,17 +44,20 @@ public static class ManualBackupImportRules
             foreach (var conversation in document.Conversations)
             {
                 var depth = 1;
+                var chain = new HashSet<ConversationId> { conversation.Id };
                 for (var up = conversation.Parent; up is { } parent; up = parents[parent])
                 {
                     if (!parents.ContainsKey(parent) || ++depth > ImportLimits.MaxDepth)
                     {
                         return false;
                     }
+
+                    chain.Add(parent);
                 }
 
                 if (conversation.Content is not { } content || !content.Messages.All(m => messages.Add(m.Id) && m.Stored is not null)
                     || !Numbered(content.Messages)
-                    || !content.Messages.SelectMany(ManualBackupDocument.Referred).All(r => material.TryGetValue(r, out var of) && (of.Conversation is null || of.Conversation == conversation.Id))
+                    || !content.Messages.SelectMany(ManualBackupDocument.Referred).All(r => material.TryGetValue(r, out var of) && (of.Conversation is null || chain.Contains(of.Conversation.Value)))
                     || (content.Source is { } source && (conversation.Parent is not { } from || !said.TryGetValue(from, out var there) || !there.Contains(source.Message)))
                     || (content.History is { } history && (!nodes.Add(history.Node) || !history.Versions.All(v => versions.Add(v.Id))
                         || history.Versions.All(v => v.Id != history.Current) || history.Versions.Select(v => v.Seq).Distinct().Count() != history.Versions.Count)))
@@ -92,11 +96,13 @@ public static class ManualBackupImportRules
         var workspace = document.Workspace!.Id;
         var plans = new Dictionary<ConversationId, ManualBackupConversationPlan>();
         var ordered = new List<ManualBackupConversationPlan>();
+        var parents = document.Conversations.ToDictionary(c => c.Id, c => c.Parent);
         foreach (var conversation in ParentsFirst(document))
         {
+            var chain = Chain(conversation.Id, parents);
             var plan = stored.Conversations.TryGetValue(conversation.Id, out var held)
-                ? Compare(conversation, held, workspace, stored, conversation.Parent is { } up ? plans.GetValueOrDefault(up) : null)
-                : Arrive(conversation, workspace, stored, conversation.Parent is { } parent ? plans[parent] : null);
+                ? Compare(conversation, held, workspace, stored, conversation.Parent is { } up ? plans.GetValueOrDefault(up) : null, chain)
+                : Arrive(conversation, workspace, stored, conversation.Parent is { } parent ? plans[parent] : null, chain);
             plans[conversation.Id] = plan;
             ordered.Add(plan);
         }
@@ -122,12 +128,12 @@ public static class ManualBackupImportRules
     }
 
     /// <summary>A conversation that is not here: created as the package has it, beside its parent wherever that is here.</summary>
-    private static ManualBackupConversationPlan Arrive(ExchangeConversation conversation, WorkspaceId workspace, ManualBackupStored stored, ManualBackupConversationPlan? parent)
+    private static ManualBackupConversationPlan Arrive(ExchangeConversation conversation, WorkspaceId workspace, ManualBackupStored stored, ManualBackupConversationPlan? parent, IReadOnlySet<ConversationId> chain)
     {
         var content = conversation.Content!;
         var unfit = parent is { Fit: ManualBackupFit.Unfit } && !stored.Conversations.ContainsKey(parent.Conversation.Id)
             || content.Messages.Any(m => stored.Messages.ContainsKey(m.Id))
-            || !MaterialFits(conversation.Id, content.Messages, stored)
+            || !MaterialFits(chain, content.Messages, stored)
             || (content.History is { } history && (stored.Nodes.Contains(history.Node) || history.Versions.Any(v => stored.Versions.ContainsKey(v.Id))));
         if (unfit)
         {
@@ -148,7 +154,7 @@ public static class ManualBackupImportRules
     }
 
     /// <summary>A conversation that is here: it keeps everything it has and gains what it lacks.</summary>
-    private static ManualBackupConversationPlan Compare(ExchangeConversation conversation, ManualBackupStoredConversation held, WorkspaceId workspace, ManualBackupStored stored, ManualBackupConversationPlan? parent)
+    private static ManualBackupConversationPlan Compare(ExchangeConversation conversation, ManualBackupStoredConversation held, WorkspaceId workspace, ManualBackupStored stored, ManualBackupConversationPlan? parent, IReadOnlySet<ConversationId> chain)
     {
         var content = conversation.Content!;
         var elsewhere = held.Workspace != workspace;
@@ -157,7 +163,7 @@ public static class ManualBackupImportRules
         if (content.Messages.Any(m => stored.Messages.TryGetValue(m.Id, out var of) && of != conversation.Id)
             || (content.History?.Versions.Any(v => stored.Versions.TryGetValue(v.Id, out var of) && of != conversation.Id) ?? false)
             || (held.Node is null && content.History is { } fresh && stored.Nodes.Contains(fresh.Node))
-            || !MaterialFits(conversation.Id, content.Messages.Where(m => !stored.Messages.ContainsKey(m.Id)), stored))
+            || !MaterialFits(chain, content.Messages.Where(m => !stored.Messages.ContainsKey(m.Id)), stored))
         {
             return Nothing(conversation, held.Workspace, ManualBackupFit.Unfit) with { Elsewhere = elsewhere };
         }
@@ -207,9 +213,20 @@ public static class ManualBackupImportRules
         && (stored.Messages.TryGetValue(source.Message, out var of) ? of == parent.Conversation.Id : parent.Arriving.Any(m => m.Id == source.Message))
         && (source.Quote is null || parent.Conversation.Content!.Messages.FirstOrDefault(m => m.Id == source.Message)?.Role == MessageRole.Assistant);
 
-    /// <summary>The material the messages refer to is not another conversation's here.</summary>
-    private static bool MaterialFits(ConversationId conversation, IEnumerable<ExchangeMessage> messages, ManualBackupStored stored) =>
-        messages.SelectMany(ManualBackupDocument.Referred).All(r => !stored.Resources.TryGetValue(r, out var of) || of == conversation);
+    /// <summary>The material the messages refer to is not here, or is the conversation's own or one it branched from.</summary>
+    private static bool MaterialFits(IReadOnlySet<ConversationId> chain, IEnumerable<ExchangeMessage> messages, ManualBackupStored stored) =>
+        messages.SelectMany(ManualBackupDocument.Referred).All(r => !stored.Resources.TryGetValue(r, out var of) || (of is { } owner && chain.Contains(owner)));
+
+    /// <summary>The conversation and every conversation above it in the document (a sound document has no cycle).</summary>
+    private static HashSet<ConversationId> Chain(ConversationId conversation, IReadOnlyDictionary<ConversationId, ConversationId?> parents)
+    {
+        var chain = new HashSet<ConversationId>();
+        for (ConversationId? at = conversation; at is { } id && chain.Add(id); at = parents.GetValueOrDefault(id))
+        {
+        }
+
+        return chain;
+    }
 
     private static ManualBackupConversationPlan Nothing(ExchangeConversation conversation, WorkspaceId workspace, ManualBackupFit fit) =>
         new(conversation, workspace, fit, [], null, [], false, false, false, false);
