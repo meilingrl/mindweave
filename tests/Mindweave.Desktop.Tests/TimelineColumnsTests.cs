@@ -1,5 +1,5 @@
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.Views.Pages;
 
@@ -22,14 +22,14 @@ public class TimelineColumnsTests
     {
         // Column 0: label 50. Column 1: labels 300 (main line) and 120 (a lane above). Column 2 is empty (a day gap).
         // Column 3: label 80.
-        var grid = new Dictionary<SummaryNodeId, NodePosition>
+        var grid = new Dictionary<ConversationId, NodePosition>
         {
             [Id(1)] = new(0, 0),
             [Id(2)] = new(110, 0),
             [Id(3)] = new(110, -TimelineLayout.LaneGap),
             [Id(4)] = new(330, 0),
         };
-        var widths = new Dictionary<SummaryNodeId, double> { [Id(1)] = 50, [Id(2)] = 300, [Id(3)] = 120, [Id(4)] = 80 };
+        var widths = new Dictionary<ConversationId, double> { [Id(1)] = 50, [Id(2)] = 300, [Id(3)] = 120, [Id(4)] = 80 };
 
         var widened = TimelineColumns.Widen(grid, widths, TimelineColumns.MinColumn);
 
@@ -79,7 +79,7 @@ public class TimelineColumnsTests
 
     [Fact]
     public void An_empty_grid_stays_empty() =>
-        Assert.Empty(TimelineColumns.Widen(new Dictionary<SummaryNodeId, NodePosition>(), new Dictionary<SummaryNodeId, double>(), TimelineColumns.MinColumn));
+        Assert.Empty(TimelineColumns.Widen(new Dictionary<ConversationId, NodePosition>(), new Dictionary<ConversationId, double>(), TimelineColumns.MinColumn));
 
-    private static SummaryNodeId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
+    private static ConversationId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
 }

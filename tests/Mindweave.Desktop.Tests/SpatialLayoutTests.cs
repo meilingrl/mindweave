@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Testing;
 
@@ -203,7 +203,7 @@ public partial class SpatialLayoutTests
         Assert.Equal(0, report.LabelsOnDots);
         Assert.Equal(0, report.LabelOverlaps);
         Assert.Equal(0, report.BranchCrossings);
-        Assert.Equal(12 + 1, after.Places[small.Id.Value].Size);
+        Assert.Equal(12 + 1, after.Places[small.Id].Size);
     }
 
     [Fact]

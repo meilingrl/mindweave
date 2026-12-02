@@ -6,15 +6,13 @@ using Mindweave.Desktop.SummaryNetwork;
 namespace Mindweave.Desktop.ViewModels.Pages;
 
 /// <summary>
-/// One summary in the list view: display name, markers in words, and the same tags as the canvas details
-/// (未读 / 已读, 有候选更新, and <paramref name="Other"/> for the rest, such as "来源已归档").
+/// One dot in the list view, by its conversation: display name, markers in words, and the same tags as the canvas details
+/// (未读 / 已读, 有候选更新, and <paramref name="Other"/> for the rest, such as "来源已归档"). <paramref name="HasSummary"/>
+/// says whether the conversation has a summary; a dot without one has no reading state (no 未读 / 已读 tag).
 /// </summary>
-public sealed record SummaryListItem(SummaryNodeId Node, string DisplayName, string Markers, bool HasMarkers, bool Unread = false, bool HasCandidate = false, string Other = "")
+public sealed record SummaryListItem(ConversationId Node, bool HasSummary, string DisplayName, string Markers, bool HasMarkers, bool Unread = false, bool HasCandidate = false, string Other = "")
 {
     public bool HasOther => Other.Length > 0;
-
-    /// <summary>The row is a summary; a dot without one has no reading state (no 未读 / 已读 tag).</summary>
-    public bool HasSummary { get; init; } = true;
 
     public bool ShowsUnread => HasSummary && Unread;
 
@@ -27,7 +25,7 @@ public sealed record SummaryListItem(SummaryNodeId Node, string DisplayName, str
 }
 
 /// <summary>
-/// A dot as the canvas draws it, in canvas coordinates. <paramref name="Parent"/> is the conversation it branched from;
+/// A dot as the canvas draws it, in canvas coordinates, keyed by its conversation. <paramref name="Parent"/> is the conversation it branched from;
 /// <paramref name="IsRoot"/> marks an exploration's root. <paramref name="HasSummary"/> says whether the conversation has
 /// a summary (drawn as a ring), <paramref name="Weight"/> how many questions were asked in it and its branches (the dot's
 /// size), and <paramref name="CreatedAt"/> when the conversation started (day labels and the hover date). In the spatial
@@ -35,8 +33,8 @@ public sealed record SummaryListItem(SummaryNodeId Node, string DisplayName, str
 /// <paramref name="Dated"/> says a date line goes under it (a root that starts a new day); on the timeline the label goes
 /// to the right of the dot on one line.
 /// </summary>
-public sealed record NodeView(SummaryNodeId Id, string ShortTitle, string DisplayName, double X, double Y, bool Unread, bool HasCandidate, double LabelWidth, SummaryNodeId? Parent = null, bool IsRoot = false,
-    bool HasSummary = true, int Weight = 1, DateTimeOffset CreatedAt = default, SpatialLabel? Placed = null, bool Dated = false)
+public sealed record NodeView(ConversationId Id, string ShortTitle, string DisplayName, double X, double Y, bool Unread, bool HasCandidate, double LabelWidth, bool HasSummary,
+    ConversationId? Parent = null, bool IsRoot = false, int Weight = 1, DateTimeOffset CreatedAt = default, SpatialLabel? Placed = null, bool Dated = false)
 {
     /// <summary>It came from a shared file and nothing was said in it: drawn hollow.</summary>
     public bool Unexplored { get; init; }
@@ -46,19 +44,19 @@ public sealed record NodeView(SummaryNodeId Id, string ShortTitle, string Displa
 /// The date over (or under) the root that starts a new local day. <paramref name="Anchor"/> is that root, the only one of
 /// <paramref name="Members"/>.
 /// </summary>
-public sealed record GroupCaption(string Text, SummaryNodeId Anchor, IReadOnlyList<SummaryNodeId> Members);
+public sealed record GroupCaption(string Text, ConversationId Anchor, IReadOnlyList<ConversationId> Members);
 
 /// <summary>
-/// A content link as the canvas draws it (requirements §10.3.3): between two summaries, with its note (null when none)
-/// shown while it is active. Never part of the layout.
+/// A content link as the canvas draws it (requirements §10.3.3): between two summaries, named by their dots, with its note
+/// (null when none) shown while it is active. Never part of the layout.
 /// </summary>
-public sealed record LinkEdgeView(Mindweave.Application.SummaryLinks.SummaryLinkId Id, SummaryNodeId A, SummaryNodeId B, double AX, double AY, double BX, double BY, string? Note);
+public sealed record LinkEdgeView(Mindweave.Application.SummaryLinks.SummaryLinkId Id, ConversationId A, ConversationId B, double AX, double AY, double BX, double BY, string? Note);
 
 /// <summary>
-/// A pending link suggestion as the canvas draws it (requirements §10.3.4): between two summaries,
+/// A pending link suggestion as the canvas draws it (requirements §10.3.4): between two summaries, named by their dots,
 /// light and dash-dotted, with "建议" (and the note, when there is one) at the middle. Never part of the layout.
 /// </summary>
-public sealed record SuggestionEdgeView(Mindweave.Application.SummaryLinks.LinkSuggestionId Id, SummaryNodeId A, SummaryNodeId B, double AX, double AY, double BX, double BY, string? Note)
+public sealed record SuggestionEdgeView(Mindweave.Application.SummaryLinks.LinkSuggestionId Id, ConversationId A, ConversationId B, double AX, double AY, double BX, double BY, string? Note)
 {
     /// <summary>The words on the line: "建议", or "建议 · 对比".</summary>
     public string Label => UiText.LinkSuggestionLabel(Note);
@@ -68,7 +66,7 @@ public sealed record SuggestionEdgeView(Mindweave.Application.SummaryLinks.LinkS
 /// A line as the canvas draws it. <paramref name="Kind"/> tells a branch from the time thread between explorations, and
 /// <paramref name="Curved"/> marks a timeline branch that leaves its parent's lane (its ends differ in Y).
 /// </summary>
-public sealed record EdgeView(SummaryNodeId From, SummaryNodeId To, double FromX, double FromY, double ToX, double ToY,
+public sealed record EdgeView(ConversationId From, ConversationId To, double FromX, double FromY, double ToX, double ToY,
     SummaryNetworkEdgeKind Kind = SummaryNetworkEdgeKind.Branch, bool Curved = false);
 
 /// <summary>
@@ -81,14 +79,16 @@ public sealed record PathStep(string Name, bool Summarized, bool IsFirst)
 }
 
 /// <summary>
-/// What the side panel says about the selected node; never the summary body, never marks it read.
+/// What the side panel says about the selected dot; never the summary body, never marks it read.
+/// <paramref name="Summary"/> is its conversation's summary, null for a dot without one: no 打开总结, 关联到… or reading state.
 /// <paramref name="Steps"/> is the source path step by step, root first; <paramref name="Path"/> the same in one line.
-/// <paramref name="HasSummary"/> is false for a dot without a summary: no 打开总结, 关联到… or reading state.
 /// <paramref name="Question"/> is the conversation's first question.
 /// </summary>
-public sealed record NodeDetail(SummaryNodeId Id, ConversationId Conversation, string DisplayName, string ShortTitle, string Markers, string Source, string Created,
-    bool Unread, bool HasCandidate, bool SourceArchived, string Path, IReadOnlyList<PathStep> Steps, bool HasSummary = true, string? Question = null, bool HasLaterContent = false)
+public sealed record NodeDetail(ConversationId Conversation, SummaryNodeId? Summary, string DisplayName, string ShortTitle, string Markers, string Source, string Created,
+    bool Unread, bool HasCandidate, bool SourceArchived, string Path, IReadOnlyList<PathStep> Steps, string? Question = null, bool HasLaterContent = false)
 {
+    public bool HasSummary => Summary is not null;
+
     /// <summary>It came from a shared file and nothing was said in it.</summary>
     public bool Unexplored { get; init; }
 
@@ -104,12 +104,13 @@ public sealed record NodeDetail(SummaryNodeId Id, ConversationId Conversation, s
 
 /// <summary>
 /// A recommended node as the canvas, the list view and the details draw it (requirements §10.3.2): its question,
-/// reason and basis summary, its place worked out beside the basis (canvas units, never stored), and the short label
-/// drawn after the "推荐" tag. Not a summary: never searched, never read or unread.
+/// reason and basis (the dot of the summary it extends; the summary itself is on <paramref name="Recommendation"/>), its
+/// place worked out beside the basis (canvas units, never stored), and the short label drawn after the "推荐" tag. Not a
+/// summary: never searched, never read or unread.
 /// </summary>
 public sealed record RecommendedNodeView(
     Mindweave.Application.Recommendations.Recommendation Recommendation,
-    SummaryNodeId Basis,
+    ConversationId Basis,
     string BasisName,
     double X,
     double Y,

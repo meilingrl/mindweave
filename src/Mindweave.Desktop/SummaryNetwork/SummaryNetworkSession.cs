@@ -1,7 +1,6 @@
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.Text;
@@ -27,9 +26,9 @@ public readonly record struct Viewport(double CenterX, double CenterY, double Zo
 public sealed class SummaryNetworkSession
 {
     private readonly ISummaryNetworkLayout _network;
-    private Dictionary<SummaryNodeId, NodePosition> _positions = [];
-    private IReadOnlyList<SummaryNodeId> _dayStarts = [];
-    private IReadOnlyDictionary<SummaryNodeId, SpatialLabel> _labels = SpatialArrangement.Empty.Labels;
+    private Dictionary<ConversationId, NodePosition> _positions = [];
+    private IReadOnlyList<ConversationId> _dayStarts = [];
+    private IReadOnlyDictionary<ConversationId, SpatialLabel> _labels = SpatialArrangement.Empty.Labels;
 
     public SummaryNetworkSession(WorkspaceId workspace, ISummaryNetworkLayout network)
     {
@@ -44,7 +43,7 @@ public sealed class SummaryNetworkSession
     public bool IsTimeline => ViewMode == SummaryNetworkViewMode.Timeline;
 
     /// <summary>The roots that start a new local day, in timeline order.</summary>
-    public IReadOnlyList<SummaryNodeId> DayStarts => _dayStarts;
+    public IReadOnlyList<ConversationId> DayStarts => _dayStarts;
 
     /// <summary>Switches the view and recomputes every position from the current projection.</summary>
     public void SetViewMode(SummaryNetworkViewMode mode)
@@ -66,20 +65,20 @@ public sealed class SummaryNetworkSession
     {
         var parents = BranchParents(projection);
         var arrangement = TimelineLayout.Arrange([.. projection.Nodes.Select((n, i) => new TimelineNode(
-            n.Id, parents.TryGetValue(n.Id, out var parent) ? parent : null, LocalDay(n.CreatedAt), i))]);
+            n.Conversation, parents.TryGetValue(n.Conversation, out var parent) ? parent : null, LocalDay(n.CreatedAt), i))]);
         _dayStarts = arrangement.DayStarts;
         if (IsTimeline)
         {
-            _positions = new Dictionary<SummaryNodeId, NodePosition>(TimelineColumns.Widen(arrangement.Positions, projection.Nodes.ToDictionary(n => n.Id, LabelWidthOf), TimelineColumns.MinColumn));
+            _positions = new Dictionary<ConversationId, NodePosition>(TimelineColumns.Widen(arrangement.Positions, projection.Nodes.ToDictionary(n => n.Conversation, LabelWidthOf), TimelineColumns.MinColumn));
             _labels = SpatialArrangement.Empty.Labels;
             return;
         }
 
         // Explorations return to their places (design §16, option C): the saved ones, or the ones this run last used.
-        var spatial = SpatialLayout.Arrange(SpatialNodes(projection, parents, _dayStarts), places: _places.ToDictionary(p => p.Key.Value, p => p.Value));
-        _positions = new Dictionary<SummaryNodeId, NodePosition>(spatial.Positions);
+        var spatial = SpatialLayout.Arrange(SpatialNodes(projection, parents, _dayStarts), places: _places);
+        _positions = new Dictionary<ConversationId, NodePosition>(spatial.Positions);
         _labels = spatial.Labels;
-        _places = spatial.Places.ToDictionary(p => new ConversationId(p.Key), p => p.Value);
+        _places = new Dictionary<ConversationId, ExplorationPlace>(spatial.Places);
     }
 
     /// <summary>Each exploration's place as last laid out, by its root conversation: read from storage on load, saved when it changes.</summary>
@@ -89,7 +88,7 @@ public sealed class SummaryNetworkSession
     /// Where each label sits round its dot in the spatial view, and its wrapped lines, as the layout placed them; empty
     /// on the timeline, where labels go to the right of their dots.
     /// </summary>
-    public IReadOnlyDictionary<SummaryNodeId, SpatialLabel> SpatialLabels => !IsTimeline ? _labels : SpatialArrangement.Empty.Labels;
+    public IReadOnlyDictionary<ConversationId, SpatialLabel> SpatialLabels => !IsTimeline ? _labels : SpatialArrangement.Empty.Labels;
 
     /// <summary>
     /// Saves the explorations whose place is new or changed since <paramref name="saved"/>, directly (like a new node's
@@ -125,7 +124,7 @@ public sealed class SummaryNetworkSession
         a.Size == b.Size && Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(a.Y - b.Y) < 1e-6 && Math.Abs(a.Angle - b.Angle) < 1e-9;
 
     /// <summary>Each branch's parent: only branches are tree parents; the time thread between roots is not.</summary>
-    internal static Dictionary<SummaryNodeId, SummaryNodeId> BranchParents(SummaryNetworkProjection projection) =>
+    internal static Dictionary<ConversationId, ConversationId> BranchParents(SummaryNetworkProjection projection) =>
         projection.Edges.Where(e => e.Kind == SummaryNetworkEdgeKind.Branch).ToDictionary(e => e.To, e => e.From);
 
     /// <summary>The room a node's label takes, as the layout and the canvas reserve it.</summary>
@@ -136,28 +135,27 @@ public sealed class SummaryNetworkSession
     /// order, the weight is the mass, a dot is as large as drawn (its summary ring included), the label is the one the
     /// canvas shows, and a root that starts a new day carries its date under the label (spec §4.4).
     /// </summary>
-    internal static List<SpatialNode> SpatialNodes(SummaryNetworkProjection projection, IReadOnlyDictionary<SummaryNodeId, SummaryNodeId> parents, IReadOnlyList<SummaryNodeId> dayStarts)
+    internal static List<SpatialNode> SpatialNodes(SummaryNetworkProjection projection, IReadOnlyDictionary<ConversationId, ConversationId> parents, IReadOnlyList<ConversationId> dayStarts)
     {
         var dated = dayStarts.ToHashSet();
         return [.. projection.Nodes.Select((n, i) => new SpatialNode(
-            n.Id,
-            parents.TryGetValue(n.Id, out var parent) ? parent : null,
+            n.Conversation,
+            parents.TryGetValue(n.Conversation, out var parent) ? parent : null,
             i,
             n.Weight,
             SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary),
             SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate),
-            dated.Contains(n.Id),
-            n.Conversation.Value))];
+            dated.Contains(n.Conversation)))];
     }
 
     public WorkspaceId Workspace { get; }
 
     public SummaryNetworkProjection Projection { get; private set; } = new([], []);
 
-    public IReadOnlyDictionary<SummaryNodeId, NodePosition> Positions => _positions;
+    public IReadOnlyDictionary<ConversationId, NodePosition> Positions => _positions;
 
     /// <summary>Puts a dot somewhere until the next layout (tests: a picture the layout would not make).</summary>
-    internal void PutForTests(SummaryNodeId node, NodePosition position)
+    internal void PutForTests(ConversationId node, NodePosition position)
     {
         if (_positions.ContainsKey(node))
         {
@@ -214,8 +212,8 @@ public sealed class SummaryNetworkSession
     /// </summary>
     public bool FitAllRequested { get; set; }
 
-    /// <summary>The selected node. Selecting (or clearing the selection) ends the opening view's following of the dots.</summary>
-    public SummaryNodeId? Selected
+    /// <summary>The selected dot, by its conversation. Selecting (or clearing the selection) ends the opening view's following of the dots.</summary>
+    public ConversationId? Selected
     {
         get => _selected;
         set
@@ -225,7 +223,7 @@ public sealed class SummaryNetworkSession
         }
     }
 
-    private SummaryNodeId? _selected;
+    private ConversationId? _selected;
 
     /// <summary>
     /// Reads the projection and the explorations' saved places, lays everything out, and saves the places that are new or
@@ -237,24 +235,8 @@ public sealed class SummaryNetworkSession
         var saved = await _network.GetExplorationPlacesAsync(Workspace, cancellationToken);
         _places = saved.ToDictionary(p => p.Key, p => p.Value);
         ComputePositions(projection);
-        KeepSelection(projection);
         Projection = projection;
         await SavePlacesAsync(saved, cancellationToken);
-    }
-
-    /// <summary>
-    /// A conversation's dot changes its id with its first summary (and back when the last one is deleted): the selection
-    /// stays on the conversation.
-    /// </summary>
-    private void KeepSelection(SummaryNetworkProjection projection)
-    {
-        if (_selected is { } selected
-            && projection.Nodes.All(n => n.Id != selected)
-            && Projection.Nodes.FirstOrDefault(n => n.Id == selected) is { } before
-            && projection.Nodes.FirstOrDefault(n => n.Conversation == before.Conversation) is { } now)
-        {
-            _selected = now.Id;
-        }
     }
 }
 

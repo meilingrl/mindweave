@@ -1,5 +1,5 @@
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 
 namespace Mindweave.Desktop.SummaryNetwork;
 
@@ -7,10 +7,10 @@ namespace Mindweave.Desktop.SummaryNetwork;
 /// One conversation as the timeline sees it: its parent (none for a root), its local start day (used for roots only)
 /// and its rank by creation time, then id.
 /// </summary>
-public sealed record TimelineNode(SummaryNodeId Id, SummaryNodeId? Parent, DateOnly Day, int Order);
+public sealed record TimelineNode(ConversationId Id, ConversationId? Parent, DateOnly Day, int Order);
 
 /// <summary>Every dot's position, and the roots that start a new day (they carry the day label).</summary>
-public sealed record TimelineArrangement(IReadOnlyDictionary<SummaryNodeId, NodePosition> Positions, IReadOnlyList<SummaryNodeId> DayStarts);
+public sealed record TimelineArrangement(IReadOnlyDictionary<ConversationId, NodePosition> Positions, IReadOnlyList<ConversationId> DayStarts);
 
 /// <summary>
 /// The world-line timeline (docs/design/session-network.md §5.1). Roots sit on the main line (lane 0) in creation order.
@@ -64,8 +64,8 @@ public static class TimelineLayout
             .GroupBy(n => n.Parent!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var positions = new Dictionary<SummaryNodeId, NodePosition>(ordered.Count);
-        var dayStarts = new List<SummaryNodeId>();
+        var positions = new Dictionary<ConversationId, NodePosition>(ordered.Count);
+        var dayStarts = new List<ConversationId>();
         var rootXs = new List<double>(roots.Count);
         var gaps = 0;
         for (var i = 0; i < roots.Count; i++)
@@ -82,7 +82,7 @@ public static class TimelineLayout
         }
 
         var lanes = new Lanes(rootXs);
-        var laneOf = new Dictionary<SummaryNodeId, int>(ordered.Count);
+        var laneOf = new Dictionary<ConversationId, int>(ordered.Count);
         var stack = new Stack<(TimelineNode Node, bool ContinuesLane)>();
         foreach (var root in roots)
         {

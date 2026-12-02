@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Testing;
 
@@ -204,7 +204,7 @@ public class TimelineLayoutTests
     /// at an X strictly between the parent's and the child's with a Y strictly between theirs, nor in the parent's or
     /// the child's lane (so every connector spans exactly one step).
     /// </summary>
-    private static void AssertRules(List<TimelineNode> nodes, IReadOnlyDictionary<SummaryNodeId, NodePosition> positions)
+    private static void AssertRules(List<TimelineNode> nodes, IReadOnlyDictionary<ConversationId, NodePosition> positions)
     {
         Assert.Equal(nodes.Count, positions.Count);
         foreach (var row in positions.Values.GroupBy(p => p.Y))
@@ -278,5 +278,5 @@ public class TimelineLayoutTests
 
     private static TimelineNode Child(int id, int parent, int order) => new(Id(id), Id(parent), Day1, order);
 
-    private static SummaryNodeId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
+    private static ConversationId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
 }

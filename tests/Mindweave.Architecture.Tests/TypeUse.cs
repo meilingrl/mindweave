@@ -7,7 +7,8 @@ namespace Mindweave.Architecture.Tests;
 /// Every type a compiled type uses, read from the assembly rather than from the source text (health check P6-1): its base
 /// type and interfaces, fields, properties, events, method and constructor signatures, local variables, and every type,
 /// method and field its method bodies refer to. A name written relative (<c>Infrastructure.Hosting.AppPaths</c> inside
-/// <c>namespace Mindweave.Desktop</c>), a <c>global using</c> or a <c>var</c> is seen the same way as a full name.
+/// <c>namespace Mindweave.Desktop</c>), a <c>global using</c> or a <c>var</c> is seen the same way as a full name, and so
+/// is the return and parameter types of every method it calls (a property read through <c>var</c>).
 /// Nested and compiler-generated types (lambdas, async state machines) count for the type that declares them.
 /// </summary>
 internal static class TypeUse
@@ -180,6 +181,17 @@ internal static class TypeUse
                 if (called.DeclaringType is { } declaring)
                 {
                     yield return declaring;
+                }
+
+                // What the call hands back and takes: reading a property of another type's record uses the property's type.
+                if (called is MethodInfo { ReturnType: var returned })
+                {
+                    yield return returned;
+                }
+
+                foreach (var parameter in called.GetParameters())
+                {
+                    yield return parameter.ParameterType;
                 }
 
                 if (called is MethodInfo { IsGenericMethod: true } generic)

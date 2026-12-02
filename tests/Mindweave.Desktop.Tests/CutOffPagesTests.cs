@@ -98,7 +98,7 @@ public class CutOffPagesTests
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await RecommendedNodesUiTests.PrepareAsync(app, network, window);
         await whole("network");
-        network.Select(seed.Nodes[seed.Cable]);
+        network.Select(network.DotOf(seed.Nodes[seed.Cable]));
         await network.LinksReloaded;
         await whole("network-selected");
         network.BeginLinkCommand.Execute(null);

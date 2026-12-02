@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Summaries;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
@@ -22,8 +21,8 @@ public class TimelineOpeningTests
 {
     private static readonly Size Canvas = new(800, 600);
 
-    private static NodeView Dot(double x, double y, bool root, SummaryNodeId? parent = null) =>
-        new(SummaryNodeId.New(), "t", "t", x, y, false, false, 16, parent, root, HasSummary: false, Weight: 1);
+    private static NodeView Dot(double x, double y, bool root, ConversationId? parent = null) =>
+        new(ConversationId.New(), "t", "t", x, y, false, false, 16, false, parent, root, Weight: 1);
 
     /// <summary>From a dot's centre to the end of its drawn label at zoom 1.</summary>
     private static double LabelEnd(NodeView node, double drawn) =>
@@ -64,7 +63,7 @@ public class TimelineOpeningTests
         var child = Dot(2200, 0, false, newest.Id);
         var high = Dot(2400, -60, false, child.Id);
         var low = Dot(2400, 0, false, child.Id);
-        var widths = new Dictionary<SummaryNodeId, double> { [old.Id] = 50, [newest.Id] = 60, [child.Id] = 40, [high.Id] = 150, [low.Id] = 90 };
+        var widths = new Dictionary<ConversationId, double> { [old.Id] = 50, [newest.Id] = 60, [child.Id] = 40, [high.Id] = 150, [low.Id] = 90 };
         var opening = SummaryNetworkGeometry.TimelineOpening([old, newest, child, high, low], Canvas, n => widths[n.Id]);
 
         Assert.Equal(1, opening.Zoom);
@@ -145,7 +144,7 @@ public class TimelineOpeningTests
         window.UpdateLayout();
         var canvas = CanvasOf(window);
         var bounds = new Rect(canvas.Bounds.Size);
-        var subtree = new[] { newest, lhc, higgs, b }.Select(c => network.Session.Projection.Nodes.Single(n => n.Conversation == c).Id).ToHashSet();
+        var subtree = new[] { newest, lhc, higgs, b }.Select(c => c).ToHashSet();
         var paints = canvas.PaintNodes();
 
         Assert.Equal(1, canvas.Current.Zoom);

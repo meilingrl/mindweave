@@ -1,4 +1,5 @@
 using Mindweave.Application.SummaryLinks;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 
@@ -9,7 +10,7 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 public sealed partial class SummaryNetworkHomeViewModel
 {
     private ILinkSuggestions? _suggestions;
-    private SummaryNodeId? _selectedWhenAsked;
+    private ConversationId? _selectedWhenAsked;
     private bool _asked;
 
     /// <summary>The workspace's pending suggestions with 建议关联, 接受, 忽略 and 全部忽略; null without the service.</summary>
@@ -84,7 +85,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     {
         // They were asked for here and can only be read in the details.
         Details.Collapse(false);
-        if (Selected?.Id == _selectedWhenAsked && Selected is not null)
+        if (Selected?.Conversation == _selectedWhenAsked && Selected is not null)
         {
             Select(null);
         }
@@ -142,7 +143,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         if (e.PropertyName == nameof(LinkSuggestionsPanel.IsRunning) && Suggestions is { IsRunning: true } && !_asked)
         {
             _asked = true;
-            _selectedWhenAsked = Selected?.Id;
+            _selectedWhenAsked = Selected?.Conversation;
         }
 
         if (e.PropertyName is nameof(LinkSuggestionsPanel.HasContent) or nameof(LinkSuggestionsPanel.HasItems))
@@ -159,14 +160,16 @@ public sealed partial class SummaryNetworkHomeViewModel
         JumpTo(node);
     }
 
-    /// <summary>The suggestion lines between drawn summaries, at their positions in memory; none while links are hidden.</summary>
+    /// <summary>The suggestion lines between drawn summaries, by their dots, at their positions in memory; none while links are hidden.</summary>
     private void BuildSuggestionViews()
     {
         var nodes = Nodes.ToDictionary(n => n.Id);
         SuggestionEdges = _linksHidden || Suggestions is null
             ? []
-            : [.. Suggestions.Items.Select(i => i.Suggestion).Where(s => nodes.ContainsKey(s.NodeA) && nodes.ContainsKey(s.NodeB)).Select(s => new SuggestionEdgeView(
-                s.Id, s.NodeA, s.NodeB, nodes[s.NodeA].X, nodes[s.NodeA].Y, nodes[s.NodeB].X, nodes[s.NodeB].Y, s.Note))];
+            : [.. Suggestions.Items.Select(i => i.Suggestion)
+                .Select(s => (Suggestion: s, A: DrawnDotOf(s.NodeA, nodes), B: DrawnDotOf(s.NodeB, nodes)))
+                .Where(e => e.A is not null && e.B is not null)
+                .Select(e => new SuggestionEdgeView(e.Suggestion.Id, e.A!.Id, e.B!.Id, e.A.X, e.A.Y, e.B.X, e.B.Y, e.Suggestion.Note))];
         OnPropertyChanged(nameof(SuggestionEdges));
         OnPropertyChanged(nameof(ShowsSuggestionLegend));
     }

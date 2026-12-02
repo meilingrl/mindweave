@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 
@@ -198,7 +198,7 @@ internal static class SummaryNetworkGeometry
     /// picture centred; null when it does not fit even at <see cref="ReadableZoom"/>. Wider zooms need more room, so the
     /// zoom is found by halving.
     /// </summary>
-    private static Viewport? TimelineFit(IReadOnlyList<NodeView> nodes, Dictionary<SummaryNodeId, double> widths, Size size)
+    private static Viewport? TimelineFit(IReadOnlyList<NodeView> nodes, Dictionary<ConversationId, double> widths, Size size)
     {
         (double Left, double Right, double Top, double Bottom) Extent(double zoom) => (
             nodes.Min(n => (n.X * zoom) - DotRadius(n.Weight) - SummaryNetworkCanvas.HoverGrowth),
@@ -238,7 +238,7 @@ internal static class SummaryNetworkGeometry
     }
 
     /// <summary>A node and every node below it by branch parents.</summary>
-    private static List<NodeView> Subtree(IReadOnlyList<NodeView> nodes, SummaryNodeId root)
+    private static List<NodeView> Subtree(IReadOnlyList<NodeView> nodes, ConversationId root)
     {
         var children = nodes.Where(n => n.Parent is not null).ToLookup(n => n.Parent!.Value);
         var result = new List<NodeView>();

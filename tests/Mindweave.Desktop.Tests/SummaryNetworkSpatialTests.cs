@@ -19,7 +19,7 @@ public class SummaryNetworkSpatialTests
 {
     private static readonly WorkspaceId Workspace = WorkspaceId.New();
 
-    private static SummaryNodeId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
+    private static ConversationId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
 
     /// <summary>
     /// <paramref name="count"/> conversations in creation order: every fifth is a root, the others branch from an earlier one;
@@ -33,10 +33,9 @@ public class SummaryNetworkSpatialTests
         var start = new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.Zero);
         for (var i = 0; i < count; i++)
         {
-            var conversation = ConversationId.New();
             nodes.Add(new SummaryNetworkNode(
-                Id(i + 1), conversation, conversation, $"会话 {i}", $"会话 {i} 的名字", new SummaryMarkers(false, false, false),
-                start.AddMinutes(i * 7), [], HasSummary: i % 3 == 0, Weight: 1 + ((i * 7) % 23)));
+                Id(i + 1), Id(i + 1), $"会话 {i}", $"会话 {i} 的名字", new SummaryMarkers(false, false, false),
+                start.AddMinutes(i * 7), [], Summary: i % 3 == 0 ? SummaryNodeId.New() : null, Weight: 1 + ((i * 7) % 23)));
             if (i % 5 == 0)
             {
                 if (roots.Count > 0)
@@ -89,7 +88,7 @@ public class SummaryNetworkSpatialTests
         var baseline = (await LoadedAsync(projection)).Positions;
 
         // A summary ring makes one dot's footprint larger.
-        var ringed = projection with { Nodes = [.. projection.Nodes.Select((n, i) => i == 7 ? n with { HasSummary = !n.HasSummary } : n)] };
+        var ringed = projection with { Nodes = [.. projection.Nodes.Select((n, i) => i == 7 ? n with { Summary = n.HasSummary ? null : SummaryNodeId.New() } : n)] };
         Assert.NotEqual(baseline, (await LoadedAsync(ringed)).Positions);
 
         // The weight is the mass and sizes the dot.
@@ -122,7 +121,7 @@ public class SummaryNetworkSpatialTests
         var network = new FakeNetwork(projection);
         var first = await LoadedAsync(projection, network);
         var parents = SummaryNetworkSession.BranchParents(projection);
-        var roots = projection.Nodes.Where(n => !parents.ContainsKey(n.Id)).ToList();
+        var roots = projection.Nodes.Where(n => !parents.ContainsKey(n.Conversation)).ToList();
         Assert.Equal(roots.Count, network.PlaceWrites);
         Assert.Equal(roots.Select(r => r.Conversation.Value).Order(), network.Places.Keys.Select(k => k.Value).Order());
 
@@ -130,14 +129,14 @@ public class SummaryNetworkSpatialTests
         Assert.Equal(roots.Count, network.PlaceWrites);
 
         var conversation = ConversationId.New();
-        var added = new SummaryNetworkNode(Id(999), conversation, conversation, "新的探索", "新的探索", new SummaryMarkers(false, false, false),
+        var added = new SummaryNetworkNode(conversation, conversation, "新的探索", "新的探索", new SummaryMarkers(false, false, false),
             projection.Nodes[^1].CreatedAt.AddMinutes(5), []);
         network.Current = projection with { Nodes = [.. projection.Nodes, added] };
         var later = await LoadedAsync(network.Current, network);
 
         foreach (var root in roots)
         {
-            Assert.Equal(first.Positions[root.Id], later.Positions[root.Id]);
+            Assert.Equal(first.Positions[root.Conversation], later.Positions[root.Conversation]);
         }
 
         Assert.Equal(roots.Count + 1, network.PlaceWrites);
@@ -151,12 +150,12 @@ public class SummaryNetworkSpatialTests
         var network = new FakeNetwork(projection);
         await LoadedAsync(projection, network);
         var parents = SummaryNetworkSession.BranchParents(projection);
-        var root = projection.Nodes.First(n => !parents.ContainsKey(n.Id));
+        var root = projection.Nodes.First(n => !parents.ContainsKey(n.Conversation));
         var (writes, size) = (network.PlaceWrites, network.Places[root.Conversation].Size);
 
-        var branch = new SummaryNetworkNode(Id(999), ConversationId.New(), root.Conversation, "新的分支", "新的分支", new SummaryMarkers(false, false, false),
+        var branch = new SummaryNetworkNode(ConversationId.New(), root.Conversation, "新的分支", "新的分支", new SummaryMarkers(false, false, false),
             projection.Nodes[^1].CreatedAt.AddMinutes(5), [root.Conversation]);
-        network.Current = new SummaryNetworkProjection([.. projection.Nodes, branch], [.. projection.Edges, new SummaryNetworkEdge(root.Id, branch.Id)]);
+        network.Current = new SummaryNetworkProjection([.. projection.Nodes, branch], [.. projection.Edges, new SummaryNetworkEdge(root.Conversation, branch.Conversation)]);
         await LoadedAsync(network.Current, network);
 
         Assert.Equal(writes + 1, network.PlaceWrites);
@@ -179,7 +178,7 @@ public class SummaryNetworkSpatialTests
 
         await UiWait.UntilAsync(() => network.PlaceWrites > 0);
         var parents = SummaryNetworkSession.BranchParents(projection);
-        Assert.Equal(projection.Nodes.Count(n => !parents.ContainsKey(n.Id)), network.Places.Count);
+        Assert.Equal(projection.Nodes.Count(n => !parents.ContainsKey(n.Conversation)), network.Places.Count);
     }
 
     [Fact]
@@ -215,12 +214,12 @@ public class SummaryNetworkSpatialTests
     }
 
     private static NodeView View(SummaryNetworkNode n, NodePosition at, SpatialLabel? placed = null, bool dated = false) =>
-        new(n.Id, n.ShortTitle, n.DisplayName, at.X, at.Y, false, false, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, false)), IsRoot: true, HasSummary: n.HasSummary, Weight: n.Weight,
+        new(n.Conversation, n.ShortTitle, n.DisplayName, at.X, at.Y, false, false, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, false)), n.HasSummary, IsRoot: true, Weight: n.Weight,
             Placed: placed, Dated: dated);
 
     /// <summary>The nodes as the page shows them: with the labels the spatial layout placed, and roots dated as the session dates them.</summary>
     private static List<NodeView> Views(SummaryNetworkSession session) =>
-        [.. session.Projection.Nodes.Select(n => View(n, session.Positions[n.Id], session.SpatialLabels.GetValueOrDefault(n.Id), session.DayStarts.Contains(n.Id)))];
+        [.. session.Projection.Nodes.Select(n => View(n, session.Positions[n.Conversation], session.SpatialLabels.GetValueOrDefault(n.Conversation), session.DayStarts.Contains(n.Conversation)))];
 
     [Fact]
     public async Task One_conversation_opens_centred_at_zoom_one()

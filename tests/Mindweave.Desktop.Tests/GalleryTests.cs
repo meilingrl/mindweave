@@ -405,11 +405,11 @@ public class GalleryTests
         var seed = await SeedAsync(scene.App, summaries: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(scene.App, window);
         Assert.Equal(8, network.Nodes.Count(n => n.HasSummary));
-        network.Select(seed.Nodes[seed.Gauge]);
+        network.Select(network.DotOf(seed.Nodes[seed.Gauge]));
         await SettleAsync(window);
         var canvas = window.GetVisualDescendants().OfType<SummaryNetworkCanvas>().Single();
         Assert.True(canvas.Current.Zoom >= 0.8, $"default zoom {canvas.Current.Zoom:0.00}");
-        var gauge = canvas.PaintNodes().Single(p => p.Node.Id == seed.Nodes[seed.Gauge]);
+        var gauge = canvas.PaintNodes().Single(p => p.Node.Id == network.DotOf(seed.Nodes[seed.Gauge]));
         Assert.All(canvas.PaintEdges(), e => Assert.False(SummaryNetworkGeometry.Crosses(e.From, e.To, gauge.LabelBounds), $"{gauge.LabelBounds} {e.From} {e.To}"));
         Capture(window, "g13-network");
         window.Close();
@@ -1898,7 +1898,7 @@ public class GalleryTests
         await links.CreateAsync(seed.Nodes[seed.Gauge], seed.Nodes[seed.HighSpeed], null, CancellationToken.None);
     }
 
-    private static SummaryNodeId NodeNamed(SummaryNetworkHomeViewModel network, string name) => network.Nodes.Single(n => n.ShortTitle == name).Id;
+    private static ConversationId NodeNamed(SummaryNetworkHomeViewModel network, string name) => network.Nodes.Single(n => n.ShortTitle == name).Id;
 
     // ── A conversation started from a recommendation, linked once summarized (2026-11-17, requirements §10.3.5) ─────────
 
@@ -1935,12 +1935,12 @@ public class GalleryTests
         app.Client.Knowledge.Replies.Enqueue("标题：蒸汽机车锅炉为什么会爆炸\n短名：锅炉爆炸\n\n- 水位过低：炉顶钢板干烧变软。\n- 安全阀失灵：压力无处释放。\n- 钢板疲劳与水垢。");
         await SummarizeAsync(service, conversation);
         var made = (await service.ForConversationAsync(conversation, CancellationToken.None))!.Node.Id;
-        await UiWait.UntilAsync(() => network.LinkEdges.Count == 1 && network.Nodes.Any(n => n.Id == made));
-        network.Select(made);
+        await UiWait.UntilAsync(() => network.LinkEdges.Count == 1 && network.Session.Projection.Nodes.Any(n => n.Summary == made));
+        network.Select(network.DotOf(made));
         await network.LinksReloaded;
         var item = Assert.Single(network.Links!.Items);
         Assert.Equal(SummaryLinkNote.FromRecommendation, item.Entry.Link.Note);
-        Assert.Equal(recommended.Basis, item.Entry.Other);
+        Assert.Equal(recommended.Recommendation.Basis, item.Entry.Other);
 
         // A new summary is placed beside the others, off the view kept from before; 显示全部 brings it in, as a reader would.
         network.ShowAllCommand.Execute(null);
@@ -2015,7 +2015,7 @@ public class GalleryTests
         await using var scene = Scene.Create("g54c");
         var window = scene.App.ShowWindow(1100, 720, Theme);
         var network = await OpenSuggestedNetworkAsync(scene.App, window);
-        var summary = await OpenSummaryAsync(scene.App, window, NodeNamed(network, "高铁速度"));
+        var summary = await OpenSummaryAsync(scene.App, window, network.SummaryOf(NodeNamed(network, "高铁速度")));
         await summary.Links!.Loaded;
         Assert.Contains(summary.Links.Items, i => i.IsConfirmed);
         await SettleAsync(window);

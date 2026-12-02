@@ -43,7 +43,7 @@ public class LinkSuggestionsUiTests
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await RecommendedNodesUiTests.PrepareAsync(app, network, window);
-        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(NodeOf(network, Steam), NodeOf(network, Sibling), "对比", CancellationToken.None);
+        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Sibling), "对比", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         window.UpdateLayout();
 
@@ -80,7 +80,7 @@ public class LinkSuggestionsUiTests
         LinksMenu.Close(window);
 
         // Two: unavailable, and the menu says why in words (and the entry's help text and tip).
-        await DeleteSummaryAsync(app, NodeOf(network, Sibling));
+        await DeleteSummaryAsync(app, SummaryNodeOf(network, Sibling));
         await UiWait.UntilAsync(() => network.Nodes.Count(n => n.HasSummary) == 2 && !network.Suggestions!.CanSuggest);
         LinksMenu.Open(window);
         item = LinksMenu.Entry(window, "SuggestLinksMenuItem");
@@ -103,7 +103,7 @@ public class LinkSuggestionsUiTests
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await RecommendedNodesUiTests.PrepareAsync(app, network, window);
-        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(NodeOf(network, Steam), NodeOf(network, Leaf), null, CancellationToken.None);
+        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Leaf), null, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         var positions = network.Session.Positions.ToDictionary(p => p.Key, p => p.Value);
         Assert.False(LegendCard.Shows(window, "SuggestionLegend"));
@@ -156,7 +156,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(NodeOf(network, Leaf), NodeOf(network, Sibling), "原因", CancellationToken.None);
+        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Leaf), SummaryNodeOf(network, Sibling), "原因", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         await SuggestAsync(app, window, network, (Steam, Leaf, "对比", "一"), (Steam, Sibling, "例子", "二"));
 
@@ -197,7 +197,7 @@ public class LinkSuggestionsUiTests
 
         UiInput.Click(window, canvas, at: node.Center);
         window.UpdateLayout();
-        Assert.Equal(sibling, network.Selected?.Id);
+        Assert.Equal(sibling, network.Selected?.Conversation);
         Assert.Null(network.HighlightedSuggestion);
         window.Close();
     }
@@ -209,7 +209,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(NodeOf(network, Steam), NodeOf(network, Leaf), null, CancellationToken.None);
+        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Leaf), null, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"));
         Assert.Single(network.SuggestionEdges);
@@ -278,7 +278,7 @@ public class LinkSuggestionsUiTests
         network.IsListView = !network.IsListView;
 
         // The summary page too.
-        app.Workbench.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(NodeOf(network, Steam))));
+        app.Workbench.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(SummaryNodeOf(network, Steam))));
         var summary = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
         await summary.Loaded;
         await UiWait.UntilAsync(() => summary.Shown is not null);
@@ -346,7 +346,7 @@ public class LinkSuggestionsUiTests
         Assert.True(panel.IsConfirmingIgnoreAll);
         app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (NameOf(network, Leaf), NameOf(network, Sibling), "原因", "二"), (NameOf(network, Steam), NameOf(network, Leaf), null, "三"));
         Assert.Equal(new Application.Recommendations.RecommendationOutcome(2), await app.Services.GetRequiredService<ILinkSuggestions>().SuggestAsync(network.Workspace.Id, CancellationToken.None));
-        await UiWait.UntilAsync(() => panel.Items.Count == 2 && panel.Items.All(i => i.Suggestion.Touches(NodeOf(network, Leaf))));
+        await UiWait.UntilAsync(() => panel.Items.Count == 2 && panel.Items.All(i => i.Suggestion.Touches(SummaryNodeOf(network, Leaf))));
 
         // The question no longer matches what is shown, so it closes; confirming what was asked ignores none of the new ones.
         Assert.False(panel.IsConfirmingIgnoreAll);
@@ -439,7 +439,7 @@ public class LinkSuggestionsUiTests
         var row = Row(window, Steam);
         UiInput.Click(window, Find<Button>(row, "SuggestedNameB"));
         Assert.False(network.IsListView);
-        Assert.Equal(NodeOf(network, Sibling), network.Selected!.Id);
+        Assert.Equal(NodeOf(network, Sibling), network.Selected!.Conversation);
         window.Close();
     }
 
@@ -567,7 +567,9 @@ public class LinkSuggestionsUiTests
             "Toolbar wraps: " + string.Join(", ", shown.Select(c => $"{c.Name}@{c.Bounds}")) + $" in {toolbar.Bounds}");
     }
 
-    private static SummaryNodeId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;
+    private static ConversationId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;
+
+    private static SummaryNodeId SummaryNodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.SummaryOf(NodeOf(network, shortTitle));
 
     private static string NameOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).DisplayName;
 
@@ -575,8 +577,8 @@ public class LinkSuggestionsUiTests
     private static Border Row(Window window, string shortTitle, string? other = null)
     {
         var network = Assert.IsType<SummaryNetworkHomeViewModel>(((Control)window.Content!).GetVisualDescendants().OfType<SummaryNetworkHomeView>().Single().DataContext);
-        var node = NodeOf(network, shortTitle);
-        SummaryNodeId? second = other is null ? null : NodeOf(network, other);
+        var node = SummaryNodeOf(network, shortTitle);
+        SummaryNodeId? second = other is null ? null : SummaryNodeOf(network, other);
         return window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SuggestionRow" && b.IsEffectivelyVisible
             && b.DataContext is LinkSuggestionItem item && item.Suggestion.Touches(node) && (second is not { } s || item.Suggestion.Touches(s)));
     }

@@ -99,7 +99,7 @@ public class SummaryNetworkShots
                 if (network.Session.Projection.Nodes.Where(n => n.HasSummary).MaxBy(n => n.Weight) is { } summarised)
                 {
                     await ShowAsync(network, window, SummaryNetworkViewMode.Spatial);
-                    network.Select(summarised.Id);
+                    network.Select(summarised.Conversation);
                     window.UpdateLayout();
                     Capture(window, shots, $"{prefix}-spatial-selected");
                 }

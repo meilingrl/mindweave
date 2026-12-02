@@ -1,5 +1,5 @@
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 
 namespace Mindweave.Desktop.Tests;
@@ -167,5 +167,5 @@ public partial class SpatialLayoutTests
         return [.. Enumerable.Range(0, parent.Count).Select(i => Node(i + 1, parent[i] < 0 ? null : parent[i] + 1, i, mass[i], Title(i, 4 + (i % 5))))];
     }
 
-    private static SummaryNodeId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
+    private static ConversationId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
 }
