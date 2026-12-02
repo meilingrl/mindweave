@@ -43,6 +43,34 @@ public class AttachmentDigestOutputTests
         }
     }
 
+    /// <summary>
+    /// A window of 7,000 (the owner's hand test of P5-1, 2026-12-03): a digest request kept 4,000 tokens of input and so only
+    /// the least 2,048 of output, which a reasoning model spends before writing. A window this small is now split evenly:
+    /// each request keeps half of what the window allows for output.
+    /// </summary>
+    [Fact]
+    public async Task In_a_small_window_every_digest_request_leaves_half_the_window_for_output()
+    {
+        const int window = 7_000;
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", window));
+        var paste = (await h.ResourceService.AttachPasteAsync(Application.Storage.DraftSlot.NewExploration(h.Workspace), LongText(20), Ct)).Resource!;
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "第11节说了什么？", [paste.Resource.Id], null, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
+
+        var digests = h.Client.Requests.Where(FakeChatClient.IsResourceSummary).ToList();
+        Assert.True(digests.Count >= 2, $"{digests.Count} digest requests");
+        var usable = window - ContextBudget.For(digests[0].Model).Margin;
+        Assert.All(digests, d =>
+        {
+            var input = TokenEstimator.Request(d.Turns.Select(t => t.Content));
+            var output = d.Model.MaxOutputTokens!.Value;
+            Assert.True(output >= usable / 2, $"output {output} of {usable}");
+            Assert.True(input + output <= usable, $"input {input} and output {output} pass {usable}");
+        });
+    }
+
     [Fact]
     public async Task A_digest_in_a_large_window_asks_for_the_same_output_as_the_other_summaries()
     {

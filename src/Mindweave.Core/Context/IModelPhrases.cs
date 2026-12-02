@@ -55,6 +55,12 @@ public interface IModelPhrases
     /// <summary>The line opening a context summary of messages <paramref name="first"/> to <paramref name="last"/> (from 1).</summary>
     string EarlierSummarized(int first, int last);
 
+    /// <summary>
+    /// The line after an answer that did not complete (stopped, failed or interrupted), so the model knows its text ends
+    /// where it was cut off (decision D-051).
+    /// </summary>
+    string AnswerCutOff { get; }
+
     /// <summary>A branch's first question: <paramref name="quoted"/> is the passage already quoted line by line ("> ").</summary>
     string QuotedQuestion(string quoted, string question);
 }

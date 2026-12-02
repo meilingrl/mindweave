@@ -23,6 +23,7 @@ public static partial class PromptLibrary
         "summary-branch-background",
         "summary-naming",
         "compression",
+        "compression-merge",
         "title",
         "attachment-digest",
         "attachment-digest-merge",

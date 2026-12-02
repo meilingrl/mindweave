@@ -67,8 +67,15 @@ public sealed record Message(
 
     public bool IsFinished => State is not (MessageState.Pending or MessageState.Streaming);
 
-    /// <summary>Usable as conversation context: a finished answer with text, or any user message.</summary>
+    /// <summary>
+    /// Usable as conversation context: any user message, or a finished answer with text, however it ended. The model gets
+    /// the text the user sees under the question (decision D-051); one that did not complete goes out marked as cut off
+    /// (<see cref="IsCutOff"/>).
+    /// </summary>
     public bool CountsAsContext =>
         Role == MessageRole.User
-        || (State is MessageState.Complete or MessageState.Stopped && !string.IsNullOrWhiteSpace(Text));
+        || (IsFinished && !string.IsNullOrWhiteSpace(Text));
+
+    /// <summary>A finished answer that did not complete: stopped, failed or interrupted, its text ends where it stopped.</summary>
+    public bool IsCutOff => Role == MessageRole.Assistant && IsFinished && State != MessageState.Complete;
 }

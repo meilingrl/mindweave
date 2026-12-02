@@ -467,7 +467,15 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
 
     private static List<SummaryVersion> Versions(SqliteConnection connection, SqliteTransaction? transaction, SummaryNodeId node)
     {
-        using var command = connection.Command(transaction, $"SELECT {VersionColumns} FROM summary_version WHERE node_id = $id ORDER BY seq;", ("$id", node.ToString()));
+        // The task's recorded input says whether context summaries stood in for part of the conversation (health check P5-1).
+        using var command = connection.Command(
+            transaction,
+            $"""
+            SELECT {string.Join(", ", VersionColumns.Split(", ").Select(c => "v." + c))}, coalesce(t.input_summary_ids, '[]') <> '[]'
+            FROM summary_version v LEFT JOIN generation_task t ON t.id = v.task_id
+            WHERE v.node_id = $id ORDER BY v.seq;
+            """,
+            ("$id", node.ToString()));
         using var reader = command.ExecuteReader();
         var list = new List<SummaryVersion>();
         while (reader.Read())
@@ -484,7 +492,10 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
                 reader.NullableString(8) is { } task ? GenerationTaskId.Parse(task) : null,
                 reader.NullableString(9),
                 reader.Time(10),
-                reader.NullableString(11)));
+                reader.NullableString(11))
+            {
+                MadeFromContextSummaries = reader.GetBoolean(12),
+            });
         }
 
         return list;

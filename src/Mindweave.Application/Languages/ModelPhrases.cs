@@ -81,6 +81,8 @@ public sealed class ModelPhrases : IModelPhrases
         string.Create(CultureInfo.InvariantCulture, $"Below is a summary of an earlier part of the conversation (messages {first}–{last}); the original is kept locally:"),
         string.Create(CultureInfo.InvariantCulture, $"以下是较早一段对话（第 {first}–{last} 条消息）的摘要，原文保存在本地："));
 
+    public string AnswerCutOff => Pick("[The answer above was cut off before it finished]", "[以上回答未完成，在中途中断]");
+
     public string QuotedQuestion(string quoted, string question) =>
         Pick($"About this passage from above:\n{quoted}\n\n{question}", $"关于上文中的这段内容：\n{quoted}\n\n{question}");
 

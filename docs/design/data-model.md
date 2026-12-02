@@ -16,7 +16,7 @@ Based on architecture §4.1 and §4.2. Following the development route, only the
 
 ## Version ownership
 
-- Answer retry/regenerate: the new message records `supersedes_id`, only for the last answer in the conversation; the context takes "the latest attempt for each question".
+- Answer retry/regenerate: the new message records `supersedes_id`, only for the last answer in the conversation; the context takes the latest attempt with text for each question, however it ended; one that did not complete goes out marked as cut off (D-051).
 - Summaries: `summary_node` is unique per source conversation and holds `current_version_id`/`pending_version_id`; version rows belong to the node. Deleting the last version deletes the node (summarizing again creates a new node).
 - A context summary belongs to the conversation of the messages it covers, not to the requester.
 
