@@ -88,7 +88,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
         try
         {
             File.Delete(full);
-            Resources.BackupResources.DeleteFor(full);
+            Resources.BackupResources.DeleteFor(full, paths.ResourceDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -101,7 +101,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
     {
         var full = BackupPathOf(path);
         File.Delete(full);
-        Resources.BackupResources.DeleteFor(full);
+        Resources.BackupResources.DeleteFor(full, paths.ResourceDirectory);
         LogDeleted(logger, full);
     }
 
@@ -124,7 +124,7 @@ internal sealed partial class SqliteBackupFiles(AppPaths paths, TimeProvider tim
                 var backup = folder[..^Resources.BackupResources.Suffix.Length];
                 if (BackupName.IsMatch(Path.GetFileName(backup)) && !File.Exists(backup))
                 {
-                    Resources.BackupResources.DeleteFor(backup);
+                    Resources.BackupResources.DeleteFor(backup, paths.ResourceDirectory);
                 }
             }
 

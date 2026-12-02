@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Text.Unicode;
 using Mindweave.Application.Exchange;
+using Mindweave.Application.Import;
 using Mindweave.Application.Share;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
@@ -437,4 +438,6 @@ public static partial class SharePage
 internal sealed class SharePageWriter(IShareMarkdown markdown) : ISharePageWriter
 {
     public byte[] Encode(ExchangeDocument document) => SharePage.Encode(document, markdown);
+
+    public SharedFileReading? ReadBack(byte[] encoded) => Import.SharedFileReader.Read(encoded);
 }

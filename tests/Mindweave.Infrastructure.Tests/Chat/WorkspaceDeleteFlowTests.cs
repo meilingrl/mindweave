@@ -185,6 +185,43 @@ public class WorkspaceDeleteFlowTests
         await h.WaitForAnswerAsync(running!.Answer!.Value);
     }
 
+    /// <summary>
+    /// D-050 (health check C4-6): the delete's own transaction fails with a storage error. Only a full disk drops the backup
+    /// made for it; after an I/O error or corruption it may be the only sound copy, so it stays.
+    /// </summary>
+    [Theory]
+    [InlineData(13, false)] // SQLITE_FULL
+    [InlineData(10, true)] // SQLITE_IOERR
+    [InlineData(11, true)] // SQLITE_CORRUPT
+    public async Task A_storage_error_in_the_delete_keeps_the_backup_unless_the_disk_is_full(int sqliteCode, bool kept)
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var armed = 0;
+        h.Database.BeforeCommitForTests = (_, _) =>
+        {
+            if (Interlocked.Exchange(ref armed, 0) == 1)
+            {
+                throw new Microsoft.Data.Sqlite.SqliteException("injected", sqliteCode);
+            }
+        };
+        var backup = new HookedBackup(h.Database, () =>
+        {
+            Volatile.Write(ref armed, 1);
+            return Task.CompletedTask;
+        });
+        var deletion = new WorkspaceDeletionService(
+            h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
+            h.NameCache, h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
+
+        await Assert.ThrowsAsync<StorageWriteException>(() => deletion.DeleteAsync(h.Workspace, Ct));
+
+        Assert.NotNull(backup.Made);
+        Assert.Equal(kept, File.Exists(backup.Made));
+        Assert.Equal(kept ? 1 : 0, h.Database.ListBackups().Count);
+        Assert.Equal(3, (await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct)).Conversations);
+    }
+
     [Fact]
     public async Task Deleting_is_refused_while_storage_is_paused()
     {

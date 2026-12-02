@@ -37,8 +37,15 @@ public sealed class ManualBackupReader : IManualBackupReader
     public Task<ManualBackupReading> ReadAsync(string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Task.Run(() => Read(path, cancellationToken), cancellationToken);
+        return Task.Run(() => Read(path, hashOriginals: true, cancellationToken), cancellationToken);
     }
+
+    /// <summary>
+    /// The read-back of a package just written (health check C4-3, D-050): read as an import would, except that the
+    /// originals, hashed as they were copied in, are not hashed again.
+    /// </summary>
+    internal static Task<ManualBackupReading> ReadBackAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() => Read(path, hashOriginals: false, cancellationToken), cancellationToken);
 
     public Task<byte[]?> ReadOriginalAsync(string path, ContentHash hash, CancellationToken cancellationToken)
     {
@@ -61,7 +68,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         }, cancellationToken);
     }
 
-    private static ManualBackupReading Read(string path, CancellationToken cancellationToken)
+    private static ManualBackupReading Read(string path, bool hashOriginals, CancellationToken cancellationToken)
     {
         ZipArchive zip;
         try
@@ -71,7 +78,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         catch (InvalidDataException)
         {
             // Not a zip at all: some other kind of file.
-            return ManualBackupReading.Refused(ImportRefusal.NotAShare);
+            return ManualBackupReading.Refused(ImportRefusal.NotAShare, "not a zip");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -82,16 +89,16 @@ public sealed class ManualBackupReader : IManualBackupReader
         {
             try
             {
-                return Read(zip, path, cancellationToken);
+                return Read(zip, path, hashOriginals, cancellationToken);
             }
             catch (TooLargeException)
             {
-                return ManualBackupReading.Refused(ImportRefusal.TooLarge);
+                return ManualBackupReading.Refused(ImportRefusal.TooLarge, "an entry is larger than an import takes");
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or KeyNotFoundException or InvalidDataException or ArgumentException or OverflowException)
             {
                 // A missing field, a value of another type, an entry that does not unpack, or text that is no text.
-                return ManualBackupReading.Refused(ImportRefusal.Damaged);
+                return ManualBackupReading.Refused(ImportRefusal.Damaged, $"a field or entry cannot be read ({ex.GetType().Name}: {ex.Message})");
             }
             catch (IOException)
             {
@@ -100,7 +107,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         }
     }
 
-    private static ManualBackupReading Read(ZipArchive zip, string path, CancellationToken cancellationToken)
+    private static ManualBackupReading Read(ZipArchive zip, string path, bool hashOriginals, CancellationToken cancellationToken)
     {
         if (zip.GetEntry(ManualBackupPackage.ManifestEntry) is not { } manifestEntry)
         {
@@ -121,13 +128,13 @@ public sealed class ManualBackupReader : IManualBackupReader
 
         if (version < 1 || root.GetProperty("kind").GetString() != ExchangeDocument.DeviceKind)
         {
-            return ManualBackupReading.Refused(ImportRefusal.Damaged);
+            return ManualBackupReading.Refused(ImportRefusal.Damaged, "a format version below 1 or another kind of document");
         }
 
         var listed = root.GetProperty("workspaces");
         if (listed.GetArrayLength() > MaxWorkspaces)
         {
-            return ManualBackupReading.Refused(ImportRefusal.TooLarge);
+            return ManualBackupReading.Refused(ImportRefusal.TooLarge, "more workspaces than an import takes");
         }
 
         var documents = new List<ExchangeDocument>();
@@ -142,7 +149,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             var read = Document(document.RootElement);
             if (read.Workspace?.Id != id)
             {
-                return ManualBackupReading.Refused(ImportRefusal.Damaged);
+                return ManualBackupReading.Refused(ImportRefusal.Damaged, "a workspace's document names another workspace");
             }
 
             documents.Add(read);
@@ -150,7 +157,7 @@ public sealed class ManualBackupReader : IManualBackupReader
 
         if (!ManualBackupImportRules.IsSound(documents))
         {
-            return ManualBackupReading.Refused(ImportRefusal.Damaged);
+            return ManualBackupReading.Refused(ImportRefusal.Damaged, "the documents break a rule of ManualBackupImportRules.IsSound");
         }
 
         // Every original against its hash; one that does not match is as good as missing (§6).
@@ -164,7 +171,7 @@ public sealed class ManualBackupReader : IManualBackupReader
                 continue;
             }
 
-            if (Matches(original, hash, cancellationToken))
+            if (!hashOriginals || Matches(original, hash, cancellationToken))
             {
                 originals.Add(hash);
             }

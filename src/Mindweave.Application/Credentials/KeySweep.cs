@@ -1,20 +1,23 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Mindweave.Application.Preferences;
 using Mindweave.Application.Storage;
-using Mindweave.Application.Tools.Mcp;
 
 namespace Mindweave.Application.Credentials;
 
 /// <summary>
-/// Keys left behind (D2 §2.3): at start-up every item of this channel's key store that nothing refers to is deleted. Referred
-/// to are the key of every stored connection, the web search key, each MCP server's secrets and the key of every unfinished
-/// task. Lists and deletes; never reads a key. The log gets the count, never a reference or a value.
+/// Keys left behind (D2 §2.3): at start-up every item of this channel's key store that this data folder once referred to and
+/// nothing refers to now is deleted. What is referred to is <see cref="KeyHolders"/>. Lists and deletes; never reads a key. The
+/// log gets the count, never a reference or a value.
 /// </summary>
 /// <remarks>
+/// The key store is the channel's, shared by every data folder of the channel (a preview from a task worktree, a run on
+/// <c>MINDWEAVE_DATA_DIR</c>, a database file put back by hand). So each sweep records in this database the references it saw
+/// referred to (<see cref="SeenKey"/>), and only those can ever go: a sweep never deletes an item another folder made
+/// (health check P3-2). An item referred to only between two starts is not recorded; the holders delete what they replace.
 /// A save writes its item before it stores the reference, so an item written after the sweep began may not be referred to yet:
 /// it is kept. The connection's reference is read before the unfinished tasks', so a task accepted in between uses a key that is
-/// either the one read or a newer item. After restoring an older backup, a key entered later is not referred to and goes; the
-/// design accepts that.
+/// either the one read or a newer item. After restoring an older backup, a key entered later was never seen by that data and
+/// stays in the key store.
 /// </remarks>
 public sealed partial class KeySweep(
     RetiredCredentials retired,
@@ -31,6 +34,10 @@ public sealed partial class KeySweep(
     /// </summary>
     internal static readonly TimeSpan WrittenMargin = TimeSpan.FromSeconds(2);
 
+    /// <summary>The references this data folder's sweeps have seen referred to, as a JSON array of strings.</summary>
+    public const string SeenKey = "seen_credential_refs";
+
+    private readonly KeyHolders _holders = new(models, conversations, preferences);
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>The sweep <see cref="SweepSoon"/> started last; it never faults (tests wait for it).</summary>
@@ -75,15 +82,21 @@ public sealed partial class KeySweep(
                 return 0;
             }
 
-            var referred = await ReferredAsync(cancellationToken).ConfigureAwait(false);
-            var unreferred = listed.Where(i => !referred.Contains(i.Reference) && !(i.LastWritten > began - WrittenMargin)).ToList();
+            var referred = await _holders.ReferencesAsync(cancellationToken).ConfigureAwait(false);
+            var seen = await SeenAsync(cancellationToken).ConfigureAwait(false);
+            var unreferred = listed
+                .Where(i => seen.Contains(i.Reference) && !referred.Contains(i.Reference) && !(i.LastWritten > began - WrittenMargin))
+                .ToList();
             var (removed, failed) = await DeleteEachAsync(unreferred, cancellationToken).ConfigureAwait(false);
             if (unreferred.Count > 0)
             {
-                LogSwept(logger, removed, listed.Count - unreferred.Count, failed);
+                LogSwept(logger, removed.Count, listed.Count - unreferred.Count, failed);
             }
 
-            return removed;
+            // What is referred to now, and what was seen before and is still in the store (written just now, or refused).
+            var stillThere = listed.Select(i => i.Reference).Where(r => seen.Contains(r) && !removed.Contains(r));
+            await RecordSeenAsync([.. referred.Union(stillThere, StringComparer.Ordinal).Order(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+            return removed.Count;
         }
         finally
         {
@@ -101,9 +114,9 @@ public sealed partial class KeySweep(
         try
         {
             var listed = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
-            var result = await DeleteEachAsync(listed, cancellationToken).ConfigureAwait(false);
-            LogRemovedAll(logger, result.Removed, result.Failed);
-            return result;
+            var (removed, failed) = await DeleteEachAsync(listed, cancellationToken).ConfigureAwait(false);
+            LogRemovedAll(logger, removed.Count, failed);
+            return (removed.Count, failed);
         }
         finally
         {
@@ -117,15 +130,15 @@ public sealed partial class KeySweep(
 
     public void Dispose() => _gate.Dispose();
 
-    private async Task<(int Removed, int Failed)> DeleteEachAsync(IEnumerable<StoredCredential> items, CancellationToken cancellationToken)
+    private async Task<(HashSet<string> Removed, int Failed)> DeleteEachAsync(IEnumerable<StoredCredential> items, CancellationToken cancellationToken)
     {
-        var (removed, failed) = (0, 0);
+        var (removed, failed) = (new HashSet<string>(StringComparer.Ordinal), 0);
         foreach (var item in items)
         {
             try
             {
                 await credentials.DeleteAsync(item.Reference, cancellationToken).ConfigureAwait(false);
-                removed++;
+                removed.Add(item.Reference);
             }
             catch (CredentialUnavailableException ex)
             {
@@ -137,21 +150,22 @@ public sealed partial class KeySweep(
         return (removed, failed);
     }
 
-    /// <summary>Every reference something stored names. The connections are read before the unfinished tasks (see remarks).</summary>
-    private async Task<HashSet<string>> ReferredAsync(CancellationToken cancellationToken)
+    private async Task<HashSet<string>> SeenAsync(CancellationToken cancellationToken)
     {
-        var referred = new HashSet<string>(StringComparer.Ordinal);
-        referred.UnionWith(await models.ConnectionCredentialRefsAsync(cancellationToken).ConfigureAwait(false));
-        if (await preferences.GetAsync(WebSearchSettingsService.CredentialKey, cancellationToken).ConfigureAwait(false) is { Length: > 0 } search)
+        var stored = await preferences.GetAsync(SeenKey, cancellationToken).ConfigureAwait(false);
+        try
         {
-            referred.Add(search);
+            return new HashSet<string>(stored is { Length: > 0 } ? JsonSerializer.Deserialize<string[]>(stored) ?? [] : [], StringComparer.Ordinal);
         }
-
-        var servers = McpServerSettings.Parse(await preferences.GetAsync(McpServerSettings.Key, cancellationToken).ConfigureAwait(false));
-        referred.UnionWith(servers.Select(s => s.Credential).OfType<string>().Where(r => r.Length > 0));
-        referred.UnionWith(await conversations.CredentialRefsInUseAsync(cancellationToken).ConfigureAwait(false));
-        return referred;
+        catch (JsonException)
+        {
+            // Unreadable: nothing counts as seen, so nothing is deleted this time, and the record starts again.
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
     }
+
+    private Task RecordSeenAsync(string[] references, CancellationToken cancellationToken) =>
+        preferences.SetAsync(SeenKey, JsonSerializer.Serialize(references), cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Count} keys nothing refers to from the system's key store; {Kept} kept, {Failed} could not be removed")]
     private static partial void LogSwept(ILogger logger, int count, int kept, int failed);

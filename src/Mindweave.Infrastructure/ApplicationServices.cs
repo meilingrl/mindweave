@@ -93,6 +93,7 @@ public static class ApplicationServices
         services.AddSingleton<Application.Tools.ITool, Application.Tools.WebSearchTool>(sp => new Application.Tools.WebSearchTool(sp.GetRequiredService<IWebSearchSettings>()));
         services.AddSingleton<Application.Tools.ITool, Application.Tools.FetchPageTool>(sp => new Application.Tools.FetchPageTool(sp.GetRequiredService<Application.Tools.IWebPageFetcher>()));
         services.AddSingleton<WebSearchSettingsService>();
+        services.AddSingleton<Application.Credentials.KeyHolders>();
         services.AddSingleton<Application.Credentials.StoredKeys>();
         services.AddSingleton<Application.Diagnostics.DiagnosticPackageService>();
         services.AddSingleton<Application.Diagnostics.IDiagnosticPackage>(sp => sp.GetRequiredService<Application.Diagnostics.DiagnosticPackageService>());

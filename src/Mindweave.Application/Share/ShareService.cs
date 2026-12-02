@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
+using Mindweave.Application.Import;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
@@ -16,18 +17,27 @@ public interface IShares
     /// <summary>What of the workspace can be shared, read afresh.</summary>
     Task<ShareSource> ReadAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 
-    /// <summary>Writes the share to the picked file.</summary>
+    /// <summary>Writes the share to the picked file, read back by the app's own reader first (D-050).</summary>
     /// <exception cref="ExportWriteException">Writing failed; the target is as it was.</exception>
-    Task SaveAsync(ExchangeDocument document, ExportDestination destination, CancellationToken cancellationToken);
+    Task<ShareSaved> SaveAsync(ExchangeDocument document, ExportDestination destination, CancellationToken cancellationToken);
 
     /// <summary>Completes when every share being written now has ended, successfully or not; never faults (architecture §12.3).</summary>
     Task WhenIdleAsync();
 }
 
+/// <summary>A share written. <paramref name="NotReadBack"/> is why the app's own reader refuses it, when it does (D-050).</summary>
+public sealed record ShareSaved(ExportWriteMode Mode, ImportRefusal? NotReadBack = null);
+
 /// <summary>Turns the exchange document into the one file a share is.</summary>
 public interface ISharePageWriter
 {
     byte[] Encode(ExchangeDocument document);
+
+    /// <summary>
+    /// Reads <paramref name="encoded"/> as an import would (health check C4-3): a file the app writes must be one it reads.
+    /// Null when this writer has no reader.
+    /// </summary>
+    SharedFileReading? ReadBack(byte[] encoded) => null;
 }
 
 /// <summary>
@@ -80,7 +90,7 @@ public sealed partial class ShareService(
                 .Select(l => new ExchangeLink(conversationOf[l.NodeA], conversationOf[l.NodeB]))]);
     }
 
-    public async Task SaveAsync(ExchangeDocument document, ExportDestination destination, CancellationToken cancellationToken)
+    public async Task<ShareSaved> SaveAsync(ExchangeDocument document, ExportDestination destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(destination);
@@ -88,8 +98,17 @@ public sealed partial class ShareService(
         _running.TryAdd(done.Task, 0);
         try
         {
-            var mode = await writer.WriteAsync(destination, page.Encode(document), cancellationToken).ConfigureAwait(false);
+            // The bytes read back are the bytes written. A refusal never stops the save: the page is the share's first use.
+            var encoded = page.Encode(document);
+            var back = page.ReadBack(encoded);
+            var mode = await writer.WriteAsync(destination, encoded, cancellationToken).ConfigureAwait(false);
             LogShared(logger, document.Kind, document.Conversations.Count, mode);
+            if (back?.Refusal is { } refusal)
+            {
+                LogNotReadBack(logger, refusal, back.Reason ?? "no reason given");
+            }
+
+            return new ShareSaved(mode, back?.Refusal);
         }
         finally
         {
@@ -115,6 +134,9 @@ public sealed partial class ShareService(
         var lastFinished = messages.LastOrDefault(m => m.Role == MessageRole.Assistant && m.IsFinished);
         return lastFinished is null ? 0 : messages.Count(m => m.Role == MessageRole.User && m.Seq < lastFinished.Seq);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The share was saved, but the app's own reader refuses it ({Refusal}): {Reason}")]
+    private static partial void LogNotReadBack(ILogger logger, ImportRefusal refusal, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved a share ({Kind}) of {Conversations} conversations ({Mode})")]
     private static partial void LogShared(ILogger logger, string kind, int conversations, ExportWriteMode mode);

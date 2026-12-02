@@ -56,4 +56,14 @@ public interface IExportFileWriter
         await write(buffer, cancellationToken).ConfigureAwait(false);
         return await WriteAsync(destination, buffer.ToArray(), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// As <see cref="WriteAsync(ExportDestination, Func{Stream, CancellationToken, Task}, CancellationToken)"/>, and runs
+    /// <paramref name="check"/> on the written temporary file before it is moved into place (D-050, the read-back of a
+    /// manual backup). The check decides nothing: the file is kept whatever it finds. A file written straight into a stream
+    /// has no path, so it is not checked. This default does not check.
+    /// </summary>
+    /// <exception cref="ExportWriteException">The file could not be written.</exception>
+    Task<ExportWriteMode> WriteCheckedAsync(ExportDestination destination, Func<Stream, CancellationToken, Task> write, Func<string, CancellationToken, Task> check, CancellationToken cancellationToken) =>
+        WriteAsync(destination, write, cancellationToken);
 }

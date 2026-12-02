@@ -44,16 +44,22 @@ public sealed class SharedFileReader : ISharedFileReader
         return Read(bytes);
     }
 
-    private static SharedFileReading Read(byte[] bytes)
+    /// <summary>Reads a whole file's bytes; the share's read-back (health check C4-3) calls it on what it is about to write.</summary>
+    internal static SharedFileReading Read(byte[] bytes)
     {
+        if (bytes.LongLength > ImportLimits.MaxFileBytes)
+        {
+            return SharedFileReading.Refused(ImportRefusal.TooLarge, "the file is larger than an import takes");
+        }
+
         if (!TryFindBlock(bytes, out var from, out var to))
         {
-            return SharedFileReading.Refused(ImportRefusal.NotAShare);
+            return SharedFileReading.Refused(ImportRefusal.NotAShare, "no data block");
         }
 
         if (to < 0)
         {
-            return SharedFileReading.Refused(ImportRefusal.Damaged);
+            return SharedFileReading.Refused(ImportRefusal.Damaged, "the data block does not end");
         }
 
         try
@@ -64,7 +70,7 @@ public sealed class SharedFileReader : ISharedFileReader
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
         {
             // A missing field, a value of another type, or text that is no text.
-            return SharedFileReading.Refused(ImportRefusal.Damaged);
+            return SharedFileReading.Refused(ImportRefusal.Damaged, $"a field of the data block cannot be read ({ex.GetType().Name}: {ex.Message})");
         }
     }
 
@@ -113,7 +119,7 @@ public sealed class SharedFileReader : ISharedFileReader
 
         if (number < 1)
         {
-            return SharedFileReading.Refused(ImportRefusal.Damaged);
+            return SharedFileReading.Refused(ImportRefusal.Damaged, "a format version below 1");
         }
 
         var kind = root.GetProperty("kind").GetString();
@@ -124,7 +130,7 @@ public sealed class SharedFileReader : ISharedFileReader
             case ExchangeDocument.DeviceKind:
                 return SharedFileReading.Refused(ImportRefusal.DeviceCopy);
             default:
-                return SharedFileReading.Refused(ImportRefusal.Damaged);
+                return SharedFileReading.Refused(ImportRefusal.Damaged, "an unknown kind of document");
         }
 
         var conversations = root.GetProperty("conversations");
@@ -149,7 +155,7 @@ public sealed class SharedFileReader : ISharedFileReader
             {
                 Note = withContent && l.TryGetProperty("note", out var note) ? Name(note) : null,
             })]);
-        return ImportRules.IsSound(document) ? SharedFileReading.Of(document) : SharedFileReading.Refused(ImportRefusal.Damaged);
+        return ImportRules.IsSound(document) ? SharedFileReading.Of(document) : SharedFileReading.Refused(ImportRefusal.Damaged, "the document breaks a rule of ImportRules.IsSound");
     }
 
     private static ExchangeConversation Conversation(JsonElement conversation, bool withContent)

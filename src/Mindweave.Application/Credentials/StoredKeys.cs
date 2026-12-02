@@ -1,21 +1,16 @@
 using System.Text.Json;
 using Mindweave.Application.Diagnostics;
-using Mindweave.Application.Preferences;
-using Mindweave.Application.Storage;
-using Mindweave.Application.Tools.Mcp;
 
 namespace Mindweave.Application.Credentials;
 
 /// <summary>
-/// Every key Mindweave has stored, read only so an exported log can be scrubbed of it (D2 §2.2, architecture §17.2): the
-/// model connection's, the web search key and each MCP server's secrets. The values never leave this process; they join
+/// Every key Mindweave has stored, read only so an exported log can be scrubbed of it (D2 §2.2, architecture §17.2): what
+/// <see cref="KeyHolders"/> lists. The values never leave this process; they join
 /// <see cref="KnownSecrets"/>, which is what the scrub uses.
 /// </summary>
 public sealed class StoredKeys(
     ICredentialStore credentials,
-    IModelSettingsStore models,
-    IPreferenceStore preferences,
-    IMcpServers mcp,
+    KeyHolders holders,
     KnownSecrets known)
 {
     /// <summary>The keys to scrub with, and whether the system's key store answered.</summary>
@@ -33,7 +28,7 @@ public sealed class StoredKeys(
         {
             try
             {
-                foreach (var reference in await ReferencesAsync(cancellationToken).ConfigureAwait(false))
+                foreach (var reference in (await holders.ReferencesAsync(cancellationToken).ConfigureAwait(false)).Order(StringComparer.Ordinal))
                 {
                     AddEach(known, await credentials.ReadAsync(reference, cancellationToken).ConfigureAwait(false));
                 }
@@ -97,19 +92,5 @@ public sealed class StoredKeys(
                     break;
             }
         }
-    }
-
-    private async Task<IReadOnlyList<string>> ReferencesAsync(CancellationToken cancellationToken)
-    {
-        var references = new List<string>();
-        references.AddRange((await models.ListAsync(cancellationToken).ConfigureAwait(false)).Select(m => m.CredentialRef).Where(r => r.Length > 0).Distinct(StringComparer.Ordinal));
-
-        if (await preferences.GetAsync(WebSearchSettingsService.CredentialKey, cancellationToken).ConfigureAwait(false) is { Length: > 0 } search)
-        {
-            references.Add(search);
-        }
-
-        references.AddRange((await mcp.ListAsync(cancellationToken).ConfigureAwait(false)).Select(s => s.Credential).OfType<string>().Where(r => r.Length > 0));
-        return references;
     }
 }

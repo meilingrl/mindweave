@@ -29,7 +29,7 @@
 #
 # Environment: MINDWEAVE_DAILY_HOME (builds; default ~/Applications/Mindweave-daily),
 # MINDWEAVE_DAILY_APP (the launcher bundle; default ~/Applications/Mindweave.app),
-# MINDWEAVE_DAILY_BACKUP_DIR (database copies; default ~/Documents/Mindweave-daily-backups; best on another drive),
+# MINDWEAVE_DAILY_BACKUP_DIR (database copies and attachment originals; default ~/Documents/Mindweave-daily-backups; best on another drive),
 # MINDWEAVE_DAILY_DATA (daily data directory; for testing this script only).
 set -euo pipefail
 
@@ -104,6 +104,12 @@ backup_db() {
   sqlite3 "$DB" ".backup '$dest'"
   [[ "$(sqlite3 "$dest" 'PRAGMA quick_check;')" == "ok" ]] || { rm -f "$dest"; die "backup failed its integrity check; nothing changed"; }
   note "backed up: $dest"
+  # The attachment originals live beside the database, not in it (health check P1-1). They are named by their content and
+  # never change, so one shared folder gathers them across copies; a database put back by hand finds its originals there.
+  if [[ -d "$DATA/resources" ]]; then
+    rsync -a --exclude /tmp/ "$DATA/resources/" "$BACKUP_DIR/resources/"
+    note "attachment originals copied to: $BACKUP_DIR/resources"
+  fi
   ls -1t "$BACKUP_DIR"/mindweave-v*.db 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | while IFS= read -r old; do rm -f "$old"; done
   same_volume_warning
 }
