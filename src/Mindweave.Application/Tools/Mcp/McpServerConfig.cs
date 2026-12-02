@@ -118,6 +118,13 @@ public sealed record McpAddPreview(
     string? HeaderName)
 {
     public bool CanAdd => Problem is null;
+
+    /// <summary>
+    /// A header goes to a plain http address that is not on this computer, so its value crosses the network unencrypted
+    /// (health check P3-3). It is allowed, as a server on a home network often has no certificate; the confirmation says it.
+    /// "This computer" is what a model connection allows plain http for.
+    /// </summary>
+    public bool HeaderInPlainText => HeaderName is not null && Url is { Scheme: "http", IsLoopback: false };
 }
 
 /// <summary>The names tools are given (decision M9): letters, digits, '_' and '-', at most 64, starting with the server's short name.</summary>

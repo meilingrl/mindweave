@@ -68,6 +68,29 @@ public class McpServerTests
         await Assert.ThrowsAsync<ArgumentException>(() => h.Mcp.AddAsync(draft, Ct));
     }
 
+    /// <summary>
+    /// Health check 0.7, finding P3-3: a header for a plain http address off this computer crosses the network unencrypted.
+    /// Plain http stays allowed (a server on a home network often has no certificate), and the confirmation says so.
+    /// </summary>
+    [Theory]
+    [InlineData("http://192.168.1.20:8080/mcp", "Authorization", true)]
+    [InlineData("http://mcp.example.com/v1", "X-Api-Key", true)]
+    [InlineData("https://192.168.1.20:8443/mcp", "Authorization", false)]
+    [InlineData("http://127.0.0.1:8080/mcp", "Authorization", false)]
+    [InlineData("http://localhost:8080/mcp", "Authorization", false)]
+    [InlineData("http://[::1]:8080/mcp", "Authorization", false)]
+    [InlineData("http://192.168.1.20:8080/mcp", null, false)]
+    public async Task A_header_for_a_plain_http_address_off_this_computer_is_flagged_at_the_confirmation(string url, string? header, bool flagged)
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var draft = new McpServerDraft("Home server", McpServerKind.Http, Url: url, HeaderName: header, HeaderValue: header is null ? null : "Bearer plain-secret-0123456789");
+
+        var preview = h.Mcp.Preview(draft);
+
+        Assert.True(preview.CanAdd);
+        Assert.Equal(flagged, preview.HeaderInPlainText);
+    }
+
     [Fact]
     public async Task An_address_shows_the_address_and_the_headers_name_and_keeps_the_value_secret()
     {
