@@ -173,7 +173,7 @@ public static partial class UiText
     }
 
     /// <summary>The conversation was too long for the summary request: its earlier part was read as context summaries.</summary>
-    public static string SummaryFromContextSummaries => T("earlier messages read as compressed summaries", "较早的对话按压缩摘要读入");
+    public static string SummaryFromContextSummaries => T("Earlier messages read as compressed summaries", "较早的对话按压缩摘要读入");
 
     public static string VersionLabel(SummaryVersion version, bool isCurrent, bool isCandidate)
     {

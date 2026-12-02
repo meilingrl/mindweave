@@ -34,7 +34,7 @@ public class SummaryVersionTextTests
             var time = UiText.VersionCoverage(Plain)[UiText.VersionCoverage(Plain).IndexOf(" · ", StringComparison.Ordinal)..];
 
             Assert.Equal("Covers up to message 30" + time, UiText.VersionCoverage(Plain));
-            Assert.Equal("Covers up to message 30 · earlier messages read as compressed summaries" + time, UiText.VersionCoverage(Compressed));
+            Assert.Equal("Covers up to message 30 · Earlier messages read as compressed summaries" + time, UiText.VersionCoverage(Compressed));
         }
         finally
         {
