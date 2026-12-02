@@ -32,3 +32,5 @@ Not settled here: which of the two it is. It needs the three tests run alone on 
 ### M-2: `dotnet format` fails, and nothing checks it
 
 146 formatting errors in 10 files. 131 are in `tests/Mindweave.TestHost/Program.cs` and 4 in `src/Mindweave.Application/Models/ModelSettingsService.cs`; both were already reported on 2026-11-12 (127 and 4). The other 11 are new since then, in 8 files. An `.editorconfig` exists now, but no CI step runs the check, so the count only grows. Small, and one command fixes it; the gap is the missing CI step.
+
+**M-1 settled (2026-12-02, by the P6 review, see [p6-safety-net.md](p6-safety-net.md)).** Run alone, three times each, in Release on an idle machine: the layout of 1,000 dots takes about 480 ms (budget 300) and opening 60 turns about 745 ms (budget 500), both steady real misses; loading the network of 1,000 conversations passes at 92–95% of its budget, which is why the workflow flips. The layout code has not changed since 2026-11-24.
