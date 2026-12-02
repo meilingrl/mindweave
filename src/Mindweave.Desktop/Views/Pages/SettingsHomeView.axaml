@@ -615,6 +615,8 @@
                   <SelectableTextBlock Name="McpConfirmUrl" Classes="address" Text="{Binding Preview.Url}" TextWrapping="Wrap" />
                   <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmHeader}" />
                   <SelectableTextBlock Name="McpConfirmHeader" Classes="address" Text="{Binding PreviewHeader}" TextWrapping="Wrap" />
+                  <TextBlock Name="McpConfirmPlainHeader" Classes="warning" TextWrapping="Wrap" Text="{x:Static t:UiText.McpConfirmPlainHeader}"
+                             IsVisible="{Binding Preview.HeaderInPlainText, FallbackValue=False}" />
                 </StackPanel>
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.McpConfirmNote}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">

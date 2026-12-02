@@ -17,6 +17,22 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.56 · 2026-12-02
+
+- Changed the MCP confirmation to say when a request header would go to a plain http address off this computer; such an address stays allowed (health check P3-3, requirements v0.40)
+- Fixed the diagnostic package keeping model names and hosts in its log and in a request's error text when "Model names and service hosts" is unticked; the host of every address there is replaced too (P2-3, architecture §17.2)
+- Fixed an MCP server's command and arguments reaching the log and so the diagnostic package: the app's MCP lines leave them out, and the package masks them in every entry about MCP, older ones included (P2-3)
+- Fixed an MCP server's own secrets staying in its start error, exit reason or a failed call's text, from where they reached Settings, the stored answer and the model; only key shapes were removed (P3-1)
+- Fixed the test clock firing a one-shot timer again on every later advance, which could hide a timer that stops after one tick (P6-2)
+- Try: Settings › Diagnostics › Export diagnostic package with "Model names and service hosts" unticked, then search the zip for your model's name; add an MCP server by an http:// address on your network with a request header and read the confirmation
+- Not verified: Windows; model names in log lines about a model no longer saved, and the package from the recovery page, where no names can be read (addresses in those lines are still replaced); P3-4 (Remove all keys stopping MCP servers) waits for batch 1. Your hand test passed on 2026-12-02 on macOS
+
+## 0.6.55 · 2026-12-02
+
+- Added the design philosophy ([philosophy.md](philosophy.md)): the values and trade-offs behind the product, linked third in the README's reading order
+- Try: read it from the README
+- Not verified: two of its statements hold only after the health-check fixes: a local model server keeps everything on the computer (P3-5, a proxy variable), and nothing is truncated silently (P5-1, summaries)
+
 ## 0.6.54 · 2026-12-02
 
 - Added the health check before 0.7.0 ([report](reviews/health-0.7/README.md)): 21 promise findings, each reproduced by a failing test or a mutation; two mechanical findings; 23 code findings, each challenged, with a settled shape, size and class. No product code changed

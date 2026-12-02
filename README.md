@@ -12,7 +12,8 @@ macOS is the main platform for development and use. Windows 11 x64 is the second
 | --- | --- |
 | 1. [Product requirements and first-release scope](docs/requirements.md) | Current product behavior, core flows, the boundary between the first release and later work, and acceptance; answers "what to build" |
 | 2. [Architecture and technical design](docs/architecture.md) | Current engineering responsibilities, navigation, data and lifecycles, summary network saving, verification status and implementation to-dos; answers "how to build it" |
-| 3. [Run guide](docs/design/run-guide.md) | Building, testing, running, the data directory and releases |
+| 3. [Design philosophy](docs/philosophy.md) | Product values, interaction restraint, and the principles behind design trade-offs; answers "why it is shaped this way" |
+| 4. [Run guide](docs/design/run-guide.md) | Building, testing, running, the data directory and releases |
 | [Evolution directions and engineering guidance](docs/evolution.md) | The extension directions after the first release, the enabling seams and how work moves forward; directional guidance, not current requirements; adoption status is at the end |
 | [Design history and historical records](docs/history/design-history.md) | Comparison of old routes, stage stopping points, prototype acceptance, and where review decisions came from; read as needed, not a current to-do list |
 | [Detailed-design readiness review](docs/reviews/claude-design-readiness-20261024-172436/README.md) | Independent review of 2026-10-24: issue grading, versions v1–v4, the record of the user's decisions, and the [detailed-design handoff](docs/reviews/claude-design-readiness-20261024-172436/detailed-design-handoff.md); v4 has been written back into the current requirements and architecture, and the handoff is not an authorization to develop |
