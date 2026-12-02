@@ -46,6 +46,7 @@ public static class InfrastructureServices
         services.AddSingleton<IWorkspaceStore, SqliteWorkspaceStore>();
         services.AddSingleton<ILocationStore, SqliteLocationStore>();
         services.TryAddSingleton<IPreferenceStore, SqlitePreferenceStore>();
+        services.TryAddSingleton<IWorkspaceState, SqliteWorkspaceState>();
         services.AddSingleton<IConversationStore, SqliteConversationStore>();
         services.TryAddSingleton<IModelSettingsStore, SqliteModelSettingsStore>();
         services.AddSingleton<IAiRequestStore, SqliteAiRequestStore>();

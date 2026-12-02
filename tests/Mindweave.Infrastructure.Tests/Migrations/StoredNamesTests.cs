@@ -15,7 +15,8 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// What it sees: every table, column (with its type), index and trigger of a database made at the latest version; every
 /// name a stored enumeration is written as (<see cref="SqlNames"/>, including the block kinds); the property names of
 /// the JSON kept in columns (the <c>…Data</c> and <c>…Row</c> records of the stores, and the model capabilities); and
-/// every preference key (a constant string named <c>Key</c> or <c>…Key</c>). Values written by a <c>switch</c> elsewhere
+/// every preference key (a constant string named <c>Key</c> or <c>…Key</c>) and key prefix (one named <c>…KeyPrefix</c>: workspace
+/// state, prices per model). Values written by a <c>switch</c> elsewhere
 /// (an appearance's "light") are not seen; they follow the same rule by review.
 /// </para>
 /// <para>
@@ -137,7 +138,7 @@ public sealed class StoredNamesTests : IDisposable
         {
             foreach (var field in assembly.GetTypes().SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)))
             {
-                if (field.IsLiteral && field.FieldType == typeof(string) && field.Name.EndsWith("Key", StringComparison.Ordinal) && !field.Name.StartsWith('<'))
+                if (field.IsLiteral && field.FieldType == typeof(string) && (field.Name.EndsWith("Key", StringComparison.Ordinal) || field.Name.EndsWith("KeyPrefix", StringComparison.Ordinal)) && !field.Name.StartsWith('<'))
                 {
                     names.Add($"key {field.GetRawConstantValue()}");
                 }

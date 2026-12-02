@@ -41,6 +41,8 @@ Messages are never deleted on their own. A conversation is deleted with all its 
 
 Foreign keys are always on for the write connection. `RESTRICT` is kept on the core chain (conversation to workspace, message to conversation, branch source and ranges to the parent, summary node to conversation, task to conversation, message block to resource), so a missed check fails. Rows that only describe something else (exploration places, imports, drafts, reading, requests, steps, recommendations, links, suggestions, resources) go with it (`CASCADE`), and a reference that may outlive its target is set to null or stored as an identity without a key. `summary_node` and `summary_version` point at each other with deferred keys.
 
+Workspace state, the small values kept per workspace (its prepared names, its network's plan, 隐藏推荐 and 隐藏关联, its unsent first question), is `app_state` rows keyed `pref:<prefix><workspace id>`, where every prefix ends in `:` (`IWorkspaceState`). That key form is a stored convention. A workspace's delete removes every such row in its own transaction, whatever their owner, and a value is written in one statement only while its workspace exists. So a workspace that comes back under its own identity, by importing a manual backup, starts with none of them; the services keep in memory only what was chosen in the current run (health check C4-2, 2026-12-02).
+
 ## Tables by migration
 
 | Migration | Adds |

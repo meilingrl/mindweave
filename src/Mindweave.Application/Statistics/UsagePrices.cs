@@ -129,12 +129,12 @@ public sealed class UsagePricesService(IPreferenceStore store) : IUsagePrices
 {
     public const string CurrencyKey = "usage.currency";
 
-    public const string PricePrefix = "usage.price:";
+    public const string PriceKeyPrefix = "usage.price:";
 
     public static string KeyOf(ModelKey key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return PricePrefix + key.Model + "@" + key.Host;
+        return PriceKeyPrefix + key.Model + "@" + key.Host;
     }
 
     public async Task<string> GetCurrencyAsync(CancellationToken cancellationToken)

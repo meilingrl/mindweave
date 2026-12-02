@@ -379,8 +379,6 @@ public class WorkspaceNameSuggestionUiTests
         public Task SetAsync(WorkspaceId workspace, PreparedNames names, CancellationToken cancellationToken) => inner.SetAsync(workspace, names, cancellationToken);
 
         public Task RenamedAsync(WorkspaceId workspace, WorkspaceName name, CancellationToken cancellationToken) => inner.RenamedAsync(workspace, name, cancellationToken);
-
-        public Task ForgetAsync(WorkspaceId workspace, CancellationToken cancellationToken) => inner.ForgetAsync(workspace, cancellationToken);
     }
 
     private static readonly CompositeFormat OfferFormat = CompositeFormat.Parse(UiText.GhostNameHelpFormat);

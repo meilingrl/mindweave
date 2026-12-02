@@ -16,12 +16,13 @@ namespace Mindweave.Application.Workspaces;
 public sealed record PreparedNames(IReadOnlyList<WorkspaceName> Names, DateTimeOffset At, int TitledConversations);
 
 /// <summary>
-/// Each workspace's last suggested names, kept across restarts in the preference store (no migration; per data directory
-/// like every preference). Best effort: a failed read is no names, a failed write is logged and forgotten.
+/// Each workspace's last suggested names, kept across restarts as workspace state (<see cref="IWorkspaceState"/>): they go
+/// with the workspace's delete, and names that arrive after it are not kept. Best effort: a failed read is no names, a
+/// failed write is logged and forgotten.
 /// </summary>
 public interface IWorkspaceNameCache
 {
-    /// <summary>A workspace's names were stored, changed or forgotten. Raised on worker threads.</summary>
+    /// <summary>A workspace's names were stored or changed. Raised on worker threads.</summary>
     event EventHandler<WorkspaceId>? Changed;
 
     /// <summary>The names kept for the workspace, without <paramref name="current"/> (the name it has now); null when none were kept.</summary>
@@ -31,30 +32,22 @@ public interface IWorkspaceNameCache
 
     /// <summary>The workspace now has <paramref name="name"/>: a kept candidate equal to it is dropped (it was taken).</summary>
     Task RenamedAsync(WorkspaceId workspace, WorkspaceName name, CancellationToken cancellationToken);
-
-    /// <summary>The workspace was deleted: its names go too.</summary>
-    Task ForgetAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 }
 
-/// <summary>One preference key per workspace, holding <c>{"names":[…],"at":ms,"count":n}</c>.</summary>
-public sealed partial class WorkspaceNameCache(IPreferenceStore store, ILogger<WorkspaceNameCache> logger) : IWorkspaceNameCache
+/// <summary>One value of workspace state per workspace, holding <c>{"names":[…],"at":ms,"count":n}</c>. Nothing is held in memory.</summary>
+public sealed partial class WorkspaceNameCache(IWorkspaceState store, ILogger<WorkspaceNameCache> logger) : IWorkspaceNameCache
 {
+    /// <summary>Stored key prefix of the workspace's names.</summary>
     public const string KeyPrefix = "workspace.names:";
 
-    // Workspaces deleted during this run (review 2026-11-12): a request still running when its workspace was deleted
-    // answers afterwards, and its names must not be kept for a workspace that is gone. Ids are never reused.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<WorkspaceId, byte> _forgotten = new();
-
     public event EventHandler<WorkspaceId>? Changed;
-
-    public static string KeyFor(WorkspaceId workspace) => KeyPrefix + workspace;
 
     public async Task<PreparedNames?> GetAsync(WorkspaceId workspace, WorkspaceName? current, CancellationToken cancellationToken)
     {
         string? raw;
         try
         {
-            raw = await store.GetAsync(KeyFor(workspace), cancellationToken).ConfigureAwait(false);
+            raw = await store.GetAsync(workspace, KeyPrefix, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -77,19 +70,12 @@ public sealed partial class WorkspaceNameCache(IPreferenceStore store, ILogger<W
     public async Task SetAsync(WorkspaceId workspace, PreparedNames names, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(names);
-        if (_forgotten.ContainsKey(workspace))
-        {
-            return;
-        }
-
         try
         {
-            await store.SetAsync(KeyFor(workspace), Format(names), cancellationToken).ConfigureAwait(false);
-
-            // Deleted while this was written: the forgetting may have run first, so it is done again.
-            if (_forgotten.ContainsKey(workspace))
+            // A request still running when its workspace was deleted answers afterwards (review 2026-11-12): its names
+            // are not kept, since the workspace is gone (or came back by import, with nothing of it kept).
+            if (!await store.SetAsync(workspace, KeyPrefix, Format(names), cancellationToken).ConfigureAwait(false))
             {
-                await store.RemoveAsync(KeyFor(workspace), cancellationToken).ConfigureAwait(false);
                 return;
             }
         }
@@ -117,28 +103,6 @@ public sealed partial class WorkspaceNameCache(IPreferenceStore store, ILogger<W
         {
             await SetAsync(workspace, left, cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    public async Task ForgetAsync(WorkspaceId workspace, CancellationToken cancellationToken)
-    {
-        _forgotten.TryAdd(workspace, 0);
-        try
-        {
-            await store.RemoveAsync(KeyFor(workspace), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-#pragma warning disable CA1031 // A leftover key of a deleted workspace is never read again.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogWriteFailed(logger, ex);
-            return;
-        }
-
-        Changed?.Invoke(this, workspace);
     }
 
     /// <summary>The stored form; anything unreadable or invalid is no names (a name that is no longer valid is dropped).</summary>

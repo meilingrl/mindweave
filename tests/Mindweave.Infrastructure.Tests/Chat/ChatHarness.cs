@@ -177,6 +177,8 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// <summary>The preference store the services remember small choices in (app_state).</summary>
     public IPreferenceStore Preferences => _services.GetRequiredService<IPreferenceStore>();
 
+    public IWorkspaceState WorkspaceState => _services.GetRequiredService<IWorkspaceState>();
+
     /// <summary>Creating and reading resources (docs/design/resources.md).</summary>
     public Application.Resources.ResourceService ResourceService => _services.GetRequiredService<Application.Resources.ResourceService>();
 

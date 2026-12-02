@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Mindweave.Application.Reading;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
@@ -107,7 +106,8 @@ internal sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspace
                 // links are cut before the messages go. Message blocks, reading positions, drafts, context summaries
                 // and archive rows cascade with their messages or conversations; ranges are removed by hand because a
                 // conversation may still be another one's ancestor until both are gone. Summary links and link suggestions
-                // (v13) cascade with their summary nodes, recommendations (v11) with their basis or the workspace.
+                // (v13) cascade with their summary nodes, recommendations (v11) with their basis or the workspace. Its
+                // workspace state (names, hidden choices, the unsent first question) goes here too, whatever its owner.
                 const string InWorkspace = "(SELECT id FROM conversation WHERE workspace_id = $ws)";
                 const string NodesInWorkspace = "(SELECT id FROM summary_node WHERE workspace_id = $ws)";
                 connection.Execute(transaction, "DELETE FROM node_layout WHERE workspace_id = $ws;", ws);
@@ -122,7 +122,7 @@ internal sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspace
                 connection.Execute(transaction, "DELETE FROM conversation WHERE workspace_id = $ws;", ws);
                 connection.Execute(transaction, "DELETE FROM workspace_location WHERE workspace_id = $ws;", ws);
                 connection.Execute(transaction, "DELETE FROM app_state WHERE key = $key AND value = $ws;", ws, ("$key", LastWorkspaceKey));
-                connection.Execute(transaction, "DELETE FROM app_state WHERE key = $key;", ("$key", SqlitePreferenceStore.Prefix + ReadingStateService.NewDraftKey(workspace)));
+                SqliteWorkspaceState.RemoveAll(connection, transaction, workspace);
                 connection.Execute(transaction, "DELETE FROM workspace WHERE id = $ws;", ws);
 
                 // The workspace last left elsewhere comes next; never-visited ones by age, newest first.
