@@ -159,14 +159,21 @@ public static partial class UiText
 
     public static string VersionOrigin(SummaryOrigin origin) => T(origin == SummaryOrigin.Edited ? "Edited" : "Generated", origin == SummaryOrigin.Edited ? "手改" : "生成");
 
-    /// <summary>How far a version covers its conversation and when it was made: "覆盖到第 2 条消息 · 2026年3月14日 09:30".</summary>
+    /// <summary>
+    /// How far a version covers its conversation and when it was made: "覆盖到第 2 条消息 · 2026年3月14日 09:30". A version
+    /// whose earlier messages reached the model as context summaries says so between the two (health check P5-1).
+    /// </summary>
     public static string VersionCoverage(SummaryVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        var compressed = version.MadeFromContextSummaries ? " · " + SummaryFromContextSummaries : string.Empty;
         return T(
-            string.Format(Culture, "Covers up to message {0} · {1}", version.ToSeq + 1, FormatTime(version.CreatedAt)),
-            string.Format(CultureInfo.CurrentCulture, "覆盖到第 {0} 条消息 · {1}", version.ToSeq + 1, FormatTime(version.CreatedAt)));
+            string.Format(Culture, "Covers up to message {0}{1} · {2}", version.ToSeq + 1, compressed, FormatTime(version.CreatedAt)),
+            string.Format(CultureInfo.CurrentCulture, "覆盖到第 {0} 条消息{1} · {2}", version.ToSeq + 1, compressed, FormatTime(version.CreatedAt)));
     }
+
+    /// <summary>The conversation was too long for the summary request: its earlier part was read as context summaries.</summary>
+    public static string SummaryFromContextSummaries => T("earlier messages read as compressed summaries", "较早的对话按压缩摘要读入");
 
     public static string VersionLabel(SummaryVersion version, bool isCurrent, bool isCandidate)
     {
