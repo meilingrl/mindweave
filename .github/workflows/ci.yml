@@ -95,6 +95,11 @@ jobs:
             exit 1
           fi
           echo "No known-vulnerable packages."
+      # The code stays as .editorconfig says (health check M-2: 146 errors had gathered with nothing checking them).
+      # Formatting is the same on every system, so one machine checks it. To fix: dotnet format Mindweave.slnx
+      - name: Format
+        if: matrix.part == 'rest' && runner.os == 'Linux'
+        run: dotnet format Mindweave.slnx --no-restore --verify-no-changes
       - name: Build (warnings are errors)
         run: dotnet build Mindweave.slnx --no-restore -c Release
       # Quarantined tests (intermittent, fix pending; docs/design/testing.md) run in the next step and never block.
