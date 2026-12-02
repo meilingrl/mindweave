@@ -6,8 +6,13 @@ public class ConversationRulesTests
 {
     private static readonly ConversationId Conversation = ConversationId.New();
 
+    /// <summary>
+    /// Until 0.6.56 a failed or interrupted answer never counted, whatever text it kept. Decision D-051 (health check P5-3):
+    /// the model gets the text the user sees, so the latest attempt with text counts however it ended; the cases with text
+    /// that failed or was interrupted were added then.
+    /// </summary>
     [Fact]
-    public void Context_takes_each_question_and_only_its_latest_usable_attempt()
+    public void Context_takes_each_question_and_only_its_latest_attempt_with_text()
     {
         var q1 = User(0, "q1");
         var a1 = Answer(1, "a1", MessageState.Complete);
@@ -18,20 +23,34 @@ public class ConversationRulesTests
         var a3Stopped = Answer(6, "partial", MessageState.Stopped);
         var q4 = User(7, "q4");
         var a4Empty = Answer(8, string.Empty, MessageState.Cancelled);
+        var q5 = User(9, "q5");
+        var a5Failed = Answer(10, "dropped", MessageState.Failed);
+        var q6 = User(11, "q6");
+        var a6Interrupted = Answer(12, "died", MessageState.Interrupted);
 
-        var context = ConversationRules.SelectContext([q1, a1, q2, a2Failed, a2Retry, q3, a3Stopped, q4, a4Empty]);
+        var context = ConversationRules.SelectContext([q1, a1, q2, a2Failed, a2Retry, q3, a3Stopped, q4, a4Empty, q5, a5Failed, q6, a6Interrupted]);
 
-        Assert.Equal(["q1", "a1", "q2", "a2", "q3", "partial", "q4"], context.Select(m => m.Text));
+        Assert.Equal(["q1", "a1", "q2", "a2", "q3", "partial", "q4", "q5", "dropped", "q6", "died"], context.Select(m => m.Text));
+        Assert.Equal([false, true, true, true], new[] { a1, a3Stopped, a5Failed, a6Interrupted }.Select(m => m.IsCutOff));
     }
 
+    /// <summary>
+    /// Until 0.6.56 a failed latest attempt left the question with no answer, even with the complete one before it still on
+    /// the page. Decision D-051 (health check P5-3): a failed attempt with text is sent; one with no text leaves the attempt
+    /// before it in place, as a share already shows it.
+    /// </summary>
     [Fact]
-    public void A_failed_latest_attempt_is_not_replaced_by_an_older_successful_one()
+    public void A_failed_latest_attempt_is_sent_with_its_text_and_without_text_leaves_the_attempt_before_it()
     {
         var q = User(0, "q");
         var ok = Answer(1, "old", MessageState.Complete);
         var failed = Answer(2, "bad", MessageState.Failed, supersedes: ok.Id);
+        var empty = Answer(2, string.Empty, MessageState.Failed, supersedes: ok.Id);
+        var stoppedEmpty = Answer(2, " ", MessageState.Stopped, supersedes: ok.Id);
 
-        Assert.Equal(["q"], ConversationRules.SelectContext([q, ok, failed]).Select(m => m.Text));
+        Assert.Equal(["q", "bad"], ConversationRules.SelectContext([q, ok, failed]).Select(m => m.Text));
+        Assert.Equal(["q", "old"], ConversationRules.SelectContext([q, ok, empty]).Select(m => m.Text));
+        Assert.Equal(["q", "old"], ConversationRules.SelectContext([q, ok, stoppedEmpty]).Select(m => m.Text));
     }
 
     [Fact]

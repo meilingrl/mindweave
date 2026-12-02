@@ -20,10 +20,11 @@ public sealed record ContextItem(Message Message, string Text);
 public static class BranchContext
 {
     /// <summary>
-    /// Ancestors from root to parent, then the conversation itself. Each segment keeps the latest usable attempt
-    /// per question; an ancestor's last message (the next level's source answer) is kept even when it is a
-    /// partial failed or interrupted answer, because the branch is about it. The first question of every branch
-    /// segment is prefixed with its quote, so the model knows which passage the follow-up refers to.
+    /// Ancestors from root to parent, then the conversation itself. Each segment keeps the latest attempt with text per
+    /// question (<see cref="ConversationRules.SelectContext"/>); an ancestor's last message (the next level's source
+    /// answer) is always kept when it has text, because the branch is about it. An answer that did
+    /// not complete is followed by a line saying it was cut off. The first question of every branch segment is prefixed
+    /// with its quote, so the model knows which passage the follow-up refers to.
     /// </summary>
     /// <param name="phrases">The model-facing phrases of the language the request is built in.</param>
     public static IReadOnlyList<ContextItem> Assemble(IReadOnlyList<ContextSegment> ancestors, ContextSegment own, IModelPhrases phrases)
@@ -62,7 +63,8 @@ public static class BranchContext
         var firstQuestion = segment.Quote is null ? null : selected.FirstOrDefault(m => m.Role == MessageRole.User);
         foreach (var message in selected)
         {
-            items.Add(new ContextItem(message, message == firstQuestion ? QuotedQuestion(segment.Quote!, ContentBlocks.TextOf(message.Blocks, phrases), phrases) : ContentBlocks.ContextTextOf(message.Blocks, phrases)));
+            var text = message == firstQuestion ? QuotedQuestion(segment.Quote!, ContentBlocks.TextOf(message.Blocks, phrases), phrases) : ContentBlocks.ContextTextOf(message.Blocks, phrases);
+            items.Add(new ContextItem(message, message.IsCutOff ? text + "\n\n" + phrases.AnswerCutOff : text));
         }
     }
 }

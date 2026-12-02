@@ -83,8 +83,10 @@ public static class ContextPlanner
     /// whole when it fits. Otherwise, in this order, each step taken only while the request still does not fit: older
     /// questions' attachments switch to their summaries (older images are left out); older conversation is summarized as
     /// before; the current question's attachments are sent as their summary and the chunks most relevant to the question.
-    /// When even that does not fit, the question is refused (<see cref="ContextRejection.QuestionTooLarge"/>): nothing is cut
-    /// silently.
+    /// When the current attachments cannot go whole even with the first two steps taken in full, they are cut anyway: the
+    /// first two steps then go only as far as the attachments' smallest form needs, and the attachments take the room left
+    /// (health check P5-4). A run of conversation is never replaced by a summary that is not smaller than it. When even that
+    /// does not fit, the question is refused (<see cref="ContextRejection.QuestionTooLarge"/>): nothing is cut silently.
     /// </summary>
     /// <param name="resources">Every attachment of the conversation chain, each naming the message that carries it.</param>
     /// <param name="phrases">The model-facing phrases of the language the request is built in.</param>
@@ -112,25 +114,37 @@ public static class ContextPlanner
             return new PlanOutcome(null, ContextRejection.QuestionTooLarge);
         }
 
-        // 1. Older questions' attachments as summaries, oldest first.
-        total = layer.ReduceOlder(total, budget);
-
-        // 2. Older conversation as summaries, as before.
         var chunks = Chunks(items, required, [.. ancestors.Select(a => a.Conversation), own.Conversation], cost);
+        var saving = chunks.ToDictionary(c => c, c => c.Items.Sum(i => cost[i]) - SummaryTokens(c, knownSummaryTokens, phrases));
+
+        // The room steps 1 and 2 make for the current attachments: all of them whole when that can be reached; otherwise they
+        // are cut in step 3 whatever happens, so the older material is reduced only as far as their smallest form needs.
+        var current = layer.CurrentTokens;
+        var rest = total - current;
+        var restLeast = rest - layer.OlderSavings - saving.Values.Where(s => s > 0).Sum();
+        var restBudget = budget - (restLeast + current <= budget ? current : layer.CurrentMinimalTokens);
+
+        // 1. Older questions' attachments as summaries, oldest first.
+        rest = layer.ReduceOlder(rest, restBudget);
+
+        // 2. Older conversation as summaries, as before, skipping a run whose summary would not be smaller.
         var summarized = new List<ContextChunk>();
         foreach (var chunk in chunks.Where(c => c.Closed).Concat(chunks.Where(c => !c.Closed)))
         {
-            if (total <= budget)
+            if (rest <= restBudget)
             {
                 break;
             }
 
-            total -= chunk.Items.Sum(i => cost[i]);
-            total += SummaryTokens(chunk, knownSummaryTokens, phrases);
-            summarized.Add(chunk);
+            if (saving[chunk] > 0)
+            {
+                rest -= saving[chunk];
+                summarized.Add(chunk);
+            }
         }
 
         // 3. The current question's attachments as summary and relevant parts, in the room left.
+        total = rest + current;
         if (total > budget)
         {
             total = layer.ReduceCurrent(total, budget);

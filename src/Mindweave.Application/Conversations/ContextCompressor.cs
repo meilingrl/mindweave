@@ -37,7 +37,7 @@ public sealed class ContextCompressionException : Exception
 /// <summary>
 /// Turns a <see cref="ContextPlan"/> into the turns of an answer request (architecture §6.1–6.3). Runs inside the
 /// answer task's own slot, before the answer request: stored summaries are reused, missing ones are written from
-/// the original messages (never from other summaries) with the task's frozen model and key. Every summary request
+/// the original messages (never from stored summaries; a run too large for one request is summarized in pieces and merged) with the task's frozen model and key. Every summary request
 /// is traced under the answer task.
 /// </summary>
 public sealed partial class ContextCompressor(IContextSummaryStore summaries, IChatClient client, IClock clock, ILogger<ContextCompressor> logger)
@@ -51,6 +51,15 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
 
     /// <summary>The least output a chunk summary asks for, however full the window already is (600 characters or 400 words of summary, and some reasoning).</summary>
     public const int MinimumSummaryOutputTokens = 2_048;
+
+    /// <summary>Input a background summary request keeps beside the full output allowance; a smaller window splits evenly.</summary>
+    public const int BackgroundInputFloor = 4_000;
+
+    /// <summary>A run that leaves its summary this much output or more is never cut into pieces.</summary>
+    public const int RunOutputCeiling = 8_192;
+
+    /// <summary>The least input a piece holds, however small the window.</summary>
+    private const int MinimumPieceTokens = 1_000;
 
     /// <summary>A summary that comes back cut off or empty is requested again once, within the same answer task.</summary>
     public const int SummaryAttempts = 2;
@@ -159,16 +168,179 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         return texts.Count == 0 ? summary : summary + "\n\n" + string.Join("\n\n", texts);
     }
 
+    /// <summary>
+    /// A run's summary. A run whose transcript leaves its request less output than <see cref="RunOutputFloor"/> is cut into
+    /// pieces at messages (a message larger than a piece at paragraphs), each summarized, and the piece summaries merged into
+    /// one, in rounds while they are too many for one request (health check P5-1, hand test 2026-12-03).
+    /// </summary>
     private async Task<string> SummarizeAsync(
         GenerationTaskRecord task, ContextChunk chunk, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
     {
-        var transcript = new StringBuilder();
-        foreach (var item in chunk.Items)
+        var messages = chunk.Items
+            .Select(item => (Label: item.Message.Role == MessageRole.User ? T("User: ", "用户：") : T("Assistant: ", "助手："), item.Text))
+            .ToList();
+        var instructions = PromptLibrary.Get("compression");
+        var pieces = Pieces(messages, InputRoom(task.Model, instructions, RunOutputFloor(task.Model)));
+        if (pieces.Count == 1)
         {
-            transcript.Append(item.Message.Role == MessageRole.User ? T("User: ", "用户：") : T("Assistant: ", "助手：")).Append(item.Text).Append("\n\n");
+            return await OneSummaryAsync(task, instructions, pieces[0], apiKey, record, attribution, stop).ConfigureAwait(false);
         }
 
-        var turns = new[] { new ChatTurn(ChatRole.System, PromptLibrary.Get("compression")), new ChatTurn(ChatRole.User, transcript.ToString()) };
+        var parts = new List<string>();
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            var header = T($"Part {i + 1} of {pieces.Count} of the conversation:\n\n", $"对话的第 {i + 1}/{pieces.Count} 部分：\n\n");
+            parts.Add(await OneSummaryAsync(task, instructions, header + pieces[i], apiKey, record, attribution, stop).ConfigureAwait(false));
+        }
+
+        var merge = PromptLibrary.Get("compression-merge");
+        var mergeRoom = InputRoom(task.Model, merge, RunOutputFloor(task.Model));
+        while (true)
+        {
+            var groups = Groups(parts, mergeRoom);
+            var merged = new List<string>();
+            foreach (var group in groups)
+            {
+                var joined = new StringBuilder();
+                foreach (var (part, number) in group)
+                {
+                    joined.Append(T($"Summary of part {number}:\n{part}\n\n", $"第 {number} 部分的摘要：\n{part}\n\n"));
+                }
+
+                merged.Add(await OneSummaryAsync(task, merge, joined.ToString(), apiKey, record, attribution, stop).ConfigureAwait(false));
+            }
+
+            if (merged.Count == 1)
+            {
+                return merged[0];
+            }
+
+            parts = merged;
+        }
+    }
+
+    /// <summary>
+    /// The output an attachment digest request keeps: the usual allowance beside
+    /// <see cref="BackgroundInputFloor"/> of input, or, in a window too small for that, half of what the window allows. A
+    /// reasoning model spends part of it before writing; in a 7,000 window the 2,048 once left was all spent (2026-12-03).
+    /// </summary>
+    internal static int BackgroundOutput(ModelSnapshot model)
+    {
+        var budget = ContextBudget.For(model with { MaxOutputTokens = null });
+        var usable = budget.Capacity - budget.Margin;
+        return Math.Clamp(usable - Math.Min(BackgroundInputFloor, usable / 2), MinimumSummaryOutputTokens, SummaryOutputTokens);
+    }
+
+    /// <summary>
+    /// The least output a run's summary request keeps: half of what the window allows, at most <see cref="RunOutputCeiling"/>.
+    /// A run that leaves more goes in one request, with all the room it leaves (<see cref="SummaryOutputCap"/>); only a larger
+    /// one is cut into pieces.
+    /// </summary>
+    internal static int RunOutputFloor(ModelSnapshot model)
+    {
+        var budget = ContextBudget.For(model with { MaxOutputTokens = null });
+        return Math.Max(MinimumSummaryOutputTokens, Math.Min(RunOutputCeiling, (budget.Capacity - budget.Margin) / 2));
+    }
+
+    /// <summary>Input a summary request may hold beside its instructions while keeping <paramref name="output"/>.</summary>
+    internal static int InputRoom(ModelSnapshot model, string instructions, int output)
+    {
+        var budget = ContextBudget.For(model with { MaxOutputTokens = null });
+        budget = budget with { OutputReserve = output };
+        return Math.Max(MinimumPieceTokens, budget.Available - TokenEstimator.Request([instructions, string.Empty]));
+    }
+
+    /// <summary>
+    /// The transcript in pieces of at most <paramref name="room"/> estimated tokens, cut between messages; a message larger
+    /// than a piece is cut at paragraphs or sentences (<see cref="Core.Resources.ResourceChunker"/>), each part with its label.
+    /// </summary>
+    internal static List<string> Pieces(IReadOnlyList<(string Label, string Text)> messages, int room)
+    {
+        var lines = new List<string>();
+        foreach (var (label, text) in messages)
+        {
+            var line = label + text + "\n\n";
+            if (TokenEstimator.Estimate(line) <= room)
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            var start = 0;
+            var size = 0;
+            var chunks = Core.Resources.ResourceChunker.Split(text);
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                if (size > 0 && size + chunks[i].EstimatedTokens > room - TokenEstimator.Estimate(label) - 1)
+                {
+                    lines.Add(label + text[start..chunks[i].Start] + "\n\n");
+                    start = chunks[i].Start;
+                    size = 0;
+                }
+
+                size += chunks[i].EstimatedTokens;
+            }
+
+            lines.Add(label + text[start..] + "\n\n");
+        }
+
+        var pieces = new List<string>();
+        var current = new StringBuilder();
+        var used = 0;
+        foreach (var line in lines)
+        {
+            var cost = TokenEstimator.Estimate(line);
+            if (used > 0 && used + cost > room)
+            {
+                pieces.Add(current.ToString());
+                current.Clear();
+                used = 0;
+            }
+
+            current.Append(line);
+            used += cost;
+        }
+
+        pieces.Add(current.ToString());
+        return pieces;
+    }
+
+    /// <summary>Piece summaries in groups that fit one merge request, numbered from 1; always at least two to a group, so each round shrinks.</summary>
+    private static List<List<(string Part, int Number)>> Groups(List<string> parts, int room)
+    {
+        var groups = new List<List<(string, int)>>();
+        var current = new List<(string, int)>();
+        var used = 0;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var cost = TokenEstimator.Estimate(parts[i]) + 20;
+            if (current.Count >= 2 && used + cost > room)
+            {
+                groups.Add(current);
+                current = [];
+                used = 0;
+            }
+
+            current.Add((parts[i], i + 1));
+            used += cost;
+        }
+
+        if (current.Count == 1 && groups.Count > 0)
+        {
+            groups[^1].Add(current[0]);
+        }
+        else
+        {
+            groups.Add(current);
+        }
+
+        return groups;
+    }
+
+    private async Task<string> OneSummaryAsync(
+        GenerationTaskRecord task, string instructions, string material, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
+    {
+        var turns = new[] { new ChatTurn(ChatRole.System, instructions), new ChatTurn(ChatRole.User, material) };
         var request = new ChatRequest(task.Model with { MaxOutputTokens = SummaryOutputCap(task.Model, TokenEstimator.Request(turns.Select(t => t.Content))) }, turns);
 
         // A summary is used only when the service says it finished normally: a cut-off summary would silently stand in
@@ -199,9 +371,9 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
     }
 
     /// <summary>
-    /// The output a chunk summary asks for (health check 2026-11-12, item 8): the usual allowance, or less when the chunk
-    /// itself leaves less room in the model's window; a chunk is closed only at a question, so one long pasted message
-    /// makes a large one. Never below <see cref="MinimumSummaryOutputTokens"/>.
+    /// The output a summary request asks for (health check 2026-11-12, item 8): the usual allowance, or less when its input
+    /// leaves less room in the model's window. Input is cut to <see cref="InputRoom"/>, so this is at least about
+    /// <see cref="BackgroundOutput"/>. Never below <see cref="MinimumSummaryOutputTokens"/>.
     /// </summary>
     internal static int SummaryOutputCap(ModelSnapshot model, int inputEstimate)
     {

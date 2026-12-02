@@ -59,6 +59,12 @@ public sealed class SummaryService : ISummaries
     public const int SummaryOutputTokens = 16_384;
 
     /// <summary>
+    /// The least output a summary asks for when a long conversation needs the room: about twice the most reasoning D-015
+    /// measured, beside a summary of a few thousand tokens. A small model keeps at least half its context for the conversation.
+    /// </summary>
+    public const int MinimumSummaryOutputTokens = 8_192;
+
+    /// <summary>
     /// The version of the summary prompt (the "summary" prompt files), for evaluation reports; raise it whenever the text
     /// changes. Version 2 (reply quality, Q9): a gist first, the body by concept, key terms.
     /// </summary>
@@ -188,7 +194,6 @@ public sealed class SummaryService : ISummaries
             return Reject(SummarizeRejection.SummaryInProgress);
         }
 
-        var model = active with { MaxOutputTokens = SummaryOutputTokens };
         var toSeq = messages.Where(m => m.IsFinished).Max(m => m.Seq);
         var covered = messages.Where(m => m.Seq <= toSeq).ToList();
         // The personal note goes with every summary request too, marked as the user's own preferences (requirements §10.9).
@@ -203,12 +208,18 @@ public sealed class SummaryService : ISummaries
         // context in this task's own slot when the conversation does not fit (S3). It is never stored.
         var now = _clock.UtcNow;
         var request = new Message(MessageId.New(), conversation, toSeq + 1, MessageRole.User, ContentBlocks.FromText(Request), MessageState.Complete, 0, null, null, null, now, now);
-        var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
-        var planned = await PlanAsync(conversation, [.. covered, request], budget.Available - system.Sum(t => TokenEstimator.Message(t.Content)), cancellationToken).ConfigureAwait(false);
+        // The conversation is planned beside the least output (health check P5-1): the full 16,384 came out of the input
+        // space, so a conversation an answer still sends whole was summarized from context summaries, and a small model
+        // refused every summary. What the input leaves goes to the output, up to the full cap.
+        var systemTokens = system.Sum(t => TokenEstimator.Message(t.Content));
+        var budget = await _budgets.BudgetForAsync(active with { MaxOutputTokens = OutputFloor(active) }, cancellationToken).ConfigureAwait(false);
+        var planned = await PlanAsync(conversation, [.. covered, request], budget.Available - systemTokens, cancellationToken).ConfigureAwait(false);
         if (planned.Plan is not { } plan)
         {
             return Reject(SummarizeRejection.TooLongForModel);
         }
+
+        var model = active with { MaxOutputTokens = OutputFor(budget, plan, systemTokens) };
 
         var task = new GenerationTaskRecord(
             GenerationTaskId.New(), GenerationTaskKind.Summary, conversation, null, model, [.. plan.RawItems.Select(i => i.Message.Id).Where(id => id != request.Id)], now,
@@ -243,6 +254,26 @@ public sealed class SummaryService : ISummaries
     }
 
     public Task StopAsync(GenerationTaskId task) => _generation.StopTaskAsync(task);
+
+    /// <summary>
+    /// The output a summary keeps however long the conversation: <see cref="MinimumSummaryOutputTokens"/>, or less on a small
+    /// model so that at least half the context is left for input (never less than a quarter of the context).
+    /// </summary>
+    internal static int OutputFloor(ModelSnapshot model)
+    {
+        var budget = ContextBudget.For(model with { MaxOutputTokens = null });
+        var halfForInput = budget.Capacity - budget.Margin - (budget.Capacity / 2);
+        return Math.Min(MinimumSummaryOutputTokens, Math.Max(budget.Capacity / 4, halfForInput));
+    }
+
+    /// <summary>
+    /// The output a summary asks for: all the room its input leaves, up to <see cref="SummaryOutputTokens"/>. A plan with
+    /// context summaries keeps the floor it was planned with, since those summaries are only estimated until written.
+    /// </summary>
+    internal static int OutputFor(ContextBudget budget, ContextPlan plan, int systemTokens) =>
+        plan.IsCompressed
+            ? budget.OutputReserve
+            : Math.Clamp(budget.Capacity - budget.Margin - budget.Predict(plan.EstimatedTokens + systemTokens), budget.OutputReserve, SummaryOutputTokens);
 
     public async Task<AdoptCheck?> CheckAdoptAsync(SummaryNodeId node, CancellationToken cancellationToken)
     {

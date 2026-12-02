@@ -78,7 +78,14 @@ public sealed record SummaryVersion(
     GenerationTaskId? Task,
     string? Model,
     DateTimeOffset CreatedAt,
-    string? ShortTitle = null);
+    string? ShortTitle = null)
+{
+    /// <summary>
+    /// The conversation did not fit the request whole: its earlier part reached the model as context summaries (health check
+    /// P5-1). Read from the task that wrote the version; false for an edit or a version whose task is gone.
+    /// </summary>
+    public bool MadeFromContextSummaries { get; init; }
+}
 
 /// <summary>Read state of one version (U2). <see cref="Source"/> is null while unread.</summary>
 public sealed record SummaryReadState(SummaryVersionId Version, ReadSource? Source, double MaxProgress, string? Locator)

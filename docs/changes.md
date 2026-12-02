@@ -17,6 +17,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.61 · 2026-12-03
+
+- Changed what the next question sends after an answer that did not complete: a failed or interrupted answer that kept text is sent, marked as cut off, as a stopped one now is too; after a regenerate that ended with no text, the complete answer before it is sent (health check P5-3, D-051, requirements v0.43)
+- Changed 总结 (Summarize) to read the conversation whole while it fits the model: on default settings about 20,600 estimated tokens instead of about 12,400; only a longer conversation is read partly from context summaries, and the summary page then says 较早的对话按压缩摘要读入 (P5-1, D-053)
+- Changed a current attachment too long to go whole to be cut before the older conversation is summarized; earlier turns are reduced only as far as the attachment's smallest form needs, and never replaced by a summary that is not smaller (P5-4, architecture §15.4)
+- Fixed every 总结 being refused on a model with a context capacity of about 18,000 tokens or less (P5-1)
+- Fixed context summaries and attachment digests coming back empty on a small window: a part too big for one request is summarized in pieces and the pieces merged, each request leaving half the window for the reply (found in your hand test of P5-1 at a 7,000-token window)
+- Try: set a model's 上下文容量 to 8000 and press 总结 on a long conversation; the summary is made and its page says 较早的对话按压缩摘要读入
+- Not verified: no real model was called after the last fix; how well split-and-merged summaries read on a small window; whether a reasoning model fits a summary into 8,192 tokens; how models take the cut-off mark; Windows. Your hand test on 2026-12-02 found the small-window fault; after its fix you ended the test ("you fixing it is enough")
+
 ## 0.6.60 · 2026-12-02
 
 - Fixed 移除所有密钥 (Remove all keys) leaving a started MCP server running with its secret: a local command still had it in its environment, an address still sent the header. Every server with secrets is now stopped before its keys are deleted; it keeps its settings, and starting it again says its secrets can't be found. A locked key store still changes nothing (health check P3-4)

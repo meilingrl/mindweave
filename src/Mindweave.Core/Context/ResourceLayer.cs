@@ -94,6 +94,15 @@ internal sealed class ResourceLayer
     /// <summary>The least the attachments can cost: older ones at their smallest form, current ones as summary and one chunk.</summary>
     public int MinimalTokens => _entries.Sum(e => e.Minimal);
 
+    /// <summary>What the current question's attachments cost in their present form.</summary>
+    public int CurrentTokens => _entries.Where(e => e.Current).Sum(e => e.Tokens);
+
+    /// <summary>The least the current question's attachments can cost: summary and one chunk, or whole when that is smaller.</summary>
+    public int CurrentMinimalTokens => _entries.Where(e => e.Current).Sum(e => e.Minimal);
+
+    /// <summary>What older questions' attachments save at most by switching to their smallest form.</summary>
+    public int OlderSavings => _entries.Where(e => !e.Current).Sum(e => e.Tokens - e.Minimal);
+
     public int ReduceOlder(int total, int budget)
     {
         foreach (var entry in _entries.Where(e => !e.Current))
