@@ -26,6 +26,8 @@ That a summary reuses compression when over budget is decided (`docs/history/des
 
 **How bad.** The summary is the thing the user keeps and builds the network from. For any conversation past about 12,000 characters, on default settings, most of it is a summary of digests made for another purpose, and it looks the same as one made from the whole text. Filling in the real capacity (64,000 or more) moves the line out but does not remove it.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P5-1.md](repro/P5-1.md). The session read the path against the code at `health-0.7-audited` and it holds: `SummaryService.cs:191` asks for `SummaryOutputTokens` (16,384) of output, and the plan at `:206-211` fits the input into what the budget leaves after that reserve, or refuses.
+
 ## P5-2: A question that is only an attachment, with web search 开, searches the web with the opening of the attachment
 
 **What the user does.** Starts a new exploration with web search set to 开 (On). Attaches a file, or pastes a long text (which becomes a 粘贴的文字 attachment), types nothing, and sends.
@@ -42,6 +44,8 @@ That a summary reuses compression when over budget is decided (`docs/history/des
 The same happens on a retry of such a question, and on a second attachment-only question asked before the conversation has a title.
 
 **How bad.** The promise breaks in both directions: text the user did not send as a search leaves the app, and the model answers with search results the user's question never asked for. It needs 开 and an empty question together, so it is not the common case; pasting a long text and sending it as it is, is. No test asks an attachment-only question with 开 (`WebRunFlowTests`, `RunLoopTests`).
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P5-2.md](repro/P5-2.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `AnswerRunner.Run.cs:123`: when the typed question is empty, the query falls back to the question turn's content, which holds the attachment's text.
 
 ## P5-3: An answer that failed or was interrupted with text on screen is not sent with the next question; after a failed regenerate, neither is the complete answer before it
 
@@ -66,6 +70,8 @@ The rule itself is intended: `ConversationRulesTests` fixes both cases (`Context
 
 **How bad.** Nothing is lost and retry is one click away. But this is the plainest case of the promise: text is on the page, in the conversation, and the model answers as if it were not there, with no sign. A dropped connection late in a long answer is an ordinary event.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P5-3.md](repro/P5-3.md). The session read the path against the code at `health-0.7-audited` and it holds: `Message.CountsAsContext` leaves out failed and interrupted answers whatever text they hold.
+
 ## P5-4: A current attachment larger than the budget turns the whole earlier conversation into summaries first, even a short one
 
 **What the user does.** Talks for a few turns, then attaches a document longer than the model can take (with the default capacity and tools on, more than about 18,000 Chinese characters or 18 pages of English) and asks about it in the light of what was said.
@@ -83,6 +89,8 @@ A chunk is replaced without asking whether that saves anything. A 550-token exch
 The order is the one architecture §15.4 gives. It does not say what happens when only step 3 can help. `ResourceLayerTests` covers an over-large attachment only as the first question, and older attachments only with a short current one. Row requirements-6 of the 2026-11-12 batch (the planner may summarize the latest exchange first; low, never verified, 待决定 in the low triage) is the same weakness seen without attachments.
 
 **How bad.** The answer carries both notes (较早的对话已压缩为摘要发送, and the attachment note), so the user is told that something was shortened. What the user is not told is that it was avoidable: the conversation would have fitted. The cost is one answer made from digests of the last few turns, and a wait for one summary request per chunk.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P5-4.md](repro/P5-4.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `ContextPlanner.cs:119-131` summarizes chunks while the total is over the budget, and only after that loop reduces the current attachment, so the older conversation is summarized first.
 
 ## Found sound
 

@@ -25,6 +25,8 @@ For keys the design weighed the same cost and accepted it, because a key can be 
 
 **How bad.** Permanent loss of user files in the one flow the app itself names as the way back. It needs no fault, no crash and no unusual timing: one restore from the storage page with any attachment newer than the chosen backup. The database part of the promise holds; the attachment part does not.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P1-1.md](repro/P1-1.md). The session ran the test again on 2026-12-02; the output is quoted in the reproduction. The session read the path against the code at `health-0.7-audited` and it holds: `SqliteDatabase.cs:180` drops the replaced database after an in-app restore; the start-up sweep of `FileResourceBlobStore` then counts only the live database and the leftovers, not the "before restore" backup.
+
 ## P1-2: An original that live data needs can exist only inside a backup's folder, and deleting or erasing that backup removes it
 
 **What the user does.** The user deletes a workspace, or conversations, that hold attachments. Later the user restores the backup made before that delete, from the storage page. The dialog says "Restoring brings back what was deleted then" (`src/Mindweave.Desktop/Text/UiText.Backups.cs:38`). The user opens a few of the restored conversations, not all. Some time later the user either deletes that backup from the list (it is the largest one, because it carries the originals), or deletes something else and runs 彻底清除已删除的内容.
@@ -43,6 +45,8 @@ The tests cover the two halves apart: an original is put back when asked for (`R
 
 **How bad.** Permanent loss of attachment originals of live conversations, with no fault involved. It takes a restore of a pre-delete backup followed by a clean-up, which is the natural order: restore, see that it worked, tidy the list. It is most likely after restoring a deleted workspace, where nobody opens every conversation first.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P1-2.md](repro/P1-2.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `SqliteBackupFiles.Delete` removes a backup's originals folder through `BackupResources.DeleteFor` without asking whether a live row still needs a file in it; `ResourceService.HasOriginalAsync` and `OpenOriginal` recover a file from a backup only when it is opened.
+
 ## P1-3: The way back after an upgrade that the daily script and its document name cannot lower the data's version
 
 **What the user does.** The owner publishes a daily build that upgrades the data (v20 to v23 is the next one), finds the new build wrong, and runs `scripts/daily.sh rollback`. The script refuses and says: "first restore the backup made before the upgrade (in the app: 设置 › 数据与存储 › 备份 …). Then run rollback again" (`scripts/daily.sh:339`–`:343`). `docs/design/daily-build.md:23` says the same. The owner restores the upgrade backup on the storage page and runs `rollback` again.
@@ -58,6 +62,8 @@ The tests cover the two halves apart: an original is put back when asked for (`R
 By the code, what would work is not written down: with the app closed, start `~/Applications/Mindweave-daily/previous/Mindweave` directly and restore from its "newer version" page (the newer data then stays as "replaced" data and keeps its originals), or copy a database file over `mindweave.db` by hand. I did not run either. `scripts/script-checks.py` runs `rollback` only where both builds have the same schema.
 
 **How bad.** No row is destroyed by this alone; the newer data stays in the "Before restore" backup. But the one written procedure for leaving a bad upgrade fails at the moment it is needed, on the owner's real data, and following it costs the attachments of P1-1 and resets the live data for nothing. STATUS.md tracks that a build before v23 cannot open upgraded data; it does not track that the stated way back is closed.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P1-3.md](repro/P1-3.md). The session read the path against the code at `health-0.7-audited` and it holds: `SqliteDatabase.RestoreInPlaceCore` opens the restored file with `OpenCore(restoredFrom: backup)` (line 176), which migrates it; `scripts/daily.sh:337-343` then refuses again. Its message also names the file in the backup folder, which is the route that would work.
 
 ## Found sound
 

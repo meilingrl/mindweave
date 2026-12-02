@@ -9,7 +9,7 @@ Run on macOS at the audited commit `f8b0463` (0.6.53), 2026-12-01, with no revie
 | Format | `dotnet format Mindweave.slnx --verify-no-changes` | **fails: 146 errors** in 10 files, 131 of them in `tests/Mindweave.TestHost/Program.cs`. See M-2 |
 | Vulnerable packages | `dotnet list Mindweave.slnx package --vulnerable --include-transitive` | none, in any project |
 | Outdated packages | `dotnet list Mindweave.slnx package --outdated` | Avalonia 12.1.4 → 12.2.0; LiveMarkdown 2.5.1 → 2.8.0; ModelContextProtocol.Core 2.3.1 → 2.4.0; SkiaSharp 3.119.4 → 4.158.0; Microsoft.Data.Sqlite and Microsoft.Extensions 10.0.13 → 11.0.0; Microsoft.CodeAnalysis.CSharp 4.14.0 → 5.12.0; xunit.v3 3.2.2 → 4.0.3; Microsoft.NET.Test.Sdk 18.11.0 → 18.12.0 |
-| CI on `main` | `gh run list --branch main` | `ci`: green on 0.6.51 and 0.6.52; the run for 0.6.53 was still going when this was written. `performance`: **red**. See M-1 |
+| CI on `main` | `gh run list --branch main` | `ci`: green on 0.6.51 and 0.6.52; the run for 0.6.53 was still going when this was written, and finished green (checked 2026-12-02). `performance`: **red**. See M-1 |
 | Performance budgets | `scripts/perf.sh` | **3 budgets missed**, locally as on CI. See M-1 |
 | Release build starts | `dotnet publish src/Mindweave.Desktop -c Release`, then the program started with a data folder of its own | passed: still running after 12 s, and it created its database, log folder and instance lock |
 

@@ -18,6 +18,8 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run, a
 
 **How bad.** The run ends and the failure can be read, so the user is not stuck. But on this protocol every run that reaches a limit after using tools loses its answer after the time and tokens were spent, and retrying does not help. The refusal is the provider's known behaviour (the error text is listed in public error references); it was not run against the real service in this review, and one real check settles it (a run with a request limit of 2). STATUS.md lists "Messages beyond three real checks" as not verified; this is one concrete case behind that line.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P4-1.md](repro/P4-1.md). The session read the path against the code at `health-0.7-audited` and it holds: `AnswerRunner.Run.cs:444` leaves `Tools` null when no tool is offered, as on the last request; `MessagesClient.cs:321` then writes no `tools` while the history still holds tool blocks.
+
 ## P4-2: A model request cut by the run's time limit while it writes the answer leaves half an answer, and a second answer starts after it
 
 **What the user does.** Asks a question that becomes a run (tools are on by default, the model declares tool calls, some tool has something to find). The run's duration (5 minutes by default, `src/Mindweave.Core/Runs/Runs.cs:70`) is reached while a model request is still writing answer text. Two ways to get there: a slow model, for example a server on this machine, that needs more than 5 minutes for one long answer; or a run with several tool rounds whose answering round is under way when the 5 minutes end.
@@ -36,6 +38,8 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run, a
 
 **How bad.** The answer ends and can be read, but what the user reads is a broken-off answer followed by the same answer again, and it can be marked complete. Requirements §10.4.4 item 2 says a whole run produces one answer. With a slow model the user cannot get past it by retrying. The ways out are a longer time limit in Settings › Tools (30 minutes at most) or turning tools off; the note under the answer names the time limit but says the model "answered from the results it already had", and does not say where the limit is set.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P4-2.md](repro/P4-2.md). The session read the path against the code at `health-0.7-audited` and it holds: `AnswerRunner.Run.cs:221-224` and `:253-259`: a request cut by the run's deadline that is not the last sets `reached` and continues, and nothing checks whether it had already written text into the live answer.
+
 ## P4-3: An empty reply after tool results ends the run as complete when an earlier round wrote a line
 
 **What the user does.** Asks a question that becomes a run. The model writes a line before calling a tool (the requirements' own example: "我先查一下附件"), the tool runs, and the model's next reply has no text and calls no tool.
@@ -52,6 +56,8 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run, a
 
 **How bad.** The user can read the answer and regenerate it, so the run is not stuck. But the state is wrong: "complete" for an answer that was never given. How often a real model does this with the app's requests was not measured. Together with P4-2 it also means a broken-off half answer followed by an empty last reply is stored as complete.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P4-3.md](repro/P4-3.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `AnswerRunner.Run.cs:290` measures "empty" on the whole answer, not on this reply, so the check at `:312-318` lets an earlier line stand as the answer.
+
 ## P4-4: A round cut off while calling a tool ends the run when the model wrote a line first; the design sends it to the last request
 
 **What the user does.** Asks a question that becomes a run. In a middle round the model writes a line ("I'll look this up."), starts a tool call, and the service stops the reply at the output limit before the call is whole. This needs a small output limit or a model that spends most of its output on thinking.
@@ -65,6 +71,8 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run, a
 - The test of this case passes because the fake client sends a shape no adapter produces: calls together with a cut-off end (`tests/Mindweave.Testing/FakeChatClient.cs:264-265`, used by `RunLoopTests.A_middle_round_cut_off_while_calling_a_tool_goes_to_the_last_request_without_running_the_call`).
 
 **How bad.** Small for the promise: the answer ends, the reason is true, and the user can retry or raise the output limit. It is listed because the green test hides that half of L6 cannot happen in the app.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P4-4.md](repro/P4-4.md). The session read the path against the code at `health-0.7-audited` and it holds: The adapters drop calls from a cut-off reply (`ChatCompletionsClient.cs:176-185`, `MessagesClient.cs:179-185`, `ResponsesClient.cs:122-135`), so the branch at `AnswerRunner.Run.cs:297` cannot be reached; `FakeChatClient.CutOffCalling` sends calls with `Truncated = true`, a shape no adapter produces.
 
 ## Found sound
 

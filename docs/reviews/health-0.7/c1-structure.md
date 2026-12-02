@@ -27,6 +27,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 
 **Size and protection.** S. One new file, about 75 mechanical edits, one test. Events stay C# events, so no interface and no view model changes. Protected by `UnexpectedFailureTests` (extended in `e14cbf8`), `ViewRebuildTests`, `SidebarStatusTests`, `ExitStopTests`, and the new source test.
 
+**Challenged** ([repro/C1-1.md](repro/C1-1.md)): stands. Strongest objection: No subscriber has ever thrown; the one fix of this class came from an audit that called it latent, and two of the four cited commits are about unsubscribing, which the shape leaves alone.
+
+**Settled** (the session, 2026-12-02). The reviewer's shape, with the challenger's adjustments: one helper that calls each subscriber in its own try and logs, every raise in Application through it, and one source test. Leave `ActivityChanged` as it is; include `GenerationCoordinator.cs:536` and `:540`; the test harness fails a test when the helper logs, except where a test throws on purpose; `failure-handling.md` states both halves (raise through the helper; a handler only checks a flag and posts). Rated as latent. Size: S. Class: ranked. Read against the code at `health-0.7-audited`: 27 events in 15 files and 75 raises (the same `grep`); `GenerationCoordinator.cs:728-745` raises unguarded.
+
 ## C1-2: Three hand-kept lists that every feature must edit
 
 **The problem.** Composition is correct, but it is written as three long hand-kept lists, and every new page, dialog or service has to edit them: the constructor of `PageFactory`, the body of `AddMindweaveApplication`, and `CompositionRoot`. Two of them are the source files most often changed on both sides of a merge. The repository rules name the migration number and the version as "resources of which there can be only one" (AGENTS.md, Parallel agents, rule 3). These lists are a third such resource, and nothing manages them.
@@ -47,6 +51,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 - The three services of `CompositionRoot.cs:82-84` move into those calls. `ManualBackupFlowTests` takes them from the harness.
 
 **Size and protection.** M. `CompositionTests` resolves every registration of both providers and both are built with `ValidateOnBuild` (`CompositionRoot.cs:25`). Pages built by type are not covered by that, so one test is added first: every `ContentRoute` type has a page and it builds. `GalleryTests` renders the pages; `ViewModelBoundaryTests` keeps checking their constructors.
+
+**Challenged** ([repro/C1-2.md](repro/C1-2.md)): stands with a different shape. Strongest objection: Replayed, only `PageFactory.cs` really collides; `ApplicationServices.cs` conflicted once in eleven merges. Pages built by type lose the compile-time check and bring back what architecture-4 removed.
+
+**Settled** (the session, 2026-12-02). The challenger's: now, move the three registrations of `CompositionRoot.cs:82-84` into `AddMindweaveApplication`, and the two flow tests take them from the harness. `AddMindweaveApplication` stays one list. `PageFactory` changes only before the 0.7.x lines start, after C3-8 makes the page parameters required: the route switch stays, each arm builds its page with `ActivatorUtilities`, and one test builds every route's page. Size: S, then M. Class: ranked. Read against the code at `health-0.7-audited`: `PageFactory.cs:14-58` (44 parameters); `CompositionRoot.cs:82-84`.
 
 ## C1-3: A session of services is started by a view-layer class and ended by the composition file
 
@@ -76,6 +84,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 
 **Size and protection.** M. Protected by `StartupFailureTests`, `LanguageSwitchTests`, `ViewRebuildTests`, `CompositionTests`, the restore, erase-all and exit desktop tests, and `ExitStopTests` for the end order. The two test changes come first and fail on today's code, which shows they see it.
 
+**Challenged** ([repro/C1-3.md](repro/C1-3.md)): stands with a different shape. Strongest objection: A kept start outcome is true for one moment, so a session holder in Application would not unify the entry points; the workbench and the root navigator stay the true holders.
+
+**Settled** (the session, 2026-12-02). The challenger's, with no new class: the two tests by type first (`ViewModelBoundaryTests` exempts adapter types, not the namespace; `LayeringTests` checks against the Infrastructure assembly), both failing today. `AppStartup` takes `AppEnvironment`, `IWorkspaces` and `IAppearance`, and drops `AppPaths` and `WorkspaceNamePreparer`. `StartupCoordinator` goes behind one interface and also loads the marks. `health.Start()` moves to `AppSession.Build`. `EndAsync` stays. This is one fix with P6-1. Size: S (was M). Class: architectural, architecture §2: the Desktop reaches each Application service through one interface, and references Infrastructure only at startup composition. Read against the code at `health-0.7-audited`: `AppStartup.cs:40-54` (concrete services, `AppPaths` at `:53`); `ViewModelBoundaryTests.cs:21-27`; `LayeringTests.cs:53`.
+
 ## C1-4: Who holds a key is written down three times, inside `Application.Credentials`
 
 **The problem.** `Application.Credentials` is the lowest part of key handling, yet it must know every feature that stores a key reference. The list of holders (model connections, the web search key, MCP servers, unfinished tasks) is written out three times. Each copy reads the holders' storage its own way, and two of them read another feature's raw preference instead of asking that feature.
@@ -97,6 +109,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 
 **Size and protection.** S. Protected by `KeySweepTests`, the key removal tests and the diagnostic package tests, with `SeamTests.Only_the_request_paths_read_credentials` as it is. One test is added: a holder registered in a test is seen by the sweep, the scrubbing and Remove all keys.
 
+**Challenged** ([repro/C1-4.md](repro/C1-4.md)): stands with a different shape. Strongest objection: An interface would put the read order of the sweep, which deletes keys, into registration order in another project; the precedent cited, `SaveBeforeClose`, is one class with an explicit list.
+
+**Settled** (the session, 2026-12-02). The challenger's: one class in `Application.Credentials` holds the one explicit list (connections, web search, MCP servers, unfinished tasks) and reads storage as the sweep does now. `KeySweep` and `StoredKeys` ask it. One test: one key of each kind is kept by the sweep and known to the scrub. Do it with the fix of P3-2, which changes the same sweep. Size: smaller than S. Class: ranked. Read against the code at `health-0.7-audited`: `KeySweep.cs:141-154` and `StoredKeys.cs:102-114`: two reads of the holders, the second without unfinished tasks.
+
 ## C1-5: The window's dialogs are listed by name in five places
 
 **The problem.** There is no notion of "a dialog of the window". Each dialog is a named property of `RootViewModel`, a named block of `RootView.axaml`, a registration, and, for some, named code-behind and a named line in the language switch. The lists are kept in step by hand, and they have started to differ.
@@ -117,6 +133,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 
 **Size and protection.** Step 1 is S, step 2 is M. Protected by the dialogs' UI and gallery tests, the keyboard tests of `a05b5e2`, `LanguageSwitchTests` and `CompositionTests`. In step 2 the ten test lookups of a scrim by name (`"ShareDialog"` and the like) move with the names into the dialogs' views. The look does not change; the owner sees screenshots of each dialog before and after.
 
+**Challenged** ([repro/C1-5.md](repro/C1-5.md)): stands with a different shape. Strongest objection: Drawing the dialogs with an `ItemsControl` is the costly, risky step: the exit prompts sit between the dialogs in drawing order, and the tests find scrims by name. Step 1 alone adds a hand-kept list.
+
+**Settled** (the session, 2026-12-02). The challenger's: `IWindowDialog` with `IsOpen` and `IsBusy`, `Busy` asks the list, and a `CompositionTests` check that every registered dialog is in it. The named scrims stay in `RootView.axaml`. The four inline dialogs move into views of their own, and the redundant focus handlers go. No change to the look. Size: S, then S to M. Class: ranked. Read against the code at `health-0.7-audited`: `LanguageSwitch.cs:352-368` names nine dialogs and not `DiagnosticPackage`, which `RootViewModel.cs:51` holds.
+
 ## C1-6: EXC-3 holds, but "closed" is two states in two layers, and one of them needs no exception
 
 **The problem.** `InvalidOperationException` is caught as a signal in five places (`CatchPolicyTests.InvalidOperationAsSignal`). EXC-3 plans one dedicated exception "for a closed or shutting-down state". The five catches wait for two different things: generation refusing new work, and the database not being open. They are thrown in different projects and mean different things to the caller. One shared type would join them again.
@@ -136,6 +156,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. S
 - `CatchPolicyTests.InvalidOperationAsSignal` becomes empty and is removed, with the test now refusing every such catch.
 
 **Size and protection.** S. Protected by `ExitStopTests` (titles after an exit began), the flow tests of recommendations, link suggestions and name suggestions, the tests of the blob sweep, and `CatchPolicyTests` itself.
+
+**Challenged** ([repro/C1-6.md](repro/C1-6.md)): stands with a different shape. Strongest objection: The five entries of the test's list are not the whole class: `SummaryNaming.cs:170` stores a row and calls the throwing `Enqueue`, and the write queue signals "closing" as `ObjectDisposedException`.
+
+**Settled** (the session, 2026-12-02). The challenger's, joined with C4-1 and C4-4: the titler and summary naming call `EnqueueOrCancelAsync`, a defect fix of its own with one test per kind. The three transient callers get a result value from `TryRequestTransientAsync` (C4-1), so generation needs no exception type. Storage gets `StorageClosedException`, thrown at the five `SqliteDatabase` sites and the two `SqliteWriteQueue` sites. `InvalidOperationAsSignal` then goes. Size: S. Class: ranked. Read against the code at `health-0.7-audited`: `GenerationCoordinator.cs:222`; `ConversationTitler.cs:141`; `SummaryNaming.cs:170`; `SqliteWriteQueue.cs:27`, `:42`.
 
 ## Well built
 

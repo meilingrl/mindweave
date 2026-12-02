@@ -1,6 +1,6 @@
 # C2 Hotspots in Application and Infrastructure
 
-Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. Three findings, ordered by cost. Line numbers are those of the audited commit. None of the three breaks a rule written in `docs/architecture.md`.
+Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. Three findings, ordered by cost. Line numbers are those of the audited commit. None of the three breaks a rule written in `docs/architecture.md`. (The session classifies the record half of C2-1 as architectural; see its settled part.)
 
 The maintainability items of STATUS.md: "splitting `AnswerRunner.RunAsync`" holds, and C2-1 gives its cut. "The ConversationService extraction" holds, and C2-2 gives its cut. EXC-3 and EXC-4 hold; C1-6 and C1-1 give their cuts, and nothing read here speaks against them. The items of the 2026-11-06 structure review in these two projects were carried out, except one shared skeleton for the three task runners, which belongs to C4.
 
@@ -32,6 +32,10 @@ The maintainability items of STATUS.md: "splitting `AnswerRunner.RunAsync`" hold
 
 **Size and protection.** M. Protected by `RunLoopTests` (26 tests), `RunFlowTests` (21), `WebRunFlowTests` (22), `McpRunFlowTests` (22), `ConversationFlowTests`, `ThinkingPhaseTests`, `ContextCompressionTests`, `UnexpectedFailureTests`, `StreamDropTests` and `RequestOrderTests`. One test of `RunLoopTests` fixes that each request of a run begins with what the previous one sent. First step, before any move: a table test of today's endings and records, with the P4 cases written as they behave now. The refactoring then changes nothing, and each fix is a commit of its own.
 
+**Challenged** ([repro/C2-1.md](repro/C2-1.md)): stands with a different shape. Strongest objection: A request's record is the caller's verdict, not a fact of the transport, so a send method that records before the caller decides changes what failure details show. A table with one row per rule of the design holds the same gaps as P4.
+
+**Settled** (the session, 2026-12-02). The challenger's: first, as a defect fix, in a run the record, the step and the ending come from one decision (no finish event, an empty reply), with one test per case inside a run. Then one reply value built in one place, with the trace closed by the caller; the compressor asks through `RequestCompleteTextAsync`; a pure `AfterReply` with a full grid test, plus one contract test per adapter for the shapes the grid assumes (the P4-4 class); a small state for composing requests, before the 0.7.x worktrees start. Size: S for the defect fix, M in all. Class: architectural for the record only: architecture §15.10 says a failed model request fails "that step and the answer", and the run records the step as completed. The reviewer judged that none of C2 breaks a rule; the session classifies the record half by the design's rule. D-042 then requires the first step before 0.7.0. The rest is ranked with the other findings. Read against the code at `health-0.7-audited`: `AnswerRunner.Run.cs:241-246` records the request and the step before the check at `:291`; `AnswerRunner.cs:224-228` fails the same stream in an answer without tools.
+
 ## C2-2: Accepting a question is written three times, and what grows with every feature is request planning
 
 **The problem.** `ConversationService` is the file of the two projects that most tasks touch. It is not large because conversations have many use cases. It is large because it holds a second job: deciding what an answer request will contain (context plan, instructions, personal note, matching summaries, tools, web state, attachments, room for a run). That job has no type. So start, ask and retry each walk through it step by step, and every new input to a request is threaded through three methods, a growing list of overloads and a hand-made size estimate.
@@ -61,6 +65,10 @@ The maintainability items of STATUS.md: "splitting `AnswerRunner.RunAsync`" hold
 
 **Size and protection.** M. Protected by `ConversationFlowTests`, `BranchFlowTests`, `ContinueInBranchFlowTests`, `AttachmentFlowTests`, `RunFlowTests`, `WebRunFlowTests`, `MatchingSummariesTests`, `PersonalNoteTests`, `ModelRolesTests`, `TokenCalibrationFlowTests` and `RequestOrderTests`. Two steps: the planner first, with the three paths still separate and calling it; then the one accept path and the `Question` record. Neither step changes behaviour.
 
+**Challenged** ([repro/C2-2.md](repro/C2-2.md)): stands with a different shape. Strongest objection: The planner class gets credit for cures that do not come from it. Inside the service, one prepare step and one accept step already end the three-times edits. An internal planner cannot shorten a public constructor.
+
+**Settled** (the session, 2026-12-02). The challenger's: first, inside the service, a private `PrepareAsync` and `AcceptAsync`; the conversation row is read once, and the ready check returns the model it read, which closes the null model and the repeated reads. `ContextInputs.Plan` is one static home for the planner call. The move of planning out comes later, and says whether the planner is public. The size estimate goes with C2-1, the `Question` record with quoting, and the summary path's note guard is a small fix of its own. Size: S, then M. Class: ranked. Read against the code at `health-0.7-audited`: `ConversationService.cs:354-361`, `:450-457` and `:517-524` are the same block.
+
 ## C2-3: The transport every protocol needs lives inside the Chat Completions adapter, and the two new adapters copied its skeleton without its hardening
 
 **The problem.** `ChatCompletionsClient` is two things in one class: the HTTP transport any protocol needs (time limits, error mapping, key scrubbing, reading a stream of events) and the Chat Completions protocol with the quirks of its many relays. The Messages and Responses adapters were written beside it by copying the skeleton and calling its statics. What the first adapter learned from real services is tied into its own methods, so the copies did not get all of it.
@@ -89,6 +97,10 @@ The maintainability items of STATUS.md: "splitting `AnswerRunner.RunAsync`" hold
 - The embedding client of 0.8.x is then `AiHttp` and one body.
 
 **Size and protection.** M. Protected by `ChatCompletionsClientTests`, `MessagesClientTests`, `ResponsesClientTests`, `LocalServerClientTests` and `SseReaderTests`; the bodies are asserted directly (`Body` is internal) and do not change. First step: one set of transport tests run over the three protocols, written as each behaves today. The move keeps them green. The three gaps are then closed in one commit that changes those expectations, as one class of defect.
+
+**Challenged** ([repro/C2-3.md](repro/C2-3.md)): stands with a different shape. Strongest objection: The shared transport already exists as eight statics, and most hardening reached both new adapters through them. When an answer is complete is protocol knowledge, not transport. Bundling P4-1 makes a user-facing defect wait for a refactoring.
+
+**Settled** (the session, 2026-12-02). The challenger's: P4-1 first, on its own. `AiHttp` holds only transport: the statics, the send with the first-byte limit over the error body, the guard, and a reader that is asked for the next event. A JSON body: the shared part finds it and reads its error. The second try after a refused output limit is shared, and each protocol builds its own body. The adapters keep their names. `ModelCatalog` is a separate commit, with its glossary row first. Order: transport tests over the three protocols, the move, then the three gaps in one commit. Size: M. Class: ranked. Read against the code at `health-0.7-audited`: `MessagesClient.cs:219` and `ResponsesClient.cs:177` pass `cancellationToken` where `ChatCompletionsClient.cs:366` passes `firstByte.Token`; `MessagesClient.cs:68` and `ResponsesClient.cs:63` build a `ChatCompletionsClient` to list models.
 
 ## Well built
 

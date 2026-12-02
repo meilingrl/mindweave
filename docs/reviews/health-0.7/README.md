@@ -4,13 +4,13 @@ Audited commit: `f8b0463` (tag `health-0.7-audited`, version 0.6.53). Design: [h
 
 ## Verdict
 
-The database itself holds: opening, all 23 migrations, verified backups, the restore swap, erasing and the reset were read end to end and found sound. Layering is real, view models touch no store and no Avalonia type, and CI runs what the local suite runs.
+The database itself holds: opening, all 23 migrations, verified backups, the restore swap, erasing and the reset were read end to end and found sound. Layering holds between the projects except in one Desktop class (C1-3, P6-1), view models touch no store and no Avalonia type, and CI runs what the local suite runs.
 
-The defects sit at the edges of that core, in seven classes. Every promise finding below was reproduced by a failing test; every code finding survived a challenger, though 22 of 23 only with a different shape than first proposed.
+The promise defects sit at the edges of that core, in seven classes. In all: 21 promise findings, two mechanical findings and 23 code findings. Every promise finding was reproduced by a failing test, or for P6 by a mutation the safety net let through. Every code finding survived a challenger, though 22 of 23 only with a different shape than first proposed. The session read every finding against the code at the audited commit; each finding's file says what was read.
 
 ## Promise findings, by class
 
-Each has a reproduction in [repro/](repro/) whose test the fix task starts from.
+Each has a reproduction in [repro/](repro/), with its command and output, whose test the fix task starts from.
 
 **1. Attachment originals live outside the database, and two flows lose them.**
 - [P1-1](p1-stored-data.md): restoring a backup from the storage page deletes, within a second, the original of every attachment added since; the "Before restore" backup cannot bring them back.
@@ -53,24 +53,24 @@ Each has a reproduction in [repro/](repro/) whose test the fix task starts from.
 
 ## Code findings
 
-Each file gives the finding, the challenger's strongest objection, and the shape that survived. Read the challenge in [repro/](repro/) before planning: in most cases the surviving shape is smaller than the first proposal.
+Each finding ends with the challenger's strongest objection and a settled part: the shape that stands, its size, its class and what the session read. The full challenge is in [repro/](repro/). In most cases the settled shape is smaller than the first proposal.
 
 **Architectural** (each breaks a rule written in `architecture.md`; under D-042 fixed before 0.7.0 unless you reclassify):
 
 | | Problem | Rule | Size |
 | --- | --- | --- | --- |
-| [C1-3](c1-structure.md) | A session is started by a view-layer class and ended by the composition file; the boundary tests skip the folder | §2 | M |
-| [C2-1](c2-hotspots-core.md) | One model request is written four times; inside a run a failed step is recorded as completed | §15.10 | M |
+| [C1-3](c1-structure.md) | `AppStartup` takes concrete Application services and an Infrastructure type, unseen because the boundary tests skip its folder; one fix with P6-1 | §2 | S |
+| [C2-1](c2-hotspots-core.md) | Inside a run a failed request and its step are recorded as completed. Only this half is architectural (the reviewer judged none); the four copies of one request are ranked with the rest | §15.10 | S, then M |
 | [C3-4](c3-hotspots-desktop.md) | A network dot is keyed by a summary node id that most dots do not have | §2.3 | M |
-| [C4-2](c4-redundancy.md) | A value kept per workspace is hand-built four times; two copies break when a workspace comes back by import | §3.4 | S |
+| [C4-2](c4-redundancy.md) | A value kept per workspace is hand-built four times; two copies break when a workspace comes back by import. The challenger notes §3.4 does not name these values as workspace state | §3.4 | S to M |
 
 **Ranked** (you pick which come before 0.7.0). Most costly first:
 
-1. [C4-3](c4-redundancy.md): one exchange document, two readers with two rule sets; the cause of P2-1 and P2-2. Fix the two defects first, merge the readers after.
+1. [C4-3](c4-redundancy.md): one exchange document, two readers with two rule sets; the cause of P2-1 and P2-2. Fix the two defects first, then read each written file back before it is kept, and share only the kernel of the readers. **Needs your choice** of what a failed read-back does.
 2. [C2-2](c2-hotspots-core.md): accepting a question is written three times in `ConversationService`; every 0.7.x input (quotes, recaps) would pay three times. Surviving shape: one prepare and one accept step inside the service (S).
 3. [C2-3](c2-hotspots-core.md): the Messages and Responses adapters copied the Chat Completions skeleton and missed three pieces of its hardening.
 4. [C1-1](c1-structure.md): change events are raised by hand, most unguarded; one throwing handler can lose an answer's final write. The only finding that stands as proposed (S).
-5. [C1-6](c1-structure.md) with [C4-4](c4-redundancy.md): the titler and summary naming can leave a task row behind when the queue closes; `EnqueueOrCancelAsync` already fixes it. Then EXC-3 as two exceptions, not one.
+5. [C1-6](c1-structure.md) with [C4-4](c4-redundancy.md): the titler and summary naming can leave a task row behind when the queue closes; `EnqueueOrCancelAsync` already fixes it. Then EXC-3 closes without a generation exception (C4-1 gives the callers a result value) and with one storage exception.
 6. [C4-6](c4-redundancy.md): deleting with a backup first is written twice and the copies disagree on whether to keep the backup after a storage error. **Needs your choice** of the rule.
 7. [C3-7](c3-hotspots-desktop.md): the model form's "unchanged" snapshot is listed by hand five times and already misses the cache lifetime. A snapshot record closes it (S).
 8. [C3-6](c3-hotspots-desktop.md): the network page's selection is one fact in five fields; two stale-selection cases found by reading.
@@ -81,7 +81,7 @@ Each file gives the finding, the challenger's strongest objection, and the shape
 13. [C3-2](c3-hotspots-desktop.md): the sidebar rebuilds the tree from its rows; matters when folding is built in 0.7.x.
 14. [C3-5](c3-hotspots-desktop.md): the network canvas works out each frame in six passes.
 15. [C1-2](c1-structure.md): three hand-kept composition lists. The challenger replayed the merges: one real conflict source, `PageFactory`.
-16. [C4-1](c4-redundancy.md): three background AI helpers each build their own scheduling shell. Surviving part: `TryRequestTransientAsync`.
+16. [C4-1](c4-redundancy.md): three background AI helpers each build their own scheduling shell. Surviving part: `TryRequestTransientAsync` and one small in-flight tracker (S).
 17. [C3-8](c3-hotspots-desktop.md): page view models take optional services that are always passed.
 
 ## What was reviewed and found sound
@@ -94,8 +94,9 @@ Each file ends with "Found sound". In short: the database core and migrations (P
 - Real services: P4-1 and P4-3 rest on Anthropic's documented behaviour, not a real run. No paid call was made.
 - The views as seen: nothing was judged on screen.
 - P6 was reviewed at medium effort on Opus 5.5 after the model switch, so it is shallower than the other promise reviews; P3-1, P3-3 and P3-5 were reproduced on the same model.
+- No fresh reviewer read this report. The session that ran the check wrote it and checked it against the code.
 - Each file's "Not looked at" lists the rest.
 
 ## How this was done
 
-Facts first ([facts/](facts/): hotspots, namespace dependencies and cycles, large types, duplicated blocks; [scope.md](scope.md): where each reviewer started). Six promise reviewers and four code reviewers, then one reproducer per promise finding in a throwaway worktree and one challenger per code finding, given the finding but not the reviewer's reasoning. The session read each promise finding's key lines against the code. Usage limits cut the run four times; reviewers saved findings as they went and the runs resumed from them.
+Facts first ([facts/](facts/): hotspots, namespace dependencies and cycles, large types, duplicated blocks; [scope.md](scope.md): where each reviewer started). Six promise reviewers and four code reviewers, then one reproducer per promise finding in a throwaway worktree and one challenger per code finding, given the finding but not the reviewer's reasoning. The session read every finding against the code, and settled each code finding's shape between the reviewer and the challenger. Eight reproducers were cut off before they saved their reports; the session put those files together from their tests and, on 2026-12-02, ran the eight tests again and quoted the output. Usage limits cut the run four times. The first launch of all ten reviewers at once saved nothing; later runs saved findings as they went and resumed from them.

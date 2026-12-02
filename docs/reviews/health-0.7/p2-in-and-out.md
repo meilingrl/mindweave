@@ -20,6 +20,8 @@ Audited commit: `health-0.7-audited` (0.6.53). Read-only review of share, import
 
 **How bad.** The manual backup is the one copy the user keeps outside the data folder. Branching, and asking about an attachment or a page read earlier, is the product's main use, and the model is told to cite what it finds. A real data folder is likely to hold such a citation. From then on every manual backup that includes that workspace is refused on import by this version. Nothing is lost inside the file (a fixed reader could read it), but the user cannot restore from it, and nothing told them at save time.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P2-1.md](repro/P2-1.md). The session read the path against the code at `health-0.7-audited` and it holds: `ManualBackupImportRules.cs:56` refuses material whose owner is not the citing conversation.
+
 ## P2-2: A share with content cannot be imported when a branch made with 新建分支 left from an answer that has no text
 
 **What the user does.** An answer ends without text: it failed before the first word, or was cancelled. The user presses 新建分支 on that conversation and asks in the new branch. (They may retry the failed answer later, so the parent looks normal again.) They share the exploration with content and send the file.
@@ -36,6 +38,8 @@ Audited commit: `health-0.7-audited` (0.6.53). Read-only review of share, import
 
 **How bad.** The trigger is narrow: 新建分支 at the moment the last answer has no text. When it happens it is total and silent for every share that holds that branch: goal 4 of the sharing design (a Mindweave user can import a shared file and continue) fails for the whole file, and neither side is told why. Unticking the branch would help, but nothing points to it. A manual backup is not affected: it keeps empty attempts, so the source message is in it.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P2-2.md](repro/P2-2.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `ShareContentFilter.Answers` (`ShareContentFilter.cs:75-80`) leaves out every attempt without text, while `Source` (`:121-123`) still writes the branch's source with that message's identity.
+
 ## P2-3: The logs in the diagnostic package hold what its dialog says is left out: model names and hosts, and an MCP server's command
 
 **What the user does.** Opens 导出诊断包, unticks "Model names and service hosts" (the hint says: left out, they read "model 1", "host 1"), leaves "Logs" ticked, saves, and sends the zip to someone. The dialog also says the package never holds an MCP server's command.
@@ -51,6 +55,8 @@ Audited commit: `health-0.7-audited` (0.6.53). Read-only review of share, import
 - The test covers only both ticks off together (`tests/Mindweave.Infrastructure.Tests/Diagnostics/DiagnosticPackageTests.cs:112-132`); nothing checks the logs with the first tick off, or for a command.
 
 **How bad.** No key and no conversation text leaves this way. But the tick exists for a user who does not want to show where their requests go (a company's internal gateway, a private model name), and the dialog tells them these are replaced. With the logs in, they are not. The dialog's two statements are true of `summary.txt`, `settings.txt` and the columns of `requests.csv`, and not of the logs. The package is plain text, so a careful user can find it before sending; the dialog's own line on what the log holds speaks only of error text from services and tools.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P2-3.md](repro/P2-3.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: `DiagnosticPackage.BuildAsync` passes the pseudonyms only to the requests table and the settings file; logs go through `ScrubLog`, which removes keys and the home folder only. `ModelSettingsService.cs:639` writes "Connection test to {Host}, model {Model}".
 
 ## Found sound
 

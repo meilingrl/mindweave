@@ -22,6 +22,8 @@ The spread between runs is under 4%, so these numbers are not noise. The third t
 
 **How bad.** It does not reach the user: this is about structure. It matters for the promise because the rule is green while its claim is false. A rule that checks the compiled Desktop assembly, as `ViewModelBoundaryTests` does (fields and constructor parameters whose type comes from the Infrastructure assembly, outside the composition types), would catch every way of writing the name. It would fail on `AppStartup` today.
 
+**Reproduced and read.** Reproduced by mutation: [repro/P6-1.md](repro/P6-1.md). The session read the path against the code at `health-0.7-audited` and it holds: `LayeringTests.cs:53` searches the text for `Mindweave.Infrastructure`; `AppStartup.cs:29` and `:53` write `Infrastructure.Hosting.AppPaths` relative.
+
 ## P6-2: `ManualTime` fires a one-shot timer again on every later advance, and fires a timer the code has turned off
 
 **What can go wrong unseen.** A test that drives a one-shot timer through `ManualTime` sees it fire on every later `Advance`. A real `TimeProvider` fires it once. Code that forgets to re-arm a timer, or that expects a turned-off timer to stay quiet, then passes its test while the real app behaves differently.
@@ -31,6 +33,8 @@ The spread between runs is under 4%, so these numbers are not noise. The third t
 Today all three one-shot timers in `src` dispose themselves when they fire and check that they are still current: `WorkspaceNamePreparation.cs:393-409`, `RecommendationService.cs:437-452`, `WorkspaceNewsViewModel.cs:470-480` with `Dismiss` at 171-176. So no test passes falsely on this now.
 
 **How bad.** Nothing wrong reaches the user today. This is the P4-4 class in a fake every waiting test uses: the next one-shot timer written without that guard would be green on behaviour the real timer never has. The fix is two lines: treat a negative period or due time as "never".
+
+**Reproduced and read.** Reproduced by mutation: [repro/P6-2.md](repro/P6-2.md). The session read the path against the code at `health-0.7-audited` and it holds: `ManualTime.cs:96` re-arms a fired timer at `_now + Period`, and `:116`, `:137` set `Due = _now + dueTime`, with no case for `Timeout.InfiniteTimeSpan`.
 
 ## Found sound
 

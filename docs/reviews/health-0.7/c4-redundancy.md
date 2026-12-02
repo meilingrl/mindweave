@@ -37,6 +37,10 @@ The items given as inputs, where they fall under this lens:
 
 **Size and protection.** M. Held by `RecommendationTests`, `RecommendedNodeTests`, `LinkSuggestionTests`, `WorkspaceNamePreparationTests`, `WorkspaceNameSuggestionTests`, `WorkspaceDeleteFlowTests` and `CatchPolicyTests` (its list shrinks). Three steps, each with the full suite: the request that returns its refusal; then the shell under `LinkSuggestionService`, the smallest; then the other two.
 
+**Challenged** ([repro/C4-1.md](repro/C4-1.md)): stands with a different shape. Strongest objection: Only the in-flight tracking and the catch ladder are three real copies. The waits, gates and runs each have two users with different keys and rules, so a shared shell would take hooks. The work it is meant for (recaps, Extend, the index) does not fit it.
+
+**Settled** (the session, 2026-12-02). The challenger's: `TryRequestTransientAsync` returns a result value, and each caller maps it in its own short switch; three ladders and three EXC-3 entries go. One small internal type holds the stop token, the in-flight set and `SettledAsync`. The waits, runs and gates stay. Refused-path tests for recommendations and link suggestions come first. Size: S. Class: ranked. Read against the code at `health-0.7-audited`: `GenerationCoordinator.cs:262-266` builds a made-up task row for every transient request; `:222` throws `InvalidOperationException`.
+
 ## C4-2: A value kept per workspace is hand-built four times, and two of the copies break when a workspace comes back
 
 **Problem.** Five values are kept per workspace in the preference store. There is no type for "a value of a workspace": each owner builds its key, its copy in memory, its removal, and its guard against a write that lands after the workspace was deleted. Removal happens in two ways, and the guards differ. Two of them assume that a workspace's identity never returns. That stopped being true when a manual backup could be imported.
@@ -62,6 +66,10 @@ The items given as inputs, where they fall under this lens:
 - `IWorkspaceForgetter { Task ForgetAsync(WorkspaceId) }` for what is held in memory (running requests, waits). `WorkspaceDeletionService` takes `IEnumerable<IWorkspaceForgetter>`. This is one internal interface that is not a replacement boundary (architecture §2); it replaces five concrete parameters.
 
 **Size and protection.** S. Held by `WorkspaceDeleteFlowTests`, `WorkspaceNamePreparationTests`, `RecommendedNodeTests`, `SummaryLinkFlowTests` and `StoredNamesTests`. First a failing test of the defect: delete a workspace, import its manual backup, set a title, and expect kept names and prepared nodes. Rule touched: architecture §3.4 says a workspace's "layouts and workspace state are deleted in one transaction"; four of the five values go after it.
+
+**Challenged** ([repro/C4-2.md](repro/C4-2.md)): stands with a different shape. Strongest objection: The forgotten sets do two jobs: they keep a late row out of the store and a late value out of each owner's copy in memory. A store that refuses the write removes only the first. `IWorkspaceForgetter` is a separate change against architecture §2.
+
+**Settled** (the session, 2026-12-02). The challenger's: `IWorkspaceState` with `SetAsync` that says whether it wrote; the SQLite class owns the key form and removes every row of a workspace in the delete's transaction. The sets go only together with a rule for the copies in memory. The deletion keeps its explicit calls. `StoredNamesTests` takes `…KeyPrefix` constants. Two failing tests first: delete, import and title; a hidden recommendation after import. Size: S to M. Class: architectural, architecture §3.4: a workspace's "layouts and workspace state are deleted in one transaction" (`architecture.md:186`), and four of the five values go after the commit. The challenger notes that the text does not name these preferences as workspace state; you can reclassify. Read against the code at `health-0.7-audited`: `WorkspaceNamePreparation.cs:46`, `:80`, `:90`, `:124` (the set is never emptied); `SummaryLinkService.cs:131` empties its own.
 
 ## C4-3: The exchange document has one writer, two readers and two sets of rules, and no writer checks what it writes
 
@@ -90,6 +98,10 @@ The items given as inputs, where they fall under this lens:
 
 **Size and protection.** M. Held by `ImportRulesTests`, `ImportContentRulesTests`, `SharedFileReaderTests`, `ImportFlowTests`, `ImportContentFlowTests`, `ManualBackupFlowTests`, `ManualBackupImportFlowTests`, `ManualBackupDocumentTests` and the dialog's UI and gallery tests. The first step is S and worth doing alone: the writers call the readers' rule, with a round-trip test that saves and reads the cases of P2-1 and P2-2. That step turns both defects into failing tests.
 
+**Challenged** ([repro/C4-3.md](repro/C4-3.md)): stands with a different shape. Strongest objection: Checking with `IsSound` in the writers misses the limits that live in the readers, and harms the backup: in P2-1 the rule is wrong, so a writer that refused would block every backup.
+
+**Settled** (the session, 2026-12-02). The challenger's: fix P2-1 and P2-2 first. Then check by reading back: the real reader runs on the written file before it is moved into place. What a failed read-back does is your choice (the challenger proposes: save anyway and say so, never refuse a backup). The readers give a reason for the log. Share only the kernel (the checked JSON primitives, the common rules). Architecture §16 says "one importer": either that sentence or the code changes, as a commit for you. Size: S to small M. Class: ranked; needs your choice on a failed read-back. Read against the code at `health-0.7-audited`: `IsSound` is called only by `SharedFileReader.cs:152` and `ManualBackupReader.cs:151`.
+
 ## C4-4: The three task runners are one method written three times, and the coordinator tells work kinds apart by type tests
 
 **Problem.** A task with a row has one life: mark running, read the key, ask, use the output, write the final state, and end the row whatever happens. `TaskRunners` writes that life once per kind. What a kind of work does differently is not behaviour of the work: the coordinator asks `is AnswerWork`, `is TitleWork or NamingWork`, `is TransientWork` wherever kinds differ.
@@ -114,6 +126,10 @@ The items given as inputs, where they fall under this lens:
 - `GenerationCoordinator.AcceptAsync(work, addRow)` stores the row and queues, or cancels the row when the queue is closed. All four call sites use it. `Enqueue` that throws goes, and the titler's EXC-3 entry with it.
 
 **Size and protection.** M. `UnexpectedFailureTests`, `SummaryFlowTests`, `ExitStopTests`, `ArchiveFlowTests`, `ConversationDeleteFlowTests` and `WorkspaceDeleteFlowTests` hold each kind's behaviour. `SchedulerTests` (step 0 of the 2026-11-06 plan, three tests) guards order, slots and the cancel of a queued summary; add one test per kind for a queue closed between the row and the enqueue before the change.
+
+**Challenged** ([repro/C4-4.md](repro/C4-4.md)): stands with a different shape. Strongest objection: About half of the type tests ask about answers and summaries as such and would stay. The two real gaps need no new type, and `Enqueue` cannot simply go while work without a row must hear that the queue is closed.
+
+**Settled** (the session, 2026-12-02). The challenger's: first the defect, with C1-6: summary naming and the titler call `EnqueueOrCancelAsync`. Transient work holds no task row, and `NameSuggestion` leaves `GenerationTaskKind`. One private skeleton in `TaskRunners` with the three bodies in place. `CancelQueuedTaskAsync` takes the answer case, the stop methods share `StopWhereAsync`, and the dispatch gets a default that throws. Size: S, then S to M. Class: ranked, with C1-6. Read against the code at `health-0.7-audited`: `GenerationCoordinator.cs:264` (the made-up `NameSuggestion` row); 32 tests on the work type in that file by `grep`.
 
 ## C4-5: One switch costs 22 lines in four files, and every settings section lives in one view file
 
@@ -140,6 +156,10 @@ The items given as inputs, where they fall under this lens:
 
 **Size and protection.** M. Held by `SettingsSaveFailureTests`, `SettingsNewsHintTests`, `SettingsFindingTests` (the find box walks the rows, so it must still see them in their new files), `SettingsPolishTests`, `PersonalNoteSettingsTests`, `OnboardingTests` and `SettingsPagesGalleryTests`. The look must not change: the owner sees screenshots of each section before and after. Do the view model part first; it changes no XAML but the bindings.
 
+**Challenged** ([repro/C4-5.md](repro/C4-5.md)): stands with a different shape. Strongest objection: The type fits five of the ten settings and removes about 8 of the 22 lines per switch. The one defect, the missing guard in the panels, is not fixed by a shape that gives the type only to the two new panels.
+
+**Settled** (the session, 2026-12-02). One shape with C3-3; see there. The type goes into the panels too, which closes the missing guard. Size: S per step. Class: ranked, with C3-3. Read against the code at `health-0.7-audited`: `ToolSettingsPanel.cs:19`, `:112-114`; the language choice written twice (`OnboardingViewModel.cs:127`, `SettingsHomeViewModel.cs:318`, from `facts/clones.md`).
+
 ## C4-6: Deleting with a backup first is written twice, and the two copies have drifted
 
 **Problem.** Deleting conversations and deleting a workspace are one sequence: look, back up, copy the originals, delete in one transaction, drop the backup if nothing was deleted, stop background work, sweep the originals. It is written once per service, and the SQL that removes the rows is written once per store.
@@ -156,6 +176,10 @@ The items given as inputs, where they fall under this lens:
 - `SqliteArchive.DeleteScope(connection, transaction, conversations, summaries)`: the one ordered list. The workspace delete calls it with all its conversations and summaries, then removes the workspace's own rows.
 
 **Size and protection.** S. Held by `ConversationDeleteFlowTests` and `WorkspaceDeleteFlowTests`. Two tests of the first already assert that a refused delete drops its backup; the same two are added for a workspace, and one for a storage error on each path. The foreign-key check at commit and `TransactionKillTests` guard the order of the rows.
+
+**Challenged** ([repro/C4-6.md](repro/C4-6.md)): stands with a different shape. Strongest objection: The row lists have not changed since 2026-11-04. The drift does not say which copy is right: dropping the backup suits a full disk, but after an I/O or corruption error it removes the one copy just verified.
+
+**Settled** (the session, 2026-12-02). The challenger's: first you choose the rule for the backup when a delete fails with a storage error (drop always, or keep it after an I/O or corruption error); both paths follow it, one test each. Then `BackedUpDelete` in `Application/Storage`, with an optional backup. The two row lists stay. Size: S. Class: ranked; needs your choice of the rule. Read against the code at `health-0.7-audited`: `ConversationDeletion.cs:105-110` drops the backup; `WorkspaceDeletion.cs:109-113` keeps it.
 
 ## Well built
 

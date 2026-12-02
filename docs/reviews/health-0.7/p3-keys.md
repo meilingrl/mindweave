@@ -22,6 +22,8 @@ Five findings, by harm. Nothing was built or run for this review: every path is 
 
 **How bad.** A secret the user gave to one server goes to another company, the model's service, with no action of the user, and stays in the conversation. It needs a server that prints its secret when it fails; that is common for connection strings and rejected tokens. A tool's own result is not scrubbed of the server's secrets either, but that is the server's doing; here the app repeats text it already knows how to clean.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P3-1.md](repro/P3-1.md). The session read the path against the code at `health-0.7-audited` and it holds: `SdkMcpConnector.cs:203-225` copies `ex.Message` into the start error; `McpServerManager.cs:323` holds the secrets as `known` and uses them only in `OnStandardError` (`:466-469`), while the thrown error is rethrown unchanged (`:390`); `McpTool.cs:203-206` and `AnswerRunner.Run.cs:704`, `:895-907` pass it to the model and store it.
+
 ## P3-2: Starting the app on another data folder deletes the keys of the main one
 
 **What the user does.** Starts a build with `MINDWEAVE_DATA_DIR` set to another folder. The run guide gives this as the way to try a build (`docs/design/run-guide.md:24-28`, a Release build on `/tmp/mw-try`), AGENTS.md rule 4 requires it for every run from a task worktree, and this batch's own mechanical check did it ("the program started with a data folder of its own"). No button is pressed.
@@ -41,6 +43,8 @@ Five findings, by harm. Nothing was built or run for this review: every path is 
 
 **How bad.** Keys are lost, not leaked. Typing them again repairs it; an MCP server's enabled tools and risk choices go with the re-adding. Today it hits the `dev` channel on every preview from a task worktree and the `release` channel for whoever follows the run guide, and the three parallel lines of 0.7.x each run previews this way. On Windows the delete always succeeds. On macOS it succeeds when the same build runs on both folders; the keychain can refuse an item another build wrote, as `KeySweepTests` notes.
 
+**Reproduced and read.** Reproduced by a failing test: [repro/P3-2.md](repro/P3-2.md). Run again on 2026-12-02, output quoted. The session read the path against the code at `health-0.7-audited` and it holds: The store is named by the channel only (`CredentialStores.cs:22`, `InfrastructureServices.cs:81`), the folder comes from the variable (`AppPaths.cs:48-52`), every ready open calls `keys.SweepSoon()` (`StartupCoordinator.cs:138`), and the sweep deletes what this database does not name (`KeySweep.cs:72-80`).
+
 ## P3-3: An MCP server's header is sent over plain http to any host, without a word
 
 **What the user does.** Adds an MCP server by address, types `http://…` for a server that is not on this machine (a small server of their own with no certificate, or a mistyped scheme), and gives it a header such as `Authorization: Bearer …`. Confirms.
@@ -56,6 +60,8 @@ Five findings, by harm. Nothing was built or run for this review: every path is 
 - Tests: `McpServerTests.A_draft_that_cannot_run_is_refused_with_the_reason` refuses `ftp://`, a user name in the address and a bad header; no case has `http://` with a header.
 
 **How bad.** The secret can be read by anyone on the path for as long as the server stays added, and the user is not told. It takes a user who types `http://`; a server on a rented machine or a home network without a certificate is where that happens. Refusing plain http outright would break servers on a home network, so the gap is the silence at the confirmation.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P3-3.md](repro/P3-3.md). The session read the path against the code at `health-0.7-audited` and it holds: `McpServerSettings.cs:136` accepts any `http` or `https` address; `ModelSettingsService.cs:607-610` refuses `http` off this machine; `SdkMcpConnector.cs:149-153` sends the header on every request.
 
 ## P3-4: “移除所有密钥” leaves a connected MCP server running with its secrets
 
@@ -73,6 +79,8 @@ Five findings, by harm. Nothing was built or run for this review: every path is 
 - Tests: `KeySweepTests.Removing_all_keys_deletes_every_item_and_stops_what_uses_the_key` adds a server but never starts it; it checks only that its secrets read as missing. To reproduce: start the fake server with a secret, call `RemoveAllAsync`, then `McpServerManager.CallAsync`: the call succeeds.
 
 **How bad.** The user chose that no key of theirs is used any more, and one still is while the app stays open. It ends by itself at quit, and the stated use is "before deleting the app", so the window is short. The harm is that the screen says something that is not yet true.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P3-4.md](repro/P3-4.md). The session read the path against the code at `health-0.7-audited` and it holds: `KeyRemovalService` takes only the models, web search and the sweep (`KeyRemovalService.cs:21`, `:28-53`); `McpServerManager.cs:265-268` returns an open connection without reading the secrets again; only a new start meets their absence (`McpServerSettings.cs:259-263`).
 
 ## P3-5: A proxy variable sends a local model server's key and questions to the proxy in plain http
 
@@ -92,6 +100,8 @@ Five findings, by harm. Nothing was built or run for this review: every path is 
 - Tests: none sets a proxy for a model request. To reproduce: a listening socket as the proxy, the test process started with `http_proxy` pointing at it, a connection `http://localhost:1/v1` with a key, then a connection test: the socket receives `POST http://localhost:1/v1/chat/completions` with the `Authorization` header.
 
 **How bad.** For the key it is narrow: a local server with a key, a proxy variable, and no matching `no_proxy`. When all three hold, the key and every question cross to the proxy host in plain text for as long as the setup stays, and nothing on screen says so. A proxy on this machine keeps it on the machine. The wider case, a local model without a key, sends content only. That is the promise of P2; its review did not look at proxies, so it is written down here.
+
+**Reproduced and read.** Reproduced by a failing test: [repro/P3-5.md](repro/P3-5.md). The session read the path against the code at `health-0.7-audited` and it holds: The three adapters share one handler (`InfrastructureServices.cs:87`) that sets no proxy rule (`ChatCompletionsClient.cs:32-38`); the MCP transport has the rule that is missing, `UseProxy = !IsLoopback(url)` (`SdkMcpConnector.cs:159`).
 
 ## Found sound
 

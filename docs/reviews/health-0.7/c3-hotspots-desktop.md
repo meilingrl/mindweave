@@ -28,6 +28,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 
 **Size and protection.** M. The look does not change; the owner compares gallery pictures before and after. Protected by the conversation, branch, run and import UI tests and `GalleryTests`, which find the parts by the names they keep. `Opening_a_conversation_with_many_turns_stays_within_budget` gives the number before and after.
 
+**Challenged** ([repro/C3-1.md](repro/C3-1.md)): stands with a different shape. Strongest objection: The cost was not measured: the red budget may track runner speed. The shape puts most of its risk into the view model, where about 150 test reads would need casts.
+
+**Settled** (the session, 2026-12-02). The challenger's: measure first (the opening budget alone, then without the answer panel in question rows), which also settles M-1 for this budget. Then two row templates on one view model, chosen by role, and one host that builds a part only when it is first needed. Split the view model only where a part already has a value of its own. Size: S to M. Class: ranked. Read against the code at `health-0.7-audited`: `AnswerView.axaml.cs:214` (built hidden for questions); 64 `IsVisible` in `ConversationView.axaml`.
+
 ## C3-2: The sidebar shows a tree but keeps a flat list, and answers each tree question by rebuilding the tree
 
 **The problem.** The conversations of a workspace are a tree. The sidebar builds it once, flattens it to rows with a depth number, and throws it away. Every later question about the tree (what is below this row, which selected rows stand for the others, what runs below) is answered from the rows, by making the parent map again. The list also has no view of its own: its row, menu, rename box and selection code sit inside the shell view.
@@ -52,6 +56,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 
 **Size and protection.** M: the tree is S and can go first, the view move is S to M. Protected by `MultiSelectUiTests`, `SidebarStatusTests`, the archive and delete UI tests and `ConversationTreeTests`, which move to the new type. The look does not change.
 
+**Challenged** ([repro/C3-2.md](repro/C3-2.md)): stands with a different shape. Strongest objection: Nothing in the list's tree code has broken, and folding, the only cost named, has interaction questions the owner has not settled.
+
+**Settled** (the session, 2026-12-02). The challenger's, as the first commits of the folding line, not before 0.7.0: `AsTree` moves out of the view model into a small pure type, iterative, which also returns each row's parent. The list keeps the last load's tree. `ConversationListView` takes the whole list out of `ShellView`. The timeline, share dialog, geometry and weights stay as they are. Size: S. Class: ranked. Read against the code at `health-0.7-audited`: `ConversationListViewModel.cs:303-312` builds the parent map again on each call; `ArchivedViewModel.cs:259` calls the sidebar's static.
+
 ## C3-3: A setting is written in five places of one view model, and all of Settings is the one view file most tasks edit
 
 **The problem.** All of Settings is one view file and one page view model. Six sections share the file, and a stored choice has no type: each one is a property, a status property, a change handler, a read and an assignment, spread over the page view model. So a new setting is a five-place edit in the view model, and a block in the view file that more tasks change than any other. C4-5 reaches the same cut from the side of redundancy; the two are one change.
@@ -72,6 +80,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 - `SettingsHomeViewModel.Sections` is the list. The view draws the category buttons and the sections from it; the find box and the jump from a link work on the list, not on six names. A task that adds a setting to one section edits that section's files.
 
 **Size and protection.** M. The choice type first (S), then one section per commit. Protected by `SettingsFindingTests`, `SettingsSaveFailureTests`, `SettingsNewsHintTests`, `SettingsPolishTests`, `SettingsPagesGalleryTests` and the language switch tests that carry the page's state. The look does not change; the owner compares gallery pictures.
+
+**Challenged** ([repro/C3-3.md](repro/C3-3.md)): stands with a different shape. Strongest objection: Since the redesign, 11 of 13 commits to the view changed only the model, tools, note or data markup, so a typed choice and new section view models aim at the part that is not changing; a list-driven page replaces six compile-checked names.
+
+**Settled** (the session, 2026-12-02). One shape with C4-5: (1) move the markup that already has a view model (model connection, tools with web search and MCP, the note) into views of their own, hosted in the named sections, with no `ISettingsSection`; (2) `SettingChoice<T>` (C4-5's name), with a delayed-read test, used for the switches, theme, bold colour, the tools switch, the web search default mode and the note; (3) `SettingRow.Status`; (4) `HintsPanel` before the recap switch is built. Size: S per step. Class: ranked, with C4-5. Read against the code at `health-0.7-audited`: `SettingsHomeViewModel.cs:529-538` is one choice's handler; `ToolSettingsPanel.cs:19` and `:112-114` have the load flag but no "a choice made while loading wins".
 
 ## C3-4: A dot of the summary network is keyed by a summary node id, which most dots do not have
 
@@ -97,6 +109,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 
 **Size and protection.** M: wide but mechanical, and the compiler finds every place. Nothing stored changes: exploration places are keyed by the root conversation already. Protected by the summary network suites (`SummaryNetworkPageTests`, `SummaryNetworkSessionTests`, `SummaryNetworkCanvasTests`, `SummaryNetworkUiTests`, `SpatialLayoutTests`, `TimelineLayoutTests`), `ShareUiTests`, and `SummaryNetworkProjectionTests` in Infrastructure.
 
+**Challenged** ([repro/C3-4.md](repro/C3-4.md)): stands with a different shape. Strongest objection: The proposal keeps `SummaryNodeId` on link and suggestion ends and on a recommended node's basis, yet all their reads are in the canvas, which would then hold both keys and translate on every frame.
+
+**Settled** (the session, 2026-12-02). The challenger's: everything drawn is keyed by `ConversationId`, link and suggestion ends and the basis included. The summary ids stay in the Application records, and the page owns the one map from summary to conversation. A structure test holds that `Views/Pages` and `SummaryNetwork/` never name `SummaryNodeId`. Keep a derived `HasSummary`. One commit, before the 0.7.x worktrees and before C3-5 and C3-6. Size: M. Class: architectural, architecture §2.3: one name per concept; the made-up id gives `SummaryNodeId` a second meaning, a conversation's dot. Read against the code at `health-0.7-audited`: `SummaryNetworkService.cs:106`; `SummaryNetworkSession.cs:245-249` (`KeepSelection`); 19 Desktop files name `SummaryNodeId`.
+
 ## C3-5: The network canvas works out each frame in six separate passes, and each pass has its own idea of what is in the way
 
 **The problem.** The canvas has no frame. What is drawn is worked out by six methods (edges, dots, recommended nodes, links, suggestions, dates) that share nothing: each makes its own lookups, and each that places words makes its own list of what those words must not cover. Hit testing does not ask what was drawn; it runs the passes again. So every "X must never cover Y" is a rule of one pass, found and fixed one at a time, and where a label sits is written three times.
@@ -119,6 +135,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 - The control keeps what it is for: pointer input, the viewport, the pull's timer.
 
 **Size and protection.** M to L. The `Paint…` methods stay as thin readers of the frame, so `SummaryNetworkCanvasTests`, `SummaryNetworkClearanceTests`, `SummaryNetworkDateLabelTests`, `SummaryNetworkDotCanvasTests` and `SummaryNetworkPointerTests` keep working unchanged. The picture must not change: the owner compares `SummaryNetworkShots` before and after, in both views and both themes.
+
+**Challenged** ([repro/C3-5.md](repro/C3-5.md)): stands with a different shape. Strongest objection: The marks do not follow one rule; the evidence is a three-day rebuild that has not changed since 11-26; a kept frame adds a way to be stale that the code does not have.
+
+**Settled** (the session, 2026-12-02). The challenger's: no kept frame. `Render` builds the lists once, in one order. One helper places words on a line, one places the hover date, one `Reach` serves the dashed ring, and one `Hit(point)` serves both pointer paths. `SpatialDateOrigin` goes after a test pins every spatial label. Gaps seen by reading go to the owner as questions with pictures. Size: S to M. Class: ranked. Read against the code at `health-0.7-audited`: `SummaryNetworkCanvas.cs:1146-1149` runs up to four hit tests per move; `:622-629` places the date by hand-written numbers.
 
 ## C3-6: The network page keeps three overlays and the selection as loose fields of one view model
 
@@ -143,6 +163,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 
 **Size and protection.** M, in steps that each merge alone: `HintRequest` (S), `NetworkSelection` (S), then one overlay per commit. Protected by `RecommendedNodesUiTests`, `RecommendedQuestionsUiTests`, `SummaryLinksUiTests`, `LinkSuggestionsUiTests`, `SummaryNetworkPageTests` and `SummaryNetworkDetailsTests`.
 
+**Challenged** ([repro/C3-6.md](repro/C3-6.md)): stands with a different shape. Strongest objection: `LinkSuggestionsPanel`, the shape to copy, needs 173 lines of wiring, and both stale-selection cases sit in such wiring. The hint mapping has not changed since it was written.
+
+**Settled** (the session, 2026-12-02). The challenger's: selection first, one `NetworkSelection` value with one setter, with or after C3-4, plus the two missing tests. `HintRequest` for the two recommendation hosts. `RecommendedNodesPanel` comes with Extend. No links overlay class now. Size: S, then M. Class: ranked. Read against the code at `health-0.7-audited`: `SummaryNetworkHomeViewModel.cs:301-317` clears every other selection field; `SelectRecommendation` (`:561-571`) clears neither `HighlightedSuggestion` nor `IsPicking`.
+
 ## C3-7: The model form has no value for "what is typed", so its fields are listed by hand in six places
 
 **The problem.** The connection form keeps what the user typed as about a dozen separate observable properties. Everything that treats the form as a whole (reset, load, "unchanged since read", carry over a language switch, restore) lists those properties by hand, and three flags stop the change handlers from firing while a list is being applied. A field added to the form has to be added to each list, and nothing says when one is missed.
@@ -163,6 +187,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 
 **Size and protection.** S to M. First a test that fails today: change only the cache lifetime, show the page again, the choice is still there. Protected by `ModelCapabilitySettingsTests`, `ModelConnectionsUiTests`, `ModelKeyRemovalTests`, `OnboardingTests` and the language switch tests that carry the form.
 
+**Challenged** ([repro/C3-7.md](repro/C3-7.md)): stands with a different shape. Strongest objection: The evidence shows one weak list, not a defect from the three flags; a reducer rewrites about 250 lines of the form's most delicate rules to fix what one snapshot record closes.
+
+**Settled** (the session, 2026-12-02). The challenger's: a private `ModelFormDraft` record with `Snapshot()` and `Apply()`; the shown values are a draft, and both comparisons are `Snapshot() == _shown`. The properties and handlers stay. Tests first, failing today: change only the cache lifetime, or only the protocol, then show Settings again or switch the language. Size: S. Class: ranked. Read against the code at `health-0.7-audited`: `ModelSettingsViewModel.cs:144`, `:173`, `:221`, `:767`, `:786`: the tuple has no protocol and no cache lifetime.
+
 ## C3-8: Page view models still take optional services, though one place builds them and always passes all
 
 **The problem.** The page view models declare most of their services as optional parameters with `null` as the default. Only `PageFactory` builds a page, and it passes every one. So the pages carry guards, branches and view flags for an app that lacks its links, its recommendations or its dispatcher, an app that cannot exist. architecture-4 of the 2026-11-12 check ("optional constructor parameters hide a forgotten registration") was fixed for the classes the container builds; its cut stopped before the pages.
@@ -179,6 +207,10 @@ Audited commit `f8b0463` (0.6.53). Read-only review; nothing was built or run. F
 **The better shape.** Every service parameter of a page view model is required and its field is not nullable. The guards, the two no-dispatcher branches and the eight flags go. `PageContext.Replayed` is read from the context the page already takes, not passed as one more positional `bool`. `MessageItemViewModel`, which tests do build, is settled with C3-1.
 
 **Size and protection.** S: the compiler points at every `?.` and `is null`. Protected by the build, `GalleryTests` and the pages' UI tests. Do it before C1-2.
+
+**Challenged** ([repro/C3-8.md](repro/C3-8.md)): stands with a different shape. Strongest objection: A page built with `new` cannot meet the fault architecture-4 fixed, and the one "silently absent" example has a UI test that would fail. What is left is a reading cost.
+
+**Settled** (the session, 2026-12-02). The challenger's: all seven pages and the parts only pages build take required services; `PageContext.Workspaces` becomes required; `Replayed` is read from the context; one reflection test refuses an optional parameter on a page constructor. One commit when no task branch has these files open, before the 0.7.x lines and before C1-2's page step. Size: S to M. Class: ranked. Read against the code at `health-0.7-audited`: `ConversationViewModel.cs:69-77` (nine optional services).
 
 ## Well built
 
