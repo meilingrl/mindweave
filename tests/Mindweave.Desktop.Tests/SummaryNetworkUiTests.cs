@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.SummaryNetwork;
@@ -27,8 +26,8 @@ public class SummaryNetworkUiTests
     {
         const double Shift = 3000;
         var dir = Path.Combine(Path.GetTempPath(), "mindweave-desktop-tests", Guid.NewGuid().ToString("N"));
-        Dictionary<SummaryNodeId, NodePosition> first;
-        SummaryNodeId moved;
+        Dictionary<Core.Conversations.ConversationId, NodePosition> first;
+        Core.Conversations.ConversationId moved;
         await using (var app = DesktopHarness.Create(directory: dir))
         {
             var window = app.ShowWindow(1100, 720);
@@ -43,7 +42,7 @@ public class SummaryNetworkUiTests
 
             // The second exploration's stored place is somewhere the layout would never put it.
             var root = network.Session.Projection.Nodes.Single(n => n.ShortTitle == "蒸汽机");
-            moved = root.Id;
+            moved = root.Conversation;
             await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
                 (c, t) => c.Execute(t, "UPDATE exploration_place SET x = x + $shift WHERE root_conversation_id = $id;", ("$shift", Shift), ("$id", root.Conversation.ToString())),
                 CancellationToken.None);
@@ -152,8 +151,8 @@ public class SummaryNetworkUiTests
 
         var back = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
         Assert.Equal(viewport, back.Session.Viewport);
-        Assert.Equal(node.Id, back.Selected?.Id);
-        Assert.True((await app.Services.GetRequiredService<SummaryService>().GetAsync(node.Id, CancellationToken.None))!.Markers.Unread);
+        Assert.Equal(node.Id, back.Selected?.Conversation);
+        Assert.True((await app.Services.GetRequiredService<SummaryService>().GetAsync(network.SummaryOf(node.Id), CancellationToken.None))!.Markers.Unread);
 
         // Show all fits the view again without moving any node.
         var before = back.Nodes.ToDictionary(n => n.Id, n => new NodePosition(n.X, n.Y));
@@ -176,7 +175,7 @@ public class SummaryNetworkUiTests
         network.SearchText = "铁轨";
         network.FindCommand.Execute(null);
 
-        Assert.Equal(target.Id, network.Selected?.Id);
+        Assert.Equal(target.Id, network.Selected?.Conversation);
         Assert.Equal((target.X, target.Y), (network.Session.Viewport!.Value.CenterX, network.Session.Viewport.Value.CenterY));
         window.Close();
     }
@@ -194,7 +193,7 @@ public class SummaryNetworkUiTests
         Assert.Contains(plain.Id, network.Matches);
         network.FindCommand.Execute(null);
 
-        Assert.Equal(plain.Id, network.Selected?.Id);
+        Assert.Equal(plain.Id, network.Selected?.Conversation);
         window.Close();
     }
 
@@ -206,9 +205,9 @@ public class SummaryNetworkUiTests
         await SeedAsync(app);
         var network = await OpenSummaryNetworkAsync(app, window);
         var node = network.Session.Projection.Nodes.Single(n => n.ShortTitle == "铁轨");
-        var title = (await app.Services.GetRequiredService<SummaryService>().GetAsync(node.Id, CancellationToken.None))!.Current.Title;
+        var title = (await app.Services.GetRequiredService<SummaryService>().GetAsync(node.Summary!.Value, CancellationToken.None))!.Current.Title;
         await app.Services.GetRequiredService<ConversationService>().RenameAsync(node.Conversation, "会话自己的标题", CancellationToken.None);
-        await app.Services.GetRequiredService<SummaryService>().RenameAsync(node.Id, "我起的名字", CancellationToken.None);
+        await app.Services.GetRequiredService<SummaryService>().RenameAsync(node.Summary!.Value, "我起的名字", CancellationToken.None);
         await UiWait.UntilAsync(() => network.Session.Projection.Nodes.Any(n => n.DisplayName == "我起的名字"));
 
         // Its own name, the title of its conversation as the sidebar shows it, and the summary's own title (architecture §10.2).
@@ -220,17 +219,17 @@ public class SummaryNetworkUiTests
         network.Select(null);
         network.SearchText = "会话自己的标题";
         network.FindCommand.Execute(null);
-        Assert.Equal(node.Id, network.Selected?.Id);
+        Assert.Equal(node.Conversation, network.Selected?.Conversation);
 
         bool Found(string text)
         {
             network.SearchText = text;
-            return network.Matches.Contains(node.Id);
+            return network.Matches.Contains(node.Conversation);
         }
 
         window.Close();
     }
 
-    private static Dictionary<SummaryNodeId, NodePosition> Positions(SummaryNetworkHomeViewModel network) =>
+    private static Dictionary<Core.Conversations.ConversationId, NodePosition> Positions(SummaryNetworkHomeViewModel network) =>
         network.Nodes.ToDictionary(n => n.Id, n => new NodePosition(n.X, n.Y));
 }

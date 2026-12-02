@@ -4,7 +4,6 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Storage;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Summaries;
 using Mindweave.Desktop.SummaryNetwork;
 
 namespace Mindweave.Desktop.Tests;
@@ -50,7 +49,7 @@ public class SummaryNetworkSessionTests
         Assert.Equal(SummaryNetworkViewMode.Timeline, session.ViewMode);
         Assert.True(session.IsTimeline);
         Assert.Same(projection, session.Projection);
-        var roots = projection.Nodes.Where(n => n.Conversation == a || n.Conversation == b).Select(n => session.Positions[n.Id]).ToList();
+        var roots = projection.Nodes.Where(n => n.Conversation == a || n.Conversation == b).Select(n => session.Positions[n.Conversation]).ToList();
         Assert.All(roots, p => Assert.Equal(0, p.Y));
         Assert.NotEmpty(session.DayStarts);
     }
@@ -62,17 +61,17 @@ public class SummaryNetworkSessionTests
         var (session, a, _, _) = await OpenAsync(app);
         var before = session.Projection.Nodes.Single(n => n.Conversation == a);
         Assert.False(before.HasSummary);
-        session.Selected = before.Id;
+        session.Selected = a;
 
         var summaries = app.Services.GetRequiredService<Application.Summaries.SummaryService>();
         Assert.True((await summaries.SummarizeAsync(a, CancellationToken.None)).Accepted);
         await UiWait.UntilAsync(() => summaries.LatestTaskAsync(a, CancellationToken.None).Result is { State: GenerationTaskState.Completed });
         await session.LoadAsync(CancellationToken.None);
 
+        // The dot is the conversation: it keeps its identity, and the selection, when its summary arrives.
         var after = session.Projection.Nodes.Single(n => n.Conversation == a);
         Assert.True(after.HasSummary);
-        Assert.NotEqual(before.Id, after.Id);
-        Assert.Equal(after.Id, session.Selected);
+        Assert.Equal(a, session.Selected);
     }
 
     [Fact]
@@ -86,8 +85,8 @@ public class SummaryNetworkSessionTests
         Assert.Equal(new DateOnly(2026, 3, 9), SummaryNetworkSession.LocalDay(before));
         Assert.Equal(new DateOnly(2026, 3, 10), SummaryNetworkSession.LocalDay(after));
 
-        var a = new SummaryNodeId(Guid.NewGuid());
-        var b = new SummaryNodeId(Guid.NewGuid());
+        var a = ConversationId.New();
+        var b = ConversationId.New();
         var arrangement = TimelineLayout.Arrange([
             new TimelineNode(a, null, SummaryNetworkSession.LocalDay(before), 0),
             new TimelineNode(b, null, SummaryNetworkSession.LocalDay(after), 1)]);

@@ -69,7 +69,7 @@ public class SummaryNetworkDotCanvasTests
         var paints = CanvasOf(window).PaintNodes();
 
         double RadiusOf(ConversationId conversation) =>
-            paints.Single(p => p.Node.Id == network.Session.Projection.Nodes.Single(n => n.Conversation == conversation).Id).Radius;
+            paints.Single(p => p.Node.Id == conversation).Radius;
         Assert.Equal(5, RadiusOf(one));
         Assert.Equal(11, RadiusOf(twenty), 0.05);
         Assert.Equal(14, RadiusOf(many));
@@ -207,8 +207,8 @@ public class SummaryNetworkDotCanvasTests
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         var summaries = app.Services.GetRequiredService<Application.Summaries.SummaryService>();
         var read = network.Nodes.Single(n => n.ShortTitle == "铁轨");
-        var entry = (await summaries.GetAsync(read.Id, CancellationToken.None))!;
-        await summaries.SetReadAsync(read.Id, entry.Current.Id, true, CancellationToken.None);
+        var entry = (await summaries.GetAsync(network.SummaryOf(read.Id), CancellationToken.None))!;
+        await summaries.SetReadAsync(network.SummaryOf(read.Id), entry.Current.Id, true, CancellationToken.None);
         await UiWait.UntilAsync(() => !network.Nodes.Single(n => n.Id == read.Id).Unread);
         window.UpdateLayout();
         var canvas = CanvasOf(window);
@@ -358,7 +358,7 @@ public class SummaryNetworkDotCanvasTests
         var window = app.ShowWindow(1100, 720);
         var (_, evening, network) = await TwoDaysAsync(app, window);
         var canvas = CanvasOf(window);
-        var dot = network.Nodes.Single(n => network.Session.Projection.Nodes.Single(p => p.Id == n.Id).Conversation == evening);
+        var dot = network.Nodes.Single(n => n.Id == evening);
         var label = SummaryNetworkLayout.Label(dot.ShortTitle, dot.HasCandidate);
 
         Assert.Equal(label, canvas.PaintNodes().Single(p => p.Node.Id == dot.Id).Label);
@@ -416,7 +416,7 @@ public class SummaryNetworkDotCanvasTests
         var speed = network.Nodes.Single(n => n.ShortTitle == "火箭号速度");
         var rails = network.Nodes.Single(n => n.ShortTitle == "铁轨");
         var middle = network.Nodes.Single(n => !n.HasSummary);
-        await app.Services.GetRequiredService<SummaryLinkService>().CreateAsync(speed.Id, rails.Id, "对比", CancellationToken.None);
+        await app.Services.GetRequiredService<SummaryLinkService>().CreateAsync(network.SummaryOf(speed.Id), network.SummaryOf(rails.Id), "对比", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         var canvas = CanvasOf(window);
 

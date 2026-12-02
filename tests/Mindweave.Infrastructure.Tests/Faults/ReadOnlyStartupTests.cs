@@ -69,8 +69,7 @@ public sealed class ReadOnlyStartupTests : IDisposable
     }
 
     private static StartupCoordinator Coordinator(SqliteDatabase database, IConversationStore conversations) =>
-        new(database, new SqliteWorkspaceStore(database), conversations, new SystemClock(), new SqliteLocationStore(database, new SystemClock()), NullLogger<StartupCoordinator>.Instance, new NoResources(),
-            TestKeySweep.For(database, conversations));
+        TestStartup.For(database, conversations);
 
     private async Task SeedAsync()
     {

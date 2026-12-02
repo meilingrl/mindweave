@@ -14,16 +14,34 @@ public class ViewModelBoundaryTests
     private static readonly Assembly Infrastructure = typeof(Mindweave.Infrastructure.InfrastructureServices).Assembly;
 
     /// <summary>
-    /// The view layer and the Desktop adapters, which may use Avalonia and concrete services. Every other namespace under
-    /// <c>Mindweave.Desktop.</c> is presentation logic and is checked, so a new folder is covered without editing this
-    /// test. The project root (start-up and wiring) is not a presentation namespace either.
+    /// The view layer, which may use Avalonia and concrete services. Every other namespace under <c>Mindweave.Desktop.</c>
+    /// is presentation logic and is checked, so a new folder is covered without editing this test. The project root
+    /// (start-up and wiring) is not a presentation namespace either.
     /// </summary>
     private static readonly string[] ViewLayer =
     [
         "Mindweave.Desktop.Views",
         "Mindweave.Desktop.Controls",
         "Mindweave.Desktop.Markdown",
-        "Mindweave.Desktop.Services",
+    ];
+
+    /// <summary>
+    /// The platform adapters in <c>Mindweave.Desktop.Services</c>, which may use Avalonia (health check C1-3). The rest of
+    /// that namespace makes pages or decides what the window shows, so it is presentation logic and is checked: the
+    /// exemption is by type, never by folder, so a new class there is checked unless it is added here.
+    /// </summary>
+    private static readonly string[] Adapters =
+    [
+        "Mindweave.Desktop.Services.DesktopLog",
+        "Mindweave.Desktop.Services.FilePanels",
+        "Mindweave.Desktop.Services.MacFilePanel",
+        "Mindweave.Desktop.Services.ISystemShell",
+        "Mindweave.Desktop.Services.SystemShell",
+        "Mindweave.Desktop.Services.IUiDispatcher",
+        "Mindweave.Desktop.Services.AvaloniaUiDispatcher",
+        "Mindweave.Desktop.Services.IThemeApplier",
+        "Mindweave.Desktop.Services.AvaloniaThemeApplier",
+        "Mindweave.Desktop.Services.UiExceptionGuard",
     ];
 
     [Fact]
@@ -34,7 +52,15 @@ public class ViewModelBoundaryTests
         Assert.Contains("Mindweave.Desktop.ViewModels.Pages", checkedNamespaces);
         Assert.Contains("Mindweave.Desktop.Navigation", checkedNamespaces);
         Assert.Contains("Mindweave.Desktop.SummaryNetwork", checkedNamespaces);
+        Assert.Contains("Mindweave.Desktop.Services", checkedNamespaces);
         Assert.DoesNotContain(checkedNamespaces, ns => IsIn(ns!, "Mindweave.Desktop.Views"));
+    }
+
+    [Fact]
+    public void Every_exempt_adapter_exists()
+    {
+        var names = Desktop.GetTypes().Select(t => t.FullName).ToHashSet();
+        Assert.All(Adapters, a => Assert.Contains(a, names));
     }
 
     [Fact]
@@ -86,7 +112,18 @@ public class ViewModelBoundaryTests
     private static IEnumerable<Type> PresentationTypes() =>
         Desktop.GetTypes().Where(t => t.Namespace is { } ns
             && ns.StartsWith("Mindweave.Desktop.", StringComparison.Ordinal)
-            && !ViewLayer.Any(v => IsIn(ns, v)));
+            && !ViewLayer.Any(v => IsIn(ns, v))
+            && !Adapters.Contains(OuterName(t)));
+
+    private static string OuterName(Type type)
+    {
+        while (type.DeclaringType is { } outer)
+        {
+            type = outer;
+        }
+
+        return type.FullName!;
+    }
 
     private static bool IsIn(string ns, string root) =>
         ns == root || ns.StartsWith(root + ".", StringComparison.Ordinal);

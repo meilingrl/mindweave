@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Testing;
 
@@ -183,7 +183,7 @@ public class TimelineLayoutTests
 
     [Fact]
     [Trait("Category", "Performance")]
-    public void Thousand_dots_within_100_ms()
+    public void Thousand_dots_are_arranged_as_the_network_opens()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_PERF") == "1", "Run through scripts/perf.sh.");
         var nodes = RandomForest(1_000, seed: 1000);
@@ -195,8 +195,7 @@ public class TimelineLayoutTests
 
         Assert.Equal(nodes.Count, positions.Count);
         TestContext.Current.TestOutputHelper?.WriteLine($"timeline of 1,000 dots: {elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} ms");
-        var budget = PerfBudget.Ms(100);
-        Assert.True(elapsed < budget, $"Arranging 1,000 dots took {elapsed.TotalMilliseconds:F1} ms (budget {budget.TotalMilliseconds} ms).");
+        Assert.Null(PerfCase.Check("timeline layout: 1,000 dots", elapsed, PerfMoment.Opening));
     }
 
     /// <summary>
@@ -205,7 +204,7 @@ public class TimelineLayoutTests
     /// at an X strictly between the parent's and the child's with a Y strictly between theirs, nor in the parent's or
     /// the child's lane (so every connector spans exactly one step).
     /// </summary>
-    private static void AssertRules(List<TimelineNode> nodes, IReadOnlyDictionary<SummaryNodeId, NodePosition> positions)
+    private static void AssertRules(List<TimelineNode> nodes, IReadOnlyDictionary<ConversationId, NodePosition> positions)
     {
         Assert.Equal(nodes.Count, positions.Count);
         foreach (var row in positions.Values.GroupBy(p => p.Y))
@@ -279,5 +278,5 @@ public class TimelineLayoutTests
 
     private static TimelineNode Child(int id, int parent, int order) => new(Id(id), Id(parent), Day1, order);
 
-    private static SummaryNodeId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
+    private static ConversationId Id(int n) => new(new Guid(n, 0, 0, new byte[8]));
 }

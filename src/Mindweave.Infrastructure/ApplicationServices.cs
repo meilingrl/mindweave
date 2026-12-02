@@ -31,6 +31,7 @@ public static class ApplicationServices
     public static IServiceCollection AddMindweaveApplication(this IServiceCollection services)
     {
         services.AddSingleton<StartupCoordinator>();
+        services.AddSingleton<IStartup>(sp => sp.GetRequiredService<StartupCoordinator>());
         services.TryAddSingleton(new StorageHealthOptions());
         services.AddSingleton<StorageHealth>();
         services.AddSingleton<IStorageStatus>(sp => sp.GetRequiredService<StorageHealth>());

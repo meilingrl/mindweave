@@ -12,9 +12,12 @@ namespace Mindweave.Desktop;
 /// <summary>Process-lifetime resources: the single-instance lock and the services of the current session.</summary>
 internal sealed class AppHost(SingleInstance instance, AppSession session) : IAsyncDisposable
 {
-    public SingleInstance Instance { get; } = instance;
+    private SingleInstance Instance { get; } = instance;
 
     public AppSession Session { get; } = session;
+
+    /// <summary>A second start of the application brings this one forward through <paramref name="bringToFront"/>.</summary>
+    public void ListenForSecondStart(Action bringToFront) => Instance.StartListening(bringToFront);
 
     /// <summary>
     /// Runs the desktop lifetime's loop (<paramref name="runUiLoop"/>), then releases everything. The database closes only
@@ -265,7 +268,12 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
         });
         try
         {
-            return (root, _buildView(root));
+            var view = _buildView(root);
+
+            // Building the first view made every root singleton, so every owner of kept writes has registered its retry:
+            // registration ends here, before startup admits any work (health check C1-3; ended by StopAsync in EndAsync).
+            root.GetRequiredService<Mindweave.Application.Storage.StorageHealth>().Start();
+            return (root, view);
         }
         catch
         {

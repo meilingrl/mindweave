@@ -268,11 +268,15 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     public bool HasRecommendationNote => RecommendationNote is not null;
 
-    /// <summary>The selected node and every summarized source up to its exploration's root; empty without a selection.</summary>
-    public IReadOnlySet<SummaryNodeId> Trail { get; private set; } = new HashSet<SummaryNodeId>();
+    /// <summary>The selected dot and every source up to its exploration's root; empty without a selection.</summary>
+    public IReadOnlySet<ConversationId> Trail { get; private set; } = new HashSet<ConversationId>();
 
-    /// <summary>Nodes whose short or full name contains the search text, updated as it is typed.</summary>
-    public IReadOnlySet<SummaryNodeId> Matches { get; private set; } = new HashSet<SummaryNodeId>();
+    /// <summary>Dots whose short or full name contains the search text, updated as it is typed.</summary>
+    public IReadOnlySet<ConversationId> Matches { get; private set; } = new HashSet<ConversationId>();
+
+    // The one map from a summary to its dot (health check C3-4): everything drawn is keyed by conversation, while links,
+    // suggestions and recommendations name summaries. Built with the views from the projection.
+    private Dictionary<SummaryNodeId, ConversationId> _dotOf = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsCanvas))]
@@ -298,7 +302,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     public event EventHandler<double>? ZoomRequested;
 
     /// <summary>Single click: select and show details. Not reading: the summary's read state does not change.</summary>
-    public void Select(SummaryNodeId? node)
+    public void Select(ConversationId? node)
     {
         // Selecting another summary ends "关联到…" (its source was the one selected).
         IsPicking = false;
@@ -348,29 +352,30 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         return Links?.OpenPickerCommand.ExecuteAsync(null) ?? Task.CompletedTask;
     }
 
-    /// <summary>A click on a summary in pick mode: links it, or says why not (the same summary, an already linked one).</summary>
-    public async Task PickNodeAsync(SummaryNodeId node)
+    /// <summary>A click on a dot in pick mode: links its summary, or says why not (the same summary, none, an already linked one).</summary>
+    public async Task PickNodeAsync(ConversationId node)
     {
-        if (!IsPicking || _linking || Selected is not { } source || Links is null)
+        if (!IsPicking || _linking || Selected is not { Summary: { } source } selected || Links is null)
         {
             return;
         }
 
-        var name = Nodes.FirstOrDefault(n => n.Id == node)?.DisplayName ?? string.Empty;
-        if (node == source.Id)
+        var dot = Session.Projection.Nodes.FirstOrDefault(n => n.Conversation == node);
+        var name = dot?.DisplayName ?? string.Empty;
+        if (node == selected.Conversation)
         {
             PickRefusal = UiText.LinkPickRefusedSelf;
             return;
         }
 
         // A dot without a summary is a conversation only: there is nothing to link yet.
-        if (Nodes.FirstOrDefault(n => n.Id == node) is { HasSummary: false })
+        if (dot?.Summary is not { } summary)
         {
             PickRefusal = UiText.LinkPickRefusedNoSummary(name);
             return;
         }
 
-        if (_workspaceLinks.Any(l => l.Touches(node) && l.Touches(source.Id)))
+        if (_workspaceLinks.Any(l => l.Touches(summary) && l.Touches(source)))
         {
             PickRefusal = UiText.LinkPickRefusedLinked(name);
             return;
@@ -380,7 +385,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _linking = true;
         try
         {
-            if (await Links.LinkToAsync(node, name))
+            if (await Links.LinkToAsync(summary, name))
             {
                 IsPicking = false;
                 PickRefusal = null;
@@ -425,10 +430,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         }
     }
 
-    /// <summary>Jump from a link in the details: the other summary is selected and brought to the centre.</summary>
-    private void JumpTo(SummaryNodeId node)
+    /// <summary>Jump from a link in the details: the other summary's dot is selected and brought to the centre.</summary>
+    private void JumpTo(SummaryNodeId summary)
     {
-        if (Nodes.FirstOrDefault(n => n.Id == node) is { } target)
+        if (_dotOf.TryGetValue(summary, out var dot) && Nodes.FirstOrDefault(n => n.Id == dot) is { } target)
         {
             Session.Viewport = new Viewport(target.X, target.Y, Session.Viewport?.Zoom ?? 1);
             Select(target.Id);
@@ -448,7 +453,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             PickRefusal = null;
         }
 
-        LinksReloaded = Links.ShowAsync(Selected?.Id, Selected?.DisplayName ?? string.Empty);
+        LinksReloaded = Links.ShowAsync(Selected?.Summary, Selected?.DisplayName ?? string.Empty);
     }
 
     private void OnLinksPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -522,31 +527,47 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         OnPropertyChanged(nameof(ShowsLinkLegend));
     }
 
-    /// <summary>The link edges between summaries, at their dots' positions in the view shown.</summary>
+    /// <summary>The link edges between summaries, by their dots, at the dots' positions in the view shown.</summary>
     private void BuildLinkViews()
     {
         var nodes = Nodes.ToDictionary(n => n.Id);
         LinkEdges = _linksHidden
             ? []
-            : [.. _workspaceLinks.Where(l => nodes.ContainsKey(l.NodeA) && nodes.ContainsKey(l.NodeB)).Select(l => new LinkEdgeView(
-                l.Id, l.NodeA, l.NodeB, nodes[l.NodeA].X, nodes[l.NodeA].Y, nodes[l.NodeB].X, nodes[l.NodeB].Y, l.Note))];
+            : [.. _workspaceLinks
+                .Select(l => (Link: l, A: DrawnDotOf(l.NodeA, nodes), B: DrawnDotOf(l.NodeB, nodes)))
+                .Where(e => e.A is not null && e.B is not null)
+                .Select(e => new LinkEdgeView(e.Link.Id, e.A!.Id, e.B!.Id, e.A.X, e.A.Y, e.B.X, e.B.Y, e.Link.Note))];
         OnPropertyChanged(nameof(LinkEdges));
         OnPropertyChanged(nameof(ShowsLinkLegend));
     }
 
-    /// <summary>The list view's "关联：…" line of a summary; empty without links.</summary>
-    private string LinksLineOf(SummaryNodeId node, IReadOnlyDictionary<SummaryNodeId, string> names)
+    /// <summary>The drawn dot of a summary, or null when it is not drawn.</summary>
+    private NodeView? DrawnDotOf(SummaryNodeId summary, Dictionary<ConversationId, NodeView> drawn) =>
+        _dotOf.TryGetValue(summary, out var dot) && drawn.TryGetValue(dot, out var view) ? view : null;
+
+    /// <summary>The summary names of the projection, for the list view's "关联：…" lines.</summary>
+    private Dictionary<SummaryNodeId, string> SummaryNames() =>
+        Session.Projection.Nodes.Where(n => n.Summary is not null).ToDictionary(n => n.Summary!.Value, n => n.DisplayName);
+
+    /// <summary>The list view's "关联：…" line of a dot's summary; empty without a summary or links.</summary>
+    private string LinksLineOf(SummaryNodeId? summary, IReadOnlyDictionary<SummaryNodeId, string> names)
     {
+        if (summary is not { } node)
+        {
+            return string.Empty;
+        }
+
         var links = _workspaceLinks.Where(l => l.Touches(node)).Select(l => (names.GetValueOrDefault(l.Other(node)) ?? string.Empty, l.Note, l.Origin == SummaryLinkOrigin.Confirmed)).ToList();
         return links.Count == 0 ? string.Empty : UiText.LinksLine(links);
     }
 
     private void RefreshListLinks()
     {
-        var names = Session.Projection.Nodes.ToDictionary(n => n.Id, n => n.DisplayName);
+        var names = SummaryNames();
+        var summaries = Session.Projection.Nodes.ToDictionary(n => n.Conversation, n => n.Summary);
         for (var i = 0; i < Items.Count; i++)
         {
-            var line = LinksLineOf(Items[i].Node, names);
+            var line = LinksLineOf(summaries.GetValueOrDefault(Items[i].Node), names);
             if (line != Items[i].Links)
             {
                 Items[i] = Items[i] with { Links = line };
@@ -580,7 +601,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         if (SelectedRecommendation is { } node)
         {
-            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new NewConversationRoute(node.Id, node.Question, node.Basis)));
+            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new NewConversationRoute(node.Id, node.Question, node.Recommendation.Basis)));
         }
     }
 
@@ -689,15 +710,15 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     /// <summary>Double click or "open summary"; a dot without a summary opens its conversation.</summary>
     [RelayCommand]
-    private void Open(SummaryNodeId node)
+    private void Open(ConversationId node)
     {
-        if (Session.Projection.Nodes.FirstOrDefault(n => n.Id == node) is { HasSummary: false } dot)
+        if (Session.Projection.Nodes.FirstOrDefault(n => n.Conversation == node) is { Summary: { } summary })
         {
-            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(dot.Conversation)));
+            _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(summary)));
             return;
         }
 
-        _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(node)));
+        _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(node)));
     }
 
     [RelayCommand]
@@ -705,7 +726,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         if (Selected is { } detail)
         {
-            Open(detail.Id);
+            Open(detail.Conversation);
         }
     }
 
@@ -777,7 +798,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     }
 
     /// <summary>Puts a dot somewhere until the next layout (tests).</summary>
-    internal void PutDotForTests(SummaryNodeId node, double x, double y)
+    internal void PutDotForTests(ConversationId node, double x, double y)
     {
         Session.PutForTests(node, new Application.Storage.NodePosition(x, y));
         BuildViews();
@@ -810,16 +831,16 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     private static bool Holds(string title, string text) => title.Contains(text, StringComparison.CurrentCultureIgnoreCase);
 
-    private HashSet<SummaryNodeId> FindMatches()
+    private HashSet<ConversationId> FindMatches()
     {
         var text = SearchText.Trim();
-        return text.Length == 0 ? [] : [.. Session.Projection.Nodes.Where(n => Session.Positions.ContainsKey(n.Id) && IsMatch(n, text)).Select(n => n.Id)];
+        return text.Length == 0 ? [] : [.. Session.Projection.Nodes.Where(n => Session.Positions.ContainsKey(n.Conversation) && IsMatch(n, text)).Select(n => n.Conversation)];
     }
 
-    /// <summary>The selected node and its sources, following each node's parent edge to the top.</summary>
-    private HashSet<SummaryNodeId> TrailOf(SummaryNodeId? node)
+    /// <summary>The selected dot and its sources, following each dot's parent edge to the top.</summary>
+    private HashSet<ConversationId> TrailOf(ConversationId? node)
     {
-        var trail = new HashSet<SummaryNodeId>();
+        var trail = new HashSet<ConversationId>();
         var parents = Nodes.ToDictionary(n => n.Id, n => n.Parent);
         for (var at = node; at is { } id && parents.ContainsKey(id) && trail.Add(id); at = parents[id])
         {
@@ -966,17 +987,17 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private void BuildRecommendationViews()
     {
         var nodes = Nodes.ToDictionary(n => n.Id);
-        var items = _offer.Hidden ? [] : _offer.Items.Where(r => r.Basis is { } b && nodes.ContainsKey(b)).ToList();
+        var items = _offer.Hidden ? [] : _offer.Items
+            .Select(r => (Recommendation: r, Basis: r.Basis is { } b ? DrawnDotOf(b, nodes) : null))
+            .Where(r => r.Basis is not null)
+            .ToList();
         var obstacles = SummaryNetworkObstacles.Of(Nodes, Captions, IsTimeline);
 
-        var labels = items.Select(r => RecommendedLabel(r.Question)).ToList();
+        var labels = items.Select(r => RecommendedLabel(r.Recommendation.Question)).ToList();
         var widths = labels.Select(RecommendedLabelWidth).ToList();
-        var places = RecommendationPlacement.Place(obstacles, [.. items.Select((r, i) => (nodes[r.Basis!.Value].X, nodes[r.Basis!.Value].Y, widths[i]))]);
+        var places = RecommendationPlacement.Place(obstacles, [.. items.Select((r, i) => (r.Basis!.X, r.Basis.Y, widths[i]))]);
         List<RecommendedNodeView> built = [.. items.Select((r, i) =>
-        {
-            var basis = nodes[r.Basis!.Value];
-            return new RecommendedNodeView(r, basis.Id, r.BasisName ?? basis.DisplayName, places[i].X, places[i].Y, basis.X, basis.Y, labels[i], widths[i]);
-        })];
+            new RecommendedNodeView(r.Recommendation, r.Basis!.Id, r.Recommendation.BasisName ?? r.Basis.DisplayName, places[i].X, places[i].Y, r.Basis.X, r.Basis.Y, labels[i], widths[i]))];
 
         // Unchanged (a reload for another reason): the same list stays, so the list view keeps its rows and their focus.
         if (!built.SequenceEqual(RecommendedNodes))
@@ -1147,19 +1168,19 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         RaiseRecommendationState();
         RaiseLinkState();
         Items.Clear();
-        var names = Session.Projection.Nodes.ToDictionary(n => n.Id, n => n.DisplayName);
+        var names = SummaryNames();
         foreach (var node in Session.Projection.Nodes)
         {
             // A dot without a summary has no markers: it is a conversation, never read or unread.
             if (!node.HasSummary)
             {
-                Items.Add(new SummaryListItem(node.Id, node.DisplayName, string.Empty, false, Other: node.IsUnexplored ? UiText.NotExplored : string.Empty) { HasSummary = false, Links = LinksLineOf(node.Id, names) });
+                Items.Add(new SummaryListItem(node.Conversation, false, node.DisplayName, string.Empty, false, Other: node.IsUnexplored ? UiText.NotExplored : string.Empty));
                 continue;
             }
 
             var markers = string.Join(" · ", new[] { UiText.Markers(node.Markers), node.SourceArchived ? UiText.SourceArchived : string.Empty }.Where(m => m.Length > 0));
             var other = string.Join(" · ", new[] { node.Markers.HasLaterContent ? UiText.MarkerLater : string.Empty, node.SourceArchived ? UiText.SourceArchived : string.Empty }.Where(m => m.Length > 0));
-            Items.Add(new SummaryListItem(node.Id, node.DisplayName, markers, markers.Length > 0, node.Markers.Unread, node.Markers.HasCandidate, other) { Links = LinksLineOf(node.Id, names) });
+            Items.Add(new SummaryListItem(node.Conversation, true, node.DisplayName, markers, markers.Length > 0, node.Markers.Unread, node.Markers.HasCandidate, other) { Links = LinksLineOf(node.Summary, names) });
         }
 
         OnPropertyChanged(nameof(IsEmpty));
@@ -1167,8 +1188,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         OnPropertyChanged(nameof(ShowsDetailsButton));
         OnPropertyChanged(nameof(ShowsCanvas));
         OnPropertyChanged(nameof(IsTimeline));
-        Selected = Session.Selected is { } selected && Session.Projection.Nodes.Any(n => n.Id == selected) ? Detail(selected) : null;
-        Trail = TrailOf(Selected?.Id);
+        Selected = Session.Selected is { } selected ? Detail(selected) : null;
+        Trail = TrailOf(Selected?.Conversation);
         ShowLinksOfSelected();
         Matches = FindMatches();
         ViewChanged?.Invoke(this, Session.Viewport is null);
@@ -1191,6 +1212,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private void BuildViews()
     {
         var positions = Session.Positions;
+        _dotOf = Session.Projection.Nodes.Where(n => n.Summary is not null).ToDictionary(n => n.Summary!.Value, n => n.Conversation);
 
         // A node hangs from its branch parent; the time thread between explorations is not a source.
         var parents = SummaryNetworkSession.BranchParents(Session.Projection);
@@ -1199,10 +1221,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         // In the spatial view the layout also placed each label and wrapped it.
         var placed = Session.SpatialLabels;
         var dated = placed.Count > 0 ? Session.DayStarts.ToHashSet() : [];
-        Nodes = [.. Session.Projection.Nodes.Where(n => positions.ContainsKey(n.Id)).Select(n => new NodeView(
-            n.Id, n.ShortTitle, n.DisplayName, positions[n.Id].X, positions[n.Id].Y, n.Markers.Unread, n.Markers.HasCandidate, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate)),
-            parents.TryGetValue(n.Id, out var parent) && positions.ContainsKey(parent) ? parent : null, n.Conversation == n.Root, n.HasSummary, n.Weight, n.CreatedAt,
-            placed.GetValueOrDefault(n.Id), dated.Contains(n.Id)) { Unexplored = n.IsUnexplored })];
+        Nodes = [.. Session.Projection.Nodes.Where(n => positions.ContainsKey(n.Conversation)).Select(n => new NodeView(
+            n.Conversation, n.ShortTitle, n.DisplayName, positions[n.Conversation].X, positions[n.Conversation].Y, n.Markers.Unread, n.Markers.HasCandidate, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate)),
+            n.HasSummary, parents.TryGetValue(n.Conversation, out var parent) && positions.ContainsKey(parent) ? parent : null, n.Conversation == n.Root, n.Weight, n.CreatedAt,
+            placed.GetValueOrDefault(n.Conversation), dated.Contains(n.Conversation)) { Unexplored = n.IsUnexplored })];
         ShowsUnexploredLegend = Nodes.Any(n => n.Unexplored);
         Edges = [.. Session.Projection.Edges.Where(e => positions.ContainsKey(e.From) && positions.ContainsKey(e.To)).Select(e => new EdgeView(
             e.From, e.To, positions[e.From].X, positions[e.From].Y, positions[e.To].X, positions[e.To].Y, e.Kind,
@@ -1219,14 +1241,14 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private List<GroupCaption> DayCaptions()
     {
         var today = SummaryNetworkSession.LocalDay(DateTimeOffset.Now);
-        var nodes = Session.Projection.Nodes.ToDictionary(n => n.Id);
+        var nodes = Session.Projection.Nodes.ToDictionary(n => n.Conversation);
         return [.. Session.DayStarts.Where(id => Session.Positions.ContainsKey(id) && nodes.ContainsKey(id)).Select(id =>
             new GroupCaption(UiText.DayLabel(SummaryNetworkSession.LocalDay(nodes[id].CreatedAt), today), id, [id]))];
     }
 
-    private NodeDetail? Detail(SummaryNodeId id)
+    private NodeDetail? Detail(ConversationId id)
     {
-        if (Session.Projection.Nodes.FirstOrDefault(n => n.Id == id) is not { } node)
+        if (Session.Projection.Nodes.FirstOrDefault(n => n.Conversation == id) is not { } node)
         {
             return null;
         }
@@ -1235,8 +1257,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
         // A dot without a summary is headed by its conversation's name (as in the sidebar), never its question; a summary keeps its own.
         return new NodeDetail(
-            node.Id,
             node.Conversation,
+            node.Summary,
             node.DisplayName,
             node.ShortTitle,
             node.HasSummary ? UiText.Markers(node.Markers) : string.Empty,
@@ -1247,7 +1269,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             node.SourceArchived,
             UiText.SourcePath([.. steps.Select(step => step.Text)]),
             steps,
-            node.HasSummary,
             node.FirstQuestion,
             node.Markers.HasLaterContent)
         {

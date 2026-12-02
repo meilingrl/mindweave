@@ -358,6 +358,7 @@ key appearance
 key background_model_config_id
 key bold-colour
 key conversations.unread
+key draft.new-exploration:
 key last_workspace_id
 key mcp.servers
 key news.in-workspace
@@ -366,6 +367,8 @@ key onboarding.step
 key personal-note
 key recommend.auto-prepare
 key recommend.nodes
+key recommend.nodes.hidden:
+key recommend.nodes.plan:
 key recommend.questions
 key retired_credential_refs
 key seen_credential_refs
@@ -373,13 +376,16 @@ key sidebar.collapsed
 key sidebar.width
 key summary-network.details.collapsed
 key summary-network.details.width
+key summary.links.hidden:
 key text-width
 key tools.enabled
 key tools.limits
 key usage.currency
+key usage.price:
 key websearch.credential
 key websearch.default
 key websearch.provider
+key workspace.names:
 key workspace.prepare-names
 table ai_request
 table app_state

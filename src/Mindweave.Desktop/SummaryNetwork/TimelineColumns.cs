@@ -1,5 +1,5 @@
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 
 namespace Mindweave.Desktop.SummaryNetwork;
 
@@ -30,16 +30,16 @@ public static class TimelineColumns
     /// of the widths of the columns before its own. A column with no dots (a day gap) is <paramref name="minColumn"/> wide.
     /// A dot without a label width counts as an empty label.
     /// </summary>
-    public static IReadOnlyDictionary<SummaryNodeId, NodePosition> Widen(
-        IReadOnlyDictionary<SummaryNodeId, NodePosition> grid,
-        IReadOnlyDictionary<SummaryNodeId, double> labelWidths,
+    public static IReadOnlyDictionary<ConversationId, NodePosition> Widen(
+        IReadOnlyDictionary<ConversationId, NodePosition> grid,
+        IReadOnlyDictionary<ConversationId, double> labelWidths,
         double minColumn)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(labelWidths);
         if (grid.Count == 0)
         {
-            return new Dictionary<SummaryNodeId, NodePosition>();
+            return new Dictionary<ConversationId, NodePosition>();
         }
 
         var columnOf = grid.ToDictionary(p => p.Key, p => (int)Math.Round(p.Value.X / TimelineLayout.Step));

@@ -116,7 +116,6 @@ public class KeySweepSecondFolderTests
     }
 
     private static StartupCoordinator Startup(SqliteDatabase database, SqliteConversationStore store, KeySweep sweep) =>
-        new(database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),
-            NullLogger<StartupCoordinator>.Instance, new NoResources(), sweep);
+        TestStartup.For(database, store, sweep);
 }
 

@@ -155,7 +155,7 @@ public class SummaryNetworkPageTests
         SummaryNetworkNode NodeOf(ConversationId conversation) => network.Session.Projection.Nodes.Single(n => n.Conversation == conversation);
 
         // The summarized dot offers its summary, links and reading state.
-        network.Select(NodeOf(summarized).Id);
+        network.Select(NodeOf(summarized).Conversation);
         window.UpdateLayout();
         Assert.True(network.Selected!.HasSummary);
         Assert.True(Find<Button>(view, "OpenSelectedButton").IsEffectivelyVisible);
@@ -163,7 +163,7 @@ public class SummaryNetworkPageTests
 
         // A dot without a summary: only the way back to its conversation.
         var dot = NodeOf(plain);
-        network.Select(dot.Id);
+        network.Select(dot.Conversation);
         window.UpdateLayout();
         Assert.False(network.Selected!.HasSummary);
         Assert.False(Find<Button>(view, "OpenSelectedButton").IsEffectivelyVisible);
@@ -175,13 +175,13 @@ public class SummaryNetworkPageTests
 
         // The list view lists every dot; one without a summary has no markers.
         Assert.Equal(3, network.Items.Count);
-        var row = network.Items.Single(i => i.Node == dot.Id);
+        var row = network.Items.Single(i => i.Node == dot.Conversation);
         Assert.Equal(string.Empty, row.Markers);
         Assert.False(row.HasMarkers);
         Assert.False(row.ShowsRead);
-        Assert.True(network.Items.Single(i => i.Node == NodeOf(summarized).Id).HasMarkers);
+        Assert.True(network.Items.Single(i => i.Node == NodeOf(summarized).Conversation).HasMarkers);
 
-        network.OpenCommand.Execute(dot.Id);
+        network.OpenCommand.Execute(dot.Conversation);
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         Assert.Equal(plain, page.Id);
         window.Close();
@@ -196,11 +196,11 @@ public class SummaryNetworkPageTests
         var network = await OpenAsync(app, window);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var workspace = app.Workbench.CurrentWorkspace!.Id;
-        int WeightOf(ConversationId conversation) => network.Nodes.Single(n => network.Session.Projection.Nodes.Single(p => p.Id == n.Id).Conversation == conversation).Weight;
+        int WeightOf(ConversationId conversation) => network.Nodes.Single(n => n.Id == conversation).Weight;
         Assert.Equal(1, WeightOf(plain));
 
         // Away in the conversation: one more question there, and a new exploration.
-        network.OpenCommand.Execute(network.Session.Projection.Nodes.Single(n => n.Conversation == plain).Id);
+        network.OpenCommand.Execute(plain);
         Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await SummaryNetworkScenario.AskAsync(app, conversations, plain, workspace, "用什么相机好？");
         var started = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "蒸汽机怎么工作？");
@@ -281,7 +281,7 @@ public class SummaryNetworkPageTests
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == plain).Id);
+        network.Select(plain);
         window.UpdateLayout();
 
         var heading = Find<TextBlock>(view, "DetailTitle");
@@ -310,7 +310,7 @@ public class SummaryNetworkPageTests
         var network = await OpenAsync(app, window, 4);
         var view = PageView(window);
 
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == longOne).Id);
+        network.Select(longOne);
         window.UpdateLayout();
         window.UpdateLayout();
 
@@ -349,7 +349,7 @@ public class SummaryNetworkPageTests
         Assert.Equal(UiText.ShowWholeQuestion, toggle.Content);
 
         // Another session's details start collapsed again, with no toggle for a short question.
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == plain).Id);
+        network.Select(plain);
         window.UpdateLayout();
         window.UpdateLayout();
         Assert.False(toggle.IsEffectivelyVisible);
@@ -373,7 +373,7 @@ public class SummaryNetworkPageTests
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == summarized).Id);
+        network.Select(summarized);
         window.UpdateLayout();
 
         Assert.Equal("火车起源的详细说明", Find<TextBlock>(view, "DetailTitle").Text);
@@ -395,7 +395,7 @@ public class SummaryNetworkPageTests
 
         Assert.Contains(UiText.SummaryNetworkSelectHint, Visible());
 
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == summarized).Id);
+        network.Select(summarized);
         window.UpdateLayout();
         Assert.Contains(Visible(), t => t is not null && t.StartsWith("开始于 ", StringComparison.Ordinal));
         Assert.DoesNotContain(Visible(), t => t is not null && t.StartsWith("生成于 ", StringComparison.Ordinal));
@@ -411,7 +411,7 @@ public class SummaryNetworkPageTests
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
-        network.Select(network.Session.Projection.Nodes.Single(n => n.Conversation == plain).Id);
+        network.Select(plain);
         window.UpdateLayout();
 
         var back = Find<Button>(view, "ReturnSelectedButton");
@@ -434,7 +434,7 @@ public class SummaryNetworkPageTests
         var view = PageView(window);
         SummaryNetworkNode NodeOf(ConversationId conversation) => network.Session.Projection.Nodes.Single(n => n.Conversation == conversation);
 
-        network.Select(NodeOf(summarized).Id);
+        network.Select(NodeOf(summarized).Conversation);
         window.UpdateLayout();
         Assert.False(Find<Border>(view, "LaterBadge").IsEffectivelyVisible);
 
@@ -447,7 +447,7 @@ public class SummaryNetworkPageTests
         Assert.Equal(UiText.MarkerLater, Assert.IsType<TextBlock>(badge.Child).Text);
         Screenshots.Capture(window, $"network-details-later-{theme.ToLowerInvariant()}");
 
-        network.Select(NodeOf(plain).Id);
+        network.Select(NodeOf(plain).Conversation);
         window.UpdateLayout();
         Assert.False(Find<Border>(view, "LaterBadge").IsEffectivelyVisible);
         window.Close();

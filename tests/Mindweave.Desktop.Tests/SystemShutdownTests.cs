@@ -2,6 +2,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
@@ -30,7 +31,7 @@ public class SystemShutdownTests
 
         Assert.False(request.Cancel);
         Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
-        var stored = await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(Application.Reading.ReadingStateService.NewDraftKey(app.Workbench.CurrentWorkspace!.Id), CancellationToken.None);
+        var stored = await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(Application.Reading.ReadingStateService.NewDraftKeyPrefix + app.Workbench.CurrentWorkspace!.Id, CancellationToken.None);
         Assert.Equal("关机前写下的问题", stored);
     }
 
@@ -55,7 +56,7 @@ public class SystemShutdownTests
     public async Task A_save_that_outlasts_the_wait_holds_the_request_and_quits_once_saved()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var app = DesktopHarness.Create(s => s.AddSingleton<IPreferenceStore>(sp => new GatedPreferences(new Infrastructure.Sqlite.SqlitePreferenceStore(sp.GetRequiredService<Infrastructure.Sqlite.SqliteDatabase>()), gate)));
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IWorkspaceState>(sp => new GatedWorkspaceState(new Infrastructure.Sqlite.SqliteWorkspaceState(sp.GetRequiredService<Infrastructure.Sqlite.SqliteDatabase>()), gate)));
         app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车");
         app.ShellPage.Conversations.NewCommand.Execute(null);
@@ -81,23 +82,21 @@ public class SystemShutdownTests
         }
     }
 
-    /// <summary>The real preference store, whose writes wait for <paramref name="gate"/>.</summary>
-    private sealed class GatedPreferences(IPreferenceStore inner, TaskCompletionSource gate) : IPreferenceStore
+    /// <summary>The real workspace state (where the new-exploration draft is kept), whose writes wait for <paramref name="gate"/>.</summary>
+    private sealed class GatedWorkspaceState(IWorkspaceState inner, TaskCompletionSource gate) : IWorkspaceState
     {
-        private IPreferenceStore Inner => inner;
+        public Task<string?> GetAsync(WorkspaceId workspace, string prefix, CancellationToken cancellationToken) => inner.GetAsync(workspace, prefix, cancellationToken);
 
-        public Task<string?> GetAsync(string key, CancellationToken cancellationToken) => Inner.GetAsync(key, cancellationToken);
-
-        public async Task SetAsync(string key, string value, CancellationToken cancellationToken)
+        public async Task<bool> SetAsync(WorkspaceId workspace, string prefix, string value, CancellationToken cancellationToken)
         {
             await gate.Task;
-            await Inner.SetAsync(key, value, cancellationToken);
+            return await inner.SetAsync(workspace, prefix, value, cancellationToken);
         }
 
-        public async Task RemoveAsync(string key, CancellationToken cancellationToken)
+        public async Task RemoveAsync(WorkspaceId workspace, string prefix, CancellationToken cancellationToken)
         {
             await gate.Task;
-            await Inner.RemoveAsync(key, cancellationToken);
+            await inner.RemoveAsync(workspace, prefix, cancellationToken);
         }
     }
 

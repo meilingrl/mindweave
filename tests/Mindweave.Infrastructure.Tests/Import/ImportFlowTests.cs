@@ -11,7 +11,6 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
@@ -243,7 +242,7 @@ public sealed class ImportFlowTests : IDisposable
         Assert.Equal(("How trains came to be", (string?)null), (nodes[twig].Import!.Title, nodes[sent.Conversation].Import?.Title));
         Assert.Equal((root, "Trains"), (nodes[sent.Conversation].Root, nodes[root].DisplayName));
         Assert.Equal(
-            new HashSet<(SummaryNodeId, SummaryNodeId)> { (nodes[root].Id, nodes[branch].Id), (nodes[branch].Id, nodes[twig].Id), (nodes[branch].Id, nodes[sent.Conversation].Id) },
+            new HashSet<(ConversationId, ConversationId)> { (root, branch), (branch, twig), (branch, sent.Conversation) },
             network.Edges.Select(e => (e.From, e.To)).ToHashSet());
     }
 

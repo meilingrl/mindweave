@@ -1,6 +1,6 @@
 using System.Text;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 
 namespace Mindweave.Desktop.SummaryNetwork;
 
@@ -9,20 +9,20 @@ namespace Mindweave.Desktop.SummaryNetwork;
 /// (questions asked in it and all its branches), the radius of its dot as drawn (summary ring included), its label as
 /// shown, and whether a date line goes under the label (a root that starts a new day, spec §4.4).
 /// </summary>
-/// <remarks><paramref name="Conversation"/> names a root's exploration across loads (its dot's id changes when it gets a summary); the dot's id when not given.</remarks>
-public sealed record SpatialNode(SummaryNodeId Id, SummaryNodeId? Parent, int Order, int Weight, double DotRadius, string Label, bool Dated = false, Guid? Conversation = null);
+/// <remarks>A root's <paramref name="Id"/> also names its exploration across loads, for its saved place.</remarks>
+public sealed record SpatialNode(ConversationId Id, ConversationId? Parent, int Order, int Weight, double DotRadius, string Label, bool Dated = false);
 
 
 /// <summary>Where a label sits round its dot (an index into <see cref="SpatialLayout.Sides"/>) and its wrapped lines.</summary>
 public sealed record SpatialLabel(int Side, IReadOnlyList<string> Lines);
 
 /// <summary>A spatial layout: every dot's position and every label's place.</summary>
-public sealed record SpatialArrangement(IReadOnlyDictionary<SummaryNodeId, NodePosition> Positions, IReadOnlyDictionary<SummaryNodeId, SpatialLabel> Labels)
+public sealed record SpatialArrangement(IReadOnlyDictionary<ConversationId, NodePosition> Positions, IReadOnlyDictionary<ConversationId, SpatialLabel> Labels)
 {
-    /// <summary>Each exploration's place, keyed by its root conversation (or root dot): what is saved, so the next layout keeps it.</summary>
-    public IReadOnlyDictionary<Guid, ExplorationPlace> Places { get; init; } = new Dictionary<Guid, ExplorationPlace>();
+    /// <summary>Each exploration's place, keyed by its root conversation: what is saved, so the next layout keeps it.</summary>
+    public IReadOnlyDictionary<ConversationId, ExplorationPlace> Places { get; init; } = new Dictionary<ConversationId, ExplorationPlace>();
 
-    public static SpatialArrangement Empty { get; } = new(new Dictionary<SummaryNodeId, NodePosition>(), new Dictionary<SummaryNodeId, SpatialLabel>());
+    public static SpatialArrangement Empty { get; } = new(new Dictionary<ConversationId, NodePosition>(), new Dictionary<ConversationId, SpatialLabel>());
 }
 
 /// <summary>How a label's lines are aligned: from its left edge, centred, or to its right edge (the side nearer the dot).</summary>
@@ -111,7 +111,7 @@ public static partial class SpatialLayout
     /// Where explorations were (design session-network §16, option C): each one with a place returns to it, moving only if it
     /// changed and now runs into another; without places, everything is packed afresh.
     /// </param>
-    public static SpatialArrangement Arrange(IReadOnlyList<SpatialNode> nodes, SpatialLayoutSettings? settings = null, IReadOnlyDictionary<Guid, ExplorationPlace>? places = null)
+    public static SpatialArrangement Arrange(IReadOnlyList<SpatialNode> nodes, SpatialLayoutSettings? settings = null, IReadOnlyDictionary<ConversationId, ExplorationPlace>? places = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         if (nodes.Count == 0)

@@ -138,7 +138,7 @@ public class SummaryLinksUiTests
         Assert.Equal(UiText.LinkPickRefusedNoSummary(plain.Node.DisplayName), network.PickRefusal);
         UiInput.Click(window, canvas, at: canvas.PaintNodes().Single(n => n.Node.Id == sibling).Center);
         Assert.Equal(UiText.LinkPickRefusedLinked(network.Nodes.Single(n => n.Id == sibling).DisplayName), network.PickRefusal);
-        Assert.Equal(root, network.Selected!.Id);
+        Assert.Equal(root, network.Selected!.Conversation);
         Assert.True(network.IsPicking);
         Assert.Single(await app.Services.GetRequiredService<ISummaryLinks>().ListAsync(network.Workspace.Id, CancellationToken.None));
 
@@ -153,14 +153,14 @@ public class SummaryLinksUiTests
         network.BeginLinkCommand.Execute(null);
         UiInput.Click(window, canvas, at: new Avalonia.Point(4, 4));
         Assert.True(network.IsPicking);
-        Assert.Equal(root, network.Selected?.Id);
+        Assert.Equal(root, network.Selected?.Conversation);
 
         // A click on another summary links it; the note editor opens, focused, and can be filled in or skipped.
         await UiInput.PastDoubleClickAsync();
         UiInput.Click(window, canvas, at: canvas.PaintNodes().Single(n => n.Node.Id == leaf).Center);
         await UiWait.UntilAsync(() => !network.IsPicking && network.Links!.Items.Count == 2 && network.Links.Items.Any(i => i.IsEditing));
-        Assert.Equal(root, network.Selected!.Id);
-        var added = network.Links!.Items.Single(i => i.Other == leaf);
+        Assert.Equal(root, network.Selected!.Conversation);
+        var added = network.Links!.Items.Single(i => i.Other == network.SummaryOf(leaf));
         Assert.True(added.IsEditing && added.IsNew);
         Assert.Equal(UiText.LinkNoteSkip, added.CancelEditLabel);
         window.UpdateLayout();
@@ -207,7 +207,7 @@ public class SummaryLinksUiTests
         Assert.Equal(origin, PointIn(window, canvas, default));
         UiInput.SecondPress(window, leafAt);
         Assert.Same(network, app.Workbench.CurrentPage);
-        Assert.Equal(root, network.Selected?.Id);
+        Assert.Equal(root, network.Selected?.Conversation);
         Assert.True(Assert.Single(network.Links!.Items).IsEditing);
         Assert.Null(network.Links.Notice);
 
@@ -222,13 +222,13 @@ public class SummaryLinksUiTests
         await UiWait.UntilAsync(() => !network.IsPicking && network.Links.Items.Count == 2 && network.Links.Items.Any(i => i.IsEditing));
         await SettledAsync(network);
         Assert.Same(network, app.Workbench.CurrentPage);
-        Assert.Equal(root, network.Selected?.Id);
+        Assert.Equal(root, network.Selected?.Conversation);
         Assert.Null(network.Links.Notice);
         Assert.Null(network.PickRefusal);
         Assert.Equal(2, (await links.ListAsync(network.Workspace.Id, CancellationToken.None)).Count);
 
         // The same two clicks reaching the page at once (however they came): one link is written, nothing is refused.
-        await links.DeleteAsync(network.Links.Items.Single(i => i.Other == sibling).Id, CancellationToken.None);
+        await links.DeleteAsync(network.Links.Items.Single(i => i.Other == network.SummaryOf(sibling)).Id, CancellationToken.None);
         await UiWait.UntilAsync(() => network.Links.Items.Count == 1 && network.LinkEdges.Count == 1);
         network.BeginLinkCommand.Execute(null);
         await Task.WhenAll(network.PickNodeAsync(sibling), network.PickNodeAsync(sibling));
@@ -306,7 +306,7 @@ public class SummaryLinksUiTests
         network.IsListView = !network.IsListView;
 
         // The summary page's picker: Esc gives focus back to its 关联到….
-        var summary = await OpenSummaryAsync(app, window, NodeOf(network, Root));
+        var summary = await OpenSummaryAsync(app, window, network.SummaryOf(NodeOf(network, Root)));
         UiInput.Click(window, Find<Button>(window, "LinkToButton"));
         await UiWait.UntilAsync(() => summary.Links!.IsPickerOpen);
         window.UpdateLayout();
@@ -333,7 +333,7 @@ public class SummaryLinksUiTests
         var raised = new List<string?>();
         item.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        await app.Services.GetRequiredService<Application.Summaries.ISummaries>().RenameAsync(sibling, "改过的名字", CancellationToken.None);
+        await app.Services.GetRequiredService<Application.Summaries.ISummaries>().RenameAsync(network.SummaryOf(sibling), "改过的名字", CancellationToken.None);
         await UiWait.UntilAsync(() => item.OtherName == "改过的名字");
         Assert.Contains(nameof(SummaryLinkItem.EditorName), raised);
         Assert.Contains(nameof(SummaryLinkItem.DeleteConfirmText), raised);
@@ -376,7 +376,7 @@ public class SummaryLinksUiTests
         // Every other summary is listed; the linked one is disabled and says so.
         var rows = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "LinkCandidateRow").ToList();
         Assert.Equal(2, rows.Count);
-        var linkedRow = rows.Single(r => ((SummaryLinkCandidateItem)r.DataContext!).Node == sibling);
+        var linkedRow = rows.Single(r => ((SummaryLinkCandidateItem)r.DataContext!).Node == network.SummaryOf(sibling));
         Assert.False(linkedRow.IsEffectivelyEnabled);
         Assert.Equal(UiText.LinkCandidateName(network.Nodes.Single(n => n.Id == sibling).DisplayName, linked: true), AutomationProperties.GetName(linkedRow));
         var leafName = network.Nodes.Single(n => n.Id == leaf).DisplayName;
@@ -394,14 +394,14 @@ public class SummaryLinksUiTests
 
         // Tab reaches the row that can be picked; Enter links it; the note editor takes focus; Esc skips the note.
         window.KeyTextInput(leafName[..2]);
-        Assert.Equal([leaf], network.Links.PickerItems.Select(i => i.Node));
+        Assert.Equal([network.SummaryOf(leaf)], network.Links.PickerItems.Select(i => i.Node));
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         var row = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LinkCandidateRow");
         Assert.True(row.IsFocused);
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await UiWait.UntilAsync(() => network.Links.Items.Count == 2 && !network.Links.IsPickerOpen && network.Links.Items.Any(i => i.IsEditing));
         window.UpdateLayout();
-        var added = network.Links.Items.Single(i => i.Other == leaf);
+        var added = network.Links.Items.Single(i => i.Other == network.SummaryOf(leaf));
         var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "LinkNoteBox" && b.IsEffectivelyVisible);
         await UiWait.UntilAsync(() => box.IsFocused);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -475,7 +475,7 @@ public class SummaryLinksUiTests
 
         // Jump: the other summary is selected and brought to the centre.
         UiInput.Click(window, Find<Button>(window, "JumpToLinkedButton"));
-        Assert.Equal(sibling, network.Selected?.Id);
+        Assert.Equal(sibling, network.Selected?.Conversation);
         var target = network.Nodes.Single(n => n.Id == sibling);
         Assert.Equal((target.X, target.Y), (network.Session.Viewport!.Value.CenterX, network.Session.Viewport.Value.CenterY));
         await network.LinksReloaded;
@@ -553,7 +553,7 @@ public class SummaryLinksUiTests
         var root = NodeOf(network, Root);
         var sibling = NodeOf(network, Sibling);
         var siblingName = network.Nodes.Single(n => n.Id == sibling).DisplayName;
-        var summary = await OpenSummaryAsync(app, window, root);
+        var summary = await OpenSummaryAsync(app, window, network.SummaryOf(root));
 
         // No links: only the action.
         Assert.False(Find<StackPanel>(window, "LinksArea").IsEffectivelyVisible);
@@ -567,7 +567,7 @@ public class SummaryLinksUiTests
         window.UpdateLayout();
         Assert.True(Find<Border>(window, "LinkPickerPanel").IsEffectivelyVisible);
         await UiWait.UntilAsync(() => Find<TextBox>(window, "LinkPickerSearch").IsFocused);
-        UiInput.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LinkCandidateRow" && ((SummaryLinkCandidateItem)b.DataContext!).Node == sibling));
+        UiInput.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LinkCandidateRow" && ((SummaryLinkCandidateItem)b.DataContext!).Node == network.SummaryOf(sibling)));
         await UiWait.UntilAsync(() => summary.Links!.Items.Count == 1 && summary.Links.Items[0].IsEditing && !summary.Links.IsPickerOpen);
         window.UpdateLayout();
         Assert.False(Find<Border>(window, "LinkPickerPanel").IsEffectivelyVisible);
@@ -585,10 +585,10 @@ public class SummaryLinksUiTests
         // Open: the other summary's page, listing the same link from its side; delete it there.
         UiInput.Click(window, Find<Button>(window, "JumpToLinkedButton"));
         var other = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
-        Assert.Equal(sibling, other.Node);
+        Assert.Equal(network.SummaryOf(sibling), other.Node);
         await other.Loaded;
         await other.Links!.Loaded;
-        Assert.Equal(root, Assert.Single(other.Links.Items).Other);
+        Assert.Equal(network.SummaryOf(root), Assert.Single(other.Links.Items).Other);
         await Assert.Single(other.Links.Items).ConfirmDeleteCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => other.Links.Items.Count == 0);
         window.UpdateLayout();
@@ -608,18 +608,17 @@ public class SummaryLinksUiTests
         var sibling = NodeOf(network, Sibling);
         await LinkAsync(app, network, root, leaf, null);
         await LinkAsync(app, network, leaf, sibling, "对比");
-        var conversationOf = network.Session.Projection.Nodes.ToDictionary(n => n.Id, n => n.Conversation);
 
         // Deleting the sibling conversation (its summary) takes one link.
         var dialog = app.Root.ConversationDeletion;
-        dialog.Open(network.Workspace.Id, [conversationOf[sibling]]);
+        dialog.Open(network.Workspace.Id, [sibling]);
         await dialog.Loading;
         Assert.Equal(UiText.ConversationDeleteContents(1, 0, 1, 1), dialog.Contents);
         Assert.Contains("1 条内容关联随之移除", dialog.Contents, StringComparison.Ordinal);
         dialog.CancelCommand.Execute(null);
 
         // The root's whole tree (both other summaries): the two links touching it, each once.
-        dialog.Open(network.Workspace.Id, [conversationOf[root]]);
+        dialog.Open(network.Workspace.Id, [root]);
         await dialog.Loading;
         Assert.Equal(2, dialog.Scope!.Links);
         Assert.Contains("2 条内容关联随之移除", dialog.Contents, StringComparison.Ordinal);
@@ -633,7 +632,7 @@ public class SummaryLinksUiTests
         workspaceDialog.CancelCommand.Execute(null);
 
         // A summary's last version: its links; a version that leaves the summary: none mentioned.
-        var summary = await OpenSummaryAsync(app, window, leaf);
+        var summary = await OpenSummaryAsync(app, window, network.SummaryOf(leaf));
         await summary.Links!.Loaded;
         Assert.Single(summary.History).IsSelected = true;
         summary.DeleteSelectedCommand.Execute(null);
@@ -692,13 +691,14 @@ public class SummaryLinksUiTests
 
     private static Task SeedAsync(DesktopHarness app) => SummaryNetworkScenario.SeedSeenAsync(app);
 
-    private static SummaryNodeId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;
+    /// <summary>The dot drawn with <paramref name="shortTitle"/>.</summary>
+    private static ConversationId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;
 
-    /// <summary>Links two summaries through the service, as the pickers do, and waits for the open network to show it.</summary>
-    private static async Task LinkAsync(DesktopHarness app, SummaryNetworkHomeViewModel network, SummaryNodeId first, SummaryNodeId second, string? note)
+    /// <summary>Links the summaries of two dots through the service, as the pickers do, and waits for the open network to show it.</summary>
+    private static async Task LinkAsync(DesktopHarness app, SummaryNetworkHomeViewModel network, ConversationId first, ConversationId second, string? note)
     {
         var before = (await app.Services.GetRequiredService<ISummaryLinks>().ListAsync(network.Workspace.Id, CancellationToken.None)).Count;
-        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(first, second, note, CancellationToken.None);
+        await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(network.SummaryOf(first), network.SummaryOf(second), note, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == before + 1 || (network.LinksHidden && network.LinksReloaded.IsCompleted));
         await SettledAsync(network);
     }

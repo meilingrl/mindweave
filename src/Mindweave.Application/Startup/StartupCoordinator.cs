@@ -26,6 +26,7 @@ public sealed record InPlaceRestoreOutcome(StartupOutcome Outcome, InPlaceRestor
 /// Runs after the single-instance lock is held: open/migrate the database, then decide between
 /// the recovery page, first-run onboarding and the workbench. Nothing here starts AI work.
 /// </summary>
+/// <param name="marks">The unread marks, read once the data is open.</param>
 public sealed partial class StartupCoordinator(
     IDatabaseLifecycle database,
     IWorkspaceStore workspaces,
@@ -34,7 +35,8 @@ public sealed partial class StartupCoordinator(
     ILocationStore locations,
     ILogger<StartupCoordinator> logger,
     Resources.IResources resources,
-    Credentials.KeySweep keys)
+    Credentials.KeySweep keys,
+    Conversations.IConversationMarks marks) : IStartup
 {
     public Task<StartupOutcome> StartAsync(CancellationToken cancellationToken) => StartAsync(null, cancellationToken);
 
@@ -45,7 +47,7 @@ public sealed partial class StartupCoordinator(
         return await ContinueAfterOpenAsync(result, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>What the recovery page offers: the backups and the databases earlier restores replaced (gap-schema-5).</summary>
+    /// <inheritdoc />
     public IReadOnlyList<BackupInfo> ListBackups() => database.ListRestorable();
 
     public Task<StartupOutcome> RestoreAsync(BackupInfo backup, CancellationToken cancellationToken) => RestoreAsync(backup, null, cancellationToken);
@@ -136,6 +138,9 @@ public sealed partial class StartupCoordinator(
         // then every item of this channel nothing refers to (D2 §2.3). In the background too: a key store that waits for the
         // user to unlock it never holds up the window.
         keys.SweepSoon();
+
+        // The unread marks are page state: a failed read starts without them and is no reason for the recovery page.
+        await marks.LoadAsync(cancellationToken).ConfigureAwait(false);
 
         var all = await workspaces.ListAsync(cancellationToken).ConfigureAwait(false);
         if (all.Count == 0)

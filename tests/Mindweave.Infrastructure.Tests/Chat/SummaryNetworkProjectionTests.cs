@@ -1,7 +1,6 @@
 using Mindweave.Application.Conversations;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
@@ -29,11 +28,11 @@ public class SummaryNetworkProjectionTests
 
         Assert.Equal(6, projection.Nodes.Count);
         var node = projection.Nodes.ToDictionary(n => n.Conversation);
-        Assert.Equal(summaryNode, node[c].Id);
+        Assert.Equal(summaryNode, node[c].Summary);
         Assert.True(node[c].HasSummary);
         foreach (var plain in new[] { r1, a, b, r2, r3 })
         {
-            Assert.Equal(plain.Value, node[plain].Id.Value);
+            Assert.Null(node[plain].Summary);
             Assert.False(node[plain].HasSummary);
         }
 
@@ -58,20 +57,19 @@ public class SummaryNetworkProjectionTests
 
         var projection = await h.SummaryNetwork.ProjectAsync(h.Workspace, Ct);
 
-        var id = projection.Nodes.ToDictionary(n => n.Conversation, n => n.Id);
         var actual = projection.Edges.Select(e => (e.Kind, e.From, e.To)).ToHashSet();
-        var expected = new HashSet<(SummaryNetworkEdgeKind, SummaryNodeId, SummaryNodeId)>
+        var expected = new HashSet<(SummaryNetworkEdgeKind, ConversationId, ConversationId)>
         {
-            (SummaryNetworkEdgeKind.Branch, id[r1], id[a]),
-            (SummaryNetworkEdgeKind.Branch, id[r1], id[b]),
-            (SummaryNetworkEdgeKind.TimeThread, id[r1], id[r2]),
-            (SummaryNetworkEdgeKind.TimeThread, id[r2], id[r3]),
+            (SummaryNetworkEdgeKind.Branch, r1, a),
+            (SummaryNetworkEdgeKind.Branch, r1, b),
+            (SummaryNetworkEdgeKind.TimeThread, r1, r2),
+            (SummaryNetworkEdgeKind.TimeThread, r2, r3),
         };
         Assert.Equal(4, projection.Edges.Count);
         Assert.True(expected.SetEquals(actual));
 
         // Edges follow node order (created_at, then id): branch edges by child, then the thread by its later end.
-        var position = projection.Nodes.Select((n, i) => (n.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var position = projection.Nodes.Select((n, i) => (n.Conversation, i)).ToDictionary(x => x.Conversation, x => x.i);
         var branchTargets = projection.Edges.Where(e => e.Kind == SummaryNetworkEdgeKind.Branch).Select(e => position[e.To]).ToList();
         Assert.Equal(branchTargets.Order().ToList(), branchTargets);
         var threadTargets = projection.Edges.Where(e => e.Kind == SummaryNetworkEdgeKind.TimeThread).Select(e => position[e.To]).ToList();

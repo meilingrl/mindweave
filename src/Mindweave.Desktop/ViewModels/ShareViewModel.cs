@@ -9,7 +9,6 @@ using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.SummaryNetwork;
@@ -495,13 +494,13 @@ public sealed partial class ShareViewModel : ViewModelBase, IDisposable
     {
         var ordered = _source.Conversations.OrderBy(c => c.StartedAt).ThenBy(c => c.Id.Value).ToList();
         var arrangement = TimelineLayout.Arrange([.. ordered.Select((c, i) => new TimelineNode(
-            new SummaryNodeId(c.Id.Value), c.Parent is { } p ? new SummaryNodeId(p.Value) : null, SummaryNetworkSession.LocalDay(c.StartedAt), i))]);
+            c.Id, c.Parent, SummaryNetworkSession.LocalDay(c.StartedAt), i))]);
         var places = TimelineColumns.Widen(
             arrangement.Positions,
-            ordered.ToDictionary(c => new SummaryNodeId(c.Id.Value), c => TickWidth + SummaryNetworkLayout.LabelWidth(NameOf(c))),
+            ordered.ToDictionary(c => c.Id, c => TickWidth + SummaryNetworkLayout.LabelWidth(NameOf(c))),
             TimelineColumns.MinColumn);
         var top = places.Values.Select(p => p.Y).DefaultIfEmpty(0).Min();
-        (double X, double Y) At(ConversationId id) => places.TryGetValue(new SummaryNodeId(id.Value), out var p) ? (p.X + EdgeX, ((p.Y - top) * LaneScale) + EdgeTop) : default;
+        (double X, double Y) At(ConversationId id) => places.TryGetValue(id, out var p) ? (p.X + EdgeX, ((p.Y - top) * LaneScale) + EdgeTop) : default;
 
         // From the roots down, so a parent's dot is there before its branches'.
         var byId = ordered.ToDictionary(c => c.Id);
@@ -522,7 +521,7 @@ public sealed partial class ShareViewModel : ViewModelBase, IDisposable
         CanvasWidth = ordered.Select(c => At(c.Id).X + TickWidth + SummaryNetworkLayout.LabelWidth(NameOf(c))).DefaultIfEmpty(0).Max() + EdgeX;
         CanvasHeight = Dots.Select(d => d.Y).DefaultIfEmpty(0).Max() + EdgeBottom;
         var today = SummaryNetworkSession.LocalDay(_time.GetUtcNow());
-        Days = [.. arrangement.DayStarts.Select(id => dots[new ConversationId(id.Value)])
+        Days = [.. arrangement.DayStarts.Select(id => dots[id])
             .Select(d => new ShareDayView(UiText.DayLabel(SummaryNetworkSession.LocalDay(byId[d.Id].StartedAt), today), d.X - EdgeX + 12, d.Y - EdgeTop + 2))];
         ShowSelection();
     }
