@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.54 · 2026-12-02
+
+- Added the health check before 0.7.0 ([report](reviews/health-0.7/README.md)): 21 promise findings, each reproduced by a failing test or a mutation; two mechanical findings; 23 code findings, each challenged, with a settled shape, size and class. No product code changed
+- Added D-050: a delete that fails with a storage error keeps its backup after an I/O error or corruption; a backup that cannot be read back is kept and the user is told
+- Try: read the report; the reproduction tests are in `docs/reviews/health-0.7/repro/`
+- Not verified: Windows claims are read from code; P4-1 and P4-3 rest on Anthropic's documented behaviour, not a real call; no fresh reviewer read the report
+
 ## 0.6.53 · 2026-12-01
 
 - Changed Settings › Model connection to offer "Add a server on this computer" before the first connection, with its hint; the list, Add connection and the background model appear with the first connection

@@ -338,3 +338,8 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **No guard on very long lines.** A line of 200,000 characters without spaces takes many seconds to lay out. It is too rare, and it normally comes from a bug upstream, so nothing is added for it.
 - **The parts that change per request are the app's notes in a user turn, on every service** (architecture §15.5).
 - **D2 increments 4 and 5 are accepted with what they need:** increment 4 (keys nothing refers to, removing every key) a run on the Windows hardware; increment 5 (erasing for good) a trial on a copy of your data first.
+
+## D-050 Two rules from the health check before 0.7.0 (you, 2026-12-02)
+
+- **A delete that fails with a storage error keeps its backup after an I/O error or corruption, and drops it only when the disk is full** (health check C4-6). Deleting conversations and deleting a workspace follow the same rule. After an I/O error or corruption the backup just made may be the only sound copy; after a full disk it only takes room the user needs.
+- **A backup that cannot be read back after it is written is still kept, and the user is told why** (health check C4-3). The app never refuses to save a backup. The same holds for a share. The read-back runs the app's own reader on the written file before it is moved into place.
