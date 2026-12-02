@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Mindweave.Application.Credentials;
+using Mindweave.Application.Diagnostics;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Runs;
@@ -12,8 +13,23 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
 {
     public static McpServerSecrets None { get; } = new(new Dictionary<string, string>(), null);
 
-    /// <summary>The values long enough to be worth removing from text (log lines, errors).</summary>
-    public IEnumerable<string> Values => Environment.Values.Append(HeaderValue ?? string.Empty).Where(v => v.Length >= 8);
+    /// <summary>The values long enough to be worth removing from text (log lines, errors), longest first.</summary>
+    public IReadOnlyList<string> Values =>
+        [.. Environment.Values.Append(HeaderValue ?? string.Empty).Where(v => v.Length >= Redaction.MinSecretLength).Distinct(StringComparer.Ordinal).OrderByDescending(v => v.Length)];
+
+    /// <summary>
+    /// <paramref name="text"/> without these values and without credential shapes (decision M13). Every text that comes from
+    /// the server or from the library about it goes through this before the app keeps, shows, logs or passes it on.
+    /// </summary>
+    public string Scrub(string text) => Redaction.Scrub(text, Values);
+
+    /// <inheritdoc cref="Scrub(string)"/>
+    public BilingualText Scrub(BilingualText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var known = Values;
+        return new BilingualText(Redaction.Scrub(text.English, known), Redaction.Scrub(text.Chinese, known));
+    }
 }
 
 /// <summary>

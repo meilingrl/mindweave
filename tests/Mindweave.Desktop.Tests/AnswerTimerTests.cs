@@ -58,6 +58,33 @@ public class AnswerTimerTests
         window.Close();
     }
 
+    /// <summary>The shown counter moves on each second, not only on the first (health check 0.7, finding P6-2).</summary>
+    [AvaloniaFact]
+    public async Task The_counter_keeps_counting_after_its_first_tick()
+    {
+        var clock = new ManualTime();
+        await using var app = DesktopHarness.Create(s => Use(s, clock));
+        var window = app.ShowWindow();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var held = app.Client.Hold();
+        var page = await AskAsync(app, held);
+        var view = CurrentView(window);
+        await UiWait.UntilAsync(() => page.IsTicking);
+
+        // The shown text, not ElapsedText: that one reads the clock whenever it is read, tick or no tick.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await UiWait.UntilAsync(() => Visible(view, "StatusElapsed")?.Text == "1 秒");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await UiWait.UntilAsync(() => Visible(view, "StatusElapsed")?.Text == "2 秒");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await UiWait.UntilAsync(() => Visible(view, "StatusElapsed")?.Text == "3 秒");
+
+        held.Release.TrySetResult();
+        await UiWait.UntilAsync(() => clock.ActiveTimers == 0);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_streaming_answer_counts_next_to_its_typing_mark_and_shows_its_total_beside_its_time_when_done()
     {

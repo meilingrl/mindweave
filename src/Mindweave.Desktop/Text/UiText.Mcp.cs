@@ -53,6 +53,9 @@ public static partial class UiText
     public static string McpConfirmEnvironment => T("Environment variables (names only)", "环境变量（只显示名称）");
     public static string McpConfirmUrl => T("URL to connect to", "将连接的地址");
     public static string McpConfirmHeader => T("Request header (name only)", "请求头（只显示名称）");
+    public static string McpConfirmPlainHeader => T(
+        "This address uses plain http and isn’t on this computer: the header’s value crosses the network unencrypted, and anyone on the way can read it. Use https if the server offers it.",
+        "这个地址用的是不加密的 http，且不在本机：请求头的值会以明文经过网络，途中的任何人都能读到。服务器支持时请改用 https。");
     public static string McpConfirmNote => T(
         "It does not run as soon as it is added; it runs the first time one of its tools is called or when you click “Start”. Only add servers you trust.",
         "添加后不会立即运行；第一次调用它的工具或点“启动”时才运行。只添加你信任的服务器。");

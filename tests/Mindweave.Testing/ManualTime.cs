@@ -93,7 +93,7 @@ public sealed class ManualTime : TimeProvider, IClock
             due = [.. _timers.Where(t => t.Due <= _now)];
             foreach (var timer in due)
             {
-                timer.Due = _now + timer.Period;
+                timer.Due = DueAfter(_now, timer.Period);
             }
         }
 
@@ -113,12 +113,20 @@ public sealed class ManualTime : TimeProvider, IClock
         var timer = new Timer(this, callback, state, period);
         lock (_timers)
         {
-            timer.Due = _now + dueTime;
+            timer.Due = DueAfter(_now, dueTime);
             _timers.Add(timer);
         }
 
         return timer;
     }
+
+    /// <summary>
+    /// When a timer is next due, <paramref name="wait"/> after <paramref name="now"/>. A negative wait
+    /// (<see cref="Timeout.InfiniteTimeSpan"/>) means never, as it does for a real timer: a one-shot timer fires once, and a
+    /// timer turned off stays quiet.
+    /// </summary>
+    private static DateTimeOffset DueAfter(DateTimeOffset now, TimeSpan wait) =>
+        wait < TimeSpan.Zero ? DateTimeOffset.MaxValue : now + wait;
 
     private sealed class Timer(ManualTime owner, TimerCallback callback, object? state, TimeSpan period) : ITimer
     {
@@ -134,7 +142,7 @@ public sealed class ManualTime : TimeProvider, IClock
         {
             lock (owner._timers)
             {
-                Due = owner._now + dueTime;
+                Due = DueAfter(owner._now, dueTime);
                 Period = period;
             }
 

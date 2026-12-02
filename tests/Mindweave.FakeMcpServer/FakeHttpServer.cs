@@ -8,7 +8,8 @@ namespace Mindweave.FakeMcpServer;
 /// <summary>
 /// The fake server as a Streamable HTTP endpoint on 127.0.0.1 (tests only): each POST carries one JSON-RPC message and gets
 /// a JSON answer, or 202 for a notification; GET (the optional event stream) is 405. A header named <c>X-Require</c> in
-/// <paramref name="requiredHeader"/> makes every request without it a 401.
+/// <paramref name="requiredHeader"/> makes every request without it a 401. With <see cref="ErrorPage"/> on, every request
+/// gets a 500 whose body lists the request's headers, as some servers' error pages do.
 /// </summary>
 public sealed class FakeHttpServer : IAsyncDisposable
 {
@@ -31,6 +32,9 @@ public sealed class FakeHttpServer : IAsyncDisposable
     public Uri Url { get; }
 
     public FakeServer Server { get; }
+
+    /// <summary>When on, every request is answered 500 with a body that lists the request's headers and their values.</summary>
+    public bool ErrorPage { get; set; }
 
     public async ValueTask DisposeAsync()
     {
@@ -82,6 +86,16 @@ public sealed class FakeHttpServer : IAsyncDisposable
             lock (Server.Headers)
             {
                 Server.Headers.Add(headers);
+            }
+
+            if (ErrorPage)
+            {
+                var page = Encoding.UTF8.GetBytes("Internal error. Request headers: " + string.Join("; ", headers.Select(h => h.Key + ": " + h.Value)));
+                response.StatusCode = 500;
+                response.ContentType = "text/plain";
+                response.ContentLength64 = page.Length;
+                await response.OutputStream.WriteAsync(page);
+                return;
             }
 
             if (_required is { } required && (!headers.TryGetValue(required.Name, out var given) || given != required.Value))

@@ -864,7 +864,8 @@ Product basis: requirements §10.8 (v0.31). Reasons, failure cases and the incre
 ### 17.2 The diagnostic package
 
 - It is built from a list of allowed fields. No storage record is serialized as it is (the E5 rule, [evolution-seams.md](design/evolution-seams.md)).
-- The log is its only free text. At export it is scrubbed again with every stored key, and the home folder is written as `~`. The file log also receives the stored keys while the app runs, so a key without a known shape is scrubbed.
+- The log and a request's error text are its only free text. At export the log is scrubbed again with every stored key, and the home folder is written as `~`. The file log also receives the stored keys while the app runs, so a key without a known shape is scrubbed.
+- An MCP server's command and arguments are masked in every log entry about MCP: the app's own MCP lines leave them out when written, and the package masks those of the servers it knows, which covers older lines and a failed tool logged with its exception. When model names and hosts are left out, they are replaced in the log and the error text as in the tables, and so is the host of every address.
 - When the key store is locked, the log is scrubbed by shape only, and the summary says so.
 - From the recovery page the package is built without opening the database.
 
