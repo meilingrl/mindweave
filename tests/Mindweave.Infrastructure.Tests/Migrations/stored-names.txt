@@ -368,6 +368,7 @@ key recommend.auto-prepare
 key recommend.nodes
 key recommend.questions
 key retired_credential_refs
+key seen_credential_refs
 key sidebar.collapsed
 key sidebar.width
 key summary-network.details.collapsed
