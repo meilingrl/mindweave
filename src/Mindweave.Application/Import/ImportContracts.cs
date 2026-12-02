@@ -28,9 +28,12 @@ public enum ImportRefusal
 /// <summary>A shared file as it was read: the document, or why it is refused.</summary>
 public sealed record SharedFileReading(ExchangeDocument? Document, ImportRefusal? Refusal)
 {
+    /// <summary>What was wrong, in words for the log only; never shown, and it never holds the file's text.</summary>
+    public string? Reason { get; init; }
+
     public static SharedFileReading Of(ExchangeDocument document) => new(document, null);
 
-    public static SharedFileReading Refused(ImportRefusal refusal) => new(null, refusal);
+    public static SharedFileReading Refused(ImportRefusal refusal, string? reason = null) => new(null, refusal) { Reason = reason };
 }
 
 /// <summary>Reads a shared file's data block; the page in it is never run (architecture §16.4).</summary>

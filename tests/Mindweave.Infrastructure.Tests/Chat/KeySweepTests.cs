@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
@@ -13,8 +14,9 @@ using Mindweave.Testing;
 namespace Mindweave.Infrastructure.Tests.Chat;
 
 /// <summary>
-/// D2 increment 4 (diagnostics-and-upkeep.md §2.3, §2.6, §2.7 scenario 8): items of this channel's key store that nothing
-/// refers to are deleted at start-up, and “移除所有密钥” deletes every item.
+/// D2 increment 4 (diagnostics-and-upkeep.md §2.3, §2.6, §2.7 scenario 8): items of this channel's key store that this data
+/// folder once referred to and nothing refers to now are deleted at start-up, and “移除所有密钥” deletes every item. An item
+/// "left behind" is planted here together with the record of an earlier sweep that saw it referred to (<see cref="SeenAsync"/>).
 /// </summary>
 public class KeySweepTests
 {
@@ -33,6 +35,7 @@ public class KeySweepTests
         var server = await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
         h.Credentials.Items["c/left-behind"] = "sk-old";
         h.Credentials.Items["websearch/tavily/older"] = "tvly-old";
+        await SeenAsync(h.Preferences, "c/left-behind", "websearch/tavily/older");
         var kept = new[] { model, (await h.Preferences.GetAsync(Application.Preferences.WebSearchSettingsService.CredentialKey, Ct))!, server.Credential! };
         h.Credentials.Written.Clear();
 
@@ -90,6 +93,7 @@ public class KeySweepTests
         h.Credentials.Written["c/just-before"] = now - TimeSpan.FromSeconds(1);
         h.Credentials.Items["c/an-hour-ago"] = "sk-old";
         h.Credentials.Written["c/an-hour-ago"] = now - TimeSpan.FromHours(1);
+        await SeenAsync(h.Preferences, "c/being-saved", "c/just-before", "c/an-hour-ago");
 
         using var sweep = new KeySweep(h.RetiredKeys, h.Credentials, h.Settings, h.Store, h.Preferences, new FixedClock(now), NullLogger<KeySweep>.Instance);
 
@@ -109,6 +113,7 @@ public class KeySweepTests
         await using (var h = await ChatHarness.StartAsync(directory: dir))
         {
             active = (await h.Models.GetAsync(Ct))!.CredentialRef;
+            await SeenAsync(h.Preferences, "c/left-behind-0123");
         }
 
         await using var database = dir.Database();
@@ -132,8 +137,9 @@ public class KeySweepTests
     public async Task A_locked_store_is_a_log_line_and_start_up_goes_on()
     {
         using var dir = new TempDataDirectory();
-        await using (await ChatHarness.StartAsync(directory: dir))
+        await using (var h = await ChatHarness.StartAsync(directory: dir))
         {
+            await SeenAsync(h.Preferences, "c/left-behind");
         }
 
         await using var database = dir.Database();
@@ -230,6 +236,7 @@ public class KeySweepTests
         var refusing = new RefusingDeletes(h.Credentials, "c/refuses");
         h.Credentials.Items["c/refuses"] = "sk-a";
         h.Credentials.Items["c/goes"] = "sk-b";
+        await SeenAsync(h.Preferences, "c/refuses", "c/goes");
         var log = new ListLogger<KeySweep>();
         using var sweep = new KeySweep(h.RetiredKeys, refusing, h.Settings, h.Store, h.Preferences, new SystemClock(), log);
 
@@ -241,6 +248,69 @@ public class KeySweepTests
         Assert.Equal((1, 1), await sweep.RemoveEveryItemAsync(Ct));
         Assert.Equal("c/refuses", Assert.Single(h.Credentials.Items).Key);
     }
+
+    /// <summary>
+    /// Health check P3-2: the record of what this folder saw. A key referred to at one start and dropped later without being
+    /// deleted goes at the next; one this folder never referred to (another data folder's) stays.
+    /// </summary>
+    [Fact]
+    public async Task Only_a_key_this_folder_referred_to_before_goes_once_nothing_refers_to_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
+        var search = (await h.Preferences.GetAsync(Application.Preferences.WebSearchSettingsService.CredentialKey, Ct))!;
+        h.Credentials.Items["c/another-folders"] = "sk-other";
+        h.Credentials.Written.Clear();
+
+        Assert.Equal(0, await h.Get<KeySweep>().SweepAsync(Ct));
+        Assert.Contains(search, await SeenOfAsync(h.Preferences));
+        Assert.DoesNotContain("c/another-folders", await SeenOfAsync(h.Preferences));
+
+        // The reference is dropped and the item is left, as a crash between the two would leave it.
+        await h.Preferences.RemoveAsync(Application.Preferences.WebSearchSettingsService.CredentialKey, Ct);
+
+        Assert.Equal(1, await h.Get<KeySweep>().SweepAsync(Ct));
+        Assert.False(h.Credentials.Items.ContainsKey(search));
+        Assert.True(h.Credentials.Items.ContainsKey("c/another-folders"));
+        Assert.DoesNotContain(search, await SeenOfAsync(h.Preferences));
+    }
+
+    /// <summary>
+    /// Health check C1-4: one key of each holder (a connection, web search, an MCP server, an unfinished task) is kept by the
+    /// sweep and known to the scrub of the diagnostic package.
+    /// </summary>
+    [Fact]
+    public async Task Every_holder_is_kept_by_the_sweep_and_known_to_the_scrub()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-the-tasks-key"), Ct);
+        var held = h.Client.Hold("一");
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
+        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-connection"), Ct);
+        await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
+        await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
+        await SeenAsync(h.Preferences, [.. h.Credentials.Items.Keys]);
+        h.Credentials.Written.Clear();
+
+        Assert.Equal(0, await h.Get<KeySweep>().SweepAsync(Ct));
+        Assert.Equal(4, h.Credentials.Items.Count);
+        var scrub = await h.Get<StoredKeys>().ReadAllAsync(dataAvailable: true, Ct);
+        Assert.True(scrub.StoreAnswered);
+        Assert.Contains("sk-the-tasks-key", scrub.Keys); // the unfinished task's key, retired by the save
+        Assert.Contains("sk-connection", scrub.Keys);
+        Assert.Contains("tvly-search-key", scrub.Keys);
+        Assert.Contains("secret-value-123", scrub.Keys);
+
+        held.Finish("完");
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+    }
+
+    private static Task SeenAsync(Application.Storage.IPreferenceStore preferences, params string[] references) =>
+        preferences.SetAsync(KeySweep.SeenKey, JsonSerializer.Serialize(references), Ct);
+
+    private static async Task<string[]> SeenOfAsync(Application.Storage.IPreferenceStore preferences) =>
+        JsonSerializer.Deserialize<string[]>((await preferences.GetAsync(KeySweep.SeenKey, Ct))!)!;
 
     private static StartupCoordinator Startup(SqliteDatabase database, SqliteConversationStore store, KeySweep sweep) =>
         new(database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),

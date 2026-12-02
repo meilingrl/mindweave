@@ -29,7 +29,7 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
         var content = contents.Conversations[id];
         return new ExchangeContent(
             [.. Messages(content.Messages)],
-            content.Source is { } source ? Source(source, content.SourceOffset) : null,
+            content.Source is { } source ? Source(LeftFromShared(source), content.SourceOffset) : null,
             content.Summary is { } summary ? new ExchangeSummary(summary.Id, summary.Title, summary.Body, summary.CreatedAt.ToUniversalTime(), summary.ToSeq) : null);
     }
 
@@ -116,6 +116,28 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
             new ExchangeCitation(citation.Number, citation.Kind, shared.Title, Summary: shared.Conversation),
         _ => new ExchangeCitation(citation.Number, citation.Kind),
     };
+
+    /// <summary>
+    /// The source as the shared parent shows it. A branch made with 新建分支 can leave from an attempt without text, which the
+    /// share leaves out (health check P2-2): it then leaves from the last message before that attempt the share keeps, which
+    /// shows the same context, and the reader finds it among the parent's messages. A parent that is not shared is as stored.
+    /// </summary>
+    private BranchSource LeftFromShared(BranchSource source)
+    {
+        if (source.SourceMessage is not { } left || !ticked.Contains(source.Parent) || contents.Conversations.GetValueOrDefault(source.Parent) is not { } parent)
+        {
+            return source;
+        }
+
+        var shared = Messages(parent.Messages).ToList();
+        if (shared.Any(m => m.Id == left) || parent.Messages.FirstOrDefault(m => m.Id == left) is not { } attempt)
+        {
+            return source;
+        }
+
+        var before = shared.LastOrDefault(m => m.Seq < attempt.Seq);
+        return source with { SourceMessage = before?.Id, SourceBlock = null, Quote = null, AnchorJson = null, AnchorFormatVersion = null, RenderProfile = null };
+    }
 
     /// <summary>Null for a branch that left from no message: it has its parent only. A continuation left from a message and no sentence.</summary>
     private static ExchangeBranchSource? Source(BranchSource source, int? offset) =>

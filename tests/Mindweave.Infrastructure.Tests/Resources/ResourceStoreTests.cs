@@ -424,6 +424,100 @@ public sealed class ResourceStoreTests
         Assert.True(h.Blobs.Exists(lease.Hash));
     }
 
+    // Reproduction of health-0.7 finding P1-2. Both tests state what the user should get; they fail on the audited commit.
+    [Fact]
+    public async Task P1_2_Deleting_the_backup_a_restore_came_from_keeps_the_originals_of_restored_attachments_not_opened_yet()
+    {
+        await using var h = await ChatHarness.StartAsync(configure: false);
+        var (opened, unopened, backupPath) = await DeleteWorkspaceAndRestoreItAsync(h);
+
+        // The user opens one of the two restored conversations: its page marks its attachments, which puts that original back.
+        Assert.True(await h.ResourceService.HasOriginalAsync(opened));
+
+        // The other one is live data too, and its only copy is still in the backup's folder.
+        Assert.NotNull(await h.ResourceService.GetAsync(unopened.Id, Ct));
+        Assert.False(h.Blobs.Exists(unopened.Hash));
+        Assert.True(File.Exists(Path.Combine(backupPath + ".resources", unopened.Hash.Hex)));
+
+        // The restore worked, so the user tidies the list on the storage page: deletes the backup just restored.
+        h.Database.Delete(h.Database.ListBackups().Single(b => b.Path == backupPath));
+
+        Assert.True(await h.ResourceService.HasOriginalAsync(opened));
+        Assert.True(
+            await h.ResourceService.HasOriginalAsync(unopened),
+            "The original of a live attachment is gone for good: deleting the backup removed its only copy.");
+        await using var original = await h.ResourceService.OpenOriginalAsync(unopened.Id, Ct);
+        Assert.NotNull(original);
+    }
+
+    [Fact]
+    public async Task P1_2_Erasing_deleted_content_keeps_the_originals_of_restored_attachments_not_opened_yet()
+    {
+        await using var h = await ChatHarness.StartAsync(configure: false);
+
+        // A conversation without attachments, deleted after the restore: the "something else" the user deletes.
+        var (other, _) = await AskAsync(h, h.Workspace, new TextBlock("别的对话"));
+        var (opened, unopened, backupPath) = await DeleteWorkspaceAndRestoreItAsync(h);
+        Assert.True(await h.ResourceService.HasOriginalAsync(opened));
+        Assert.True((await h.DeleteAsync(other)).IsDeleted);
+        Assert.NotNull(await h.ResourceService.GetAsync(unopened.Id, Ct));
+        Assert.False(h.Blobs.Exists(unopened.Hash));
+
+        // 彻底清除已删除的内容: the restored backup now holds a conversation the data lacks, so it is on the list.
+        var erasure = h.Get<ErasureService>();
+        var plan = await erasure.InspectAsync(Ct);
+        Assert.Contains(plan.Copies, c => c.Backup?.Path == backupPath);
+        var outcome = await erasure.EraseAsync(plan, Ct);
+        Assert.Equal(EraseStatus.Erased, outcome.Status);
+
+        Assert.True(await h.ResourceService.HasOriginalAsync(opened));
+        Assert.True(
+            await h.ResourceService.HasOriginalAsync(unopened),
+            "The original of a live attachment is gone for good: erasing deleted the backup that held its only copy.");
+    }
+
+    [Fact]
+    public async Task P1_2_A_manual_backup_carries_the_originals_of_restored_attachments_not_opened_yet()
+    {
+        await using var h = await ChatHarness.StartAsync(configure: false);
+        var (_, unopened, _) = await DeleteWorkspaceAndRestoreItAsync(h);
+        Assert.False(h.Blobs.Exists(unopened.Hash));
+
+        var package = Path.Combine(h.DataDirectory, "carried.mwbackup");
+        var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
+        await ManualBackup.ManualBackupFlowTests.Backups(h).SaveAsync(all, new Application.Export.ExportDestination("backup", package, null), null, Ct);
+
+        await using var other = await ChatHarness.StartAsync(configure: false);
+        var read = await ManualBackup.ManualBackupImportFlowTests.ReadAsync(other, package);
+        Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackup.ManualBackupImportFlowTests.Importer(other).ImportAsync(read, Ct)).Status);
+        Assert.True(other.Blobs.Exists(unopened.Hash), "The package recorded the original as missing while a whole copy sat beside a backup.");
+    }
+
+    /// <summary>
+    /// Two conversations with one attachment each; the workspace is deleted, then the backup made before that delete is
+    /// restored the way the storage page does it (a verified copy of the current data first, then the restore in place).
+    /// </summary>
+    private static async Task<(Resource Opened, Resource Unopened, string BackupPath)> DeleteWorkspaceAndRestoreItAsync(ChatHarness h)
+    {
+        var first = await FileAsync(h, "a.png", PngBytes);
+        var second = await PasteAsync(h, h.Workspace, "还没打开过的对话里的附件");
+        await AskAsync(h, h.Workspace, new AttachmentBlock(first, null, "", 0, null));
+        await AskAsync(h, h.Workspace, new AttachmentBlock(second, null, "", 0, null));
+        var opened = (await h.ResourceService.GetAsync(first, Ct))!.Resource;
+        var unopened = (await h.ResourceService.GetAsync(second, Ct))!.Resource;
+
+        var deleted = await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct);
+        Assert.Equal(Application.Workspaces.WorkspaceDeleteStatus.Deleted, deleted.Status);
+        Assert.False(h.Blobs.Exists(opened.Hash));
+        Assert.False(h.Blobs.Exists(unopened.Hash));
+
+        var kept = await h.Database.BackupAsync(BackupReason.BeforeRestore, Ct);
+        var restored = await h.Database.RestoreInPlaceAsync(h.Database.ListBackups().Single(b => b.Path == deleted.BackupPath), kept, Ct);
+        Assert.True(restored.Restored, $"{restored.Failure}: {restored.Detail}");
+        Assert.True(restored.Open.IsReady);
+        return (opened, unopened, deleted.BackupPath!);
+    }
+
     private static async Task<ResourceId> PasteAsync(ChatHarness h, WorkspaceId workspace, string text)
     {
         var created = await h.ResourceService.CreateFromPasteAsync(workspace, null, text, Ct);

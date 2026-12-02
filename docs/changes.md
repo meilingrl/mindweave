@@ -17,6 +17,17 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.58 · 2026-12-02
+
+- Changed every manual backup and share to be read back by the app's own reader before it is kept; one the reader refuses is still kept, and the save dialog says why (C4-3, D-050)
+- Changed a delete that fails with a storage error to keep its backup unless the disk is full (C4-6, D-050)
+- Fixed attachment originals going missing after an in-app restore and after a backup was deleted: the cleanup keeps every original a backup still names, deleting a backup moves its copies back, and a manual backup puts back a missing original before copying it (health check P1-1, P1-2)
+- Fixed `scripts/daily.sh backup` leaving out the attachment originals (P1-1)
+- Fixed the start-up key cleanup removing keys of another data folder of the same channel: it now removes only keys this data folder once referred to; one list of the places that hold keys serves the cleanup and the log masking (P3-2, C1-4, requirements v0.42)
+- Fixed a manual backup being refused as damaged when its branch cites its parent's material (P2-1), and a share being unreadable when its branch left from an answer without text (P2-2)
+- Try: `scripts/daily.sh trial task/health-batch1-data-keys --with-backups`, attach an image, restore an older backup, then restore the 恢复前 backup and open the image
+- Not verified: Windows; the real Keychain with two data folders (tests use an in-memory key store); the "couldn't read it back" line on screen; `daily.sh backup` on the real backup folder. Your hand test passed on 2026-12-02 on macOS
+
 ## 0.6.57 · 2026-12-02
 
 - Fixed a Claude (Messages) run that reached a limit after using tools failing instead of answering: its last request now sends the same tools with "none" to call (health check P4-1, D-052)

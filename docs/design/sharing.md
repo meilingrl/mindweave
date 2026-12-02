@@ -311,6 +311,7 @@ Following evolution.md §4: this document decides all three steps and details st
 | Nothing is ticked | Saving is unavailable |
 | A ticked conversation is deleted while the dialog is open | It is left out at save, and the user is told |
 | The file cannot be written | As the summary export: the reason is shown, and the target is left as it was |
+| The app's own import reader refuses the file just encoded | The file is still saved, and the dialog says it could not be read back; the log has the reason (D-050, health check C4-3) |
 | The imported file is damaged or not from Mindweave | Refused; nothing changes |
 | The file's format version is newer than the app knows | Refused, with "update Mindweave to open this" |
 | An import fails halfway | Nothing is imported |

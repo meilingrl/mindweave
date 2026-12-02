@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.41  
+**Version:** v0.42  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -735,7 +735,7 @@ The user's decisions of 2026-11-27 (design in [Security, diagnostics and upkeep]
 **Keys.**
 
 1. The key of the model connection can be removed, as the web search key can. When requests are using it, the user is asked first.
-2. A key that nothing uses any more does not stay in the system's key store: a replaced key is removed once no unfinished request uses it, and at start-up the app removes the items of its own that nothing refers to. After restoring an older backup, a key may therefore have to be entered again.
+2. A key that nothing uses any more does not stay in the system's key store: a replaced key is removed once no unfinished request uses it, and at start-up the app removes the items its own data once referred to and nothing refers to now. A key that another data folder of the same channel refers to is never removed this way (health check P3-2, 2026-12-02). After restoring an older backup, a key entered later stays in the key store until all keys are removed.
 3. 设置 › 数据与存储 can remove all keys of Mindweave from this computer, for before the app is deleted (v0.39). It sits with erasing below, as the lighter choice: only the keys go, and it says where they are kept. It asks once.
 4. When the system's key store does not answer, the request fails with that reason after a wait and does not hold up other requests.
 
@@ -1218,5 +1218,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.39 · 2026-11-30:** Following the user's decision of 2026-11-30: “移除所有密钥” (Remove all keys) moves from “诊断” to 设置 › 数据与存储, beside erasing deleted content and erasing all data, as the lighter choice that removes only the keys (§10.8, keys item 3). “诊断” holds only diagnosing: the request list, the log folder and the diagnostic package; everything that keeps or removes data and keys is in 数据与存储, in one card ordered from least to most.
 - **v0.40 · 2026-12-02:** Following the health check before 0.7.0 (finding P3-3): adding a server by URL, the confirmation also says when the request header's value would cross the network unencrypted, to a plain `http` address that is not on this computer; such an address stays allowed (§10.4.6, adding a server, item 2).
 - **v0.41 · 2026-12-02:** Following the health check before 0.7.0 (P4-3): in §10.4.4, "How a run proceeds" item 3, the last request of a run counts as unanswered when the model's reply to it has no text, even when an earlier round wrote a line before calling a tool; that line is not an answer.
+- **v0.42 · 2026-12-02:** Following the health check before 0.7.0 (finding P3-2) and the user's confirmation of 2026-12-02: at start-up the app removes only the keys its own data once referred to and nothing refers to now; a key that another data folder of the same channel refers to is never removed this way. After restoring an older backup, a key entered later stays in the key store until all keys are removed (§10.8, keys item 2).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

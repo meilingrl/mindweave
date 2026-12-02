@@ -157,7 +157,11 @@ public sealed partial class ManualBackupViewModel(IManualBackups backups, ISyste
             var task = backups.SaveAsync(chosen, destination, progress, saving.Token);
             Saving = task;
             var saved = await task;
-            Say(UiText.ManualBackupSaved(destination.DisplayName) + (saved.MissingOriginals > 0 ? UiText.ManualBackupMissingOriginals(saved.MissingOriginals) : string.Empty), error: false);
+            Say(
+                UiText.ManualBackupSaved(destination.DisplayName)
+                    + (saved.MissingOriginals > 0 ? UiText.ManualBackupMissingOriginals(saved.MissingOriginals) : string.Empty)
+                    + (saved.NotReadBack is { } refusal ? UiText.SavedButNotReadBack(refusal) : string.Empty),
+                error: false);
         }
         catch (OperationCanceledException)
         {

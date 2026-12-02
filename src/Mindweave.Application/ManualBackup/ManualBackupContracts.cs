@@ -14,7 +14,12 @@ public sealed record ManualBackupProgress(int Done, int Total);
 
 /// <summary>What a saved manual backup holds.</summary>
 /// <param name="MissingOriginals">Originals that were missing or damaged on this device; the file records them as such.</param>
-public sealed record ManualBackupSaved(int Workspaces, int Conversations, int Originals, int MissingOriginals, ExportWriteMode Mode);
+/// <param name="NotReadBack">
+/// Why the app's own reader refused the written package, when it did (D-050: the package is kept, and the user is told). Null
+/// when it was read back, or could not be read back because it was written straight into a stream.
+/// </param>
+/// <param name="ReadBackReason">The reader's words for the log.</param>
+public sealed record ManualBackupSaved(int Workspaces, int Conversations, int Originals, int MissingOriginals, ExportWriteMode Mode, Import.ImportRefusal? NotReadBack = null, string? ReadBackReason = null);
 
 /// <summary>Saving a manual backup (docs/design/sharing-backup.md §5), as its dialog and the exit use it.</summary>
 public interface IManualBackups

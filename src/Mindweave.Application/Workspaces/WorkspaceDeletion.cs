@@ -108,6 +108,11 @@ public sealed partial class WorkspaceDeletionService(
         }
         catch (StorageWriteException ex)
         {
+            if (BackupBeforeDelete.Drops(ex))
+            {
+                backup.Discard(path);
+            }
+
             health.Report(ex);
             throw;
         }
