@@ -186,7 +186,7 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
                 },
                 NullLoggerFactory.Instance,
                 cancellationToken).ConfigureAwait(false);
-            return new Connection(client);
+            return new Connection(client, launch.Scrub);
         }
         catch (OperationCanceledException)
         {
@@ -194,33 +194,34 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
         {
-            throw new McpServerException(McpFailureKind.StartFailed, CannotRun(server.Command, ex.Message), ex);
+            throw new McpServerException(McpFailureKind.StartFailed, launch.Scrub(CannotRun(server.Command, ex.Message)), ex);
         }
         catch (HttpRequestException ex)
         {
-            throw new McpServerException(McpFailureKind.StartFailed, HttpProblem(ex), ex);
+            throw new McpServerException(McpFailureKind.StartFailed, launch.Scrub(HttpProblem(ex)), ex);
         }
         catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException or JsonException)
         {
             if (Inner<Win32Exception>(ex) is { } cannot)
             {
                 // The SDK wraps a process that could not start ("Failed to connect transport").
-                throw new McpServerException(McpFailureKind.StartFailed, CannotRun(server.Command, cannot.Message), ex);
+                throw new McpServerException(McpFailureKind.StartFailed, launch.Scrub(CannotRun(server.Command, cannot.Message)), ex);
             }
 
             if (Inner<HttpRequestException>(ex) is { } http)
             {
-                throw new McpServerException(McpFailureKind.StartFailed, HttpProblem(http), ex);
+                throw new McpServerException(McpFailureKind.StartFailed, launch.Scrub(HttpProblem(http)), ex);
             }
 
             var cause = ex.InnerException is { } inner && inner.Message != ex.Message ? inner.Message : null;
             // On Windows a command is started through cmd.exe, so a missing one starts and exits instead of failing: name it.
             var command = server.Kind == McpServerKind.Command;
+            // The library's message may carry the server's standard error or an error page: scrubbed with its secrets.
             throw new McpServerException(
                 McpFailureKind.StartFailed,
-                new BilingualText(
+                launch.Scrub(new BilingualText(
                     "The server didn’t finish starting and the handshake" + (command ? $" (command “{server.Command}”)" : string.Empty) + ": " + ex.Message + (cause is null ? string.Empty : " (" + cause + ")"),
-                    "服务器没有完成启动与握手" + (command ? $"（命令“{server.Command}”）" : string.Empty) + "：" + ex.Message + (cause is null ? string.Empty : "（" + cause + "）")),
+                    "服务器没有完成启动与握手" + (command ? $"（命令“{server.Command}”）" : string.Empty) + "：" + ex.Message + (cause is null ? string.Empty : "（" + cause + "）"))),
                 ex);
         }
     }
@@ -259,14 +260,18 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
     private static string Folder(string serverId) =>
         new([.. serverId.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')]);
 
+    /// <summary>An open connection; every text it makes from the server's or the library's words is scrubbed with <c>scrub</c>.</summary>
     private sealed class Connection : IMcpConnection
     {
         private readonly McpClient _client;
+        private readonly Func<BilingualText, BilingualText> _scrub;
 
-        public Connection(McpClient client)
+        public Connection(McpClient client, Func<BilingualText, BilingualText> scrub)
         {
             _client = client;
-            Closed = client.Completion.ContinueWith(t => Reason(t.Result), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            _scrub = scrub;
+            Closed = client.Completion.ContinueWith(
+                t => Reason(t.Result) is { } reason ? scrub(reason) : null, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
         public Task<BilingualText?> Closed { get; }
@@ -319,11 +324,11 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
 
         private McpServerException Failure(Exception ex) => ex switch
         {
-            McpProtocolException protocol => new McpServerException(McpFailureKind.Protocol, ServerError(protocol.Message), ex),
+            McpProtocolException protocol => new McpServerException(McpFailureKind.Protocol, _scrub(ServerError(protocol.Message)), ex),
             _ when _client.Completion.IsCompleted || ex is IOException or ObjectDisposedException or ClientTransportClosedException =>
                 new McpServerException(McpFailureKind.ConnectionLost, Lost, ex),
-            McpException other => new McpServerException(McpFailureKind.Protocol, ServerError(other.Message), ex),
-            _ => new McpServerException(McpFailureKind.ConnectionLost, new BilingualText("The connection to the server failed: " + ex.Message, "与服务器的连接出错：" + ex.Message), ex),
+            McpException other => new McpServerException(McpFailureKind.Protocol, _scrub(ServerError(other.Message)), ex),
+            _ => new McpServerException(McpFailureKind.ConnectionLost, _scrub(new BilingualText("The connection to the server failed: " + ex.Message, "与服务器的连接出错：" + ex.Message)), ex),
         };
 
         private static BilingualText ServerError(string detail) => new("The server returned an error: " + detail, "服务器返回了错误：" + detail);

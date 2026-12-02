@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Mindweave.Application.Credentials;
 using Mindweave.Application.Export;
@@ -67,9 +68,11 @@ public interface IDiagnosticPackage
 
 /// <summary>
 /// The diagnostic package (D2 §2.2, requirements §10.8, architecture §17.2): a zip of plain files the user saves and sends by
-/// their own means. It is built from a list of allowed fields, never by serializing storage records (the E5 rule); the log is
-/// its only free text, scrubbed again with every stored key and with the home folder written as <c>~</c>. Without the
-/// database (the recovery page) it holds the summary and the logs only.
+/// their own means. It is built from a list of allowed fields, never by serializing storage records (the E5 rule); the log and
+/// a request's error text are its only free text, scrubbed again with every stored key and the log with the home folder
+/// written as <c>~</c>. In the log an MCP
+/// server's command and arguments are masked, and with model names and hosts left out they are replaced in the log and in a
+/// request's error text as in the tables. Without the database (the recovery page) it holds the summary and the logs only.
 /// </summary>
 public sealed partial class DiagnosticPackageService(
     AppEnvironment environment,
@@ -115,14 +118,32 @@ public sealed partial class DiagnosticPackageService(
         DataCounts? counts = null;
         string? settings = null;
         string? rows = null;
+        IReadOnlyList<McpServerConfig> servers = [];
         if (dataAvailable)
         {
             try
             {
                 counts = await facts.CountAsync(cancellationToken).ConfigureAwait(false);
                 var recent = await requests.RecentAsync(clock.UtcNow.AddDays(-DaysKept), failuresOnly: false, MaxRequests, cancellationToken).ConfigureAwait(false);
+                servers = await mcp.ListAsync(cancellationToken).ConfigureAwait(false);
+
+                // Every name the package knows is numbered before any file is written, so a name in free text is replaced
+                // even where it shows before its own row: the rows in order, then the current model, then the saved ones.
+                foreach (var row in recent)
+                {
+                    names.Model(row.Model);
+                    names.Host(row.Host);
+                }
+
+                var active = await models.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var model in (active is null ? [] : new[] { active }).Concat(await models.ListAsync(cancellationToken).ConfigureAwait(false)))
+                {
+                    names.Model(model.Model);
+                    names.Host(RequestRow.HostOf(model.BaseUrl));
+                }
+
                 rows = RequestsCsv(recent, names, scrub.Keys);
-                settings = await SettingsAsync(names, cancellationToken).ConfigureAwait(false);
+                settings = await SettingsAsync(names, servers, cancellationToken).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // Whatever kept the data from being read, the package is still made with what does not need it.
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -148,7 +169,7 @@ public sealed partial class DiagnosticPackageService(
         {
             foreach (var log in facts.ReadLogs())
             {
-                files.Add(new DiagnosticFile("logs/" + log.Name, ScrubLog(log.Text, scrub.Keys)));
+                files.Add(new DiagnosticFile("logs/" + log.Name, names.Hide(WithoutCommandLines(ScrubLog(log.Text, scrub.Keys), servers))));
             }
         }
 
@@ -172,6 +193,35 @@ public sealed partial class DiagnosticPackageService(
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return home.Length > 1 ? scrubbed.Replace(home, "~", StringComparison.Ordinal) : scrubbed;
     }
+
+    /// <summary>
+    /// The log with the servers' commands and arguments masked in every entry about MCP (requirements §10.8). The app's own
+    /// MCP lines leave them out when written; this also covers an older line, and a failed tool logged with its exception.
+    /// An entry is a timestamped line with the lines after it (an exception); only those naming MCP are touched, so a short
+    /// command such as <c>node</c> is not masked in unrelated text.
+    /// </summary>
+    internal static string WithoutCommandLines(string log, IReadOnlyList<McpServerConfig> servers)
+    {
+        if (servers.Count == 0)
+        {
+            return log;
+        }
+
+        var entries = EntryStart().Split(log);
+        for (var i = 0; i < entries.Length; i++)
+        {
+            if (entries[i].Contains("MCP", StringComparison.Ordinal) || entries[i].Contains("Mcp", StringComparison.Ordinal))
+            {
+                entries[i] = servers.Aggregate(entries[i], (text, server) => server.WithoutCommandLine(text));
+            }
+        }
+
+        return string.Concat(entries);
+    }
+
+    /// <summary>The start of a log entry: a line that begins with its UTC timestamp (the file log's format).</summary>
+    [GeneratedRegex(@"(?=^\d{4}-\d{2}-\d{2}T\d{2}:\d{2})", RegexOptions.Multiline)]
+    private static partial Regex EntryStart();
 
     private string Summary(DataCounts? counts, bool dataAvailable, StoredKeys.Result scrub)
     {
@@ -240,7 +290,7 @@ public sealed partial class DiagnosticPackageService(
         void Line(string line) => text.Append(line).Append('\n');
     }
 
-    private async Task<string> SettingsAsync(Pseudonyms names, CancellationToken cancellationToken)
+    private async Task<string> SettingsAsync(Pseudonyms names, IReadOnlyList<McpServerConfig> servers, CancellationToken cancellationToken)
     {
         var text = new StringBuilder();
         var model = await models.GetActiveAsync(cancellationToken).ConfigureAwait(false);
@@ -270,7 +320,6 @@ public sealed partial class DiagnosticPackageService(
         Line(string.Create(CultureInfo.InvariantCulture, $"  run limits: {limits.ModelRequests} model requests, {limits.ToolCalls} tool calls, {limits.Duration.TotalMinutes:0} min, {limits.Tokens} tokens"));
         var web = await webSearch.GetAsync(cancellationToken).ConfigureAwait(false);
         Line($"  web search: {web.ProviderId}, key {(web.HasKey ? "set" : "not set")}, default {web.DefaultMode}");
-        var servers = await mcp.ListAsync(cancellationToken).ConfigureAwait(false);
         Line(string.Create(
             CultureInfo.InvariantCulture,
             $"  MCP servers: {servers.Count} ({servers.Count(s => s.Kind == McpServerKind.Command)} command, {servers.Count(s => s.Kind == McpServerKind.Http)} HTTP), {servers.Sum(s => s.Tools.Count)} tools enabled"));
@@ -295,7 +344,7 @@ public sealed partial class DiagnosticPackageService(
                 Number(r.HttpStatus),
                 r.ProviderRequestId,
                 r.ErrorKind?.ToString(),
-                r.ErrorDetail is { Length: > 0 } detail ? Redaction.Scrub(detail, knownKeys) : null,
+                r.ErrorDetail is { Length: > 0 } detail ? names.Hide(Redaction.Scrub(detail, knownKeys)) : null,
                 Number((long)r.Duration.TotalMilliseconds),
                 Number((long?)r.TimeToResponse?.TotalMilliseconds),
                 Number((long?)r.TimeToFirstText?.TotalMilliseconds),
@@ -333,7 +382,14 @@ public sealed partial class DiagnosticPackageService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Diagnostic package saved: {Files} files, model names and hosts {ModelsAndHosts}, logs {Logs}")]
     private static partial void LogSaved(ILogger logger, int files, bool modelsAndHosts, bool logs);
 
-    /// <summary>Model names and hosts as they are, or as "model 1", "host 1" (the same name the same number) when left out.</summary>
+    /// <summary>The host (with its port) of every address in a text, after its scheme and any user part.</summary>
+    [GeneratedRegex(@"(?<lead>\b[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/\s@]+@)?)(?<host>\[[0-9A-Fa-f:.]+\](?::\d+)?|[\p{L}\p{N}_\-]+(?:\.[\p{L}\p{N}_\-]+)*(?::\d+)?)")]
+    private static partial Regex AddressHost();
+
+    /// <summary>
+    /// Model names and hosts as they are, or as "model 1", "host 1" (the same name the same number) when left out. Left
+    /// out, they are left out of the free text too (<see cref="Hide"/>): the log and a request's error text.
+    /// </summary>
     private sealed class Pseudonyms(bool keep)
     {
         private readonly Dictionary<string, string> _models = new(StringComparer.Ordinal);
@@ -342,6 +398,44 @@ public sealed partial class DiagnosticPackageService(
         public string? Model(string? name) => Name(name, _models, "model");
 
         public string? Host(string? name) => Name(name, _hosts, "host");
+
+        /// <summary>
+        /// <paramref name="text"/> with the host of every address in it and every known model name and host replaced, when
+        /// they are left out. A host is also found without its port, so a log line that names it bare is covered.
+        /// </summary>
+        public string Hide(string text)
+        {
+            if (keep)
+            {
+                return text;
+            }
+
+            text = AddressHost().Replace(text, m => m.Groups["lead"].Value + Host(m.Groups["host"].Value));
+            var known = new List<(string Name, string Alias, StringComparison Comparison)>();
+            foreach (var (host, alias) in _hosts)
+            {
+                known.Add((host, alias, StringComparison.OrdinalIgnoreCase));
+                if (PortAt(host) is > 0 and var colon)
+                {
+                    known.Add((host[..colon], alias, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            known.AddRange(_models.Select(m => (m.Key, m.Value, StringComparison.Ordinal)));
+            foreach (var (name, alias, comparison) in known.Where(k => k.Name.Length > 0).OrderByDescending(k => k.Name.Length))
+            {
+                text = text.Replace(name, alias, comparison);
+            }
+
+            return text;
+        }
+
+        /// <summary>Where the port of "host:port" starts (its colon), or -1; an IPv6 address in brackets counts only after them.</summary>
+        private static int PortAt(string authority)
+        {
+            var colon = authority.LastIndexOf(':');
+            return colon > authority.LastIndexOf(']') && colon < authority.Length - 1 && authority[(colon + 1)..].All(char.IsAsciiDigit) ? colon : -1;
+        }
 
         private string? Name(string? name, Dictionary<string, string> seen, string kind)
         {

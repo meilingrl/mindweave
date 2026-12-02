@@ -6,7 +6,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 - The health check before 0.7.0 ([health-check-0.7.md](docs/design/health-check-0.7.md)): the review is done (0.6.54, [report](docs/reviews/health-0.7/README.md)): 21 promise findings, two mechanical findings and 23 code findings, each reproduced or challenged and read against the code. The fixes run in five batches, each started from its reproduction tests and closed by one hand test by you:
   1. data and keys: P1-1, P1-2, P3-2 with C1-4, P2-1, P2-2 with the read-back of C4-3, C4-6 (D-050);
-  2. what leaves the machine: P2-3, P3-1, P3-3, P6-2, then P3-4 after batch 1 is merged (both change key removal);
+  2. what leaves the machine: P2-3, P3-1, P3-3 and P6-2 are fixed (0.6.56, your hand test passed); P3-4 follows once batch 1 is merged (both change key removal);
   3. how a run ends: the record half of C2-1, P4-1 to P4-4, the first-byte slip of C2-3, P5-2 and P3-5 (the same run loop and HTTP client);
   4. what the model receives: P5-1, P5-3 (D-051), P5-4;
   5. the safety net and the structure D-042 requires, after batch 1 (shared files): P6-1 with C1-3, C4-2, C3-4, M-1 (D-051), and last of all M-2, which reformats files every batch touches.

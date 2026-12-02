@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Mindweave.Application.Languages;
 using Mindweave.Core.Runs;
 
@@ -10,7 +11,7 @@ namespace Mindweave.Application.Tools.Mcp;
 /// names its tools are given (decision M9). The values of its environment and of its header are secrets (decision M3): only
 /// their names are here, the values are in the credential store under <see cref="Credential"/>.
 /// </summary>
-public sealed record McpServerConfig(
+public sealed partial record McpServerConfig(
     string Id,
     string Name,
     string Slug,
@@ -24,6 +25,46 @@ public sealed record McpServerConfig(
     IReadOnlyList<McpToolSetting> Tools)
 {
     public McpToolSetting? Tool(string name) => Tools.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
+
+    /// <summary>What stands in the log for this server's command.</summary>
+    public const string CommandMask = "[command]";
+
+    /// <summary>What stands in the log for one of this server's arguments.</summary>
+    public const string ArgumentMask = "[argument]";
+
+    /// <summary>
+    /// <paramref name="text"/> with this server's command and arguments replaced by <see cref="CommandMask"/> and
+    /// <see cref="ArgumentMask"/>: the log, and so the diagnostic package, never holds them (requirements §10.8). Applied to
+    /// text about this server only, so a short command such as <c>node</c> is not masked elsewhere. A bare flag such as
+    /// <c>-y</c> or <c>--stdio</c>, and an argument shorter than four characters, names nothing and stays.
+    /// </summary>
+    public string WithoutCommandLine(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var parts = new List<(string Value, string Mask)>();
+        if (Command?.Trim() is { Length: >= 2 } command)
+        {
+            parts.Add((command, CommandMask));
+        }
+
+        foreach (var argument in Arguments.Select(a => a.Trim()))
+        {
+            if (argument.Length >= 4 && !BareFlag().IsMatch(argument))
+            {
+                parts.Add((argument, ArgumentMask));
+            }
+        }
+
+        foreach (var (value, mask) in parts.OrderByDescending(p => p.Value.Length))
+        {
+            text = text.Replace(value, mask, StringComparison.Ordinal);
+        }
+
+        return text;
+    }
+
+    [GeneratedRegex(@"^--?[A-Za-z0-9][A-Za-z0-9\-]*$")]
+    private static partial Regex BareFlag();
 }
 
 /// <summary>
@@ -77,6 +118,13 @@ public sealed record McpAddPreview(
     string? HeaderName)
 {
     public bool CanAdd => Problem is null;
+
+    /// <summary>
+    /// A header goes to a plain http address that is not on this computer, so its value crosses the network unencrypted
+    /// (health check P3-3). It is allowed, as a server on a home network often has no certificate; the confirmation says it.
+    /// "This computer" is what a model connection allows plain http for.
+    /// </summary>
+    public bool HeaderInPlainText => HeaderName is not null && Url is { Scheme: "http", IsLoopback: false };
 }
 
 /// <summary>The names tools are given (decision M9): letters, digits, '_' and '-', at most 64, starting with the server's short name.</summary>

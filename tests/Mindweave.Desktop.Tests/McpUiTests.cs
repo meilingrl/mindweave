@@ -310,6 +310,59 @@ public class McpUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// Health check 0.7, finding P3-3: a header for a plain http address that is not on this computer goes over the network
+    /// unencrypted. Such an address stays allowed, and the confirmation says what the https one does not.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task A_header_for_a_plain_http_address_off_this_computer_is_named_at_the_confirmation(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await StartAsync(app, theme);
+        var (_, mcp) = await OpenSettingsAsync(app, window);
+
+        // What the confirmation says for the address, with the address itself taken out.
+        List<string> Confirmation(string url, string? header = "Authorization")
+        {
+            mcp.CancelAddCommand.Execute(null);
+            mcp.StartAddCommand.Execute(null);
+            mcp.IsCommand = false;
+            mcp.NewName = "Home server";
+            mcp.NewUrl = url;
+            mcp.NewHeaderName = header ?? string.Empty;
+            mcp.NewHeaderValue = header is null ? string.Empty : "Bearer plain-secret-0123456789";
+            mcp.ReviewCommand.Execute(null);
+            Assert.True(mcp.IsConfirming);
+            window.UpdateLayout();
+            var confirm = Find<Border>(window, "McpConfirm");
+            confirm.BringIntoView();
+            window.UpdateLayout();
+            var shown = new Uri(url).ToString();
+            return [.. confirm.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text))
+                .Select(t => t.Text!.Replace(shown, "<address>", StringComparison.Ordinal))];
+        }
+
+        var encrypted = Confirmation("https://192.168.1.20:8443/mcp");
+        Assert.Contains("<address>", encrypted);
+        Assert.Contains("Authorization", encrypted);
+        Assert.DoesNotContain(UiText.McpConfirmPlainHeader, encrypted);
+        Assert.DoesNotContain(UiText.McpConfirmPlainHeader, Confirmation("http://127.0.0.1:8080/mcp"));
+        Assert.DoesNotContain(UiText.McpConfirmPlainHeader, Confirmation("http://192.168.1.20:8080/mcp", header: null));
+
+        var plain = Confirmation("http://192.168.1.20:8080/mcp");
+        Assert.Contains("<address>", plain);
+        Assert.Contains(UiText.McpConfirmPlainHeader, plain);
+        Assert.NotEqual(encrypted, plain);
+        Screenshots.Capture(window, $"mcp-08-plain-http-header-{theme.ToLowerInvariant()}");
+
+        // Still allowed: a server on a home network often has no certificate.
+        await mcp.ConfirmCommand.ExecuteAsync(null);
+        Assert.Single(mcp.Servers);
+        window.Close();
+    }
+
     private static async Task<MainWindow> StartAsync(DesktopHarness app, string theme)
     {
         var window = app.ShowWindow(1000, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
