@@ -68,8 +68,12 @@ public class BranchRulesTests
         Assert.Equal("他还做了什么", items[^1].Message.Text);
     }
 
+    /// <summary>
+    /// Until 0.6.56 only the source answer was kept when it failed; an earlier failed answer with text was left out. Decision
+    /// D-051 (health check P5-3): every answer with text on the page is sent, and one that did not complete is marked.
+    /// </summary>
     [Fact]
-    public void A_partial_source_answer_is_kept_but_other_failed_attempts_are_not()
+    public void A_partial_source_answer_and_an_earlier_failed_answer_with_text_are_sent_marked_as_cut_off()
     {
         var root = new ContextSegment(Root, null,
         [
@@ -80,7 +84,8 @@ public class BranchRulesTests
         ]);
         var own = new ContextSegment(Child, "半截", []);
 
-        Assert.Equal(["q0", "q2", "半截回答"], BranchContext.Assemble([root], own, TestPhrases.Chinese).Select(i => i.Text));
+        var cutOff = "\n\n" + TestPhrases.Chinese.AnswerCutOff;
+        Assert.Equal(["q0", "broken" + cutOff, "q2", "半截回答" + cutOff], BranchContext.Assemble([root], own, TestPhrases.Chinese).Select(i => i.Text));
     }
 
     [Fact]

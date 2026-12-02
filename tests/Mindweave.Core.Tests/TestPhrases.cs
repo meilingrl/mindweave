@@ -52,6 +52,8 @@ internal static class TestPhrases
 
         public string EarlierSummarized(int first, int last) => $"以下是较早一段对话（第 {first}–{last} 条消息）的摘要，原文保存在本地：";
 
+        public string AnswerCutOff => "[以上回答未完成，在中途中断]";
+
         public string QuotedQuestion(string quoted, string question) => $"关于上文中的这段内容：\n{quoted}\n\n{question}";
     }
 
@@ -92,6 +94,8 @@ internal static class TestPhrases
         public string CitationsHeading => "Citations:";
 
         public string EarlierSummarized(int first, int last) => $"Summary of messages {first}–{last}:";
+
+        public string AnswerCutOff => "[Cut off]";
 
         public string QuotedQuestion(string quoted, string question) => $"About this passage:\n{quoted}\n\n{question}";
     }

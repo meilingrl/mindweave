@@ -19,8 +19,9 @@ public static partial class ConversationRules
     private static readonly char[] TitleTrailing = ['。', '.', '！', '!', '？', '?', '：', ':', '；', ';', '，', ','];
 
     /// <summary>
-    /// Messages sent as history: every user question, followed by the latest attempt at answering it,
-    /// if that attempt is usable. Superseded attempts stay readable but are never sent.
+    /// Messages sent as history: every user question, followed by the latest attempt at answering it that has text,
+    /// however it ended (decision D-051: the model gets the text the user sees). An attempt with no text leaves the one
+    /// before it in place, as a share shows it; two attempts at one question are never both sent.
     /// </summary>
     public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered)
     {
@@ -34,7 +35,7 @@ public static partial class ConversationRules
                 Flush();
                 result.Add(message);
             }
-            else
+            else if (message.CountsAsContext)
             {
                 latestAnswer = message;
             }
@@ -45,7 +46,7 @@ public static partial class ConversationRules
 
         void Flush()
         {
-            if (latestAnswer is { CountsAsContext: true })
+            if (latestAnswer is not null)
             {
                 result.Add(latestAnswer);
             }
