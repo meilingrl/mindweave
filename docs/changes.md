@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.60 · 2026-12-02
+
+- Fixed 移除所有密钥 (Remove all keys) leaving a started MCP server running with its secret: a local command still had it in its environment, an address still sent the header. Every server with secrets is now stopped before its keys are deleted; it keeps its settings, and starting it again says its secrets can't be found. A locked key store still changes nothing (health check P3-4)
+- Try: add an MCP server as a local command with an environment variable, 启动 it, then 设置 › 数据与存储 › 移除所有密钥…; the server is no longer 已连接
+- Not verified: Windows; an address with a secret header by hand (tests only). Your hand test passed on 2026-12-02 on macOS
+
 ## 0.6.59 · 2026-12-02
 
 - Fixed desktop test waits failing at once when their condition looked up something not on screen yet (an answer view before the first one exists, an item of a list still filling): `UiWait.UntilAsync` and `SettledAsync` now retry such failures and report the last one on timeout; any other exception still ends the wait at once. Seen on CI for 0.6.56 (`A_single_line_answer_can_be_branched_from`). Tests only
