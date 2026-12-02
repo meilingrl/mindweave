@@ -330,8 +330,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            await _shares.SaveAsync(document, destination, CancellationToken.None);
-            Say(UiText.ShareSaved(destination.DisplayName), error: false);
+            var saved = await _shares.SaveAsync(document, destination, CancellationToken.None);
+            Say(UiText.ShareSaved(destination.DisplayName) + (saved.NotReadBack is { } refusal ? UiText.SavedButNotReadBack(refusal) : string.Empty), error: false);
         }
         catch (ExportWriteException ex)
         {

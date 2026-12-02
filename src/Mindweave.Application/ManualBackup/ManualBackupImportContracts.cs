@@ -19,9 +19,12 @@ public sealed record ManualBackupFile(string Path, DateTimeOffset MadeAt, string
 /// <summary>A package as it was read, or why it is refused; a refusal changes nothing.</summary>
 public sealed record ManualBackupReading(ManualBackupFile? File, ImportRefusal? Refusal)
 {
+    /// <summary>What was wrong, in words for the log only; never shown, and it never holds the package's text.</summary>
+    public string? Reason { get; init; }
+
     public static ManualBackupReading Of(ManualBackupFile file) => new(file, null);
 
-    public static ManualBackupReading Refused(ImportRefusal refusal) => new(null, refusal);
+    public static ManualBackupReading Refused(ImportRefusal refusal, string? reason = null) => new(null, refusal) { Reason = reason };
 }
 
 /// <summary>Reads a manual backup's package entry by entry, by the known names only (architecture §16.3).</summary>

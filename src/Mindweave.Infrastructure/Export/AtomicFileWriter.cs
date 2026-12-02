@@ -26,13 +26,17 @@ public sealed partial class AtomicFileWriter(ILogger<AtomicFileWriter> logger) :
     public Task<ExportWriteMode> WriteAsync(ExportDestination destination, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
         WriteAsync(destination, (stream, ct) => stream.WriteAsync(content, ct).AsTask(), cancellationToken);
 
-    public async Task<ExportWriteMode> WriteAsync(ExportDestination destination, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    public Task<ExportWriteMode> WriteAsync(ExportDestination destination, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken) =>
+        WriteCheckedAsync(destination, write, static (_, _) => Task.CompletedTask, cancellationToken);
+
+    public async Task<ExportWriteMode> WriteCheckedAsync(ExportDestination destination, Func<Stream, CancellationToken, Task> write, Func<string, CancellationToken, Task> check, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(check);
         if (destination.LocalPath is { } path)
         {
-            await WriteAtomicAsync(Path.GetFullPath(path), write, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(Path.GetFullPath(path), write, check, cancellationToken).ConfigureAwait(false);
             return ExportWriteMode.Atomic;
         }
 
@@ -47,7 +51,7 @@ public sealed partial class AtomicFileWriter(ILogger<AtomicFileWriter> logger) :
         return ExportWriteMode.Direct;
     }
 
-    private async Task WriteAtomicAsync(string target, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    private async Task WriteAtomicAsync(string target, Func<Stream, CancellationToken, Task> write, Func<string, CancellationToken, Task> check, CancellationToken cancellationToken)
     {
         // A fixed short name, so a long target name cannot push the temporary one past the file system's limit.
         var temp = Path.Combine(Path.GetDirectoryName(target)!, $".mindweave-export-{Guid.NewGuid():N}.tmp");
@@ -68,6 +72,7 @@ public sealed partial class AtomicFileWriter(ILogger<AtomicFileWriter> logger) :
                 throw Classify(ex, null);
             }
 
+            await check(temp, cancellationToken).ConfigureAwait(false);
             await MoveWithRetryAsync(temp, target, cancellationToken).ConfigureAwait(false);
         }
         catch

@@ -41,6 +41,12 @@ internal sealed class ManualBackupPackage(IResourceBlobStore blobs, IExportFileW
 
     public static string PageEntry(WorkspaceId workspace) => "workspaces/" + workspace + "/index.html";
 
+    /// <summary>
+    /// The app's own reader on the written package before it is moved into place (health check C4-3, D-050): what it finds
+    /// is reported, and the package is kept whatever it finds. A test may put another reader here.
+    /// </summary>
+    internal Func<string, CancellationToken, Task<ManualBackupReading>> ReadBack { get; init; } = ManualBackupReader.ReadBackAsync;
+
     public async Task<ManualBackupSaved> WriteAsync(
         DateTimeOffset madeAt,
         string appVersion,
@@ -54,7 +60,8 @@ internal sealed class ManualBackupPackage(IResourceBlobStore blobs, IExportFileW
         ArgumentNullException.ThrowIfNull(read);
         var written = new List<(ExchangeWorkspace Workspace, int Conversations)>();
         var originals = new Dictionary<ContentHash, string>();
-        var mode = await files.WriteAsync(destination, async (stream, ct) =>
+        ManualBackupReading? back = null;
+        var mode = await files.WriteCheckedAsync(destination, async (stream, ct) =>
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8);
             progress?.Report(new ManualBackupProgress(0, workspaces.Count));
@@ -81,13 +88,17 @@ internal sealed class ManualBackupPackage(IResourceBlobStore blobs, IExportFileW
 
             await AddAsync(zip, IndexEntry, Index(written, madeAt), ct).ConfigureAwait(false);
             await AddAsync(zip, ManifestEntry, Manifest(written, originals, madeAt, appVersion), ct).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        },
+        async (temp, ct) => back = await ReadBack(temp, ct).ConfigureAwait(false),
+        cancellationToken).ConfigureAwait(false);
         return new ManualBackupSaved(
             written.Count,
             written.Sum(w => w.Conversations),
             originals.Count(o => o.Value == Present),
             originals.Count(o => o.Value != Present),
-            mode);
+            mode,
+            back?.Refusal,
+            back?.Reason);
     }
 
     private const string Present = "present";
