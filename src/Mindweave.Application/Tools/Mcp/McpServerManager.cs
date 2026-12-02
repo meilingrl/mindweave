@@ -302,6 +302,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     private async Task<(IMcpConnection, IReadOnlyList<McpToolInfo>)> StartCoreAsync(McpServerConfig server, Entry entry, object attempt, TimeSpan wait)
     {
         IMcpConnection? connection = null;
+        var secrets = McpServerSecrets.None;
         try
         {
             if (wait > TimeSpan.Zero)
@@ -309,7 +310,6 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
                 await Task.Delay(wait, _shutdown.Token).ConfigureAwait(false);
             }
 
-            McpServerSecrets secrets;
             try
             {
                 secrets = await _servers.ReadSecretsAsync(server, _shutdown.Token).ConfigureAwait(false);
@@ -320,7 +320,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
                 throw new McpServerException(McpFailureKind.StartFailed, new BilingualText(ex.Message, ex.Message), ex);
             }
 
-            var known = secrets.Values.ToList();
+            var known = secrets;
             var launch = new McpLaunch(server, secrets.Environment, secrets.HeaderValue, line => OnStandardError(server, entry, known, line));
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             limit.CancelAfter(_options.StartTimeout);
@@ -356,7 +356,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 
             var opened = connection;
             connection = null;
-            _ = WatchAsync(server, entry, opened);
+            _ = WatchAsync(server, entry, opened, secrets);
             Raise(server.Id);
             return (opened, tools);
         }
@@ -364,19 +364,21 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            var message = ex switch
+            // The server's secrets are removed from the reason before it is kept, logged or thrown (decision M13): it may carry
+            // the server's standard error or an error page, and from here it goes to Settings and, as a tool's result, to the model.
+            var message = secrets.Scrub(ex switch
             {
-                McpServerException known => known.Text,
+                McpServerException failed => failed.Text,
                 OperationCanceledException => new BilingualText("The app is quitting.", "应用正在退出。"),
                 _ => new BilingualText("Couldn’t start: " + ex.Message, "启动失败：" + ex.Message),
-            };
+            });
             lock (_gate)
             {
                 if (ReferenceEquals(entry.Attempt, attempt))
                 {
                     entry.Starting = null;
                     entry.Attempt = null;
-                    Exited(entry, Scrub(message));
+                    Exited(entry, message);
                 }
             }
 
@@ -386,15 +388,15 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             }
 
             Raise(server.Id);
-            LogStartFailed(_logger, server.Name, Redaction.Scrub(message.ToString()));
-            throw ex is McpServerException ? ex : new McpServerException(McpFailureKind.StartFailed, message, ex);
+            LogStartFailed(_logger, server.Name, message.ToString());
+            throw new McpServerException(ex is McpServerException failure ? failure.Kind : McpFailureKind.StartFailed, message, ex);
         }
     }
 
     /// <summary>When the connection ends (the process exited), the server counts an exit and is started again on demand.</summary>
-    private async Task WatchAsync(McpServerConfig server, Entry entry, IMcpConnection connection)
+    private async Task WatchAsync(McpServerConfig server, Entry entry, IMcpConnection connection, McpServerSecrets secrets)
     {
-        var reason = await connection.Closed.ConfigureAwait(false);
+        var reason = await connection.Closed.ConfigureAwait(false) is { } closed ? secrets.Scrub(closed) : null;
         var counted = false;
         lock (_gate)
         {
@@ -404,7 +406,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
                 entry.Tools = null;
                 Exited(entry, reason is null || string.IsNullOrWhiteSpace(reason.Chinese)
                     ? new BilingualText("The server exited.", "服务器已退出。")
-                    : new BilingualText("The server exited: " + Redaction.Scrub(reason.English), "服务器已退出：" + Redaction.Scrub(reason.Chinese)));
+                    : new BilingualText("The server exited: " + reason.English, "服务器已退出：" + reason.Chinese));
                 counted = true;
             }
         }
@@ -463,10 +465,9 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
         }
     }
 
-    private void OnStandardError(McpServerConfig server, Entry entry, IReadOnlyList<string> secrets, string line)
+    private void OnStandardError(McpServerConfig server, Entry entry, McpServerSecrets secrets, string line)
     {
-        var clean = secrets.Aggregate(line, (text, secret) => text.Replace(secret, Redaction.Mask, StringComparison.Ordinal));
-        clean = Redaction.Scrub(clean);
+        var clean = secrets.Scrub(line);
         if (clean.Length > _options.MaxLineLength)
         {
             clean = clean[.._options.MaxLineLength] + "…";
@@ -493,8 +494,6 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             LogStandardErrorCapped(_logger, server.Name, _options.MaxLoggedLines);
         }
     }
-
-    private static BilingualText Scrub(BilingualText text) => new(Redaction.Scrub(text.English), Redaction.Scrub(text.Chinese));
 
     /// <summary>A message with a number of seconds: the English format gets "1 second" or "2 seconds", the Chinese one the number.</summary>
     private static BilingualText Seconds(string english, string chinese, TimeSpan span)

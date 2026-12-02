@@ -86,13 +86,19 @@ public sealed record McpCallResult(bool IsError, IReadOnlyList<McpContent> Conte
 
 /// <summary>
 /// What a connection needs (architecture §15.14): the server, the secret values of its environment and header (decision M3),
-/// and where its standard error lines go (already in order; the connector does not scrub them, the manager does).
+/// and where its standard error lines go (already in order; the connector does not scrub them, the manager does). The
+/// connector scrubs every error text it makes with <see cref="Scrub"/>: the library puts the server's standard error and an
+/// HTTP error page into its messages.
 /// </summary>
 public sealed record McpLaunch(
     McpServerConfig Server,
     IReadOnlyDictionary<string, string> Environment,
     string? HeaderValue,
-    Action<string> StandardError);
+    Action<string> StandardError)
+{
+    /// <summary><paramref name="text"/> without this server's secrets and without credential shapes (decision M13).</summary>
+    public BilingualText Scrub(BilingualText text) => new McpServerSecrets(Environment, HeaderValue).Scrub(text);
+}
 
 /// <summary>Opens connections to third-party servers. The only place the MCP library is used is behind this (decision M1).</summary>
 public interface IMcpConnector

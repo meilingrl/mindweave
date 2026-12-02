@@ -141,6 +141,37 @@ public class SdkMcpConnectorTests
         Assert.Contains("7", reason?.ToString() ?? string.Empty, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Health check 0.7, finding P3-1: an error page that lists the request's headers does not carry the header's value into
+    /// the error the app keeps and passes on, whether it comes at connecting or during a call. The value has no shape the
+    /// general scrub knows; only the server's own secrets remove it.
+    /// </summary>
+    [Fact]
+    public async Task An_error_page_that_lists_the_request_headers_leaves_the_headers_value_out_of_the_error()
+    {
+        const string Secret = "Xq7hunterPass2931";
+        using var dir = new TempDataDirectory();
+        await using var http = new FakeHttpServer();
+        var connector = new SdkMcpConnector(dir.Paths);
+        var draft = new McpServerDraft("网址", McpServerKind.Http, Url: http.Url.AbsoluteUri, HeaderName: "X-Credential", HeaderValue: Secret);
+
+        await using (var connection = await connector.ConnectAsync(Launch(draft), Ct))
+        {
+            http.ErrorPage = true;
+            var failed = await Assert.ThrowsAsync<McpServerException>(() => connection.CallToolAsync("echo", Args(new { text = "x" }), Ct));
+            Assert.DoesNotContain(Secret, failed.Text.English, StringComparison.Ordinal);
+            Assert.DoesNotContain(Secret, failed.Text.Chinese, StringComparison.Ordinal);
+            var reason = await connection.Closed.WaitAsync(TimeSpan.FromSeconds(1), Ct).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default);
+            Assert.DoesNotContain(Secret, reason?.ToString() ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        var refused = await Assert.ThrowsAsync<McpServerException>(() => connector.ConnectAsync(Launch(draft), Ct));
+        Assert.Contains("500", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("X-Credential", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, refused.Text.English, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, refused.Text.Chinese, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task An_address_gets_its_header_and_without_it_is_refused()
     {
