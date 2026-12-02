@@ -12,7 +12,11 @@ namespace Mindweave.Desktop.Tests;
 
 internal static class UiWait
 {
-    /// <summary>Pumps the UI dispatcher until <paramref name="condition"/> holds; fails after a timeout instead of racing.</summary>
+    /// <summary>
+    /// Pumps the UI dispatcher until <paramref name="condition"/> holds; fails after a timeout instead of racing. A
+    /// condition that throws because what it looks for is not there yet (<see cref="IsNotThereYet"/>) counts as not
+    /// holding yet, and on timeout the last such failure is reported with the wait.
+    /// </summary>
     public static async Task UntilAsync(
         Func<bool> condition,
         int timeoutMs = 5000,
@@ -20,14 +24,31 @@ internal static class UiWait
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
     {
+        ArgumentNullException.ThrowIfNull(condition);
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!condition())
+        while (true)
         {
+            Exception? notYet = null;
+            try
+            {
+                if (condition())
+                {
+                    return;
+                }
+            }
+            catch (Exception failure) when (IsNotThereYet(failure))
+            {
+                notYet = failure;
+            }
+
             if (DateTime.UtcNow > deadline)
             {
                 // Which wait it was: a full Windows run reports only the test name and this message.
-                throw new TimeoutException($"Condition not reached on the UI thread within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}).");
+                var last = notYet is null ? "" : $" Last failure: {notYet.GetType().Name}: {notYet.Message}";
+                throw new TimeoutException(
+                    $"Condition not reached on the UI thread within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}).{last}",
+                    notYet);
             }
 
             Dispatcher.UIThread.RunJobs();
@@ -36,11 +57,28 @@ internal static class UiWait
     }
 
     /// <summary>
+    /// Whether a wait's condition or assertions failed only because what they look at is not there yet: an assertion
+    /// failure, a lookup that found nothing or more than one (<c>Single</c>, <c>First</c>, <c>Last</c>), an index past
+    /// the end of a list still filling, a key not added yet, or a member read on something still null. The waits retry
+    /// these and report the last one on timeout; any other exception, a disposed object among them, ends the wait at
+    /// once. A condition that always throws one of these therefore fails at the timeout, not at once, with the
+    /// exception attached (docs/design/testing.md, "Intermittent failures").
+    /// </summary>
+    internal static bool IsNotThereYet(Exception failure) => failure switch
+    {
+        Xunit.Sdk.IAssertionException => true,
+        ObjectDisposedException => false,
+        InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException or KeyNotFoundException
+            or NullReferenceException => true,
+        _ => false,
+    };
+
+    /// <summary>
     /// Pumps the UI dispatcher until every assertion in <paramref name="assertions"/> passes in the same round; on timeout
     /// the last failure is reported. Use it where what is checked lands in more than one step: waiting for one part
     /// (a count) and then asserting another (the notice a later recount sets) passes alone and fails under load
-    /// (docs/design/testing.md, "Intermittent failures"). Only assertion failures are retried; any other exception ends
-    /// the wait at once.
+    /// (docs/design/testing.md, "Intermittent failures"). Assertion failures and the other "not there yet" failures
+    /// (<see cref="IsNotThereYet"/>) are retried; any other exception ends the wait at once.
     /// </summary>
     public static async Task SettledAsync(
         Action assertions,
@@ -59,7 +97,7 @@ internal static class UiWait
                 assertions();
                 return;
             }
-            catch (Exception failure) when (failure is Xunit.Sdk.IAssertionException)
+            catch (Exception failure) when (IsNotThereYet(failure))
             {
                 if (DateTime.UtcNow > deadline)
                 {
