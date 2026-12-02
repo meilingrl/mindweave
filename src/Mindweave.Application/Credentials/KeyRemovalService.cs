@@ -1,5 +1,6 @@
 using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
+using Mindweave.Application.Tools.Mcp;
 
 namespace Mindweave.Application.Credentials;
 
@@ -15,10 +16,12 @@ public interface IKeyRemoval
 /// <summary>
 /// “移除所有密钥” on 诊断 (D2 §2.3, requirements §10.8): every key of Mindweave leaves this computer's key store, for before the
 /// app is deleted. Running requests that use a model key are stopped, and every model connection and web search are marked as
-/// without a key, as their own Remove key does, so they read as not configured. MCP servers keep their settings and say their
-/// secrets are missing. Then every item left (MCP secrets, retired keys, items nothing refers to) is deleted.
+/// without a key, as their own Remove key does, so they read as not configured. An MCP server with secrets is stopped, since a
+/// running one still holds them (health check P3-4); it keeps its settings, and starting it again says its secrets are missing.
+/// Then every item left (MCP secrets, retired keys, items nothing refers to) is deleted.
 /// </summary>
-public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings webSearch, KeySweep sweep) : IKeyRemoval
+public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings webSearch, IMcpServers mcpServers, IMcpConnections mcp, KeySweep sweep)
+    : IKeyRemoval
 {
     /// <summary>
     /// Removes every key; the user has been asked once. Throws <see cref="CredentialUnavailableException"/> when the store is
@@ -47,6 +50,13 @@ public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings 
         }
 
         await webSearch.RemoveKeyAsync(cancellationToken).ConfigureAwait(false);
+
+        // A started server keeps its secrets in its process or its connection's header: it stops before they are deleted.
+        foreach (var server in (await mcpServers.ListAsync(cancellationToken).ConfigureAwait(false)).Where(s => s.Credential is not null))
+        {
+            await mcp.StopAsync(server.Id).ConfigureAwait(false);
+        }
+
         // The model and web search keys went with their own removal, so the last pass counts only what was left of the rest.
         var (_, left) = await sweep.RemoveEveryItemAsync(cancellationToken).ConfigureAwait(false);
         return new AllKeysRemoval(Math.Max(before - left, 0), left);
