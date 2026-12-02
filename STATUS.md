@@ -4,6 +4,14 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
+- The health check before 0.7.0 ([health-check-0.7.md](docs/design/health-check-0.7.md)): the review is done (0.6.54, [report](docs/reviews/health-0.7/README.md)): 21 promise findings, two mechanical findings and 23 code findings, each reproduced or challenged and read against the code. The fixes run in five batches, each started from its reproduction tests and closed by one hand test by you:
+  1. data and keys: P1-1, P1-2, P3-2 with C1-4, P2-1, P2-2 with the read-back of C4-3, C4-6 (D-050);
+  2. what leaves the machine: P2-3, P3-1, P5-2, P3-3, P3-4, P3-5;
+  3. how a run ends: the record half of C2-1, P4-1 to P4-4, the first-byte slip of C2-3;
+  4. what the model receives: P5-1, P5-3, P5-4;
+  5. the safety net and the structure D-042 requires: P6-1 with C1-3, P6-2, M-2, C4-2, C3-4, M-1.
+
+  Then the candidate runs: macOS, CI, and one Windows run for all five batches.
 - Sharing (evolution D8, [sharing.md](docs/design/sharing.md)), the theme of 0.6.x towards 0.7: the design is adopted (D-039) and step 1 is built: the structure-only share (0.6.13) and the share with content (0.6.15). The import design is adopted (D-041, [sharing-import.md](docs/design/sharing-import.md)); step 2 is built: importing a structure-only share (0.6.18, migration v19) and a share with content (0.6.19). Step 3, the manual backup, is built: saving (0.6.26) and importing with joining by time (0.6.27) (D-046, D-047, [sharing-backup.md](docs/design/sharing-backup.md)). The three steps of sharing are all in.
 - Security, diagnostics and upkeep (evolution D2, [diagnostics-and-upkeep.md](docs/design/diagnostics-and-upkeep.md)): adopted (D-042). The four code fixes are built: performance-5 and -9 (0.6.21), architecture-4 and -5 (0.6.29). The upkeep of data, upgrades, backups and exit is built (0.6.34); two of its rules were settled while building it (D-048). Removing keys and the guard on drawing model output are built (0.6.35). Failures you can read, the log lines and the code of the diagnostic package are built (0.6.36), and the diagnostics page (0.6.40). Erasing for good is built (0.6.43). Keys nothing refers to and Remove all keys are built (0.6.48), and 清除全部数据, a reset to first launch, with 诊断 for diagnosing only (0.6.50). All of D2 is built.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
@@ -13,7 +21,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **Finish 0.6.x, then 0.7.0: sharing a thinking path.**
-   - A full health check ([health-check-0.7.md](docs/design/health-check-0.7.md), [plan](docs/design/health-check-0.7-plan.md); you approved the design on 2026-11-30): six promises each traced through all layers, the code judged from above the features, each finding reproduced or challenged, fixes by class of defect, and a full Windows run at the candidate commit. It starts when the Responses adapter is merged. What does not block 0.7.0 is listed in this file.
+   - A full health check ([health-check-0.7.md](docs/design/health-check-0.7.md), [plan](docs/design/health-check-0.7-plan.md); you approved the design on 2026-11-30): six promises each traced through all layers, the code judged from above the features, each finding reproduced or challenged, fixes by class of defect, and a full Windows run at the candidate commit. The review is done; the fixes are under In progress. What does not block 0.7.0 is listed in this file.
    - Tidy-up: the daily trial of migrations v21 to v23 and a daily build you use; finished designs moved to `docs/history/design/`; merged worktrees removed.
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
@@ -42,11 +50,14 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a full run and a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
-- Maintainability, waiting for the next change to that code:
-  - EXC-3: a dedicated exception for a closed or shutting-down state, which empties `CatchPolicyTests.InvalidOperationAsSignal`;
-  - EXC-4: guards on `GenerationCoordinator` events;
-  - the ConversationService extraction;
-  - splitting `AnswerRunner.RunAsync`.
+- The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
+  - before the three 0.7.x lines start: C3-8 (required page services), step 1 of C1-2;
+  - with quoting: C2-2, the request-composing state of C2-1, the shared reader kernel of C4-3, C1-5 when a dialog is added;
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6, C3-3 with C4-5 (before the recap switch), C3-5 (its `Reach` before the dashed ring);
+  - with collapsing branches: C3-2;
+  - with search by meaning: the transport of C2-3;
+  - after the measuring of M-1: C3-1;
+  - at the next change to the connection form: C3-7, which also fixes a changed protocol or cache lifetime being lost when Settings is shown again.
 
 ## Not verified yet
 
@@ -99,6 +110,8 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 ## Open decisions
 
+- How the performance limits are set (health check M-1). The present limits were chosen when the tests were written and are not in the requirements. A proposal is in the conversation of 2026-12-02; batch 5 measures first.
+- Whether a failed or interrupted answer's text on screen is sent with the next question, and the complete answer before a regenerate that failed without text (health check P5-3). Both are intended rules today; the finding is that the user cannot tell.
 - The contrast of the “输出” (Output) colour in the statistics chart is below 3:1: deferred, not blocking (you, 2026-11-16).
 
 ## Last verified
