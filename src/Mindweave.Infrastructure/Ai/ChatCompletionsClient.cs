@@ -31,6 +31,9 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
     public static HttpMessageHandler CreateHandler() => new SocketsHttpHandler
     {
+        // The environment's proxy, but never for a server on this machine (P3-5).
+        UseProxy = true,
+        Proxy = new LoopbackDirectProxy(HttpClient.DefaultProxy),
         AllowAutoRedirect = false,
         ConnectTimeout = TimeSpan.FromSeconds(30),
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
@@ -171,7 +174,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
     /// <summary>
     /// The events of a finish: the tool calls made, if any, then the completion. A filtered answer is cut off too: internal
     /// requests reject it like one cut at the limit. Calls cut off at the limit (or by the filter) are not handed on: their
-    /// arguments are not whole.
+    /// arguments are not whole; the completion says one had started.
     /// </summary>
     private static IEnumerable<ChatStreamEvent> Finish(string reason, ToolCallAccumulator calls, System.Text.StringBuilder reasoning)
     {
@@ -181,7 +184,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             yield return calls.Build(reasoning);
         }
 
-        yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter");
+        yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter", CallCutOff: cut && calls.Any);
     }
 
     /// <summary>

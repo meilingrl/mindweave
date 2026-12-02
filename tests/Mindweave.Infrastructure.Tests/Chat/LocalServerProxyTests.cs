@@ -1,0 +1,227 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace Mindweave.Infrastructure.Tests.Chat;
+
+/// <summary>
+/// Health check P3-5. A model server on this machine is reached directly, whatever proxy the
+/// environment names (requirements §10.11.2, item 5: "Answers from a model on this computer stay on this computer"; the
+/// form allows plain http for such an address because the key never leaves the machine).
+/// .NET reads the proxy variables once per process, so the app's own wiring runs in a child process (Mindweave.TestHost,
+/// command use-local-model): it saves a connection with a key, fetches the model list, tests the connection and asks a
+/// question. Two sockets listen on this machine: the model server, and a stand-in for the proxy that answers the way a
+/// forwarding proxy would pass the server's answer on. Whatever reaches the second one has left for the proxy.
+/// </summary>
+public sealed class LocalServerProxyTests : IDisposable
+{
+    private const string Key = "sk-local-test-key";
+    private const string Question = "QUESTION-MARKER-P3-5";
+
+    private static readonly string[] ProxyVariables = ["http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "no_proxy", "NO_PROXY"];
+
+    private readonly TempDataDirectory _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    /// <summary>The host as written in the address, the variable that names the proxy, and no_proxy.</summary>
+    public static TheoryData<string, string, string?> Environments => new()
+    {
+        { "localhost", "http_proxy", null },
+        { "localhost", "HTTP_PROXY", null },
+        { "localhost", "ALL_PROXY", null },
+        { "127.0.0.1", "http_proxy", "localhost" }, // no_proxy holds another spelling of this machine.
+        { "[::1]", "http_proxy", "localhost,127.0.0.1,::1,.local" }, // The no_proxy of the owner's terminal on the Mac.
+    };
+
+    [Theory]
+    [MemberData(nameof(Environments))]
+    public async Task A_model_server_on_this_machine_is_reached_directly_whatever_proxy_the_environment_names(string host, string variable, string? noProxy)
+    {
+        using var server = new FakeServer(host == "[::1]" ? IPAddress.IPv6Loopback : IPAddress.Loopback);
+        using var proxy = new FakeServer(IPAddress.Loopback);
+
+        var output = await UseLocalModelAsync($"http://{host}:{server.Port}/v1", variable, $"http://127.0.0.1:{proxy.Port}", noProxy);
+
+        Assert.Contains("answered OK", output, StringComparison.Ordinal); // The app saved the connection and got its answer.
+        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy)}");
+        Assert.Contains(server.Requests, r => r.Contains(Question, StringComparison.Ordinal));
+    }
+
+    /// <summary>The control: with the host in no_proxy exactly as written, the same run passes, so the check above can pass.</summary>
+    [Fact]
+    public async Task With_the_host_named_in_no_proxy_the_requests_go_to_the_server()
+    {
+        using var server = new FakeServer(IPAddress.Loopback);
+        using var proxy = new FakeServer(IPAddress.Loopback);
+
+        var output = await UseLocalModelAsync($"http://localhost:{server.Port}/v1", "http_proxy", $"http://127.0.0.1:{proxy.Port}", "localhost");
+
+        Assert.Contains("answered OK", output, StringComparison.Ordinal);
+        Assert.True(proxy.Requests.IsEmpty, Describe(proxy));
+        Assert.Contains(server.Requests, r => r.StartsWith("GET /v1/models ", StringComparison.Ordinal) && r.Contains($"Authorization: Bearer {Key}", StringComparison.Ordinal));
+        Assert.Contains(server.Requests, r => r.StartsWith("POST /v1/chat/completions ", StringComparison.Ordinal) && r.Contains(Question, StringComparison.Ordinal));
+    }
+
+    private static string Describe(FakeServer proxy) => string.Join('\n', proxy.Requests.Select(r =>
+        $"  {r[..r.IndexOf('\r', StringComparison.Ordinal)]}"
+        + $" | key in header: {r.Contains($"Authorization: Bearer {Key}", StringComparison.Ordinal)}"
+        + $" | the question in body: {r.Contains(Question, StringComparison.Ordinal)}"));
+
+    /// <summary>Runs the app's wiring in a child process whose only proxy settings are the ones given.</summary>
+    private async Task<string> UseLocalModelAsync(string baseUrl, string variable, string proxyUrl, string? noProxy)
+    {
+        var info = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Mindweave.TestHost.dll"));
+        info.ArgumentList.Add("use-local-model");
+        info.ArgumentList.Add(_dir.Paths.DataDirectory);
+        info.ArgumentList.Add(baseUrl);
+        foreach (var name in ProxyVariables)
+        {
+            info.Environment.Remove(name);
+        }
+
+        info.Environment[variable] = proxyUrl;
+        if (noProxy is not null)
+        {
+            info.Environment["no_proxy"] = noProxy;
+        }
+
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start test host.");
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(90));
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(limit.Token);
+            var errors = process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            return $"{await output}{await errors}";
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A socket that answers like an OpenAI-compatible server and keeps every request as it arrived, head and body. A
+    /// request sent to a proxy differs only in its first line, which then holds the whole address.
+    /// </summary>
+    private sealed class FakeServer : IDisposable
+    {
+        private readonly TcpListener _listener;
+        private readonly CancellationTokenSource _stop = new();
+
+        public FakeServer(IPAddress address)
+        {
+            _listener = new TcpListener(address, 0);
+            _listener.Start();
+            Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _ = AcceptAsync();
+        }
+
+        public int Port { get; }
+
+        public ConcurrentQueue<string> Requests { get; } = new();
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _listener.Stop();
+            _stop.Dispose();
+        }
+
+        private static bool Whole(string text)
+        {
+            var end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (end < 0)
+            {
+                return false;
+            }
+
+            var head = text[..end];
+            var body = text[(end + 4)..];
+            if (head.Contains("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase))
+            {
+                return body.EndsWith("0\r\n\r\n", StringComparison.Ordinal);
+            }
+
+            var length = head.Split("\r\n").FirstOrDefault(l => l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+            return length is null || Encoding.UTF8.GetByteCount(body) >= int.Parse(length["Content-Length:".Length..].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static string Answer(string request)
+        {
+            var first = request[..request.IndexOf('\r', StringComparison.Ordinal)];
+            if (first.Contains("/chat/completions", StringComparison.Ordinal))
+            {
+                return "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
+                    + "data: {\"choices\":[{\"delta\":{\"content\":\"OK\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+            }
+
+            if (first.Contains("/v1/models ", StringComparison.Ordinal))
+            {
+                const string List = "{\"data\":[{\"id\":\"local-model\"}]}";
+                return $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {List.Length}\r\nConnection: close\r\n\r\n{List}";
+            }
+
+            return "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        }
+
+        private async Task AcceptAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    _ = ServeAsync(await _listener.AcceptTcpClientAsync(_stop.Token));
+                }
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+            {
+            }
+        }
+
+        private async Task ServeAsync(TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    var stream = client.GetStream();
+                    using var received = new MemoryStream();
+                    var buffer = new byte[8192];
+                    string text;
+                    do
+                    {
+                        var read = await stream.ReadAsync(buffer, _stop.Token);
+                        if (read == 0)
+                        {
+                            return;
+                        }
+
+                        received.Write(buffer, 0, read);
+                        text = Encoding.UTF8.GetString(received.ToArray());
+                    }
+                    while (!Whole(text));
+
+                    Requests.Enqueue(text);
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes(Answer(text)), _stop.Token);
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
+                {
+                }
+            }
+        }
+    }
+}

@@ -170,6 +170,50 @@ public class MessagesClientTests
         Assert.Equal(new ChatStreamEvent.Completed(truncated, filtered), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
     }
 
+    [Fact]
+    public async Task A_call_cut_off_at_the_limit_is_not_handed_on_and_the_completion_says_one_had_started()
+    {
+        // The contract the run loop's L6 relies on (health check P4-4): a line, then a call cut off at the limit.
+        var handler = new Recorder(_ => Stream(Sse(
+            """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
+            """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+            """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"我来查一下。"}}""",
+            """{"type":"content_block_stop","index":0}""",
+            """{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"search_attachments","input":{}}}""",
+            """{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"信"}}""",
+            """{"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":2}}""",
+            """{"type":"message_stop"}""")));
+
+        var events = await CollectAsync(new MessagesClient(new HttpClient(handler), new ChatClientOptions()), new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "问")]));
+
+        Assert.Empty(events.OfType<ChatStreamEvent.ToolCalls>());
+        Assert.Equal(new ChatStreamEvent.Completed(true, CallCutOff: true), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
+    }
+
+    [Fact]
+    public void The_last_request_of_a_run_sends_its_tools_with_none_to_call_and_a_request_without_calls_sends_none()
+    {
+        // Health check P4-1: the service refuses tool_use and tool_result blocks in a request that defines no tools.
+        var withheld = new[] { new ChatTool("search_attachments", "检索附件", """{"type":"object","properties":{"query":{"type":"string"}}}""") };
+        var history = new ChatTurn[]
+        {
+            new(ChatRole.User, "问"),
+            new(ChatRole.Assistant, string.Empty) { ToolCalls = [new ChatToolCall("toolu_1", "search_attachments", """{"query":"q"}""")] },
+            new(ChatRole.Tool, "结果") { ToolCallId = "toolu_1" },
+            new(ChatRole.User, "<app-notes>请直接回答</app-notes>"),
+        };
+
+        var last = MessagesClient.Body(new ChatRequest(Claude, history) { WithheldTools = withheld });
+        var offered = MessagesClient.Body(new ChatRequest(Claude, history) { Tools = withheld });
+        var plain = MessagesClient.Body(new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "问")]) { WithheldTools = withheld });
+
+        Assert.Equal("none", last["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.Equal(offered["tools"]!.ToJsonString(), last["tools"]!.ToJsonString());
+        Assert.Equal("auto", offered["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.Null(plain["tools"]);
+        Assert.Null(plain["tool_choice"]);
+    }
+
     [Theory]
     [InlineData(401, """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}""", GenerationErrorKind.Unauthorized)]
     [InlineData(429, """{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}""", GenerationErrorKind.QuotaOrRateLimited)]

@@ -152,7 +152,8 @@ public class ResponsesClientTests
         var events = await CollectAsync(new ResponsesClient(new HttpClient(handler), new ChatClientOptions()), new ChatRequest(Gpt, [new ChatTurn(ChatRole.User, "Q")]));
 
         Assert.Empty(events.OfType<ChatStreamEvent.ToolCalls>());
-        Assert.Equal(new ChatStreamEvent.Completed(truncated, filtered), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
+        // The completion says a call had started (health check P4-4): the run loop's L6 relies on it.
+        Assert.Equal(new ChatStreamEvent.Completed(truncated, filtered, CallCutOff: true), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
     }
 
     [Fact]

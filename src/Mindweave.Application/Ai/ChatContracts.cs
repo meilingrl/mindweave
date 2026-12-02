@@ -90,6 +90,13 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     public bool HasTools => Tools is { Count: > 0 };
 
     /// <summary>
+    /// The tools a request without <see cref="Tools"/> still carries calls of: the last request of a run (decision R8). None
+    /// may be called. A protocol that cannot read tool turns without their definitions sends them marked so (Messages,
+    /// <c>tool_choice: none</c>); the others leave them out. Null: none.
+    /// </summary>
+    public IReadOnlyList<ChatTool>? WithheldTools { get; init; }
+
+    /// <summary>
     /// Cache points (architecture §18.5): the indexes of the turns at whose end the provider may cache the request's start, at
     /// most four, in order. Neutral: an adapter whose protocol marks them turns them into its marks (with the instructions,
     /// the tools before them are included); others ignore them. Null or empty: none.
@@ -120,8 +127,11 @@ public abstract record ChatStreamEvent
     /// <summary>
     /// The provider declared the answer finished. <paramref name="Truncated"/> when it stopped before the answer was whole:
     /// at the output limit, or (<paramref name="Filtered"/>, health check 2026-11-12) because its content filter stopped it.
+    /// <paramref name="CallCutOff"/>: the reply had started a tool call when it was cut off. Its calls are never handed on (their
+    /// arguments may not be whole), so this is how a run tells "cut off while calling" from "cut off while writing" (L6,
+    /// health check P4-4).
     /// </summary>
-    public sealed record Completed(bool Truncated, bool Filtered = false) : ChatStreamEvent;
+    public sealed record Completed(bool Truncated, bool Filtered = false, bool CallCutOff = false) : ChatStreamEvent;
 
     /// <summary>
     /// The model asked for these tool calls (phase 2): sent once, after the last delta of the reply and before

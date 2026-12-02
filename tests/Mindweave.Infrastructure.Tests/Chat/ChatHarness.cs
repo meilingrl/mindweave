@@ -23,13 +23,15 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 internal sealed class ChatHarness : IAsyncDisposable
 {
     private readonly TempDataDirectory _dir;
+    private readonly Core.Runs.RunLimits? _runLimits;
     private readonly bool _ownsDirectory;
 
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null)
     {
+        _runLimits = runLimits;
         ActiveClient = client ?? Client;
         _dir = dir;
         _ownsDirectory = ownsDirectory;
@@ -221,10 +223,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         SqliteDatabaseOptions? databaseOptions = null,
         int? slots = null,
         TimeSpan? storageRetry = null,
-        IReadOnlyList<Application.Tools.ITool>? tools = null)
+        IReadOnlyList<Application.Tools.ITool>? tools = null,
+        Core.Runs.RunLimits? runLimits = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -465,6 +468,13 @@ internal sealed class ChatHarness : IAsyncDisposable
             services.AddSingleton(tool);
         }
 
+        // Limits outside the ranges Settings allows (a run duration of seconds), frozen into every run as they are.
+        if (_runLimits is { } limits)
+        {
+            services.Replace(ServiceDescriptor.Singleton<Application.Preferences.IToolSettings>(sp =>
+                new FixedLimits(sp.GetRequiredService<Application.Preferences.ToolSettingsService>(), limits)));
+        }
+
         // Replaced after: the services write through the (possibly wrapped) store, while Store stays the real one.
         services.AddSingleton<SqliteConversationStore>();
         services.Replace(ServiceDescriptor.Singleton<IConversationStore>(sp =>
@@ -491,4 +501,16 @@ internal sealed class ChatHarness : IAsyncDisposable
             _dir.Dispose();
         }
     }
+}
+
+/// <summary>The app's tool settings, with run limits that bypass the ranges of Settings › Tools.</summary>
+internal sealed class FixedLimits(Application.Preferences.IToolSettings inner, Core.Runs.RunLimits limits) : Application.Preferences.IToolSettings
+{
+    public Task<bool> GetEnabledAsync(CancellationToken cancellationToken) => inner.GetEnabledAsync(cancellationToken);
+
+    public Task SetEnabledAsync(bool enabled, CancellationToken cancellationToken) => inner.SetEnabledAsync(enabled, cancellationToken);
+
+    public Task<Core.Runs.RunLimits> GetLimitsAsync(CancellationToken cancellationToken) => Task.FromResult(limits);
+
+    public Task<Core.Runs.RunLimits> SetLimitsAsync(Core.Runs.RunLimits limits, CancellationToken cancellationToken) => inner.SetLimitsAsync(limits, cancellationToken);
 }

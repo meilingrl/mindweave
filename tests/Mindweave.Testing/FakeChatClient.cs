@@ -260,9 +260,12 @@ public sealed class FakeChatClient : IChatClient
     public void FailWithStatus(GenerationErrorKind kind, int? httpStatus, TimeSpan? retryAfter = null, string detail = "simulated", string? requestId = null) =>
         _scripts.Enqueue(new Script(null, [], kind, detail, HttpStatus: httpStatus, RetryAfter: retryAfter, RequestId: requestId));
 
-    /// <summary>The next answer asks for one call of <paramref name="tool"/> and is then cut off at its output limit.</summary>
-    public void CutOffCalling(string tool, string arguments) =>
-        _scripts.Enqueue(new Script(null, [], Calls: [new ChatToolCall("call_" + Interlocked.Increment(ref _callIds), tool, arguments, IsJsonObject(arguments))], End: new ChatStreamEvent.Completed(Truncated: true)));
+    /// <summary>
+    /// The next answer streams <paramref name="before"/>, starts a tool call and is cut off at its output limit, as every adapter
+    /// ends such a reply: the call is not handed on, and the completion says one had started (health check P4-4).
+    /// </summary>
+    public void CutOffCalling(params string[] before) =>
+        _scripts.Enqueue(new Script(null, before, End: new ChatStreamEvent.Completed(Truncated: true, CallCutOff: true)));
 
     /// <summary>The next answer streams <paramref name="before"/> and then throws <paramref name="crash"/> (not a client failure).</summary>
     public void Crash(Exception crash, params string[] before) => _scripts.Enqueue(new Script(null, before, Crash: crash));

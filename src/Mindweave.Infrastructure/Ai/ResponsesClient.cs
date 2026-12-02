@@ -133,7 +133,7 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
                         };
                     }
 
-                    yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter");
+                    yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter", CallCutOff: cut && calls.Count > 0);
                     if (whole?["usage"] is JsonObject usage)
                     {
                         yield return new ChatStreamEvent.Usage(Int(usage["input_tokens"]), Int(usage["output_tokens"]), Int(usage["input_tokens_details"]?["cached_tokens"]));
@@ -174,7 +174,7 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
         try
         {
             response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, firstByte.Token).ConfigureAwait(false);
-            await ChatCompletionsClient.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+            await ChatCompletionsClient.ThrowIfFailedAsync(response, firstByte.Token).ConfigureAwait(false);
             return response;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
