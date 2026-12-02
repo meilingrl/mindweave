@@ -110,7 +110,8 @@ internal sealed class ManualBackupPackage(IResourceBlobStore blobs, IExportFileW
         Stream? source;
         try
         {
-            source = blobs.OpenRead(hash);
+            // Restored data may name an original whose only copy is still beside a backup (health check P1-2).
+            source = blobs.OpenRead(hash) ?? (blobs.TryRecover(hash) ? blobs.OpenRead(hash) : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

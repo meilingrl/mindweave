@@ -11,10 +11,11 @@ namespace Mindweave.Infrastructure.Resources;
 /// <summary>
 /// Resource originals as files under <c>resources/&lt;first two hex digits&gt;/&lt;hash&gt;</c> (docs/design/resources.md).
 /// A file is written to <c>resources/tmp</c>, flushed to the disk and renamed into place, so a name always holds the
-/// whole content; it never changes afterwards. A sweep deletes a file once the database (or a database kept by a restore)
-/// no longer names its hash, as a resource or as a binary derivative (architecture §15.2). The backup made before a delete
-/// holds copies of the originals that delete removes (<c>&lt;backup&gt;.resources/</c>, owner's Q4 decision); a restored
-/// database finds them there and puts them back when they are first asked for.
+/// whole content; it never changes afterwards. A sweep deletes a file once neither the database, a database kept by a
+/// restore, nor a backup names its hash, as a resource or as a binary derivative (architecture §15.2). The backup made
+/// before a delete holds copies of the originals that delete removes (<c>&lt;backup&gt;.resources/</c>, owner's Q4
+/// decision); those need not stay here, and a restored database finds them there and puts them back when they are first
+/// asked for. Only the sweep deletes an original: a backup that goes hands its copies back first.
 /// </summary>
 internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDatabase database, TimeProvider time, ILogger<FileResourceBlobStore> logger)
     : IResourceBlobStore, IDisposable
@@ -287,8 +288,7 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
 
     private BlobSweepResult SweepFiles(HashSet<string> referenced)
     {
-        // Databases a restore kept under a "replaced" name count as live: putting one back must find its originals. Backups
-        // do not: the one made before a delete keeps its own copies of what the delete removed (owner's Q4 decision).
+        // Databases a restore kept under a "replaced" name count as live: putting one back must find its originals.
         var copies = database.ListLeftovers().SelectMany(l => l.Files).Where(f => !f.EndsWith("-wal", StringComparison.Ordinal) && !f.EndsWith("-shm", StringComparison.Ordinal));
         foreach (var copy in copies)
         {
@@ -304,6 +304,25 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
                 return new BlobSweepResult(0, 0, Skipped: true);
             }
         }
+
+        // A backup handing its copies back waits until this sweep is done, so none is taken by it.
+        lock (BackupResources.GateFor(paths.BackupDirectory))
+        {
+            // So do backups (health check P1-1): restoring one must find its originals too. An original a backup names stays
+            // here unless a whole copy of it sits beside a backup (the one made before a delete keeps the originals that
+            // delete removes, owner's Q4 decision), where restoring finds it.
+            if (BackupNamedWithoutCopy() is not { } backupsNeed)
+            {
+                return new BlobSweepResult(0, 0, Skipped: true);
+            }
+
+            referenced.UnionWith(backupsNeed);
+            return DeleteUnreferenced(referenced);
+        }
+    }
+
+    private BlobSweepResult DeleteUnreferenced(HashSet<string> referenced)
+    {
 
         AfterReferencesReadForTests?.Invoke();
         RemoveStaleTemporaries();
@@ -350,6 +369,63 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
 
         return new BlobSweepResult(deleted, kept);
     }
+
+    /// <summary>
+    /// The hashes some backup names and no backup keeps a whole copy of beside it, or null when a backup cannot be read now
+    /// (then nothing is deleted; the next sweep tries again). A backup that is not a database, or is damaged, can never be
+    /// restored and names nothing.
+    /// </summary>
+    private HashSet<string>? BackupNamedWithoutCopy()
+    {
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var backup in database.ListBackups())
+        {
+            try
+            {
+                using var connection = SqliteConnections.OpenReadOnly(backup.Path);
+                named.UnionWith(Hashes(connection));
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase)
+            {
+                LogBackupUnusable(logger, ex, backup.Path);
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                LogCopyUnreadable(logger, ex, backup.Path);
+                return null;
+            }
+        }
+
+        if (named.Count == 0 || !Directory.Exists(paths.BackupDirectory))
+        {
+            return named;
+        }
+
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(paths.BackupDirectory, "*" + BackupResources.Suffix))
+            {
+                foreach (var copy in Directory.EnumerateFiles(folder))
+                {
+                    if (ContentHash.TryParse(Path.GetFileName(copy), out var hash) && named.Contains(hash.Hex) && IsWhole(copy, hash))
+                    {
+                        named.Remove(hash.Hex);
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogCopyUnreadable(logger, ex, paths.BackupDirectory);
+            return null;
+        }
+
+        return named;
+    }
+
+    private const int SqliteCorrupt = 11;
+
+    private const int SqliteNotADatabase = 26;
 
     private static HashSet<string> Hashes(SqliteConnection connection)
     {
@@ -464,6 +540,9 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A kept database copy {Path} could not be read; no resource original was removed")]
     private static partial void LogCopyUnreadable(ILogger logger, Exception exception, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The backup {Path} is not a readable database; the originals it names are not kept for it")]
+    private static partial void LogBackupUnusable(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete {Path}")]
     private static partial void LogDeleteFailed(ILogger logger, Exception exception, string path);
