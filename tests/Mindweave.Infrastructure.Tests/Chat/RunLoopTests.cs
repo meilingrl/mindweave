@@ -220,7 +220,7 @@ public class RunLoopTests
     {
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
-        h.Client.CutOffCalling(SearchAttachmentsTool.ToolName, Query("信号"));
+        h.Client.CutOffCalling();
         h.Client.Reply("瓦特改良了蒸汽机。");
 
         var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");

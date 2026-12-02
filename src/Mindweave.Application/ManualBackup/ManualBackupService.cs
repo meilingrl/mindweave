@@ -76,6 +76,11 @@ public sealed partial class ManualBackupService(
                 progress,
                 linked.Token).ConfigureAwait(false);
             LogSaved(logger, saved.Workspaces, saved.Conversations, saved.Originals, saved.MissingOriginals, saved.Mode);
+            if (saved.NotReadBack is { } refusal)
+            {
+                LogNotReadBack(logger, refusal, saved.ReadBackReason ?? "no reason given");
+            }
+
             return saved;
         }
         finally
@@ -174,6 +179,9 @@ public sealed partial class ManualBackupService(
         CitationBlock { Resource: { } cited } => cited,
         _ => (ResourceId?)null,
     }).OfType<ResourceId>();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The manual backup was saved, but the app's own reader refuses it ({Refusal}): {Reason}")]
+    private static partial void LogNotReadBack(ILogger logger, Import.ImportRefusal refusal, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved a manual backup of {Workspaces} workspaces, {Conversations} conversations, {Originals} originals ({Missing} missing) ({Mode})")]
     private static partial void LogSaved(ILogger logger, int workspaces, int conversations, int originals, int missing, ExportWriteMode mode);

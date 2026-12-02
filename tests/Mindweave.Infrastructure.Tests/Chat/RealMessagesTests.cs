@@ -96,6 +96,36 @@ public class RealMessagesTests
             $"{recorder.Requests.Count(Testing.FakeChatClient.IsAnswer)} answer requests; thinking handed back: {later.Any(r => r.Turns.Any(t => t.ReasoningState is not null))}");
     }
 
+    /// <summary>
+    /// Health check P4-1: a run that reaches its request limit after a tool call. The last request carries the call and its
+    /// result, so it sends the tools with none to call; the service answers it from the result. Two requests.
+    /// </summary>
+    [Fact]
+    public async Task A_run_at_its_request_limit_after_a_tool_call_answers_from_the_result()
+    {
+        Gate();
+        var recorder = new Recorder(new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, new ChatClientOptions()), Client()));
+        var tool = new YearTool();
+        await using var h = await ChatHarness.StartAsync(
+            client: recorder,
+            tools: [tool],
+            // At most 4,096 output tokens a request, so the two requests stay within a known cost.
+            model: new ModelSettingsInput("real", Url!, Model!, Key!, Capabilities: Snapshot().Capabilities, MaxOutputTokens: 4_096) { Protocol = ChatProtocol.Messages },
+            runLimits: RunLimits.Default with { ModelRequests = 2 });
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year only.", Ct);
+        var answer = await h.WaitForAnswerAsync(sent.Answer!.Value, timeoutMs: 180_000);
+
+        Assert.True(answer.State == MessageState.Complete, $"{answer.State}: {answer.ErrorKind} {answer.ErrorDetail}");
+        Assert.True(tool.Calls > 0, "The tool was not called.");
+        Assert.Contains("1804", answer.Text, StringComparison.Ordinal);
+        var requests = recorder.Requests.Where(Testing.FakeChatClient.IsAnswer).ToList();
+        Assert.Equal(2, requests.Count);
+        Assert.False(requests[^1].HasTools);
+        Assert.NotNull(requests[^1].WithheldTools);
+        TestContext.Current.SendDiagnosticMessage($"answer: {answer.Text}");
+    }
+
     /// <summary>A 16×16 red PNG, written here so the test carries no binary file.</summary>
     private static byte[] RedSquare()
     {

@@ -278,6 +278,15 @@ class DailyBuildTests(unittest.TestCase):
             self.assertEqual(["./language", "./mindweave.db", "./resources/ab/abcd"], f.read().split())
         self.assertTrue(os.path.exists(self.path("data", "resources", "ab", "abcd")))
 
+    def test_a_backup_keeps_the_attachment_originals_beside_the_database_copies(self):
+        self.write("data/resources/ab/abcd", "an original")
+        self.write("data/resources/tmp/half", "an unfinished write")
+        subprocess.run(["sqlite3", self.path("data", "mindweave.db"), "PRAGMA user_version=1; CREATE TABLE t (x);"], check=True)
+        self.daily("backup")
+        with open(self.path("backups", "resources", "ab", "abcd"), encoding="utf-8") as f:
+            self.assertEqual("an original", f.read())
+        self.assertFalse(os.path.exists(self.path("backups", "resources", "tmp")))
+
     def test_a_trial_without_attachments_or_a_chosen_language_runs_too(self):
         os.symlink(self.release("new", self.second), self.path("builds", "current"))
         self.daily("app")

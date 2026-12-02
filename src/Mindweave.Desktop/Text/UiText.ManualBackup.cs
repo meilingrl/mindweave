@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mindweave.Application.Import;
 using static Mindweave.Application.Languages.Bilingual;
 
 namespace Mindweave.Desktop.Text;
@@ -49,6 +50,20 @@ public static partial class UiText
     public static string ManualBackupMissingOriginals(int count) => T(
         " " + Plural(count, "attachment original was", "attachment originals were") + " missing on this device; the file says so.",
         string.Format(CultureInfo.CurrentCulture, "有 {0} 个附件原件在本机已缺失，文件中记录为缺失。", count));
+
+    /// <summary>
+    /// D-050: a backup or a share the app's own reader refuses is kept, and the user is told why. Appended to the saved line of
+    /// either dialog.
+    /// </summary>
+    public static string SavedButNotReadBack(ImportRefusal refusal) => refusal switch
+    {
+        ImportRefusal.TooLarge => T(
+            " But Mindweave couldn’t read it back: it holds more than an import takes. The file was kept; the log has the details.",
+            "但 Mindweave 无法读回这个文件：内容超出了导入的上限。文件已保留，详细原因见日志。"),
+        _ => T(
+            " But Mindweave couldn’t read it back: a check of its content failed, so importing it may be refused. The file was kept; the log has the details.",
+            "但 Mindweave 无法读回这个文件：内容检查未通过，导入时可能被拒绝。文件已保留，详细原因见日志。"),
+    };
 
     public static string ManualBackupCancelled => T("Cancelled. No file was saved.", "已取消，没有保存文件。");
 

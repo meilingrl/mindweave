@@ -46,6 +46,14 @@ internal sealed partial class AnswerRunner
         "[The previous reply was cut off at the output length limit, and its tool calls were not run] Do not call any more tools; answer the user's question directly and briefly from the tool results already obtained. If the information is not enough, say what is missing.",
         "【上一轮回复因输出长度上限被截断，其中的工具调用没有执行】请不要再调用工具，根据已经取得的工具结果直接、简洁地回答用户的问题；信息不足时说明还缺什么。");
 
+    /// <summary>
+    /// What the last request asks when a middle reply after tool results brought no text and called no tool (health check
+    /// P4-3): the run goes straight to its last request, so the results are answered from.
+    /// </summary>
+    internal static string EmptyReplyInstruction => T(
+        "[The previous reply was empty] Do not call any more tools; answer the user's question directly from the tool results already obtained. If the information is not enough, say what is missing.",
+        "【上一轮回复是空的】请不要再调用工具，根据已经取得的工具结果直接回答用户的问题；信息不足时说明还缺什么。");
+
     /// <summary>The longest a retry waits for a service that asked to slow down (L5).</summary>
     internal static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(20);
 
@@ -95,7 +103,8 @@ internal sealed partial class AnswerRunner
         var elapsed = Stopwatch.StartNew();
         int requests = 0, calls = 0, tokens = 0, ordinal = 0;
         RunLimit? reached = null;
-        var cutOff = false;
+        // Why the last request is asked for when no limit was reached (L6, P4-3): its instruction.
+        string? lastLine = null;
         var preSearchCut = false;
         var seen = new Dictionary<string, EarlierCall>(StringComparer.Ordinal);
         var retried = false;
@@ -115,12 +124,13 @@ internal sealed partial class AnswerRunner
         var noted = false;
         var note = string.Empty;
 
+        // 开 (decision W1): the app searches the question once before the first request; the results go with the question as
+        // material, and the model decides from there. Only words the user asked with are searched: a question that is only an
+        // attachment has none, and its turn holds the attachment's text, which never goes to the search service (P5-2).
         if (run.Scope.Web is { Mode: WebSearchMode.On } web && run.Tools.FirstOrDefault(t => t.Name == WebSearchTool.ToolName) is not null
-            && turns.FindLastIndex(t => t.Role == ChatRole.User) is var question and >= 0)
+            && turns.FindLastIndex(t => t.Role == ChatRole.User) is var question and >= 0
+            && (web.PreSearch is { Length: > 0 } terms ? terms : web.Question) is var query && !string.IsNullOrWhiteSpace(query))
         {
-            // 开 (decision W1): the app searches the question once before the first request; the results go with the question as
-            // material, and the model decides from there.
-            var query = web.PreSearch is { Length: > 0 } terms ? terms : string.IsNullOrWhiteSpace(web.Question) ? turns[question].Content : web.Question;
             var arguments = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["query"] = query.Length > WebSearchTool.MaxQuery ? query[..WebSearchTool.MaxQuery] : query });
             calls++;
             var first = await RunToolAsync(work, run, services, new ChatToolCall(PreSearchCallId, WebSearchTool.ToolName, arguments), ordinal++, failures, withdrawn, elapsed, stop).ConfigureAwait(false);
@@ -151,7 +161,7 @@ internal sealed partial class AnswerRunner
                 await _writes.SaveAsync(() => Done(services.Store.SetLimitReachedAsync(task.Id, limit, CancellationToken.None))).ConfigureAwait(false);
             }
 
-            var final = reached is not null || cutOff;
+            var final = reached is not null || lastLine is not null;
             var next = Next(final);
             while (ChatTurns.Estimate(next) > budget.Available && Shorten(results, shortened, live.Snapshot().Text))
             {
@@ -238,6 +248,85 @@ internal sealed partial class AnswerRunner
                 detail = UnexpectedDetail(ex);
             }
 
+            // What this reply means, decided once (health check C2-1): the request's record, the step and the run's next move
+            // all follow from it. A request that failed, brought no finish, or brought nothing at all is recorded as failed,
+            // whatever the run does next.
+            var wrote = !string.IsNullOrWhiteSpace(text.ToString());
+            var calling = asked is { Calls.Count: > 0 };
+            RunEnding? verdict = null;
+            var retry = false;
+            string? last = null;
+            if (stopped)
+            {
+                verdict = new RunEnding(MessageState.Stopped, null, null);
+            }
+            else if (timedOut)
+            {
+                if (final || text.Length > 0)
+                {
+                    // The last request ran out of time, or a middle one was cut while it wrote: what it wrote stays as the
+                    // answer, marked incomplete. Asking again would start a second answer after the broken one (P4-2).
+                    verdict = new RunEnding(
+                        MessageState.Stopped,
+                        GenerationErrorKind.Timeout,
+                        final ? T("The run reached its time limit, and the last answer was not finished.", "达到运行的时长上限，最后一次回答没有完成。")
+                            : T("The run reached its time limit while the answer was being written.", "回答写到一半时达到了运行的时长上限。"));
+                }
+                else
+                {
+                    reached = RunLimit.Duration;
+                }
+            }
+            else if (error is not null)
+            {
+                // L5: a request after tool results that failed by chance is tried once more (a step of its own), so the
+                // results so far are not lost; nothing of it had arrived. It counts as a request and towards the duration,
+                // so the last request allowed is not tried again.
+                retry = !retried && requests < limits.ModelRequests && calls > 0 && text.Length == 0 && asked is null && failure is { IsTransient: true };
+                verdict = retry ? null : new RunEnding(MessageState.Failed, error, detail);
+            }
+            else if (end is null)
+            {
+                // Tool calls of a reply that never finished may be cut off: they are not run.
+                (error, detail) = (GenerationErrorKind.InvalidResponse, "The service closed the stream without finishing the answer.");
+                verdict = new RunEnding(MessageState.Failed, error, detail);
+            }
+            else if (end.Truncated && !end.Filtered && !final && (calling || end.CallCutOff || !wrote))
+            {
+                // L6: a middle round cut off at its length limit while calling tools or before writing anything (a reasoning
+                // model spends its output on thinking) does not end the run: its calls may be cut off and are not run, what it
+                // wrote stays in the answer (not sent again: a request never ends with the model's own turn), and the last
+                // request answers. The adapters hand on no calls of a cut-off reply; they say one had started (P4-4).
+                last = CutOffInstruction;
+            }
+            else if (end.Truncated)
+            {
+                // Cut off while writing its answer, or by the filter: what came is kept, marked incomplete; nothing is a failure.
+                var kind = end.Filtered ? GenerationErrorKind.ContentFiltered : GenerationErrorKind.OutputLimit;
+                var kept = !string.IsNullOrWhiteSpace(live.Snapshot().Text);
+                error = kept ? null : kind;
+                verdict = new RunEnding(kept ? MessageState.Stopped : MessageState.Failed, kind, null);
+            }
+            else if (calling && !final)
+            {
+                // Its calls are run below.
+            }
+            else if (wrote)
+            {
+                // The answer: a reply with text that calls no tool, or the last one (any calls it still made are not run).
+                verdict = new RunEnding(MessageState.Complete, null, null);
+            }
+            else
+            {
+                // A reply with no text of its own (P4-3): a line written before a tool call is not an answer. After tool
+                // results the last request is asked to answer from them; the last request itself ends the run stopped.
+                (error, detail) = (GenerationErrorKind.InvalidResponse, "The service finished without any text.");
+                verdict = final ? new RunEnding(MessageState.Stopped, error, T("After the run reached its limit, the model gave no answer.", "达到运行的上限后，模型没有给出回答。"))
+                    : calls > 0 ? null
+                    : new RunEnding(MessageState.Failed, error, detail);
+                last = verdict is null ? EmptyReplyInstruction : null;
+            }
+
             var record = trace.Finish(stopped || timedOut, error, detail);
             await _requests.RecordAsync(record).ConfigureAwait(false);
             tokens += (record.EstimatedTokens ?? 0) + (record.CompletionTokens ?? TokenEstimator.Estimate(text.ToString()));
@@ -245,76 +334,34 @@ internal sealed partial class AnswerRunner
             var ended = step with { State = stepState, FinishedAt = _clock.UtcNow, AiRequestId = record.Id, ErrorKind = error, ErrorDetail = detail };
             await _writes.SaveAsync(() => services.Store.FinishStepAsync(ended, live.MessageId, null, 0, CancellationToken.None)).ConfigureAwait(false);
 
-            if (stopped)
+            if (verdict is { } over)
             {
-                return new RunEnding(MessageState.Stopped, null, null);
+                return over;
             }
 
-            if (timedOut)
+            if (retry)
             {
-                if (!final)
+                retried = true;
+                live.SetPhase(AnswerPhase.Retrying);
+                var pause = failure!.RetryAfter is { } after ? (after < MaxRetryAfter ? after : MaxRetryAfter) : _options.RetryPause;
+                try
                 {
-                    reached = RunLimit.Duration;
-                    continue;
+                    await Task.Delay(pause, stop).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                {
+                    return new RunEnding(MessageState.Stopped, null, null);
                 }
 
-                return new RunEnding(MessageState.Stopped, GenerationErrorKind.Timeout, T("The run reached its time limit, and the last answer was not finished.", "达到运行的时长上限，最后一次回答没有完成。"));
-            }
-
-            if (error is not null)
-            {
-                if (!retried && requests < limits.ModelRequests && calls > 0 && text.Length == 0 && asked is null && failure is { IsTransient: true })
-                {
-                    // L5: a request after tool results that failed by chance is tried once more (a step of its own), so the
-                    // results so far are not lost; nothing of it had arrived. It counts as a request and towards the duration,
-                    // so the last request allowed is not tried again.
-                    retried = true;
-                    live.SetPhase(AnswerPhase.Retrying);
-                    var pause = failure.RetryAfter is { } after ? (after < MaxRetryAfter ? after : MaxRetryAfter) : _options.RetryPause;
-                    try
-                    {
-                        await Task.Delay(pause, stop).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (stop.IsCancellationRequested)
-                    {
-                        return new RunEnding(MessageState.Stopped, null, null);
-                    }
-
-                    continue;
-                }
-
-                return new RunEnding(MessageState.Failed, error, detail);
-            }
-
-            retried = false;
-            var empty = string.IsNullOrWhiteSpace(live.Snapshot().Text);
-            if (end is null)
-            {
-                // Tool calls of a reply that never finished may be cut off: they are not run.
-                return new RunEnding(MessageState.Failed, GenerationErrorKind.InvalidResponse, "The service closed the stream without finishing the answer.");
-            }
-
-            if (end.Truncated && !end.Filtered && !final && (asked is { Calls.Count: > 0 } || string.IsNullOrWhiteSpace(text.ToString())))
-            {
-                // L6: a middle round cut off at its length limit while calling tools or before writing anything (a reasoning
-                // model spends its output on thinking) does not end the run: its calls may be cut off and are not run, what it
-                // wrote stays in the answer (not sent again: a request never ends with the model's own turn), and the last
-                // request answers. A round cut off while writing its answer ends the run as before.
-                cutOff = true;
                 continue;
             }
 
-            if (end.Truncated)
+            retried = false;
+            if (timedOut || last is not null)
             {
-                return new RunEnding(empty ? MessageState.Failed : MessageState.Stopped, end.Filtered ? GenerationErrorKind.ContentFiltered : GenerationErrorKind.OutputLimit, null);
-            }
-
-            if (asked is not { Calls.Count: > 0 } || final)
-            {
-                // The answer: a reply that calls no tool, or the last one (any calls it still made are not run).
-                return !empty ? new RunEnding(MessageState.Complete, null, null)
-                    : final ? new RunEnding(MessageState.Stopped, GenerationErrorKind.InvalidResponse, T("After the run reached its limit, the model gave no answer.", "达到运行的上限后，模型没有给出回答。"))
-                    : new RunEnding(MessageState.Failed, GenerationErrorKind.InvalidResponse, "The service finished without any text.");
+                // To the last request: the duration was reached before this one wrote anything, or it brought no answer.
+                lastLine ??= last;
+                continue;
             }
 
             // The next request begins with exactly what this one sent (requirements §10.11.4): its note stays where it was,
@@ -322,7 +369,7 @@ internal sealed partial class AnswerRunner
             RequestNote.AppendTo(turns, sentNote);
             noted = true;
             previousEnd = sentEnd;
-            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
+            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked!.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
             var batch = new List<(ChatToolCall Call, int Ordinal)>();
             var repeats = new List<(ChatToolCall Call, int Ordinal, string Key)>();
             var skipped = new List<ChatToolCall>();
@@ -415,12 +462,16 @@ internal sealed partial class AnswerRunner
 
             var offered = final ? [] : run.Tools.Where(t => !withdrawn.Contains(t.Name)).ToList();
 
+            // The last request offers none, but its history still holds the run's calls: the tools they were made with go
+            // along as withheld, the same list the request before offered (P4-1).
+            List<ITool> withheld = !final ? [] : run.Tools.Where(t => !withdrawn.Contains(t.Name)).ToList() is { Count: > 0 } left ? left : run.Tools.ToList();
+
             // The run instructions (L1) open the request; it ends with the budget line (L2), or for the last request with the
             // instruction to answer (R8, L6), after the question or the latest results. The first request also brings the parts
             // that belong to this question.
-            var line = reached is not null ? FinalInstruction : cutOff ? CutOffInstruction : RunPrompt.BudgetLine(limits, requests, calls);
+            var line = reached is not null ? FinalInstruction : lastLine ?? RunPrompt.BudgetLine(limits, requests, calls);
             note = noted ? RequestNote.Of(line) : RequestNote.Of([.. opening, line]);
-            return Compose(request, turns, results, shortened, offered, instructions, note, ancestorTurns, previousEnd);
+            return Compose(request, turns, results, shortened, offered, withheld, instructions, note, ancestorTurns, previousEnd);
         }
     }
 
@@ -429,7 +480,7 @@ internal sealed partial class AnswerRunner
     /// far (older results shortened as needed), then this step's note, and the tools.
     /// </summary>
     private static ChatRequest Compose(
-        ChatRequest request, List<ChatTurn> turns, List<SentResult> results, HashSet<int> shortened, List<ITool> offered, string system, string note, int ancestorTurns, int? previousEnd)
+        ChatRequest request, List<ChatTurn> turns, List<SentResult> results, HashSet<int> shortened, List<ITool> offered, List<ITool> withheld, string system, string note, int ancestorTurns, int? previousEnd)
     {
         var sent = new List<ChatTurn>(turns);
         foreach (var result in results.Where(r => shortened.Contains(r.TurnIndex)))
@@ -442,6 +493,7 @@ internal sealed partial class AnswerRunner
         {
             Turns = composed,
             Tools = offered.Count == 0 ? null : [.. offered.Select(ToolRegistry.Definition)],
+            WithheldTools = withheld.Count == 0 ? null : [.. withheld.Select(ToolRegistry.Definition)],
             CachePoints = CachePoints.For(composed, ancestorTurns, previousEnd),
         };
     }

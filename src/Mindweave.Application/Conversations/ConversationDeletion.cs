@@ -104,7 +104,11 @@ public sealed partial class ConversationDeletionService(
         }
         catch (StorageWriteException ex)
         {
-            Discard(path);
+            if (BackupBeforeDelete.Drops(ex))
+            {
+                Discard(path);
+            }
+
             health.Report(ex);
             throw;
         }

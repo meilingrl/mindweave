@@ -18,7 +18,7 @@ using Mindweave.Infrastructure.Hosting;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-if (args.Length < 2 || (args[0] == "hang-before-commit" ? args.Length < 4 : args.Length > 2))
+if (args.Length < 2 || (args[0] == "hang-before-commit" ? args.Length < 4 : args[0] == "use-local-model" ? args.Length != 3 : args.Length > 2))
 {
     Console.Error.WriteLine("usage: Mindweave.TestHost <hold-lock|hang-in-migration|hang-in-backup|commit-then-hang|stream-then-hang> <data-dir>");
     Console.Error.WriteLine("       Mindweave.TestHost hang-before-commit <data-dir> <operation> <id>...");
@@ -153,6 +153,44 @@ switch (args[0])
         return 0;
     }
 
+    case "use-local-model":
+    {
+        // Reproduction P3-5: the app's own wiring with the production model client, so a request leaves this process the
+        // way it leaves the app. Only the key store is in memory. Saves a connection to a server on this machine with a
+        // key, fetches the model list, tests the connection and asks a question.
+        var baseUrl = args[2];
+        var services = new ServiceCollection();
+        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton<ICredentialStore>(new MemoryKeys());
+        services.AddSingleton<Mindweave.Application.Share.IShareMarkdown>(new NoMarkdown());
+        services.AddSingleton(new Mindweave.Application.AppEnvironment(
+            paths.Channel, "0.0.0", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, 0));
+        services.AddMindweaveInfrastructure(paths);
+        services.AddMindweaveApplication();
+        var provider = services.BuildServiceProvider();
+        await provider.GetRequiredService<SqliteDatabase>().OpenAsync(CancellationToken.None);
+        var models = provider.GetRequiredService<ModelSettingsService>();
+        await models.SaveAsync(new ModelSettingsInput("local", baseUrl, "local-model", "sk-local-test-key"), CancellationToken.None);
+        Console.WriteLine("saved");
+        var listed = await models.DiscoverModelsAsync(baseUrl, null, CancellationToken.None);
+        Console.WriteLine($"listed {string.Join(',', listed)}");
+        var tested = await models.TestAsync(baseUrl, "local-model", null, CancellationToken.None);
+        Console.WriteLine($"tested {tested.Succeeded} {tested.Detail}");
+        var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("w"), DateTimeOffset.UtcNow);
+        await provider.GetRequiredService<IWorkspaceStore>().AddAsync(workspace, CancellationToken.None);
+        var sent = await provider.GetRequiredService<ConversationService>().StartAsync(workspace.Id, "QUESTION-MARKER-P3-5", CancellationToken.None);
+        var store = provider.GetRequiredService<IConversationStore>();
+        var answer = string.Empty;
+        for (var i = 0; i < 500 && answer.Length == 0; i++)
+        {
+            await Task.Delay(20);
+            answer = (await store.GetMessagesAsync(sent.Conversation, CancellationToken.None))[1].Text;
+        }
+
+        Console.WriteLine($"answered {answer}");
+        return 0;
+    }
+
     case "hang-before-commit":
     {
         // One runtime write runs through its real store; once its statements have run, the process blocks before
@@ -275,6 +313,29 @@ internal sealed class OneKey : ICredentialStore
     public Task DeleteAsync(string reference, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StoredCredential>>([]);
+}
+
+/// <summary>A key store that keeps what is written, in memory (reproduction P3-5).</summary>
+internal sealed class MemoryKeys : ICredentialStore
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _keys = new();
+
+    public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken) => Task.FromResult(_keys.GetValueOrDefault(reference));
+
+    public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken)
+    {
+        _keys[reference] = secret;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(string reference, CancellationToken cancellationToken)
+    {
+        _keys.TryRemove(reference, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StoredCredential>>([.. _keys.Keys.Select(k => new StoredCredential(k, null))]);
 }
 
 /// <summary>Emits a piece of text every 20 ms and never finishes.</summary>
