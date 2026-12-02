@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.59 · 2026-12-02
+
+- Fixed desktop test waits failing at once when their condition looked up something not on screen yet (an answer view before the first one exists, an item of a list still filling): `UiWait.UntilAsync` and `SettledAsync` now retry such failures and report the last one on timeout; any other exception still ends the wait at once. Seen on CI for 0.6.56 (`A_single_line_answer_can_be_branched_from`). Tests only
+- Try: `scripts/test.sh quick UiWaitTests`
+- Not verified: on CI the fix is seen only as the absence of this failure; the reproduction (a mutation that takes the answer views away for 300 ms) was run on macOS only
+
 ## 0.6.58 · 2026-12-02
 
 - Changed every manual backup and share to be read back by the app's own reader before it is kept; one the reader refuses is still kept, and the save dialog says why (C4-3, D-050)
