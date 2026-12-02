@@ -126,7 +126,7 @@ A zip file the user saves and sends by their own means. The app sends nothing an
 | `summary.txt` | App version and commit, channel, system and its version, interface language, schema version, storage state, sizes of the database and of the folders, counts (workspaces, conversations, messages, summaries, attachments), the list of backups with kind, size and schema version |
 | `requests.csv` | The `ai_request` rows of the last 14 days: time, purpose, model, host of the service, result, status, request ID, error category, scrubbed error text, durations, token counts |
 | `settings.txt` | Settings that are not secret: capabilities, limits, which tools are on, how many MCP servers and of which kind |
-| `logs/` | The log files (14 days), scrubbed again at export with every key now stored, and with the home folder written as `~` |
+| `logs/` | The log files (14 days), scrubbed again at export with every key now stored, and with the home folder written as `~`; an MCP server's command and arguments masked in every entry about MCP; with model names and hosts left out, those replaced as in the tables, with the host of every address (also in `requests.csv`'s error text) |
 
 **Never in it:** conversation text, questions, answers, summaries, titles, workspace names, attachment names or contents, saved web pages, keys, an MCP server's command, arguments, environment or headers, full addresses of fetched pages. IDs stay; they mean nothing outside this database.
 
