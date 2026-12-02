@@ -174,7 +174,8 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
 
     /// <summary>
     /// The events of a finish: the tool calls asked for, with the thinking that came with them, then the completion. A reply
-    /// cut at its limit, or refused by the service's safeguards, is cut off; calls in it are not handed on.
+    /// cut at its limit, or refused by the service's safeguards, is cut off; calls in it are not handed on, and the completion
+    /// says one had started.
     /// </summary>
     private static IEnumerable<ChatStreamEvent> Finish(string? stop, Dictionary<int, Block> blocks)
     {
@@ -193,7 +194,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             };
         }
 
-        yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: stop == "refusal");
+        yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: stop == "refusal", CallCutOff: cut && calls.Count > 0);
     }
 
     private async Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
@@ -216,7 +217,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         try
         {
             response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, firstByte.Token).ConfigureAwait(false);
-            await ChatCompletionsClient.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+            await ChatCompletionsClient.ThrowIfFailedAsync(response, firstByte.Token).ConfigureAwait(false);
             return response;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -318,15 +319,19 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             body["thinking"] = new JsonObject { ["type"] = "adaptive", ["display"] = "summarized" };
         }
 
-        if (request.HasTools && request.Model.Capabilities.Has(ModelCapability.ToolCalls))
+        // The service refuses tool_use and tool_result blocks in a request that defines no tools. A request that may call
+        // none but carries a run's calls (decision R8, the last request of a run) sends the same tools with "none": the
+        // model cannot call them, and the start of the request stays what the run's earlier requests cached (P4-1).
+        var withheld = !request.HasTools && request.WithheldTools is { Count: > 0 } && request.Turns.Any(t => t.Role == ChatRole.Tool || t.ToolCalls is { Count: > 0 });
+        if ((request.HasTools || withheld) && request.Model.Capabilities.Has(ModelCapability.ToolCalls))
         {
-            body["tools"] = new JsonArray([.. request.Tools!.Select(t => (JsonNode)new JsonObject
+            body["tools"] = new JsonArray([.. (request.HasTools ? request.Tools! : request.WithheldTools!).Select(t => (JsonNode)new JsonObject
             {
                 ["name"] = t.Name,
                 ["description"] = t.Description,
                 ["input_schema"] = ChatCompletionsClient.SchemaOf(t),
             })]);
-            body["tool_choice"] = new JsonObject { ["type"] = "auto" };
+            body["tool_choice"] = new JsonObject { ["type"] = request.HasTools ? "auto" : "none" };
         }
 
         return body;

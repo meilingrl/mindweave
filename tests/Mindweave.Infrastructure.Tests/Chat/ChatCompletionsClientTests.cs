@@ -794,15 +794,19 @@ public class ChatCompletionsClientTests
     }
 
     [Fact]
-    public async Task Calls_cut_off_at_the_output_limit_are_not_handed_on()
+    public async Task Calls_cut_off_at_the_output_limit_are_not_handed_on_and_the_completion_says_one_had_started()
     {
-        var sse = Chunk("{\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"{\\\"q\\\":\\\"火\"}}]}")
+        // The contract the run loop's L6 relies on (health check P4-4): a line, then a call cut off at the limit.
+        var sse = Chunk("{\"content\":\"我来查一下。\"}")
+            + Chunk("{\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"{\\\"q\\\":\\\"火\"}}]}")
             + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n";
 
         var events = await Collect(Client(_ => Sse(sse)));
 
         Assert.DoesNotContain(events, e => e is ChatStreamEvent.ToolCalls);
-        Assert.Equal(new ChatStreamEvent.Completed(true), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
+        Assert.Equal(new ChatStreamEvent.Completed(true, CallCutOff: true), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
+        var text = await Collect(Client(_ => Sse(Chunk("{\"content\":\"半\"}") + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n")));
+        Assert.Equal(new ChatStreamEvent.Completed(true), Assert.Single(text.OfType<ChatStreamEvent.Completed>()));
     }
 
     [Fact]
