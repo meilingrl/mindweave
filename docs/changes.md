@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.55 · 2026-12-02
+
+- Added the design philosophy ([philosophy.md](philosophy.md)): the values and trade-offs behind the product, linked third in the README's reading order
+- Try: read it from the README
+- Not verified: two of its statements hold only after the health-check fixes: a local model server keeps everything on the computer (P3-5, a proxy variable), and nothing is truncated silently (P5-1, summaries)
+
 ## 0.6.54 · 2026-12-02
 
 - Added the health check before 0.7.0 ([report](reviews/health-0.7/README.md)): 21 promise findings, each reproduced by a failing test or a mutation; two mechanical findings; 23 code findings, each challenged, with a settled shape, size and class. No product code changed
