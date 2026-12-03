@@ -80,9 +80,10 @@ public class SummaryBudgetTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A conversation of about 20,000 tokens, written on the default model, then summarized after the user declared a small
-    /// capacity (8,192: 4,096 for the conversation). Five context summaries of 800 tokens do not fit even then, so the summary
-    /// is refused as too long for the model before anything is sent, and no task is stored.
+    /// A conversation of about 20,000 tokens, written on the default model, then summarized after the user declared the
+    /// smallest capacity allowed (2,000). Not even one context summary of all its earlier part fits beside the summary's
+    /// instructions, so the summary is refused as too long for the model before anything is sent, and no task is stored.
+    /// (Until 0.6.61 this held at 8,192 too; there older runs are now summarized together, see VeryLongConversationTests.)
     /// </summary>
     [Fact]
     public async Task A_conversation_too_long_even_compressed_refuses_the_summary_before_anything_is_sent()
@@ -90,7 +91,7 @@ public class SummaryBudgetTests(ITestOutputHelper output)
         await using var h = await ChatHarness.StartAsync();
         var conversation = await LongConversationAsync(h, turns: 20);
         var settings = (await h.Models.GetActiveSnapshotAsync(Ct))!;
-        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", settings.Model, null, 8_192), Ct);
+        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", settings.Model, null, 2_000), Ct);
         Assert.Empty(await h.Summaries.ListAsync([conversation], Ct));
         var sent = h.Client.Requests.Count;
 
