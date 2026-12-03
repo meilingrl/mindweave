@@ -1,7 +1,7 @@
 {
   "machine": "darwin-arm64-apple-m5-10",
-  "recorded": "2026-12-02",
-  "reason": "First baseline (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet",
+  "recorded": "2026-12-03",
+  "reason": "First baseline 2026-12-02 (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet. 2026-12-03: the render step after opening 60 turns is measured at its 95th percentile, median of three opens (33.1 ms, three runs 31.5-35.3); it was the longest single step (63.91 ms)",
   "cases": {
     "answer: show 100k": {
       "ms": 677.36,
@@ -24,7 +24,7 @@
       "moment": "Opening"
     },
     "conversation: render step after opening 60 turns": {
-      "ms": 63.91,
+      "ms": 33.1,
       "moment": "Direct"
     },
     "network: load 1,000 conversations": {
