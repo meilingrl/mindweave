@@ -127,12 +127,53 @@ public class ContextPlannerTests
         Assert.Equal(ContextRejection.QuestionTooLarge, ContextPlanner.Plan([], own, 4_000, _ => null, TestPhrases.Chinese).Rejection);
     }
 
+    /// <summary>Not even one summary of all the earlier conversation fits beside the question (until 0.6.61 a budget of 2,000 did not fit 40 turns either).</summary>
     [Fact]
     public void History_too_long_even_when_summarized_is_refused_not_truncated()
     {
         var own = Segment(Root, null, Turns(Root, 40, Long), "问");
 
-        Assert.Equal(ContextRejection.HistoryTooLong, ContextPlanner.Plan([], own, 2_000, _ => null, TestPhrases.Chinese).Rejection);
+        Assert.Equal(ContextRejection.HistoryTooLong, ContextPlanner.Plan([], own, 800, _ => null, TestPhrases.Chinese).Rejection);
+    }
+
+    /// <summary>
+    /// The owner's hand test of P5-1 (2026-12-03): when the summaries of single runs are too many for the budget, older runs
+    /// are summarized together, and every earlier message is still sent, raw or inside a summary, in order.
+    /// </summary>
+    [Theory]
+    [InlineData(2_000)]
+    [InlineData(4_000)]
+    public void When_single_run_summaries_are_too_many_older_runs_are_summarized_together_and_nothing_is_left_out(int budget)
+    {
+        var own = Segment(Root, null, Turns(Root, 40, Long), "问");
+
+        var plan = ContextPlanner.Plan([], own, budget, _ => null, TestPhrases.Chinese).Plan!;
+
+        Assert.InRange(plan.EstimatedTokens, 0, budget);
+        var sent = plan.Parts.SelectMany(p => p switch
+        {
+            RawPart raw => [raw.Item.Message.Id],
+            SummaryPart summary => summary.Chunk.Items.Select(i => i.Message.Id),
+            _ => [],
+        });
+        Assert.Equal(BranchContext.Assemble([], own, TestPhrases.Chinese).Select(i => i.Message.Id), sent);
+        Assert.Contains(plan.Summaries, c => c.Items.Sum(i => TokenEstimator.Message(i.Text)) > 2 * ContextPlanner.ChunkTokens);
+    }
+
+    /// <summary>
+    /// Runs summarized together are blocks counted from the conversation's start, so a conversation that grew by a few
+    /// turns reuses the summary of its oldest block.
+    /// </summary>
+    [Fact]
+    public void Runs_summarized_together_keep_their_boundaries_as_the_conversation_grows()
+    {
+        var turns = Turns(Root, 44, Long);
+
+        var before = ContextPlanner.Plan([], Segment(Root, null, [.. turns.Take(80)], "问"), 6_000, _ => null, TestPhrases.Chinese).Plan!.Summaries.First();
+        var after = ContextPlanner.Plan([], Segment(Root, null, turns, "问"), 6_000, _ => null, TestPhrases.Chinese).Plan!.Summaries.First();
+
+        Assert.True(before.Items.Count > 8, $"the oldest summary covers {before.Items.Count} messages");
+        Assert.Equal(before.Key, after.Key);
     }
 
     [Fact]

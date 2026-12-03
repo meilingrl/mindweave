@@ -13,7 +13,7 @@ namespace Mindweave.FakeMcpServer;
 /// </summary>
 public sealed class FakeHttpServer : IAsyncDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _loop;
     private readonly (string Name, string Value)? _required;
@@ -22,10 +22,7 @@ public sealed class FakeHttpServer : IAsyncDisposable
     {
         Server = new FakeServer(options ?? new FakeOptions());
         _required = requiredHeader;
-        var port = FreePort();
-        Url = new Uri($"http://127.0.0.1:{port}/mcp/");
-        _listener.Prefixes.Add(Url.AbsoluteUri);
-        _listener.Start();
+        (_listener, Url) = Listen();
         _loop = Task.Run(LoopAsync);
     }
 
@@ -39,7 +36,8 @@ public sealed class FakeHttpServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
-        _listener.Stop();
+        // Close only. The managed HttpListener's Close after Stop removes its endpoints a second time and so binds the
+        // port again; when a test running beside it has taken that port by then, Close throws "Address already in use".
         _listener.Close();
         try
         {
@@ -50,6 +48,30 @@ public sealed class FakeHttpServer : IAsyncDisposable
         }
 
         _stop.Dispose();
+    }
+
+    /// <summary>
+    /// A free port is only free until it is bound: a test running beside this one can take it between the probe and
+    /// <see cref="HttpListener.Start"/>, so a port found taken is replaced by another. This picks a resource; it does not
+    /// retry a test.
+    /// </summary>
+    private static (HttpListener Listener, Uri Url) Listen()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var url = new Uri($"http://127.0.0.1:{FreePort()}/mcp/");
+            var listener = new HttpListener();
+            listener.Prefixes.Add(url.AbsoluteUri);
+            try
+            {
+                listener.Start();
+                return (listener, url);
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                listener.Close();
+            }
+        }
     }
 
     private static int FreePort()
