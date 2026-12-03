@@ -82,6 +82,8 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-11-27 | What is decided leaves `docs/ideas` (owner): directions 1, 3, 6 and 7 moved out of [more directions](../ideas/more-directions.md), which keeps a table saying where each went. |
 | 2026-11-27 | The owner will have the API keys ready for the real checks (Messages, Responses, the run evaluation). Each check still states what it spent. |
 | 2026-11-27 | The interface and the experience are fine as described for now (owner). The new parts are built from this note and judged in the build; no prototype is asked for first. |
+| 2026-12-03 | Quotes and citations share numbers this way (owner): a question's quotes are [1]…[k] in the question and in the answer; when the same answer cites material, its citations start at k+1. A quote's [n] in the answer leads back to the quote, a citation's [n] opens the viewer as before. A quote's [n] is a link even in an answer that did not search (D-054). |
+| 2026-12-03 | Quotes in a conversation's input box survive quitting, like the draft's text and attachments (owner). They are kept in one new table, which step 2's quotes from outside use too, so quoting brings one migration (D-054). |
 
 ## 6. Set aside
 
