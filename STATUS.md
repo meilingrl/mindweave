@@ -4,7 +4,9 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: the two refactors it needs first are in (0.7.1); step 1, the quote list in the input box and quotes from inside a conversation, is being built.
+- The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
+  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: the two refactors it needs first are in (0.7.1); step 1, the quote list in the input box and quotes from inside a conversation, is being built (migration v24, requirements v0.44, D-054).
+  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: its health-check findings first (C4-1 with C1-6 and C4-4), then increments 1 to 3. Increment 1 brings a migration, tried on a copy of your data first.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
@@ -29,7 +31,9 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 ## Next steps
 
-- The first stage of the roadmap.
+- The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
+- Collapsing branches in the sidebar (roadmap stage 2), with C3-2: started after quoting step 1 and recap increment 1 have merged, once the questions in [evolution D1](docs/evolution.md) are settled with you on screenshots.
+- C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It no longer waits for the page refactor (0.7.2), so it can be done at any time; it touches only the connection form.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -48,7 +52,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - with collapsing branches: C3-2;
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
-  - at the next change to the connection form: C3-7, which also fixes a changed protocol or cache lifetime being lost when Settings is shown again.
 
 ## Not verified yet
 
