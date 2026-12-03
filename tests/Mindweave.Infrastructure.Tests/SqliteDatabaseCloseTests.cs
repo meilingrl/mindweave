@@ -1,17 +1,18 @@
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests;
 
 /// <summary>
-/// Closing the database lets go of its files (0.6.65's Windows failure of erasing all data): a read opens a connection
-/// of its own, so closing waits for the reads already admitted and admits no new ones. Until then a read still running,
-/// or one admitted just before the close and not yet started, held the database file open after the close returned. The
-/// next session then moves the data aside, which Windows refuses for an open file: the data was put back and opened as
-/// before, instead of first-launch setup.
+/// Closing the database lets go of its files (found while looking into 0.6.65's Windows failure of erasing all data): a
+/// read opens a connection of its own, so closing waits for the reads already admitted and admits no new ones. Until
+/// then a read still running, or one admitted just before the close and not yet started, held the database file open
+/// after the close returned. If the next session then moves the data aside, Windows refuses for an open file: the data
+/// is put back and opened as before, instead of first-launch setup.
 /// </summary>
 public sealed class SqliteDatabaseCloseTests : IDisposable
 {
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Wait = TestWaits.Seconds(10);
 
     private readonly TempDataDirectory _dir = new();
 
