@@ -84,6 +84,8 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-11-27 | The interface and the experience are fine as described for now (owner). The new parts are built from this note and judged in the build; no prototype is asked for first. |
 | 2026-12-03 | Quotes and citations share numbers this way (owner): a question's quotes are [1]…[k] in the question and in the answer; when the same answer cites material, its citations start at k+1. A quote's [n] in the answer leads back to the quote, a citation's [n] opens the viewer as before. A quote's [n] is a link even in an answer that did not search (D-054). |
 | 2026-12-03 | Quotes in a conversation's input box survive quitting, like the draft's text and attachments (owner). They are kept in one new table, which step 2's quotes from outside use too, so quoting brings one migration (D-054). |
+| 2026-12-04 | Quoting step 1, quotes in the input box and from inside a conversation: look approved (owner), judged from the three screenshots of the selection card, the composer with two quotes, and the sent question with its [1] [2] links. A quote taken in a received conversation leads nowhere from the user's continuation; the owner did not ask for a link to the parent. |
+| 2026-12-04 | Migration 24 may reach the real data once `scripts/daily.sh trial` opens a copy of the owner's data after the upgrade with nothing wrong (owner: "Yes, if the trial opens"). The consent is conditional: a daily build with schema 24 is published only after the owner's trial. |
 
 ## 6. Set aside
 
