@@ -6,6 +6,8 @@ using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 
+using static Mindweave.Infrastructure.Import.ExchangeJson;
+
 namespace Mindweave.Infrastructure.Import;
 
 /// <summary>
@@ -185,7 +187,7 @@ public sealed class SharedFileReader : ISharedFileReader
 
     private static ExchangeMessage Message(JsonElement message) =>
         new(
-            new MessageId(Guid(message.GetProperty("id"))),
+            new MessageId(Uuid(message.GetProperty("id"))),
             Number(message.GetProperty("seq")),
             Text(message.GetProperty("role")) switch
             {
@@ -211,7 +213,7 @@ public sealed class SharedFileReader : ISharedFileReader
                 : [],
             Activity = message.TryGetProperty("activity", out var activity) ? Activity(activity) : null,
             Citations = message.TryGetProperty("citations", out var citations) ? [.. citations.EnumerateArray().Select(Citation)] : [],
-            ReplacedBy = message.TryGetProperty("replaced_by", out var replacedBy) ? new MessageId(Guid(replacedBy)) : null,
+            ReplacedBy = message.TryGetProperty("replaced_by", out var replacedBy) ? new MessageId(Uuid(replacedBy)) : null,
         };
 
     /// <summary>Counts of nothing are none.</summary>
@@ -259,7 +261,7 @@ public sealed class SharedFileReader : ISharedFileReader
     /// <summary>A place and an anchor are places of a sentence; without one they mean nothing.</summary>
     private static ExchangeBranchSource Source(JsonElement source)
     {
-        var message = new MessageId(Guid(source.GetProperty("message")));
+        var message = new MessageId(Uuid(source.GetProperty("message")));
         if (!source.TryGetProperty("quote", out var quoted))
         {
             return new ExchangeBranchSource(message, null, null, null);
@@ -286,42 +288,10 @@ public sealed class SharedFileReader : ISharedFileReader
     {
         var (title, body) = (ImportRules.OneLine(Name(summary.GetProperty("title"))), Body(summary.GetProperty("body")));
         return new ExchangeSummary(
-            new SummaryVersionId(Guid(summary.GetProperty("id"))),
+            new SummaryVersionId(Uuid(summary.GetProperty("id"))),
             title.Length == 0 ? throw new FormatException("A summary has a title.") : title,
             string.IsNullOrWhiteSpace(body) ? throw new FormatException("A summary has a text.") : body,
             Instant(summary.GetProperty("at")),
             Number(summary.GetProperty("to_seq")));
-    }
-
-    private static int Number(JsonElement value, int most = ImportLimits.MaxNumber) =>
-        value.GetInt32() is var number && number >= 0 && number <= most ? number : throw new FormatException("A number is out of range.");
-
-    private static string Body(JsonElement value)
-    {
-        var text = Text(value);
-        return text.Length > ImportLimits.MaxTextLength ? throw new FormatException("A text is too long.") : text;
-    }
-
-    private static ConversationId Identity(JsonElement value) => new(Guid(value));
-
-    private static Guid Guid(JsonElement value)
-    {
-        var id = System.Guid.ParseExact(Text(value), "D");
-        return id == System.Guid.Empty ? throw new FormatException("An identity is never empty.") : id;
-    }
-
-    private static string Name(JsonElement value)
-    {
-        var text = Text(value);
-        return text.Length > ImportLimits.MaxNameLength ? throw new FormatException("A name is too long.") : text;
-    }
-
-    /// <summary>A text as Markdown reads it: without the NUL character, which would also end it for the database's own checks.</summary>
-    private static string Text(JsonElement value) => value.GetString()?.Replace('\0', '\uFFFD') ?? throw new FormatException("A text is missing.");
-
-    private static DateTimeOffset Instant(JsonElement value)
-    {
-        var at = DateTimeOffset.Parse(Text(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-        return at.Year is >= ImportLimits.FirstYear and <= ImportLimits.LastYear ? at : throw new FormatException("A time is out of range.");
     }
 }
