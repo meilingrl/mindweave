@@ -176,7 +176,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 - **Sharing.** A recap is not part of a shared page. Whether a device copy carries recaps is the sharing design's to say; they can be written again on the other device.
 - **What goes to the model for a recap.** The conversation's own messages and its earlier recap, as for a summary. The settings text that explains automatic requests names recaps (requirements §9.4).
 - **Deleting.** A recap goes with its conversation or workspace. Archiving keeps it.
-- **Language.** A recap is written in the interface language at the time, like other generated text; a recap already written stays as it is.
+- **Language.** A recap is written in the language of its conversation, which is what the model reads; the interface language does not decide it (owner, 2026-12-04, D-055). A recap already written stays as it is.
 
 ## Out of scope
 

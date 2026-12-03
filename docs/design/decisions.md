@@ -356,3 +356,8 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 ## D-053 How much of the window a summary leaves for its output (you, 2026-12-03, with the wording of fix batch 4)
 
 - **A summary plans its input beside an output allowance of 8,192 tokens, not 16,384** (health check P5-1; requirements §6.4 item 2). D-017 reserved 16,384 for the output, taken from the input space, so on default settings a conversation past about 12,000 characters was summarized from context summaries, and on a model of about 18,000 tokens or less every 总结 was refused. The input is planned beside 8,192 (less on a small model, so that at least half the window is left for input); the request then asks for whatever output the input leaves, up to D-017's 16,384. 8,192 comes from the measurements behind D-015. Context summaries and attachment digests on a small window leave at least half of it for their reply; a part too big for one request is summarized in pieces and merged with the `compression-merge` prompt. Reconsider if a reasoning model is seen to run out of output on a summary.
+
+## D-055 A recap is written in its conversation's language (you, 2026-12-04)
+
+- **The language of a recap follows the conversation, not the interface** (requirements v0.45 §10.10; [return-and-review.md](return-and-review.md)). The model reads the conversation, and a recap is text about it: in the interface language a Chinese conversation would get an English recap after a switch of language, and the prompt rule that output follows what the model reads would be broken for this one prompt. A recap already written stays as it is.
+- **No language is stored with a recap.** Nothing reads it, so the column is dropped from migration 24 before it reaches any data.

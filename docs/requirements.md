@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.43  
+**Version:** v0.45  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -802,7 +802,7 @@ The user decided on 2026-11-25 and 2026-11-26 what the app does between two sess
 - Settings can turn recaps off (“自动写回顾” (Write recaps automatically), on by default). When it is off, no new recap is written; recaps already written stay and still show.
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. They are not resent automatically after a restart. If the product records AI usage, these requests count too and can be told apart.
 - Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings state this (§9.4), and explain that writing recaps incurs small call costs.
-- A recap is written in the interface language at the time (§10.5); a recap already written stays as it is.
+- A recap is written in the language of its conversation, the language the model reads; the interface language does not decide it (D-055). A recap already written stays as it is.
 - A recap is deleted with its conversation or workspace. Archiving keeps it.
 - A recap is not part of the first release's Markdown export.
 
@@ -1219,6 +1219,7 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.40 · 2026-12-02:** Following the health check before 0.7.0 (finding P3-3): adding a server by URL, the confirmation also says when the request header's value would cross the network unencrypted, to a plain `http` address that is not on this computer; such an address stays allowed (§10.4.6, adding a server, item 2).
 - **v0.41 · 2026-12-02:** Following the health check before 0.7.0 (P4-3): in §10.4.4, "How a run proceeds" item 3, the last request of a run counts as unanswered when the model's reply to it has no text, even when an earlier round wrote a line before calling a tool; that line is not an answer.
 - **v0.42 · 2026-12-02:** Following the health check before 0.7.0 (finding P3-2) and the user's confirmation of 2026-12-02: at start-up the app removes only the keys its own data once referred to and nothing refers to now; a key that another data folder of the same channel refers to is never removed this way. After restoring an older backup, a key entered later stays in the key store until all keys are removed (§10.8, keys item 2).
+- **v0.45 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-055): a recap is written in the language of its conversation, not in the interface language (§10.10).
 - **v0.43 · 2026-12-02:** Following the health check before 0.7.0 (findings P5-3 and P5-1): later turns send the latest attempt at a question that has text, however it ended, marked as cut off when it did not complete; an attempt with no text leaves the one before it in place (§6.2, D-051). A summary reads its conversation whole while it fits the model, and a version whose earlier part was read as context summaries says so (§6.4, item 2).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
