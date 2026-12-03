@@ -164,6 +164,7 @@ public class RecapTests
         Assert.Contains("[用户] 谁发明的", request.Turns[^1].Content, StringComparison.Ordinal);
         Assert.DoesNotContain("之前的回顾", request.Turns[^1].Content, StringComparison.Ordinal);
         Assert.DoesNotContain("火车多快", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.Equal(Application.Statistics.UsagePurpose.Recap, Application.Statistics.UsageStatisticsService.PurposeOf(RequestAttribution.Recap)); // Counted apart.
 
         // No new messages, no new recap: days later nothing is asked again.
         clock.Now += TimeSpan.FromDays(5);

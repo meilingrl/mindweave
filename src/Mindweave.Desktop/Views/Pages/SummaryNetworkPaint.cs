@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 
 namespace Mindweave.Desktop.Views.Pages;
@@ -54,6 +55,12 @@ internal sealed record NodePaint(
     /// <summary>The conversation has a summary, drawn as a thin ring around the dot.</summary>
     public bool SummaryRing { get; init; }
 
+    /// <summary>Its recap left questions open: a dashed ring, outside the summary ring when there is one.</summary>
+    public bool OpenRing { get; init; }
+
+    /// <summary>The offset from the dot's edge of its outermost ring (0 without one).</summary>
+    public double OuterRingGap => SummaryNetworkLayout.OuterRingGap(SummaryRing, OpenRing);
+
     /// <summary>The conversation is not explored yet: an outline of the same size, filled with the background so no line shows through.</summary>
     public bool Hollow => Node.Unexplored;
 
@@ -66,14 +73,14 @@ internal sealed record NodePaint(
     public const double UnreadDotRadius = 2.5;
 
     /// <summary>
-    /// Where the unread badge sits: at the dot's upper right, moved out by the ring's gap when the dot wears a summary
-    /// ring, so the badge never touches the ring.
+    /// Where the unread badge sits: at the dot's upper right, moved out by the outermost ring's gap when the dot wears a
+    /// ring, so the badge never touches one.
     /// </summary>
     public Point UnreadDotCenter
     {
         get
         {
-            var offset = Radius + 3 + (SummaryRing ? SummaryNetworkCanvas.SummaryRingGap : 0);
+            var offset = Radius + 3 + OuterRingGap;
             return new Point(Center.X + offset, Center.Y - offset);
         }
     }

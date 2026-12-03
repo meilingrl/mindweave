@@ -1,0 +1,209 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Recaps;
+using Mindweave.Application.Storage;
+using Mindweave.Application.Preferences;
+using Mindweave.Core.Conversations;
+using TextBlock = Avalonia.Controls.TextBlock;
+using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.ViewModels.Pages;
+using Mindweave.Desktop.Views;
+using static Mindweave.Desktop.Tests.UiTree;
+
+namespace Mindweave.Desktop.Tests;
+
+/// <summary>
+/// Recaps on the summary network page (requirements v0.33 §10.10.4; return-and-review.md R5): a dot whose recap leaves
+/// questions open has a dashed ring, the legend says so while one is drawn, the details list the key points and the
+/// questions in words, and “不感兴趣” ends a question so the ring goes. The Settings switch turns the writing off.
+/// </summary>
+public class RecapNetworkUiTests
+{
+    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task A_dot_with_open_questions_has_a_dashed_ring_and_the_details_say_them(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+
+        // A summarized dot and a plain one with questions left open; the branch's recap leaves none.
+        await SaveAsync(app, summarized, ["火车起源于矿山运输", "斯蒂芬森改进了蒸汽机车"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
+        await SaveAsync(app, plain, ["入门先学曝光三要素"], ["光圈和快门怎么配合？"]);
+        await SaveAsync(app, branch, ["第一台机车由特里维西克制造"], []);
+        var network = await OpenAsync(app, window);
+
+        var paint = CanvasOf(window).PaintNodes();
+        Assert.True(paint.Single(n => n.Node.Id == summarized).OpenRing);
+        Assert.True(paint.Single(n => n.Node.Id == plain).OpenRing);
+        Assert.False(paint.Single(n => n.Node.Id == branch).OpenRing);
+
+        // The ring sits outside the summary ring, and both widen how far a dot reaches.
+        var both = paint.Single(n => n.Node.Id == summarized);
+        Assert.True(both.SummaryRing);
+        Assert.True(both.OuterRingGap > paint.Single(n => n.Node.Id == plain).OuterRingGap);
+        Assert.True(network.ShowsOpenRingLegend);
+        Assert.True(Find<Control>(window, "LegendOpenRing").IsVisible);
+        Screenshots.Capture(window, $"recap-ring-{theme.ToLowerInvariant()}");
+        UiInput.Click(window, Find<Button>(window, "LegendButton"));
+        Assert.True(Find<Border>(window, "LegendCard").IsVisible);
+        Screenshots.Capture(window, $"recap-legend-{theme.ToLowerInvariant()}");
+        window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
+
+        network.Select(summarized);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+        var recap = Assert.IsType<RecapDetail>(network.Recap);
+        Assert.Equal(["火车起源于矿山运输", "斯蒂芬森改进了蒸汽机车"], recap.KeyPoints);
+        Assert.Equal(["为什么铁轨是钢的？", "早期火车有多快？"], recap.Questions.Select(q => q.Text));
+        Assert.False(recap.IsOlder);
+        Assert.True(Find<StackPanel>(window, "RecapSection").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapOpenQuestions(2), Find<TextBlock>(window, "RecapQuestionsHeading").Text);
+        Assert.True(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
+        Assert.False(Find<TextBlock>(window, "RecapOlder").IsEffectivelyVisible);
+        Assert.Contains("为什么铁轨是钢的？", AutomationProperties.GetName(Find<StackPanel>(window, "RecapSection")), StringComparison.Ordinal);
+        Screenshots.Capture(window, $"recap-details-{theme.ToLowerInvariant()}");
+
+        // A recap without open questions shows its key points and no questions heading.
+        network.Select(branch);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+        Assert.Equal(["第一台机车由特里维西克制造"], network.Recap!.KeyPoints);
+        Assert.False(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Not_interested_ends_each_question_and_the_ring_and_legend_go_with_the_last()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
+        var network = await OpenAsync(app, window);
+        network.Select(summarized);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+
+        foreach (var left in new[] { 1, 0 })
+        {
+            var buttons = Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().ToList();
+            Assert.Equal(left + 1, buttons.Count);
+            Assert.Equal(UiText.IgnoreRecommendationName(network.Recap!.Questions[0].Text), AutomationProperties.GetName(buttons[0]));
+            UiInput.Click(window, buttons[0]);
+            await UiWait.UntilAsync(() => network.Recap?.Questions.Count == left);
+            window.UpdateLayout();
+        }
+
+        // The key points stay; the questions and the ring are gone, and the legend no longer explains a ring.
+        Assert.Equal(["火车起源于矿山运输"], network.Recap!.KeyPoints);
+        Assert.False(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
+        await UiWait.UntilAsync(() => !network.ShowsOpenRingLegend);
+        window.UpdateLayout();
+        Assert.False(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
+
+        // A newer recap does not bring a dismissed question back.
+        var store = app.Services.GetRequiredService<IRecapStore>();
+        Assert.Equal(2, (await store.DismissedAsync(summarized, CancellationToken.None)).Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_recap_written_while_the_page_is_open_shows_without_reopening_it()
+    {
+        var clock = new MovingClock();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<Application.IClock>(clock));
+        var window = app.ShowWindow(1100, 720);
+        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        await AskTwoMoreAsync(app, summarized);
+        var network = await OpenAsync(app, window);
+        network.Select(summarized);
+        await network.RecapLoaded;
+        Assert.Null(network.Recap);
+        Assert.False(network.ShowsOpenRingLegend);
+
+        // The background check writes it: the service raises the change, the page reads again.
+        app.Client.Recaps.Replies.Enqueue("要点：火车起源于矿山运输\n未解决：为什么铁轨是钢的？");
+        clock.Now += RecapSchedule.Rest + TimeSpan.FromHours(1);
+        Assert.Equal(1, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
+        await UiWait.UntilAsync(() => network.Recap is { HasQuestions: true } && network.ShowsOpenRingLegend);
+        window.UpdateLayout();
+        Assert.True(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_settings_switch_turns_recaps_off_and_says_what_is_sent()
+    {
+        var clock = new MovingClock();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<Application.IClock>(clock));
+        var window = app.ShowWindow(1100, 900);
+        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        await AskTwoMoreAsync(app, summarized);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        window.UpdateLayout();
+
+        var toggle = Find<CheckBox>(window, "WriteRecapsToggle");
+        Assert.True(toggle.IsChecked);
+        Assert.Equal(UiText.WriteRecaps, AutomationProperties.GetName(toggle));
+        Assert.Equal(UiText.RecapsHint, AutomationProperties.GetHelpText(toggle));
+        var row = toggle.FindAncestorOfType<Views.Pages.SettingRow>()!;
+        Assert.Equal(UiText.RecapsHint, row.Info);
+        Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == UiText.RecapsCost);
+
+        SettingsInput.Click(window, toggle);
+        await settings.Saving;
+        Assert.False(await app.Services.GetRequiredService<IRecapSettings>().GetAutoAsync(CancellationToken.None));
+
+        // Off: a check writes nothing and sends nothing, however due a conversation is.
+        clock.Now += RecapSchedule.Rest + TimeSpan.FromHours(1);
+        var sent = app.Client.Requests.Count;
+        Assert.Equal(0, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
+        Assert.Equal(sent, app.Client.Requests.Count);
+        window.Close();
+    }
+
+    private static async Task<SummaryNetworkHomeViewModel> OpenAsync(DesktopHarness app, MainWindow window)
+    {
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        await UiWait.UntilAsync(() => network.Nodes.Count == 3);
+        window.UpdateLayout();
+        return network;
+    }
+
+    /// <summary>Stores a recap of everything the conversation has said so far, as the background check would.</summary>
+    private static async Task SaveAsync(DesktopHarness app, ConversationId conversation, string[] keyPoints, string[] questions)
+    {
+        var messages = (await app.Services.GetRequiredService<ConversationService>().LoadAsync(conversation, CancellationToken.None))!.Messages;
+        var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete }).Max(m => m.Seq);
+        Assert.True(await app.Services.GetRequiredService<IRecapStore>().SaveAsync(
+            conversation, new RecapDraft(keyPoints, questions), covers, UiLanguage.Chinese, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
+    }
+
+    /// <summary>Three questions in all: enough, in a workspace this small, for the conversation to be due once it rests.</summary>
+    private static async Task AskTwoMoreAsync(DesktopHarness app, ConversationId conversation)
+    {
+        var conversations = app.Services.GetRequiredService<ConversationService>();
+        await SummaryNetworkScenario.AskAsync(app, conversations, conversation, default, "火车最早用来运什么？");
+        await SummaryNetworkScenario.AskAsync(app, conversations, conversation, default, "铁路是哪一年通车的？");
+    }
+
+    /// <summary>The application's clock, moved by hand past the rest a conversation needs before its recap is written.</summary>
+    private sealed class MovingClock : Application.IClock
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+        public DateTimeOffset UtcNow => Now;
+    }
+}

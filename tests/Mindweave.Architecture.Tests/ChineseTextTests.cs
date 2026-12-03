@@ -26,6 +26,8 @@ public class ChineseTextTests
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "ReasonLead", "accepts the Chinese reason label a model writes"),
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "ListMarker", "accepts Chinese list numbering in a model's answer"),
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "Preamble", "skips the Chinese lead-in a model writes before its list"),
+        ("Mindweave.Application/Recaps/RecapPrompt.cs", "Labelled", "accepts the Chinese key-point and open-question labels a model writes"),
+        ("Mindweave.Application/Recaps/RecapPrompt.cs", "ListMarker", "accepts Chinese list numbering in a model's answer"),
         ("Mindweave.Application/Summaries/SummaryNaming.cs", "NamingLine", "accepts Chinese punctuation in a model's numbered lines"),
         ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "Canonical", "accepts the Chinese field names a model writes"),
         ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "JsonKey", "accepts the Chinese field names a model writes"),

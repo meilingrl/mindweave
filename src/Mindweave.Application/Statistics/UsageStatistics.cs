@@ -25,6 +25,9 @@ public enum UsagePurpose
     /// <summary>AI-suggested links between summaries (requirements §10.3.4), asked for only with 建议关联.</summary>
     LinkSuggestion,
 
+    /// <summary>Recaps of rested conversations (requirements v0.33 §10.10), written in the background.</summary>
+    Recap,
+
     /// <summary>Summaries of attachments made before an answer (requirements §10.4.3), counted apart from the answer they served.</summary>
     AttachmentSummary,
 
@@ -268,6 +271,7 @@ public sealed class UsageStatisticsService(IStatisticsStore store, IModelSetting
         Conversations.RequestAttribution.WorkspaceNames => UsagePurpose.WorkspaceName,
         Conversations.RequestAttribution.RecommendQuestions or Conversations.RequestAttribution.RecommendNodes => UsagePurpose.Recommendation,
         Conversations.RequestAttribution.SuggestLinks => UsagePurpose.LinkSuggestion,
+        Conversations.RequestAttribution.Recap => UsagePurpose.Recap,
         Diagnostics.RequestPurpose.ResourceSummary => UsagePurpose.AttachmentSummary,
         _ => UsagePurpose.Other,
     };

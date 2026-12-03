@@ -48,6 +48,7 @@ public static partial class UiText
         "recommend-questions" => T("Suggested questions", "推荐问题"),
         "recommend-nodes" => T("Suggested directions", "推荐方向"),
         "suggest-links" => T("Link suggestions", "关联建议"),
+        "recap" => T("Recap", "回顾"),
         _ => purpose,
     };
 

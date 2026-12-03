@@ -38,6 +38,9 @@ public sealed record NodeView(ConversationId Id, string ShortTitle, string Displ
 {
     /// <summary>It came from a shared file and nothing was said in it: drawn hollow.</summary>
     public bool Unexplored { get; init; }
+
+    /// <summary>Its recap left questions open: a dashed ring round the dot (requirements v0.33 §10.10.4).</summary>
+    public bool HasOpenQuestions { get; init; }
 }
 
 /// <summary>

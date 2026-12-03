@@ -44,6 +44,11 @@ public sealed record SummaryNetworkNode(
 
     /// <summary>The shared file it came from; null for the user's own.</summary>
     public ImportMark? Import { get; init; }
+
+    /// <summary>How many questions its recap left open (requirements v0.33 §10.10.4); any at all draws a dashed ring.</summary>
+    public int OpenQuestions { get; init; }
+
+    public bool HasOpenQuestions => OpenQuestions > 0;
 }
 
 public enum SummaryNetworkEdgeKind
@@ -64,7 +69,7 @@ public sealed record SummaryNetworkProjection(IReadOnlyList<SummaryNetworkNode> 
 /// The workspace's network, derived from conversations, branch sources and summaries on every read (no second graph
 /// store), plus the explorations' saved places. Never reads summary bodies.
 /// </summary>
-public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetworkStore network, IConversationStore conversations, IClock clock, IImportStore imports) : ISummaryNetworkLayout
+public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetworkStore network, IConversationStore conversations, IClock clock, IImportStore imports, IRecapStore recaps) : ISummaryNetworkLayout
 {
     /// <summary>
     /// Every conversation as a node (a summary is an attribute of its node, not a node of its own), branch edges from
@@ -77,6 +82,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
         var chains = await network.AncestorChainsAsync(workspace, cancellationToken).ConfigureAwait(false);
         var questions = await network.QuestionCountsAsync(workspace, cancellationToken).ConfigureAwait(false);
         var marks = await imports.MarksAsync(workspace, cancellationToken).ConfigureAwait(false);
+        var recapMarks = await recaps.MarksAsync(workspace, cancellationToken).ConfigureAwait(false);
         var summarized = entries.ToDictionary(e => e.Node.Conversation);
         var weights = ConversationWeights.Of(listed.ToDictionary(c => c.Conversation.Id, c => c.Parent), questions);
 
@@ -96,6 +102,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
                 {
                     OtherTitles = [ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion), entry.Current.Title],
                     Import = marks.GetValueOrDefault(id),
+                    OpenQuestions = recapMarks.GetValueOrDefault(id).OpenQuestions,
                 });
                 continue;
             }
@@ -112,6 +119,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
             {
                 IsUnexplored = item.IsUnexplored,
                 Import = marks.GetValueOrDefault(id),
+                OpenQuestions = recapMarks.GetValueOrDefault(id).OpenQuestions,
             });
         }
 

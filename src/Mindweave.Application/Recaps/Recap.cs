@@ -47,6 +47,9 @@ public sealed record ConversationRecap(
     DateTimeOffset GeneratedAt)
 {
     public bool HasOpenQuestions => Questions.Count > 0;
+
+    /// <summary>The conversation has complete answers after what the recap covers: the details say it is older (§10.10.1).</summary>
+    public bool IsOlder { get; init; }
 }
 
 /// <summary>What the summary network needs of a conversation's recap to draw its dot: that it has one, and how many questions are open.</summary>

@@ -29,6 +29,12 @@ public interface IRecaps
     Task<bool> EndQuestionAsync(WorkspaceId workspace, OpenQuestionId question, OpenQuestionState state, CancellationToken cancellationToken);
 }
 
+/// <summary>Starts the recap checks once the data is open (the application's start; tests check by hand).</summary>
+public interface IRecapChecks
+{
+    void Start();
+}
+
 /// <summary>When the recap check runs: <see cref="Time"/> is its clock, which tests stand still.</summary>
 public sealed class RecapOptions
 {
@@ -47,7 +53,7 @@ public sealed class RecapOptions
 /// generation coordinator at idle priority, recorded as <c>recap</c>, one after another. A request that is refused or
 /// fails saves nothing and ends the check: the rest wait for the next. Nothing is re-sent after a restart.
 /// </summary>
-public sealed partial class RecapService : IRecaps, IDisposable
+public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 {
     private readonly IRecapStore _store;
     private readonly IWorkspaceStore _workspaces;
@@ -103,8 +109,12 @@ public sealed partial class RecapService : IRecaps, IDisposable
         }
     }
 
-    /// <summary>Completes once no check is in flight (tests).</summary>
-    internal Task SettledAsync() => _work.SettledAsync();
+    /// <summary>Stops the checks (the session ends) and completes once none is in flight, before the database closes.</summary>
+    public Task StopAsync()
+    {
+        _work.Stop();
+        return _work.SettledAsync();
+    }
 
     public async Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken) =>
         await _store.GetAsync(conversation, cancellationToken).ConfigureAwait(false);

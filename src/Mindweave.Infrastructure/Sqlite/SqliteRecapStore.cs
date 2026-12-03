@@ -77,7 +77,10 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                     open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
                 }
 
-                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, language, generation, at);
+                var later = connection.Scalar<long>(null, """
+                    SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
+                    """, id, ("$covers", coversSeq)) > 0;
+                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, language, generation, at) { IsOlder = later };
             },
             cancellationToken);
 

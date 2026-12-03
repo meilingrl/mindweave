@@ -143,7 +143,7 @@ public sealed class SummaryNetworkSession
             parents.TryGetValue(n.Conversation, out var parent) ? parent : null,
             i,
             n.Weight,
-            SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary),
+            SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenQuestions),
             SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate),
             dated.Contains(n.Conversation)))];
     }

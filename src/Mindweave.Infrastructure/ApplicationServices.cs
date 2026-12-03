@@ -151,6 +151,7 @@ public static class ApplicationServices
         // A test may hold the recommendations (to see the page while they load), as for the conversations interface.
         services.TryAddSingleton<IRecommendations>(sp => sp.GetRequiredService<RecommendationService>());
         services.TryAddSingleton<IRecaps>(sp => sp.GetRequiredService<RecapService>());
+        services.TryAddSingleton<IRecapChecks>(sp => sp.GetRequiredService<RecapService>());
         services.AddSingleton<ISummaryLinks>(sp => sp.GetRequiredService<SummaryLinkService>());
         services.AddSingleton<ILinkSuggestions>(sp => sp.GetRequiredService<LinkSuggestionService>());
         return services;
