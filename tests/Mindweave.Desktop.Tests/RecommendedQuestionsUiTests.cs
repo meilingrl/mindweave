@@ -446,7 +446,7 @@ public class RecommendedQuestionsUiTests
         // A reload reads the three, and is slow to land.
         var read = store!.HoldNextList();
         await app.Services.GetRequiredService<IRecommendationSettings>().SetNodesAsync(true, CancellationToken.None);
-        await read.Reached.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await read.Reached.Task.WaitAsync(TestWaits.Seconds(5), TestContext.Current.CancellationToken);
 
         // Meanwhile 不感兴趣 on the first, its ignoring not stored yet; the focus moves to the question now in its place.
         var write = store.HoldNextWrite();

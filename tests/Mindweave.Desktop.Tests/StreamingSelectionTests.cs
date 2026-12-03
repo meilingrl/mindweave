@@ -158,7 +158,7 @@ public class StreamingSelectionTests
         window.KeyPress(copy.Key, modifiers, PhysicalKey.C, "c");
         window.KeyRelease(copy.Key, modifiers, PhysicalKey.C, "c");
         string? copied = null;
-        for (var deadline = DateTime.UtcNow.AddSeconds(5); copied != "增长" && DateTime.UtcNow < deadline; await Task.Delay(10))
+        for (var deadline = DateTime.UtcNow + TestWaits.Seconds(5); copied != "增长" && DateTime.UtcNow < deadline; await Task.Delay(10))
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             copied = await clipboard.TryGetTextAsync();
@@ -265,7 +265,7 @@ public class StreamingSelectionTests
         var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
         draft.Composer.Text = "问";
         await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await page.Loaded;
         return page;

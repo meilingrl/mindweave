@@ -90,7 +90,7 @@ public class ConversationUiTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("第一段");
         var started = await app.Services.GetService<ConversationService>()!.StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
 
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(started.Conversation)));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
@@ -261,7 +261,7 @@ public class ConversationUiTests
         await draft.Composer.SendCommand.ExecuteAsync(null);
         if (held is not null)
         {
-            await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         }
 
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);

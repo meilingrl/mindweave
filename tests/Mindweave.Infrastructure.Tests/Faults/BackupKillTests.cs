@@ -1,5 +1,6 @@
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Faults;
 
@@ -24,7 +25,7 @@ public sealed class BackupKillTests : IDisposable
         await SeedAsync();
         using (var child = ChildProcess.Start("hang-in-backup", _dir.Paths.DataDirectory))
         {
-            Assert.Equal("in-backup", await child.WaitForLineAsync(TimeSpan.FromSeconds(60)));
+            Assert.Equal("in-backup", await child.WaitForLineAsync(TestWaits.Seconds(60)));
             await child.KillAsync();
         }
 

@@ -4,6 +4,7 @@ using Mindweave.Application.Import;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.Share;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Import;
 
@@ -167,7 +168,7 @@ public sealed class SharedFileReaderTests : IDisposable
         await File.WriteAllBytesAsync(path, bytes, Ct);
 
         // Off the test's thread: a scan that starts over at every name would take most of a minute.
-        var read = await Task.Run(() => new SharedFileReader().ReadAsync(path, Ct), Ct).WaitAsync(TimeSpan.FromMilliseconds(Mindweave.Testing.TestWaits.Ms(10_000)), Ct);
+        var read = await Task.Run(() => new SharedFileReader().ReadAsync(path, Ct), Ct).WaitAsync(TestWaits.Seconds(10), Ct);
 
         Assert.Equal(ImportRefusal.NotAShare, read.Refusal);
     }

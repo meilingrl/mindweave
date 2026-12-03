@@ -270,7 +270,7 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// </summary>
     public async Task SettleAsync(ConversationId conversation)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
         while (true)
         {
             var title = (await Store.GetAsync(conversation, CancellationToken.None))?.Title;

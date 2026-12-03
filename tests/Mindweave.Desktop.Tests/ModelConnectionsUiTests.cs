@@ -17,6 +17,7 @@ using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -198,7 +199,7 @@ public class ModelConnectionsUiTests
         var other = await AddConnectionAsync(app, "Other", "https://other.example/v1", "other-model");
         var held = app.Client.Hold("蒸汽");
         var sent = await app.Services.GetRequiredService<Application.Conversations.IConversations>().StartAsync(workspace.Id, "火车从哪里来？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
 
         await Models(app).SetCurrentAsync(other.ModelConfigId, CancellationToken.None);
         held.Finish();

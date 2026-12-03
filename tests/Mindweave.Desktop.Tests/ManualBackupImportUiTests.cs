@@ -8,6 +8,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.ViewModels;
 using static Mindweave.Desktop.Tests.UiTree;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -135,7 +136,7 @@ public sealed class ManualBackupImportUiTests : IDisposable
         await SaveAsync(there, later);
         var held = app.Client.Hold("Being written");
         await app.Services.GetRequiredService<IConversations>().AskAsync(conversation, "Asked here?", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(10));
 
         var import = app.Root.Import;
         await import.OpenAsync(later);

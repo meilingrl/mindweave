@@ -138,7 +138,7 @@ public class BranchMarksTests
         var held = app.Client.Hold(LongAnswer(9));
         page.Composer.Text = "再问一个";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 8 && page.Messages[7].Body.Length > 100);
         await UiWait.UntilAsync(() => Canvas.GetTop(Marks(window).Marks[0].Mark) < before - 10);
         AssertPlaced(window);

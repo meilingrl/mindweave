@@ -137,7 +137,7 @@ public class SdkMcpConnectorTests
         var ex = await Assert.ThrowsAsync<McpServerException>(() => connection.CallToolAsync("crash", Args(new { }), Ct));
 
         Assert.Equal(McpFailureKind.ConnectionLost, ex.Kind);
-        var reason = await connection.Closed.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var reason = await connection.Closed.WaitAsync(TestWaits.Seconds(10), Ct);
         Assert.Contains("7", reason?.ToString() ?? string.Empty, StringComparison.Ordinal);
     }
 
@@ -161,7 +161,7 @@ public class SdkMcpConnectorTests
             var failed = await Assert.ThrowsAsync<McpServerException>(() => connection.CallToolAsync("echo", Args(new { text = "x" }), Ct));
             Assert.DoesNotContain(Secret, failed.Text.English, StringComparison.Ordinal);
             Assert.DoesNotContain(Secret, failed.Text.Chinese, StringComparison.Ordinal);
-            var reason = await connection.Closed.WaitAsync(TimeSpan.FromSeconds(1), Ct).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default);
+            var reason = await connection.Closed.WaitAsync(TestWaits.Seconds(1), Ct).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default);
             Assert.DoesNotContain(Secret, reason?.ToString() ?? string.Empty, StringComparison.Ordinal);
         }
 
