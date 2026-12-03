@@ -81,6 +81,15 @@ public sealed record ContextInputs(IReadOnlyList<Core.Branches.ContextSegment> A
     public int InstructionTokens =>
         (Instructions.Length == 0 ? 0 : Core.Context.TokenEstimator.Message(Instructions))
         + (Note.Length == 0 ? 0 : Core.Context.TokenEstimator.Message(RequestNote.Of(Note)));
+
+    /// <summary>
+    /// The context plan of these inputs in <paramref name="budget"/>, after what the instructions and the note take: the one
+    /// place an answer's context is planned (health check C2-2). <paramref name="resources"/> replaces the candidates when
+    /// their digests were written meanwhile.
+    /// </summary>
+    public Core.Context.PlanOutcome Plan(
+        Core.Context.ContextBudget budget, Func<Core.Context.SummaryKey, int?> known, IReadOnlyList<ResourceCandidate>? resources = null) =>
+        Core.Context.ContextPlanner.Plan(Ancestors, Own, budget.Available - InstructionTokens, known, resources ?? Resources, Languages.ModelPhrases.Current);
 }
 
 public sealed record TitleWork(GenerationTaskRecord Task, ChatRequest Request)

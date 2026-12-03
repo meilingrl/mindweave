@@ -233,7 +233,9 @@ public sealed partial class ConversationService : IConversations
         var model = await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false);
         return model is null
             ? null
-            : await ContextUsageAsync(id, await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false), model, cancellationToken).ConfigureAwait(false);
+            : await ContextUsageAsync(
+                id, await _store.GetAsync(id, cancellationToken).ConfigureAwait(false), await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false), model, cancellationToken)
+                .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -244,24 +246,24 @@ public sealed partial class ConversationService : IConversations
     {
         ArgumentNullException.ThrowIfNull(content);
         var model = await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false);
-        return model is null ? null : await ContextUsageAsync(content.Conversation.Id, content.Messages, model, cancellationToken).ConfigureAwait(false);
+        return model is null ? null : await ContextUsageAsync(content.Conversation.Id, content.Conversation, content.Messages, model, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ContextUsage?> ContextUsageAsync(ConversationId id, IReadOnlyList<Message> history, ModelSnapshot model, CancellationToken cancellationToken)
+    private async Task<ContextUsage?> ContextUsageAsync(ConversationId id, Conversation? conversation, IReadOnlyList<Message> history, ModelSnapshot model, CancellationToken cancellationToken)
     {
         var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
         var ancestors = await _branches.GetAncestorContextAsync(id, cancellationToken).ConfigureAwait(false);
         var source = ancestors.Count == 0 ? null : await _branches.GetSourceAsync(id, cancellationToken).ConfigureAwait(false);
         var own = new ContextSegment(id, source?.Quote, [.. history.Where(m => m.IsFinished)]);
-        if (own.Messages.Count == 0 && ancestors.Count == 0)
+        if ((own.Messages.Count == 0 && ancestors.Count == 0) || conversation is null)
         {
             return new ContextUsage(0, 0, budget.AvailableTokens, false, false);
         }
 
         // Shown in billed tokens: the estimate through what this model was seen to bill. With tools, what the next question
         // sends is planned with room for the run, and the run's instructions and tool definitions go with it.
-        var (planned, inputs, known) = await PlanAsync(id, own.Messages, budget, model, cancellationToken, ancestors, forQuestion: false).ConfigureAwait(false);
-        var run = await RunPlanAsync(null, id, inputs, model, null, string.Empty, cancellationToken).ConfigureAwait(false);
+        var (planned, inputs, known) = await PlanAsync(conversation, own.Messages, budget, model, cancellationToken, ancestors, forQuestion: false).ConfigureAwait(false);
+        var run = await RunPlanAsync(conversation, inputs, model, null, string.Empty, cancellationToken).ConfigureAwait(false);
         var system = AnswerPrompt.WithRun(inputs.Instructions, run is null ? string.Empty : RunPrompt.For(run.Tools));
         var instructions = TokenEstimator.PerRequest + (system.Length == 0 ? 0 : TokenEstimator.Message(system))
             + (inputs.Note.Length == 0 ? 0 : TokenEstimator.Message(RequestNote.Of(inputs.Note)));
@@ -325,12 +327,12 @@ public sealed partial class ConversationService : IConversations
     {
         ArgumentNullException.ThrowIfNull(attachments);
         var id = ConversationId.New();
-        if (await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false) is { } rejection)
+        var ready = await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false);
+        if (ready is not { Model: { } model })
         {
-            return rejection;
+            return ready.Rejected!;
         }
 
-        var model = (await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false))!;
         var (blocks, refused) = await AttachmentBlocksAsync(attachments, model, cancellationToken, parent).ConfigureAwait(false);
         if (refused is { } attachmentRejection)
         {
@@ -344,48 +346,23 @@ public sealed partial class ConversationService : IConversations
         var conversation = new Conversation(id, workspace, null, TitleSource.None, now, now);
         var user = QuestionMessage(id, question, blocks, now);
         var answer = NewMessage(id, 1, MessageRole.Assistant, string.Empty, MessageState.Pending, null, now);
-        var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
-        var (planned, inputs, known) = await PlanAsync(id, [user], budget, model, cancellationToken, chain, workspace).ConfigureAwait(false);
-        if (planned.Plan is not { } plan)
+        var (prepared, rejection) = await PrepareAsync(conversation, [user], answer, model, options, question, cancellationToken, chain).ConfigureAwait(false);
+        if (prepared is null)
         {
-            return SendOutcome.Reject(Rejection(planned.Rejection!.Value), id);
+            return SendOutcome.Reject(rejection!.Value, id);
         }
 
-        var run = await RunPlanAsync(workspace, id, inputs, model, options, question, cancellationToken).ConfigureAwait(false);
-        var whole = budget;
-        (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
-        {
-            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
-            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
-        };
-        try
-        {
-            await (parent is { } received
-                ? _store.CreateBranchAsync(received, chain, conversation, user, answer, task, cancellationToken)
-                : _store.CreateAsync(conversation, user, answer, task, from, cancellationToken)).ConfigureAwait(false);
-        }
-        catch (StorageWriteException ex)
-        {
-            return StorageRefused(ex, id);
-        }
-        catch (ConversationArchivedException)
-        {
-            return SendOutcome.Reject(SendRejection.ConversationArchived, id);
-        }
-        catch (ConversationMissingException)
-        {
-            return SendOutcome.Reject(SendRejection.ConversationMissing, id);
-        }
-
-        await EnqueueAsync(task, model, plan, budget, answer, inputs, run, whole);
-        if (parent is { } continued)
-        {
-            ConversationChanged?.Invoke(this, continued);
-        }
-
-        ConversationChanged?.Invoke(this, id);
-        return new SendOutcome(null, id, answer.Id);
+        return await AcceptAsync(
+            prepared,
+            async () =>
+            {
+                await (parent is { } received
+                    ? _store.CreateBranchAsync(received, chain, conversation, user, answer, prepared.Task, cancellationToken)
+                    : _store.CreateAsync(conversation, user, answer, prepared.Task, from, cancellationToken)).ConfigureAwait(false);
+                return answer;
+            },
+            SendRejection.AnswerInProgress,
+            parent).ConfigureAwait(false);
     }
 
     /// <summary>The context of a conversation that continues a received one: what that one may use, and then all of it. Empty for an empty one.</summary>
@@ -413,15 +390,23 @@ public sealed partial class ConversationService : IConversations
     {
         ArgumentNullException.ThrowIfNull(attachments);
 
-        // A received conversation takes no message: the question continues it in a conversation of the user's own (decision I4).
-        if (await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) is { IsImported: true } received)
+        // The conversation row is read once for the whole question (health check C2-2). A received conversation takes no
+        // message: the question continues it in a conversation of the user's own (decision I4).
+        var conversation = await _store.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (conversation is { IsImported: true } received)
         {
             return await StartAsync(received.WorkspaceId, id, question, attachments, null, options, cancellationToken).ConfigureAwait(false);
         }
 
-        if (await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false) is { } rejection)
+        var ready = await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false);
+        if (ready is not { Model: { } model })
         {
-            return rejection;
+            return ready.Rejected!;
+        }
+
+        if (conversation is null)
+        {
+            return SendOutcome.Reject(SendRejection.ConversationMissing, id);
         }
 
         var history = await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false);
@@ -430,7 +415,6 @@ public sealed partial class ConversationService : IConversations
             return SendOutcome.Reject(SendRejection.AnswerInProgress, id);
         }
 
-        var model = (await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false))!;
         var (blocks, refused) = await AttachmentBlocksAsync(attachments, model, cancellationToken).ConfigureAwait(false);
         if (refused is { } attachmentRejection)
         {
@@ -440,47 +424,16 @@ public sealed partial class ConversationService : IConversations
         var now = _clock.UtcNow;
         var user = QuestionMessage(id, question, blocks, now);
         var answer = NewMessage(id, 0, MessageRole.Assistant, string.Empty, MessageState.Pending, null, now);
-        var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
-        var (planned, inputs, known) = await PlanAsync(id, [.. history, user], budget, model, cancellationToken).ConfigureAwait(false);
-        if (planned.Plan is not { } plan)
+        var (prepared, rejection) = await PrepareAsync(conversation, [.. history, user], answer, model, options, question, cancellationToken).ConfigureAwait(false);
+        if (prepared is null)
         {
-            return SendOutcome.Reject(Rejection(planned.Rejection!.Value), id);
+            return SendOutcome.Reject(rejection!.Value, id);
         }
 
-        var run = await RunPlanAsync(null, id, inputs, model, options, question, cancellationToken).ConfigureAwait(false);
-        var whole = budget;
-        (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
-        {
-            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
-            Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
-        };
-
-        Message storedAnswer;
-        try
-        {
-            (_, storedAnswer) = await _store.AppendQuestionAsync(user, answer, task, cancellationToken).ConfigureAwait(false);
-        }
-        catch (AnswerInProgressException)
-        {
-            return SendOutcome.Reject(SendRejection.AnswerInProgress, id);
-        }
-        catch (StorageWriteException ex)
-        {
-            return StorageRefused(ex, id);
-        }
-        catch (ConversationArchivedException)
-        {
-            return SendOutcome.Reject(SendRejection.ConversationArchived, id);
-        }
-        catch (ConversationMissingException)
-        {
-            return SendOutcome.Reject(SendRejection.ConversationMissing, id);
-        }
-
-        await EnqueueAsync(task, model, plan, budget, storedAnswer, inputs, run, whole);
-        ConversationChanged?.Invoke(this, id);
-        return new SendOutcome(null, id, storedAnswer.Id);
+        return await AcceptAsync(
+            prepared,
+            async () => (await _store.AppendQuestionAsync(user, answer, prepared.Task, cancellationToken).ConfigureAwait(false)).Answer,
+            SendRejection.AnswerInProgress).ConfigureAwait(false);
     }
 
     /// <summary>Retry (failed/stopped/interrupted) or regenerate (complete) — only the last answer (U1, U4).</summary>
@@ -490,47 +443,83 @@ public sealed partial class ConversationService : IConversations
     /// <summary>The same, with the composer's choices at the moment of the retry (decision W3).</summary>
     public async Task<SendOutcome> RetryAsync(ConversationId id, MessageId answerToReplace, SendOptions? options, CancellationToken cancellationToken)
     {
-        if (await CheckReadyAsync(id, cancellationToken).ConfigureAwait(false) is { } rejection)
+        var ready = await CheckReadyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (ready is not { Model: { } model })
         {
-            return rejection;
+            return ready.Rejected!;
         }
 
         // A received answer is never retried (decision I4).
         var history = await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false);
-        if (!ConversationRules.CanRetry(history, answerToReplace) || await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) is { IsImported: true })
+        if (!ConversationRules.CanRetry(history, answerToReplace) || await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { IsImported: false } conversation)
         {
             return SendOutcome.Reject(SendRejection.NotRetryable, id);
         }
 
         // The answer is regenerated for the last question, from the history before that question.
         var question = history.Last(m => m.Role == MessageRole.User);
-        var model = (await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false))!;
-        var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
-        var (planned, inputs, known) = await PlanAsync(id, [.. history.Where(m => m.Seq <= question.Seq)], budget, model, cancellationToken).ConfigureAwait(false);
-        if (planned.Plan is not { } plan)
+        var answer = NewMessage(id, 0, MessageRole.Assistant, string.Empty, MessageState.Pending, answerToReplace, _clock.UtcNow);
+        var (prepared, rejection) = await PrepareAsync(
+            conversation, [.. history.Where(m => m.Seq <= question.Seq)], answer, model, options, ContentBlocks.TypedTextOf(question.Blocks), cancellationToken).ConfigureAwait(false);
+        if (prepared is null)
         {
-            return SendOutcome.Reject(Rejection(planned.Rejection!.Value), id);
+            return SendOutcome.Reject(rejection!.Value, id);
         }
 
-        var now = _clock.UtcNow;
-        var answer = NewMessage(id, 0, MessageRole.Assistant, string.Empty, MessageState.Pending, answerToReplace, now);
-        var run = await RunPlanAsync(null, id, inputs, model, options, ContentBlocks.TypedTextOf(question.Blocks), cancellationToken).ConfigureAwait(false);
+        return await AcceptAsync(prepared, () => _store.AddRetryAsync(answer, prepared.Task, cancellationToken), SendRejection.NotRetryable).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What an accepted question sends, decided before anything is stored: the answer's task with the frozen model, the context
+    /// plan and budget (with room for a run), the inputs and the run plan.
+    /// </summary>
+    private sealed record PreparedAnswer(
+        Message Answer, GenerationTaskRecord Task, ModelSnapshot Model, ContextPlan Plan, ContextBudget Budget, ContextBudget Whole, ContextInputs Inputs, RunPlan? Run);
+
+    /// <summary>
+    /// Plans the answer to the last question of <paramref name="own"/> (start, ask and retry alike, health check C2-2): the
+    /// context in the model's budget, whether it is a run and the room left for it, and the task with the model for
+    /// background work, frozen now (architecture §7.5). <paramref name="conversation"/> is the row read once by the caller,
+    /// or the new one not stored yet; <paramref name="chain"/> is the ancestor chain when the caller has it already.
+    /// </summary>
+    private async Task<(PreparedAnswer? Prepared, SendRejection? Rejection)> PrepareAsync(
+        Conversation conversation, IReadOnlyList<Message> own, Message answer, ModelSnapshot model, SendOptions? options, string question, CancellationToken cancellationToken,
+        IReadOnlyList<ContextSegment>? chain = null)
+    {
+        var id = conversation.Id;
+        var budget = await _budgets.BudgetForAsync(model, cancellationToken).ConfigureAwait(false);
+        var (planned, inputs, known) = await PlanAsync(conversation, own, budget, model, cancellationToken, chain).ConfigureAwait(false);
+        if (planned.Plan is not { } plan)
+        {
+            return (null, Rejection(planned.Rejection!.Value));
+        }
+
+        var run = await RunPlanAsync(conversation, inputs, model, options, question, cancellationToken).ConfigureAwait(false);
         var whole = budget;
         (plan, budget) = WithRoomForRun(plan, budget, inputs, known, run);
-        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], now, run) with
+        var task = NewTask(GenerationTaskKind.Answer, id, answer.Id, model, [.. plan.RawItems.Select(c => c.Message.Id)], answer.CreatedAt, run) with
         {
-            // Compression and attachment digests go to the model for background work, frozen now (architecture §7.5).
             Background = await _models.GetSnapshotAsync(Models.ModelRole.Background, cancellationToken).ConfigureAwait(false),
         };
+        return (new PreparedAnswer(answer, task, model, plan, budget, whole, inputs, run), null);
+    }
 
+    /// <summary>
+    /// Stores a prepared question with <paramref name="store"/>, which returns the answer as stored, then queues the answer and
+    /// says the conversation changed (and <paramref name="alsoChanged"/>, the received conversation a new one continues). The
+    /// one place the store's refusals become rejections: an answer already running is <paramref name="inProgress"/>.
+    /// </summary>
+    private async Task<SendOutcome> AcceptAsync(PreparedAnswer prepared, Func<Task<Message>> store, SendRejection inProgress, ConversationId? alsoChanged = null)
+    {
+        var id = prepared.Answer.ConversationId;
         Message stored;
         try
         {
-            stored = await _store.AddRetryAsync(answer, task, cancellationToken).ConfigureAwait(false);
+            stored = await store().ConfigureAwait(false);
         }
         catch (AnswerInProgressException)
         {
-            return SendOutcome.Reject(SendRejection.NotRetryable, id);
+            return SendOutcome.Reject(inProgress, id);
         }
         catch (StorageWriteException ex)
         {
@@ -545,7 +534,14 @@ public sealed partial class ConversationService : IConversations
             return SendOutcome.Reject(SendRejection.ConversationMissing, id);
         }
 
-        await EnqueueAsync(task, model, plan, budget, stored, inputs, run, whole);
+        var request = new ChatRequest(prepared.Model, ContextCompressor.Unsummarized(prepared.Plan).Turns);
+        await _generation.EnqueueOrCancelAsync(new AnswerWork(
+            prepared.Task, request, new LiveAnswer(stored.Id, stored.ConversationId), prepared.Plan, prepared.Budget, prepared.Inputs, prepared.Run) { RunBudget = prepared.Whole });
+        if (alsoChanged is { } continued)
+        {
+            ConversationChanged?.Invoke(this, continued);
+        }
+
         ConversationChanged?.Invoke(this, id);
         return new SendOutcome(null, id, stored.Id);
     }
@@ -762,7 +758,13 @@ public sealed partial class ConversationService : IConversations
         return SendOutcome.Reject(SendRejection.StorageUnavailable, id);
     }
 
-    private async Task<SendOutcome?> CheckAsync(string question, IReadOnlyList<ResourceId> attachments, ConversationId id, CancellationToken cancellationToken)
+    /// <summary>A send that may go on with the active model it read (<see cref="Model"/>), or why not (<see cref="Rejected"/>).</summary>
+    private readonly record struct Ready(SendOutcome? Rejected, ModelSnapshot? Model)
+    {
+        public static implicit operator Ready(SendOutcome rejected) => new(rejected, null);
+    }
+
+    private async Task<Ready> CheckAsync(string question, IReadOnlyList<ResourceId> attachments, ConversationId id, CancellationToken cancellationToken)
     {
         var trimmed = (question ?? string.Empty).Trim();
 
@@ -785,14 +787,18 @@ public sealed partial class ConversationService : IConversations
         return await CheckReadyAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<SendOutcome?> CheckReadyAsync(ConversationId id, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether a send may go on now; the active model it read is the one the answer uses, so it is never read again in between
+    /// (health check C2-2).
+    /// </summary>
+    private async Task<Ready> CheckReadyAsync(ConversationId id, CancellationToken cancellationToken)
     {
         if (_health.IsBlocked)
         {
             return SendOutcome.Reject(SendRejection.StorageUnavailable, id);
         }
 
-        if (await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false) is null)
+        if (await _models.GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false) is not { } model)
         {
             return SendOutcome.Reject(SendRejection.NotConfigured, id);
         }
@@ -813,7 +819,7 @@ public sealed partial class ConversationService : IConversations
         {
         }
 
-        return null;
+        return new Ready(null, model);
     }
 
     /// <summary>How long a send waits for the previous answer's terminal write (<see cref="CheckReadyAsync"/>).</summary>
@@ -822,15 +828,16 @@ public sealed partial class ConversationService : IConversations
     /// <summary>
     /// What is sent for <paramref name="own"/>: the frozen ancestor chain, then the conversation itself, fitted to
     /// the model's budget (S3). Stored summaries count with their real size; missing ones are written later, in the
-    /// answer task's own slot. <paramref name="chain"/> is the ancestor chain when the caller has it already: that of a
-    /// conversation that is not stored yet, or one just read; <paramref name="workspace"/> is that of a conversation not
-    /// stored yet. <paramref name="forQuestion"/>: the last user message is the question to answer, so the workspace's
+    /// answer task's own slot. <paramref name="conversation"/> is the row the caller read, or one not stored yet;
+    /// <paramref name="chain"/> is the ancestor chain when the caller has it already: that of a conversation that is not
+    /// stored yet, or one just read. <paramref name="forQuestion"/>: the last user message is the question to answer, so the workspace's
     /// summaries are searched for it (requirements §10.9); false when only the size of what is sent is wanted.
     /// </summary>
     private async Task<(PlanOutcome Outcome, ContextInputs Inputs, IReadOnlyDictionary<SummaryKey, int> Known)> PlanAsync(
-        ConversationId id, IReadOnlyList<Message> own, ContextBudget budget, ModelSnapshot model, CancellationToken cancellationToken, IReadOnlyList<ContextSegment>? chain = null,
-        WorkspaceId? workspace = null, bool forQuestion = true)
+        Conversation conversation, IReadOnlyList<Message> own, ContextBudget budget, ModelSnapshot model, CancellationToken cancellationToken, IReadOnlyList<ContextSegment>? chain = null,
+        bool forQuestion = true)
     {
+        var id = conversation.Id;
         var ancestors = chain ?? await _branches.GetAncestorContextAsync(id, cancellationToken).ConfigureAwait(false);
         var source = ancestors.Count == 0 ? null : await _branches.GetSourceAsync(id, cancellationToken).ConfigureAwait(false);
         var stored = await _summaries.ListAsync([.. ancestors.Select(a => a.Conversation), id], cancellationToken).ConfigureAwait(false);
@@ -846,7 +853,7 @@ public sealed partial class ConversationService : IConversations
         // note; a branch from a selected passage gets its own part, and the titles of matching summaries go with the
         // question (requirements §10.9).
         var branch = !string.IsNullOrWhiteSpace(segment.Quote);
-        var titles = forQuestion ? await MatchingTitlesAsync(id, workspace, ancestors, segment, question, cancellationToken).ConfigureAwait(false) : [];
+        var titles = forQuestion ? await MatchingTitlesAsync(conversation, ancestors, segment, question, cancellationToken).ConfigureAwait(false) : [];
         var inputs = new ContextInputs(ancestors, segment, candidates)
         {
             Instructions = AnswerPrompt.Opening(await PersonalNoteAsync(cancellationToken).ConfigureAwait(false)),
@@ -866,8 +873,7 @@ public sealed partial class ConversationService : IConversations
 
         return (outcome, inputs, known);
 
-        PlanOutcome Plan(ContextInputs planned) =>
-            ContextPlanner.Plan(ancestors, segment, budget.Available - planned.InstructionTokens, key => known.TryGetValue(key, out var tokens) ? tokens : null, candidates, phrases);
+        PlanOutcome Plan(ContextInputs planned) => planned.Plan(budget, key => known.TryGetValue(key, out var tokens) ? tokens : null);
     }
 
     /// <summary>The personal note (requirements §10.9); one that cannot be read is left out, and the answer goes on.</summary>
@@ -890,24 +896,18 @@ public sealed partial class ConversationService : IConversations
     /// text is in the request already. A search that fails leaves the titles out, with no error shown.
     /// </summary>
     private async Task<IReadOnlyList<string>> MatchingTitlesAsync(
-        ConversationId id, WorkspaceId? workspace, IReadOnlyList<ContextSegment> ancestors, ContextSegment own, string question, CancellationToken cancellationToken)
+        Conversation conversation, IReadOnlyList<ContextSegment> ancestors, ContextSegment own, string question, CancellationToken cancellationToken)
     {
         try
         {
-            var stored = workspace is null ? await _store.GetAsync(id, cancellationToken).ConfigureAwait(false) : null;
-            if ((workspace ?? stored?.WorkspaceId) is not { } space)
-            {
-                return [];
-            }
-
             var questions = own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
             var previous = questions.Count > 1 ? questions[^2] : null;
-            var query = Tools.WebRun.SummaryQuery(question, stored?.Title, own.Quote, previous);
-            return await _matching.TitlesAsync(space, query, [.. ancestors.Select(a => a.Conversation), id], cancellationToken).ConfigureAwait(false);
+            var query = Tools.WebRun.SummaryQuery(question, conversation.Title, own.Quote, previous);
+            return await _matching.TitlesAsync(conversation.WorkspaceId, query, [.. ancestors.Select(a => a.Conversation), conversation.Id], cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogSummarySearchFailed(_logger, ex, id);
+            LogSummarySearchFailed(_logger, ex, conversation.Id);
             return [];
         }
     }
@@ -934,7 +934,7 @@ public sealed partial class ConversationService : IConversations
         }
 
         var room = budget.LeavingRoom(RunRoomPercent);
-        return ContextPlanner.Plan(inputs.Ancestors, inputs.Own, room.Available - inputs.InstructionTokens, key => known.TryGetValue(key, out var tokens) ? tokens : null, inputs.Resources, ModelPhrases.Current).Plan is { } reserved
+        return inputs.Plan(room, key => known.TryGetValue(key, out var tokens) ? tokens : null).Plan is { } reserved
             ? (reserved, room)
             : (plan, budget);
     }
@@ -985,28 +985,16 @@ public sealed partial class ConversationService : IConversations
         _ => SendRejection.HistoryTooLongForModel,
     };
 
-    private Task<bool> EnqueueAsync(GenerationTaskRecord task, ModelSnapshot model, ContextPlan plan, ContextBudget budget, Message answer, ContextInputs inputs, RunPlan? run, ContextBudget whole)
-    {
-        var request = new ChatRequest(model, ContextCompressor.Unsummarized(plan).Turns);
-        return _generation.EnqueueOrCancelAsync(new AnswerWork(task, request, new LiveAnswer(answer.Id, answer.ConversationId), plan, budget, inputs, run) { RunBudget = whole });
-    }
-
     /// <summary>
     /// Whether this answer is a run (requirements §10.4.4): the model declares tool calls, 使用工具 is on, and some tool has
     /// something to find (decision R5). The tools may reach the resources the frozen chain refers to: attachments with text
     /// and earlier tool results. Null: a single request, exactly as before.
     /// </summary>
     private async Task<RunPlan?> RunPlanAsync(
-        WorkspaceId? workspace, ConversationId id, ContextInputs inputs, ModelSnapshot model, SendOptions? options, string question, CancellationToken cancellationToken)
+        Conversation conversation, ContextInputs inputs, ModelSnapshot model, SendOptions? options, string question, CancellationToken cancellationToken)
     {
         if (!model.Capabilities.Has(ModelCapability.ToolCalls)
             || !await _toolSettings.GetEnabledAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return null;
-        }
-
-        var space = workspace ?? (await _store.GetAsync(id, cancellationToken).ConfigureAwait(false))?.WorkspaceId;
-        if (space is not { } ws)
         {
             return null;
         }
@@ -1022,9 +1010,9 @@ public sealed partial class ConversationService : IConversations
             })
             .OfType<ResourceId>();
         var mode = options?.WebSearch ?? await _webSearch.GetDefaultModeAsync(cancellationToken).ConfigureAwait(false);
-        var scope = new Tools.ToolScope(ws, id, resources)
+        var scope = new Tools.ToolScope(conversation.WorkspaceId, conversation.Id, resources)
         {
-            Web = await WebRunAsync(inputs, options, question, cancellationToken).ConfigureAwait(false),
+            Web = await WebRunAsync(conversation, inputs, options, question, cancellationToken).ConfigureAwait(false),
             NetworkAllowed = mode != WebSearchMode.Off, // Decision M8: third-party network reads follow the switch.
         };
         var offered = await _tools.OfferAsync(scope, cancellationToken).ConfigureAwait(false);
@@ -1045,7 +1033,7 @@ public sealed partial class ConversationService : IConversations
     /// attachments along the frozen chain may be read without asking (Q10, decision W9), except in what arrived by import,
     /// which someone else wrote (decision I3). Null: no web tools.
     /// </summary>
-    private async Task<Tools.WebRun?> WebRunAsync(ContextInputs inputs, SendOptions? options, string question, CancellationToken cancellationToken)
+    private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, CancellationToken cancellationToken)
     {
         var mode = options?.WebSearch ?? await _webSearch.GetDefaultModeAsync(cancellationToken).ConfigureAwait(false);
         if (mode == WebSearchMode.Off || !await _webSearch.HasKeyAsync(cancellationToken).ConfigureAwait(false))
@@ -1066,7 +1054,7 @@ public sealed partial class ConversationService : IConversations
             .Append(question);
         // L9: a short question, or one that points back, searches with what it is about; the 开 search uses it, and so does
         // the matching of a long page's paragraphs in any setting (Q8).
-        var title = (await _store.GetAsync(inputs.Own.Conversation, cancellationToken).ConfigureAwait(false))?.Title;
+        var title = conversation.Title;
         var questions = inputs.Own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
         var previous = questions.Count > 1 ? questions[^2] : null;
         var preSearch = Tools.WebRun.PreSearchQuery(question ?? string.Empty, title, inputs.Own.Quote, previous);
