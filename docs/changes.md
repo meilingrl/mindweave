@@ -18,6 +18,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.3 · 2026-12-03
+
+- Documents: STATUS.md puts the two main lines of 0.7.x first, quoting and return and review, each on its own branch; the small fixes and polish after them are recorded there as lower priority, with collapsing branches started after the first merge of each line and C3-7 free to do at any time
+- Try: nothing on screen changed
+- Not verified: nothing to verify
+
 ## 0.7.2 · 2026-12-03
 
 - Changed (health check C3-8, a refactor): every page, and every part only pages build, takes its services as required parameters. The checks, branches and settings-page flags for an app without links, recommendations, a dispatcher or the like are gone, with their bindings in the views; the workbench's list of workspaces is a required part of a page's context. A test refuses an optional parameter on a page's constructor
