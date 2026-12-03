@@ -33,19 +33,6 @@ public class CatchPolicyTests
         ["Mindweave.Infrastructure/Tools/GuardedPageFetcher.cs::GuardedPageFetcher.GoesThroughProxy"] = "An unreadable proxy setting means a direct connection, which gets every address check.",
     };
 
-    /// <summary>
-    /// Catches of InvalidOperationException that read it as "shutting down" or "closed" (maintainability review
-    /// 2026-11-22, EXC-3). They are to be replaced by a dedicated type; no new one may be added.
-    /// </summary>
-    private static readonly HashSet<string> InvalidOperationAsSignal = new(StringComparer.Ordinal)
-    {
-        "Mindweave.Application/Conversations/ConversationTitler.cs::ConversationTitler.ScheduleTitleAsync",
-        "Mindweave.Application/Recommendations/RecommendationService.cs::RecommendationService.ExecuteAsync",
-        "Mindweave.Application/SummaryLinks/LinkSuggestionService.cs::LinkSuggestionService.ExecuteAsync",
-        "Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs::WorkspaceNameSuggester.SuggestAsync",
-        "Mindweave.Infrastructure/Resources/FileResourceBlobStore.cs::FileResourceBlobStore.SweepAsync",
-    };
-
     /// <summary>Names that, called inside a catch, show the failure went somewhere: a log, a fault, a failure path.</summary>
     private static bool LeavesTrace(string name) =>
         name == "Swallowed"
@@ -84,8 +71,59 @@ public class CatchPolicyTests
         var keys = SourceFiles()
             .SelectMany(f => f.Root.DescendantNodes().OfType<CatchClauseSyntax>().Select(c => $"{f.File}::{Member(c)}"))
             .ToHashSet(StringComparer.Ordinal);
-        var stale = QuietOnPurpose.Keys.Concat(InvalidOperationAsSignal).Where(k => !keys.Contains(k)).ToList();
+        var stale = QuietOnPurpose.Keys.Where(k => !keys.Contains(k)).ToList();
         Assert.True(stale.Count == 0, "Listed catches that no longer exist (remove them from the list):\n" + string.Join('\n', stale));
+    }
+
+    /// <summary>
+    /// Application files whose events are still raised by hand, each with its reason; the list only shrinks (health check
+    /// C1-1). Key: path under src.
+    /// </summary>
+    private static readonly Dictionary<string, string> RaisedByHand = new(StringComparer.Ordinal)
+    {
+        ["Mindweave.Application/Conversations/ConversationService.cs"] = "Owned by the quoting line until its step 1 merges; its raises move to Notify.All then.",
+        ["Mindweave.Application/Conversations/LiveAnswer.cs"] = "Built only by ConversationService, which will hand it its logger with the same change.",
+    };
+
+    /// <summary>
+    /// Health check C1-1: every event of an Application service is raised through <c>Notify.All</c>, which calls each
+    /// subscriber in its own try and logs; a raise by hand lets one throwing view model reach a run, a send or a save.
+    /// </summary>
+    [Fact]
+    public void Application_events_are_raised_through_Notify()
+    {
+        const string application = "Mindweave.Application/";
+        var files = SourceFiles().Where(f => f.File.StartsWith(application, StringComparison.Ordinal)).ToList();
+        var events = files
+            .SelectMany(f => f.Root.DescendantNodes().OfType<EventFieldDeclarationSyntax>())
+            .SelectMany(e => e.Declaration.Variables.Select(v => (Type: Type(e), Name: v.Identifier.Text)))
+            .ToHashSet();
+
+        var found = new List<string>();
+        foreach (var (file, root) in files.Where(f => !RaisedByHand.ContainsKey(f.File)))
+        {
+            foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                var raised = call.Expression switch
+                {
+                    // Changed?.Invoke(...)
+                    MemberBindingExpressionSyntax { Name.Identifier.Text: "Invoke" } when call.Parent is ConditionalAccessExpressionSyntax { Expression: IdentifierNameSyntax id } => id.Identifier.Text,
+                    // Changed.Invoke(...)
+                    MemberAccessExpressionSyntax { Name.Identifier.Text: "Invoke", Expression: IdentifierNameSyntax id } => id.Identifier.Text,
+                    // Changed(...)
+                    IdentifierNameSyntax id => id.Identifier.Text,
+                    _ => null,
+                };
+                if (raised is not null && events.Contains((Type(call), raised)))
+                {
+                    found.Add($"{file}:{Line(call)} raises {raised} by hand (use Notify.All)");
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0, string.Join('\n', found));
+        var stale = RaisedByHand.Keys.Where(k => !files.Any(f => f.File == k)).ToList();
+        Assert.True(stale.Count == 0, "Listed files that no longer exist:\n" + string.Join('\n', stale));
     }
 
     [Fact]
@@ -114,7 +152,7 @@ public class CatchPolicyTests
                 {
                     found.Add($"{file}::{Member(clause)} catches {type}");
                 }
-                else if (type == "InvalidOperationException" && !Rethrows(clause) && !InvalidOperationAsSignal.Contains($"{file}::{Member(clause)}"))
+                else if (type == "InvalidOperationException" && !Rethrows(clause))
                 {
                     found.Add($"{file}::{Member(clause)} catches InvalidOperationException (use a dedicated exception type for an expected state)");
                 }

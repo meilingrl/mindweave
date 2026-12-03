@@ -254,7 +254,7 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
     /// </summary>
     public Task<string> BackupAsync(BackupReason reason, CancellationToken cancellationToken)
     {
-        var writer = Volatile.Read(ref _writer) ?? throw new InvalidOperationException("The database is not open.");
+        var writer = Volatile.Read(ref _writer) ?? throw new Application.Storage.StorageClosedException();
         return writer.EnqueueWithoutTransactionAsync(connection => _backups.CreateVerified(connection, _catalog.LatestVersion, reason, BeforeBackupForTests), cancellationToken);
     }
 
@@ -267,7 +267,7 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
     /// <summary>Runs <paramref name="work"/> in its own transaction on the single writer.</summary>
     public Task<T> WriteAsync<T>(Func<SqliteConnection, SqliteTransaction, T> work, CancellationToken cancellationToken)
     {
-        var writer = Volatile.Read(ref _writer) ?? throw new InvalidOperationException("The database is not open.");
+        var writer = Volatile.Read(ref _writer) ?? throw new Application.Storage.StorageClosedException();
         if (BeforeCommitForTests is { } beforeCommit)
         {
             var inner = work;
@@ -291,7 +291,7 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
     /// </summary>
     public async Task ProbeWriteAsync(CancellationToken cancellationToken)
     {
-        var writer = Volatile.Read(ref _writer) ?? throw new InvalidOperationException("The database is not open.");
+        var writer = Volatile.Read(ref _writer) ?? throw new Application.Storage.StorageClosedException();
         await writer.EnqueueWithoutTransactionAsync(
             connection =>
             {
@@ -314,7 +314,7 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
         {
             if (!IsOpen)
             {
-                throw new InvalidOperationException("The database is not open.");
+                throw new Application.Storage.StorageClosedException();
             }
 
             _reads++;
@@ -415,7 +415,7 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
                 LogCheckpointBusy(_logger, log, folded);
             }
         }
-        catch (ObjectDisposedException)
+        catch (Application.Storage.StorageClosedException)
         {
             // Closed meanwhile: closing drains the queue itself.
         }

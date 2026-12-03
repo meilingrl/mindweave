@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels.Pages"
+             xmlns:d="using:Mindweave.Desktop"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:v="using:Mindweave.Desktop.Views"
+             xmlns:p="using:Mindweave.Desktop.Views.Pages"
+             x:Class="Mindweave.Desktop.Views.Pages.Settings.ToolSettingsView"
+             x:DataType="vm:ToolSettingsPanel"
+             ClipToBounds="False">
+  <!-- 设置 › 工具 (requirements §10.4.4): 使用工具 and a run's four limits. Hosted by 设置 (health check C3-3, C4-5). -->
+  <StackPanel>
+    <TextBlock Name="ToolsUnavailable" Classes="caption" TextWrapping="Wrap" Margin="0,8,0,0" Text="{x:Static t:UiText.ToolsUnavailable}"
+               IsVisible="{Binding IsUnavailable}" />
+    <StackPanel IsEnabled="{Binding IsAvailable}">
+      <p:SettingRow Label="{x:Static t:UiText.UseTools}" Info="{x:Static t:UiText.UseToolsHint}">
+        <CheckBox Name="UseToolsToggle" IsChecked="{Binding UsesTools}" AutomationProperties.Name="{x:Static t:UiText.UseTools}" AutomationProperties.HelpText="{x:Static t:UiText.UseToolsHint}" />
+      </p:SettingRow>
+      <p:SettingRow Label="{x:Static t:UiText.RunLimitsTitle}" Info="{x:Static t:UiText.RunLimitsHint}">
+        <Grid Name="RunLimits" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
+              IsEnabled="{Binding UsesTools}" HorizontalAlignment="Left">
+          <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitModelRequests}" />
+          <NumericUpDown Grid.Column="1" Name="LimitModelRequests" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
+                         Minimum="{x:Static vm:ToolSettingsPanel.MinModelRequests}" Maximum="{x:Static vm:ToolSettingsPanel.MaxModelRequests}"
+                         Value="{Binding ModelRequests}" AutomationProperties.Name="{x:Static t:UiText.LimitModelRequests}" />
+          <TextBlock Grid.Row="1" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitToolCalls}" />
+          <NumericUpDown Grid.Row="1" Grid.Column="1" Name="LimitToolCalls" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
+                         Minimum="{x:Static vm:ToolSettingsPanel.MinToolCalls}" Maximum="{x:Static vm:ToolSettingsPanel.MaxToolCalls}"
+                         Value="{Binding ToolCalls}" AutomationProperties.Name="{x:Static t:UiText.LimitToolCalls}" />
+          <TextBlock Grid.Row="2" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitMinutes}" />
+          <NumericUpDown Grid.Row="2" Grid.Column="1" Name="LimitMinutes" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
+                         Minimum="{x:Static vm:ToolSettingsPanel.MinMinutes}" Maximum="{x:Static vm:ToolSettingsPanel.MaxMinutes}"
+                         Value="{Binding Minutes}" AutomationProperties.Name="{x:Static t:UiText.LimitMinutes}" />
+          <TextBlock Grid.Row="3" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.LimitTokens}" />
+          <NumericUpDown Grid.Row="3" Grid.Column="1" Name="LimitTokens" Width="150" FormatString="N0" Increment="10000"
+                         Minimum="{x:Static vm:ToolSettingsPanel.MinTokens}" Maximum="{x:Static vm:ToolSettingsPanel.MaxTokens}"
+                         Value="{Binding Tokens}" AutomationProperties.Name="{x:Static t:UiText.LimitTokens}" />
+        </Grid>
+        <p:SettingRow.Below>
+          <StackPanel>
+            <Button Name="RestoreLimits" Classes="quiet small" HorizontalAlignment="Right" Margin="0,6,0,0"
+                    Content="{x:Static t:UiText.RestoreDefaultLimits}" Command="{Binding RestoreDefaultsCommand}" IsEnabled="{Binding UsesTools}" />
+            <TextBlock Name="ToolSettingsStatus" v:Motion.Appear="Fade" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
+                       Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </p:SettingRow.Below>
+      </p:SettingRow>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

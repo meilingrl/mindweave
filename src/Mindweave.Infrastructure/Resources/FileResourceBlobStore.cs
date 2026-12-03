@@ -273,7 +273,7 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
             {
                 referenced = await database.ReadAsync(c => Hashes(c), cancellationToken).ConfigureAwait(false);
             }
-            catch (InvalidOperationException)
+            catch (Application.Storage.StorageClosedException)
             {
                 return new BlobSweepResult(0, 0, Skipped: true); // Closed meanwhile.
             }

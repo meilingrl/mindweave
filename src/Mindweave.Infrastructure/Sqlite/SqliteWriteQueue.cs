@@ -24,7 +24,7 @@ internal sealed class SqliteWriteQueue : IAsyncDisposable
         var item = new WorkItem<T>(work, cancellationToken);
         if (!_channel.Writer.TryWrite(item))
         {
-            throw new ObjectDisposedException(nameof(SqliteWriteQueue), "The database is closing; no further writes are accepted.");
+            throw new Application.Storage.StorageClosedException("The database is closing; no further writes are accepted.");
         }
 
         return item.Completion.Task;
@@ -39,7 +39,7 @@ internal sealed class SqliteWriteQueue : IAsyncDisposable
         var item = new WorkItem<T>((c, _) => work(c), cancellationToken, transactional: false);
         if (!_channel.Writer.TryWrite(item))
         {
-            throw new ObjectDisposedException(nameof(SqliteWriteQueue), "The database is closing; no further writes are accepted.");
+            throw new Application.Storage.StorageClosedException("The database is closing; no further writes are accepted.");
         }
 
         return item.Completion.Task;

@@ -17,6 +17,8 @@ public sealed class SettingRow : ContentControl
 
     public static readonly StyledProperty<string?> InfoProperty = AvaloniaProperty.Register<SettingRow, string?>(nameof(Info));
 
+    public static readonly StyledProperty<string?> StatusProperty = AvaloniaProperty.Register<SettingRow, string?>(nameof(Status));
+
     public static readonly StyledProperty<object?> BelowProperty = AvaloniaProperty.Register<SettingRow, object?>(nameof(Below));
 
     public static readonly StyledProperty<bool> IsFoundProperty = AvaloniaProperty.Register<SettingRow, bool>(nameof(IsFound), true);
@@ -59,7 +61,14 @@ public sealed class SettingRow : ContentControl
         set => SetValue(InfoProperty, value);
     }
 
-    /// <summary>Across the row, under the rest: why a choice could not be saved, a form that belongs to it.</summary>
+    /// <summary>Why the choice could not be saved, under the rest; nothing is drawn while it is null.</summary>
+    public string? Status
+    {
+        get => GetValue(StatusProperty);
+        set => SetValue(StatusProperty, value);
+    }
+
+    /// <summary>Across the row, under the rest: a form or a note that belongs to it.</summary>
     public object? Below
     {
         get => GetValue(BelowProperty);

@@ -20,21 +20,13 @@ public class AppHostLifecycleTests
     [AvaloniaFact]
     public async Task A_step_that_throws_while_stopping_shows_the_failure_instead_of_hanging()
     {
-        await using var app = DesktopHarness.Create();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IGenerationExit>(
+            sp => new FirstStopThrows(sp.GetRequiredService<GenerationCoordinator>())));
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车");
-        var generation = app.Services.GetRequiredService<GenerationCoordinator>();
-        void Throwing(object? sender, EventArgs e) => throw new InvalidOperationException("simulated listener failure");
-        generation.Changed += Throwing;
-        try
-        {
-            window.Close();
-            await app.Root.Exit.Running;
-        }
-        finally
-        {
-            generation.Changed -= Throwing;
-        }
+
+        window.Close();
+        await app.Root.Exit.Running;
 
         Assert.Equal(ExitStage.Failed, app.Root.Exit.Stage);
         Assert.Equal(0, app.Shell.ExitRequests);
@@ -42,6 +34,29 @@ public class AppHostLifecycleTests
         app.Root.Exit.RetryCommand.Execute(null);
         await app.Root.Exit.Running;
         Assert.Equal(1, app.Shell.ExitRequests);
+    }
+
+    /// <summary>The real exit entry, except that its first stop throws, as a broken step would.</summary>
+    private sealed class FirstStopThrows(IGenerationExit inner) : IGenerationExit
+    {
+        private bool _thrown;
+
+        public UnfinishedUserWork UnfinishedUserWork => inner.UnfinishedUserWork;
+
+        public Task<bool> StopForExitAsync(TimeSpan wait)
+        {
+            if (!_thrown)
+            {
+                _thrown = true;
+                throw new InvalidOperationException("simulated failure while stopping");
+            }
+
+            return inner.StopForExitAsync(wait);
+        }
+
+        public Task<bool> SaveUnsavedAsync() => inner.SaveUnsavedAsync();
+
+        public void Reopen() => inner.Reopen();
     }
 
     [AvaloniaFact]

@@ -471,6 +471,54 @@ public class LinkSuggestionsUiTests
     }
 
     [AvaloniaFact]
+    public async Task Selecting_a_recommended_node_after_a_suggestion_leaves_no_line_drawn_active()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SuggestAsync(app, window, network, (Leaf, Sibling, "原因", "二"));
+        var canvas = CanvasOf(window);
+        network.SelectSuggestion(network.Suggestions!.Items[0].Id);
+        Assert.True(canvas.PaintSuggestions().Single().Active);
+
+        UiInput.Click(window, canvas, at: canvas.PaintRecommendations().Single().Center);
+
+        Assert.NotNull(network.SelectedRecommendation);
+        Assert.Null(network.HighlightedSuggestion);
+        Assert.False(network.Suggestions.Items[0].IsHighlighted);
+        Assert.False(canvas.PaintSuggestions().Single().Active);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task With_the_details_folded_away_a_suggestion_dealt_with_folds_them_again()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"));
+        network.Details.Collapse(true);
+        window.UpdateLayout();
+        Assert.False(Find<Grid>(window, "DetailsArea").IsEffectivelyVisible);
+
+        // A click on its words opens the details on its row; dealing with it leaves nothing selected, so they fold again.
+        network.SelectSuggestion(network.Suggestions!.Items.Single(i => i.Reason == "二").Id);
+        window.UpdateLayout();
+        Assert.True(Find<Grid>(window, "DetailsArea").IsEffectivelyVisible);
+        UiInput.Click(window, Find<Button>(Row(window, Leaf, Sibling), "IgnoreSuggestionButton"));
+        await UiWait.UntilAsync(() => network.SuggestionEdges.Count == 1);
+        window.UpdateLayout();
+
+        Assert.Null(network.HighlightedSuggestion);
+        Assert.False(Find<Grid>(window, "DetailsArea").IsEffectivelyVisible);
+        Assert.True(Find<Button>(window, "ExpandDetailsButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_failure_is_said_quietly_with_retry_and_a_refused_key_or_no_model_points_to_the_settings()
     {
         await using var app = DesktopHarness.Create();

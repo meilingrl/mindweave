@@ -215,7 +215,9 @@ public class WorkspaceNameSuggestionTests
         // Not something the exit prompt asks about (it is not an answer or a summary the user would lose).
         Assert.False(h.Generation.UnfinishedUserWork.Any);
         Assert.True(await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5)));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+
+        // Stopped by the exit, not by the caller: an expected state, returned as such rather than thrown (health check C4-1).
+        Assert.Equal(NameSuggestionProblem.Unavailable, (await running).Problem);
 
         var refused = await h.NameSuggester.SuggestAsync(h.Workspace, Name("测试"), Ct);
         Assert.Equal(NameSuggestionProblem.Unavailable, refused.Problem);

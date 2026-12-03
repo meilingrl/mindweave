@@ -64,12 +64,11 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     private readonly GenerationCoordinator _generation;
     private readonly IClock _clock;
     private readonly ILogger<LinkSuggestionService> _logger;
+    private readonly BackgroundTasks _work;
     private readonly ISummaryNetworkLayout _network;
-    private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
     private readonly Dictionary<WorkspaceId, Run> _running = [];
     private readonly Dictionary<WorkspaceId, RecommendationOutcome> _outcomes = [];
-    private readonly HashSet<Task> _inFlight = [];
     private bool _disposed;
     private int _sent;
 
@@ -94,6 +93,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         _generation = generation;
         _clock = clock;
         _logger = logger;
+        _work = new BackgroundTasks(ex => LogCrashed(_logger, ex));
 
         // A link made, changed or deleted anywhere may take a pending suggestion along (made by hand: its pair is linked now;
         // deleted: its pair is ignored now), so the suggestions are read again too.
@@ -106,24 +106,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     public int Sent => Volatile.Read(ref _sent);
 
     /// <summary>Completes once no request is in flight (tests).</summary>
-    public async Task SettledAsync()
-    {
-        while (true)
-        {
-            Task[] pending;
-            lock (_gate)
-            {
-                pending = [.. _inFlight];
-            }
-
-            if (pending.Length == 0)
-            {
-                return;
-            }
-
-            await Task.WhenAll(pending).ConfigureAwait(false);
-        }
-    }
+    public Task SettledAsync() => _work.SettledAsync();
 
     public async Task<LinkSuggestionOffer> GetAsync(WorkspaceId workspace, CancellationToken cancellationToken)
     {
@@ -165,13 +148,13 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
             }
 
             var result = new TaskCompletionSource<RecommendationOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
-            run = new Run(result, CancellationTokenSource.CreateLinkedTokenSource(_stop.Token));
+            run = new Run(result, CancellationTokenSource.CreateLinkedTokenSource(_work.Token));
             _running[workspace] = run;
             _outcomes.Remove(workspace);
         }
 
-        Track(Task.Run(() => ExecuteRunAsync(workspace, run), CancellationToken.None));
-        Changed?.Invoke(this, workspace);
+        _work.Track(Task.Run(() => ExecuteRunAsync(workspace, run), CancellationToken.None));
+        Notify.All(Changed, this, workspace, _logger);
         return run.Task.WaitAsync(cancellationToken);
     }
 
@@ -197,7 +180,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(suggestion);
         var ignored = await CommitAsync(() => _store.IgnoreAsync(suggestion.Id, _clock.UtcNow, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, suggestion.Workspace);
+        Notify.All(Changed, this, suggestion.Workspace, _logger);
         return ignored;
     }
 
@@ -205,7 +188,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(suggestions);
         var count = await CommitAsync(() => _store.IgnoreAllAsync(workspace, suggestions, _clock.UtcNow, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
         return count;
     }
 
@@ -270,7 +253,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         }
 
         run.Result.TrySetResult(outcome);
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
     }
 
     private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, CancellationToken stop)
@@ -299,36 +282,16 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         // Where each summary sits in its exploration, so a summary is never paired with one on its own line of descent.
         var lineage = await LineageAsync(workspace, stop).ConfigureAwait(false);
         var input = LinkSuggestionPrompt.SelectInput(bases.Listed, bases.Count, avoid, lineage);
-        string output;
-        try
+        Interlocked.Increment(ref _sent);
+        var result = await _generation.TryRequestTransientAsync(
+            LinkSuggestionPrompt.Request(model, input),
+            stop,
+            GenerationPriority.Idle,
+            new RequestAttribution(workspace, RequestAttribution.SuggestLinks),
+            yields: false).ConfigureAwait(false);
+        if (result is not TransientResult.Done { Text: var output })
         {
-            Interlocked.Increment(ref _sent);
-            output = await _generation.RequestTransientAsync(
-                LinkSuggestionPrompt.Request(model, input),
-                stop,
-                GenerationPriority.Idle,
-                new RequestAttribution(workspace, RequestAttribution.SuggestLinks),
-                yields: false).ConfigureAwait(false);
-        }
-        catch (GenerationPreemptedException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Unavailable);
-        }
-        catch (InvalidOperationException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Unavailable);
-        }
-        catch (StorageAdmissionRefusedException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.StoragePaused);
-        }
-        catch (ChatClientException ex) when (ex.Kind is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Credentials, ex.Kind);
-        }
-        catch (ChatClientException ex)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Failed, ex.Kind);
+            return RecommendationService.Refusal(result);
         }
 
         var items = LinkSuggestionPrompt.Parse(output, input, avoid);
@@ -362,32 +325,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         }
     }
 
-    private void OnLinksChanged(object? sender, WorkspaceId workspace) => Changed?.Invoke(this, workspace);
-
-    private void Track(Task task)
-    {
-        lock (_gate)
-        {
-            _inFlight.Add(task);
-        }
-
-        _ = task.ContinueWith(
-            t =>
-            {
-                lock (_gate)
-                {
-                    _inFlight.Remove(t);
-                }
-
-                if (t.Exception is { } ex)
-                {
-                    LogCrashed(_logger, ex.InnerException ?? ex);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-    }
+    private void OnLinksChanged(object? sender, WorkspaceId workspace) => Notify.All(Changed, this, workspace, _logger);
 
     /// <summary>Stops any request running (the application is closing).</summary>
     public void Dispose()
@@ -404,8 +342,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
 
         _links.Changed -= OnLinksChanged;
 
-        // Cancelled, not disposed: a request ending meanwhile may still read the token.
-        _stop.Cancel();
+        _work.Stop();
     }
 
     private sealed record Run(TaskCompletionSource<RecommendationOutcome> Result, CancellationTokenSource Stop)

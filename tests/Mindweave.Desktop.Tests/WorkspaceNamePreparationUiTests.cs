@@ -80,7 +80,7 @@ public class WorkspaceNamePreparationUiTests
 
         SettingsInput.Click(window, toggle);
         await settings.Saving;
-        Assert.False(settings.PreparesNames);
+        Assert.False(settings.Hints.PrepareNames.Value);
         Assert.False(await app.Services.GetRequiredService<INewsAlerts>().GetPrepareNamesAsync(CancellationToken.None));
         window.Close();
 

@@ -33,7 +33,23 @@ public enum GenerationPriority
 }
 
 /// <summary>Work accepted for generation; the request (model snapshot and turns) is already frozen.</summary>
-public abstract record GenerationWork(GenerationTaskRecord Task, ChatRequest Request, GenerationPriority Priority);
+public abstract record GenerationWork(ChatRequest Request, GenerationPriority Priority)
+{
+    /// <summary>The work's identity in the scheduler: its task row's id, or one held in memory only.</summary>
+    public abstract GenerationTaskId Id { get; }
+
+    /// <summary>The model the work was accepted with; its key is what removing a key stops.</summary>
+    public virtual Core.Models.ModelSnapshot Model => Request.Model;
+}
+
+/// <summary>Work with a stored task row (answers, titles, summaries, naming): its final state is written to that row.</summary>
+public abstract record TaskWork(GenerationTaskRecord Task, ChatRequest Request, GenerationPriority Priority)
+    : GenerationWork(Request, Priority)
+{
+    public override GenerationTaskId Id => Task.Id;
+
+    public override Core.Models.ModelSnapshot Model => Task.Model;
+}
 
 /// <param name="Plan">
 /// When the plan summarizes older context, the summaries are produced in this task's slot before the answer
@@ -43,7 +59,7 @@ public abstract record GenerationWork(GenerationTaskRecord Task, ChatRequest Req
 /// <param name="Budget">The budget the context was planned in (for a run, with room left for it, L8).</param>
 /// <param name="Run">When the answer is a run (requirements §10.4.4): the tools offered, its limits and what its tools may reach.</param>
 public sealed record AnswerWork(GenerationTaskRecord Task, ChatRequest Request, LiveAnswer Live, ContextPlan? Plan = null, ContextBudget? Budget = null, ContextInputs? Inputs = null, RunPlan? Run = null)
-    : GenerationWork(Task, Request, GenerationPriority.User)
+    : TaskWork(Task, Request, GenerationPriority.User)
 {
     /// <summary>The model's whole budget, which a run's requests may fill; null: <see cref="Budget"/>.</summary>
     public ContextBudget? RunBudget { get; init; }
@@ -93,7 +109,7 @@ public sealed record ContextInputs(IReadOnlyList<Core.Branches.ContextSegment> A
 }
 
 public sealed record TitleWork(GenerationTaskRecord Task, ChatRequest Request)
-    : GenerationWork(Task, Request, GenerationPriority.Background);
+    : TaskWork(Task, Request, GenerationPriority.Background);
 
 public sealed record AnswerOutcome(ConversationId ConversationId, MessageId MessageId, MessageState State, string Text);
 
@@ -122,11 +138,11 @@ public enum SummarySaveResult
 /// interrupted task leaves no version (MW-C06).
 /// </summary>
 public sealed record SummaryWork(GenerationTaskRecord Task, ChatRequest Request, ContextPlan? Plan, ContextBudget? Budget, Func<string, Task<SummarySaveResult>> Save)
-    : GenerationWork(Task, Request, GenerationPriority.User);
+    : TaskWork(Task, Request, GenerationPriority.User);
 
 /// <summary>Background naming of same-name summary nodes; <paramref name="Apply"/> receives the complete output.</summary>
 public sealed record NamingWork(GenerationTaskRecord Task, ChatRequest Request, Func<string, Task> Apply)
-    : GenerationWork(Task, Request, GenerationPriority.Background);
+    : TaskWork(Task, Request, GenerationPriority.Background);
 
 /// <summary>
 /// Who a request without a task row is counted for (2026-11-11): the workspace and the kind of request, so its token use
@@ -164,18 +180,50 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
 /// A request whose output is only shown and never stored as content (a workspace's suggested names, 2026-11-11). It takes a
 /// slot like other work (<paramref name="Priority"/>: user when asked for, idle when prepared in the background) and waits
 /// while storage is paused, but has no task row: nothing of it survives a restart, so there is nothing to mark interrupted
-/// or keep a key for, and the exit prompt does not ask about it (an exit cancels it silently). <paramref name="Task"/> is an
-/// identity in memory only. The request itself is recorded for <paramref name="Attribution"/> when one is given. The
-/// output, or why there is none, arrives through <see cref="Output"/>: cancelled when stopped, a
-/// <see cref="Ai.ChatClientException"/> (or <see cref="StorageAdmissionRefusedException"/>) when it failed, and a
-/// <see cref="GenerationPreemptedException"/> when idle work gave its slot up. Idle work that must not be interrupted once
-/// it runs (recommendations, architecture §6: "已在运行的不打断") sets <paramref name="Yields"/> false: it still starts only
-/// when no user or background work waits, but keeps its slot until it ends.
+/// or keep a key for, and the exit prompt does not ask about it (an exit cancels it silently). Its <see cref="Id"/> is held
+/// in memory only. The request itself is recorded for <paramref name="Attribution"/> when one is given. The output, or why
+/// there is none, arrives through <see cref="Output"/> and is handed to the caller as a <see cref="TransientResult"/>
+/// (<see cref="GenerationCoordinator.TryRequestTransientAsync"/>). Idle work that must not be interrupted once it runs
+/// (recommendations, architecture §6: "已在运行的不打断") sets <paramref name="Yields"/> false: it still starts only when no
+/// user or background work waits, but keeps its slot until it ends.
 /// </summary>
-public sealed record TransientWork(GenerationTaskRecord Task, ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true)
-    : GenerationWork(Task, Request, Priority)
+public sealed record TransientWork(ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true)
+    : GenerationWork(Request, Priority)
 {
+    public override GenerationTaskId Id { get; } = GenerationTaskId.New();
+
     public TaskCompletionSource<string> Output { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
+/// <summary>Why a request without a task row produced no text, though nothing was wrong with it.</summary>
+public enum TransientRefusal
+{
+    /// <summary>New work is refused (an exit is under way), or an exit stopped it.</summary>
+    Unavailable,
+
+    /// <summary>Storage paused before it was sent.</summary>
+    StoragePaused,
+
+    /// <summary>Idle work gave its slot up to other work; it may be asked again later.</summary>
+    Preempted,
+}
+
+/// <summary>
+/// The outcome of <see cref="GenerationCoordinator.TryRequestTransientAsync"/> (health check C4-1): the text, a refusal for an
+/// expected state, or a failure of the service. Each caller maps it in its own switch; a defect still throws.
+/// </summary>
+public abstract record TransientResult
+{
+    private TransientResult()
+    {
+    }
+
+    public sealed record Done(string Text) : TransientResult;
+
+    public sealed record Refused(TransientRefusal Reason) : TransientResult;
+
+    /// <summary>The service failed, or its output was cut off or empty (<see cref="GenerationErrorKind.InvalidResponse"/>).</summary>
+    public sealed record Failed(GenerationErrorKind Kind, string Detail) : TransientResult;
 }
 
 /// <summary>Idle work gave its slot up to user or background work that would otherwise have waited; it may be asked again later.</summary>

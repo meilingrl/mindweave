@@ -18,6 +18,17 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.4 · 2026-12-04
+
+- Changed (health check C1-6, a refactor): a closed database says so with its own exception, which the checkpoint and the resource sweep expect, instead of a general one
+- Changed (health check C1-1): events are raised through one helper; a subscriber that throws is logged and no longer silences the others or breaks what raised the event. The test harnesses fail a test that logs such a failure
+- Changed (health check C3-3, C4-5): a stored choice in Settings is one value with its status line, read and save; a choice made while Settings is still reading now wins everywhere, including the tools switch, the web search default and the personal note, which lost it before. The hint switches have a panel of their own; the model, note, tools, web search and MCP sections are views of their own
+- Changed (health check C3-5, its `Reach` part): one function says how far a dot reaches as drawn; labels, dates, arrows and hit boxes use it
+- Fixed (health check C4-1, C4-4): a request made in the background (recommendations, link suggestions, workspace names) returns why it was refused (no model, storage paused, stopped by a question) instead of throwing it. A title or naming row stored just as the exit closes the queue is cancelled, so it no longer stays queued and its mark no longer sticks
+- Fixed (health check C3-6): the summary network holds its selection as one value. Selecting a recommended node no longer leaves a suggestion's line drawn as active, and a suggestion accepted or ignored while the details are folded away folds them again. Hiding the recommended nodes no longer clears a selected dot
+- Try: nothing on screen changed; every settings picture of the gallery is pixel-identical to 0.7.3, apart from a test path. In Settings, flip a switch at once after opening the page: it stays as flipped
+- Not verified: Windows, until CI runs on this push
+
 ## 0.7.3 · 2026-12-03
 
 - Documents: STATUS.md puts the two main lines of 0.7.x first, quoting and return and review, each on its own branch; the small fixes and polish after them are recorded there as lower priority, with collapsing branches started after the first merge of each line and C3-7 free to do at any time

@@ -115,10 +115,11 @@ public static class ApplicationServices
 
         // View models depend on these interfaces, not the concrete services (course requirement C3); each resolves to the
         // one singleton above, so a page and the rest of the application share state.
-        // A test may wrap the conversations interface (to hold a page reload); the application registers nothing else.
+        // A test may wrap the conversations interface (to hold a page reload) or the exit entry (to make a stop throw);
+        // the application registers nothing else for them.
         services.TryAddSingleton<IConversations>(sp => sp.GetRequiredService<ConversationService>());
         services.AddSingleton<IConversationMarks>(sp => sp.GetRequiredService<ConversationMarksService>());
-        services.AddSingleton<IGenerationExit>(sp => sp.GetRequiredService<GenerationCoordinator>());
+        services.TryAddSingleton<IGenerationExit>(sp => sp.GetRequiredService<GenerationCoordinator>());
         services.AddSingleton<ISummaries>(sp => sp.GetRequiredService<SummaryService>());
         services.AddSingleton<IReadingState>(sp => sp.GetRequiredService<ReadingStateService>());
         services.AddSingleton<ISummaryExport>(sp => sp.GetRequiredService<SummaryExportService>());

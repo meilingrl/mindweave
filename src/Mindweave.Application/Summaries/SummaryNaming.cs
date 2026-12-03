@@ -167,7 +167,9 @@ internal sealed partial class SummaryNaming
             GenerationTaskId.New(), GenerationTaskKind.Naming, detail.Node.Conversation, null, model with { MaxOutputTokens = NamingOutputTokens }, [], _clock.UtcNow);
         await _conversations.AddTaskAsync(task, CancellationToken.None).ConfigureAwait(false);
         _namingTasks[task.Id] = (detail.Node.Workspace, key);
-        _generation.Enqueue(new NamingWork(
+        // Closed between storing the row and queueing it (an exit): the row is cancelled and reported finished, which drops
+        // the group's mark through OnTaskFinished (health check C1-6, C4-4).
+        await _generation.EnqueueOrCancelAsync(new NamingWork(
             task,
             new ChatRequest(task.Model, [new ChatTurn(ChatRole.System, PromptLibrary.Get("summary-naming")), new ChatTurn(ChatRole.User, prompt.ToString())]),
             async output =>
@@ -187,7 +189,7 @@ internal sealed partial class SummaryNaming
                     _namingTasks.TryRemove(task.Id, out _);
                     _namingQueued.TryRemove((detail.Node.Workspace, key), out _);
                 }
-            }));
+            })).ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Naming for summary node {Node} not scheduled")]

@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels.Pages"
+             xmlns:d="using:Mindweave.Desktop"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:v="using:Mindweave.Desktop.Views"
+             xmlns:p="using:Mindweave.Desktop.Views.Pages"
+             x:Class="Mindweave.Desktop.Views.Pages.Settings.PersonalNoteView"
+             x:DataType="vm:PersonalNotePanel"
+             ClipToBounds="False">
+  <!-- 设置 › 个人说明 (requirements §10.9): the note, its count and why it could not be saved. Hosted by 设置 (health check C3-3, C4-5). -->
+  <StackPanel Classes="settings-block" Spacing="8" Margin="0,4,0,0">
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.PersonalNoteIntro}" />
+    <TextBox Name="PersonalNoteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="220"
+             MaxLength="{x:Static vm:PersonalNotePanel.MaxLength}" Text="{Binding Text}"
+             PlaceholderText="{x:Static t:UiText.PersonalNotePlaceholder}"
+             AutomationProperties.Name="{x:Static t:UiText.PersonalNoteSection}" AutomationProperties.HelpText="{x:Static t:UiText.PersonalNoteIntro}" />
+    <TextBlock Name="PersonalNoteCount" Classes="caption" HorizontalAlignment="Right" Margin="0,-2,2,0"
+               Classes.warning="{Binding IsFull}" Text="{Binding CountText}" />
+    <TextBlock Name="PersonalNoteStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap"
+               Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

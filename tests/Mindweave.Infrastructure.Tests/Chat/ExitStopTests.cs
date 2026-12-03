@@ -1,5 +1,7 @@
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
@@ -181,6 +183,101 @@ public class ExitStopTests
         await ChatHarness.UntilAsync(async () => (await h.Store.GetAsync(sent.Conversation, Ct))!.Title == FakeChatClient.DefaultTitle);
         Assert.Equal(0L, await QueuedTitlesAsync(h));
     }
+
+    /// <summary>
+    /// Health check C1-6 / C4-4: an exit that closes the queue between storing a title's row and queueing it leaves no
+    /// queued row behind, and the next answer after returning asks for the title again.
+    /// </summary>
+    [Fact]
+    public async Task A_title_row_stored_as_the_exit_closes_the_queue_is_cancelled_and_asked_for_again()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        Task<bool>? stopping = null;
+        flaky!.AfterAddTask = task =>
+        {
+            if (task.Kind == GenerationTaskKind.Title && stopping is null)
+            {
+                stopping = h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await ChatHarness.UntilAsync(() => stopping is not null);
+        await stopping!;
+        await ChatHarness.UntilAsync(async () => await TasksAsync(h, "title", "cancelled") == 1);
+        Assert.Equal(0L, await TasksAsync(h, "title", "queued"));
+
+        h.Generation.Reopen();
+        var again = await h.Conversations.AskAsync(sent.Conversation, "再问一个", Ct);
+        await h.WaitForAnswerAsync(again.Answer!.Value);
+        await ChatHarness.UntilAsync(async () => (await h.Store.GetAsync(sent.Conversation, Ct))!.Title == FakeChatClient.DefaultTitle);
+    }
+
+    /// <summary>
+    /// Health check C1-6 / C4-4: the same for a naming row. Before the fix it stayed queued until the next start, and its
+    /// same-name group could not be named again in that run.
+    /// </summary>
+    [Fact]
+    public async Task A_naming_row_stored_as_the_exit_closes_the_queue_is_cancelled_and_its_group_named_later()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        Task<bool>? stopping = null;
+        flaky!.AfterAddTask = task =>
+        {
+            if (task.Kind == GenerationTaskKind.Naming && stopping is null)
+            {
+                stopping = h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var a = await ConversationAsync(h, "蒸汽机原理？");
+        var b = await ConversationAsync(h, "蒸汽机局限？");
+        await SummarizeAsync(h, a);
+        await SummarizeAsync(h, b);
+        await ChatHarness.UntilAsync(() => stopping is not null);
+        await stopping!;
+        await ChatHarness.UntilAsync(async () => await TasksAsync(h, "naming", "cancelled") == 1);
+        Assert.Equal(0L, await TasksAsync(h, "naming", "queued"));
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsNaming);
+
+        h.Generation.Reopen();
+        var c = await ConversationAsync(h, "蒸汽机市场？");
+        h.Client.Naming.Replies.Enqueue("1：原理\n2：局限\n3：市场");
+        await SummarizeAsync(h, c);
+        await ChatHarness.UntilAsync(async () => (await h.SummaryService.ListAsync(h.Workspace, Ct)).All(e => e.Node.NameSource == NameSource.Auto));
+    }
+
+    private static async Task<ConversationId> ConversationAsync(ChatHarness h, string question)
+    {
+        var sent = await h.Conversations.StartAsync(h.Workspace, question, Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        return sent.Conversation;
+    }
+
+    private static async Task SummarizeAsync(ChatHarness h, ConversationId conversation)
+    {
+        var outcome = await h.SummaryService.SummarizeAsync(conversation, Ct);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        await ChatHarness.UntilAsync(async () => await h.SummaryService.ForConversationAsync(conversation, Ct) is not null);
+    }
+
+    private static Task<long> TasksAsync(ChatHarness h, string kind, string state) =>
+        h.Database.ReadAsync(
+            c =>
+            {
+                using var cmd = c.Command(null, "SELECT count(*) FROM generation_task WHERE kind = $kind AND state = $state;");
+                cmd.Parameters.AddWithValue("$kind", kind);
+                cmd.Parameters.AddWithValue("$state", state);
+                return (long)cmd.ExecuteScalar()!;
+            },
+            CancellationToken.None);
 
     private static Task<long> QueuedTitlesAsync(ChatHarness h) =>
         h.Database.ReadAsync(

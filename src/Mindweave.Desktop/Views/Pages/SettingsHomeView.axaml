@@ -5,6 +5,7 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              xmlns:v="using:Mindweave.Desktop.Views"
              xmlns:p="using:Mindweave.Desktop.Views.Pages"
+             xmlns:s="using:Mindweave.Desktop.Views.Pages.Settings"
              x:Class="Mindweave.Desktop.Views.Pages.SettingsHomeView"
              x:DataType="vm:SettingsHomeViewModel"
              ClipToBounds="False">
@@ -53,7 +54,7 @@
     <!-- 外观 -->
     <StackPanel Name="AppearanceSection" Classes="settings-section">
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.AppearanceSection}" />
-        <p:SettingRow Label="{x:Static t:UiText.ThemeLabel}">
+        <p:SettingRow Label="{x:Static t:UiText.ThemeLabel}" Status="{Binding Theme.Status}">
           <Border Name="AppearancePicker" Classes="segmented">
             <StackPanel Orientation="Horizontal" Spacing="2" KeyboardNavigation.TabNavigation="Once">
               <RadioButton Name="AppearanceLight" Classes="segment" GroupName="Appearance" IsChecked="{Binding IsLight}"
@@ -79,10 +80,6 @@
               </RadioButton>
             </StackPanel>
           </Border>
-          <p:SettingRow.Below>
-            <TextBlock Name="AppearanceStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding AppearanceStatus}" IsVisible="{Binding AppearanceStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
         </p:SettingRow>
         <!-- The interface language (bilingual-ui.md §7): each language by its own name; choosing switches in place. -->
         <p:SettingRow Label="{x:Static t:UiText.LanguageLabel}">
@@ -100,7 +97,7 @@
           </p:SettingRow.Below>
         </p:SettingRow>
         <!-- The bold colour in answers (D-027): each choice shows its colour in the current theme. -->
-        <p:SettingRow Label="{x:Static t:UiText.BoldColourLabel}">
+        <p:SettingRow Label="{x:Static t:UiText.BoldColourLabel}" Status="{Binding Bold.Status}">
           <Border Name="BoldColourPicker" Classes="segmented" HorizontalAlignment="Left">
             <WrapPanel ItemSpacing="2" LineSpacing="2" KeyboardNavigation.TabNavigation="Once">
               <RadioButton Name="BoldColourBrown" Classes="segment" GroupName="BoldColour" IsChecked="{Binding IsBoldBrown}"
@@ -140,10 +137,6 @@
               </RadioButton>
             </WrapPanel>
           </Border>
-          <p:SettingRow.Below>
-            <TextBlock Name="BoldColourStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding BoldColourStatus}" IsVisible="{Binding BoldColourStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
         </p:SettingRow>
         <!-- How wide the text may be (D-037); any other width is dragged on the page. -->
         <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Caption="{Binding TextWidthHint}">
@@ -167,39 +160,23 @@
     <StackPanel Name="HintsSection" Classes="settings-section">
       <StackPanel>
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.HintsSection}" />
-        <p:SettingRow Label="{x:Static t:UiText.NewsInWorkspace}" Info="{x:Static t:UiText.NewsInWorkspaceHint}">
-          <CheckBox Name="NewsInWorkspaceToggle" IsChecked="{Binding ShowsInWorkspaceNews}" AutomationProperties.Name="{x:Static t:UiText.NewsInWorkspace}" AutomationProperties.HelpText="{x:Static t:UiText.NewsInWorkspaceHint}" />
-          <p:SettingRow.Below>
-            <TextBlock Name="InWorkspaceNewsStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding InWorkspaceNewsStatus}" IsVisible="{Binding InWorkspaceNewsStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
+        <p:SettingRow Label="{x:Static t:UiText.NewsInWorkspace}" Info="{x:Static t:UiText.NewsInWorkspaceHint}" Status="{Binding Hints.InWorkspace.Status}">
+          <CheckBox Name="NewsInWorkspaceToggle" IsChecked="{Binding Hints.InWorkspace.Value}" AutomationProperties.Name="{x:Static t:UiText.NewsInWorkspace}" AutomationProperties.HelpText="{x:Static t:UiText.NewsInWorkspaceHint}" />
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.NewsSound}" Info="{x:Static t:UiText.NewsSoundHint}">
-          <CheckBox Name="NewsSoundToggle" IsChecked="{Binding PlaysNewsSound}" AutomationProperties.Name="{x:Static t:UiText.NewsSound}" AutomationProperties.HelpText="{x:Static t:UiText.NewsSoundHint}" />
-          <p:SettingRow.Below>
-            <TextBlock Name="NewsSoundStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding NewsSoundStatus}" IsVisible="{Binding NewsSoundStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
+        <p:SettingRow Label="{x:Static t:UiText.NewsSound}" Info="{x:Static t:UiText.NewsSoundHint}" Status="{Binding Hints.Sound.Status}">
+          <CheckBox Name="NewsSoundToggle" IsChecked="{Binding Hints.Sound.Value}" AutomationProperties.Name="{x:Static t:UiText.NewsSound}" AutomationProperties.HelpText="{x:Static t:UiText.NewsSoundHint}" />
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.PrepareNames}" Caption="{x:Static t:UiText.PrepareNamesCost}" Info="{x:Static t:UiText.PrepareNamesHint}">
-          <CheckBox Name="PrepareNamesToggle" IsChecked="{Binding PreparesNames}" AutomationProperties.Name="{x:Static t:UiText.PrepareNames}" AutomationProperties.HelpText="{x:Static t:UiText.PrepareNamesHint}" />
-          <p:SettingRow.Below>
-            <TextBlock Name="PrepareNamesStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding PrepareNamesStatus}" IsVisible="{Binding PrepareNamesStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
+        <p:SettingRow Label="{x:Static t:UiText.PrepareNames}" Caption="{x:Static t:UiText.PrepareNamesCost}" Info="{x:Static t:UiText.PrepareNamesHint}" Status="{Binding Hints.PrepareNames.Status}">
+          <CheckBox Name="PrepareNamesToggle" IsChecked="{Binding Hints.PrepareNames.Value}" AutomationProperties.Name="{x:Static t:UiText.PrepareNames}" AutomationProperties.HelpText="{x:Static t:UiText.PrepareNamesHint}" />
         </p:SettingRow>
         <p:SettingRow Label="{x:Static t:UiText.RecommendQuestionsSetting}" Info="{x:Static t:UiText.RecommendationsHint}">
-          <CheckBox Name="RecommendQuestionsToggle" IsChecked="{Binding RecommendsQuestions}" AutomationProperties.Name="{x:Static t:UiText.RecommendQuestionsSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
+          <CheckBox Name="RecommendQuestionsToggle" IsChecked="{Binding Hints.Questions.Value}" AutomationProperties.Name="{x:Static t:UiText.RecommendQuestionsSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
         </p:SettingRow>
         <p:SettingRow Label="{x:Static t:UiText.RecommendNodesSetting}" Info="{x:Static t:UiText.RecommendationsHint}">
-          <CheckBox Name="RecommendNodesToggle" IsChecked="{Binding RecommendsNodes}" AutomationProperties.Name="{x:Static t:UiText.RecommendNodesSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
+          <CheckBox Name="RecommendNodesToggle" IsChecked="{Binding Hints.Nodes.Value}" AutomationProperties.Name="{x:Static t:UiText.RecommendNodesSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.AutoPrepareRecommendations}" Caption="{x:Static t:UiText.RecommendationsCost}" Info="{x:Static t:UiText.RecommendationsHint}">
-          <CheckBox Name="AutoPrepareRecommendationsToggle" IsChecked="{Binding AutoPreparesRecommendations}" AutomationProperties.Name="{x:Static t:UiText.AutoPrepareRecommendations}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
-          <p:SettingRow.Below>
-            <TextBlock Name="RecommendationsStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{Binding RecommendationsStatus}" IsVisible="{Binding RecommendationsStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </p:SettingRow.Below>
+        <p:SettingRow Label="{x:Static t:UiText.AutoPrepareRecommendations}" Caption="{x:Static t:UiText.RecommendationsCost}" Info="{x:Static t:UiText.RecommendationsHint}" Status="{Binding Hints.RecommendationsStatus}">
+          <CheckBox Name="AutoPrepareRecommendationsToggle" IsChecked="{Binding Hints.AutoPrepare.Value}" AutomationProperties.Name="{x:Static t:UiText.AutoPrepareRecommendations}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
         </p:SettingRow>
       </StackPanel>
     </StackPanel>
@@ -213,121 +190,10 @@
              show it in the form below; a connection adds a model, the end of the list adds a connection. -->
         <!-- Before the first connection only the ready entry for a server on this computer (requirements §10.11.2, item 5),
              as the form below already makes a new connection. -->
-        <StackPanel Name="ConnectionList" DataContext="{Binding Connections}" x:DataType="vm:ModelConnectionsViewModel" Spacing="10"
-                    Margin="0,6,0,8">
-          <TextBlock Name="ModelRolesHint" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelRolesHint}" IsVisible="{Binding HasConnections}" />
-          <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:ModelConnectionItem">
-                <StackPanel Classes="connection" Margin="0,0,0,10">
-                  <DockPanel Margin="0,0,0,2">
-                    <Button DockPanel.Dock="Right" Classes="quiet small" Content="{x:Static t:UiText.AddModel}" Command="{Binding AddModelCommand}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Classes="connection-name" Text="{Binding Name}" />
-                      <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Details}" />
-                    </StackPanel>
-                  </DockPanel>
-                  <ItemsControl ItemsSource="{Binding Models}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ModelConnectionModel">
-                        <Border Classes="connection-model" Classes.editing="{Binding IsEditing}">
-                          <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
-                              <Button Classes="quiet small" Content="{x:Static t:UiText.UseModel}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}"
-                                      ToolTip.Tip="{Binding UseTip}" AutomationProperties.Name="{Binding UseTip}" />
-                              <Button Classes="quiet small" Content="{x:Static t:UiText.EditModel}" Command="{Binding EditCommand}"
-                                      AutomationProperties.Name="{Binding EditName}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                              <Border Classes="badge accent" VerticalAlignment="Center" IsVisible="{Binding IsCurrent}">
-                                <TextBlock Text="{x:Static t:UiText.CurrentModelBadge}" />
-                              </Border>
-                              <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Summary}" />
-                            </StackPanel>
-                          </DockPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Name="AddConnection" Classes="secondary" Command="{Binding AddConnectionCommand}" IsVisible="{Binding HasConnections}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" />
-                <TextBlock Text="{x:Static t:UiText.AddConnection}" />
-              </StackPanel>
-            </Button>
-            <!-- The ready entry for a model server on this machine (requirements §10.11.2, item 5). -->
-            <Button Name="AddLocalServer" Classes="secondary" Command="{Binding AddLocalServerCommand}" Content="{x:Static t:UiText.AddLocalServer}" />
-          </StackPanel>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="2,-4,0,0">
-            <TextBlock Name="LocalServerHint" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{x:Static t:UiText.LocalServerHint}" />
-            <Button Grid.Column="1" Name="LocalServerHowTo" Classes="quiet small" VerticalAlignment="Center" Content="{x:Static t:UiText.LocalServerHowTo}"
-                    ToolTip.Tip="https://ollama.com/download" Click="OnLocalServerHowTo" />
-          </Grid>
-          <!-- The model for background work (requirements §10.11.2, item 3): the current model unless another is chosen. -->
-          <Grid Name="BackgroundModelRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,8,0,0" IsVisible="{Binding HasConnections}">
-            <TextBlock Classes="field-label" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.BackgroundModelLabel}" />
-            <ComboBox Grid.Column="1" Name="BackgroundModel" Classes="settings" MinWidth="260" HorizontalAlignment="Left"
-                      ItemsSource="{Binding BackgroundChoices}" SelectedItem="{Binding Background}" AutomationProperties.Name="{x:Static t:UiText.BackgroundModelLabel}" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static t:UiText.BackgroundModelHint}" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Name="BackgroundModelStatus" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Text="{Binding BackgroundStatus}" IsVisible="{Binding BackgroundStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </Grid>
+        <StackPanel Name="ConnectionList">
+          <s:ModelConnectionsView DataContext="{Binding Connections}" />
         </StackPanel>
-        <StackPanel DataContext="{Binding Model}" x:DataType="vm:ModelSettingsViewModel" Spacing="12">
-          <!-- What the form below edits, under the list (onboarding shows the form alone, without this heading). -->
-          <TextBlock Name="ModelFormHeading" Classes="connection-name" Margin="2,0,0,-4" Text="{Binding Heading}" />
-          <p:ModelSettingsForm Name="ModelForm" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,0">
-            <Button Name="SaveModel" Classes="primary" Content="{x:Static t:UiText.Save}" Command="{Binding SaveCommand}" />
-            <Button Name="TestModel" Classes="secondary" Content="{x:Static t:UiText.TestConnection}" Command="{Binding TestCommand}"
-                    ToolTip.Tip="{x:Static t:UiText.TestCostTip}" />
-            <TextBlock Classes="caption" VerticalAlignment="Center" Margin="4,0,0,0" Text="{x:Static t:UiText.TestCostHint}" />
-            <!-- 移除密钥 (D2 §2.3), as the web search key has; asks first only while requests use the key. -->
-            <Button Name="RemoveModelKey" Classes="quiet" Margin="4,0,0,0" Content="{x:Static t:UiText.RemoveModelKey}" Command="{Binding RemoveKeyCommand}"
-                    IsVisible="{Binding CanRemoveKey}" />
-          </StackPanel>
-          <!-- Removing what the form shows (requirements §10.11.2, item 9): the model alone while its connection holds others, or
-               the connection with its models and key. Both ask first. -->
-          <StackPanel Name="ModelRemovals" Orientation="Horizontal" Spacing="4" Margin="-6,-6,0,0" IsVisible="{Binding EditsSavedModel}">
-            <Button Name="RemoveModel" Classes="quiet small" Content="{x:Static t:UiText.RemoveModel}" Command="{Binding RemoveModelCommand}"
-                    IsVisible="{Binding CanRemoveModel}" />
-            <Button Name="RemoveConnection" Classes="quiet small" Content="{x:Static t:UiText.RemoveConnection}" Command="{Binding RemoveConnectionCommand}" />
-          </StackPanel>
-          <Border Name="ModelRemovalConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingRemoval}">
-            <StackPanel Spacing="6">
-              <TextBlock Name="ModelRemovalQuestion" TextWrapping="Wrap" Text="{Binding RemovalQuestion}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Name="ModelRemovalYes" Classes="danger small" Content="{x:Static t:UiText.ConfirmRemove}" Command="{Binding ConfirmRemovalCommand}" />
-                <Button Classes="quiet small" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRemovalCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <Border Name="ModelKeyRemovalConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeyRemoval}">
-            <StackPanel Spacing="6">
-              <TextBlock TextWrapping="Wrap" Text="{Binding KeyRemovalQuestion}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Name="ModelKeyRemovalYes" Classes="danger small" Content="{x:Static t:UiText.StopAndRemoveKey}" Command="{Binding ConfirmKeyRemovalCommand}" />
-                <Button Classes="quiet small" Content="{x:Static t:UiText.KeepKey}" Command="{Binding CancelKeyRemovalCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <TextBlock Name="ModelStatus" v:Motion.Appear="Fade" Margin="2,0,0,0" Text="{Binding Status}" TextWrapping="Wrap" FontSize="13"
-                     Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
-                     IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <!-- A failed test or model list: the failure block (D2 §2.1). -->
-          <Border Name="ModelFailure" Classes="notice error" HorizontalAlignment="Left" MaxWidth="640" IsVisible="{Binding HasFailure}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <v:FailureBlock Name="ModelFailureBlock" DataContext="{Binding Failure}" />
-            </DockPanel>
-          </Border>
-        </StackPanel>
+        <s:ModelFormView DataContext="{Binding Model}" />
       </StackPanel>
     </StackPanel>
 
@@ -335,17 +201,7 @@
          and the count under it says how much is used. -->
     <StackPanel Name="NoteSection" Classes="settings-section">
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.PersonalNoteSection}" />
-      <StackPanel Classes="settings-block" DataContext="{Binding Note}" x:DataType="vm:PersonalNotePanel" Spacing="8" Margin="0,4,0,0">
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.PersonalNoteIntro}" />
-        <TextBox Name="PersonalNoteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="220"
-                 MaxLength="{x:Static vm:PersonalNotePanel.MaxLength}" Text="{Binding Text}"
-                 PlaceholderText="{x:Static t:UiText.PersonalNotePlaceholder}"
-                 AutomationProperties.Name="{x:Static t:UiText.PersonalNoteSection}" AutomationProperties.HelpText="{x:Static t:UiText.PersonalNoteIntro}" />
-        <TextBlock Name="PersonalNoteCount" Classes="caption" HorizontalAlignment="Right" Margin="0,-2,2,0"
-                   Classes.warning="{Binding IsFull}" Text="{Binding CountText}" />
-        <TextBlock Name="PersonalNoteStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap"
-                   Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
+      <s:PersonalNoteView DataContext="{Binding Note}" />
     </StackPanel>
 
     <!-- 工具 (requirements §10.4.4, agent platform phase 2): 使用工具 and a run's limits; greyed out with the reason while the
@@ -354,281 +210,18 @@
     <StackPanel Name="ToolsSection">
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.SettingsTools}" />
       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ToolsIntro}" />
-      <StackPanel DataContext="{Binding Tools}" x:DataType="vm:ToolSettingsPanel">
-        <TextBlock Name="ToolsUnavailable" Classes="caption" TextWrapping="Wrap" Margin="0,8,0,0" Text="{x:Static t:UiText.ToolsUnavailable}"
-                   IsVisible="{Binding IsUnavailable}" />
-        <StackPanel IsEnabled="{Binding IsAvailable}">
-          <p:SettingRow Label="{x:Static t:UiText.UseTools}" Info="{x:Static t:UiText.UseToolsHint}">
-            <CheckBox Name="UseToolsToggle" IsChecked="{Binding UsesTools}" AutomationProperties.Name="{x:Static t:UiText.UseTools}" AutomationProperties.HelpText="{x:Static t:UiText.UseToolsHint}" />
-          </p:SettingRow>
-          <p:SettingRow Label="{x:Static t:UiText.RunLimitsTitle}" Info="{x:Static t:UiText.RunLimitsHint}">
-            <Grid Name="RunLimits" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
-                  IsEnabled="{Binding UsesTools}" HorizontalAlignment="Left">
-              <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitModelRequests}" />
-              <NumericUpDown Grid.Column="1" Name="LimitModelRequests" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
-                             Minimum="{x:Static vm:ToolSettingsPanel.MinModelRequests}" Maximum="{x:Static vm:ToolSettingsPanel.MaxModelRequests}"
-                             Value="{Binding ModelRequests}" AutomationProperties.Name="{x:Static t:UiText.LimitModelRequests}" />
-              <TextBlock Grid.Row="1" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitToolCalls}" />
-              <NumericUpDown Grid.Row="1" Grid.Column="1" Name="LimitToolCalls" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
-                             Minimum="{x:Static vm:ToolSettingsPanel.MinToolCalls}" Maximum="{x:Static vm:ToolSettingsPanel.MaxToolCalls}"
-                             Value="{Binding ToolCalls}" AutomationProperties.Name="{x:Static t:UiText.LimitToolCalls}" />
-              <TextBlock Grid.Row="2" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,6" Text="{x:Static t:UiText.LimitMinutes}" />
-              <NumericUpDown Grid.Row="2" Grid.Column="1" Name="LimitMinutes" Width="150" Margin="0,0,0,6" FormatString="0" Increment="1"
-                             Minimum="{x:Static vm:ToolSettingsPanel.MinMinutes}" Maximum="{x:Static vm:ToolSettingsPanel.MaxMinutes}"
-                             Value="{Binding Minutes}" AutomationProperties.Name="{x:Static t:UiText.LimitMinutes}" />
-              <TextBlock Grid.Row="3" Classes="caption" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.LimitTokens}" />
-              <NumericUpDown Grid.Row="3" Grid.Column="1" Name="LimitTokens" Width="150" FormatString="N0" Increment="10000"
-                             Minimum="{x:Static vm:ToolSettingsPanel.MinTokens}" Maximum="{x:Static vm:ToolSettingsPanel.MaxTokens}"
-                             Value="{Binding Tokens}" AutomationProperties.Name="{x:Static t:UiText.LimitTokens}" />
-            </Grid>
-            <p:SettingRow.Below>
-              <StackPanel>
-                <Button Name="RestoreLimits" Classes="quiet small" HorizontalAlignment="Right" Margin="0,6,0,0"
-                        Content="{x:Static t:UiText.RestoreDefaultLimits}" Command="{Binding RestoreDefaultsCommand}" IsEnabled="{Binding UsesTools}" />
-                <TextBlock Name="ToolSettingsStatus" v:Motion.Appear="Fade" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                           Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
-                           Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              </StackPanel>
-            </p:SettingRow.Below>
-          </p:SettingRow>
-        </StackPanel>
-      </StackPanel>
+      <s:ToolSettingsView DataContext="{Binding Tools}" />
       <StackPanel Classes="settings-block">
       <!-- 设置 › 工具 › 网络搜索 (requirements §10.4.5): the service, the key (only whether it is set), test, the switch's default. -->
-      <StackPanel Name="WebSearchSection" DataContext="{Binding Tools.Web}" x:DataType="vm:WebSearchSettingsPanel">
-        <TextBlock Name="WebSearchHeading" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,2" Text="{x:Static t:UiText.WebSearchSettingsTitle}" />
-        <TextBlock Classes="caption" Margin="0,0,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchSettingsIntro}" />
-        <TextBlock Name="WebSearchOffReason" Classes="caption" Margin="0,4,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchToolsOff}"
-                   IsVisible="{Binding $parent[UserControl].((vm:SettingsHomeViewModel)DataContext).Tools.IsTurnedOff, FallbackValue=False}" />
-        <Border Classes="card settings">
-          <Grid Classes="labelled" RowDefinitions="Auto,Auto,Auto,Auto,Auto" IsEnabled="{Binding IsAvailable}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Classes="field-label" Text="{x:Static t:UiText.WebSearchService}" />
-            <TextBlock Grid.Column="1" Name="WebSearchServiceName" Text="{Binding ServiceName}" VerticalAlignment="Center" />
-            <TextBlock Grid.Row="1" Classes="field-label" Margin="0,11,0,0" VerticalAlignment="Top" Text="{x:Static t:UiText.WebSearchKey}" />
-            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" Spacing="6">
-              <TextBlock Name="WebSearchKeyState" Classes="caption" Text="{Binding KeyState}" />
-              <!-- Without room beside the box the buttons go under it together. -->
-              <WrapPanel ItemSpacing="8" LineSpacing="8">
-                <TextBox Name="WebSearchKeyBox" Width="260" PasswordChar="•" Text="{Binding NewKey}" PlaceholderText="{x:Static t:UiText.WebSearchKeyPlaceholder}"
-                         AutomationProperties.Name="{x:Static t:UiText.WebSearchKey}" />
-                <WrapPanel ItemSpacing="8" LineSpacing="8">
-                  <Button Name="WebSearchSaveKey" Classes="secondary" Content="{x:Static t:UiText.WebSearchKeySave}" Command="{Binding SaveKeyCommand}" />
-                  <Button Name="WebSearchTest" Classes="quiet" Content="{x:Static t:UiText.WebSearchTest}" Command="{Binding TestCommand}"
-                          ToolTip.Tip="{x:Static t:UiText.WebSearchTestTip}" />
-                  <Button Name="WebSearchRemoveKey" Classes="quiet" Content="{x:Static t:UiText.WebSearchKeyRemove}" Command="{Binding RemoveKeyCommand}"
-                          IsVisible="{Binding HasKey}" />
-                </WrapPanel>
-              </WrapPanel>
-            </StackPanel>
-            <TextBlock Grid.Row="2" Classes="field-label" Margin="0,16,0,0" Padding="0" MaxWidth="96" HorizontalAlignment="Left"
-                       Text="{x:Static t:UiText.WebSearchDefault}" TextWrapping="Wrap" />
-            <StackPanel Grid.Row="2" Grid.Column="1" Name="WebSearchDefaultChoice" Orientation="Horizontal" Spacing="16" Margin="0,16,0,0">
-              <RadioButton GroupName="WebSearchDefault" Content="{x:Static t:UiText.WebSearchAuto}" IsChecked="{Binding IsAuto}" />
-              <RadioButton GroupName="WebSearchDefault" Content="{x:Static t:UiText.WebSearchOn}" IsChecked="{Binding IsOn}" />
-              <RadioButton GroupName="WebSearchDefault" Content="{x:Static t:UiText.WebSearchOff}" IsChecked="{Binding IsOff}" />
-            </StackPanel>
-            <TextBlock Grid.Row="3" Grid.Column="1" Name="WebSearchStatus" v:Motion.Appear="Fade" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
-                       Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
-                       Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <!-- A failed test: the failure block (D2 §2.1). -->
-            <Border Grid.Row="4" Grid.Column="1" Name="WebSearchFailure" Classes="notice error" HorizontalAlignment="Left" Margin="0,10,0,0"
-                    IsVisible="{Binding HasFailure}">
-              <DockPanel>
-                <TextBlock Classes="notice-icon" Text="!" />
-                <v:FailureBlock Name="WebSearchFailureBlock" DataContext="{Binding Failure}" />
-              </DockPanel>
-            </Border>
-          </Grid>
-        </Border>
+      <StackPanel Name="WebSearchSection">
+        <s:WebSearchSettingsView DataContext="{Binding Tools.Web}" />
       </StackPanel>
       </StackPanel>
       <StackPanel Classes="settings-block">
       <!-- 设置 › 工具 › MCP 服务器 (requirements §10.4.6): add with a confirmation of what runs, each server's state, its tools
            off until enabled, each enabled tool's risk. -->
-      <StackPanel Name="McpSection" DataContext="{Binding Tools.Mcp}" x:DataType="vm:McpServersPanel">
-        <TextBlock Name="McpHeading" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,2" Text="{x:Static t:UiText.McpSettingsTitle}" />
-        <TextBlock Classes="caption" Margin="0,0,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.McpSettingsIntro}" />
-        <TextBlock Name="McpOffReason" Classes="caption" Margin="0,4,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchToolsOff}"
-                   IsVisible="{Binding $parent[UserControl].((vm:SettingsHomeViewModel)DataContext).Tools.IsTurnedOff, FallbackValue=False}" />
-        <Border Classes="card settings">
-          <StackPanel Spacing="12" IsEnabled="{Binding IsAvailable}">
-            <TextBlock Name="McpNoServers" Classes="caption" Text="{x:Static t:UiText.McpNoServers}" IsVisible="{Binding !HasServers}" />
-            <ItemsControl Name="McpServerList" ItemsSource="{Binding Servers}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:McpServerItem">
-                  <Border Classes="mcp-server">
-                    <StackPanel Spacing="6">
-                      <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
-                          <Button Name="McpStart" Classes="secondary small" Content="{Binding StartLabel}" Command="{Binding StartCommand}" />
-                          <Button Name="McpStop" Classes="quiet small" Content="{x:Static t:UiText.McpStop}" Command="{Binding StopCommand}" />
-                          <Button Name="McpRemove" Classes="quiet small" Content="{x:Static t:UiText.McpRemove}" Command="{Binding AskRemoveCommand}" />
-                        </StackPanel>
-                        <!-- A long name takes more lines; its kind and state stay beside it. -->
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left" VerticalAlignment="Center">
-                          <TextBlock Name="McpServerName" FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                          <Border Grid.Column="1" Classes="badge"><TextBlock Text="{Binding Kind}" /></Border>
-                          <TextBlock Grid.Column="2" Name="McpServerState" Classes="caption" Classes.error="{Binding IsProblem}" Text="{Binding StateText}" VerticalAlignment="Center" />
-                        </Grid>
-                      </DockPanel>
-                      <SelectableTextBlock Name="McpServerTarget" Classes="address muted" Text="{Binding Target}" TextWrapping="Wrap" />
-                      <!-- A failed or halted server: the failure block (D2 §2.1), its recent output in the details. -->
-                      <Border Name="McpServerFailure" Classes="notice error" HorizontalAlignment="Left" IsVisible="{Binding HasFailure}">
-                        <DockPanel>
-                          <TextBlock Classes="notice-icon" Text="!" />
-                          <v:FailureBlock Name="McpServerError" DataContext="{Binding Failure}" />
-                        </DockPanel>
-                      </Border>
-                      <Border Classes="notice warning" IsVisible="{Binding IsConfirmingRemove}">
-                        <StackPanel Spacing="6">
-                          <TextBlock TextWrapping="Wrap" Text="{x:Static t:UiText.McpRemoveHint}" />
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Name="McpRemoveConfirm" Classes="danger small" Content="{x:Static t:UiText.McpRemoveConfirm}" Command="{Binding RemoveCommand}" />
-                            <Button Classes="quiet small" Content="{x:Static t:UiText.McpCancel}" Command="{Binding CancelRemoveCommand}" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Border>
-                      <!-- A server's tools (2026-11-19): expanded in a scroll area with a filter, or only the enabled ones. -->
-                      <DockPanel Margin="0,4,0,0">
-                        <Button DockPanel.Dock="Right" Name="McpToolsToggle" Classes="quiet small" Command="{Binding ToggleToolsCommand}"
-                                IsVisible="{Binding HasToggle}">
-                          <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Text="{Binding ToggleLabel}" VerticalAlignment="Center" />
-                            <PathIcon Classes="mcp-tools-chevron" Classes.expanded="{Binding IsExpanded}" Data="{StaticResource IconChevronDown}" />
-                          </StackPanel>
-                        </Button>
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <TextBlock Classes="caption" FontWeight="SemiBold" Text="{x:Static t:UiText.McpToolsHeading}" />
-                          <TextBlock Name="McpToolCount" Classes="caption" Text="{Binding ToolCount}" />
-                        </StackPanel>
-                      </DockPanel>
-                      <TextBox Name="McpToolFilter" Width="240" HorizontalAlignment="Left" Text="{Binding Filter}"
-                               PlaceholderText="{x:Static t:UiText.McpToolsFilterPlaceholder}" IsVisible="{Binding ShowsFilter}"
-                               AutomationProperties.Name="{x:Static t:UiText.McpToolsFilterPlaceholder}" />
-                      <TextBlock Classes="caption" Text="{x:Static t:UiText.McpToolsNotListed}" IsVisible="{Binding HasNoListing}" />
-                      <TextBlock Name="McpToolsEmpty" Classes="caption" Text="{Binding EmptyNote}" IsVisible="{Binding HasEmptyNote}" />
-                      <ScrollViewer Name="McpToolScroll" MaxHeight="360" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                      <ItemsControl Name="McpToolList" ItemsSource="{Binding VisibleTools}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:McpToolItem">
-                            <!-- On a narrow page the risk goes under the rest (Styles/Settings.axaml). -->
-                            <Grid Classes="mcp-tool-line" v:Narrow.Below="520" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4">
-                              <CheckBox Name="McpToolToggle" VerticalAlignment="Top" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}"
-                                        ToolTip.Tip="{x:Static t:UiText.McpEnableTool}" />
-                              <StackPanel Grid.Column="1" Spacing="2" Margin="2,4,12,0">
-                                <WrapPanel ItemSpacing="6" LineSpacing="2">
-                                  <TextBlock Name="McpToolName" Classes="address" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                  <Border Classes="badge" IsVisible="{Binding DeclaresReadOnly}"><TextBlock Text="{x:Static t:UiText.McpDeclaresReadOnly}" /></Border>
-                                </WrapPanel>
-                                <TextBlock Classes="caption" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                           IsVisible="{Binding HasDescription}" ToolTip.Tip="{Binding Description}" />
-                                <TextBlock Name="McpToolDisabledReason" Classes="caption warning" FontSize="12" Text="{Binding DisabledReason}" TextWrapping="Wrap"
-                                           IsVisible="{Binding HasDisabledReason}" />
-                              </StackPanel>
-                              <ComboBox Name="McpToolRisk" Classes="settings mcp-tool-risk" MinWidth="260" VerticalAlignment="Top"
-                                        ItemsSource="{x:Static vm:McpToolItem.Risks}" SelectedIndex="{Binding RiskIndex}" IsVisible="{Binding IsOn}"
-                                        AutomationProperties.Name="{x:Static t:UiText.McpRiskLabel}" />
-                            </Grid>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      </ScrollViewer>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <Button Name="McpAdd" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.McpAdd}" Command="{Binding StartAddCommand}"
-                    IsVisible="{Binding IsIdle}" />
-
-            <!-- 添加: the form. -->
-            <Grid Classes="labelled" Name="McpAddForm" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding IsAdding}">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="McpLabel" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="16" Margin="0,0,0,10">
-                <RadioButton Name="McpKindCommand" GroupName="McpKind" Content="{x:Static t:UiText.McpKindCommand}" IsChecked="{Binding IsCommand}" />
-                <RadioButton Name="McpKindHttp" GroupName="McpKind" Content="{x:Static t:UiText.McpKindHttp}" IsChecked="{Binding IsHttp}" />
-              </StackPanel>
-              <TextBlock Grid.Row="1" Classes="field-label" Text="{x:Static t:UiText.McpName}" />
-              <TextBox Grid.Row="1" Grid.Column="1" Name="McpNewName" Text="{Binding NewName}" PlaceholderText="{x:Static t:UiText.McpNamePlaceholder}"
-                       AutomationProperties.Name="{x:Static t:UiText.McpName}" />
-              <TextBlock Grid.Row="2" Classes="field-label" Margin="0,10,0,0" Text="{x:Static t:UiText.McpCommand}" IsVisible="{Binding IsCommand}" />
-              <TextBox Grid.Row="2" Grid.Column="1" Name="McpNewCommand" Margin="0,10,0,0" Classes="mono" Text="{Binding NewCommand}"
-                       PlaceholderText="{x:Static t:UiText.McpCommandPlaceholder}" IsVisible="{Binding IsCommand}" AutomationProperties.Name="{x:Static t:UiText.McpCommand}" />
-              <TextBlock Grid.Row="3" Classes="field-label" Margin="0,10,0,0" VerticalAlignment="Top" Text="{x:Static t:UiText.McpArguments}" IsVisible="{Binding IsCommand}" />
-              <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,10,0,0" Spacing="4" IsVisible="{Binding IsCommand}">
-                <TextBox Name="McpNewArguments" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" Text="{Binding NewArguments}"
-                         AutomationProperties.Name="{x:Static t:UiText.McpArguments}" />
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.McpArgumentsHint}" />
-                <TextBlock Name="McpArgumentsPlain" Classes="caption warning" TextWrapping="Wrap" Text="{x:Static t:UiText.McpArgumentsPlain}" />
-              </StackPanel>
-              <TextBlock Grid.Row="4" Classes="field-label" Margin="0,10,0,0" VerticalAlignment="Top" Text="{x:Static t:UiText.McpEnvironment}" IsVisible="{Binding IsCommand}" />
-              <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,10,0,0" Spacing="4" IsVisible="{Binding IsCommand}">
-                <TextBox Name="McpNewEnvironment" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" Text="{Binding NewEnvironment}"
-                         AutomationProperties.Name="{x:Static t:UiText.McpEnvironment}" />
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.McpEnvironmentHint}" />
-              </StackPanel>
-              <TextBlock Grid.Row="2" Classes="field-label" Margin="0,10,0,0" Text="{x:Static t:UiText.McpUrl}" IsVisible="{Binding IsHttp}" />
-              <TextBox Grid.Row="2" Grid.Column="1" Name="McpNewUrl" Margin="0,10,0,0" Classes="mono" Text="{Binding NewUrl}"
-                       PlaceholderText="{x:Static t:UiText.McpUrlPlaceholder}" IsVisible="{Binding IsHttp}" AutomationProperties.Name="{x:Static t:UiText.McpUrl}" />
-              <TextBlock Grid.Row="3" Classes="field-label" Margin="0,10,0,0" VerticalAlignment="Top" Text="{x:Static t:UiText.McpHeaderName}" IsVisible="{Binding IsHttp}" />
-              <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,10,0,0" Spacing="6" IsVisible="{Binding IsHttp}">
-                <WrapPanel ItemSpacing="8" LineSpacing="8">
-                  <TextBox Name="McpNewHeaderName" Width="200" Text="{Binding NewHeaderName}" PlaceholderText="{x:Static t:UiText.McpHeaderNamePlaceholder}"
-                           AutomationProperties.Name="{x:Static t:UiText.McpHeaderName}" />
-                  <TextBox Name="McpNewHeaderValue" Width="240" PasswordChar="•" Text="{Binding NewHeaderValue}" PlaceholderText="{x:Static t:UiText.McpHeaderValuePlaceholder}" />
-                </WrapPanel>
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.McpOAuthNote}" />
-              </StackPanel>
-              <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
-                <Button Name="McpReview" Classes="primary" Content="{x:Static t:UiText.McpReview}" Command="{Binding ReviewCommand}" />
-                <Button Classes="quiet" Content="{x:Static t:UiText.McpCancel}" Command="{Binding CancelAddCommand}" />
-              </StackPanel>
-            </Grid>
-
-            <!-- 确认: exactly what will run, or which address (requirements §10.4.6). -->
-            <Border Name="McpConfirm" Classes="notice warning" IsVisible="{Binding IsConfirming}">
-              <StackPanel Spacing="8">
-                <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.McpConfirmTitle}" />
-                <StackPanel Spacing="8" IsVisible="{Binding PreviewIsCommand}">
-                  <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmCommand}" />
-                  <Border Classes="arguments">
-                    <SelectableTextBlock Name="McpConfirmCommandLine" Classes="arguments" Text="{Binding PreviewCommandLines}" TextWrapping="Wrap" />
-                  </Border>
-                  <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmFolder}" />
-                  <SelectableTextBlock Name="McpConfirmFolder" Classes="address" Text="{Binding Preview.WorkingDirectory}" TextWrapping="Wrap" />
-                  <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmEnvironment}" />
-                  <SelectableTextBlock Name="McpConfirmEnvironment" Classes="address" Text="{Binding PreviewEnvironment}" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Spacing="8" IsVisible="{Binding !PreviewIsCommand}">
-                  <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmUrl}" />
-                  <SelectableTextBlock Name="McpConfirmUrl" Classes="address" Text="{Binding Preview.Url}" TextWrapping="Wrap" />
-                  <TextBlock Classes="caption" Text="{x:Static t:UiText.McpConfirmHeader}" />
-                  <SelectableTextBlock Name="McpConfirmHeader" Classes="address" Text="{Binding PreviewHeader}" TextWrapping="Wrap" />
-                  <TextBlock Name="McpConfirmPlainHeader" Classes="warning" TextWrapping="Wrap" Text="{x:Static t:UiText.McpConfirmPlainHeader}"
-                             IsVisible="{Binding Preview.HeaderInPlainText, FallbackValue=False}" />
-                </StackPanel>
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.McpConfirmNote}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Name="McpConfirmAdd" Classes="primary" Content="{x:Static t:UiText.McpConfirm}" Command="{Binding ConfirmCommand}" />
-                  <Button Classes="secondary" Content="{x:Static t:UiText.McpBack}" Command="{Binding BackToFormCommand}" />
-                  <Button Classes="quiet" Content="{x:Static t:UiText.McpCancel}" Command="{Binding CancelAddCommand}" />
-                </StackPanel>
-              </StackPanel>
-            </Border>
-
-            <TextBlock Name="McpStatus" v:Motion.Appear="Fade" FontSize="12" TextWrapping="Wrap"
-                       Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
-                       Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
-        </Border>
+      <StackPanel Name="McpSection">
+        <s:McpServersView DataContext="{Binding Tools.Mcp}" />
       </StackPanel>
       </StackPanel>
     </StackPanel>

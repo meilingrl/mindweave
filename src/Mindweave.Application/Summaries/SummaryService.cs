@@ -82,6 +82,7 @@ public sealed class SummaryService : ISummaries
     private readonly IContextSummaryStore _contextSummaries;
     private readonly SummaryLinks.SummaryLinkService _links;
     private readonly GenerationCoordinator _generation;
+    private readonly ILogger<SummaryService> _logger;
     private readonly ContextBudgets _budgets;
     private readonly StorageHealth _health;
     private readonly SummaryDrafts _drafts;
@@ -122,11 +123,12 @@ public sealed class SummaryService : ISummaries
         _drafts = drafts;
         _models = models;
         _clock = clock;
-        _naming = new SummaryNaming(summaries, conversations, generation, health, models, clock, logger, id => Changed?.Invoke(this, id));
+        _logger = logger;
+        _naming = new SummaryNaming(summaries, conversations, generation, health, models, clock, logger, id => Notify.All(Changed, this, id, _logger));
         _generation.SummaryTaskFinished += (_, task) =>
         {
             _naming.OnTaskFinished(task);
-            Changed?.Invoke(this, task.ConversationId);
+            Notify.All(Changed, this, task.ConversationId, _logger);
         };
     }
 
@@ -138,7 +140,7 @@ public sealed class SummaryService : ISummaries
     {
         foreach (var id in conversations)
         {
-            Changed?.Invoke(this, id);
+            Notify.All(Changed, this, id, _logger);
         }
     }
 
@@ -249,7 +251,7 @@ public sealed class SummaryService : ISummaries
 
         var turns = new ChatRequest(model, [.. system, .. ContextCompressor.Unsummarized(plan).Turns]);
         await _generation.EnqueueOrCancelAsync(new SummaryWork(task, turns, plan, budget, output => SaveAsync(task, output))).ConfigureAwait(false);
-        Changed?.Invoke(this, conversation);
+        Notify.All(Changed, this, conversation, _logger);
         return new SummarizeOutcome(null, task.Id);
     }
 
@@ -307,7 +309,7 @@ public sealed class SummaryService : ISummaries
                 await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
             }
 
-            Changed?.Invoke(this, detail.Node.Conversation);
+            Notify.All(Changed, this, detail.Node.Conversation, _logger);
         }
 
         return result.NewCurrent;
@@ -347,7 +349,7 @@ public sealed class SummaryService : ISummaries
         await _drafts.DiscardAsync(node, generation, revision).ConfigureAwait(false);
         if (before is not null)
         {
-            Changed?.Invoke(this, before.Node.Conversation);
+            Notify.All(Changed, this, before.Node.Conversation, _logger);
         }
     }
 
@@ -376,7 +378,7 @@ public sealed class SummaryService : ISummaries
             await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
             if (before is not null)
             {
-                Changed?.Invoke(this, before.Node.Conversation);
+                Notify.All(Changed, this, before.Node.Conversation, _logger);
             }
 
             return saved;
@@ -524,7 +526,7 @@ public sealed class SummaryService : ISummaries
         await operation().ConfigureAwait(false);
         if (before is not null)
         {
-            Changed?.Invoke(this, before.Node.Conversation);
+            Notify.All(Changed, this, before.Node.Conversation, _logger);
         }
     }
 

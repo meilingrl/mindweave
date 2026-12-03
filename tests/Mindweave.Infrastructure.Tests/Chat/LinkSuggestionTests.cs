@@ -322,6 +322,22 @@ public class LinkSuggestionTests
         Assert.Equal(0, await h.CountAsync("link_suggestion"));
     }
 
+    /// <summary>Health check C4-1: while an exit holds the queue closed, 建议关联 is unavailable and nothing is asked.</summary>
+    [Fact]
+    public async Task Suggesting_during_an_exit_is_unavailable()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await FourAsync(h);
+        var asked = h.Client.Requests.Count;
+
+        await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(RecommendationOutcome.Refused(RecommendationProblem.Unavailable), await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct));
+        Assert.Equal(asked, h.Client.Requests.Count);
+
+        h.Generation.Reopen();
+        Assert.Equal(2, (await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct)).Added);
+    }
+
     [Fact]
     public async Task Ignore_all_ignores_every_pending_one_and_a_paused_storage_changes_nothing()
     {

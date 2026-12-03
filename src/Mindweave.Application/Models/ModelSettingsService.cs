@@ -218,7 +218,7 @@ public sealed partial class ModelSettingsService(
         }
 
         await store.SetRoleAsync(ModelRole.Background, modelConfigId, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
     }
 
     /// <summary>A usable snapshot: a key is saved, or none is needed because the server is on this machine.</summary>
@@ -243,7 +243,7 @@ public sealed partial class ModelSettingsService(
         }
 
         await store.SetActiveAsync(modelConfigId, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
     }
 
     /// <summary>Which model, and which connection while it exists, wrote each of these answers (requirements §10.11.2, item 7).</summary>
@@ -362,7 +362,7 @@ public sealed partial class ModelSettingsService(
             await retired.RetireAsync(replaced, cancellationToken).ConfigureAwait(false);
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
         await retired.CleanUpAsync(cancellationToken).ConfigureAwait(false);
         return saved;
     }
@@ -412,7 +412,7 @@ public sealed partial class ModelSettingsService(
         }
 
         LogConnectionRemoved(logger, models.Count);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
         return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
     }
 
@@ -439,7 +439,7 @@ public sealed partial class ModelSettingsService(
         }
 
         await store.DeleteModelAsync(modelConfigId, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
         return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
     }
 
@@ -498,7 +498,7 @@ public sealed partial class ModelSettingsService(
         // A task accepted between the stop and the delete still names the reference; when it ends it finds no key and says
         // so. Retired, the reference is deleted again then: harmless, as the item is gone.
         await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
         return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
     }
 
