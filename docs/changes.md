@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.65 · 2026-12-03
+
+- Fixed the `performance` workflow failing at random on the case of opening 60 turns: it checked the single longest of some 200 render steps, which is the runner's worst pause; it now checks their 95th percentile, still as a direct reaction (about 0.1 s), and reports the longest (health check M-1, testing.md "Performance")
+- Try: `scripts/perf.sh` on a quiet Mac; the case reads about 33 ms against its baseline
+- Not verified: the new measure on a GitHub runner, until the next push
+
 ## 0.6.64 · 2026-12-03
 
 - Added a format check to CI: `dotnet format --verify-no-changes` runs on the Linux job before the build (health check M-2)
