@@ -34,6 +34,11 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
     private SqliteWriteQueue? _writer;
     private int _disposed;
 
+    // Reads admitted and not yet finished: each has a connection of its own to the file, which closing must wait for.
+    private readonly Lock _readGate = new();
+    private int _reads;
+    private TaskCompletionSource? _readsEnded;
+
     public SqliteDatabase(AppPaths paths, MigrationCatalog catalog, TimeProvider time, ILogger<SqliteDatabase> logger, SqliteDatabaseOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -299,15 +304,48 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
         await Task.Run(() => SqliteDiskProbe.Write(_paths.DataDirectory), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Runs <paramref name="work"/> on a fresh read-only connection in one snapshot; it never waits for the writer.</summary>
+    /// <summary>
+    /// Runs <paramref name="work"/> on a fresh read-only connection in one snapshot; it never waits for the writer. The read
+    /// is admitted only while the database is open, and closing waits for it, so no connection to the file outlives the close.
+    /// </summary>
     public Task<T> ReadAsync<T>(Func<SqliteConnection, T> work, CancellationToken cancellationToken)
     {
-        if (!IsOpen)
+        lock (_readGate)
         {
-            throw new InvalidOperationException("The database is not open.");
+            if (!IsOpen)
+            {
+                throw new InvalidOperationException("The database is not open.");
+            }
+
+            _reads++;
         }
 
-        return Task.Run(
+        return ReadAdmittedAsync(work, cancellationToken);
+    }
+
+    private async Task<T> ReadAdmittedAsync<T>(Func<SqliteConnection, T> work, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadCoreAsync(work, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            TaskCompletionSource? ended = null;
+            lock (_readGate)
+            {
+                if (--_reads == 0)
+                {
+                    (ended, _readsEnded) = (_readsEnded, null);
+                }
+            }
+
+            ended?.TrySetResult();
+        }
+    }
+
+    private Task<T> ReadCoreAsync<T>(Func<SqliteConnection, T> work, CancellationToken cancellationToken) =>
+        Task.Run(
             () =>
             {
                 using var connection = SqliteConnections.OpenReadOnly(_paths.DatabasePath);
@@ -340,7 +378,6 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
                 return result;
             },
             cancellationToken);
-    }
 
     public async Task DrainAsync()
     {
@@ -419,13 +456,30 @@ public sealed partial class SqliteDatabase : IDatabaseLifecycle, IDatabaseBackup
         }
     }
 
+    /// <summary>
+    /// Admits no more reads, drains queued writes and closes the writer, then waits for the reads already admitted: when it
+    /// returns, no connection of this instance holds the file (Windows refuses to move or replace an open one).
+    /// </summary>
     private async Task CloseCoreAsync()
     {
-        var writer = Interlocked.Exchange(ref _writer, null);
+        SqliteWriteQueue? writer;
+        Task readsEnded = Task.CompletedTask;
+        lock (_readGate)
+        {
+            writer = Interlocked.Exchange(ref _writer, null);
+            if (_reads > 0)
+            {
+                _readsEnded ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                readsEnded = _readsEnded.Task;
+            }
+        }
+
         if (writer is not null)
         {
             await writer.DisposeAsync().ConfigureAwait(false);
         }
+
+        await readsEnded.ConfigureAwait(false);
     }
 
     /// <param name="restoredFrom">
