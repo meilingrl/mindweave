@@ -2,6 +2,7 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -67,7 +68,7 @@ public class StoreGuardTests
     {
         var held = h.Client.Hold("x");
         var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         await h.Generation.StopAsync(sent.Answer!.Value);
 
         // Re-create a streaming row directly so the guards can be exercised without the coordinator.

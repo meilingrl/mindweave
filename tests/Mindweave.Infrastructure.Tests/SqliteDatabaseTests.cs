@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Mindweave.Application.Startup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests;
 
@@ -571,7 +572,7 @@ public sealed class SqliteDatabaseTests : IDisposable
 
         // The checkpoint waits for the reader only briefly (200 ms), not the connection's 5 s busy timeout.
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        await database.DrainAsync().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        await database.DrainAsync().WaitAsync(TestWaits.Seconds(10), Ct);
         watch.Stop();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), $"Draining took {watch.Elapsed}.");
 
@@ -650,7 +651,7 @@ public sealed class SqliteDatabaseTests : IDisposable
     {
         await SeedCurrentAsync("original");
         using var child = ChildProcess.Start("hang-in-migration", _dir.Paths.DataDirectory);
-        Assert.Equal("in-migration", await child.WaitForLineAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal("in-migration", await child.WaitForLineAsync(TestWaits.Seconds(30)));
 
         await child.KillAsync();
 
@@ -668,7 +669,7 @@ public sealed class SqliteDatabaseTests : IDisposable
     public async Task A_committed_write_survives_killing_the_process()
     {
         using var child = ChildProcess.Start("commit-then-hang", _dir.Paths.DataDirectory);
-        Assert.Equal("committed", await child.WaitForLineAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal("committed", await child.WaitForLineAsync(TestWaits.Seconds(30)));
 
         await child.KillAsync();
 

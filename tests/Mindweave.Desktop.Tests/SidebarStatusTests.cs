@@ -20,6 +20,7 @@ using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
 using TextBlock = Avalonia.Controls.TextBlock;
 using static Mindweave.Desktop.Tests.UiTree;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -79,7 +80,7 @@ public class SidebarStatusTests
         var held = app.Client.Hold("斯蒂芬森");
         page.Composer.Text = "再讲讲斯蒂芬森。";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         held.Finish("是铁路之父。");
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].State == MessageState.Complete);
         await UiWait.UntilAsync(() => Item(app, first).Mark == ConversationMark.None);
@@ -107,7 +108,7 @@ public class SidebarStatusTests
 
         var held = app.Client.Hold();
         Assert.Null((await conversations.AskAsync(first, "问", CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var empty = await RunningAnswerAsync(conversations, first);
         await conversations.StopAsync(empty);
         await UiWait.UntilAsync(() => finished.Any(f => f.MessageId == empty));
@@ -116,7 +117,7 @@ public class SidebarStatusTests
 
         held = app.Client.Hold("写了一半");
         Assert.Null((await conversations.AskAsync(first, "再问", CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var answer = await RunningAnswerAsync(conversations, first);
         await UiWait.UntilAsync(() => conversations.Observe(answer)?.Snapshot().Text.Length > 0);
         await conversations.StopAsync(answer);
@@ -157,7 +158,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         Assert.True(spinner.IsEffectivelyVisible);
         Assert.True(spinner.IsTurning);
@@ -188,7 +189,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         ActivitySpinner.Animates = true;
         try
@@ -252,7 +253,7 @@ public class SidebarStatusTests
         var held = app.Client.Hold("雨山");
         var failed = (await conversations.LoadAsync(first, CancellationToken.None))!.Messages.Last(m => m.Role == MessageRole.Assistant);
         Assert.Null((await conversations.RetryAsync(first, failed.Id, CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => Item(app, first).Mark == ConversationMark.Answering);
         window.UpdateLayout();
         Assert.True(Row(window, first).GetVisualDescendants().OfType<ActivitySpinner>().Single().IsEffectivelyVisible);
@@ -302,7 +303,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         ActivitySpinner.Animates = true;
         try
@@ -363,7 +364,7 @@ public class SidebarStatusTests
         // An answer is running when storage pauses (a kept write holds the pause until it is resolved).
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var kept = health.Retain(new StorageWriteException(StorageFailureKind.Full, "simulated full disk", null));
         Assert.True(health.IsBlocked);
         held.Finish("是铁路之父。");

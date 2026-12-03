@@ -11,6 +11,7 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Views.Conversations;
 using static Mindweave.Desktop.Tests.UiTree;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -33,7 +34,7 @@ public partial class ConversationActionsTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句");
         var page = await AskAsync(app, window, "问");
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].Body == "半句");
 
         reload.Hold();

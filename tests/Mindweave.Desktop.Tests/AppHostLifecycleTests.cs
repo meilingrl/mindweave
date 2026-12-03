@@ -72,10 +72,10 @@ public class AppHostLifecycleTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await stubborn.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5));
         Assert.True(app.Root.Exit.InterceptClose());
         app.Root.Exit.StopAndExitCommand.Execute(null);
-        await app.Root.Exit.Running.WaitAsync(TimeSpan.FromSeconds(6));
+        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(6));
         Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
 
         var instance = SingleInstance.TryAcquire(app.Paths);
@@ -158,7 +158,7 @@ public class AppHostLifecycleTests
     /// <summary>Runs UI jobs synchronously until <paramref name="task"/> ends, as the lifetime's loop would before returning.</summary>
     private static void PumpUntil(Task task)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
         while (!task.IsCompleted && DateTime.UtcNow < deadline)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -178,11 +178,11 @@ public class AppHostLifecycleTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await stubborn.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5));
 
         Assert.True(app.Root.Exit.InterceptClose());
         app.Root.Exit.StopAndExitCommand.Execute(null);
-        await app.Root.Exit.Running.WaitAsync(TimeSpan.FromSeconds(4));
+        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(4));
 
         Assert.Equal(1, app.Shell.ExitRequests);
         stubborn.Release.TrySetResult();

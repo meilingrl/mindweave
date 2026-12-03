@@ -64,7 +64,7 @@ public class ModelKeyTests
         var reference = (await h.Models.GetAsync(Ct))!.CredentialRef;
         var held = h.Client.Hold("已经", "到了");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
 
         Assert.Equal(1, await h.Models.RequestsUsingKeyAsync(Ct));
         var asked = await h.Models.RemoveKeyAsync(stopRequests: false, Ct);
@@ -93,7 +93,7 @@ public class ModelKeyTests
         await using var h = await ChatHarness.StartAsync(slots: 1);
         var held = h.Client.Hold("一");
         var first = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         var second = await h.Conversations.StartAsync(h.Workspace, "二", Ct);
 
         Assert.Equal(2, (await h.Models.RemoveKeyAsync(stopRequests: false, Ct)).RequestsUsingKey);

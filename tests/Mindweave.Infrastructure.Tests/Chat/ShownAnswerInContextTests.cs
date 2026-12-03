@@ -64,7 +64,7 @@ public class ShownAnswerInContextTests
         var sent = await h.Conversations.StartAsync(h.Workspace, Question, Ct);
         if (held is not null)
         {
-            await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
             await h.Conversations.StopAsync(sent.Answer!.Value);
         }
 
@@ -131,7 +131,7 @@ public class ShownAnswerInContextTests
         Assert.True(regenerate.Accepted, regenerate.Rejection?.ToString());
         if (held is not null)
         {
-            await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
             await h.Conversations.StopAsync(regenerate.Answer!.Value);
         }
 

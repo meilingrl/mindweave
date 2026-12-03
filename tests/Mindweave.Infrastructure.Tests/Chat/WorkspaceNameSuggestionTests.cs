@@ -188,7 +188,7 @@ public class WorkspaceNameSuggestionTests
         // Queued behind an answer in the only slot: cancelling takes it off the queue; it is never sent.
         var answer = h.Client.Hold("部分");
         await h.Conversations.StartAsync(h.Workspace, "铁路有多长？", Ct);
-        await answer.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await answer.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         var sentBefore = h.Client.Requests.Count(FakeChatClient.IsWorkspaceNaming);
         using (var stop = new CancellationTokenSource())
         {
