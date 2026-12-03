@@ -551,7 +551,8 @@ public sealed partial class ConversationService : IConversations
 
         var request = new ChatRequest(prepared.Model, ContextCompressor.Unsummarized(prepared.Plan).Turns);
         await _generation.EnqueueOrCancelAsync(new AnswerWork(
-            prepared.Task, request, new LiveAnswer(stored.Id, stored.ConversationId), prepared.Plan, prepared.Budget, prepared.Inputs, prepared.Run) { RunBudget = prepared.Whole });
+            prepared.Task, request, new LiveAnswer(stored.Id, stored.ConversationId), prepared.Plan, prepared.Budget, prepared.Inputs, prepared.Run)
+        { RunBudget = prepared.Whole });
         if (alsoChanged is { } continued)
         {
             ConversationChanged?.Invoke(this, continued);
