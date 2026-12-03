@@ -27,11 +27,14 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
         Assert.True((await database.OpenAsync(Ct)).IsReady);
         using var reading = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
+        var finished = false;
         var read = database.ReadAsync(c =>
         {
             reading.Set();
             Assert.True(release.Wait(Wait));
-            return SqliteConnections.Scalar<long>(c, "SELECT count(*) FROM sqlite_master;");
+            var tables = SqliteConnections.Scalar<long>(c, "SELECT count(*) FROM sqlite_master;");
+            Volatile.Write(ref finished, true);
+            return tables;
         }, Ct);
         Assert.True(reading.Wait(Wait, Ct));
 
@@ -40,7 +43,8 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
 
         release.Set();
         await close.WaitAsync(Wait, Ct);
-        Assert.True(read.IsCompletedSuccessfully);
+        Assert.True(Volatile.Read(ref finished), "The close returned while a read still held the database open.");
+        await read.WaitAsync(Wait, Ct);
     }
 
     [Fact]
@@ -50,14 +54,20 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
         Assert.True((await database.OpenAsync(Ct)).IsReady);
 
         // Admitted while the database is open; its work starts on the thread pool, typically after the close below.
+        var finished = false;
         var read = database.ReadAsync(c =>
         {
             Thread.Sleep(200);
-            return SqliteConnections.Scalar<long>(c, "SELECT count(*) FROM sqlite_master;");
+            var tables = SqliteConnections.Scalar<long>(c, "SELECT count(*) FROM sqlite_master;");
+            Volatile.Write(ref finished, true);
+            return tables;
         }, Ct);
         await database.CloseAsync().WaitAsync(Wait, Ct);
 
-        Assert.True(read.IsCompleted, "The close returned while an admitted read still held the database open.");
+        // What the close waits for is the read's work and its connection, which end in the read's finally; the read's own
+        // task completes a moment after that, so it is not what this checks (it raced the close on a busy machine).
+        Assert.True(Volatile.Read(ref finished), "The close returned while an admitted read still held the database open.");
+        await read.WaitAsync(Wait, Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => database.ReadAsync(_ => 0, Ct));
     }
 }

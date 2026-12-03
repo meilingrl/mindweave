@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.68 · 2026-12-03
+
+- Fixed the two new database-close tests of 0.6.67 failing now and then on a busy machine: they checked that the read's task had completed when the close returned, but the close waits for the read's work and connection, which end a moment before its task completes; they now check that the work ended. Taking out the wait in the close still fails both
+- Try: `scripts/test.sh quick SqliteDatabaseCloseTests`
+- Not verified: Windows, until this push. Under full load on the development Mac the old tests failed 1 of 30 runs, the new ones 0 of 60
+
 ## 0.6.67 · 2026-12-03
 
 - Fixed closing the database returning while a read still held the database file open: each read has a connection of its own, and closing now admits no new reads and waits for those already admitted. On Windows a file still open cannot be moved, so erasing all data or restoring right after a read could fall back to the old data (found looking into an intermittent Windows CI failure of erase all at 0.6.65)
