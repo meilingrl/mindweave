@@ -4,7 +4,7 @@
 
 **Goal:** Carry out the review designed in [health-check-0.7.md](health-check-0.7.md) and bring the owner a short list of reliable findings, then see the chosen fixes through to a 0.7.0 candidate.
 
-**How:** One session runs the check from a worktree at the audited commit. Scripts gather facts first; the ten reviewers run together; every finding gets a second agent; the session reads each surviving finding against the code and writes one report batch. Fixes are separate tasks under the rules of [AGENTS.md](../../AGENTS.md).
+**How:** One session runs the check from a worktree at the audited commit. Scripts gather facts first; the ten reviewers run together; every finding gets a second agent; the session reads each surviving finding against the code and writes one report batch. Fixes are separate tasks under the rules of [AGENTS.md](../../../AGENTS.md).
 
 **Tools:** `git`, `python3`, `dotnet`, `gh`, `npx jscpd` for duplicated blocks, `scripts/test.sh`, `scripts/windows.sh`, `scripts/mailbox.sh`; the Agent and Workflow tools for reviewers.
 

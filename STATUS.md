@@ -4,14 +4,6 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- The health check before 0.7.0 ([health-check-0.7.md](docs/design/health-check-0.7.md)): the review is done (0.6.54, [report](docs/reviews/health-0.7/README.md)): 21 promise findings, two mechanical findings and 23 code findings, each reproduced or challenged and read against the code. The fixes run in five batches, each started from its reproduction tests and closed by one hand test by you:
-  1. data and keys: P1-1, P1-2, P3-2 with C1-4, P2-1, P2-2 with the read-back of C4-3 and C4-6 are fixed (0.6.58, D-050, your hand test passed);
-  2. what leaves the machine: P2-3, P3-1, P3-3 and P6-2 are fixed (0.6.56), and P3-4 (0.6.60); your hand tests passed;
-  3. how a run ends: the record half of C2-1, P4-1 to P4-4, the first-byte slip of C2-3, P5-2 and P3-5 are fixed (0.6.57, your hand test passed; P3-5 with a local model server not tried by hand);
-  4. what the model receives: P5-1, P5-3 (D-051) and P5-4 are fixed (0.6.61 and 0.6.63, D-053); your hand tests found two faults of P5-1 on a small context capacity, each fixed with tests that rebuild it;
-  5. the safety net and the structure D-042 requires: P6-1 with C1-3, C4-2, C3-4 and M-1 (D-051) are fixed (0.6.62; you ended the hand test after the network and the import showed nothing wrong); M-2 is fixed (0.6.64): the code is formatted and CI checks it.
-
-  All five batches are merged. Then the candidate runs: macOS, CI, and one Windows run for all five batches.
 - Sharing (evolution D8, [sharing.md](docs/design/sharing.md)), the theme of 0.6.x towards 0.7: the design is adopted (D-039) and step 1 is built: the structure-only share (0.6.13) and the share with content (0.6.15). The import design is adopted (D-041, [sharing-import.md](docs/design/sharing-import.md)); step 2 is built: importing a structure-only share (0.6.18, migration v19) and a share with content (0.6.19). Step 3, the manual backup, is built: saving (0.6.26) and importing with joining by time (0.6.27) (D-046, D-047, [sharing-backup.md](docs/design/sharing-backup.md)). The three steps of sharing are all in.
 - Security, diagnostics and upkeep (evolution D2, [diagnostics-and-upkeep.md](docs/design/diagnostics-and-upkeep.md)): adopted (D-042). The four code fixes are built: performance-5 and -9 (0.6.21), architecture-4 and -5 (0.6.29). The upkeep of data, upgrades, backups and exit is built (0.6.34); two of its rules were settled while building it (D-048). Removing keys and the guard on drawing model output are built (0.6.35). Failures you can read, the log lines and the code of the diagnostic package are built (0.6.36), and the diagnostics page (0.6.40). Erasing for good is built (0.6.43). Keys nothing refers to and Remove all keys are built (0.6.48), and 清除全部数据, a reset to first launch, with 诊断 for diagnosing only (0.6.50). All of D2 is built.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
@@ -21,7 +13,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **Finish 0.6.x, then 0.7.0: sharing a thinking path.**
-   - A full health check ([health-check-0.7.md](docs/design/health-check-0.7.md), [plan](docs/design/health-check-0.7-plan.md); you approved the design on 2026-11-30): six promises each traced through all layers, the code judged from above the features, each finding reproduced or challenged, fixes by class of defect, and a full Windows run at the candidate commit. The review is done; the fixes are under In progress. What does not block 0.7.0 is listed in this file.
+   - A full health check: done ([design](docs/history/design/health-check-0.7.md), [report](docs/reviews/health-0.7/README.md)). Its fixes merged in five batches, 0.6.56 to 0.6.68, and the candidate 0.6.68 (`b93b7b3`) passed on macOS, CI and the Windows hardware on 2026-12-03. What does not block 0.7.0 is listed in this file.
    - Tidy-up: the daily trial of migrations v21 to v23 and a daily build you use; finished designs moved to `docs/history/design/`; merged worktrees removed.
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
@@ -47,9 +39,12 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - the run loop (L1–L11);
   - the English prompts of bilingual merge 3 (D-031).
 - Other candidates:
-  - a full run and a Release build trial on the Windows hardware;
+  - a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
+- Two wordings the Windows candidate run raised (2026-12-03), not yet changed:
+  - adding an MCP server whose secrets are over Windows Credential Manager's 2,560 bytes for one item is refused with "Couldn’t save. Try again later.", but trying again cannot help; the cause is only in the log;
+  - a manual backup saved over a file another program holds says the file "wasn’t exported"; the line is shared with exporting.
 - Detail to-dos from you (2026-12-03), recorded only; nothing is designed or started, and when each is done is yours to say:
   - The notes that earlier conversation was sent as a context summary and that only digests of earlier attachments were sent should not show on every question. They belong in the context details (the page behind the context ring).
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
@@ -104,6 +99,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
+| Call 0.7.0. The candidate 0.6.68 passed the macOS full run, CI and the full Windows run with its six Windows checks (2026-12-03); 0.6.69 only moved the health check documents | You call a rise of the second number | Nothing |
 | Before you publish a daily build of 0.6.42 or later: `scripts/daily.sh trial` on a copy of your data | Migrations v21 to v23 upgrade your real data; a build before v23 cannot open it afterwards | Several connections in daily use |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
@@ -119,10 +115,10 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | the small-context fix, 0.6.53 | 2026-12-01 | passed: Core 946, Architecture 41, Infrastructure 1622 + 30 skipped, Desktop 4 shards 0 failed |
+| macOS full run | 0.6.69, the code of the candidate 0.6.68 | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1721 + 31 skipped, Desktop 4 shards 0 failed |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
-| Windows 11 hardware, full run | 3e90875 (0.6.29) | 2026-11-27 | passed: 3329 passed, 0 failed, 128 skipped of 3457; Credential Manager test ran |
+| Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
 | Daily build | 599fd19 (0.6.32, schema v20) | 2026-11-28 | published by you; the backup taken before it is `mindweave-v20-20261127T200932Z-before-publish-599fd19.db`. No migration since v20, so a later publish needs no upgrade |
 

@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.69 · 2026-12-03
+
+- Documents: the health check before 0.7.0 is finished, so its design and plan moved to `docs/history/design/` (frozen records); the candidate 0.6.68 passed the macOS full run, CI and the full Windows run with the six Windows checks of the review
+- Try: nothing to try; no code changed
+- Not verified: nothing new; the Windows run was at 0.6.68, and this merge changes only documents
+
 ## 0.6.68 · 2026-12-03
 
 - Fixed the two new database-close tests of 0.6.67 failing now and then on a busy machine: they checked that the read's task had completed when the close returned, but the close waits for the read's work and connection, which end a moment before its task completes; they now check that the work ended. Taking out the wait in the close still fails both
