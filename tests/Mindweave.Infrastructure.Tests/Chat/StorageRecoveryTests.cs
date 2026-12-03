@@ -243,5 +243,11 @@ public class StorageRecoveryTests
 
         public Task SaveDraftAsync(ConversationId conversation, ViewerSlotKey slot, string text, DateTimeOffset at, CancellationToken cancellationToken) =>
             RefuseDrafts ? throw Full() : inner.SaveDraftAsync(conversation, slot, text, at, cancellationToken);
+
+        public Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken) =>
+            inner.GetDraftQuotesAsync(conversation, slot, cancellationToken);
+
+        public Task SaveDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken) =>
+            RefuseDrafts ? throw Full() : inner.SaveDraftQuotesAsync(conversation, slot, quotes, at, cancellationToken);
     }
 }

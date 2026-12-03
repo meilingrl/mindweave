@@ -15,4 +15,10 @@ public interface IReadingStateStore
 
     /// <summary>Stores the draft; an empty draft removes the row.</summary>
     Task SaveDraftAsync(ConversationId conversation, ViewerSlotKey slot, string text, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>The quotes of the unsent draft in the composer's order, numbered from 1 (requirements §10.11.1, D-054).</summary>
+    Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the draft's quotes with <paramref name="quotes"/>, in order; none removes them. Ignored when the conversation is gone.</summary>
+    Task SaveDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken);
 }

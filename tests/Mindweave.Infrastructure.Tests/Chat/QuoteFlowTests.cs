@@ -7,6 +7,7 @@ using Mindweave.Application.Share;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Core.Reading;
 using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.Tests.Import;
@@ -196,5 +197,30 @@ public sealed class QuoteFlowTests : IDisposable
         var arrived = (await h.Store.GetMessagesAsync(id, Ct)).Single(m => m.Id == question.Id);
         Assert.Equal(shared.Quotes, arrived.Blocks.OfType<QuoteBlock>());
         Assert.Equal("Why [1]?", arrived.Text);
+    }
+
+    /// <summary>D-054: the quotes in a conversation's input box survive quitting, in order, with their notes and passages.</summary>
+    [Fact]
+    public async Task A_composers_quotes_are_kept_in_order_and_replaced_whole()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (id, answer) = await StartAsync(h);
+        var at = DateTimeOffset.UtcNow;
+
+        await h.ReadingStore.SaveDraftQuotesAsync(id, ViewerSlotKey.Primary, [Passage(answer, "a gauge of 1435 mm", "Why this width?"), new QuoteBlock(7, "opened in 1825", null)], at, Ct);
+        await h.ReadingStore.SaveDraftAsync(id, ViewerSlotKey.Primary, "Compare them", at, Ct);
+
+        var kept = await h.ReadingStore.GetDraftQuotesAsync(id, ViewerSlotKey.Primary, Ct);
+        Assert.Equal([1, 2], kept.Select(q => q.Number));
+        Assert.Equal(("a gauge of 1435 mm", "Why this width?", answer.Id), (kept[0].Text, kept[0].Note, kept[0].Passage!.Message));
+        Assert.Equal(("opened in 1825", null, null), (kept[1].Text, kept[1].Note, kept[1].Passage));
+        Assert.Empty(await h.ReadingStore.GetDraftQuotesAsync(id, new ViewerSlotKey("secondary"), Ct));
+
+        // Removing the first renumbers the rest; removing all leaves the draft's words alone.
+        await h.ReadingStore.SaveDraftQuotesAsync(id, ViewerSlotKey.Primary, [kept[1]], at, Ct);
+        Assert.Equal([(1, "opened in 1825")], (await h.ReadingStore.GetDraftQuotesAsync(id, ViewerSlotKey.Primary, Ct)).Select(q => (q.Number, q.Text)));
+        await h.ReadingStore.SaveDraftQuotesAsync(id, ViewerSlotKey.Primary, [], at, Ct);
+        Assert.Empty(await h.ReadingStore.GetDraftQuotesAsync(id, ViewerSlotKey.Primary, Ct));
+        Assert.Equal("Compare them", await h.ReadingStore.GetDraftAsync(id, ViewerSlotKey.Primary, Ct));
     }
 }

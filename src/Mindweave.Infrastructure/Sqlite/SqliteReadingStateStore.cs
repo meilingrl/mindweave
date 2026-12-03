@@ -64,4 +64,45 @@ internal sealed class SqliteReadingStateStore(SqliteDatabase database) : IReadin
                     """, ("$conv", conversation.ToString()), ("$slot", slot.Value), ("$text", text), ("$at", at.Ms())),
             cancellationToken);
     }
+
+    public Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<QuoteBlock>>(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT text, data FROM pending_quote WHERE conversation_id = $conv AND slot_key = $slot ORDER BY ordinal;
+                    """, ("$conv", conversation.ToString()), ("$slot", slot.Value));
+                using var reader = command.ExecuteReader();
+                var quotes = new List<QuoteBlock>();
+                while (reader.Read())
+                {
+                    quotes.Add(QuoteJson.Read(reader.GetString(0), reader.NullableString(1)) with { Number = quotes.Count + 1 });
+                }
+
+                return quotes;
+            },
+            cancellationToken);
+
+    public Task SaveDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(quotes);
+        return database.WriteAsync(
+            (connection, transaction) =>
+            {
+                (string, object?) conv = ("$conv", conversation.ToString()), key = ("$slot", slot.Value);
+                connection.Execute(transaction, "DELETE FROM pending_quote WHERE conversation_id = $conv AND slot_key = $slot;", conv, key);
+                for (var i = 0; i < quotes.Count; i++)
+                {
+                    var quote = quotes[i] with { Number = i + 1 };
+                    connection.Execute(transaction, """
+                        INSERT INTO pending_quote (id, conversation_id, slot_key, ordinal, text, data, resource_id, created_at)
+                        SELECT $id, $conv, $slot, $ordinal, $text, $data, NULL, $at WHERE EXISTS (SELECT 1 FROM conversation WHERE id = $conv);
+                        """,
+                        ("$id", Guid.NewGuid().ToString("N")), conv, key, ("$ordinal", i), ("$text", quote.Text), ("$data", QuoteJson.Write(quote)), ("$at", at.Ms()));
+                }
+
+                return quotes.Count;
+            },
+            cancellationToken);
+    }
 }

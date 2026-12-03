@@ -150,6 +150,12 @@ public class ReadingStateTests
 
         public Task SaveDraftAsync(ConversationId conversation, ViewerSlotKey slot, string text, DateTimeOffset at, CancellationToken cancellationToken) =>
             Fail ? throw new IOException("simulated write failure") : inner.SaveDraftAsync(conversation, slot, text, at, cancellationToken);
+
+        public Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken) =>
+            inner.GetDraftQuotesAsync(conversation, slot, cancellationToken);
+
+        public Task SaveDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken) =>
+            Fail ? throw new IOException("simulated write failure") : inner.SaveDraftQuotesAsync(conversation, slot, quotes, at, cancellationToken);
     }
 
     private static async Task<(ConversationId, MessageId)> ConversationAsync(ChatHarness h)
