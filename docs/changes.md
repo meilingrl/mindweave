@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.64 · 2026-12-03
+
+- Added a format check to CI: `dotnet format --verify-no-changes` runs on the Linux job before the build (health check M-2)
+- Fixed the code's formatting: 181 whitespace errors in 10 files, fixed by `dotnet format whitespace` with no rule turned off; nothing the app does changes (M-2)
+- Try: `dotnet format Mindweave.slnx --verify-no-changes`
+- Not verified: the CI step runs on GitHub for the first time with this push
+
 ## 0.6.63 · 2026-12-03
 
 - Fixed a very long conversation on a small context capacity: past about 60,000 tokens at a capacity of 8,000 to 12,000, 总结 was refused or the next question warned that the conversation was too long. When the short context summaries of the older part still do not fit, older blocks are combined and summarized together from the original messages, and reused as the conversation grows (health check P5-1, found in your hand test)
