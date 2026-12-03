@@ -4,17 +4,14 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- Sharing (evolution D8, [sharing.md](docs/design/sharing.md)), the theme of 0.6.x towards 0.7: the design is adopted (D-039) and step 1 is built: the structure-only share (0.6.13) and the share with content (0.6.15). The import design is adopted (D-041, [sharing-import.md](docs/design/sharing-import.md)); step 2 is built: importing a structure-only share (0.6.18, migration v19) and a share with content (0.6.19). Step 3, the manual backup, is built: saving (0.6.26) and importing with joining by time (0.6.27) (D-046, D-047, [sharing-backup.md](docs/design/sharing-backup.md)). The three steps of sharing are all in.
-- Security, diagnostics and upkeep (evolution D2, [diagnostics-and-upkeep.md](docs/design/diagnostics-and-upkeep.md)): adopted (D-042). The four code fixes are built: performance-5 and -9 (0.6.21), architecture-4 and -5 (0.6.29). The upkeep of data, upgrades, backups and exit is built (0.6.34); two of its rules were settled while building it (D-048). Removing keys and the guard on drawing model output are built (0.6.35). Failures you can read, the log lines and the code of the diagnostic package are built (0.6.36), and the diagnostics page (0.6.40). Erasing for good is built (0.6.43). Keys nothing refers to and Remove all keys are built (0.6.48), and 清除全部数据, a reset to first launch, with 诊断 for diagnosing only (0.6.50). All of D2 is built.
+- Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: the two refactors it needs first are in (0.7.1); step 1, the quote list in the input box and quotes from inside a conversation, is being built.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
-1. **Finish 0.6.x, then 0.7.0: sharing a thinking path.**
-   - A full health check: done ([design](docs/history/design/health-check-0.7.md), [report](docs/reviews/health-0.7/README.md)). Its fixes merged in five batches, 0.6.56 to 0.6.68, and the candidate 0.6.68 (`b93b7b3`) passed on macOS, CI and the Windows hardware on 2026-12-03. What does not block 0.7.0 is listed in this file.
-   - Tidy-up: the daily trial of migrations v21 to v23 and a daily build you use; finished designs moved to `docs/history/design/`; merged worktrees removed.
+1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
    - Return and review, increments 1 to 3 ([return-and-review.md](docs/design/return-and-review.md)): recaps in the summary network (a migration), recaps at the branch entry and on the new exploration page, answers that build on recaps.
@@ -47,7 +44,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - before the three 0.7.x lines start: C3-8 (required page services), step 1 of C1-2;
-  - with quoting: C2-2, the request-composing state of C2-1, the shared reader kernel of C4-3, C1-5 when a dialog is added;
+  - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record comes with quoting step 1;
   - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6, C3-3 with C4-5 (before the recap switch), C3-5 (its `Reach` before the dashed ring);
   - with collapsing branches: C3-2;
   - with search by meaning: the transport of C2-3;
@@ -96,8 +93,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Call 0.7.0. The candidate 0.6.68 passed the macOS full run, CI and the full Windows run with its six Windows checks (2026-12-03); 0.6.69 only moved the health check documents, and 0.6.70 fixed the two lines that run found | You call a rise of the second number | Nothing |
-| Before you publish a daily build of 0.6.42 or later: `scripts/daily.sh trial` on a copy of your data | Migrations v21 to v23 upgrade your real data; a build before v23 cannot open it afterwards | Several connections in daily use |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
 | Look at the icon size in a real window (direction A looks smaller than before; making it bigger is one size in the style) | Look and feel is yours to judge | Nothing |
@@ -117,6 +112,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
-| Daily build | 599fd19 (0.6.32, schema v20) | 2026-11-28 | published by you; the backup taken before it is `mindweave-v20-20261127T200932Z-before-publish-599fd19.db`. No migration since v20, so a later publish needs no upgrade |
+| Daily build | b9ea5fd (0.6.71, schema v23) | 2026-12-03 | published by you after a trial on a copy. Your data went from v20 to v23 with the publish of b93b7b3 (0.6.68) earlier that day; the backup from before it is `mindweave-v20-20261203T112249Z-before-publish-b93b7b3.db` |
 
 First command: `scripts/test.sh full`.
