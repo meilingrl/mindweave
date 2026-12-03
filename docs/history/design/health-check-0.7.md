@@ -1,6 +1,6 @@
 # The health check before 0.7.0
 
-Shaped with the owner on 2026-11-30. It is the "full health check" of roadmap stage 1 in [STATUS.md](../../STATUS.md). The earlier check is [the 2026-11-12 batch](../reviews/claude-auto-health-20261112/README.md).
+Shaped with the owner on 2026-11-30. It is the "full health check" of roadmap stage 1 in [STATUS.md](../../../STATUS.md). The earlier check is [the 2026-11-12 batch](../../reviews/claude-auto-health-20261112/README.md).
 
 ## 1. Why
 
@@ -57,7 +57,7 @@ Each review takes one promise and answers one question: where can this promise b
 Rules for a promise review:
 
 1. One reviewer per promise, on the strongest model, reading whole files rather than excerpts.
-2. The reviewer reads the open rows of [STATUS.md](../../STATUS.md) "Not verified yet" and the earlier batch first. It does not report what STATUS.md already tracks or what the earlier batch verified. A row of the earlier batch that was never verified and threatens the promise is reported, with the old row cited.
+2. The reviewer reads the open rows of [STATUS.md](../../../STATUS.md) "Not verified yet" and the earlier batch first. It does not report what STATUS.md already tracks or what the earlier batch verified. A row of the earlier batch that was never verified and threatens the promise is reported, with the old row cited.
 3. A finding states: what the user does, what goes wrong, the path through the code, and how bad it is for the promise. A finding without a concrete failure is not written down.
 4. At most 6 findings per promise, ordered by harm. Fewer is normal. "Nothing serious found", with the list of what was tried, is a valid report.
 5. No severity scale. A finding either threatens the promise (it is reported) or does not (it is dropped).
@@ -105,7 +105,7 @@ The list is refreshed at the audited commit.
 | C3 | Hotspots in Desktop | the top hotspot view models and views, whole, with their history |
 | C4 | Redundancy and missing abstractions across the solution | the clone report, then the families of similar types: stores, runners, clients, panels, settings pages |
 
-The maintainability items already in STATUS.md (EXC-3, EXC-4, the ConversationService extraction, splitting `AnswerRunner.RunAsync`) and the [2026-11-06 structure review](../reviews/claude-auto-structure-20261106/README.md) are inputs. A reviewer says whether each still holds and whether it is now the right cut.
+The maintainability items already in STATUS.md (EXC-3, EXC-4, the ConversationService extraction, splitting `AnswerRunner.RunAsync`) and the [2026-11-06 structure review](../../reviews/claude-auto-structure-20261106/README.md) are inputs. A reviewer says whether each still holds and whether it is now the right cut.
 
 ### 5.3 What a code finding is
 
@@ -125,7 +125,7 @@ Run once at the audited commit, by script, with no reviewer: the build with warn
 
 ## 7. Reliability
 
-- **Promise findings: reproduce.** One second agent per finding, in a throwaway worktree, writes a test that fails because of the finding. If it cannot, it says why, and the finding is dropped or reported as "not reproduced" in a separate short list. The test's source is kept in the report batch, and the fix task starts by adding it: it is the test that authorizes the fix ([AGENTS.md](../../AGENTS.md), "Human in the loop").
+- **Promise findings: reproduce.** One second agent per finding, in a throwaway worktree, writes a test that fails because of the finding. If it cannot, it says why, and the finding is dropped or reported as "not reproduced" in a separate short list. The test's source is kept in the report batch, and the fix task starts by adding it: it is the test that authorizes the fix ([AGENTS.md](../../../AGENTS.md), "Human in the loop").
 - **P6 findings: mutate.** A claim that a test or a CI step does not catch what it should is reproduced by breaking the product code in the throwaway worktree and showing that the suite or the step stays green.
 - **Code findings: challenge.** One second agent per finding gets the finding and the code, not the reviewer's reasoning, and argues the opposite: the current shape is right, or the proposed shape is worse. A finding stays when its evidence stands and the better shape survives. The challenger's strongest objection is printed with the finding.
 - **The session running the check reads every surviving finding against the code itself** before it goes into the report.
@@ -149,7 +149,7 @@ Fixes:
 
 - Fixes go by class of defect: before fixing a finding, the whole class is searched for, and one fix covers it.
 - A promise finding is fixed before 0.7.0 unless the owner puts it off.
-- A code finding about architecture is fixed before 0.7.0 (D-042: an architectural problem is never left). A finding is about architecture when it breaks a rule written in [architecture.md](../architecture.md), whichever reviewer found it; the finding names the rule. A large or tangled file that breaks no such rule is not. The report shows the classification, and the owner can change it. The other code findings are ranked, and the owner picks which are done before 0.7.0; the rest go to STATUS.md with the roadmap stage they belong to.
+- A code finding about architecture is fixed before 0.7.0 (D-042: an architectural problem is never left). A finding is about architecture when it breaks a rule written in [architecture.md](../../architecture.md), whichever reviewer found it; the finding names the rule. A large or tangled file that breaks no such rule is not. The report shows the classification, and the owner can change it. The other code findings are ranked, and the owner picks which are done before 0.7.0; the rest go to STATUS.md with the roadmap stage they belong to.
 - A refactoring is a task of its own, in its own worktree. It starts by pinning the behaviour with tests where they are missing, and changes no behaviour. Refactorings that touch the same files run one after another.
 - What does not block 0.7.0 is listed in STATUS.md.
 

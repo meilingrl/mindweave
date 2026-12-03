@@ -69,8 +69,6 @@ This directory records the choices that the handoff document lets implementers r
 | [Run guide](run-guide.md) | Building, running and testing; the data directory and releases |
 | [Daily build](daily-build.md) | The developer's everyday macOS build and its separate data |
 | [Version numbers and the change log](versioning.md) | In force since 2026-11-23 (D-036): the third number rises with every merge into `main` and the second at a milestone the owner calls; tags for the five finished phases 0.1–0.5; one change-log section per version with one line per change |
-| [The health check before 0.7.0](health-check-0.7.md) | Shaped with the owner 2026-11-30: six promises each traced through all layers, a code area judged from above the features (structure, hotspots, redundancy), findings reproduced or challenged, quality before cost, fixes by class of defect |
-| [The health check before 0.7.0: execution plan](health-check-0.7-plan.md) | The eight tasks of the check: freezing the target, the fact scripts, the promise and code reviews with the reviewers' instructions, the report, fixes, the candidate runs |
 | [Test organization and health](testing.md) | Fast / full commands, categories, time budgets, isolation rules for flaky failures and their common causes |
 | [Failure handling](failure-handling.md) | Where catches belong, that a handled failure always leaves a trace, cancellation, no programmer-error types as signals, `async void` only in view handlers; checked by `CatchPolicyTests` |
 | [Evolution seams](evolution-seams.md) | The form E1–E6 took, their cost and findings; the E5 exchange format specification |
