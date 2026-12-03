@@ -435,6 +435,29 @@ internal static class SqlNames
         _ => throw new InvalidDataException($"Unknown request outcome '{value}'."),
     };
 
+    public static string Of(Application.Recaps.OpenQuestionState state) => state switch
+    {
+        Application.Recaps.OpenQuestionState.Open => "open",
+        Application.Recaps.OpenQuestionState.Asked => "asked",
+        Application.Recaps.OpenQuestionState.Dismissed => "dismissed",
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    /// <summary>The interface language a recap was written in.</summary>
+    public static string Of(Application.Languages.UiLanguage language) => language switch
+    {
+        Application.Languages.UiLanguage.English => "en",
+        Application.Languages.UiLanguage.Chinese => "zh",
+        _ => throw new ArgumentOutOfRangeException(nameof(language)),
+    };
+
+    public static Application.Languages.UiLanguage ParseLanguage(string value) => value switch
+    {
+        "en" => Application.Languages.UiLanguage.English,
+        "zh" => Application.Languages.UiLanguage.Chinese,
+        _ => throw new InvalidDataException($"Unknown language '{value}'."),
+    };
+
     private static readonly JsonSerializerOptions CapabilityJson = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     public static string Of(ModelCapabilities capabilities) => JsonSerializer.Serialize(capabilities, CapabilityJson);

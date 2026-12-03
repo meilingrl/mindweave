@@ -1,0 +1,237 @@
+using Mindweave.Application;
+using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Preferences;
+using Mindweave.Application.Recaps;
+using Mindweave.Application.Recommendations;
+using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
+using Mindweave.Infrastructure.Tests.Chat;
+using Mindweave.Testing;
+
+namespace Mindweave.Infrastructure.Tests.Recaps;
+
+/// <summary>
+/// Recaps (requirements v0.33 §10.10; return-and-review.md R1, R2, R5) over the real stores and coordinator: what a request
+/// carries, how the answer is read, when one is written and when not, and how its questions left open end.
+/// </summary>
+public class RecapTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ── The prompt and the reading of the answer (pure) ─────────────────────────
+
+    [Fact]
+    public void Labelled_lines_are_read_in_either_language_and_unusable_ones_dropped()
+    {
+        var output = """
+            好的，下面是回顾：
+            1. **要点**：蒸汽机车靠蒸汽推动活塞
+            - Key point: Railways made transport faster
+            要点：第三条要点不收
+            未解决：“为什么铁轨是钢的？”
+            Open question: 为什么铁轨 是钢的
+            未解决：问
+            Open question: Why were steam locomotives replaced?
+            未解决：第三个问题不收？
+            """;
+
+        var draft = RecapPrompt.Parse(output, new HashSet<string>())!;
+
+        Assert.Equal(["蒸汽机车靠蒸汽推动活塞", "Railways made transport faster"], draft.KeyPoints);
+        Assert.Equal(["为什么铁轨是钢的？", "Why were steam locomotives replaced?"], draft.Questions);
+    }
+
+    [Fact]
+    public void Without_a_key_point_nothing_is_usable_and_dismissed_questions_are_not_offered_again()
+    {
+        Assert.Null(RecapPrompt.Parse("未解决：为什么铁轨是钢的？", new HashSet<string>()));
+
+        var draft = RecapPrompt.Parse("要点：铁路让运输变快\n未解决：为什么铁轨是钢的？", new HashSet<string> { RecommendationText.Normalize("为什么铁轨是钢的") })!;
+
+        Assert.Empty(draft.Questions);
+    }
+
+    [Fact]
+    public void The_input_holds_questions_and_complete_answers_after_the_earlier_recap_the_newest_kept()
+    {
+        var conversation = ConversationId.New();
+        var at = DateTimeOffset.UnixEpoch;
+        Message M(int seq, MessageRole role, string text, MessageState state = MessageState.Complete) =>
+            new(MessageId.New(), conversation, seq, role, ContentBlocks.FromText(text), state, 0, null, null, null, at, at);
+        var big = new string('长', RecapPrompt.MessageChars + 50);
+        Message[] messages =
+        [
+            M(0, MessageRole.User, "旧问"), M(1, MessageRole.Assistant, "旧答"),
+            M(2, MessageRole.User, "问一"), M(3, MessageRole.Assistant, big),
+            M(4, MessageRole.User, "问二"), M(5, MessageRole.Assistant, big),
+            M(6, MessageRole.User, "问三"), M(7, MessageRole.Assistant, big),
+            M(8, MessageRole.User, "问四"), M(9, MessageRole.Assistant, big),
+            M(10, MessageRole.User, "问五"), M(11, MessageRole.Assistant, "失败了", MessageState.Failed),
+        ];
+        var earlier = new ConversationRecap(conversation, ["旧要点"], [], 1, UiLanguage.Chinese, Guid.Empty, at);
+
+        var input = RecapPrompt.SelectInput("蒸汽机车", messages, earlier, ["火车"])!;
+
+        Assert.Equal(9, input.CoversSeq);
+        // Seq 2 to 9 are eight turns; four long answers do not fit with all their questions, so the oldest two are counted.
+        Assert.Equal(2, input.Left);
+        Assert.Equal(["问二", "问三", "问四"], input.Turns.Where(t => t.Role == MessageRole.User).Select(t => t.Text));
+        Assert.Equal("问四", input.Turns[^2].Text);
+        Assert.DoesNotContain(input.Turns, t => t.Text is "旧问" or "失败了" or "问五");
+        Assert.All(input.Turns, t => Assert.True(t.Text.Length <= RecapPrompt.MessageChars));
+        Assert.Null(RecapPrompt.SelectInput("蒸汽机车", messages[..2], earlier, []));
+    }
+
+    // ── The store ─────────────────────────
+
+    [Fact]
+    public async Task A_recap_is_not_saved_over_an_answer_newer_than_what_the_request_covered()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, first) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(conversation, "谁发明的");
+        var store = h.Get<IRecapStore>();
+
+        Assert.False(await store.SaveAsync(conversation, Draft("旧的要点"), first.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.Null(await store.GetAsync(conversation, Ct));
+    }
+
+    [Fact]
+    public async Task A_newer_recap_replaces_the_questions_and_a_dismissed_one_does_not_come_back()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, answer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        var store = h.Get<IRecapStore>();
+        var recaps = h.Get<IRecaps>();
+        Assert.True(await store.SaveAsync(conversation, Draft("要点一", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), answer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        var questions = (await store.GetAsync(conversation, Ct))!.Questions;
+        var changed = new List<RecapChange>();
+        recaps.Changed += (_, change) => changed.Add(change);
+
+        Assert.True(await recaps.EndQuestionAsync(h.Workspace, questions[0].Id, OpenQuestionState.Dismissed, Ct));
+        Assert.False(await recaps.EndQuestionAsync(h.Workspace, questions[0].Id, OpenQuestionState.Asked, Ct));
+        Assert.Equal([new RecapChange(h.Workspace, conversation)], changed);
+        Assert.Equal(new RecapMark(1), (await store.MarksAsync(h.Workspace, Ct))[conversation]);
+
+        Assert.True(await store.SaveAsync(conversation, Draft("要点二", "为什么铁轨 是钢的", "铁路何时出现？"), answer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+
+        var recap = (await store.GetAsync(conversation, Ct))!;
+        Assert.Equal(["要点二"], recap.KeyPoints);
+        Assert.Equal(["铁路何时出现？"], recap.Questions.Select(q => q.Text));
+        Assert.Equal(["为什么铁轨是钢的？"], await store.DismissedAsync(conversation, Ct));
+    }
+
+    [Fact]
+    public async Task Archiving_keeps_a_recap_and_deleting_the_conversation_removes_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (kept, keptAnswer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        var (deleted, deletedAnswer) = await h.RootWithAnswerAsync("火车多快");
+        var store = h.Get<IRecapStore>();
+        Assert.True(await store.SaveAsync(kept, Draft("要点", "为什么铁轨是钢的？"), keptAnswer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(deleted, Draft("要点", "为什么铁轨是钢的？"), deletedAnswer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+
+        Assert.True((await h.Conversations.ArchiveAsync(kept, Ct)).Archived);
+        await h.DeleteAsync(deleted);
+
+        Assert.NotNull(await store.GetAsync(kept, Ct));
+        Assert.Null(await store.GetAsync(deleted, Ct));
+        Assert.Equal([kept], (await store.MarksAsync(h.Workspace, Ct)).Keys);
+    }
+
+    // ── The check ─────────────────────────
+
+    [Fact]
+    public async Task A_rested_heavier_conversation_gets_a_recap_from_its_own_messages_and_one_with_a_single_question_none()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        var (single, _) = await h.RootWithAnswerAsync("火车多快");
+        var clock = new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1));
+        var service = Service(h, clock);
+
+        Assert.Equal(1, await service.CheckAsync(Ct));
+
+        var recap = (await service.GetAsync(heavy, Ct))!;
+        Assert.Equal(["蒸汽机车靠蒸汽推动活塞", "铁路让运输变快"], recap.KeyPoints);
+        Assert.Equal(["为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"], recap.Questions.Select(q => q.Text));
+        Assert.Equal(last.Seq, recap.CoversSeq);
+        Assert.Null(await service.GetAsync(single, Ct));
+        var request = Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
+        Assert.Contains("[用户] 谁发明的", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("之前的回顾", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("火车多快", request.Turns[^1].Content, StringComparison.Ordinal);
+
+        // No new messages, no new recap: days later nothing is asked again.
+        clock.Now += TimeSpan.FromDays(5);
+        Assert.Equal(0, await service.CheckAsync(Ct));
+        Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    [Fact]
+    public async Task After_later_answers_and_a_new_rest_one_request_with_the_earlier_recap_and_the_later_messages_replaces_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        var clock = new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1));
+        var service = Service(h, clock);
+        Assert.Equal(1, await service.CheckAsync(Ct));
+
+        var later = await h.AskAsync(heavy, "后来呢");
+        clock.Now = later.CompletedAt!.Value + TimeSpan.FromHours(1);
+        Assert.Equal(0, await service.CheckAsync(Ct)); // Not rested yet.
+
+        h.Client.Recaps.Replies.Enqueue("要点：后来出现了内燃机车\n未解决：内燃机车何时出现？");
+        clock.Now = later.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1);
+        Assert.Equal(1, await service.CheckAsync(Ct));
+
+        var request = h.Client.Requests.Where(FakeChatClient.IsRecap).Last();
+        Assert.Contains("之前的回顾", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.Contains("要点：蒸汽机车靠蒸汽推动活塞", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.Contains("[用户] 后来呢", request.Turns[^1].Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("谁发明的", request.Turns[^1].Content, StringComparison.Ordinal);
+        var recap = (await service.GetAsync(heavy, Ct))!;
+        Assert.Equal(["后来出现了内燃机车"], recap.KeyPoints);
+        Assert.Equal(["内燃机车何时出现？"], recap.Questions.Select(q => q.Text));
+    }
+
+    [Fact]
+    public async Task Turned_off_or_without_a_model_nothing_is_asked_and_a_failed_request_saves_nothing()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
+
+        await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
+        Assert.Equal(0, await service.CheckAsync(Ct));
+        await h.Get<IRecapSettings>().SetAutoAsync(true, Ct);
+
+        h.Client.Recaps.FailNext(GenerationErrorKind.Network);
+        Assert.Equal(0, await service.CheckAsync(Ct));
+        Assert.Null(await service.GetAsync(heavy, Ct));
+
+        await using var unconfigured = await ChatHarness.StartAsync(configure: false);
+        Assert.Equal(0, await Service(unconfigured, new MovingClock(DateTimeOffset.UtcNow + TimeSpan.FromDays(3))).CheckAsync(Ct));
+        Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
+        Assert.DoesNotContain(unconfigured.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    private static RecapService Service(ChatHarness h, IClock clock) =>
+        h.Create<RecapService>(clock, new RecapOptions { CheckAtStart = false, Time = h.PreparationTime });
+
+    private static RecapDraft Draft(string point, params string[] questions) => new([point], questions);
+
+    private sealed class MovingClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public DateTimeOffset UtcNow => Now;
+    }
+}

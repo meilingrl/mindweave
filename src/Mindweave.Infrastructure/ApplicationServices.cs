@@ -6,6 +6,7 @@ using Mindweave.Application.Models;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Reading;
+using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Resources;
 using Mindweave.Application.Share;
@@ -86,6 +87,9 @@ public static class ApplicationServices
         services.AddSingleton<MatchingSummaries>();
         services.TryAddSingleton(new RecommendationOptions()); // Tests stand its clock still.
         services.AddSingleton<RecommendationService>();
+        services.AddSingleton<RecapSettingsService>();
+        services.TryAddSingleton(new RecapOptions()); // Tests stand its clock still and check by hand.
+        services.AddSingleton<RecapService>();
         services.AddSingleton<SummaryLinkService>();
         services.AddSingleton<LinkSuggestionService>();
         services.AddSingleton<ITextExtractor, PlainTextExtractor>(); // PDF and Word extractors are registered in InfrastructureServices.
@@ -142,9 +146,11 @@ public static class ApplicationServices
         services.TryAddSingleton<IUsageStatistics>(sp => sp.GetRequiredService<UsageStatisticsService>());
         services.AddSingleton<IUsagePrices>(sp => sp.GetRequiredService<UsagePricesService>());
         services.AddSingleton<IRecommendationSettings>(sp => sp.GetRequiredService<RecommendationSettingsService>());
+        services.AddSingleton<IRecapSettings>(sp => sp.GetRequiredService<RecapSettingsService>());
         services.AddSingleton<IPersonalNote>(sp => sp.GetRequiredService<PersonalNoteService>());
         // A test may hold the recommendations (to see the page while they load), as for the conversations interface.
         services.TryAddSingleton<IRecommendations>(sp => sp.GetRequiredService<RecommendationService>());
+        services.TryAddSingleton<IRecaps>(sp => sp.GetRequiredService<RecapService>());
         services.AddSingleton<ISummaryLinks>(sp => sp.GetRequiredService<SummaryLinkService>());
         services.AddSingleton<ILinkSuggestions>(sp => sp.GetRequiredService<LinkSuggestionService>());
         return services;

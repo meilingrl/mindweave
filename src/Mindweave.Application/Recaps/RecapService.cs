@@ -1,0 +1,308 @@
+using Microsoft.Extensions.Logging;
+using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Models;
+using Mindweave.Application.Preferences;
+using Mindweave.Application.Recommendations;
+using Mindweave.Application.Storage;
+using Mindweave.Application.SummaryNetwork;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Workspaces;
+
+namespace Mindweave.Application.Recaps;
+
+/// <summary>A recap was written, or one of its questions ended: pages showing the conversation read it again.</summary>
+public sealed record RecapChange(WorkspaceId Workspace, ConversationId Conversation);
+
+/// <summary>What the pages read of recaps and change in them.</summary>
+public interface IRecaps
+{
+    event EventHandler<RecapChange>? Changed;
+
+    /// <summary>The conversation's recap with its open questions; null when it has none (or it cannot be read).</summary>
+    Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken);
+
+    /// <summary>For each conversation of the workspace with a recap, how many of its questions are open.</summary>
+    Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken);
+
+    /// <summary>A question left open was asked or marked “不感兴趣” (not interested). False when it was no longer open.</summary>
+    Task<bool> EndQuestionAsync(WorkspaceId workspace, OpenQuestionId question, OpenQuestionState state, CancellationToken cancellationToken);
+}
+
+/// <summary>When the recap check runs: <see cref="Time"/> is its clock, which tests stand still.</summary>
+public sealed class RecapOptions
+{
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>Between two checks while the application runs.</summary>
+    public TimeSpan Interval { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>Check as soon as <see cref="RecapService.Start"/> is called; tests turn it off and check by hand.</summary>
+    public bool CheckAtStart { get; init; } = true;
+}
+
+/// <summary>
+/// Writes recaps (requirements v0.33 §10.10; return-and-review.md R1, R2). A check at start and once an hour reads stored
+/// times and weights only (<see cref="RecapSchedule"/>); each due conversation then gets one request through the
+/// generation coordinator at idle priority, recorded as <c>recap</c>, one after another. A request that is refused or
+/// fails saves nothing and ends the check: the rest wait for the next. Nothing is re-sent after a restart.
+/// </summary>
+public sealed partial class RecapService : IRecaps, IDisposable
+{
+    private readonly IRecapStore _store;
+    private readonly IWorkspaceStore _workspaces;
+    private readonly IConversationStore _conversations;
+    private readonly ISummaryNetworkStore _network;
+    private readonly ModelSettingsService _models;
+    private readonly StorageHealth _health;
+    private readonly GenerationCoordinator _generation;
+    private readonly IRecapSettings _settings;
+    private readonly RecapOptions _options;
+    private readonly IClock _clock;
+    private readonly ILogger<RecapService> _logger;
+    private readonly BackgroundTasks _work;
+    private readonly Lock _gate = new();
+    private Task<int>? _checking;
+    private int _started;
+
+    public RecapService(
+        IRecapStore store,
+        IWorkspaceStore workspaces,
+        IConversationStore conversations,
+        ISummaryNetworkStore network,
+        ModelSettingsService models,
+        StorageHealth health,
+        GenerationCoordinator generation,
+        IRecapSettings settings,
+        RecapOptions options,
+        IClock clock,
+        ILogger<RecapService> logger)
+    {
+        _store = store;
+        _workspaces = workspaces;
+        _conversations = conversations;
+        _network = network;
+        _models = models;
+        _health = health;
+        _generation = generation;
+        _settings = settings;
+        _options = options;
+        _clock = clock;
+        _logger = logger;
+        _work = new BackgroundTasks(ex => LogCrashed(_logger, ex));
+    }
+
+    public event EventHandler<RecapChange>? Changed;
+
+    /// <summary>Starts the checks, once: the first now (unless the options say not), then one per interval.</summary>
+    public void Start()
+    {
+        if (Interlocked.Exchange(ref _started, 1) == 0)
+        {
+            _work.Track(LoopAsync());
+        }
+    }
+
+    /// <summary>Completes once no check is in flight (tests).</summary>
+    internal Task SettledAsync() => _work.SettledAsync();
+
+    public async Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        await _store.GetAsync(conversation, cancellationToken).ConfigureAwait(false);
+
+    public Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        _store.MarksAsync(workspace, cancellationToken);
+
+    public async Task<bool> EndQuestionAsync(WorkspaceId workspace, OpenQuestionId question, OpenQuestionState state, CancellationToken cancellationToken)
+    {
+        if (state == OpenQuestionState.Open)
+        {
+            throw new ArgumentOutOfRangeException(nameof(state), state, "A question left open never opens again.");
+        }
+
+        if (await _store.EndQuestionAsync(question, state, _clock.UtcNow, cancellationToken).ConfigureAwait(false) is not { } conversation)
+        {
+            return false;
+        }
+
+        Notify.All(Changed, this, new RecapChange(workspace, conversation), _logger);
+        return true;
+    }
+
+    /// <summary>
+    /// One check: works out which conversations are due and writes their recaps, one after another. Returns how many were
+    /// written. Does nothing while recaps are off, no model is connected, or storage is paused. A check asked for while
+    /// one runs is that one.
+    /// </summary>
+    public Task<int> CheckAsync(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return _checking is { IsCompleted: false } running ? running : _checking = CheckOnceAsync(cancellationToken);
+        }
+    }
+
+    private async Task<int> CheckOnceAsync(CancellationToken stop)
+    {
+        if (!CanSend || !await _settings.GetAutoAsync(stop).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
+        if (await _models.GetSnapshotAsync(ModelRole.Background, stop).ConfigureAwait(false) is null)
+        {
+            return 0;
+        }
+
+        var now = _clock.UtcNow;
+        var candidates = new List<RecapCandidate>();
+        var listed = new Dictionary<ConversationId, (WorkspaceId Workspace, ConversationSummary Item)>();
+        foreach (var workspace in await _workspaces.ListAsync(stop).ConfigureAwait(false))
+        {
+            var conversations = await _conversations.ListAsync(workspace.Id, stop).ConfigureAwait(false);
+            var questions = await _network.QuestionCountsAsync(workspace.Id, stop).ConfigureAwait(false);
+            var times = (await _store.TimesAsync(workspace.Id, stop).ConfigureAwait(false)).ToDictionary(t => t.Conversation);
+            var weights = ConversationWeights.Of(conversations.ToDictionary(c => c.Conversation.Id, c => c.Parent), questions);
+            foreach (var item in conversations)
+            {
+                var id = item.Conversation.Id;
+                listed[id] = (workspace.Id, item);
+                var time = times.GetValueOrDefault(id);
+                candidates.Add(new RecapCandidate(
+                    id, workspace.Id, questions.GetValueOrDefault(id), weights[id], item.IsArchived || item.IsHidden,
+                    time?.LastAnswerAt, time?.LastReadAt, time?.LastCompleteSeq, time?.RecapCoversSeq));
+            }
+        }
+
+        var today = await _store.CountWrittenSinceAsync(now - TimeSpan.FromDays(1), stop).ConfigureAwait(false);
+        var written = 0;
+        foreach (var conversation in RecapSchedule.Due(candidates, now, today))
+        {
+            var (workspace, item) = listed[conversation];
+            var outcome = await WriteAsync(workspace, item, stop).ConfigureAwait(false);
+            if (outcome == Written.Stop)
+            {
+                break;
+            }
+
+            if (outcome == Written.Saved)
+            {
+                written++;
+            }
+        }
+
+        return written;
+    }
+
+    private bool CanSend => !_work.IsStopped && !_generation.IsClosed && !_health.IsBlocked;
+
+    private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, CancellationToken stop)
+    {
+        // Each request asks again: the choice may have been turned off, or the model removed, while an earlier one ran.
+        if (!CanSend || !await _settings.GetAutoAsync(stop).ConfigureAwait(false)
+            || await _models.GetSnapshotAsync(ModelRole.Background, stop).ConfigureAwait(false) is not { } model)
+        {
+            return Written.Stop;
+        }
+
+        var id = item.Conversation.Id;
+        var messages = await _conversations.GetMessagesAsync(id, stop).ConfigureAwait(false);
+        var earlier = await _store.GetAsync(id, stop).ConfigureAwait(false);
+        var dismissed = await _store.DismissedAsync(id, stop).ConfigureAwait(false);
+        var name = ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion);
+        if (RecapPrompt.SelectInput(name, messages, earlier, dismissed) is not { } input)
+        {
+            return Written.Skipped;
+        }
+
+        var language = CurrentLanguage.Value;
+        var result = await _generation.TryRequestTransientAsync(
+            RecapPrompt.Request(model, input),
+            stop,
+            GenerationPriority.Idle,
+            new RequestAttribution(workspace, RequestAttribution.Recap)).ConfigureAwait(false);
+        if (result is not TransientResult.Done { Text: var output })
+        {
+            LogNotWritten(_logger, result);
+            return Written.Stop;
+        }
+
+        if (RecapPrompt.Parse(output, dismissed.Select(RecommendationText.Normalize).ToHashSet(StringComparer.Ordinal)) is not { } draft)
+        {
+            LogUnusable(_logger);
+            return Written.Skipped;
+        }
+
+        try
+        {
+            if (!await _store.SaveAsync(id, draft, input.CoversSeq, language, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
+            {
+                return Written.Skipped;
+            }
+        }
+        catch (StorageWriteException ex)
+        {
+            _health.Report(ex);
+            return Written.Stop;
+        }
+
+        Notify.All(Changed, this, new RecapChange(workspace, id), _logger);
+        return Written.Saved;
+    }
+
+    private async Task LoopAsync()
+    {
+        var stop = _work.Token;
+        var first = _options.CheckAtStart;
+        while (!stop.IsCancellationRequested)
+        {
+            if (first)
+            {
+                try
+                {
+                    await CheckAsync(stop).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                {
+                    return;
+                }
+#pragma warning disable CA1031 // A check that fails (storage, a closing database) writes nothing; the next one tries again.
+                catch (Exception ex)
+#pragma warning restore CA1031
+                {
+                    LogCheckFailed(_logger, ex);
+                }
+            }
+
+            first = true;
+            try
+            {
+                await Task.Delay(_options.Interval, _options.Time, stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    public void Dispose() => _work.Stop();
+
+    private enum Written
+    {
+        Saved,
+        Skipped,
+        Stop,
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Recap not written: {Result}")]
+    private static partial void LogNotWritten(ILogger logger, TransientResult result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Recap not written: the answer had no usable key point")]
+    private static partial void LogUnusable(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Recap check failed; the next check tries again")]
+    private static partial void LogCheckFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Recaps stopped unexpectedly")]
+    private static partial void LogCrashed(ILogger logger, Exception exception);
+}

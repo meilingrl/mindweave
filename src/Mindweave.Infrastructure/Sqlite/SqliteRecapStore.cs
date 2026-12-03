@@ -1,0 +1,213 @@
+using System.Text.Json;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Recaps;
+using Mindweave.Application.Recommendations;
+using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Workspaces;
+
+namespace Mindweave.Infrastructure.Sqlite;
+
+/// <summary>Recaps and their questions left open (migration v24); cascades remove them with their conversation.</summary>
+internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
+{
+    public Task<IReadOnlyList<RecapTimes>> TimesAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<RecapTimes>>(
+            connection =>
+            {
+                // A final answer has its completion time; a question alone has none, so the rest counts from the answer.
+                using var command = connection.Command(null, """
+                    SELECT c.id,
+                           (SELECT MAX(m.completed_at) FROM message m
+                            WHERE m.conversation_id = c.id AND m.role = 'assistant' AND m.state NOT IN ('pending', 'streaming')),
+                           (SELECT MAX(r.updated_at) FROM reading_position r WHERE r.conversation_id = c.id),
+                           (SELECT MAX(m.seq) FROM message m WHERE m.conversation_id = c.id AND m.role = 'assistant' AND m.state = 'complete'),
+                           (SELECT p.covers_seq FROM recap p WHERE p.conversation_id = c.id)
+                    FROM conversation c
+                    WHERE c.workspace_id = $ws AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = c.id);
+                    """, ("$ws", workspace.ToString()));
+                using var reader = command.ExecuteReader();
+                var list = new List<RecapTimes>();
+                while (reader.Read())
+                {
+                    list.Add(new RecapTimes(
+                        ConversationId.Parse(reader.GetString(0)),
+                        reader.NullableInt64(1) is { } answer ? DateTimeOffset.FromUnixTimeMilliseconds(answer) : null,
+                        reader.NullableInt64(2) is { } read ? DateTimeOffset.FromUnixTimeMilliseconds(read) : null,
+                        reader.NullableInt64(3) is { } complete ? (int)complete : null,
+                        reader.NullableInt64(4) is { } covers ? (int)covers : null));
+                }
+
+                return list;
+            },
+            cancellationToken);
+
+    public Task<int> CountWrittenSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        database.ReadAsync(
+            connection => (int)connection.Scalar<long>(null, "SELECT count(*) FROM recap WHERE generated_at >= $since;", ("$since", since.Ms())),
+            cancellationToken);
+
+    public Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        database.ReadAsync(
+            connection =>
+            {
+                var id = ("$c", (object?)conversation.ToString());
+                using var command = connection.Command(null, """
+                    SELECT key_points, covers_seq, language, generation_id, generated_at FROM recap WHERE conversation_id = $c;
+                    """, id);
+                using var reader = command.ExecuteReader();
+                if (!reader.Read())
+                {
+                    return null;
+                }
+
+                var keyPoints = JsonSerializer.Deserialize<List<string>>(reader.GetString(0)) ?? [];
+                var coversSeq = reader.GetInt32(1);
+                var language = SqlNames.ParseLanguage(reader.GetString(2));
+                var generation = Guid.ParseExact(reader.GetString(3), "D");
+                var at = reader.Time(4);
+
+                using var questions = connection.Command(null, """
+                    SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
+                    """, id);
+                using var rows = questions.ExecuteReader();
+                var open = new List<OpenQuestion>();
+                while (rows.Read())
+                {
+                    open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
+                }
+
+                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, language, generation, at);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapMark>>(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT p.conversation_id,
+                           (SELECT count(*) FROM recap_question q WHERE q.conversation_id = p.conversation_id AND q.state = 'open')
+                    FROM recap p JOIN conversation c ON c.id = p.conversation_id
+                    WHERE c.workspace_id = $ws;
+                    """, ("$ws", workspace.ToString()));
+                using var reader = command.ExecuteReader();
+                var marks = new Dictionary<ConversationId, RecapMark>();
+                while (reader.Read())
+                {
+                    marks[ConversationId.Parse(reader.GetString(0))] = new RecapMark(reader.GetInt32(1));
+                }
+
+                return marks;
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<string>> DismissedAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<string>>(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT question FROM recap_question WHERE conversation_id = $c AND state = 'dismissed' ORDER BY updated_at DESC, rowid;
+                    """, ("$c", conversation.ToString()));
+                using var reader = command.ExecuteReader();
+                var dismissed = new List<string>();
+                while (reader.Read())
+                {
+                    dismissed.Add(reader.GetString(0));
+                }
+
+                return dismissed;
+            },
+            cancellationToken);
+
+    public Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, UiLanguage language, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentOutOfRangeException.ThrowIfNegative(coversSeq);
+        if (draft.KeyPoints.Count == 0)
+        {
+            throw new ArgumentException("A recap has at least one key point.", nameof(draft));
+        }
+
+        return database.WriteAsync(
+            (connection, transaction) =>
+            {
+                var c = ("$c", (object?)conversation.ToString());
+                var covers = ("$covers", (object?)coversSeq);
+                if (connection.Scalar<long>(transaction, "SELECT count(*) FROM conversation WHERE id = $c;", c) == 0)
+                {
+                    return false;
+                }
+
+                // It moved on while the request ran: a newer complete answer, or a recap that already covers more.
+                if (connection.Scalar<long>(transaction, """
+                    SELECT (SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers)
+                         + (SELECT count(*) FROM recap WHERE conversation_id = $c AND covers_seq > $covers);
+                    """, c, covers) > 0)
+                {
+                    return false;
+                }
+
+                connection.Execute(transaction, "DELETE FROM recap_question WHERE conversation_id = $c AND state <> 'dismissed';", c);
+                var dismissed = new HashSet<string>(StringComparer.Ordinal);
+                using (var command = connection.Command(transaction, "SELECT normalized FROM recap_question WHERE conversation_id = $c;", c))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        dismissed.Add(reader.GetString(0));
+                    }
+                }
+
+                var generation = ("$gen", (object?)generationId.ToString("D"));
+                var time = ("$at", (object?)at.Ms());
+                connection.Execute(transaction, """
+                    INSERT INTO recap (conversation_id, key_points, covers_seq, language, generation_id, generated_at)
+                    VALUES ($c, $points, $covers, $lang, $gen, $at)
+                    ON CONFLICT (conversation_id) DO UPDATE SET
+                        key_points = excluded.key_points, covers_seq = excluded.covers_seq, language = excluded.language,
+                        generation_id = excluded.generation_id, generated_at = excluded.generated_at;
+                    """, c, ("$points", JsonSerializer.Serialize(draft.KeyPoints)), covers, ("$lang", SqlNames.Of(language)), generation, time);
+
+                var seq = 0;
+                foreach (var question in draft.Questions)
+                {
+                    var normalized = RecommendationText.Normalize(question);
+                    if (!dismissed.Add(normalized))
+                    {
+                        continue;
+                    }
+
+                    connection.Execute(transaction, """
+                        INSERT INTO recap_question (id, conversation_id, generation_id, seq, question, normalized, state, updated_at)
+                        VALUES ($id, $c, $gen, $seq, $question, $normalized, 'open', $at);
+                        """, ("$id", OpenQuestionId.New().ToString()), c, generation, ("$seq", seq++), ("$question", question), ("$normalized", normalized), time);
+                }
+
+                return true;
+            },
+            cancellationToken);
+    }
+
+    public Task<ConversationId?> EndQuestionAsync(OpenQuestionId question, OpenQuestionState state, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        if (state == OpenQuestionState.Open)
+        {
+            throw new ArgumentOutOfRangeException(nameof(state), state, "A question left open never opens again.");
+        }
+
+        return database.WriteAsync(
+            (connection, transaction) =>
+            {
+                var id = ("$id", (object?)question.ToString());
+                if (connection.Scalar<string>(transaction, "SELECT conversation_id FROM recap_question WHERE id = $id AND state = 'open';", id) is not { } conversation)
+                {
+                    return (ConversationId?)null;
+                }
+
+                connection.Execute(transaction, "UPDATE recap_question SET state = $state, updated_at = $at WHERE id = $id;", id, ("$state", SqlNames.Of(state)), ("$at", at.Ms()));
+                return ConversationId.Parse(conversation);
+            },
+            cancellationToken);
+    }
+}

@@ -848,5 +848,36 @@ internal static class SchemaMigrations
             -- a build before this one, which cannot read that protocol, does not open the data.
             SELECT 1;
             """),
+
+        Migration.Sql(24, "recaps and their questions left open", """
+            -- Return and review, increment 1 (requirements v0.33 §10.10; architecture "ConversationRecap"): at most one recap per
+            -- conversation, its key points as a JSON array of one or two lines, the last message it covers, the interface
+            -- language it was written in, and the request that wrote it. A newer recap replaces the row. It goes with its
+            -- conversation (and so with its workspace) and stays through archiving.
+            CREATE TABLE recap (
+                conversation_id TEXT    NOT NULL PRIMARY KEY REFERENCES conversation (id) ON DELETE CASCADE,
+                key_points      TEXT    NOT NULL CHECK (json_valid(key_points) AND json_type(key_points) = 'array'),
+                covers_seq      INTEGER NOT NULL CHECK (covers_seq >= 0),
+                language        TEXT    NOT NULL CHECK (language IN ('en', 'zh')),
+                generation_id   TEXT    NOT NULL,
+                generated_at    INTEGER NOT NULL
+            ) STRICT, WITHOUT ROWID;
+            CREATE INDEX recap_by_generated_at ON recap (generated_at);
+
+            -- Its questions left open, each with its own identity and state. A newer recap deletes the open and asked ones of
+            -- the conversation; dismissed ones stay, so that the same question (compared by its normalized text) is not shown
+            -- again.
+            CREATE TABLE recap_question (
+                id              TEXT    NOT NULL PRIMARY KEY,
+                conversation_id TEXT    NOT NULL REFERENCES conversation (id) ON DELETE CASCADE,
+                generation_id   TEXT    NOT NULL,
+                seq             INTEGER NOT NULL CHECK (seq >= 0),
+                question        TEXT    NOT NULL,
+                normalized      TEXT    NOT NULL,
+                state           TEXT    NOT NULL CHECK (state IN ('open', 'asked', 'dismissed')),
+                updated_at      INTEGER NOT NULL
+            ) STRICT;
+            CREATE INDEX recap_question_by_conversation ON recap_question (conversation_id, state);
+            """),
     ];
 }

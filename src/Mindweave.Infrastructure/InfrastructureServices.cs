@@ -56,6 +56,7 @@ public static class InfrastructureServices
         services.AddSingleton<IDiagnosticPackageWriter, Diagnostics.DiagnosticPackageWriter>();
         services.AddSingleton<IStatisticsStore, SqliteStatisticsStore>();
         services.TryAddSingleton<IRecommendationStore, SqliteRecommendationStore>();
+        services.TryAddSingleton<IRecapStore, SqliteRecapStore>();
         services.AddSingleton<ISummaryLinkStore, SqliteSummaryLinkStore>();
         services.AddSingleton<ILinkSuggestionStore, SqliteLinkSuggestionStore>();
         services.AddSingleton<IBranchStore, SqliteBranchStore>();
