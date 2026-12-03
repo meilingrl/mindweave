@@ -50,6 +50,7 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         var started = await a.Conversations.StartAsync(a.Workspace, "Question 0?", Ct);
         var first = await a.WaitForAnswerAsync(started.Answer!.Value);
         var root = started.Conversation;
+        await a.TitleEndedAsync(root);
         log.Asked((await a.Store.GetMessagesAsync(root, Ct))[0].Id, first.Id);
         for (var i = random.Next(0, 3); i > 0; i--)
         {
@@ -78,6 +79,7 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
                     var retried = await side.Conversations.RetryAsync(root, messages[^1].Id, Ct);
                     Assert.True(retried.Accepted, retried.Rejection?.ToString());
                     log.Retried(messages[^1].Id, (await side.WaitForAnswerAsync(retried.Answer!.Value)).Id);
+                    await side.TitleEndedAsync(root);
                     break;
                 case 2:
                     await AskAsync(side, empty, log);
@@ -202,6 +204,9 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         var sent = await side.Conversations.AskAsync(conversation, $"Question {log.Count}?", Ct);
         Assert.True(sent.Accepted, sent.Rejection?.ToString());
         var answer = await side.WaitForAnswerAsync(sent.Answer!.Value);
+
+        // The answer asks for the conversation's title in the background; the comparisons below read every task's row.
+        await side.TitleEndedAsync(conversation);
         log.Asked((await side.Store.GetMessagesAsync(conversation, Ct)).Single(m => m.Seq == answer.Seq - 1).Id, answer.Id);
     }
 
