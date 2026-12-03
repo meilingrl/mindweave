@@ -18,6 +18,18 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.5 · 2026-12-04
+
+- Added (quoting step 1, requirements v0.44 §10.11.1, D-054): select text in a finished answer and press 引用 (Quote) beside 创建分支 on the small card. The passage goes into a quote list above the input box as [1], [2]…, each with a note field and a remove button; removing one renumbers the rest. A question can be quotes alone; the 21st quote is refused with a reason
+- Added numbered quotes for the model: it receives the quotes as numbered material with their notes, ahead of the question's words. Citations in the same answer start after the quotes, and the answer's [1]…[k] lead back to the question's quotes, even when the answer did not search
+- Added quotes to a sent question: it shows its quotes above its words, never as text the user wrote. Clicking a quote scrolls to the quoted passage and marks it
+- Added keeping quotes: quotes in a conversation's input box are kept when Mindweave quits, like the draft's text and attachments. Two open pages of one conversation follow each other. Shares and manual backups carry a question's quotes. Migration v24 adds one table, `pending_quote`, which quotes from outside Mindweave (step 2) will use too
+- Changed (health check C2-2): every page sends a whole question (text, attachments, quotes, options) as one `Question`; none uses the text-only send any more
+- Fixed a test race: a test's click could land while a placeholder answer above it was being rendered, so the release missed its button (it failed the citations test once under load). Every test click now renders the waiting answers first
+- Documents: you confirmed the requirements v0.44 wording (D-054). Your answers of 2026-12-04 are in [ask-anywhere.md](design/ask-anywhere.md) §5: the look passes, judged on three screenshots; migration v24 may reach your data once `scripts/daily.sh trial` opens a copy of it after the upgrade with nothing wrong, so a daily build with schema v24 is published only after that trial
+- Try: `scripts/daily.sh trial`, then in a finished answer select a sentence, press 引用, add a note, quote a second passage, and send. The question shows [1] [2] above your words; clicking one goes to its passage. Quit with a quote waiting in the input box and start again: it is still there
+- Not verified: your hand test and the trial on a copy of your data, both waiting on you; a real model reading the numbered quotes (the tests use a fake model); Windows, until CI runs on this push. A quote taken in a received conversation leads nowhere from your continuation, since the passage lives in the parent
+
 ## 0.7.4 · 2026-12-04
 
 - Changed (health check C1-6, a refactor): a closed database says so with its own exception, which the checkpoint and the resource sweep expect, instead of a general one

@@ -26,7 +26,10 @@ public sealed class ToolScope(WorkspaceId workspace, ConversationId conversation
     /// <summary>The run's web state when web search is on for it (phase 3); null otherwise, and the web tools are not offered.</summary>
     public WebRun? Web { get; init; }
 
-    private readonly RunSources _sources = new();
+    private RunSources _sources = new();
+
+    /// <summary>The first number of the run's sources: after the question's quotes, which are [1]…[k] (D-054).</summary>
+    public int FirstSource { init => _sources = new RunSources { First = value }; }
 
     /// <summary>The numbering of the run's sources, web and local (L11): the web state's when there is one.</summary>
     public RunSources Sources => Web?.Numbering ?? _sources;

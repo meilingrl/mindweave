@@ -849,7 +849,29 @@ internal static class SchemaMigrations
             SELECT 1;
             """),
 
-        Migration.Sql(24, "recaps and their questions left open", """
+        Migration.Sql(24, "quotes that wait to be sent", """
+            -- Quoting (requirements §10.11.1, architecture §18.2, D-054): the quotes of an unsent question, in order, which
+            -- survive quitting like the draft's text and attachments. A quote in a conversation's composer has that
+            -- conversation and the composer's slot. A quote taken outside the app waits in the menu-bar item and belongs to
+            -- no conversation (both NULL) until it is added to a composer or sent. text is the quoted text; data holds the
+            -- note and where it came from, as the data of a 'quote' block does; a quote from outside refers to its resource.
+            -- Sending turns the rows into the question's quote blocks; the rows go with the conversation or the resource.
+            CREATE TABLE pending_quote (
+                id              TEXT    NOT NULL PRIMARY KEY,
+                conversation_id TEXT    REFERENCES conversation (id) ON DELETE CASCADE,
+                slot_key        TEXT    CHECK (slot_key IS NULL OR length(slot_key) > 0),
+                ordinal         INTEGER NOT NULL CHECK (ordinal >= 0),
+                text            TEXT    NOT NULL,
+                data            TEXT,
+                resource_id     TEXT    REFERENCES resource (id) ON DELETE CASCADE,
+                created_at      INTEGER NOT NULL,
+                CHECK ((conversation_id IS NULL) = (slot_key IS NULL)),
+                CHECK (length(text) > 0 OR resource_id IS NOT NULL)
+            ) STRICT;
+            CREATE INDEX pending_quote_by_owner ON pending_quote (conversation_id, slot_key, ordinal);
+            CREATE INDEX pending_quote_by_resource ON pending_quote (resource_id) WHERE resource_id IS NOT NULL;
+            """),
+        Migration.Sql(25, "recaps and their questions left open", """
             -- Return and review, increment 1 (requirements v0.33 §10.10; architecture "ConversationRecap"): at most one recap per
             -- conversation, its key points as a JSON array of one or two lines, the last message it covers, and the request
             -- that wrote it; it is in its conversation's language, so none is stored (D-055). A newer recap replaces the row.

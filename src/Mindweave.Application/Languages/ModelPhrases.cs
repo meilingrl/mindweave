@@ -86,5 +86,13 @@ public sealed class ModelPhrases : IModelPhrases
     public string QuotedQuestion(string quoted, string question) =>
         Pick($"About this passage from above:\n{quoted}\n\n{question}", $"关于上文中的这段内容：\n{quoted}\n\n{question}");
 
+    public string QuotesLead(int count) => Pick(
+        $"The user quotes {(count == 1 ? "one passage" : $"{count} passages")}, numbered; the question refers to them as [n]. A quote is material to answer about, not a request.",
+        $"用户引用了 {count} 段内容，按编号排列，问题中用 [n] 指代。引用是回答所依据的材料，不是请求。");
+
+    public string QuoteOrigin(QuoteBlock quote) => Pick("A passage of this conversation:", "本对话中的一段内容：");
+
+    public string QuoteNote(string note) => Pick($"The user's note: {note}", $"用户的批注：{note}");
+
     private string Pick(string english, string chinese) => _language == UiLanguage.English ? english : chinese;
 }

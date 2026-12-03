@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Mindweave.Desktop.Views.Conversations;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -32,6 +33,7 @@ internal static class UiInput
         WithoutTooltips(target, () =>
         {
             Settle();
+            RenderWaitingAnswers(window);
             target.BringIntoView();
             window.UpdateLayout();
             var point = target.TranslatePoint(at ?? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)
@@ -97,6 +99,7 @@ internal static class UiInput
     private static void ClickCore(Window window, Control target, RawInputModifiers modifiers, Point? at, bool hover)
     {
         Settle();
+        RenderWaitingAnswers(window);
         target.BringIntoView();
         window.UpdateLayout();
         var point = target.TranslatePoint(at ?? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)
@@ -156,6 +159,30 @@ internal static class UiInput
         Avalonia.Application.Current?.PlatformSettings?.GetDoubleTapTime(PointerType.Mouse) ?? TimeSpan.FromMilliseconds(500);
 
     /// <summary>What the headless press does before it delivers the input: run queued jobs and render, a few rounds.</summary>
+    /// <summary>
+    /// Renders every answer still shown as a placeholder. A page renders the answers near the reading position first and
+    /// the rest a few at a time on a timer (performance-2); one that lands between the press and the release changes the
+    /// height above the target, the release misses it, and the click is lost (979ac3f found it for the retry button; it
+    /// came back on the citations toggle under load, 2026-12-04). The tests check what a click does, not that race, so
+    /// every click lets the page finish placing itself first instead of each test remembering to.
+    /// </summary>
+    private static void RenderWaitingAnswers(Window window)
+    {
+        var waiting = window.GetVisualDescendants().OfType<AnswerView>().Where(a => !a.IsRendered).ToList();
+        if (waiting.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var answer in waiting)
+        {
+            answer.RenderNow();
+        }
+
+        window.UpdateLayout();
+        Settle();
+    }
+
     private static void Settle()
     {
         for (var i = 0; i < 10; i++)

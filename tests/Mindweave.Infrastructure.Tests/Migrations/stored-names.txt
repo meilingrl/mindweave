@@ -142,6 +142,14 @@ column node_layout.updated_at INTEGER
 column node_layout.workspace_id TEXT
 column node_layout.x REAL
 column node_layout.y REAL
+column pending_quote.conversation_id TEXT
+column pending_quote.created_at INTEGER
+column pending_quote.data TEXT
+column pending_quote.id TEXT
+column pending_quote.ordinal INTEGER
+column pending_quote.resource_id TEXT
+column pending_quote.slot_key TEXT
+column pending_quote.text TEXT
 column reading_position.block_ordinal INTEGER
 column reading_position.conversation_id TEXT
 column reading_position.locator TEXT
@@ -308,6 +316,8 @@ index link_suggestion_by_b on link_suggestion
 index message_block_by_resource on message_block
 index message_by_supersedes on message
 index node_layout_by_workspace on node_layout
+index pending_quote_by_owner on pending_quote
+index pending_quote_by_resource on pending_quote
 index reading_position_by_message on reading_position
 index recap_by_generated_at on recap
 index recap_question_by_conversation on recap_question
@@ -360,6 +370,14 @@ json ModelCapabilities.streaming
 json ModelCapabilities.tool_calls
 json OfferedToolData.hash
 json OfferedToolData.name
+json PassageData.anchor
+json PassageData.block
+json PassageData.format_version
+json PassageData.message
+json PassageData.render_profile
+json QuoteData.note
+json QuoteData.number
+json QuoteData.passage
 json ToolCallData.arguments
 json ToolCallData.call_id
 json ToolCallData.risk
@@ -421,6 +439,7 @@ table message
 table message_block
 table model_config
 table node_layout
+table pending_quote
 table reading_position
 table recap
 table recap_question
@@ -506,6 +525,7 @@ value NameSource manual
 value OpenQuestionState asked
 value OpenQuestionState dismissed
 value OpenQuestionState open
+value QuoteBlockKind quote
 value ReadSource edit
 value ReadSource manual
 value ReadSource progress

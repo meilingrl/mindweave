@@ -89,7 +89,7 @@ public sealed class ManualBackupDocumentTests
     {
         var kinds = typeof(ContentBlock).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ContentBlock)) && !t.IsAbstract).Select(t => t.Name).Order();
         Assert.Equal(
-            new[] { nameof(TextBlock), nameof(AttachmentBlock), nameof(AbsentAttachmentBlock), nameof(ToolCallBlock), nameof(ToolResultBlock), nameof(ActivityCountBlock), nameof(CitationBlock) }.Order(),
+            new[] { nameof(TextBlock), nameof(AttachmentBlock), nameof(AbsentAttachmentBlock), nameof(ToolCallBlock), nameof(ToolResultBlock), nameof(ActivityCountBlock), nameof(CitationBlock), nameof(QuoteBlock) }.Order(),
             kinds);
     }
 }

@@ -483,6 +483,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
+            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, QuoteJson.Write(quote), null),
             _ => throw new NotSupportedException($"No storage mapping for {block.GetType().Name}."),
         };
         connection.Execute(transaction, sql,
@@ -522,6 +523,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             SqlNames.ToolCallBlockKind => ReadToolCall(reader.GetString(2), reader.NullableString(8)),
             SqlNames.ToolResultBlockKind => ReadToolResult(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             SqlNames.CitationBlockKind => ReadCitation(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
+            SqlNames.QuoteBlockKind => QuoteJson.Read(reader.GetString(2), reader.NullableString(8)),
             _ => throw new InvalidDataException($"Unknown message block kind '{kind}'."),
         };
     }

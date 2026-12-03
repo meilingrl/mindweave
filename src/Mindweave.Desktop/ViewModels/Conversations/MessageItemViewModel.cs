@@ -55,6 +55,8 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     private readonly Action<CitationBlock>? _openCitation;
     private readonly Func<MessageId, string, bool, bool>? _decide;
     private readonly ActivityCountBlock? _received;
+    private readonly IReadOnlyList<QuoteBlock> _quoteBlocks;
+    private IReadOnlyList<SentQuote>? _quotes;
 
     public MessageItemViewModel(
         Message message,
@@ -75,6 +77,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         ToolBlocks = [.. ContentBlocks.ToolBlocksOf(message.Blocks)];
         _received = message.Blocks.OfType<ActivityCountBlock>().FirstOrDefault();
         ArgumentNullException.ThrowIfNull(message);
+        _quoteBlocks = message.Role == MessageRole.User ? ContentBlocks.QuotesOf(message.Blocks) : [];
         _time = time ?? TimeProvider.System;
         Id = message.Id;
         Role = message.Role;
@@ -118,6 +121,25 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     public bool IsAnswer => Role == MessageRole.Assistant;
 
     public bool IsRetryAttempt { get; }
+
+    /// <summary>A question's quotes, numbered, shown above its words and its attachments (requirements §10.11.1); empty for an answer.</summary>
+    public IReadOnlyList<SentQuote> Quotes => _quotes ??= [.. _quoteBlocks.Select(q => new SentQuote(q, OpenPassage))];
+
+    public bool HasQuotes => _quoteBlocks.Count > 0;
+
+    /// <summary>Goes to the passage a quote of this question came from; set by the page.</summary>
+    public Action<QuotedPassage>? OpenPassage { get; init; }
+
+    /// <summary>Shows quote [n] of a question (its id and n); set by the page, used by an answer's [n].</summary>
+    public Action<MessageId, int>? RevealQuote { get; init; }
+
+    /// <summary>
+    /// For an answer, its question and the numbers of that question's quotes (D-054): its [n] up to them lead to the quote,
+    /// whether or not the answer searched. The list reconciler sets it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CitationNumbers))]
+    public partial (MessageId Question, IReadOnlySet<int> Numbers)? QuestionQuotes { get; set; }
 
     /// <summary>A question's attachments, shown above its text; empty for an answer.</summary>
     public IReadOnlyList<AttachmentChip> Attachments { get; }
@@ -231,12 +253,20 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     private void ToggleCitations() => IsCitationsExpanded = !IsCitationsExpanded;
 
     /// <summary>The numbers the text may show as links: only those with a 出处 that opens (a number naming nothing stays text).</summary>
-    public IReadOnlySet<int> CitationNumbers => CitationBlocks.Where(c => c.CanBeOpened).Select(c => c.Number).ToHashSet();
+    public IReadOnlySet<int> CitationNumbers =>
+        CitationBlocks.Where(c => c.CanBeOpened).Select(c => c.Number).Concat(QuestionQuotes?.Numbers ?? new HashSet<int>()).ToHashSet();
 
     /// <summary>Opens the viewer at 出处 <paramref name="number"/>; false when the answer has none of that number.</summary>
     public bool OpenCitation(int number)
     {
         var citation = CitationBlocks.FirstOrDefault(c => c.Number == number);
+        if (citation is null && QuestionQuotes is { } quoted && quoted.Numbers.Contains(number) && RevealQuote is { } reveal)
+        {
+            // [1]…[k] of an answer are its question's quotes (D-054).
+            reveal(quoted.Question, number);
+            return true;
+        }
+
         if (citation is not { CanBeOpened: true } || _openCitation is null)
         {
             return false;

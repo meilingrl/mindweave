@@ -135,12 +135,14 @@ public sealed partial class ConversationView : UserControl
         {
             _page.IsShown = false;
             _page.PropertyChanged -= OnPageChanged;
+            _page.RevealRequested -= OnRevealRequested;
         }
 
         _page = DataContext as ConversationViewModel;
         if (_page is not null)
         {
             _page.PropertyChanged += OnPageChanged;
+            _page.RevealRequested += OnRevealRequested;
         }
 
         FollowTextWidth(_page?.TextWidth);
@@ -653,6 +655,50 @@ public sealed partial class ConversationView : UserControl
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A quote's [n] in an answer shows its question; a quote of a passage leads to the passage, selected and highlighted like
+    /// a branch's source, or to its answer with a notice when it can no longer be found exactly.
+    /// </summary>
+    private void OnRevealRequested(object? sender, QuoteReveal reveal)
+    {
+        if (_page is not { } page)
+        {
+            return;
+        }
+
+        if (reveal.Passage is not { } passage)
+        {
+            if (Find(page, reveal.Question).Container is { } question && TopOf(question) is { } y)
+            {
+                ScrollBy(y - SourceContext);
+            }
+
+            return;
+        }
+
+        var (container, answer) = Find(page, passage.Message);
+        if (container is null)
+        {
+            page.SourceNotice = UiText.QuotedPassageMissing;
+            return;
+        }
+
+        answer?.RenderNow();
+        UpdateLayout();
+        var source = new BranchSource(page.Id, page.Id, passage.Message, passage.Block, string.Empty, passage.AnchorJson, passage.AnchorFormatVersion, passage.RenderProfile, default);
+        var top = answer?.RevealSource(source, Scroller);
+        if (top is null)
+        {
+            page.SourceNotice = UiText.QuotedPassageMissing;
+            top = TopOf(container);
+        }
+
+        if (top is { } at)
+        {
+            ScrollBy(at - SourceContext);
+        }
     }
 
     private (Control? Container, AnswerView? Answer) Find(ConversationViewModel page, MessageId message)

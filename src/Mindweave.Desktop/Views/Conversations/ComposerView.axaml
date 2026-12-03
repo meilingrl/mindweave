@@ -28,6 +28,33 @@
     <TextBlock Name="HistoryImagesLine" Classes="caption" Margin="4,0,0,0" Text="{x:Static t:UiText.HistoryImagesUnseen}" IsVisible="{Binding HistoryImagesUnseen}" />
     <Border Name="ComposerBox" Classes="composer" DragDrop.AllowDrop="{Binding CanAttach}">
       <DockPanel>
+        <!-- Quotes wait above the input, numbered as they will go (requirements §10.11.1): the passage, a note, remove. -->
+        <ItemsControl DockPanel.Dock="Top" Name="QuoteList" ItemsSource="{Binding Quotes}" IsVisible="{Binding HasQuotes}" Margin="2,2,2,6"
+                      AutomationProperties.Name="{x:Static t:UiText.QuoteListName}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ComposerQuote">
+              <Border Classes="quote-item">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="quote-number" Text="{Binding Label}" />
+                  <Button DockPanel.Dock="Right" Classes="quiet quote-remove" Command="{Binding RemoveCommand}"
+                          ToolTip.Tip="{Binding RemoveName}" AutomationProperties.Name="{Binding RemoveName}">
+                    <PathIcon Data="{StaticResource IconClose}" />
+                  </Button>
+                  <StackPanel>
+                    <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
+                    <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
+                             AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <!-- Attachments wait above the input as chips (requirements §10.4.3). -->
         <ItemsControl DockPanel.Dock="Top" Name="AttachmentChips" ItemsSource="{Binding Attachments}" IsVisible="{Binding HasAttachments}" Margin="2,2,2,2">
           <ItemsControl.ItemsPanel>

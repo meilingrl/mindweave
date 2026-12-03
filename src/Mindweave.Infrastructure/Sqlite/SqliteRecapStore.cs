@@ -7,7 +7,7 @@ using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Infrastructure.Sqlite;
 
-/// <summary>Recaps and their questions left open (migration v24); cascades remove them with their conversation.</summary>
+/// <summary>Recaps and their questions left open (migration v25); cascades remove them with their conversation.</summary>
 internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
 {
     public Task<IReadOnlyList<RecapTimes>> TimesAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>

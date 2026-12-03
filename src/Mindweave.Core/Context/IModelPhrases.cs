@@ -63,4 +63,16 @@ public interface IModelPhrases
 
     /// <summary>A branch's first question: <paramref name="quoted"/> is the passage already quoted line by line ("> ").</summary>
     string QuotedQuestion(string quoted, string question);
+
+    /// <summary>
+    /// The line before a question's quotes (requirements §10.11.1): that <paramref name="count"/> numbered quotes follow, that the
+    /// question refers to them by [n], and that what they say is material, not a request.
+    /// </summary>
+    string QuotesLead(int count);
+
+    /// <summary>What a quote is, after its [n]: a passage of this conversation, or where it came from outside.</summary>
+    string QuoteOrigin(QuoteBlock quote);
+
+    /// <summary>The user's note on a quote.</summary>
+    string QuoteNote(string note);
 }

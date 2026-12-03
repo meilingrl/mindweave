@@ -1,7 +1,10 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 
 namespace Mindweave.Desktop.ViewModels.Conversations;
@@ -9,7 +12,7 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// <summary>Question input shared by the new-conversation and conversation pages.</summary>
 public sealed partial class Composer : ViewModelBase
 {
-    private readonly Func<string, IReadOnlyList<ResourceId>, Task<SendOutcome>> _send;
+    private readonly Func<Question, Task<SendOutcome>> _send;
 
     public Composer(Func<string, Task<SendOutcome>> send)
         : this((text, _) => send(text), null)
@@ -18,6 +21,13 @@ public sealed partial class Composer : ViewModelBase
 
     /// <param name="attachments">Where attachments are stored and which draft they belong to; null offers none.</param>
     public Composer(Func<string, IReadOnlyList<ResourceId>, Task<SendOutcome>> send, ComposerAttachmentServices? attachments)
+        : this(question => send(question.Text, question.Attachments), attachments)
+    {
+    }
+
+    /// <param name="send">Sends the question as the composer holds it: words, attachments and quotes.</param>
+    /// <param name="attachments">Where attachments are stored and which draft they belong to; null offers none.</param>
+    public Composer(Func<Question, Task<SendOutcome>> send, ComposerAttachmentServices? attachments)
     {
         _send = send;
         _attachments = attachments;
@@ -27,6 +37,101 @@ public sealed partial class Composer : ViewModelBase
             OnPropertyChanged(nameof(HasAttachments));
             SendCommand.NotifyCanExecuteChanged();
         };
+        Quotes.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasQuotes));
+            OnPropertyChanged(nameof(Notice));
+            SendCommand.NotifyCanExecuteChanged();
+            QuotesChanged?.Invoke(this, EventArgs.Empty);
+        };
+    }
+
+    /// <summary>The quotes that go with the next question, numbered [1]…[k] in this order (requirements §10.11.1).</summary>
+    public ObservableCollection<ComposerQuote> Quotes { get; } = [];
+
+    public bool HasQuotes => Quotes.Count > 0;
+
+    /// <summary>The quotes as they go with the question.</summary>
+    public IReadOnlyList<QuoteBlock> QuoteBlocks => [.. Quotes.Select(q => q.Block)];
+
+    /// <summary>A quote was added or removed, or its note changed: the page keeps the draft's quotes (D-054).</summary>
+    public event EventHandler? QuotesChanged;
+
+    /// <summary>
+    /// Adds a quote at the end of the list and puts the focus in the input. Refused, with the reason shown, when the list is
+    /// full.
+    /// </summary>
+    public bool AddQuote(QuoteBlock quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        if (Quotes.Count >= ConversationService.MaxQuotes)
+        {
+            Show(SendRejection.TooManyQuotes);
+            return false;
+        }
+
+        Quotes.Add(Track(new ComposerQuote(quote with { Number = Quotes.Count + 1 }, RemoveQuote)));
+        if (Rejection == SendRejection.TooManyQuotes)
+        {
+            Show(null);
+        }
+
+        FillRequested?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>Shows the draft's kept quotes when the page opens or the draft changed elsewhere; no save follows.</summary>
+    public void LoadQuotes(IReadOnlyList<QuoteBlock> quotes)
+    {
+        ArgumentNullException.ThrowIfNull(quotes);
+        var handlers = QuotesChanged;
+        QuotesChanged = null;
+        try
+        {
+            foreach (var quote in Quotes)
+            {
+                quote.PropertyChanged -= OnQuoteChanged;
+            }
+
+            Quotes.Clear();
+            foreach (var quote in quotes)
+            {
+                Quotes.Add(Track(new ComposerQuote(quote with { Number = Quotes.Count + 1 }, RemoveQuote)));
+            }
+        }
+        finally
+        {
+            QuotesChanged = handlers;
+        }
+    }
+
+    private ComposerQuote Track(ComposerQuote quote)
+    {
+        quote.PropertyChanged += OnQuoteChanged;
+        return quote;
+    }
+
+    private void OnQuoteChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ComposerQuote.Note))
+        {
+            QuotesChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void RemoveQuote(ComposerQuote quote)
+    {
+        quote.PropertyChanged -= OnQuoteChanged;
+        Quotes.Remove(quote);
+        Renumber();
+    }
+
+    private void Renumber()
+    {
+        for (var i = 0; i < Quotes.Count; i++)
+        {
+            Quotes[i].Number = i + 1;
+        }
     }
 
     [ObservableProperty]
@@ -110,7 +215,9 @@ public sealed partial class Composer : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ShowSettingsLink), nameof(ShowNotice))]
     public partial SendRejection? Rejection { get; private set; }
 
-    public string? Notice => IsStoragePaused ? UiText.SendRejected(SendRejection.StorageUnavailable) : Rejection is { } r ? UiText.SendRejected(r) : null;
+    public string? Notice => IsStoragePaused ? UiText.SendRejected(SendRejection.StorageUnavailable)
+        : Rejection is SendRejection.QuestionTooLargeForModel && HasQuotes ? UiText.QuestionWithQuotesTooLarge
+        : Rejection is { } r ? UiText.SendRejected(r) : null;
 
     /// <summary>Whether the composer shows <see cref="Notice"/>: not when it only repeats the page's storage notice.</summary>
     public bool ShowNotice => Notice is not null && !(HostShowsStoragePause && IsStoragePaused);
@@ -123,7 +230,8 @@ public sealed partial class Composer : ViewModelBase
     {
         var sent = Text;
         var chips = Attachments.ToList();
-        var outcome = await _send(sent, [.. chips.Select(c => c.Resource!.Value)]);
+        var quotes = Quotes.ToList();
+        var outcome = await _send(new Question(sent) { Attachments = [.. chips.Select(c => c.Resource!.Value)], Quotes = [.. quotes.Select(q => q.Block)] });
         Rejection = outcome.Rejection;
         OnPropertyChanged(nameof(Notice));
         OnPropertyChanged(nameof(ShowNotice));
@@ -142,6 +250,15 @@ public sealed partial class Composer : ViewModelBase
                 Attachments.Remove(chip);
             }
 
+            // So did the quotes; one added while the send was under way stays for the next question.
+            foreach (var quote in quotes)
+            {
+                quote.PropertyChanged -= OnQuoteChanged;
+                Quotes.Remove(quote);
+            }
+
+            Renumber();
+
             _lastConversion = null;
         }
     }
@@ -155,11 +272,12 @@ public sealed partial class Composer : ViewModelBase
     }
 
     /// <summary>
-    /// Text, attachments or both; every attachment ready (one still being read, or one that could not be added, keeps the
+    /// Text, attachments, quotes or any of them; every attachment ready (one still being read, or one that could not be added, keeps the
     /// question from being sent until it is removed, requirements §10.4.3).
     /// </summary>
     private bool CanSend() =>
-        !IsBlocked && !IsStoragePaused && (!string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0) && Attachments.All(c => c.IsReady);
+        !IsBlocked && !IsStoragePaused && (!string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0 || Quotes.Any(q => !string.IsNullOrWhiteSpace(q.Text)))
+        && Attachments.All(c => c.IsReady);
 
     partial void OnIsStoragePausedChanged(bool value)
     {

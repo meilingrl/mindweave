@@ -42,6 +42,12 @@ public interface IConversations
 
     Task<SendOutcome> StartAsync(WorkspaceId workspace, string question, CancellationToken cancellationToken);
 
+    /// <summary>Creates a conversation from its first question and starts answering it.</summary>
+    Task<SendOutcome> StartAsync(WorkspaceId workspace, Question question, CancellationToken cancellationToken);
+
+    /// <summary>Asks a question in a conversation; in a received one it continues in a conversation of the user's own (decision I4).</summary>
+    Task<SendOutcome> AskAsync(ConversationId id, Question question, CancellationToken cancellationToken);
+
     /// <summary>
     /// The same, for a question sent after it was filled in from a recommendation (edited or not): the conversation
     /// remembers it, so its first summary is linked to the recommendation's basis summary (requirements §10.3.5).
@@ -116,3 +122,20 @@ public interface IGenerationExit
 
 /// <summary>The composer's choices that go with a question: the web search switch (requirements §10.4.5).</summary>
 public sealed record SendOptions(Core.Runs.WebSearchMode WebSearch);
+
+/// <summary>
+/// A question as the composer sends it (health check C2-2): the words typed, the draft's attachments, its quotes (requirements
+/// §10.11.1), the composer's choices, and the recommendation it was filled in from (requirements §10.3.5, a new conversation
+/// only). A question may be its attachments or quotes alone.
+/// </summary>
+public sealed record Question(string Text)
+{
+    public IReadOnlyList<Core.Resources.ResourceId> Attachments { get; init; } = [];
+
+    /// <summary>The quotes in the composer's order; they are numbered [1]…[k] in that order when the question is accepted.</summary>
+    public IReadOnlyList<Core.Conversations.QuoteBlock> Quotes { get; init; } = [];
+
+    public SendOptions? Options { get; init; }
+
+    public Recommendations.StartingRecommendation? From { get; init; }
+}

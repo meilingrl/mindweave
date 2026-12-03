@@ -91,7 +91,31 @@ public sealed partial class AnswerView : UserControl
         AutomationProperties.SetName(BranchButton, UiText.CreateBranch);
         BranchButton.Click += (_, _) => _ = CreateBranchAsync();
         AutomationProperties.SetHelpText(BranchButton, UiText.CreateBranchTip);
-        SelectionActions = new Border { Name = nameof(SelectionActions), Classes = { "selection-actions" }, Child = BranchButton, IsVisible = false };
+        // 引用 beside it (requirements §10.11.1): the passage joins the composer's quotes; nothing else changes.
+        var quoteIcon = new PathIcon();
+        quoteIcon.Bind(PathIcon.DataProperty, quoteIcon.GetResourceObservable("IconQuote"));
+        QuoteButton = new Button
+        {
+            Name = nameof(QuoteButton),
+            Classes = { "quiet" },
+            Content = new StackPanel
+            {
+                Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Spacing = 6,
+                Children = { quoteIcon, new TextBlock { Text = UiText.Quote, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } },
+            },
+        };
+        ToolTip.SetTip(QuoteButton, UiText.QuoteTip);
+        AutomationProperties.SetName(QuoteButton, UiText.Quote);
+        AutomationProperties.SetHelpText(QuoteButton, UiText.QuoteTip);
+        QuoteButton.Click += (_, _) => Quote();
+        SelectionActions = new Border
+        {
+            Name = nameof(SelectionActions),
+            Classes = { "selection-actions" },
+            Child = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, Children = { BranchButton, QuoteButton } },
+            IsVisible = false,
+        };
 
         // The action follows the selection when the page scrolls or resizes (raised inside the layout pass, after the
         // answer has been arranged at its new place) and when the answer is laid out again (a narrower window rewraps it).
@@ -106,6 +130,9 @@ public sealed partial class AnswerView : UserControl
 
     /// <summary>创建分支 on the floating card.</summary>
     internal Button BranchButton { get; }
+
+    /// <summary>引用 on the floating card.</summary>
+    internal Button QuoteButton { get; }
 
     /// <summary>The Markdown the renderer shows now; anchors are relative to exactly this text.</summary>
     internal string Markdown => _shown;
@@ -365,13 +392,13 @@ public sealed partial class AnswerView : UserControl
         _shown = markdown;
     }
 
-    /// <summary>A finished answer's document: its cited [n] made clickable when it has 出处.</summary>
+    /// <summary>A finished answer's document: its [n] made clickable when they name a 出处 or a quote of its question (D-054).</summary>
     private Markdig.Syntax.MarkdownDocument Parse(string markdown)
     {
         var document = AnswerMarkdown.Parse(markdown);
-        if (_item is { HasCitations: true } item)
+        if (_item is { IsAnswer: true } item && item.CitationNumbers is { Count: > 0 } numbers)
         {
-            CitationLinks.Apply(document, item.CitationNumbers);
+            CitationLinks.Apply(document, numbers);
         }
 
         return document;
@@ -530,6 +557,18 @@ public sealed partial class AnswerView : UserControl
 
         _ = CreateBranchAsync();
         return true;
+    }
+
+    /// <summary>Adds the selection to the composer's quotes; false when nothing here can be quoted.</summary>
+    internal bool Quote()
+    {
+        if (CaptureSelection() is { } selection && this.FindAncestorOfType<ConversationView>()?.DataContext is ConversationViewModel page)
+        {
+            HideSelectionActions();
+            return page.Quote(selection);
+        }
+
+        return false;
     }
 
     private async Task CreateBranchAsync()
