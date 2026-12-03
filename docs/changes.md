@@ -20,10 +20,10 @@ The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in
 
 ## 0.7.6 · 2026-12-04
 
-- Fixed (CI format check): two statements in the answer path are laid out as .editorconfig says (whitespace only), so CI's format check passes on `main` again; it had failed since 0.7.2
 - Changed (testing): `scripts/test.sh full` runs the same format check as CI, so a merge no longer passes locally and fails on formatting there
 - Changed (testing): one suite at a time on a machine: `suite`, `full` and `timings` wait, saying for which run, while another worktree's or session's run holds a shared lock; a lock left by a process that has ended is taken over, and the lock goes on exit and on Ctrl-C. `quick` does not wait
 - Changed (testing): builds in `scripts/test.sh` leave no MSBuild nodes behind and use at most 4 nodes, and every run ends by shutting the build servers down (idle nodes from many builds nearly locked the machine up)
+- Fixed (CI format check): two statements in the answer path are laid out as .editorconfig says (whitespace only), so CI's format check passes on `main` again; it had failed since 0.7.2
 - Try: `scripts/test.sh full` ends with the format check; start a second `scripts/test.sh full` in another worktree meanwhile and it waits until the first ends; nothing in the app changed
 - Not verified: Windows, until CI runs on this push
 
