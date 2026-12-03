@@ -366,4 +366,10 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 ## D-055 A recap is written in its conversation's language (you, 2026-12-04)
 
 - **The language of a recap follows the conversation, not the interface** (requirements v0.45 §10.10; [return-and-review.md](return-and-review.md)). The model reads the conversation, and a recap is text about it: in the interface language a Chinese conversation would get an English recap after a switch of language, and the prompt rule that output follows what the model reads would be broken for this one prompt. A recap already written stays as it is.
-- **No language is stored with a recap.** Nothing reads it, so the column is dropped from migration 24 before it reaches any data.
+- **No language is stored with a recap.** Nothing reads it, so the column is dropped from the recaps migration (v25 since quoting took v24) before it reaches any data.
+
+## D-056 The user chooses the mark of questions left open (you, 2026-12-04)
+
+- **Three marks, the user's choice** (requirements v0.46 §10.10.4; [return-and-review.md](return-and-review.md) R5). The dashed ring did not pass on its own: with a summary ring and a selection ring a dot wore too many rings. Selection became a glow everywhere on the network (you: "Passes"; a search hit keeps its ring), and a small open circle beside the dot was offered instead. Since neither is easy to get right for everyone, you chose to let the user pick: a dashed ring, a small open circle, or no mark. The questions are listed in the selected dot's details whatever is chosen.
+- **The dashed ring is the default.** Your choice, against the desk's suggestion of the small circle.
+- **Chosen on the network.** The choice sits with the network's display controls: in the legend, on the line that explains the mark, as three small buttons. It is kept across restarts (preference `recap.open-mark`: `dashed-ring`, `small-circle` or `none`; anything else reads as the dashed ring).

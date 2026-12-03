@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.45  
+**Version:** v0.46  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -196,7 +196,7 @@ States should be expressed in separate dimensions, rather than mixed into one "l
 
 Taking part in the original conversation does not mean the user has read its summary; having read the summary does not mean the user has read the whole original conversation either. A recommended direction that has not been generated is not existing knowledge. A generated candidate version can be marked read by the same rules, but it does not automatically become the adopted version.
 
-Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread and candidate update are shown on the dot of the summary's conversation, beside its summary ring (v0.25), and all of them in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a dashed ring of its own (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
+Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread and candidate update are shown on the dot of the summary's conversation, beside its summary ring (v0.25), and all of them in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a mark of its own, by default a dashed ring (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
 
 ### 7.2 Conversation titles and two-level node naming
 
@@ -838,8 +838,9 @@ A conversation that has finished answers after its recap keeps the recap; the de
 #### 10.10.4 Recaps in the summary network
 
 - The details of a selected dot show its conversation's recap and list its questions left open; clicking a question behaves as in §10.10.3.
-- A conversation whose recap has at least one question left open wears a dashed ring round its dot, in both views. There is one ring however many questions there are, and it goes when the last one has ended. Nothing is added beside the dot, and the layout does not change.
-- The ring is never the only sign: the details say in words that the conversation has questions left open, and the legend has a line for the ring. It can be told apart from the summary ring, which the same dot may also wear, and from a recommended node, without relying on color alone.
+- A conversation whose recap has at least one question left open is marked on its dot, in both views, with the mark the user chooses: a dashed ring round the dot (the default), a small open circle low beside the dot on the side away from its label, or no mark. There is one mark however many questions there are, and it goes when the last one has ended. The dashed ring takes room round the dot as the summary ring does; the small open circle takes none.
+- The choice is made in the summary network's legend, on the line that explains the mark, and is kept across restarts. That line is in the legend while any dot has questions left open, whatever is chosen, so a choice of no mark can be undone there.
+- The mark is never the only sign: the details say in words that the conversation has questions left open, whichever mark is chosen. Each mark can be told apart from the summary ring, which the same dot may also wear, from the unread mark and from a recommended node, without relying on color alone.
 
 #### 10.10.5 Extending on request
 
@@ -1222,5 +1223,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.43 · 2026-12-02:** Following the health check before 0.7.0 (findings P5-3 and P5-1): later turns send the latest attempt at a question that has text, however it ended, marked as cut off when it did not complete; an attempt with no text leaves the one before it in place (§6.2, D-051). A summary reads its conversation whole while it fits the model, and a version whose earlier part was read as context summaries says so (§6.4, item 2).
 - **v0.44 · 2026-12-03:** Following the user's decision of 2026-12-03 (D-054), §10.11.1 says how quotes are numbered: [1]…[k], with the citations of the same answer starting at k+1; §10.4.5 points 1 and 3 follow, so a quote's [n] is a link even in an answer that did not search.
 - **v0.45 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-055): a recap is written in the language of its conversation, not in the interface language (§10.10).
+- **v0.46 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-056): the user chooses how a conversation with questions left open is marked in the summary network, a dashed ring (the default), a small open circle or no mark, in the network's legend; the choice is kept (§10.10.4, and the note on node marks in §7.1).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
