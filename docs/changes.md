@@ -20,6 +20,7 @@ The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in
 ## 0.6.63 · 2026-12-03
 
 - Fixed a very long conversation on a small context capacity: past about 60,000 tokens at a capacity of 8,000 to 12,000, 总结 was refused or the next question warned that the conversation was too long. When the short context summaries of the older part still do not fit, older blocks are combined and summarized together from the original messages, and reused as the conversation grows (health check P5-1, found in your hand test)
+- Fixed the fake MCP HTTP server of the tests failing at random with "Address already in use" when tests ran beside each other: it closed its listener twice, which bound the port again, and a port found free could be taken before it was bound
 - Try: with 上下文容量 at 8000, press 总结 on a conversation of many long answers, then ask another question
 - Not verified: how combined summaries read with a real model (the tests use a fake one); the first combining on a small capacity makes about 20 to 30 extra background requests; at the smallest capacity (2,000) 总结 can still be refused
 
