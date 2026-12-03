@@ -436,7 +436,9 @@ internal sealed class ChatHarness : IAsyncDisposable
         IReadOnlyList<Application.Tools.ITool>? tools)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        // Only what Notify.All writes when a subscriber throws is kept, and a test that leaves any fails (health check C1-1).
+        services.AddSingleton<ILoggerFactory>(new LoggerFactory([SubscriberFailures]));
+        services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
 
         // Added first: the app's defaults for these are only registered where nothing is yet.
         services.AddSingleton(client);
@@ -491,6 +493,12 @@ internal sealed class ChatHarness : IAsyncDisposable
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
+    /// <summary>Event subscribers that threw (health check C1-1); checked when the harness is disposed.</summary>
+    public SubscriberFailureLog SubscriberFailures { get; } = new();
+
+    /// <summary>Set by a test that throws from a subscriber on purpose.</summary>
+    public bool AllowsSubscriberFailures { get; set; }
+
     public async ValueTask DisposeAsync()
     {
         await Generation.DisposeAsync();
@@ -505,6 +513,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         if (_ownsDirectory)
         {
             _dir.Dispose();
+        }
+
+        if (!AllowsSubscriberFailures)
+        {
+            SubscriberFailures.ThrowIfAny();
         }
     }
 }

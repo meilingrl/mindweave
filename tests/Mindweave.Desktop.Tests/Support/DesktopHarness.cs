@@ -153,7 +153,7 @@ public sealed class DesktopHarness : IAsyncDisposable
 
     private AppSession NewSession() =>
         new(
-            extra => CompositionRoot.BuildRoot(Paths, Shell, NullLoggerProvider.Instance, services =>
+            extra => CompositionRoot.BuildRoot(Paths, Shell, SubscriberFailures, services =>
             {
                 _overrides!(services);
                 extra(services);
@@ -162,6 +162,9 @@ public sealed class DesktopHarness : IAsyncDisposable
 
     /// <summary>Ends the session as the application does: generation stops (no time limit here), everything is saved by the exit's list, the database closes.</summary>
     private Task EndSessionAsync() => AppSession.EndAsync(Session.Root, Session.View, Timeout.InfiniteTimeSpan);
+
+    /// <summary>Event subscribers that threw (health check C1-1); a test that leaves any fails when the harness is disposed.</summary>
+    public SubscriberFailureLog SubscriberFailures { get; } = new();
 
     public async ValueTask DisposeAsync()
     {
@@ -183,6 +186,8 @@ public sealed class DesktopHarness : IAsyncDisposable
             {
             }
         }
+
+        SubscriberFailures.ThrowIfAny();
     }
 
     /// <summary>Counts the alert sounds the application played (2026-11-10).</summary>

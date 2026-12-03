@@ -504,11 +504,11 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
                 break;
             case TitleWork title:
                 await _writes.SaveAsync(() => _requests.FinishTaskAsync(title.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
-                TitleAbandoned?.Invoke(this, title.Task.ConversationId);
+                Notify.All(TitleAbandoned, this, title.Task.ConversationId, _logger);
                 break;
             case TaskWork task:
                 await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
-                SummaryTaskFinished?.Invoke(this, task.Task);
+                Notify.All(SummaryTaskFinished, this, task.Task, _logger);
                 break;
             default:
                 throw new InvalidOperationException($"No way to cancel queued work of type {work.GetType().Name}.");
@@ -706,19 +706,19 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         }
     }
 
-    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private void RaiseChanged() => Notify.All(Changed, this, _logger);
 
     void IGenerationEvents.Changed() => RaiseChanged();
 
-    void IGenerationEvents.AnswerEnded(AnswerOutcome outcome) => AnswerEnded?.Invoke(this, outcome);
+    void IGenerationEvents.AnswerEnded(AnswerOutcome outcome) => Notify.All(AnswerEnded, this, outcome, _logger);
 
-    void IGenerationEvents.AnswerFinished(AnswerOutcome outcome) => AnswerFinished?.Invoke(this, outcome);
+    void IGenerationEvents.AnswerFinished(AnswerOutcome outcome) => Notify.All(AnswerFinished, this, outcome, _logger);
 
-    void IGenerationEvents.TitleSaved(ConversationId conversation) => TitleSaved?.Invoke(this, conversation);
+    void IGenerationEvents.TitleSaved(ConversationId conversation) => Notify.All(TitleSaved, this, conversation, _logger);
 
-    void IGenerationEvents.TitleAbandoned(ConversationId conversation) => TitleAbandoned?.Invoke(this, conversation);
+    void IGenerationEvents.TitleAbandoned(ConversationId conversation) => Notify.All(TitleAbandoned, this, conversation, _logger);
 
-    void IGenerationEvents.SummaryTaskFinished(GenerationTaskRecord task) => SummaryTaskFinished?.Invoke(this, task);
+    void IGenerationEvents.SummaryTaskFinished(GenerationTaskRecord task) => Notify.All(SummaryTaskFinished, this, task, _logger);
 
     private sealed class Running(GenerationWork work, CancellationTokenSource cancellation)
     {

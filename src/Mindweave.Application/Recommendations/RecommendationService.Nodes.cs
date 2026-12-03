@@ -118,7 +118,7 @@ public sealed partial class RecommendationService
             _hidden[workspace] = hidden;
         }
 
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
         if (!hidden)
         {
             await _workspaceState.RemoveAsync(workspace, NodesHiddenKeyPrefix, cancellationToken).ConfigureAwait(false);
@@ -190,7 +190,7 @@ public sealed partial class RecommendationService
             var extra = pending.Skip(target).Select(r => r.Id).ToList();
             await _store.RemovePendingAsync(workspace, RecommendationKind.Node, extra, CancellationToken.None).ConfigureAwait(false);
             pending = [.. pending.Take(target)];
-            Changed?.Invoke(this, workspace);
+            Notify.All(Changed, this, workspace, _logger);
         }
 
         var plan = await ReadPlanAsync(workspace).ConfigureAwait(false) ?? NodePlan.None;

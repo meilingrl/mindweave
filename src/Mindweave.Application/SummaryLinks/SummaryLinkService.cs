@@ -46,7 +46,7 @@ public interface ISummaryLinks
     Task SetHiddenAsync(WorkspaceId workspace, bool hidden, CancellationToken cancellationToken);
 }
 
-public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState workspaceState, StorageHealth health, IClock clock) : ISummaryLinks
+public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState workspaceState, StorageHealth health, IClock clock, Microsoft.Extensions.Logging.ILogger<SummaryLinkService> logger) : ISummaryLinks
 {
     /// <summary>Stored key prefix of the workspace state holding "1" while the network hides links; absent when shown.</summary>
     public const string HiddenKeyPrefix = "summary.links.hidden:";
@@ -75,7 +75,7 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState 
 
         var text = CheckNote(note);
         var link = await CommitAsync(() => store.AddAsync(first, second, text, SummaryLinkOrigin.User, clock.UtcNow, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, link.Workspace);
+        Notify.All(Changed, this, link.Workspace, logger);
         return link;
     }
 
@@ -83,7 +83,7 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState 
     {
         var text = CheckNote(note);
         var changed = await CommitAsync(() => store.SetNoteAsync(link, text, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, changed.Workspace);
+        Notify.All(Changed, this, changed.Workspace, logger);
         return changed;
     }
 
@@ -95,7 +95,7 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState 
             return false;
         }
 
-        Changed?.Invoke(this, deleted.Workspace);
+        Notify.All(Changed, this, deleted.Workspace, logger);
         return true;
     }
 
@@ -130,7 +130,7 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState 
             _hidden[workspace] = hidden;
         }
 
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, logger);
         if (!hidden)
         {
             await workspaceState.RemoveAsync(workspace, HiddenKeyPrefix, cancellationToken).ConfigureAwait(false);
@@ -149,7 +149,7 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState 
     }
 
     /// <summary>A link of the workspace was made elsewhere (a suggestion accepted, <see cref="LinkSuggestionService"/>).</summary>
-    internal void RaiseChanged(WorkspaceId workspace) => Changed?.Invoke(this, workspace);
+    internal void RaiseChanged(WorkspaceId workspace) => Notify.All(Changed, this, workspace, logger);
 
     /// <summary>
     /// The workspace was deleted: its links went with the commit (v13 cascade), and so did its stored 显示关联 (workspace

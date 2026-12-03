@@ -154,7 +154,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         }
 
         _work.Track(Task.Run(() => ExecuteRunAsync(workspace, run), CancellationToken.None));
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
         return run.Task.WaitAsync(cancellationToken);
     }
 
@@ -180,7 +180,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(suggestion);
         var ignored = await CommitAsync(() => _store.IgnoreAsync(suggestion.Id, _clock.UtcNow, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, suggestion.Workspace);
+        Notify.All(Changed, this, suggestion.Workspace, _logger);
         return ignored;
     }
 
@@ -188,7 +188,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(suggestions);
         var count = await CommitAsync(() => _store.IgnoreAllAsync(workspace, suggestions, _clock.UtcNow, cancellationToken)).ConfigureAwait(false);
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
         return count;
     }
 
@@ -253,7 +253,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         }
 
         run.Result.TrySetResult(outcome);
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
     }
 
     private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, CancellationToken stop)
@@ -325,7 +325,7 @@ public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposabl
         }
     }
 
-    private void OnLinksChanged(object? sender, WorkspaceId workspace) => Changed?.Invoke(this, workspace);
+    private void OnLinksChanged(object? sender, WorkspaceId workspace) => Notify.All(Changed, this, workspace, _logger);
 
     /// <summary>Stops any request running (the application is closing).</summary>
     public void Dispose()

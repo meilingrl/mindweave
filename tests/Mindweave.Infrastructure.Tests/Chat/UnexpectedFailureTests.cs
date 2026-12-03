@@ -229,12 +229,42 @@ public class UnexpectedFailureTests
     public async Task A_throwing_storage_health_subscriber_does_not_stop_recovery()
     {
         await using var h = await ChatHarness.StartAsync();
+        h.AllowsSubscriberFailures = true;
         h.Health.Changed += (_, _) => throw new InvalidOperationException("subscriber defect");
 
         h.Health.Report(new StorageWriteException(StorageFailureKind.Full, "simulated", null));
 
         Assert.True(h.Health.IsBlocked);
         await ChatHarness.UntilAsync(() => Task.FromResult(!h.Health.IsBlocked));
+        Assert.NotEmpty(h.SubscriberFailures.Failures);
+    }
+
+    /// <summary>
+    /// Health check C1-1: a throwing subscriber of the coordinator, raised in the finally of every run, neither stops the
+    /// subscribers after it from being told nor faults the run, so the answer's final write lands and a stop still returns.
+    /// </summary>
+    [Fact]
+    public async Task A_throwing_generation_subscriber_neither_silences_the_others_nor_breaks_the_run()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.AllowsSubscriberFailures = true;
+        var told = 0;
+        h.Generation.Changed += (_, _) => throw new InvalidOperationException("subscriber defect");
+        h.Generation.Changed += (_, _) => Interlocked.Increment(ref told);
+        h.Generation.AnswerFinished += (_, _) => throw new InvalidOperationException("subscriber defect");
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+
+        var held = h.Client.Hold("答");
+        var second = await h.Conversations.AskAsync(sent.Conversation, "二", Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await h.Generation.StopAsync(second.Answer!.Value).WaitAsync(TestWaits.Seconds(5), Ct);
+
+        Assert.Equal(MessageState.Stopped, (await h.WaitForAnswerAsync(second.Answer!.Value, m => m.State == MessageState.Stopped)).State);
+        Assert.True(Volatile.Read(ref told) > 0);
+        Assert.NotEmpty(h.SubscriberFailures.Failures);
     }
 
     /// <summary>

@@ -75,6 +75,57 @@ public class CatchPolicyTests
         Assert.True(stale.Count == 0, "Listed catches that no longer exist (remove them from the list):\n" + string.Join('\n', stale));
     }
 
+    /// <summary>
+    /// Application files whose events are still raised by hand, each with its reason; the list only shrinks (health check
+    /// C1-1). Key: path under src.
+    /// </summary>
+    private static readonly Dictionary<string, string> RaisedByHand = new(StringComparer.Ordinal)
+    {
+        ["Mindweave.Application/Conversations/ConversationService.cs"] = "Owned by the quoting line until its step 1 merges; its raises move to Notify.All then.",
+        ["Mindweave.Application/Conversations/LiveAnswer.cs"] = "Built only by ConversationService, which will hand it its logger with the same change.",
+    };
+
+    /// <summary>
+    /// Health check C1-1: every event of an Application service is raised through <c>Notify.All</c>, which calls each
+    /// subscriber in its own try and logs; a raise by hand lets one throwing view model reach a run, a send or a save.
+    /// </summary>
+    [Fact]
+    public void Application_events_are_raised_through_Notify()
+    {
+        const string application = "Mindweave.Application/";
+        var files = SourceFiles().Where(f => f.File.StartsWith(application, StringComparison.Ordinal)).ToList();
+        var events = files
+            .SelectMany(f => f.Root.DescendantNodes().OfType<EventFieldDeclarationSyntax>())
+            .SelectMany(e => e.Declaration.Variables.Select(v => (Type: Type(e), Name: v.Identifier.Text)))
+            .ToHashSet();
+
+        var found = new List<string>();
+        foreach (var (file, root) in files.Where(f => !RaisedByHand.ContainsKey(f.File)))
+        {
+            foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                var raised = call.Expression switch
+                {
+                    // Changed?.Invoke(...)
+                    MemberBindingExpressionSyntax { Name.Identifier.Text: "Invoke" } when call.Parent is ConditionalAccessExpressionSyntax { Expression: IdentifierNameSyntax id } => id.Identifier.Text,
+                    // Changed.Invoke(...)
+                    MemberAccessExpressionSyntax { Name.Identifier.Text: "Invoke", Expression: IdentifierNameSyntax id } => id.Identifier.Text,
+                    // Changed(...)
+                    IdentifierNameSyntax id => id.Identifier.Text,
+                    _ => null,
+                };
+                if (raised is not null && events.Contains((Type(call), raised)))
+                {
+                    found.Add($"{file}:{Line(call)} raises {raised} by hand (use Notify.All)");
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0, string.Join('\n', found));
+        var stale = RaisedByHand.Keys.Where(k => !files.Any(f => f.File == k)).ToList();
+        Assert.True(stale.Count == 0, "Listed files that no longer exist:\n" + string.Join('\n', stale));
+    }
+
     [Fact]
     public void Async_void_is_only_a_view_event_handler()
     {

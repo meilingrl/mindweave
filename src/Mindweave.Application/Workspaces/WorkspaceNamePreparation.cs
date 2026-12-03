@@ -91,7 +91,7 @@ public sealed partial class WorkspaceNameCache(IWorkspaceState store, ILogger<Wo
             return;
         }
 
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, logger);
     }
 
     public async Task RenamedAsync(WorkspaceId workspace, WorkspaceName name, CancellationToken cancellationToken)

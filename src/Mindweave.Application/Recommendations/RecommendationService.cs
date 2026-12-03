@@ -250,7 +250,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(recommendation);
         await _store.SetStateAsync(recommendation.Id, RecommendationState.Ignored, RecommendationText.Normalize(recommendation.Question), _clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, recommendation.Workspace);
+        Notify.All(Changed, this, recommendation.Workspace, _logger);
 
         // An ignored node's slot stays empty (§10.3.2); an ignored question may leave none to show (§10.3.1).
         if (recommendation.Kind == RecommendationKind.Question)
@@ -267,7 +267,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(recommendation);
         await _store.SetStateAsync(recommendation.Id, RecommendationState.Used, RecommendationText.Normalize(recommendation.Question), _clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, recommendation.Workspace);
+        Notify.All(Changed, this, recommendation.Workspace, _logger);
         if (recommendation.Kind == RecommendationKind.Question)
         {
             Arm(recommendation.Workspace, RecommendationKind.Question, opened: false);
@@ -284,7 +284,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         if (await _store.SetStateAsync(id, RecommendationState.Used, "-", _clock.UtcNow, cancellationToken).ConfigureAwait(false))
         {
             await SpendNodeSlotAsync(workspace).ConfigureAwait(false);
-            Changed?.Invoke(this, workspace);
+            Notify.All(Changed, this, workspace, _logger);
         }
     }
 
@@ -372,7 +372,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
         foreach (var workspace in shown)
         {
-            Changed?.Invoke(this, workspace);
+            Notify.All(Changed, this, workspace, _logger);
         }
     }
 
@@ -539,7 +539,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         }
 
         _work.Track(Task.Run(() => ExecuteAfterAsync(previous, workspace, kind, count, manual, replace, planTier, run, started)));
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
         return run.Task;
     }
 
@@ -606,7 +606,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         }
 
         result.TrySetResult(outcome);
-        Changed?.Invoke(this, workspace);
+        Notify.All(Changed, this, workspace, _logger);
     }
 
     private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, CancellationToken stop)
