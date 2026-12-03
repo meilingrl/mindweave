@@ -1,8 +1,9 @@
+using Mindweave.Application.Preferences;
 using static Mindweave.Application.Languages.Bilingual;
 
 namespace Mindweave.Desktop.Text;
 
-// Recaps (requirements v0.33 §10.10): the Settings switch, a dot's recap in the network details, the dashed ring.
+// Recaps (requirements v0.46 §10.10): the Settings switch, a dot's recap in the network details, the mark of questions left open.
 public static partial class UiText
 {
     // Settings (设置 › 提示, beside 自动准备推荐): requirements v0.33 §10.10 common rules and §9.4.
@@ -20,5 +21,20 @@ public static partial class UiText
     public static string RecapCaption => T("Written by AI from this conversation: a hint, not a summary.", "AI 根据这段会话写的提示，不是总结。");
     public static string RecapOlder => T("Written before the latest answers.", "写于最近的回答之前。");
     public static string RecapOpenQuestions(int count) => T($"Questions left open ({count})", $"未解决的问题（{count}）");
-    public static string LegendOpenRing => T("Small open circle: questions left open", "小空心点：有未解决的问题");
+
+    // The legend's line for questions left open is also where their mark is chosen (D-056).
+    public static string LegendOpenMark(OpenQuestionMark mark) => mark switch
+    {
+        OpenQuestionMark.SmallCircle => T("Small open circle: questions left open", "小空心点：有未解决的问题"),
+        OpenQuestionMark.None => T("Questions left open: not marked", "未解决的问题：不标出"),
+        _ => T("Dashed ring: questions left open", "虚线圈：有未解决的问题"),
+    };
+
+    public static string OpenMarkMenuName => T("Mark for questions left open", "未解决问题的标记");
+    public static string OpenMarkMenuHelp => T(
+        "Choose how the network marks a conversation whose recap left questions open. The questions are always in the dot's details.",
+        "选择网络中如何标出回顾里有未解决问题的会话。问题总会显示在圆点的详情里。");
+    public static string OpenMarkDashedRing => T("Dashed ring", "虚线圈");
+    public static string OpenMarkSmallCircle => T("Small open circle", "小空心点");
+    public static string OpenMarkNone => T("Don’t show", "不显示");
 }

@@ -18,7 +18,7 @@ public static class TimelineColumns
     /// not counted: the columns do not move when a recap comes, and that ring takes at most
     /// <see cref="SummaryNetworkLayout.OpenRingStep"/> of the <see cref="ColumnGap"/>.
     /// </summary>
-    public static readonly double DotRoom = SummaryNetworkLayout.DotFootprintRadius(int.MaxValue, hasSummary: true, hasOpenQuestions: false);
+    public static readonly double DotRoom = SummaryNetworkLayout.DotFootprintRadius(int.MaxValue, hasSummary: true, hasOpenRing: false);
 
     /// <summary>Space between the end of a column's widest label and the next column's dots.</summary>
     public const double ColumnGap = 28;

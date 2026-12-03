@@ -6,6 +6,7 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              xmlns:views="using:Mindweave.Desktop.Views"
              xmlns:sn="using:Mindweave.Desktop.SummaryNetwork"
+             xmlns:p="using:Mindweave.Application.Preferences"
              x:Class="Mindweave.Desktop.Views.Pages.SummaryNetworkHomeView"
              x:DataType="vm:SummaryNetworkHomeViewModel">
   <UserControl.KeyBindings>
@@ -386,14 +387,46 @@
             </Panel>
             <TextBlock Text="{x:Static t:UiText.LegendSummaryRing}" />
           </StackPanel>
-          <!-- Requirements v0.33 §10.10.4: shown only while a dot wears the badge; the details say it in words too. -->
-          <StackPanel Name="LegendOpenRing" Orientation="Horizontal" IsVisible="{Binding ShowsOpenRingLegend}">
-            <Panel Classes="mark">
-              <Ellipse Width="9" Height="9" Fill="{DynamicResource SummaryNetworkNode}" Margin="2,0,0,2" />
-              <Ellipse Width="5.2" Height="5.2" Fill="{DynamicResource SummaryNetworkBackground}" Stroke="{DynamicResource SummaryNetworkNode}" StrokeThickness="1.2"
-                       HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-1,0,0,-1" />
-            </Panel>
-            <TextBlock Text="{x:Static t:UiText.LegendOpenRing}" />
+          <!-- Requirements v0.46 §10.10.4 and D-056: shown while any dot has questions left open, whatever its mark, since the
+               mark is chosen here: a dashed ring (the default), a small open circle, or none. The details say the questions
+               in words whatever is chosen. -->
+          <StackPanel Name="LegendOpenMark" Spacing="5" IsVisible="{Binding ShowsOpenQuestionsLegend}">
+            <StackPanel Orientation="Horizontal">
+              <Panel Classes="mark">
+                <Panel Name="OpenMarkDashedRingIcon" IsVisible="{Binding IsDashedRingMark}">
+                  <Ellipse Width="15" Height="15" Stroke="{DynamicResource SummaryNetworkNode}" StrokeThickness="1.5" StrokeDashArray="2.1, 1.5" />
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource SummaryNetworkNode}" />
+                </Panel>
+                <Panel Name="OpenMarkSmallCircleIcon" IsVisible="{Binding IsSmallCircleMark}">
+                  <Ellipse Width="9" Height="9" Fill="{DynamicResource SummaryNetworkNode}" Margin="2,0,0,2" />
+                  <Ellipse Width="5.2" Height="5.2" Fill="{DynamicResource SummaryNetworkBackground}" Stroke="{DynamicResource SummaryNetworkNode}" StrokeThickness="1.2"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-1,0,0,-1" />
+                </Panel>
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource SummaryNetworkNode}" IsVisible="{Binding IsNoMark}" />
+              </Panel>
+              <TextBlock Name="OpenMarkLegendText" Text="{Binding OpenMarkLegend}" />
+            </StackPanel>
+            <Border Name="OpenMarkPicker" Classes="segmented" Margin="32,0,0,0" HorizontalAlignment="Left"
+                    AutomationProperties.Name="{x:Static t:UiText.OpenMarkMenuName}" AutomationProperties.HelpText="{x:Static t:UiText.OpenMarkMenuHelp}"
+                    ToolTip.Tip="{x:Static t:UiText.OpenMarkMenuHelp}">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <StackPanel.Styles>
+                  <Style Selector="RadioButton.segment">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Padding" Value="8,1" />
+                  </Style>
+                </StackPanel.Styles>
+                <RadioButton Name="OpenMarkDashedRingButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsDashedRingMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkDashedRing}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkDashedRing}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.DashedRing}" />
+                <RadioButton Name="OpenMarkSmallCircleButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsSmallCircleMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkSmallCircle}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkSmallCircle}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.SmallCircle}" />
+                <RadioButton Name="OpenMarkNoneButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsNoMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkNone}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkNone}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.None}" />
+              </StackPanel>
+            </Border>
           </StackPanel>
           <StackPanel Name="LegendUnexplored" Orientation="Horizontal" IsVisible="{Binding ShowsUnexploredLegend}">
             <Panel Classes="mark">

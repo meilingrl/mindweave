@@ -61,7 +61,7 @@ internal static class SummaryNetworkObstacles
     /// </summary>
     private static CanvasBox OfDot(NodeView node)
     {
-        var footprint = SummaryNetworkLayout.DotFootprintRadius(node.Weight, node.HasSummary, node.HasOpenQuestions);
+        var footprint = SummaryNetworkLayout.DotFootprintRadius(node.Weight, node.HasSummary, node.HasOpenRing);
         if (node.Placed is { } placed)
         {
             // The spatial layout placed the label on any side and wrapped it: the dot and the label's reserved block,

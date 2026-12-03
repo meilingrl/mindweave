@@ -11,6 +11,7 @@ internal sealed class SummaryNetworkPalette
     private readonly Dictionary<IBrush, IPen> _summaryRings = [];
     private readonly Dictionary<IBrush, IPen> _hollow = [];
     private readonly Dictionary<IBrush, IPen> _openRings = [];
+    private readonly Dictionary<IBrush, IPen> _openBadges = [];
     private readonly Dictionary<int, IBrush> _glows = [];
     private readonly Dictionary<(EdgeState, bool), IPen> _timeline = [];
     private IPen? _recommendationRing;
@@ -242,15 +243,30 @@ internal sealed class SummaryNetworkPalette
 
     /// <summary>The thin ring around a dot that has a summary.</summary>
     /// <summary>
-    /// The outline of the badge of questions left open (requirements v0.33 §10.10.4): the dot's own tone, so it reads as
+    /// The dashed ring of questions left open (requirements v0.46 §10.10.4): the dot's own tone and the summary ring's
+    /// width, in dashes longer than a recommended node's, so it reads as a mark of this dot and not as a light dot.
+    /// </summary>
+    public IPen OpenRingPen(IBrush brush)
+    {
+        if (!_openRings.TryGetValue(brush, out var pen))
+        {
+            pen = new Pen(brush, 1.5, new DashStyle([3.2, 2.2], 0));
+            _openRings[brush] = pen;
+        }
+
+        return pen;
+    }
+
+    /// <summary>
+    /// The outline of the small circle of questions left open (requirements v0.46 §10.10.4): the dot's own tone, so it reads as
     /// a mark of this dot.
     /// </summary>
     public IPen OpenBadgePen(IBrush brush)
     {
-        if (!_openRings.TryGetValue(brush, out var pen))
+        if (!_openBadges.TryGetValue(brush, out var pen))
         {
             pen = new Pen(brush, 1.4);
-            _openRings[brush] = pen;
+            _openBadges[brush] = pen;
         }
 
         return pen;

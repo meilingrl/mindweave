@@ -1,3 +1,4 @@
+using Mindweave.Application.Preferences;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
@@ -39,8 +40,14 @@ public sealed record NodeView(ConversationId Id, string ShortTitle, string Displ
     /// <summary>It came from a shared file and nothing was said in it: drawn hollow.</summary>
     public bool Unexplored { get; init; }
 
-    /// <summary>Its recap left questions open: a dashed ring round the dot (requirements v0.33 §10.10.4).</summary>
+    /// <summary>Its recap left questions open (requirements v0.46 §10.10.4), marked or not.</summary>
     public bool HasOpenQuestions { get; init; }
+
+    /// <summary>The mark drawn for its questions left open: the one the user chose (D-056), or none when it has none.</summary>
+    public OpenQuestionMark OpenMark { get; init; } = OpenQuestionMark.None;
+
+    /// <summary>It wears the dashed ring, which takes room round the dot as the summary ring does.</summary>
+    public bool HasOpenRing => OpenMark == OpenQuestionMark.DashedRing;
 }
 
 /// <summary>

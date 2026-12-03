@@ -20,9 +20,10 @@ using static Mindweave.Desktop.Tests.UiTree;
 namespace Mindweave.Desktop.Tests;
 
 /// <summary>
-/// Recaps on the summary network page (requirements v0.33 §10.10.4; return-and-review.md R5): a dot whose recap leaves
-/// questions open has a dashed ring, the legend says so while one is drawn, the details list the key points and the
-/// questions in words, and “不感兴趣” ends a question so the ring goes. The Settings switch turns the writing off.
+/// Recaps on the summary network page (requirements v0.46 §10.10.4; return-and-review.md R5): a dot whose recap leaves
+/// questions open wears the mark the user chose in the legend (a dashed ring by default, a small open circle, or none,
+/// D-056), the details list the key points and the questions in words, and “不感兴趣” ends a question so the mark goes. The
+/// Settings switch turns the writing off.
 /// </summary>
 public class RecapNetworkUiTests
 {
@@ -47,14 +48,16 @@ public class RecapNetworkUiTests
         Assert.True(paint.Single(n => n.Node.Id == plain).OpenRing);
         Assert.False(paint.Single(n => n.Node.Id == branch).OpenRing);
 
-        // The badge sits at the lower left, as the unread one at the upper right, and takes no room round the dot.
+        // By default the mark is the dashed ring: outside the summary ring, and it widens how far a dot reaches.
         var both = paint.Single(n => n.Node.Id == summarized);
         Assert.True(both.SummaryRing);
-        Assert.Equal(both.Center.X - (both.UnreadDotCenter.X - both.Center.X), both.OpenBadgeCenter.X, 3);
-        Assert.Equal(both.Center.Y + (both.Center.Y - both.UnreadDotCenter.Y), both.OpenBadgeCenter.Y, 3);
-        Assert.Equal(SummaryNetworkLayout.SummaryRingGap, both.OuterRingGap);
-        Assert.True(network.ShowsOpenRingLegend);
-        Assert.True(Find<Control>(window, "LegendOpenRing").IsVisible);
+        Assert.False(both.OpenBadge);
+        Assert.Equal(SummaryNetworkLayout.SummaryRingGap + SummaryNetworkLayout.OpenRingStep, both.OuterRingGap);
+        Assert.True(both.OuterRingGap > paint.Single(n => n.Node.Id == plain).OuterRingGap);
+        Assert.Equal(OpenQuestionMark.DashedRing, network.OpenMark);
+        Assert.True(network.ShowsOpenQuestionsLegend);
+        Assert.True(Find<Control>(window, "LegendOpenMark").IsVisible);
+        Assert.Equal(UiText.LegendOpenMark(OpenQuestionMark.DashedRing), Find<TextBlock>(window, "OpenMarkLegendText").Text);
         Screenshots.Capture(window, $"recap-ring-{theme.ToLowerInvariant()}");
         UiInput.Click(window, Find<Button>(window, "LegendButton"));
         Assert.True(Find<Border>(window, "LegendCard").IsVisible);
@@ -84,6 +87,63 @@ public class RecapNetworkUiTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task The_mark_is_chosen_in_the_legend_kept_and_followed_by_the_layout(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (summarized, _, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
+        await SaveAsync(app, plain, ["入门先学曝光三要素"], ["光圈和快门怎么配合？"]);
+        var network = await OpenAsync(app, window);
+        UiInput.Click(window, Find<Button>(window, "LegendButton"));
+        Assert.True(Find<Border>(window, "LegendCard").IsVisible);
+        Assert.True(Find<RadioButton>(window, "OpenMarkDashedRingButton").IsChecked);
+        Screenshots.Capture(window, $"recap-mark-picker-{theme.ToLowerInvariant()}");
+
+        // The small open circle: low beside the dot, away from its label, in no room of its own; the legend stays open.
+        await ChooseAsync(window, network, "OpenMarkSmallCircleButton", OpenQuestionMark.SmallCircle);
+        Assert.True(Find<Border>(window, "LegendCard").IsVisible);
+        var both = CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized);
+        Assert.True(both.OpenBadge);
+        Assert.False(both.OpenRing);
+        Assert.Equal(SummaryNetworkLayout.SummaryRingGap, both.OuterRingGap);
+        Assert.Equal(both.Center.Y + (both.Center.Y - both.UnreadDotCenter.Y), both.OpenBadgeCenter.Y, 3);
+        Assert.NotEqual(both.LabelBounds.Center.X < both.Center.X, both.OpenBadgeCenter.X < both.Center.X);
+        Assert.Equal(UiText.LegendOpenMark(OpenQuestionMark.SmallCircle), Find<TextBlock>(window, "OpenMarkLegendText").Text);
+        Assert.True(Find<Control>(window, "OpenMarkSmallCircleIcon").IsVisible);
+        Screenshots.Capture(window, $"recap-mark-small-circle-{theme.ToLowerInvariant()}");
+
+        // None: no mark at all, the legend line stays so the choice can be undone, and the details still say the questions.
+        await ChooseAsync(window, network, "OpenMarkNoneButton", OpenQuestionMark.None);
+        var paint = CanvasOf(window).PaintNodes();
+        Assert.All(paint, n => Assert.False(n.OpenRing || n.OpenBadge));
+        Assert.Equal(SummaryNetworkLayout.SummaryRingGap, paint.Single(n => n.Node.Id == summarized).OuterRingGap);
+        Assert.Equal(0, paint.Single(n => n.Node.Id == plain).OuterRingGap);
+        Assert.True(Find<Control>(window, "LegendOpenMark").IsVisible);
+        network.Select(summarized);
+        await network.RecapLoaded;
+        Assert.Equal(2, network.Recap!.Questions.Count);
+
+        // Kept: stored under its own key, so the next start reads it back.
+        Assert.Equal(OpenQuestionMark.None, await app.Services.GetRequiredService<IRecapSettings>().GetMarkAsync(CancellationToken.None));
+        Assert.Equal("none", await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(RecapSettingsService.MarkKey, CancellationToken.None));
+        window.Close();
+    }
+
+    [Fact]
+    public void A_stored_mark_reads_back_and_anything_else_is_the_dashed_ring()
+    {
+        foreach (var mark in Enum.GetValues<OpenQuestionMark>())
+        {
+            Assert.Equal(mark, RecapSettingsService.ParseMark(RecapSettingsService.NameOf(mark)));
+        }
+
+        Assert.Equal(OpenQuestionMark.DashedRing, RecapSettingsService.ParseMark(null));
+        Assert.Equal(OpenQuestionMark.DashedRing, RecapSettingsService.ParseMark("ring"));
+    }
+
     [AvaloniaFact]
     public async Task Not_interested_ends_each_question_and_the_ring_and_legend_go_with_the_last()
     {
@@ -109,7 +169,7 @@ public class RecapNetworkUiTests
         // The key points stay; the questions and the ring are gone, and the legend no longer explains a ring.
         Assert.Equal(["火车起源于矿山运输"], network.Recap!.KeyPoints);
         Assert.False(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
-        await UiWait.UntilAsync(() => !network.ShowsOpenRingLegend);
+        await UiWait.UntilAsync(() => !network.ShowsOpenQuestionsLegend);
         window.UpdateLayout();
         Assert.False(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
 
@@ -131,13 +191,13 @@ public class RecapNetworkUiTests
         network.Select(summarized);
         await network.RecapLoaded;
         Assert.Null(network.Recap);
-        Assert.False(network.ShowsOpenRingLegend);
+        Assert.False(network.ShowsOpenQuestionsLegend);
 
         // The background check writes it: the service raises the change, the page reads again.
         app.Client.Recaps.Replies.Enqueue("要点：火车起源于矿山运输\n未解决：为什么铁轨是钢的？");
         clock.Now += RecapSchedule.Rest + TimeSpan.FromHours(1);
         Assert.Equal(1, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
-        await UiWait.UntilAsync(() => network.Recap is { HasQuestions: true } && network.ShowsOpenRingLegend);
+        await UiWait.UntilAsync(() => network.Recap is { HasQuestions: true } && network.ShowsOpenQuestionsLegend);
         window.UpdateLayout();
         Assert.True(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
         window.Close();
@@ -174,6 +234,15 @@ public class RecapNetworkUiTests
         Assert.Equal(0, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
         Assert.Equal(sent, app.Client.Requests.Count);
         window.Close();
+    }
+
+    private static async Task ChooseAsync(MainWindow window, SummaryNetworkHomeViewModel network, string button, OpenQuestionMark mark)
+    {
+        UiInput.Click(window, Find<RadioButton>(window, button));
+        Assert.Equal(mark, network.OpenMark);
+        await network.MarkSaved;
+        await UiWait.UntilAsync(() => network.Session.OpenMark == mark && network.Nodes.Where(n => n.HasOpenQuestions).All(n => n.OpenMark == mark));
+        window.UpdateLayout();
     }
 
     private static async Task<SummaryNetworkHomeViewModel> OpenAsync(DesktopHarness app, MainWindow window)
