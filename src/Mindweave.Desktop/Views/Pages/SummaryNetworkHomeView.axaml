@@ -211,13 +211,14 @@
             <ItemsControl Name="RecapQuestions" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RecapQuestionItem">
-                  <DockPanel Margin="0,0,0,2">
-                    <Button DockPanel.Dock="Right" Classes="quiet small" VerticalAlignment="Top" Margin="6,0,0,0"
+                  <!-- The question has the panel's whole width; 不感兴趣 sits on its own line under it (the owner, 2026-12-04). -->
+                  <StackPanel Margin="0,0,0,4">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    <Button Classes="quiet small" HorizontalAlignment="Left"
                             Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).DismissQuestionCommand, FallbackValue={x:Null}}"
                             CommandParameter="{Binding}"
                             Content="{x:Static t:UiText.IgnoreRecommendation}" AutomationProperties.Name="{Binding DismissName}" />
-                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                  </DockPanel>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

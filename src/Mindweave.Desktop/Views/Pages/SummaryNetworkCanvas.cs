@@ -46,6 +46,9 @@ public sealed class SummaryNetworkCanvas : Control
     /// <summary>How far outside a dot its summary ring is drawn.</summary>
     internal const double SummaryRingGap = SummaryNetworkLayout.SummaryRingGap;
 
+    /// <summary>How far a selected dot's glow spreads past its outermost ring.</summary>
+    internal const double GlowReach = 12;
+
     /// <summary>The time thread's arrowhead.</summary>
     private const double ArrowLength = 6;
     private const double ArrowAngle = Math.PI / 6;
@@ -820,14 +823,14 @@ public sealed class SummaryNetworkCanvas : Control
     {
         var p = item.Center;
         var r = item.Radius;
-        if (item.Selected || item.Hovered)
-        {
-            context.DrawEllipse(item.Selected ? palette.HaloSelected : palette.HaloHover, null, p, r + 11, r + 11);
-        }
-
         if (item.Selected)
         {
-            context.DrawEllipse(null, palette.RingSelected, p, r + 5, r + 5);
+            var glow = r + GlowReach;
+            context.DrawEllipse(palette.Glow(r / glow), null, p, glow, glow);
+        }
+        else if (item.Hovered)
+        {
+            context.DrawEllipse(palette.HaloHover, null, p, r + 11, r + 11);
         }
 
         // A dashed ring over a pale fill (the line to the basis ends under it), then the word in a thin frame.
@@ -923,16 +926,22 @@ public sealed class SummaryNetworkCanvas : Control
     {
         var p = node.Center;
         var r = node.Radius;
-        if (node.Halo)
+        if (node.Ring == NodeRing.Selected)
         {
-            context.DrawEllipse(node.Ring == NodeRing.Selected ? palette.HaloSelected : palette.HaloHover, null, p, r + 11, r + 11);
+            // Selection is a glow, not one more ring (the owner, 2026-12-04): it spreads past the dot's own rings and fades.
+            var glow = r + node.OuterRingGap + GlowReach;
+            context.DrawEllipse(palette.Glow(r / glow), null, p, glow, glow);
+        }
+        else if (node.Halo)
+        {
+            context.DrawEllipse(palette.HaloHover, null, p, r + 11, r + 11);
         }
 
-        if (node.Ring != NodeRing.None)
+        if (node.Ring == NodeRing.Match)
         {
             // Outside the dot's rings, so they never run together.
             var gap = node.SummaryRing || node.OpenRing ? node.OuterRingGap + 3.5 : 5;
-            context.DrawEllipse(null, node.Ring == NodeRing.Selected ? palette.RingSelected : palette.RingMatch, p, r + gap, r + gap);
+            context.DrawEllipse(null, palette.RingMatch, p, r + gap, r + gap);
         }
 
         var tone = node.Hovered ? palette.NodeHover : node.OnTrail ? palette.NodeTrail : palette.Node;

@@ -11,6 +11,7 @@ internal sealed class SummaryNetworkPalette
     private readonly Dictionary<IBrush, IPen> _summaryRings = [];
     private readonly Dictionary<IBrush, IPen> _hollow = [];
     private readonly Dictionary<IBrush, IPen> _openRings = [];
+    private readonly Dictionary<int, IBrush> _glows = [];
     private readonly Dictionary<(EdgeState, bool), IPen> _timeline = [];
     private IPen? _recommendationRing;
     private IPen? _recommendationRingActive;
@@ -40,11 +41,10 @@ internal sealed class SummaryNetworkPalette
 
     public required IBrush UnreadDot { get; init; }
 
+    /// <summary>The selected dot's glow, its alpha the glow's strength at the dot's edge.</summary>
     public required IBrush HaloSelected { get; init; }
 
     public required IBrush HaloHover { get; init; }
-
-    public required IPen RingSelected { get; init; }
 
     public required IPen RingMatch { get; init; }
 
@@ -120,7 +120,7 @@ internal sealed class SummaryNetworkPalette
     public static IReadOnlyList<string> Keys { get; } =
     [
         "SummaryNetworkBackground", "SummaryNetworkGridDot", "SummaryNetworkNode", "SummaryNetworkNodeTrail", "SummaryNetworkNodeHover",
-        "SummaryNetworkUnreadDot", "SummaryNetworkHaloSelected", "SummaryNetworkHaloHover", "SummaryNetworkRingSelected", "SummaryNetworkRingMatch",
+        "SummaryNetworkUnreadDot", "SummaryNetworkHaloSelected", "SummaryNetworkHaloHover", "SummaryNetworkRingMatch",
         "SummaryNetworkLabel", "SummaryNetworkLabelRead", "SummaryNetworkLabelActive", "SummaryNetworkCaption", "SummaryNetworkEdge",
         "SummaryNetworkEdgeNear", "SummaryNetworkEdgeTrail", "SummaryNetworkRecommendation",
         "SummaryNetworkRecommendationFill", "SummaryNetworkLink", "SummaryNetworkLinkFill", "SummaryNetworkLinkSuggestion",
@@ -157,7 +157,6 @@ internal sealed class SummaryNetworkPalette
             UnreadDot = brushes["SummaryNetworkUnreadDot"],
             HaloSelected = brushes["SummaryNetworkHaloSelected"],
             HaloHover = brushes["SummaryNetworkHaloHover"],
-            RingSelected = new Pen(brushes["SummaryNetworkRingSelected"], 2),
             RingMatch = new Pen(brushes["SummaryNetworkRingMatch"], 2),
             Label = brushes["SummaryNetworkLabel"],
             LabelRead = brushes["SummaryNetworkLabelRead"],
@@ -255,6 +254,33 @@ internal sealed class SummaryNetworkPalette
         }
 
         return pen;
+    }
+
+    /// <summary>
+    /// A selected dot's glow: the selection colour, strongest at the dot's edge (<paramref name="edge"/>, as a share of
+    /// the glow's radius) and fading to nothing at its rim.
+    /// </summary>
+    public IBrush Glow(double edge)
+    {
+        var key = (int)Math.Round(Math.Clamp(edge, 0, 1) * 100);
+        if (!_glows.TryGetValue(key, out var brush))
+        {
+            // The theme's colour carries the glow's strength at the dot's edge in its alpha.
+            var color = ((ISolidColorBrush)HaloSelected).Color;
+            var start = key / 100.0;
+            brush = new RadialGradientBrush
+            {
+                GradientStops =
+                {
+                    new GradientStop(color, start),
+                    new GradientStop(Color.FromArgb((byte)(color.A * 0.4), color.R, color.G, color.B), start + ((1 - start) * 0.45)),
+                    new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1),
+                },
+            }.ToImmutable();
+            _glows[key] = brush;
+        }
+
+        return brush;
     }
 
     public IPen SummaryRingPen(IBrush brush)
