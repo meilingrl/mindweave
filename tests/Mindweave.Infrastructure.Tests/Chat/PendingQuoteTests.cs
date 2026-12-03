@@ -53,7 +53,7 @@ public sealed class PendingQuoteTests
 
         var quotes = h.Get<PendingQuotes>();
         await quotes.AddAsync("From outside", Safari, null, Ct);
-        Assert.True(await quotes.ReplaceAsync([], Ct));
+        Assert.True(await quotes.ChangeAsync(_ => [], Ct));
 
         Assert.Equal(["In the composer"], (await h.ReadingStore.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct)).Select(q => q.Text));
         Assert.Empty(await h.Get<IPendingQuoteStore>().GetAsync(Ct));
@@ -71,10 +71,34 @@ public sealed class PendingQuoteTests
 
         Assert.Equal(PendingQuoteOutcome.Full, await quotes.AddAsync("One more", Safari, null, Ct));
 
-        Assert.True(await quotes.ReplaceAsync([.. quotes.Quotes.Skip(1).Select(q => q.Number == 2 ? q with { Note = "kept" } : q)], Ct));
+        Assert.True(await quotes.ChangeAsync(now => [.. now.Skip(1).Select(q => q.Number == 2 ? q with { Note = "kept" } : q)], Ct));
         Assert.Equal(Enumerable.Range(1, PendingQuotes.MaxQuotes - 1), quotes.Quotes.Select(q => q.Number));
         Assert.Equal(("Quote 2", "kept"), (quotes.Quotes[0].Text, quotes.Quotes[0].Note));
         Assert.Equal(PendingQuotes.MaxQuotes - 1, (await h.Get<IPendingQuoteStore>().GetAsync(Ct)).Count);
+    }
+
+    /// <summary>
+    /// A change works on the list as it is when its turn comes: notes written from an older copy of the list (the panel, when
+    /// it closes) neither bring back a quote sent meanwhile nor drop one kept meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task A_change_from_an_older_copy_neither_brings_back_a_sent_quote_nor_drops_a_new_one()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var quotes = h.Get<PendingQuotes>();
+        await quotes.AddAsync("Sent", Safari, null, Ct);
+        await quotes.AddAsync("Twice", Safari, null, Ct);
+        await quotes.AddAsync("Twice", Safari, null, Ct);
+        var copy = quotes.Quotes;
+
+        Assert.True(await quotes.ChangeAsync(now => PendingQuotes.Without(now, [copy[0], copy[1]]), Ct));
+        await quotes.AddAsync("Kept meanwhile", Safari, null, Ct);
+        Assert.True(await quotes.ChangeAsync(
+            now => [.. now.Select(q => copy.FirstOrDefault(c => PendingQuotes.IsSame(c, q)) is { } c ? q with { Note = "noted" } : q)],
+            Ct));
+
+        Assert.Equal([("Twice", "noted"), ("Kept meanwhile", null)], quotes.Quotes.Select(q => (q.Text, q.Note)));
+        Assert.Equal([1, 2], (await h.Get<IPendingQuoteStore>().GetAsync(Ct)).Select(q => q.Number));
     }
 
     /// <summary>When saving fails the quote is not kept (requirements §10.11.1), and the list stays as it was.</summary>

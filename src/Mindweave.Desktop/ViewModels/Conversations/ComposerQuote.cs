@@ -47,6 +47,11 @@ public sealed partial class ComposerQuote : ViewModelBase
     [ObservableProperty]
     public partial string Note { get; set; }
 
+    /// <summary>For a quote from outside: the application and window it came from.</summary>
+    public string? SourceLine => _quote.From is { } from ? UiText.QuoteSourceLine(from) : null;
+
+    public bool HasSource => _quote.From is not null;
+
     public string RemoveName => UiText.RemoveQuote(Number);
 
     /// <summary>The quote as it goes with the question: a blank note is none.</summary>

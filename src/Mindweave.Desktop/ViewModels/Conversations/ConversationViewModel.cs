@@ -74,7 +74,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Application.Models.IModelSettings models,
         WebSearchSwitch webSearch,
         TextWidth textWidth,
-        Application.Diagnostics.IFailureDetailsSource failures)
+        Application.Diagnostics.IFailureDetailsSource failures,
+        Application.Quotes.IPendingQuotes pendingQuotes)
         : base(route)
     {
         _failures = failures;
@@ -104,6 +105,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             WebSearch = webSearch,
             ModelPicker = new ModelPicker(models, dispatcher),
         };
+        Composer.Waiting = new Quotes.WaitingQuotesOffer(pendingQuotes, dispatcher, Composer);
         _conversations.ConversationChanged += OnConversationChanged;
         _conversations.ModelChanged += OnModelChanged;
         // Before the first storage state is taken: a page opened while storage is paused tells the summary part at once.
@@ -475,6 +477,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _conversations.ModelChanged -= OnModelChanged;
         Composer.WebSearch?.Dispose();
         Composer.ModelPicker?.Dispose();
+        Composer.Waiting?.Dispose();
         _storage.Changed -= OnStorageStateChanged;
         _summaries.Changed -= OnSummaryChanged;
 
@@ -638,6 +641,12 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _source = lineage.Count > 0 ? lineage[^1].Source : null;
         SourceQuote = _source?.Quote;
         IsReceived = content.Conversation.IsImported;
+        if (Composer.Waiting is { } waiting)
+        {
+            // A question in a received conversation starts a branch, which quotes from outside never do.
+            waiting.IsOffered = !IsReceived;
+        }
+
         IsUnexplored = IsReceived && content.Messages.Count == 0;
         IsBranch = _source is not null && !IsUnexplored;
         CanReturnToSource = _source?.SourceMessage is not null;

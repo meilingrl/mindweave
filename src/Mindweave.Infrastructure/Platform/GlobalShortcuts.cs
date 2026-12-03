@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using Mindweave.Application.Quotes;
 
 namespace Mindweave.Infrastructure.Platform;
@@ -7,7 +8,8 @@ namespace Mindweave.Infrastructure.Platform;
 /// <summary>The global shortcut of the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
 public static class GlobalShortcuts
 {
-    public static IGlobalShortcut ForPlatform() => OperatingSystem.IsMacOS() ? new MacGlobalShortcut() : new NoGlobalShortcut();
+    /// <param name="logger">Where a press that failed in Mindweave is written, since it cannot go back to the system.</param>
+    public static IGlobalShortcut ForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacGlobalShortcut(logger) : new NoGlobalShortcut();
 
     private sealed class NoGlobalShortcut : IGlobalShortcut
     {
@@ -36,7 +38,7 @@ public static class GlobalShortcuts
 /// the system says when another application already holds the combination. The press arrives through the application's event
 /// loop, on the main thread, which is Avalonia's UI thread on macOS. Must be used on that thread.
 /// </summary>
-internal sealed unsafe partial class MacGlobalShortcut : IGlobalShortcut
+internal sealed unsafe partial class MacGlobalShortcut(ILogger logger) : IGlobalShortcut
 {
     private const string Carbon = "/System/Library/Frameworks/Carbon.framework/Carbon";
 
@@ -47,6 +49,7 @@ internal sealed unsafe partial class MacGlobalShortcut : IGlobalShortcut
     private const int HotKeyExists = -9878;
 
     private static MacGlobalShortcut? _current;
+    private readonly ILogger _logger = logger;
     private nint _handler;
     private nint _hotKey;
 
@@ -113,14 +116,19 @@ internal sealed unsafe partial class MacGlobalShortcut : IGlobalShortcut
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnHotKey(nint call, nint @event, nint userData)
     {
+        var current = _current;
         try
         {
-            _current?.Pressed?.Invoke(_current, EventArgs.Empty);
+            current?.Pressed?.Invoke(current, EventArgs.Empty);
         }
-#pragma warning disable CA1031 // An exception must not cross into Carbon's event loop; the subscriber reports its own failures.
-        catch (Exception)
+#pragma warning disable CA1031 // An exception must not cross into Carbon's event loop: it is logged, and the next press works.
+        catch (Exception failure)
 #pragma warning restore CA1031
         {
+            if (current is not null)
+            {
+                LogPressFailed(current._logger, failure);
+            }
         }
 
         return 0;
@@ -143,6 +151,9 @@ internal sealed unsafe partial class MacGlobalShortcut : IGlobalShortcut
         "F8" => 0x64, "F9" => 0x65, "F10" => 0x6D, "F11" => 0x67, "F12" => 0x6F,
         _ => null,
     };
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Handling a press of the global shortcut failed")]
+    private static partial void LogPressFailed(ILogger logger, Exception failure);
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct HotKeyId(uint Signature, uint Id);

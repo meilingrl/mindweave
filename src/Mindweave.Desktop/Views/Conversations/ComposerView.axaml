@@ -28,6 +28,15 @@
     <TextBlock Name="HistoryImagesLine" Classes="caption" Margin="4,0,0,0" Text="{x:Static t:UiText.HistoryImagesUnseen}" IsVisible="{Binding HistoryImagesUnseen}" />
     <Border Name="ComposerBox" Classes="composer" DragDrop.AllowDrop="{Binding CanAttach}">
       <DockPanel>
+        <!-- Quotes from outside that wait in the menu-bar item can join this question (requirements §10.11.1). -->
+        <Button DockPanel.Dock="Top" Name="AddWaitingQuotes" Classes="quiet small" HorizontalAlignment="Left" Margin="0,0,0,4"
+                IsVisible="{Binding Waiting.IsShown, FallbackValue=False}" Command="{Binding Waiting.AddCommand, FallbackValue={x:Null}}"
+                ToolTip.Tip="{x:Static t:UiText.AddWaitingQuotesTip}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconQuote}" Width="12" Height="12" />
+            <TextBlock Text="{Binding Waiting.Label, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Button>
         <!-- Quotes wait above the input, numbered as they will go (requirements §10.11.1): the passage, a note, remove. -->
         <ItemsControl DockPanel.Dock="Top" Name="QuoteList" ItemsSource="{Binding Quotes}" IsVisible="{Binding HasQuotes}" Margin="2,2,2,6"
                       AutomationProperties.Name="{x:Static t:UiText.QuoteListName}">
@@ -47,6 +56,7 @@
                   </Button>
                   <StackPanel>
                     <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
+                    <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
                     <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
                              AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" />
                   </StackPanel>

@@ -234,6 +234,7 @@
                           <TextBlock DockPanel.Dock="Left" Classes="quote-number" Text="{Binding Label}" />
                           <StackPanel Spacing="2">
                             <TextBlock Classes="quote-text" Text="{Binding Text}" />
+                            <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
                             <TextBlock Classes="quote-note" Text="{Binding NoteLine}" IsVisible="{Binding HasNote}" />
                           </StackPanel>
                         </DockPanel>

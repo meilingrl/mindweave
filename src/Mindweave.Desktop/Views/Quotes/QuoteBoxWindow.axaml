@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Mindweave.Desktop.ViewModels.Quotes"
+        xmlns:t="using:Mindweave.Desktop.Text"
+        x:Class="Mindweave.Desktop.Views.Quotes.QuoteBoxWindow"
+        x:DataType="vm:QuoteBoxViewModel"
+        Title="{x:Static t:UiText.QuoteBoxName}"
+        Width="404" SizeToContent="Height" CanResize="False"
+        WindowDecorations="None" ShowInTaskbar="False" Topmost="True"
+        Background="Transparent" TransparencyLevelHint="Transparent">
+  <!-- The box near the pointer (requirements §10.11.1): a floating card; the margin leaves room for its shadow. -->
+  <Border Name="QuoteBoxCard" Margin="12" Padding="14,12" Background="{DynamicResource FloatingBackground}"
+          BorderBrush="{DynamicResource FloatingBorder}" BorderThickness="1" CornerRadius="{StaticResource RadiusDialog}"
+          BoxShadow="{DynamicResource FloatingShadow}">
+    <StackPanel Spacing="8">
+      <!-- The quote, where it came from, and the note -->
+      <StackPanel Spacing="8" IsVisible="{Binding IsQuote}">
+        <Border Classes="quote-item">
+          <StackPanel>
+            <TextBlock Name="QuoteBoxText" Classes="quote-text" Text="{Binding Excerpt}" MaxLines="6" />
+            <TextBlock Name="QuoteBoxSource" Classes="quote-source" Text="{Binding SourceLine}" />
+          </StackPanel>
+        </Border>
+        <TextBox Name="QuoteBoxNote" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
+                 AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" TextWrapping="Wrap" MaxHeight="96" />
+        <TextBlock Classes="caption" Foreground="{DynamicResource MutedText}" FontSize="11" Text="{x:Static t:UiText.QuoteBoxHint}" />
+      </StackPanel>
+
+      <!-- Why the permission is needed, before the system asks -->
+      <StackPanel Spacing="8" IsVisible="{Binding NeedsAccess}">
+        <TextBlock FontWeight="SemiBold" FontSize="14" Text="{x:Static t:UiText.AccessTitle}" />
+        <TextBlock Name="QuoteBoxAccessBody" TextWrapping="Wrap" FontSize="13" Text="{x:Static t:UiText.AccessBody}" />
+      </StackPanel>
+
+      <TextBlock Name="QuoteBoxMessage" TextWrapping="Wrap" FontSize="13" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !IsQuote}">
+        <Button Name="QuoteBoxSettings" Classes="quiet" Content="{x:Static t:UiText.AccessOpenSettings}"
+                Command="{Binding OpenSystemSettingsCommand}" IsVisible="{Binding AskedForAccess}" />
+        <Button Name="QuoteBoxClose" Classes="secondary" Content="{x:Static t:UiText.Cancel}" Command="{Binding DiscardCommand}" />
+        <Button Name="QuoteBoxAllow" Classes="primary" Content="{x:Static t:UiText.AccessAllow}" Command="{Binding AllowCommand}"
+                IsVisible="{Binding NeedsAccess}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

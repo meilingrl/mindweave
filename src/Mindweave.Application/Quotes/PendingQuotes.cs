@@ -28,7 +28,7 @@ public enum PendingQuoteOutcome
 /// Every change is written at once: a quote is kept only once it is saved, so what the item shows is what survives quitting.
 /// Changes are made one after another, in the order they were asked for.
 /// </summary>
-public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger) : IDisposable
+public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger) : IPendingQuotes, IDisposable
 {
     /// <summary>The most quotes that wait at once, the same as one question takes.</summary>
     public const int MaxQuotes = 20;
@@ -41,7 +41,7 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
 
     public int Count => Quotes.Count;
 
-    /// <summary>Raised after the list changed and was saved, on the thread that made the change.</summary>
+    /// <summary>Raised after the list changed and was saved, on whichever thread finished the save.</summary>
     public event EventHandler? Changed;
 
     /// <summary>Reads the quotes kept from before; on failure the list starts empty and says nothing of the stored ones.</summary>
@@ -91,22 +91,53 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
     }
 
     /// <summary>
-    /// Replaces the waiting quotes with <paramref name="quotes"/> (the panel removed one, changed a note, or sent some), numbered
-    /// again in their order. False when it could not be saved; the list then stays as it was.
+    /// Changes the waiting quotes (the panel removed one, wrote a note, or sent some): <paramref name="change"/> gets the list as
+    /// it is when this change's turn comes, after any change asked for before it, so a quote kept meanwhile is not lost and one
+    /// sent meanwhile does not come back. The result is numbered again in its order. False when it could not be saved; the
+    /// list then stays as it was.
     /// </summary>
-    public async Task<bool> ReplaceAsync(IReadOnlyList<QuoteBlock> quotes, CancellationToken cancellationToken)
+    public async Task<bool> ChangeAsync(Func<IReadOnlyList<QuoteBlock>, IReadOnlyList<QuoteBlock>> change, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(change);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var next = quotes.Select((q, i) => q with { Number = i + 1, Note = NoteOf(q.Note) }).ToList();
+            var next = change(_quotes).Select((q, i) => q with { Number = i + 1, Note = NoteOf(q.Note) }).ToList();
             return next.SequenceEqual(_quotes) || await WriteAsync(next, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// <paramref name="quotes"/> without <paramref name="gone"/>: each one gone takes away the first waiting quote with its
+    /// text and source, whatever its number or note is now.
+    /// </summary>
+    public static IReadOnlyList<QuoteBlock> Without(IReadOnlyList<QuoteBlock> quotes, IEnumerable<QuoteBlock> gone)
+    {
+        ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(gone);
+        var rest = quotes.ToList();
+        foreach (var quote in gone)
+        {
+            var at = rest.FindIndex(q => IsSame(q, quote));
+            if (at >= 0)
+            {
+                rest.RemoveAt(at);
+            }
+        }
+
+        return rest;
+    }
+
+    /// <summary>The same quote taken from outside: the same text from the same place.</summary>
+    public static bool IsSame(QuoteBlock a, QuoteBlock b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        return a.Text == b.Text && a.From == b.From;
     }
 
     public void Dispose() => _gate.Dispose();

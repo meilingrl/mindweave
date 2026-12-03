@@ -68,6 +68,7 @@ public static class ApplicationServices
         services.TryAddSingleton(new ReadingStateOptions()); // Tests shorten the save delay.
         services.AddSingleton<ReadingStateService>();
         services.AddSingleton<Application.Quotes.PendingQuotes>();
+        services.TryAddSingleton<Application.Quotes.IPendingQuotes>(sp => sp.GetRequiredService<Application.Quotes.PendingQuotes>());
         services.AddSingleton<AppearanceService>();
         services.AddSingleton<SidebarLayoutService>();
         services.AddSingleton<SummaryNetworkDetailsLayoutService>();

@@ -28,6 +28,11 @@ public sealed class SentQuote
 
     public bool HasNote => Quote.Note is not null;
 
+    /// <summary>For a quote from outside: the application and window it came from.</summary>
+    public string? SourceLine => Quote.From is { } from ? UiText.QuoteSourceLine(from) : null;
+
+    public bool HasSource => Quote.From is not null;
+
     /// <summary>It is a passage of an answer, so it can be gone to.</summary>
     public bool CanGo => GoCommand.CanExecute(null);
 

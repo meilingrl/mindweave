@@ -41,6 +41,11 @@ public static partial class UiText
     /// <summary>A quote shown in a sent question: its number and, for a passage of an answer, where it leads.</summary>
     public static string QuoteNoteLine(string note) => T($"Note: {note}", $"批注：{note}");
 
+    /// <summary>Where a quote from outside came from (requirements §10.11.1): the application, and its window when it has a title.</summary>
+    public static string QuoteSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
+        ? T($"From {from.Application}, “{window}”", $"来自 {from.Application}，“{window}”")
+        : T($"From {from.Application}", $"来自 {from.Application}");
+
     public static string GoToQuotedPassage => T("Go to the quoted passage", "转到引用的段落");
 
     public static string QuotedPassageMissing => T("The quoted passage is no longer here.", "引用的段落已不在。");

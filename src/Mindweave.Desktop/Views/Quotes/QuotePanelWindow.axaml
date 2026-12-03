@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Mindweave.Desktop.ViewModels.Quotes"
+        xmlns:cvm="using:Mindweave.Desktop.ViewModels.Conversations"
+        xmlns:t="using:Mindweave.Desktop.Text"
+        x:Class="Mindweave.Desktop.Views.Quotes.QuotePanelWindow"
+        x:DataType="vm:QuotePanelViewModel"
+        Title="{x:Static t:UiText.QuotePanelTitle}"
+        Width="520" SizeToContent="Height" MinHeight="220" MaxHeight="760" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBackground}">
+  <!-- The panel of the menu-bar item (requirements §10.11.1): the waiting quotes, a question, where it goes, and Send. -->
+  <DockPanel Margin="18,16,18,18">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
+      <TextBox Name="QuotePanelQuestion" Text="{Binding Text}" PlaceholderText="{x:Static t:UiText.AskPlaceholder}"
+               AutomationProperties.Name="{x:Static t:UiText.QuotePanelQuestionName}"
+               AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="180" />
+      <TextBlock Name="QuotePanelNotice" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ErrorText}"
+                 Text="{Binding Notice}" IsVisible="{Binding HasNotice}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Name="QuotePanelSend" Classes="primary" Padding="18,6" Margin="10,0,0,0"
+                Content="{x:Static t:UiText.Send}" Command="{Binding SendCommand}" />
+        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}"
+                   FontSize="12" Text="{x:Static t:UiText.QuoteTargetLabel}" />
+        <ComboBox Name="QuotePanelTarget" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{x:Static t:UiText.QuoteTargetLabel}" />
+      </DockPanel>
+    </StackPanel>
+
+    <Panel>
+      <TextBlock Name="QuotePanelEmpty" TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="0,8"
+                 Text="{Binding EmptyText}" IsVisible="{Binding !HasQuotes}" />
+      <ScrollViewer MaxHeight="440" IsVisible="{Binding HasQuotes}">
+        <ItemsControl Name="QuotePanelList" ItemsSource="{Binding Quotes}" AutomationProperties.Name="{x:Static t:UiText.QuoteListName}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="cvm:ComposerQuote">
+              <Border Classes="quote-item">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="quote-number" Text="{Binding Label}" />
+                  <Button DockPanel.Dock="Right" Classes="quiet quote-remove" Command="{Binding RemoveCommand}"
+                          ToolTip.Tip="{Binding RemoveName}" AutomationProperties.Name="{Binding RemoveName}">
+                    <PathIcon Data="{StaticResource IconClose}" />
+                  </Button>
+                  <StackPanel>
+                    <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
+                    <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
+                    <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
+                             AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</Window>

@@ -1,4 +1,6 @@
 using Avalonia;
+using System.ComponentModel;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -6,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.Views;
+using Mindweave.Desktop.Views.Quotes;
 
 namespace Mindweave.Desktop;
 
@@ -66,10 +69,64 @@ public sealed partial class App : Avalonia.Application
             desktop.Exit += (_, _) => guard.Dispose();
             desktop.ShutdownRequested += (_, e) => OnShutdownRequested(session.RootViewModel, e);
             _host.ListenForSecondStart(() => Dispatcher.UIThread.Post(window.BringToFront));
+            StayRunning(desktop, session, window);
             Dispatcher.UIThread.Post(async () => await session.View.GetRequiredService<AppStartup>().RunAsync());
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// On macOS Mindweave lives until the user quits, not until its window closes (requirements §10.11.1, architecture §18.3):
+    /// closing the window hides it, the menu-bar item and the shortcut stay, and answers keep running. The item and the
+    /// shortcut start once the session is ready (its database open), and again after a restore. Clicking the Dock icon or
+    /// starting Mindweave again brings the window back. On other platforms closing the window still quits.
+    /// </summary>
+    private static void StayRunning(IClassicDesktopStyleApplicationLifetime desktop, AppSession session, MainWindow window)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        window.StaysRunning = true;
+        if (Current?.TryGetFeature<IActivatableLifetime>() is { } activatable)
+        {
+            activatable.Activated += (_, e) =>
+            {
+                if (e.Kind == ActivationKind.Reopen)
+                {
+                    window.BringToFront();
+                }
+            };
+        }
+
+        var quoting = new OutsideQuoting(() => session.View, window.BringToFront);
+        desktop.Exit += (_, _) => quoting.Dispose();
+        RootViewModel? watched = null;
+        void OnRootChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(RootViewModel.Current) && watched?.Current is ShellViewModel)
+            {
+                quoting.Ready();
+            }
+        }
+
+        void Watch()
+        {
+            if (watched is not null)
+            {
+                watched.PropertyChanged -= OnRootChanged;
+            }
+
+            watched = session.RootViewModel;
+            watched.PropertyChanged += OnRootChanged;
+            OnRootChanged(watched, new PropertyChangedEventArgs(nameof(RootViewModel.Current)));
+        }
+
+        session.ViewReplaced += (_, _) => Watch();
+        Watch();
     }
 
     /// <summary>

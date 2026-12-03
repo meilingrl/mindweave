@@ -198,6 +198,9 @@ public sealed partial class Composer : ViewModelBase
     /// <summary>The model picker beside the input (requirements §10.11.2); null when the page offers none.</summary>
     public ModelPicker? ModelPicker { get; init; }
 
+    /// <summary>Quotes from outside that wait in the menu-bar item and can join this list; null where none are offered.</summary>
+    public Quotes.WaitingQuotesOffer? Waiting { get; set; }
+
     /// <summary>What goes with the next question beside its text (the switch's position); null without a switch.</summary>
     public SendOptions? Options => WebSearch?.Options;
 
