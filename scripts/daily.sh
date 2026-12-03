@@ -36,6 +36,8 @@ set -euo pipefail
 CHANNEL="claude-auto"
 # A channel of its own for `trial --own-keys`: what the trial does to keys never reaches the daily keychain entries.
 TRIAL_CHANNEL="daily-trial"
+# The bundle id of a trial build: its permissions (Accessibility) are its own, never the daily app's.
+TRIAL_BUNDLE_ID="local.mindweave.trial"
 MAINLINE="main"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 APP_HOME="${MINDWEAVE_DAILY_HOME:-$HOME/Applications/Mindweave-daily}"
@@ -141,6 +143,32 @@ build_release() {
   } >"$out/release.txt"
 }
 
+# The Info.plist of a launcher bundle: bundle id, name shown, version, build version, commit, icon key (or empty).
+info_plist() {
+  cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>$2</string>
+  <key>CFBundleDisplayName</key><string>$2</string>
+  <key>CFBundleIdentifier</key><string>$1</string>
+  <key>CFBundleExecutable</key><string>Mindweave</string>
+  $6
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>$3</string>
+  <key>CFBundleVersion</key><string>$4</string>
+  <key>MindweaveCommit</key><string>$5</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>
+PLIST
+}
+
 # Installs a release into the launcher bundle. The bundle folder itself is never replaced (the Dock's bookmark
 # points at it); only Contents is swapped, by rename, so the bundle is never half old and half new. The copy is an
 # APFS clone where possible, so it costs no extra disk space next to the release folder.
@@ -167,28 +195,7 @@ install_bundle() {
   commit="$(release_field "$rel" commit)"
   # The version of the build's own commit: the working tree may be at any other.
   version="$(git -C "$ROOT" show "$commit:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
-  cat >"$staging/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>Mindweave</string>
-  <key>CFBundleDisplayName</key><string>Mindweave</string>
-  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-  <key>CFBundleExecutable</key><string>Mindweave</string>
-  $icon_key
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleShortVersionString</key><string>${version:-0.0.0}</string>
-  <key>CFBundleVersion</key><string>$(basename "$rel")</string>
-  <key>MindweaveCommit</key><string>$commit</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>NSPrincipalClass</key><string>NSApplication</string>
-</dict>
-</plist>
-PLIST
+  info_plist "$BUNDLE_ID" Mindweave "${version:-0.0.0}" "$(basename "$rel")" "$commit" "$icon_key" >"$staging/Info.plist"
   plutil -lint -s "$staging/Info.plist" || die "generated Info.plist is invalid"
   echo "$(basename "$rel")" >"$staging/Resources/release-name"
 
@@ -279,8 +286,15 @@ cmd_trial() {
     [[ -x "$app/Mindweave" ]] || die "no current daily build; run: scripts/daily.sh app"
   else
     sha="$(resolve_commit "$ref")"
-    app="$trial/app"
+    # A bundle of its own, so macOS treats the trial as an application: its menu-bar item, and permissions such as
+    # Accessibility asked for in its own name (not the terminal's). Its bundle id is not the daily one, so a permission
+    # given to the trial is not given to the daily app.
+    app="$trial/Mindweave Trial.app/Contents/MacOS"
     build_release "$sha" "$app" "$channel"
+    local version
+    version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
+    info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$trial/Mindweave Trial.app/Contents/Info.plist"
+    plutil -lint -s "$trial/Mindweave Trial.app/Contents/Info.plist" || die "generated Info.plist is invalid"
   fi
   mkdir -p "$trial/data"
   if [[ -f "$DB" ]]; then
@@ -312,7 +326,11 @@ cmd_trial() {
   else
     note "the trial build has a channel of its own ($channel): it cannot reach the daily keychain entries, and saved API keys do not work in it"
   fi
-  MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
+  if [[ "$ref" == "current" ]]; then
+    MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
+  fi
+  note "the trial runs as \"Mindweave Trial\"; its output is in $trial/output.log; this waits until it quits"
+  open -n -W --env "MINDWEAVE_DATA_DIR=$trial/data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$trial/Mindweave Trial.app"
 }
 
 cmd_run() {
