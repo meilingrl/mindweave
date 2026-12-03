@@ -14,10 +14,10 @@ public sealed partial class ModelConnectionNote : ViewModelBase, IDisposable
 {
     private readonly IModelSettings _models;
     private readonly IConversations _conversations;
-    private readonly IUiDispatcher? _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
 
-    public ModelConnectionNote(IModelSettings models, IConversations conversations, IUiDispatcher? dispatcher)
+    public ModelConnectionNote(IModelSettings models, IConversations conversations, IUiDispatcher dispatcher)
     {
         _models = models;
         _conversations = conversations;
@@ -41,14 +41,7 @@ public sealed partial class ModelConnectionNote : ViewModelBase, IDisposable
 
     private void OnModelChanged(object? sender, EventArgs e)
     {
-        if (_dispatcher is null)
-        {
-            Checked = CheckAsync();
-        }
-        else
-        {
-            _dispatcher.Post(() => Checked = CheckAsync());
-        }
+        _dispatcher.Post(() => Checked = CheckAsync());
     }
 
     private async Task CheckAsync()

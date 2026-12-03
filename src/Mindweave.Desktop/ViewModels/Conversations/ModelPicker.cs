@@ -21,10 +21,10 @@ public sealed record ModelPickerEntry(string? ModelConfigId, string Text, bool I
 public sealed partial class ModelPicker : ViewModelBase, IDisposable
 {
     private readonly IModelSettings _models;
-    private readonly IUiDispatcher? _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
 
-    public ModelPicker(IModelSettings models, IUiDispatcher? dispatcher = null)
+    public ModelPicker(IModelSettings models, IUiDispatcher dispatcher)
     {
         _models = models;
         _dispatcher = dispatcher;
@@ -84,14 +84,7 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
 
     private void OnChanged(object? sender, EventArgs e)
     {
-        if (_dispatcher is null)
-        {
-            Loaded = Refresh();
-        }
-        else
-        {
-            _dispatcher.Post(() => Loaded = Refresh());
-        }
+        _dispatcher.Post(() => Loaded = Refresh());
     }
 
     /// <summary>The latest read started; an earlier one that ends after it waits for it instead of showing older data.</summary>

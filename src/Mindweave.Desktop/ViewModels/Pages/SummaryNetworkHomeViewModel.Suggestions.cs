@@ -9,12 +9,12 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 // and the review list in the details (nothing selected) and in the list view.
 public sealed partial class SummaryNetworkHomeViewModel
 {
-    private ILinkSuggestions? _suggestions;
+    private readonly ILinkSuggestions _suggestions;
     private ConversationId? _selectedWhenAsked;
     private bool _asked;
 
-    /// <summary>The workspace's pending suggestions with 建议关联, 接受, 忽略 and 全部忽略; null without the service.</summary>
-    public LinkSuggestionsPanel? Suggestions { get; private set; }
+    /// <summary>The workspace's pending suggestions with 建议关联, 接受, 忽略 and 全部忽略.</summary>
+    public LinkSuggestionsPanel Suggestions { get; }
 
     /// <summary>The latest reload of the suggestions after a change (tests).</summary>
     internal Task SuggestionsReloaded { get; private set; } = Task.CompletedTask;
@@ -30,54 +30,40 @@ public sealed partial class SummaryNetworkHomeViewModel
     /// <summary>The legend explains the dash-dot line only while one is drawn.</summary>
     public bool ShowsSuggestionLegend => SuggestionEdges.Count > 0 && !IsListView;
 
-    /// <summary>The toolbar's 关联 menu: 建议关联, and 显示／隐藏关联 once the workspace has links (one row at 1100 px).</summary>
-    public bool ShowsLinksMenu => _links is not null || Suggestions is not null;
-
     /// <summary>The details (nothing selected) list the suggestions; the list view has its own section instead.</summary>
-    public bool ShowsSuggestionsInDetails => Suggestions is { HasItems: true } && !IsListView;
+    public bool ShowsSuggestionsInDetails => Suggestions.HasItems && !IsListView;
 
     /// <summary>The list view lists the suggestions under the summaries.</summary>
-    public bool ShowsSuggestionsInList => Suggestions is { HasItems: true };
+    public bool ShowsSuggestionsInList => Suggestions.HasItems;
 
     /// <summary>A click on a suggestion's words: nothing is selected, and its row in the details stands out with 接受 and 忽略.</summary>
     public void SelectSuggestion(LinkSuggestionId id)
     {
         Select(null);
         HighlightedSuggestion = id;
-        Suggestions?.Highlight(id);
+        Suggestions.Highlight(id);
         OnPropertyChanged(nameof(ShowsDetails));
         OnPropertyChanged(nameof(ShowsDetailsButton));
         ViewChanged?.Invoke(this, false);
     }
 
-    private void AttachSuggestions(ILinkSuggestions? suggestions)
+    /// <summary>The panel of <see cref="Suggestions"/>, followed by this page (from the constructor).</summary>
+    private LinkSuggestionsPanel AttachSuggestions(ILinkSuggestions suggestions)
     {
-        _suggestions = suggestions;
-        if (suggestions is null)
-        {
-            return;
-        }
-
-        Suggestions = new LinkSuggestionsPanel(suggestions, Workspace.Id, JumpFromSuggestion, () => _navigator.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings)));
-        Suggestions.Items.CollectionChanged += OnSuggestionItemsChanged;
-        Suggestions.PropertyChanged += OnSuggestionsPanelChanged;
-        Suggestions.Suggested += OnSuggested;
+        var panel = new LinkSuggestionsPanel(suggestions, Workspace.Id, JumpFromSuggestion, () => _navigator.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings)));
+        panel.Items.CollectionChanged += OnSuggestionItemsChanged;
+        panel.PropertyChanged += OnSuggestionsPanelChanged;
+        panel.Suggested += OnSuggested;
         suggestions.Changed += OnSuggestionsChanged;
+        return panel;
     }
 
     private void DetachSuggestions()
     {
-        if (_suggestions is not null)
-        {
-            _suggestions.Changed -= OnSuggestionsChanged;
-        }
-
-        if (Suggestions is not null)
-        {
-            Suggestions.Items.CollectionChanged -= OnSuggestionItemsChanged;
-            Suggestions.PropertyChanged -= OnSuggestionsPanelChanged;
-            Suggestions.Suggested -= OnSuggested;
-        }
+        _suggestions.Changed -= OnSuggestionsChanged;
+        Suggestions.Items.CollectionChanged -= OnSuggestionItemsChanged;
+        Suggestions.PropertyChanged -= OnSuggestionsPanelChanged;
+        Suggestions.Suggested -= OnSuggested;
     }
 
     /// <summary>A request the user started here stored suggestions: the details show them, unless another summary was picked meanwhile.</summary>
@@ -96,11 +82,6 @@ public sealed partial class SummaryNetworkHomeViewModel
     /// <summary>Reads the suggestions again and redraws them (on the UI thread).</summary>
     private Task ReloadSuggestionsAsync()
     {
-        if (Suggestions is null)
-        {
-            return Task.CompletedTask;
-        }
-
         SuggestionsReloaded = ReloadAndBuildAsync(Suggestions);
         return SuggestionsReloaded;
     }
@@ -127,7 +108,7 @@ public sealed partial class SummaryNetworkHomeViewModel
 
     private void OnSuggestionItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        if (HighlightedSuggestion is { } id && Suggestions is { } panel && panel.Items.All(i => i.Id != id))
+        if (HighlightedSuggestion is { } id && Suggestions.Items.All(i => i.Id != id))
         {
             HighlightedSuggestion = null;
         }
@@ -140,7 +121,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     private void OnSuggestionsPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         // The selection when 建议关联 started: if it is unchanged when the suggestions arrive, the details show them instead.
-        if (e.PropertyName == nameof(LinkSuggestionsPanel.IsRunning) && Suggestions is { IsRunning: true } && !_asked)
+        if (e.PropertyName == nameof(LinkSuggestionsPanel.IsRunning) && Suggestions.IsRunning && !_asked)
         {
             _asked = true;
             _selectedWhenAsked = Selected?.Conversation;
@@ -164,7 +145,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     private void BuildSuggestionViews()
     {
         var nodes = Nodes.ToDictionary(n => n.Id);
-        SuggestionEdges = _linksHidden || Suggestions is null
+        SuggestionEdges = _linksHidden
             ? []
             : [.. Suggestions.Items.Select(i => i.Suggestion)
                 .Select(s => (Suggestion: s, A: DrawnDotOf(s.NodeA, nodes), B: DrawnDotOf(s.NodeB, nodes)))

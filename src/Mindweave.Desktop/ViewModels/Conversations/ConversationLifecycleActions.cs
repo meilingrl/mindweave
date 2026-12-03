@@ -19,8 +19,8 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
 {
     private readonly ConversationId _conversation;
     private readonly IConversations _conversations;
-    private readonly IConversationDeletion? _deletion;
-    private readonly ConversationDeletionRequests? _deletionPrompt;
+    private readonly IConversationDeletion _deletion;
+    private readonly ConversationDeletionRequests _deletionPrompt;
     private readonly IWorkbenchNavigator _navigator;
     private readonly Func<WorkspaceId> _workspace;
     private readonly Func<Task> _reload;
@@ -29,8 +29,8 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
     internal ConversationLifecycleActions(
         ConversationId conversation,
         IConversations conversations,
-        IConversationDeletion? deletion,
-        ConversationDeletionRequests? deletionPrompt,
+        IConversationDeletion deletion,
+        ConversationDeletionRequests deletionPrompt,
         IWorkbenchNavigator navigator,
         Func<WorkspaceId> workspace,
         Func<Task> reload,
@@ -91,11 +91,6 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
     {
         ArchiveNotice = null;
         Confirmation = null;
-        if (_deletion is null)
-        {
-            return;
-        }
-
         ConversationDeleteScope scope;
         try
         {
@@ -112,7 +107,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
 
         if (scope.IsCascade)
         {
-            _deletionPrompt?.Open(_workspace(), [_conversation]);
+            _deletionPrompt.Open(_workspace(), [_conversation]);
             return;
         }
 
@@ -131,7 +126,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
         ConversationDeleteOutcome outcome;
         try
         {
-            outcome = await _deletion!.DeleteAsync(confirmed, CancellationToken.None);
+            outcome = await _deletion.DeleteAsync(confirmed, CancellationToken.None);
         }
         catch (StorageWriteException)
         {
@@ -150,7 +145,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
                 break;
             default:
                 // A branch or summary came meanwhile: the scope is stated again, with its counts, in the dialog.
-                _deletionPrompt?.Open(_workspace(), [_conversation]);
+                _deletionPrompt.Open(_workspace(), [_conversation]);
                 break;
         }
     }

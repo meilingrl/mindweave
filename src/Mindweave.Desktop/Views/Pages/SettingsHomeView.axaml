@@ -31,10 +31,10 @@
     </TextBox>
     <StackPanel Name="Categories" Spacing="2">
       <RadioButton Name="CategoryAppearance" Classes="settings-category" GroupName="SettingsCategory" IsChecked="True" Content="{x:Static t:UiText.AppearanceSection}" />
-      <RadioButton Name="CategoryHints" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.HintsSection}" IsVisible="{Binding CanChooseNewsSound}" />
+      <RadioButton Name="CategoryHints" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.HintsSection}" />
       <RadioButton Name="CategoryModel" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.ModelSection}" />
-      <RadioButton Name="CategoryNote" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.PersonalNoteSection}" IsVisible="{Binding HasNote}" />
-      <RadioButton Name="CategoryTools" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.SettingsTools}" IsVisible="{Binding HasTools}" />
+      <RadioButton Name="CategoryNote" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.PersonalNoteSection}" />
+      <RadioButton Name="CategoryTools" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.SettingsTools}" />
       <RadioButton Name="CategoryData" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.DataAndWorkspaceSection}" />
     </StackPanel>
   </StackPanel>
@@ -85,7 +85,7 @@
           </p:SettingRow.Below>
         </p:SettingRow>
         <!-- The interface language (bilingual-ui.md §7): each language by its own name; choosing switches in place. -->
-        <p:SettingRow Label="{x:Static t:UiText.LanguageLabel}" IsVisible="{Binding CanChooseLanguage}">
+        <p:SettingRow Label="{x:Static t:UiText.LanguageLabel}">
           <Border Name="LanguagePicker" Classes="segmented">
             <StackPanel Orientation="Horizontal" Spacing="2" KeyboardNavigation.TabNavigation="Once">
               <RadioButton Name="LanguageEnglish" Classes="segment" GroupName="Language" IsChecked="{Binding IsEnglish}"
@@ -146,7 +146,7 @@
           </p:SettingRow.Below>
         </p:SettingRow>
         <!-- How wide the text may be (D-037); any other width is dragged on the page. -->
-        <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Caption="{Binding TextWidthHint}" IsVisible="{Binding CanChooseTextWidth}">
+        <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Caption="{Binding TextWidthHint}">
           <Border Name="TextWidthPicker" Classes="segmented" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Spacing="2" KeyboardNavigation.TabNavigation="Once">
               <RadioButton Name="TextWidthWhole" Classes="segment" GroupName="TextWidth" IsChecked="{Binding IsTextWhole}"
@@ -165,7 +165,7 @@
     <!-- 提示 (2026-11-10): hints in the open workspace, their sound, names prepared in the background, recommendations. What is
          sent and what costs a little stays in sight; the rest is behind the icon. -->
     <StackPanel Name="HintsSection" Classes="settings-section">
-      <StackPanel IsVisible="{Binding CanChooseNewsSound}">
+      <StackPanel>
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.HintsSection}" />
         <p:SettingRow Label="{x:Static t:UiText.NewsInWorkspace}" Info="{x:Static t:UiText.NewsInWorkspaceHint}">
           <CheckBox Name="NewsInWorkspaceToggle" IsChecked="{Binding ShowsInWorkspaceNews}" AutomationProperties.Name="{x:Static t:UiText.NewsInWorkspace}" AutomationProperties.HelpText="{x:Static t:UiText.NewsInWorkspaceHint}" />
@@ -188,13 +188,13 @@
                        Text="{Binding PrepareNamesStatus}" IsVisible="{Binding PrepareNamesStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </p:SettingRow.Below>
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.RecommendQuestionsSetting}" Info="{x:Static t:UiText.RecommendationsHint}" IsVisible="{Binding CanChooseRecommendations}">
+        <p:SettingRow Label="{x:Static t:UiText.RecommendQuestionsSetting}" Info="{x:Static t:UiText.RecommendationsHint}">
           <CheckBox Name="RecommendQuestionsToggle" IsChecked="{Binding RecommendsQuestions}" AutomationProperties.Name="{x:Static t:UiText.RecommendQuestionsSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.RecommendNodesSetting}" Info="{x:Static t:UiText.RecommendationsHint}" IsVisible="{Binding CanChooseRecommendations}">
+        <p:SettingRow Label="{x:Static t:UiText.RecommendNodesSetting}" Info="{x:Static t:UiText.RecommendationsHint}">
           <CheckBox Name="RecommendNodesToggle" IsChecked="{Binding RecommendsNodes}" AutomationProperties.Name="{x:Static t:UiText.RecommendNodesSetting}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
         </p:SettingRow>
-        <p:SettingRow Label="{x:Static t:UiText.AutoPrepareRecommendations}" Caption="{x:Static t:UiText.RecommendationsCost}" Info="{x:Static t:UiText.RecommendationsHint}" IsVisible="{Binding CanChooseRecommendations}">
+        <p:SettingRow Label="{x:Static t:UiText.AutoPrepareRecommendations}" Caption="{x:Static t:UiText.RecommendationsCost}" Info="{x:Static t:UiText.RecommendationsHint}">
           <CheckBox Name="AutoPrepareRecommendationsToggle" IsChecked="{Binding AutoPreparesRecommendations}" AutomationProperties.Name="{x:Static t:UiText.AutoPrepareRecommendations}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
           <p:SettingRow.Below>
             <TextBlock Name="RecommendationsStatus" v:Motion.Appear="Fade" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
@@ -211,10 +211,10 @@
         <TextBlock Classes="caption" Margin="0,0,0,2" TextWrapping="Wrap" Text="{x:Static t:UiText.PrivacyHint}" />
         <!-- The saved connections and their models (requirements §10.11.2): which is current, Use to make one current, Edit to
              show it in the form below; a connection adds a model, the end of the list adds a connection. -->
-        <!-- Shown whenever the page has the list; before the first connection only the ready entry for a server on this
-             computer (requirements §10.11.2, item 5), as the form below already makes a new connection. -->
+        <!-- Before the first connection only the ready entry for a server on this computer (requirements §10.11.2, item 5),
+             as the form below already makes a new connection. -->
         <StackPanel Name="ConnectionList" DataContext="{Binding Connections}" x:DataType="vm:ModelConnectionsViewModel" Spacing="10"
-                    IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,6,0,8">
+                    Margin="0,6,0,8">
           <TextBlock Name="ModelRolesHint" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelRolesHint}" IsVisible="{Binding HasConnections}" />
           <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">
             <ItemsControl.ItemTemplate>
@@ -280,9 +280,8 @@
           </Grid>
         </StackPanel>
         <StackPanel DataContext="{Binding Model}" x:DataType="vm:ModelSettingsViewModel" Spacing="12">
-          <!-- What the form below edits; only with the list (onboarding shows the form alone). -->
-          <TextBlock Name="ModelFormHeading" Classes="connection-name" Margin="2,0,0,-4" Text="{Binding Heading}"
-                     IsVisible="{Binding $parent[UserControl].((vm:SettingsHomeViewModel)DataContext).HasConnectionList, FallbackValue=False}" />
+          <!-- What the form below edits, under the list (onboarding shows the form alone, without this heading). -->
+          <TextBlock Name="ModelFormHeading" Classes="connection-name" Margin="2,0,0,-4" Text="{Binding Heading}" />
           <p:ModelSettingsForm Name="ModelForm" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,0">
             <Button Name="SaveModel" Classes="primary" Content="{x:Static t:UiText.Save}" Command="{Binding SaveCommand}" />
@@ -334,7 +333,7 @@
 
     <!-- 个人说明 (requirements §10.9): one note for all workspaces, saved as it is typed; the box takes no more than the limit,
          and the count under it says how much is used. -->
-    <StackPanel Name="NoteSection" Classes="settings-section" IsVisible="{Binding HasNote}">
+    <StackPanel Name="NoteSection" Classes="settings-section">
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.PersonalNoteSection}" />
       <StackPanel Classes="settings-block" DataContext="{Binding Note}" x:DataType="vm:PersonalNotePanel" Spacing="8" Margin="0,4,0,0">
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.PersonalNoteIntro}" />
@@ -352,7 +351,7 @@
     <!-- 工具 (requirements §10.4.4, agent platform phase 2): 使用工具 and a run's limits; greyed out with the reason while the
          model does not declare tool calls. -->
     <StackPanel Name="ToolsArea" Classes="settings-section">
-    <StackPanel Name="ToolsSection" IsVisible="{Binding HasTools}">
+    <StackPanel Name="ToolsSection">
       <TextBlock Classes="section-heading" Text="{x:Static t:UiText.SettingsTools}" />
       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ToolsIntro}" />
       <StackPanel DataContext="{Binding Tools}" x:DataType="vm:ToolSettingsPanel">
@@ -396,8 +395,7 @@
       </StackPanel>
       <StackPanel Classes="settings-block">
       <!-- 设置 › 工具 › 网络搜索 (requirements §10.4.5): the service, the key (only whether it is set), test, the switch's default. -->
-      <StackPanel Name="WebSearchSection" DataContext="{Binding Tools.Web}" x:DataType="vm:WebSearchSettingsPanel"
-                  IsVisible="{Binding $parent[StackPanel].((vm:SettingsHomeViewModel)DataContext).Tools.HasWeb, FallbackValue=False}">
+      <StackPanel Name="WebSearchSection" DataContext="{Binding Tools.Web}" x:DataType="vm:WebSearchSettingsPanel">
         <TextBlock Name="WebSearchHeading" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,2" Text="{x:Static t:UiText.WebSearchSettingsTitle}" />
         <TextBlock Classes="caption" Margin="0,0,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchSettingsIntro}" />
         <TextBlock Name="WebSearchOffReason" Classes="caption" Margin="0,4,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchToolsOff}"
@@ -451,8 +449,7 @@
       <StackPanel Classes="settings-block">
       <!-- 设置 › 工具 › MCP 服务器 (requirements §10.4.6): add with a confirmation of what runs, each server's state, its tools
            off until enabled, each enabled tool's risk. -->
-      <StackPanel Name="McpSection" DataContext="{Binding Tools.Mcp}" x:DataType="vm:McpServersPanel"
-                  IsVisible="{Binding $parent[StackPanel].((vm:SettingsHomeViewModel)DataContext).Tools.HasMcp, FallbackValue=False}">
+      <StackPanel Name="McpSection" DataContext="{Binding Tools.Mcp}" x:DataType="vm:McpServersPanel">
         <TextBlock Name="McpHeading" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,2" Text="{x:Static t:UiText.McpSettingsTitle}" />
         <TextBlock Classes="caption" Margin="0,0,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.McpSettingsIntro}" />
         <TextBlock Name="McpOffReason" Classes="caption" Margin="0,4,0,4" TextWrapping="Wrap" Text="{x:Static t:UiText.WebSearchToolsOff}"
@@ -665,7 +662,7 @@
         </Button>
       </StackPanel>
       <StackPanel Classes="settings-block">
-        <Button Name="ManageWorkspacesButton" Classes="entry setting-entry" Command="{Binding ShowWorkspacesCommand}" AutomationProperties.Name="{Binding ManageWorkspacesName}" IsVisible="{Binding CanManageWorkspaces}">
+        <Button Name="ManageWorkspacesButton" Classes="entry setting-entry" Command="{Binding ShowWorkspacesCommand}" AutomationProperties.Name="{Binding ManageWorkspacesName}">
           <DockPanel>
             <PathIcon DockPanel.Dock="Right" Classes="entry-chevron" Data="{StaticResource IconChevron}" />
             <TextBlock Name="WorkspaceCountText" DockPanel.Dock="Right" Classes="caption" Margin="0,0,10,0" VerticalAlignment="Center"

@@ -73,7 +73,7 @@
         </StackPanel>
         <!-- Content links (§10.3.3–10.3.4): one quiet menu button holds 建议关联 (manual only, at least three summaries) and
              隐藏关联 / 显示关联 (once the workspace has a link), so the toolbar stays one row at 1100 px. -->
-        <Button Name="LinksMenuButton" Classes="quiet" IsVisible="{Binding ShowsLinksMenu}"
+        <Button Name="LinksMenuButton" Classes="quiet"
                 ToolTip.Tip="{x:Static t:UiText.LinksMenuName}" AutomationProperties.Name="{x:Static t:UiText.LinksMenuName}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Width="14" Height="14" Data="{StaticResource IconLink}" />
@@ -83,7 +83,6 @@
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
               <MenuItem Name="SuggestLinksMenuItem" Header="{x:Static t:UiText.SuggestLinks}" Command="{Binding Suggestions.SuggestCommand, FallbackValue={x:Null}}"
-                        IsVisible="{Binding Suggestions, Converter={x:Static ObjectConverters.IsNotNull}}"
                         ToolTip.Tip="{Binding Suggestions.SuggestHelp, FallbackValue=''}" ToolTip.ShowOnDisabled="True"
                         AutomationProperties.HelpText="{Binding Suggestions.SuggestHelp, FallbackValue=''}">
                 <MenuItem.Icon>

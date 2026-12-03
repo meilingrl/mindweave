@@ -2,6 +2,10 @@ using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Summaries;
+using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.ViewModels;
 using Mindweave.Infrastructure.Hosting;
 
 namespace Mindweave.Desktop.Tests;
@@ -53,6 +57,50 @@ public class CompositionTests
 
         Resolve(root, root.GetRequiredService<CompositionRoot.RootRegistrations>().Descriptors);
         Resolve(view, CompositionRoot.ViewRegistrations());
+    }
+
+    /// <summary>
+    /// Pages are built by type (<c>PageFactory</c>, health check C1-2): a page with an optional parameter would be given its
+    /// default without a word when nothing is registered for it, so pages take only required parameters too (C3-8).
+    /// </summary>
+    [Fact]
+    public void Pages_take_only_required_parameters()
+    {
+        var problems = typeof(PageViewModel).Assembly.GetTypes()
+            .Where(t => t.IsSubclassOf(typeof(PageViewModel)) && !t.IsAbstract)
+            .SelectMany(Problems)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(problems.Count == 0, "Pages with optional or ambiguous constructors:\n" + string.Join('\n', problems));
+    }
+
+    /// <summary>Every route has a page, and the view's services build it: what a page asks for is registered (C1-2).</summary>
+    [AvaloniaFact]
+    public async Task Every_route_builds_its_page()
+    {
+        await using var app = DesktopHarness.Create();
+        var workspace = await app.StartWithWorkspaceAsync("火车");
+        var workbench = app.Workbench;
+
+        // In place of a page a language switch replaced: nothing that opening a page does is wanted here.
+        var context = new PageContext(workspace, workbench.CurrentSlot, workbench, workbench, Replayed: true);
+        ContentRoute[] routes =
+        [
+            ExploreHomeRoute.Instance, SummaryNetworkHomeRoute.Instance, new SummaryRoute(SummaryNodeId.New()), new ConversationRoute(ConversationId.New()),
+            NewConversationRoute.Instance, ArchivedRoute.Instance, SettingsHomeRoute.Instance, StorageDetailsRoute.Instance, DiagnosticsRoute.Instance,
+            UsageStatisticsRoute.Instance, WorkspacesRoute.Instance,
+        ];
+        var all = typeof(ContentRoute).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ContentRoute)) && !t.IsAbstract);
+        Assert.Equal(all.Select(t => t.Name).Order(StringComparer.Ordinal), routes.Select(r => r.GetType().Name).Order(StringComparer.Ordinal));
+
+        var pages = app.Services.GetRequiredService<IPageFactory>();
+        foreach (var route in routes)
+        {
+            var page = pages.Create(route, context);
+            Assert.Equal(route, page.Route);
+            (page as IDisposable)?.Dispose();
+        }
     }
 
     private static void Resolve(IServiceProvider provider, IEnumerable<ServiceDescriptor> descriptors)

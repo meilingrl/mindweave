@@ -17,9 +17,9 @@ public sealed partial class McpServersPanel : ViewModelBase, IDisposable, Naviga
 {
     private readonly IMcpServers _servers;
     private readonly IMcpConnections _connections;
-    private readonly Services.IUiDispatcher? _dispatcher;
+    private readonly Services.IUiDispatcher _dispatcher;
 
-    public McpServersPanel(IMcpServers servers, IMcpConnections connections, Services.IUiDispatcher? dispatcher = null)
+    public McpServersPanel(IMcpServers servers, IMcpConnections connections, Services.IUiDispatcher dispatcher)
     {
         _servers = servers;
         _connections = connections;
@@ -268,14 +268,7 @@ public sealed partial class McpServersPanel : ViewModelBase, IDisposable, Naviga
             return;
         }
 
-        if (_dispatcher is null)
-        {
-            action();
-        }
-        else
-        {
-            _dispatcher.Post(action);
-        }
+        _dispatcher.Post(action);
     }
 
     private McpServerDraft Draft()

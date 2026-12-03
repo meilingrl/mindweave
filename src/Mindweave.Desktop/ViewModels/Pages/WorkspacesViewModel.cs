@@ -22,32 +22,32 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
     private readonly IWorkspaceDirectory _directory;
     private readonly IWorkspaces _workspaces;
     private readonly IWorkspaceDeletion _deletion;
-    private readonly WorkspaceDeletionRequests? _deletionPrompt;
-    private readonly WorkspaceSwitchRequests? _switcher;
-    private readonly IWorkspaceNameSuggestions? _suggestions;
-    private readonly IMenuNavigator? _navigator;
-    private readonly IWorkspaceNameCache? _names;
+    private readonly WorkspaceDeletionRequests _deletionPrompt;
+    private readonly WorkspaceSwitchRequests _switcher;
+    private readonly IWorkspaceNameSuggestions _suggestions;
+    private readonly IMenuNavigator _navigator;
+    private readonly IWorkspaceNameCache _names;
     private bool _disposed;
 
     public WorkspacesViewModel(
-        IWorkspaceDirectory directory,
+        PageContext context,
         IWorkspaces workspaces,
         IWorkspaceDeletion deletion,
-        WorkspaceDeletionRequests? deletionPrompt = null,
-        WorkspaceSwitchRequests? switcher = null,
-        IWorkspaceNameSuggestions? suggestions = null,
-        IMenuNavigator? navigator = null,
-        IWorkspaceNameCache? names = null)
+        WorkspaceDeletionRequests deletionPrompt,
+        WorkspaceSwitchRequests switcher,
+        IWorkspaceNameSuggestions suggestions,
+        IWorkspaceNameCache names)
         : base(WorkspacesRoute.Instance)
     {
-        ArgumentNullException.ThrowIfNull(directory);
+        ArgumentNullException.ThrowIfNull(context);
+        var directory = context.Workspaces;
         _directory = directory;
         _workspaces = workspaces;
         _deletion = deletion;
         _deletionPrompt = deletionPrompt;
         _switcher = switcher;
         _suggestions = suggestions;
-        _navigator = navigator;
+        _navigator = context.Navigator;
         _names = names;
         NewWorkspace = new WorkspaceNameForm(CreateAsync);
         Sync();
@@ -87,9 +87,6 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
     internal Task KeptNamesRead { get; private set; } = Task.CompletedTask;
 
     private bool _shown;
-
-    /// <summary>Suggested names can be asked for (the page was given the service).</summary>
-    public bool CanSuggestNames => _suggestions is not null;
 
     /// <summary>A suggested name was put into the row's box (the view moves the focus back into it, the caret at the end).</summary>
     public event EventHandler<WorkspaceRowViewModel>? SuggestionPicked;
@@ -134,9 +131,9 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
         NewWorkspace.Reset();
     }
 
-    internal void SwitchTo(WorkspaceRowViewModel row) => _switcher?.SwitchTo(row.Workspace);
+    internal void SwitchTo(WorkspaceRowViewModel row) => _switcher.SwitchTo(row.Workspace);
 
-    internal void Delete(WorkspaceRowViewModel row) => _deletionPrompt?.Open(row.Workspace);
+    internal void Delete(WorkspaceRowViewModel row) => _deletionPrompt.Open(row.Workspace);
 
     internal void BeginRename(WorkspaceRowViewModel row)
     {
@@ -161,11 +158,6 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
     /// </summary>
     private async Task ShowKeptNamesAsync(WorkspaceRowViewModel row, string started)
     {
-        if (_names is null)
-        {
-            return;
-        }
-
         PreparedNames? kept;
         try
         {
@@ -280,7 +272,7 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
 
     private async Task SuggestCoreAsync(WorkspaceRowViewModel row)
     {
-        if (_suggestions is null || _disposed || !row.IsRenaming)
+        if (_disposed || !row.IsRenaming)
         {
             return;
         }
@@ -349,7 +341,7 @@ public sealed partial class WorkspacesViewModel : PageViewModel, IDisposable
         SuggestionPicked?.Invoke(this, row);
     }
 
-    internal void OpenModelSettings() => _navigator?.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
+    internal void OpenModelSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
 
     private async Task CreateAsync(WorkspaceName name)
     {
@@ -569,13 +561,10 @@ public sealed partial class WorkspaceRowViewModel : ObservableObject, IDisposabl
     /// <summary>Under the box: a request running, a problem, or the chips.</summary>
     public bool ShowsSuggestionPanel => IsSuggesting || HasSuggestionProblem || ShowsChipList;
 
-    /// <summary>The 建议名称 button is there at all (the page was given the service).</summary>
-    public bool CanSuggestNames => _owner.CanSuggestNames;
-
     /// <summary>
     /// While renaming a workspace with something in it and no names yet, the line under the box says what 建议名称 sends.
     /// </summary>
-    public bool ShowsSuggestHint => IsRenaming && HasContent != false && _owner.CanSuggestNames && !HasNames;
+    public bool ShowsSuggestHint => IsRenaming && HasContent != false && !HasNames;
 
     /// <summary>Once names are offered, the line under the box says what Tab does, with 更多建议.</summary>
     public bool ShowsGhostHint => IsRenaming && HasNames;

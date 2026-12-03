@@ -23,8 +23,6 @@ public class SettingsSaveFailureTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
-        Assert.True(settings.CanChooseNewsSound);
-        Assert.True(settings.CanChooseRecommendations);
 
         preferences.FailWrites = true;
         settings.IsDark = true;

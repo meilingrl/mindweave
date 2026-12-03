@@ -43,7 +43,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - The notes that earlier conversation was sent as a context summary and that only digests of earlier attachments were sent should not show on every question. They belong in the context details (the page behind the context ring).
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
-  - before the three 0.7.x lines start: C3-8 (required page services), step 1 of C1-2;
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record comes with quoting step 1;
   - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6, C3-3 with C4-5 (before the recap switch), C3-5 (its `Reach` before the dashed ring);
   - with collapsing branches: C3-2;
