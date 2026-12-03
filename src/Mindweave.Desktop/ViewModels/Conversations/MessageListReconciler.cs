@@ -51,9 +51,16 @@ internal static class MessageListReconciler
             }
         }
 
+        (MessageId Question, IReadOnlySet<int> Numbers)? quoted = null;
         for (var i = 0; i < content.Messages.Count; i++)
         {
             var message = content.Messages[i];
+            if (message.Role == MessageRole.User)
+            {
+                var numbers = ContentBlocks.QuotesOf(message.Blocks).Select(q => q.Number).ToHashSet();
+                quoted = numbers.Count == 0 ? null : (message.Id, numbers);
+            }
+
             var item = i < items.Count && items[i].Id == message.Id ? items[i] : null;
             if (item is not null && item.IsLive && message.IsFinished)
             {
@@ -72,6 +79,11 @@ internal static class MessageListReconciler
             item.WasCompressed = content.CompressedAnswers?.Contains(message.Id) == true;
             item.AttachmentInputs = content.ReducedAttachments?.GetValueOrDefault(message.Id);
             item.Run = content.Runs?.GetValueOrDefault(message.Id);
+            if (message.Role == MessageRole.Assistant && !Equals(item.QuestionQuotes?.Question, quoted?.Question))
+            {
+                item.QuestionQuotes = quoted;
+            }
+
             item.IsArchived = isArchived;
             item.CanRetry = !isArchived && !isReceived && last?.Id == message.Id && message.IsFinished;
             var entries = places[message.Id]

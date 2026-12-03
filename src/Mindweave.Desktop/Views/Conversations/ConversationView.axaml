@@ -216,6 +216,32 @@
           <DataTemplate x:DataType="vm:MessageItemViewModel">
             <StackPanel Margin="0,6" Spacing="6">
               <!-- Question: right-aligned bubble; its time and copy always sit quietly under it. -->
+              <!-- A question's quotes, numbered, above its attachments and words (requirements §10.11.1): never drawn as the
+                   user's own text; one of a passage leads back to it. -->
+              <ItemsControl Name="QuestionQuotes" ItemsSource="{Binding Quotes}" IsVisible="{Binding HasQuotes}" MaxWidth="560" HorizontalAlignment="Right"
+                            AutomationProperties.Name="{x:Static t:UiText.QuoteListName}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SentQuote">
+                    <Button Classes="quote-link" Command="{Binding GoCommand}" ToolTip.Tip="{Binding GoTip}" AutomationProperties.Name="{Binding Label}"
+                            AutomationProperties.HelpText="{Binding Text}">
+                      <Border Classes="quote-item">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Left" Classes="quote-number" Text="{Binding Label}" />
+                          <StackPanel Spacing="2">
+                            <TextBlock Classes="quote-text" Text="{Binding Text}" />
+                            <TextBlock Classes="quote-note" Text="{Binding NoteLine}" IsVisible="{Binding HasNote}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <!-- A question's attachments, above its text (requirements §10.4.3): click to view. -->
               <ItemsControl Name="QuestionAttachments" Classes="question-attachments" ItemsSource="{Binding Attachments}" IsVisible="{Binding HasAttachments}"
                             MaxWidth="560" Margin="0,0,-6,-6">

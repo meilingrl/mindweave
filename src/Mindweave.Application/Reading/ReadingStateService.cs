@@ -29,6 +29,12 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     private readonly Dictionary<(ConversationId, ViewerSlotKey), string> _drafts = [];
     private readonly HashSet<(ConversationId, ViewerSlotKey)> _dirtyPositions = [];
     private readonly HashSet<(ConversationId, ViewerSlotKey)> _dirtyDrafts = [];
+
+    // The draft's quotes (D-054): kept and saved beside its words, with their own pending set and obligations, so a refused
+    // write of one is never taken as settled by a write of the other.
+    private readonly Dictionary<(ConversationId, ViewerSlotKey), IReadOnlyList<QuoteBlock>> _draftQuotes = [];
+    private readonly HashSet<(ConversationId, ViewerSlotKey)> _dirtyDraftQuotes = [];
+    private readonly Dictionary<(ConversationId, ViewerSlotKey), StorageObligation> _quoteObligations = [];
     private readonly SemaphoreSlim _flushing = new(1, 1);
     private readonly StorageHealth _health;
 
@@ -146,6 +152,47 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
         ScheduleSave();
     }
 
+    public async Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_draftQuotes.TryGetValue((conversation, slot), out var known))
+            {
+                return known;
+            }
+        }
+
+        try
+        {
+            return await _store.GetDraftQuotesAsync(conversation, slot, cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // A failed read is logged, and the page opens with no quotes.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            LogReadFailed(_logger, ex, conversation);
+            return [];
+        }
+    }
+
+    public void SetDraftQuotes(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes)
+    {
+        ArgumentNullException.ThrowIfNull(quotes);
+        IReadOnlyList<QuoteBlock> numbered = [.. quotes.Select((q, i) => q with { Number = i + 1 })];
+        lock (_gate)
+        {
+            if (_draftQuotes.TryGetValue((conversation, slot), out var known) && known.SequenceEqual(numbered))
+            {
+                return;
+            }
+
+            _draftQuotes[(conversation, slot)] = numbered;
+            _dirtyDraftQuotes.Add((conversation, slot));
+        }
+
+        ScheduleSave();
+    }
+
     public async Task<string> GetNewDraftAsync(Core.Workspaces.WorkspaceId workspace, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -218,6 +265,11 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
         {
             _dirtyPositions.RemoveWhere(k => gone.Contains(k.Item1));
             _dirtyDrafts.RemoveWhere(k => gone.Contains(k.Item1));
+            _dirtyDraftQuotes.RemoveWhere(k => gone.Contains(k.Item1));
+            foreach (var key in _draftQuotes.Keys.Where(k => gone.Contains(k.Item1)).ToList())
+            {
+                _draftQuotes.Remove(key);
+            }
             foreach (var key in _positions.Keys.Where(k => gone.Contains(k.Item1)).ToList())
             {
                 _positions.Remove(key);
@@ -243,8 +295,11 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
             List<((ConversationId Conversation, ViewerSlotKey Slot) Key, ReadingPosition Value)> positions;
             List<((ConversationId Conversation, ViewerSlotKey Slot) Key, string Value)> drafts;
             List<(Core.Workspaces.WorkspaceId Workspace, string Value)> newDrafts;
+            List<((ConversationId Conversation, ViewerSlotKey Slot) Key, IReadOnlyList<QuoteBlock> Value)> quotes;
             lock (_gate)
             {
+                quotes = [.. _dirtyDraftQuotes.Select(k => (k, _draftQuotes[k]))];
+                _dirtyDraftQuotes.Clear();
                 _scheduled = false;
                 positions = [.. _dirtyPositions.Select(k => (k, _positions[k]))];
                 drafts = [.. _dirtyDrafts.Select(k => (k, _drafts[k]))];
@@ -266,9 +321,18 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
             var draftsSaved = true;
             foreach (var (key, value) in drafts)
             {
-                if (!await SaveDraftAsync(key, () => _store.SaveDraftAsync(key.Conversation, key.Slot, value, now, CancellationToken.None)).ConfigureAwait(false))
+                if (!await SaveDraftAsync(key, () => _store.SaveDraftAsync(key.Conversation, key.Slot, value, now, CancellationToken.None), _draftObligations).ConfigureAwait(false))
                 {
                     MarkDirty(_dirtyDrafts, key);
+                    draftsSaved = false;
+                }
+            }
+
+            foreach (var (key, value) in quotes)
+            {
+                if (!await SaveDraftAsync(key, () => _store.SaveDraftQuotesAsync(key.Conversation, key.Slot, value, now, CancellationToken.None), _quoteObligations).ConfigureAwait(false))
+                {
+                    MarkDirty(_dirtyDraftQuotes, key);
                     draftsSaved = false;
                 }
             }
@@ -371,7 +435,8 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     /// Writes one draft; flushes are serialized, so a success means the newest value then known is stored and any
     /// obligation for the draft is resolved. Storage refusing it opens one (or reports again while one is open).
     /// </summary>
-    private async Task<bool> SaveDraftAsync((ConversationId Conversation, ViewerSlotKey Slot) key, Func<Task> write)
+    private async Task<bool> SaveDraftAsync(
+        (ConversationId Conversation, ViewerSlotKey Slot) key, Func<Task> write, Dictionary<(ConversationId, ViewerSlotKey), StorageObligation> obligations)
     {
         try
         {
@@ -382,9 +447,9 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
             LogSaveFailed(_logger, ex, key.Conversation);
             lock (_gate)
             {
-                if (!_draftObligations.ContainsKey(key))
+                if (!obligations.ContainsKey(key))
                 {
-                    _draftObligations[key] = _health.Retain(ex);
+                    obligations[key] = _health.Retain(ex);
                     return false;
                 }
             }
@@ -403,7 +468,7 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
         StorageObligation? resolved;
         lock (_gate)
         {
-            _draftObligations.Remove(key, out resolved);
+            obligations.Remove(key, out resolved);
         }
 
         resolved?.Resolve();
