@@ -13,6 +13,7 @@ using Mindweave.Application.Preferences;
 using Mindweave.Core.Conversations;
 using TextBlock = Avalonia.Controls.TextBlock;
 using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 using static Mindweave.Desktop.Tests.UiTree;
@@ -47,10 +48,12 @@ public class RecapNetworkUiTests
         Assert.True(paint.Single(n => n.Node.Id == plain).OpenRing);
         Assert.False(paint.Single(n => n.Node.Id == branch).OpenRing);
 
-        // The ring sits outside the summary ring, and both widen how far a dot reaches.
+        // The badge sits at the lower left, as the unread one at the upper right, and takes no room round the dot.
         var both = paint.Single(n => n.Node.Id == summarized);
         Assert.True(both.SummaryRing);
-        Assert.True(both.OuterRingGap > paint.Single(n => n.Node.Id == plain).OuterRingGap);
+        Assert.Equal(both.Center.X - (both.UnreadDotCenter.X - both.Center.X), both.OpenBadgeCenter.X, 3);
+        Assert.Equal(both.Center.Y + (both.Center.Y - both.UnreadDotCenter.Y), both.OpenBadgeCenter.Y, 3);
+        Assert.Equal(SummaryNetworkLayout.SummaryRingGap, both.OuterRingGap);
         Assert.True(network.ShowsOpenRingLegend);
         Assert.True(Find<Control>(window, "LegendOpenRing").IsVisible);
         Screenshots.Capture(window, $"recap-ring-{theme.ToLowerInvariant()}");

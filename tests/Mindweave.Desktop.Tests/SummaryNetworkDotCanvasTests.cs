@@ -39,9 +39,9 @@ public class SummaryNetworkDotCanvasTests
         Assert.Equal(5, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: false, hasOpenQuestions: false));
         Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + 1, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: true, hasOpenQuestions: false));
 
-        // The dashed ring of questions left open takes the summary ring's place, or lies one step outside it.
-        Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + 1, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: false, hasOpenQuestions: true));
-        Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + SummaryNetworkLayout.OpenRingStep + 1, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: true, hasOpenQuestions: true));
+        // The badge of questions left open sits in a corner, like the unread one: it takes no room round the dot.
+        Assert.Equal(5, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: false, hasOpenQuestions: true));
+        Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + 1, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: true, hasOpenQuestions: true));
     }
 
     [Fact]

@@ -962,8 +962,7 @@ public sealed class SummaryNetworkCanvas : Control
 
         if (node.OpenRing)
         {
-            var open = r + node.OuterRingGap;
-            context.DrawEllipse(null, palette.OpenRingPen(tone), p, open, open);
+            context.DrawEllipse(palette.Background, palette.OpenBadgePen(tone), node.OpenBadgeCenter, NodePaint.OpenBadgeRadius, NodePaint.OpenBadgeRadius);
         }
 
         if (node.UnreadDot)

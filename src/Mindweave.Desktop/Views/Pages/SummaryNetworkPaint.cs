@@ -55,7 +55,7 @@ internal sealed record NodePaint(
     /// <summary>The conversation has a summary, drawn as a thin ring around the dot.</summary>
     public bool SummaryRing { get; init; }
 
-    /// <summary>Its recap left questions open: a dashed ring, outside the summary ring when there is one.</summary>
+    /// <summary>Its recap left questions open: a small hollow badge at the dot's lower left.</summary>
     public bool OpenRing { get; init; }
 
     /// <summary>The offset from the dot's edge of its outermost ring (0 without one).</summary>
@@ -82,6 +82,22 @@ internal sealed record NodePaint(
         {
             var offset = Radius + 3 + OuterRingGap;
             return new Point(Center.X + offset, Center.Y - offset);
+        }
+    }
+
+    public const double OpenBadgeRadius = 2.6;
+
+    /// <summary>
+    /// Where the badge of questions left open sits: low on the side away from the label, at the lower left when the label
+    /// is on the right (as the unread badge sits at the upper right), so it never runs into the words.
+    /// </summary>
+    public Point OpenBadgeCenter
+    {
+        get
+        {
+            var offset = Radius + 3 + OuterRingGap;
+            var labelLeft = Text is not null && LabelBounds.Center.X < Center.X;
+            return new Point(labelLeft ? Center.X + offset : Center.X - offset, Center.Y + offset);
         }
     }
 

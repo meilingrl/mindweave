@@ -33,23 +33,20 @@ public static class SummaryNetworkLayout
     public static double DotRadius(int weight) => Math.Clamp(5 + (1.3765 * Math.Sqrt(Math.Max(0, weight - 1))), 5, 14);
 
     /// <summary>
-    /// How far outside the summary ring the dashed ring of questions left open is drawn (requirements v0.33 §10.10.4);
-    /// without a summary it takes the summary ring's place.
+    /// The offset from a dot's edge of its outermost ring: none, or the summary ring. Questions left open are a small
+    /// badge beside the dot, like the unread one, not a ring (the owner, 2026-12-04: no more rings round a dot), so they
+    /// add none.
     /// </summary>
-    public const double OpenRingStep = 4;
-
-    /// <summary>The offset from a dot's edge of its outermost ring: none, the summary ring, or the dashed ring.</summary>
-    public static double OuterRingGap(bool hasSummary, bool hasOpenQuestions) =>
-        hasOpenQuestions ? SummaryRingGap + (hasSummary ? OpenRingStep : 0) : hasSummary ? SummaryRingGap : 0;
+    public static double OuterRingGap(bool hasSummary, bool hasOpenQuestions) => hasSummary ? SummaryRingGap : 0;
 
     /// <summary>
     /// How far a dot reaches from its centre as drawn (health check C3-5): the dot at <paramref name="radius"/> (hover
-    /// growth included when it is hovered), then its rings, pen included: the summary ring, and outside it the dashed ring
-    /// of questions left open. Labels, dates, arrows, hit boxes and the layout all keep to it; a mark drawn round a dot
-    /// widens it here and nowhere else. A dot that gains a ring takes that much more room, as one that gains a summary.
+    /// growth included when it is hovered), then its rings, pen included: the summary ring. Labels, dates, arrows, hit
+    /// boxes and the layout all keep to it; a ring drawn round a dot widens it here and nowhere else. The badges beside a
+    /// dot (unread, questions left open) do not count, as they sit in the corners.
     /// </summary>
     public static double Reach(double radius, bool hasSummary, bool hasOpenQuestions) =>
-        radius + (hasSummary || hasOpenQuestions ? OuterRingGap(hasSummary, hasOpenQuestions) + 1 : 0);
+        radius + (hasSummary ? OuterRingGap(hasSummary, hasOpenQuestions) + 1 : 0);
 
     /// <summary>A dot's <see cref="Reach"/> at rest: what its footprint must cover and an arrow must stop short of.</summary>
     public static double DotFootprintRadius(int weight, bool hasSummary, bool hasOpenQuestions) => Reach(DotRadius(weight), hasSummary, hasOpenQuestions);

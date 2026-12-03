@@ -20,5 +20,5 @@ public static partial class UiText
     public static string RecapCaption => T("Written by AI from this conversation: a hint, not a summary.", "AI 根据这段会话写的提示，不是总结。");
     public static string RecapOlder => T("Written before the latest answers.", "写于最近的回答之前。");
     public static string RecapOpenQuestions(int count) => T($"Questions left open ({count})", $"未解决的问题（{count}）");
-    public static string LegendOpenRing => T("Dashed ring: questions left open", "虚线圈：有未解决的问题");
+    public static string LegendOpenRing => T("Small open circle: questions left open", "小空心点：有未解决的问题");
 }
