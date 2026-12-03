@@ -1,0 +1,257 @@
+using System.Runtime.InteropServices;
+
+namespace Mindweave.Infrastructure.Platform;
+
+/// <summary>
+/// The few Core Foundation, accessibility and Objective-C calls quoting from outside needs on macOS (architecture §18.1). Every
+/// <c>Copy…</c> and <c>Create…</c> result is owned and released here; nothing leaves this class but managed values.
+/// </summary>
+internal static partial class MacNative
+{
+    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    private const string ApplicationServices = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    private const string ObjC = "/usr/lib/libobjc.A.dylib";
+
+    /// <summary>The value an attribute of another application's element holds, as a managed string; null when it has none.</summary>
+    public static string? CopyString(nint element, string attribute)
+    {
+        var value = CopyAttribute(element, attribute);
+        try
+        {
+            return StringOf(value);
+        }
+        finally
+        {
+            Release(value);
+        }
+    }
+
+    /// <summary>An attribute's value, owned by the caller (release it); 0 when it has none or the call failed.</summary>
+    public static nint CopyAttribute(nint element, string attribute)
+    {
+        if (element == 0)
+        {
+            return 0;
+        }
+
+        var name = CreateString(attribute);
+        try
+        {
+            return AXUIElementCopyAttributeValue(element, name, out var value) == 0 ? value : 0;
+        }
+        finally
+        {
+            Release(name);
+        }
+    }
+
+    /// <summary>A parameterized attribute's value as a string (a web view's text for a range); null when there is none.</summary>
+    public static string? CopyParameterizedString(nint element, string attribute, nint parameter)
+    {
+        if (element == 0 || parameter == 0)
+        {
+            return null;
+        }
+
+        var name = CreateString(attribute);
+        try
+        {
+            if (AXUIElementCopyParameterizedAttributeValue(element, name, parameter, out var value) != 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                return StringOf(value);
+            }
+            finally
+            {
+                Release(value);
+            }
+        }
+        finally
+        {
+            Release(name);
+        }
+    }
+
+    /// <summary>Sets a true attribute; failures are ignored (an application that does not know it keeps working as before).</summary>
+    public static void SetTrue(nint element, string attribute)
+    {
+        var name = CreateString(attribute);
+        try
+        {
+            _ = AXUIElementSetAttributeValue(element, name, BooleanTrue);
+        }
+        finally
+        {
+            Release(name);
+        }
+    }
+
+    public static nint CreateApplicationElement(int pid, float timeoutSeconds)
+    {
+        var element = AXUIElementCreateApplication(pid);
+        if (element != 0)
+        {
+            _ = AXUIElementSetMessagingTimeout(element, timeoutSeconds);
+        }
+
+        return element;
+    }
+
+    public static bool IsTrusted() => AXIsProcessTrusted();
+
+    /// <summary>Asks the system to add Mindweave to the accessibility list, with its own prompt that leads to System Settings.</summary>
+    public static bool AskForTrust()
+    {
+        var key = CreateString("AXTrustedCheckOptionPrompt");
+        var keys = new[] { key };
+        var values = new[] { BooleanTrue };
+        var options = CFDictionaryCreate(0, keys, values, 1, Export(CoreFoundation, "kCFTypeDictionaryKeyCallBacks"), Export(CoreFoundation, "kCFTypeDictionaryValueCallBacks"));
+        try
+        {
+            return AXIsProcessTrustedWithOptions(options);
+        }
+        finally
+        {
+            Release(options);
+            Release(key);
+        }
+    }
+
+    public static void Release(nint value)
+    {
+        if (value != 0)
+        {
+            CFRelease(value);
+        }
+    }
+
+    /// <summary>The application in front: its process, its name; 0 and null when there is none.</summary>
+    public static (int Pid, string? Name) FrontApplication()
+    {
+        var workspace = Send(Class("NSWorkspace"), "sharedWorkspace");
+        var app = Send(workspace, "frontmostApplication");
+        return app == 0 ? (0, null) : ((int)Send(app, "processIdentifier"), NSStringOf(Send(app, "localizedName")));
+    }
+
+    /// <summary>Brings the application of <paramref name="pid"/> forward again; nothing when it has gone.</summary>
+    public static void Activate(int pid)
+    {
+        var app = SendInt(Class("NSRunningApplication"), "runningApplicationWithProcessIdentifier:", pid);
+        if (app != 0)
+        {
+            // NSApplicationActivateAllWindows: as a click in its Dock icon would.
+            _ = SendNUInt(app, "activateWithOptions:", 1);
+        }
+    }
+
+    private static nint BooleanTrue => Marshal.ReadIntPtr(Export(CoreFoundation, "kCFBooleanTrue"));
+
+    private static nint Export(string library, string name) => NativeLibrary.GetExport(NativeLibrary.Load(library), name);
+
+    private static unsafe nint CreateString(string value)
+    {
+        fixed (char* chars = value)
+        {
+            return CFStringCreateWithCharacters(0, chars, value.Length);
+        }
+    }
+
+    private static unsafe string? StringOf(nint value)
+    {
+        if (value == 0 || CFGetTypeID(value) != CFStringGetTypeID())
+        {
+            return null;
+        }
+
+        var length = CFStringGetLength(value);
+        if (length == 0)
+        {
+            return string.Empty;
+        }
+
+        var text = new string('\0', (int)length);
+        fixed (char* chars = text)
+        {
+            CFStringGetCharacters(value, new CFRange(0, length), chars);
+        }
+
+        return text;
+    }
+
+    /// <summary>An NSString's text (toll-free bridged with CFString); not owned, so not released.</summary>
+    private static string? NSStringOf(nint value) => StringOf(value);
+
+    private static nint Class(string name) => objc_getClass(name);
+
+    private static nint Send(nint receiver, string selector) => receiver == 0 ? 0 : objc_msgSend(receiver, sel_registerName(selector));
+
+    private static nint SendInt(nint receiver, string selector, int argument) => objc_msgSend_int(receiver, sel_registerName(selector), argument);
+
+    private static nint SendNUInt(nint receiver, string selector, nuint argument) => objc_msgSend_nuint(receiver, sel_registerName(selector), argument);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct CFRange(nint Location, nint Length);
+
+    [LibraryImport(CoreFoundation)]
+    private static unsafe partial nint CFStringCreateWithCharacters(nint allocator, char* chars, nint length);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFStringGetLength(nint value);
+
+    [LibraryImport(CoreFoundation)]
+    private static unsafe partial void CFStringGetCharacters(nint value, CFRange range, char* buffer);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nuint CFGetTypeID(nint value);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nuint CFStringGetTypeID();
+
+    [LibraryImport(CoreFoundation)]
+    private static partial void CFRelease(nint value);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFDictionaryCreate(nint allocator, nint[] keys, nint[] values, nint count, nint keyCallbacks, nint valueCallbacks);
+
+    [LibraryImport(ApplicationServices)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool AXIsProcessTrusted();
+
+    [LibraryImport(ApplicationServices)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool AXIsProcessTrustedWithOptions(nint options);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial nint AXUIElementCreateApplication(int pid);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial int AXUIElementSetMessagingTimeout(nint element, float timeoutSeconds);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial int AXUIElementCopyAttributeValue(nint element, nint attribute, out nint value);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial int AXUIElementCopyParameterizedAttributeValue(nint element, nint attribute, nint parameter, out nint value);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial int AXUIElementSetAttributeValue(nint element, nint attribute, nint value);
+
+    [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint objc_getClass(string name);
+
+    [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint sel_registerName(string name);
+
+    [LibraryImport(ObjC)]
+    private static partial nint objc_msgSend(nint receiver, nint selector);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint objc_msgSend_int(nint receiver, nint selector, int argument);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint objc_msgSend_nuint(nint receiver, nint selector, nuint argument);
+}
