@@ -18,10 +18,17 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.2 · 2026-12-03
+
+- Changed (health check C3-8, a refactor): every page, and every part only pages build, takes its services as required parameters. The checks, branches and settings-page flags for an app without links, recommendations, a dispatcher or the like are gone, with their bindings in the views; the workbench's list of workspaces is a required part of a page's context. A test refuses an optional parameter on a page's constructor
+- Changed (health check C1-2, a refactor): the share contents, the manual backups and the save before closing are registered with the other Application services, and their flow tests take them from the test harness. Each page is built with the services its own constructor names, so a service a page needs no longer adds to a shared list. A test builds the page of every route
+- Try: nothing on screen changed (`scripts/test.sh quick CompositionTests`)
+- Not verified: Windows, until CI runs on this push
+
 ## 0.7.1 · 2026-12-03
 
-- Refactor (health check C2-2): starting a conversation, asking and retrying now share one prepare step and one accept step in `ConversationService`. The conversation row is read once per question, and the send uses the model the ready check read, so a model removed while a send waits for the previous answer can no longer break it. The context planner is called from one place (`ContextInputs.Plan`)
-- Refactor (health check C2-1): a run's requests are composed by one small state (`RunRequests`): the turns, the results sent and shortened, the question's note, the cache point and the tools on offer. Quoting and recaps add their parts there
+- Changed (health check C2-2, a refactor): starting a conversation, asking and retrying now share one prepare step and one accept step in `ConversationService`. The conversation row is read once per question, and the send uses the model the ready check read, so a model removed while a send waits for the previous answer can no longer break it. The context planner is called from one place (`ContextInputs.Plan`)
+- Changed (health check C2-1, a refactor): a run's requests are composed by one small state (`RunRequests`): the turns, the results sent and shortened, the question's note, the cache point and the tools on offer. Quoting and recaps add their parts there
 - Try: nothing looks different; ask, retry and a run with tools work as before (`scripts/test.sh quick RunLoopTests`)
 - Not verified: Windows, until CI runs on this push; no real model was used, and none was needed, as behaviour did not change
 

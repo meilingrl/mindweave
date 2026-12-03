@@ -31,13 +31,13 @@ public sealed record LineageItem(ConversationId Id, string Title, bool IsFirst =
 public sealed partial class ConversationViewModel : PageViewModel, IDisposable, IAttachmentViewerHost, ICarriesViewState
 {
     private readonly IConversations _conversations;
-    private readonly Application.Resources.IResources? _resources;
+    private readonly Application.Resources.IResources _resources;
     private readonly IReadingState _reading;
     private readonly IStorageStatus _storage;
-    private readonly ISummaries? _summaries;
+    private readonly ISummaries _summaries;
     private readonly IWorkbenchNavigator _navigator;
-    private readonly Application.Diagnostics.IFailureDetailsSource? _failures;
-    private readonly Application.Models.IModelSettings? _models;
+    private readonly Application.Diagnostics.IFailureDetailsSource _failures;
+    private readonly Application.Models.IModelSettings _models;
     private readonly IUiDispatcher _dispatcher;
     private readonly TimeProvider _time;
     private readonly ViewerSlotKey _slot;
@@ -66,15 +66,15 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         IReadingState reading,
         IUiDispatcher dispatcher,
         IStorageStatus storage,
-        ISummaries? summaries = null,
-        TimeProvider? time = null,
-        IConversationDeletion? deletion = null,
-        ConversationDeletionRequests? deletionPrompt = null,
-        Application.Resources.IResources? resources = null,
-        Application.Models.IModelSettings? models = null,
-        WebSearchSwitch? webSearch = null,
-        TextWidth? textWidth = null,
-        Application.Diagnostics.IFailureDetailsSource? failures = null)
+        ISummaries summaries,
+        TimeProvider time,
+        IConversationDeletion deletion,
+        ConversationDeletionRequests deletionPrompt,
+        Application.Resources.IResources resources,
+        Application.Models.IModelSettings models,
+        WebSearchSwitch webSearch,
+        TextWidth textWidth,
+        Application.Diagnostics.IFailureDetailsSource failures)
         : base(route)
     {
         _failures = failures;
@@ -90,21 +90,19 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _storage = storage;
         _navigator = context.Navigator;
         _dispatcher = dispatcher;
-        _time = time ?? TimeProvider.System;
+        _time = time;
         _load = new SerialRefresh(LoadAsync);
         _offScreen = context.Replayed;
         _reload = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(30), () => _ = _load.Request());
         // Stop sits where send is while an answer runs; the page shows the storage pause once, at the top.
         // Attachments belong to this conversation's draft in this viewer slot (architecture §15.2), known once the workspace is.
-        var attachments = resources is null || models is null
-            ? null
-            : new ComposerAttachmentServices(resources, models, () => _workspace == default ? null : new DraftSlot(_workspace, Id, _slot.Value));
+        var attachments = new ComposerAttachmentServices(resources, models, () => _workspace == default ? null : new DraftSlot(_workspace, Id, _slot.Value));
         Composer = new Composer(AskAsync, attachments)
         {
             StopCommand = StopCommand,
             HostShowsStoragePause = true,
             WebSearch = webSearch,
-            ModelPicker = models is null ? null : new ModelPicker(models, dispatcher),
+            ModelPicker = new ModelPicker(models, dispatcher),
         };
         _conversations.ConversationChanged += OnConversationChanged;
         _conversations.ModelChanged += OnModelChanged;
@@ -115,10 +113,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.IsStoragePaused = IsStorageBlocked;
         Lifecycle = new ConversationLifecycleActions(Id, conversations, deletion, deletionPrompt, _navigator, () => _workspace, () => _load.Request(), Summary.SummarizeAsync);
         _summaries = summaries;
-        if (_summaries is not null)
-        {
-            _summaries.Changed += OnSummaryChanged;
-        }
+        _summaries.Changed += OnSummaryChanged;
 
         Loaded = LoadFirstAsync(route.SourceOf);
     }
@@ -126,7 +121,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     public ConversationId Id { get; }
 
     /// <summary>How wide the text may be, shared by every conversation page.</summary>
-    public TextWidth? TextWidth { get; }
+    public TextWidth TextWidth { get; }
 
     public Composer Composer { get; }
 
@@ -465,10 +460,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.WebSearch?.Dispose();
         Composer.ModelPicker?.Dispose();
         _storage.Changed -= OnStorageStateChanged;
-        if (_summaries is not null)
-        {
-            _summaries.Changed -= OnSummaryChanged;
-        }
+        _summaries.Changed -= OnSummaryChanged;
 
         Composer.PropertyChanged -= OnComposerChanged;
         foreach (var message in Messages)
@@ -541,11 +533,6 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     /// <summary>A sent attachment whose original file is gone shows 原件缺失 (requirements §10.4.3); its text still opens.</summary>
     private async Task MarkMissingOriginalsAsync()
     {
-        if (_resources is null)
-        {
-            return;
-        }
-
         foreach (var chip in Messages.SelectMany(m => m.Attachments).Where(c => !c.OriginalChecked && c.Resource is not null).ToList())
         {
             chip.OriginalChecked = true;
@@ -661,7 +648,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private async Task ShowAnsweringModelsAsync()
     {
         var unnamed = Messages.Where(m => m.IsAnswer && m.AnsweredBy is null && !IsReceived).ToList();
-        if (_models is null || unnamed.Count == 0)
+        if (unnamed.Count == 0)
         {
             return;
         }
@@ -700,7 +687,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             IsReceived = IsReceived,
 
             // D2 §2.1: a failed answer's details come from its request record; an imported answer has none here.
-            FailureRecord = _failures is { } failures && !IsReceived ? failures.ForAnswerAsync : null,
+            FailureRecord = IsReceived ? null : _failures.ForAnswerAsync,
             OpenSettings = _navigator.OpenSettings,
             OpenRequestList = IsReceived ? null : _navigator.OpenRequestList,
         };

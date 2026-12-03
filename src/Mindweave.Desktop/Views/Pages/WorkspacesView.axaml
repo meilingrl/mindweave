@@ -77,7 +77,7 @@
                     <!-- 2026-11-11: asks the model for names drawn from the conversations (换一批 once names are offered);
                          never renames by itself. -->
                     <Button Name="SuggestNamesButton" Classes="quiet small suggest-names" Command="{Binding SuggestNamesCommand}"
-                            IsVisible="{Binding CanSuggestNames}" ToolTip.Tip="{Binding SuggestTip}" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="{Binding SuggestTip}" ToolTip.ShowOnDisabled="True"
                             AutomationProperties.Name="{Binding SuggestName}" AutomationProperties.HelpText="{Binding SuggestTip}">
                       <StackPanel Orientation="Horizontal" Spacing="4">
                         <PathIcon Data="{StaticResource IconSparkle}" />

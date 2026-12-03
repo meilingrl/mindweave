@@ -48,16 +48,16 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
     /// <summary>The row the pending confirmation is about; kept across reloads by its id.</summary>
     private ConversationId? _confirming;
 
-    private readonly IConversationDeletion? _deletion;
-    private readonly ConversationDeletionRequests? _deletionPrompt;
+    private readonly IConversationDeletion _deletion;
+    private readonly ConversationDeletionRequests _deletionPrompt;
 
     public ArchivedViewModel(
         Workspace workspace,
         IConversations conversations,
         IWorkbenchNavigator navigator,
         IUiDispatcher dispatcher,
-        IConversationDeletion? deletion = null,
-        ConversationDeletionRequests? deletionPrompt = null)
+        IConversationDeletion deletion,
+        ConversationDeletionRequests deletionPrompt)
         : base(ArchivedRoute.Instance)
     {
         _deletion = deletion;
@@ -139,11 +139,6 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
     {
         Notice = null;
         Ask(null, null);
-        if (_deletion is null)
-        {
-            return;
-        }
-
         ConversationDeleteScope scope;
         try
         {
@@ -160,7 +155,7 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
 
         if (scope.IsCascade)
         {
-            _deletionPrompt?.Open(_workspace, [item.Id]);
+            _deletionPrompt.Open(_workspace, [item.Id]);
             return;
         }
 
@@ -193,7 +188,7 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
                     Notice = UiText.DeleteWorkspaceBusy([.. outcome.Scope.Busy.Select(b => (TitleOf(b.Conversation), b.Answer, b.Summary))]);
                     break;
                 default:
-                    _deletionPrompt?.Open(_workspace, [item.Id]);
+                    _deletionPrompt.Open(_workspace, [item.Id]);
                     break;
             }
 

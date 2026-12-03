@@ -320,22 +320,12 @@ public sealed partial class ManualBackupFlowTests : IDisposable
         }
     }
 
-    internal static ManualBackupService Backups(ChatHarness h) => Backups(h, null);
+    /// <summary>The app's manual backups as the harness wires them, on a clock that stands still, so two copies can be compared.</summary>
+    internal static ManualBackupService Backups(ChatHarness h) => h.Create<ManualBackupService>(new FixedTime(Now));
 
-    /// <param name="readBack">In place of the app's own read-back of the written package, when given.</param>
-    internal static ManualBackupService Backups(ChatHarness h, Func<string, CancellationToken, Task<ManualBackupReading>>? readBack)
-    {
-        var markdown = new PlainMarkdown();
-        var pages = new SharePageWriter(markdown);
-        var files = new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance);
-        var links = new SqliteSummaryLinkStore(h.Database);
-        var shares = new ShareService(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), links, pages, files, NullLogger<ShareService>.Instance);
-        return new ManualBackupService(
-            h.Workspaces, h.Store, h.Branches, h.SummaryNodes, links, h.Resources, h.Runs, new SqliteImportStore(h.Database),
-            new SqliteManualBackupStore(h.Database), shares, ShareContentFlowTests.Contents(h), readBack is null ? new ManualBackupPackage(h.Blobs, files, pages) : new ManualBackupPackage(h.Blobs, files, pages) { ReadBack = readBack },
-            new AppEnvironment("dev", "0.7.0", h.DataDirectory, h.DatabasePath, h.BackupDirectory, h.DataDirectory, 19), new FixedTime(Now),
-            NullLogger<ManualBackupService>.Instance);
-    }
+    /// <summary>As <see cref="Backups(ChatHarness)"/>, with <paramref name="readBack"/> in place of the app's own read-back of the written package.</summary>
+    internal static ManualBackupService Backups(ChatHarness h, Func<string, CancellationToken, Task<ManualBackupReading>> readBack) =>
+        h.Create<ManualBackupService>(new ManualBackupPackage(h.Blobs, h.Get<IExportFileWriter>(), h.Get<ISharePageWriter>()) { ReadBack = readBack }, new FixedTime(Now));
 
     internal static Dictionary<string, byte[]> Entries(string path)
     {

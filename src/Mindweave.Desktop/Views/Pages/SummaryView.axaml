@@ -155,7 +155,6 @@
         <!-- 关联到… (§10.3.3): the keyboard picker opens below the bar. -->
         <Button Name="LinkToButton" Classes="quiet" Command="{Binding Links.OpenPickerCommand, FallbackValue={x:Null}}"
                 views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
-                IsVisible="{Binding Links, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Width="13" Height="13" Data="{StaticResource IconLink}" />

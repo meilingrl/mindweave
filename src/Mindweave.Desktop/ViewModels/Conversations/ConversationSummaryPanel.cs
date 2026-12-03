@@ -16,20 +16,20 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 public sealed partial class ConversationSummaryPanel : ViewModelBase
 {
     private readonly ConversationId _conversation;
-    private readonly ISummaries? _summaries;
+    private readonly ISummaries _summaries;
     private readonly IWorkbenchNavigator _navigator;
     private readonly Func<bool> _isStorageBlocked;
     private readonly Func<bool> _isDisposed;
-    private readonly Application.Diagnostics.IFailureDetailsSource? _failures;
+    private readonly Application.Diagnostics.IFailureDetailsSource _failures;
     private (GenerationTaskId Id, GenerationTaskState State)? _failedTask;
 
     internal ConversationSummaryPanel(
         ConversationId conversation,
-        ISummaries? summaries,
+        ISummaries summaries,
         IWorkbenchNavigator navigator,
         Func<bool> isStorageBlocked,
         Func<bool> isDisposed,
-        Application.Diagnostics.IFailureDetailsSource? failures = null)
+        Application.Diagnostics.IFailureDetailsSource failures)
     {
         _failures = failures;
         _conversation = conversation;
@@ -75,18 +75,13 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanSummarize))]
     internal async Task SummarizeAsync()
     {
-        if (_summaries is null)
-        {
-            return;
-        }
-
         var outcome = await _summaries.SummarizeAsync(_conversation, CancellationToken.None);
         SummaryNotice = outcome.Rejection is { } rejection ? UiText.SummarizeRejected(rejection) : null;
         await LoadAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanStopSummary))]
-    private Task StopSummaryAsync() => RunningSummary is { } task && _summaries is not null ? _summaries.StopAsync(task) : Task.CompletedTask;
+    private Task StopSummaryAsync() => RunningSummary is { } task ? _summaries.StopAsync(task) : Task.CompletedTask;
 
     private bool CanStopSummary() => RunningSummary is not null;
 
@@ -112,7 +107,7 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
 
     internal async Task LoadAsync()
     {
-        if (_summaries is null || _isDisposed())
+        if (_isDisposed())
         {
             return;
         }
@@ -160,6 +155,6 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
             UiText.OpenModelConnection,
             fixable ? () => _navigator.OpenSettings(SettingsSection.ModelConnection) : null,
             Application.Diagnostics.FailureDetails.Kept(task.CreatedAt, null, task.Detail),
-            failures is null || !failed ? null : ct => failures.ForTaskAsync(task.Id, ct));
+            !failed ? null : ct => failures.ForTaskAsync(task.Id, ct));
     }
 }
