@@ -20,8 +20,8 @@ The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in
 
 ## 0.7.5 · 2026-12-04
 
-- Fixed: two statements in the answer path are laid out as .editorconfig says (whitespace only), so CI's format check passes on `main` again; it had failed since 0.7.2
-- Changed: `scripts/test.sh full` runs the same format check as CI, so a merge no longer passes locally and fails on formatting there
+- Fixed (CI format check): two statements in the answer path are laid out as .editorconfig says (whitespace only), so CI's format check passes on `main` again; it had failed since 0.7.2
+- Changed (testing): `scripts/test.sh full` runs the same format check as CI, so a merge no longer passes locally and fails on formatting there
 - Try: `scripts/test.sh full` ends with the format check; nothing in the app changed
 - Not verified: Windows, until CI runs on this push
 
