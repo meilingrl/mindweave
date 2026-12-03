@@ -67,36 +67,11 @@ internal sealed partial class AnswerRunner
 
     private readonly record struct RunEnding(MessageState State, GenerationErrorKind? Error, string? Detail);
 
-    /// <summary>One tool turn as sent, and the line that stands for it once room runs short.</summary>
-    private sealed record SentResult(int TurnIndex, string Line)
-    {
-        public string Tool { get; init; } = string.Empty;
-
-        /// <summary>Failed or refused: nothing in it to answer from.</summary>
-        public bool Failed { get; init; }
-
-        public IReadOnlyList<ToolFinding> Findings { get; init; } = [];
-
-        /// <summary>The run's [n] of the sources in it.</summary>
-        public IReadOnlyList<int> Numbers { get; init; } = [];
-
-        /// <summary>Only its start was sent.</summary>
-        public bool Cut { get; init; }
-    }
-
-    private static SentResult Sent(int turnIndex, ToolOutcome outcome, string tool) =>
-        new(turnIndex, outcome.Line) { Tool = tool, Failed = outcome.Failed, Findings = outcome.Findings ?? [], Numbers = outcome.Numbers ?? [], Cut = outcome.Cut };
-
     private async Task<RunEnding> RunAsync(AnswerWork work, RunPlan run, RunServices services, ChatRequest request, int ancestorTurns, string key, CancellationToken stop)
     {
-        // Where the previous request ended (its last turn): each step begins with it, so it is cached (architecture §18.5).
-        int? previousEnd = null;
         var live = work.Live;
         var task = work.Task;
         var limits = run.Limits;
-        var turns = new List<ChatTurn>(request.Turns);
-        var results = new List<SentResult>();
-        var shortened = new HashSet<int>();
         var failures = new Dictionary<string, int>(StringComparer.Ordinal);
         var withdrawn = new HashSet<string>(StringComparer.Ordinal);
         var budget = work.RunBudget ?? work.Budget ?? await _requests.Budgets.BudgetForAsync(task.Model, CancellationToken.None).ConfigureAwait(false);
@@ -105,11 +80,8 @@ internal sealed partial class AnswerRunner
         RunLimit? reached = null;
         // Why the last request is asked for when no limit was reached (L6, P4-3): its instruction.
         string? lastLine = null;
-        var preSearchCut = false;
         var seen = new Dictionary<string, EarlierCall>(StringComparer.Ordinal);
         var retried = false;
-        var answer = work.Inputs?.Instructions ?? string.Empty;
-        var instructions = AnswerPrompt.WithRun(answer, RunPrompt.For(run.Tools));
 
         // What belongs to this question only goes with it, after the conversation (requirements §10.11.4): the branch part and,
         // L10, what earlier runs found, before anything of this run joins the scope. The first request adds its allowance line.
@@ -120,9 +92,8 @@ internal sealed partial class AnswerRunner
             earlierIndex = index;
         }
 
-        var opening = new[] { work.Inputs?.Note, earlierIndex };
-        var noted = false;
-        var note = string.Empty;
+        var composer = new RunRequests(request, run, work.Inputs?.Instructions ?? string.Empty, [work.Inputs?.Note, earlierIndex], ancestorTurns, withdrawn);
+        var turns = composer.Turns;
 
         // 开 (decision W1): the app searches the question once before the first request; the results go with the question as
         // material, and the model decides from there. Only words the user asked with are searched: a question that is only an
@@ -139,7 +110,7 @@ internal sealed partial class AnswerRunner
                 return ending;
             }
 
-            preSearchCut = first.Cut;
+            composer.PreSearchCut = first.Cut;
             turns[question] = turns[question] with { Content = PreSearchLead + "\n" + first.Content + "\n\n" + turns[question].Content };
             if (first.Resource is { } found && RepeatKey(run, new ChatToolCall(PreSearchCallId, WebSearchTool.ToolName, arguments)) is { } searched)
             {
@@ -162,11 +133,16 @@ internal sealed partial class AnswerRunner
             }
 
             var final = reached is not null || lastLine is not null;
-            var next = Next(final);
-            while (ChatTurns.Estimate(next) > budget.Available && Shorten(results, shortened, live.Snapshot().Text))
+
+            // The request ends with the budget line (L2), or for the last request with the instruction to answer (R8, L6).
+            var line = reached is not null ? FinalInstruction : lastLine ?? RunPrompt.BudgetLine(limits, requests, calls);
+            var next = composer.Next(final, line);
+            while (ChatTurns.Estimate(next) > budget.Available && composer.Shorten(live.Snapshot().Text))
             {
-                next = Next(final);
+                next = composer.Next(final, line);
             }
+
+            run = composer.Run;
 
             if (!final && ChatTurns.Estimate(next) > budget.Available)
             {
@@ -181,7 +157,7 @@ internal sealed partial class AnswerRunner
             }
 
             // What this request ends with; it stays in the history once the model replies to it (see below).
-            var sentNote = note;
+            var sentNote = composer.Note;
             var sentEnd = next.Turns.Count - 1;
 
             // One model request.
@@ -366,10 +342,7 @@ internal sealed partial class AnswerRunner
 
             // The next request begins with exactly what this one sent (requirements §10.11.4): its note stays where it was,
             // and the reply and the results follow it. A request that brought no reply leaves no note behind.
-            RequestNote.AppendTo(turns, sentNote);
-            noted = true;
-            previousEnd = sentEnd;
-            turns.Add(new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked!.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
+            composer.Replied(sentNote, sentEnd, new ChatTurn(ChatRole.Assistant, text.ToString()) { ToolCalls = asked!.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState });
             var batch = new List<(ChatToolCall Call, int Ordinal)>();
             var repeats = new List<(ChatToolCall Call, int Ordinal, string Key)>();
             var skipped = new List<ChatToolCall>();
@@ -416,17 +389,15 @@ internal sealed partial class AnswerRunner
                     seen.TryAdd(made, new EarlierCall(outcomes[i].Content, turns.Count, resource, tool.Name, tool.Describe(document.RootElement)));
                 }
 
-                results.Add(Sent(turns.Count, outcomes[i], batch[i].Call.Name));
-                turns.Add(new ChatTurn(ChatRole.Tool, outcomes[i].Content) { ToolCallId = batch[i].Call.Id });
+                composer.AddResult(batch[i].Call, outcomes[i]);
             }
 
             foreach (var (call, at, same) in repeats)
             {
                 if (seen.TryGetValue(same, out var earlier))
                 {
-                    var repeated = await RepeatAsync(work, run, services, call, at, earlier, shortened.Contains(earlier.TurnIndex)).ConfigureAwait(false);
-                    results.Add(Sent(turns.Count, repeated, call.Name));
-                    turns.Add(new ChatTurn(ChatRole.Tool, repeated.Content) { ToolCallId = call.Id });
+                    var repeated = await RepeatAsync(work, run, services, call, at, earlier, composer.IsShortened(earlier.TurnIndex)).ConfigureAwait(false);
+                    composer.AddResult(call, repeated);
                 }
                 else
                 {
@@ -437,8 +408,7 @@ internal sealed partial class AnswerRunner
                         return ending;
                     }
 
-                    results.Add(Sent(turns.Count, outcome, call.Name));
-                    turns.Add(new ChatTurn(ChatRole.Tool, outcome.Content) { ToolCallId = call.Id });
+                    composer.AddResult(call, outcome);
                 }
             }
 
@@ -450,79 +420,7 @@ internal sealed partial class AnswerRunner
                 turns.Add(new ChatTurn(ChatRole.Tool, SkippedResult) { ToolCallId = call.Id });
             }
         }
-
-        ChatRequest Next(bool final)
-        {
-            if (run.Reader is { } reader && (preSearchCut || shortened.Count > 0 || results.Any(r => r.Cut)))
-            {
-                // A result not sent whole names 检索附件 for the rest, so it is offered from here on (requirements §10.4.4).
-                run = run with { Tools = [.. run.Tools, reader], Reader = null };
-                instructions = AnswerPrompt.WithRun(answer, RunPrompt.For(run.Tools));
-            }
-
-            var offered = final ? [] : run.Tools.Where(t => !withdrawn.Contains(t.Name)).ToList();
-
-            // The last request offers none, but its history still holds the run's calls: the tools they were made with go
-            // along as withheld, the same list the request before offered (P4-1).
-            List<ITool> withheld = !final ? [] : run.Tools.Where(t => !withdrawn.Contains(t.Name)).ToList() is { Count: > 0 } left ? left : run.Tools.ToList();
-
-            // The run instructions (L1) open the request; it ends with the budget line (L2), or for the last request with the
-            // instruction to answer (R8, L6), after the question or the latest results. The first request also brings the parts
-            // that belong to this question.
-            var line = reached is not null ? FinalInstruction : lastLine ?? RunPrompt.BudgetLine(limits, requests, calls);
-            note = noted ? RequestNote.Of(line) : RequestNote.Of([.. opening, line]);
-            return Compose(request, turns, results, shortened, offered, withheld, instructions, note, ancestorTurns, previousEnd);
-        }
     }
-
-    /// <summary>
-    /// The request for the next step: the run's system turn first (its instructions, the same in every step), then the turns so
-    /// far (older results shortened as needed), then this step's note, and the tools.
-    /// </summary>
-    private static ChatRequest Compose(
-        ChatRequest request, List<ChatTurn> turns, List<SentResult> results, HashSet<int> shortened, List<ITool> offered, List<ITool> withheld, string system, string note, int ancestorTurns, int? previousEnd)
-    {
-        var sent = new List<ChatTurn>(turns);
-        foreach (var result in results.Where(r => shortened.Contains(r.TurnIndex)))
-        {
-            sent[result.TurnIndex] = sent[result.TurnIndex] with { Content = result.Line };
-        }
-
-        var composed = RequestNote.Append(Opened(sent, system), note);
-        return request with
-        {
-            Turns = composed,
-            Tools = offered.Count == 0 ? null : [.. offered.Select(ToolRegistry.Definition)],
-            WithheldTools = withheld.Count == 0 ? null : [.. withheld.Select(ToolRegistry.Definition)],
-            CachePoints = CachePoints.For(composed, ancestorTurns, previousEnd),
-        };
-    }
-
-    /// <summary>
-    /// Shortens one result still sent whole to its one line (L7), the least useful first: failed and refused results; search
-    /// results the answer does not cite and whose pages were not read; local and other results, and search results whose
-    /// pages were read; pages; last, results with a source the answer so far cites ([n]). Oldest first within each. False
-    /// when none is left.
-    /// </summary>
-    private static bool Shorten(List<SentResult> results, HashSet<int> shortened, string answer)
-    {
-        var cited = CitationMarkers.Find(answer).Select(m => m.Number).ToHashSet();
-        var read = results.Where(r => r.Tool == FetchPageTool.ToolName).SelectMany(r => r.Findings).Select(f => Address(f.Id)).ToHashSet(StringComparer.Ordinal);
-        var next = results.Where(r => !shortened.Contains(r.TurnIndex)).OrderBy(r => Rank(r, cited, read)).ThenBy(r => r.TurnIndex).FirstOrDefault();
-        return next is not null && shortened.Add(next.TurnIndex);
-    }
-
-    private static int Rank(SentResult result, HashSet<int> cited, HashSet<string> read)
-    {
-        var sources = result.Findings.Where(f => f.Kind == ToolFindingKind.WebSource).ToList();
-        return result.Failed ? 0
-            : result.Numbers.Any(cited.Contains) || sources.Any(f => f.Part is { } n && cited.Contains(n)) ? 4
-            : result.Tool == FetchPageTool.ToolName ? 3
-            : result.Tool == WebSearchTool.ToolName && !sources.Any(f => read.Contains(Address(f.Id))) ? 1
-            : 2;
-    }
-
-    private static string Address(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && WebRun.Normalize(u) is { } key ? key : url;
 
     private readonly record struct ToolOutcome(string Content, string Line, RunEnding? Ending, ResourceId? Resource = null, bool Failed = false, IReadOnlyList<ToolFinding>? Findings = null, IReadOnlyList<int>? Numbers = null, bool Cut = false);
 
