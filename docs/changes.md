@@ -8,6 +8,7 @@ The second number rises when a capability is finished and on by default, and the
 
 | Version | Dates | What the phase delivered | Where to read |
 | --- | --- | --- | --- |
+| 0.7.0 | 2026-11-23 to 12-03 | Sharing a thinking path: shares with structure only or with content, importing them, the manual backup that joins two folders by time; security, diagnostics and upkeep; reply quality; several connections and prompt caching; the health check before 0.7.0 | The sections below |
 | 0.6.0 | 2026-11-22 to 11-23 | The network of every conversation: every conversation a dot, the spatial view and the timeline, places kept | The sections below and the dated entries |
 | 0.5.0 | 2026-11-20 to 11-22 | The bilingual product: English interface, prompts in the interface language, the reasoning fold, answer typography, living documents in English | The dated entries below |
 | 0.4.0 | 2026-11-17 to 11-20 | The agent platform: attachments, the run loop and local tools, web search, MCP; onboarding, icons, the context ring, the daily build | The dated entries below |
@@ -16,6 +17,14 @@ The second number rises when a capability is finished and on by default, and the
 | 0.1.0 | 2026-10-25 to 10-28 | The core product, stages S0–S6: storage, real chat, branching and return, context budget and compression, summaries and versions, the summary network | [Stage reports](history/design/stage-reports.md) |
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
+
+## 0.7.0 · 2026-12-03
+
+Sharing a thinking path is finished and on by default: a share with structure only or with content, importing either, and the manual backup that joins two folders by time. Security, diagnostics and upkeep, reply quality, several connections and prompt caching came with it, and a full health check closed the stage.
+
+- Documents: the version is 0.7.0, called by you; STATUS.md's roadmap moves to its second stage, 0.7.x towards 0.8.0, ask from anywhere
+- Try: Settings shows 0.7.0
+- Not verified: migrations v21 to v23 on your real data (`scripts/daily.sh trial`); your daily build is still 0.6.32. The candidate runs of 2026-12-03 were at 0.6.68; this merge and 0.6.69 to 0.6.71 changed documents, two lines of text and one test since, and passed CI
 
 ## 0.6.71 · 2026-12-03
 
