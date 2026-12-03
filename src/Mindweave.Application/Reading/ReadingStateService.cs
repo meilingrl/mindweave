@@ -32,25 +32,25 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     private readonly SemaphoreSlim _flushing = new(1, 1);
     private readonly StorageHealth _health;
 
-    // New-exploration drafts (health check 2026-11-12, requirements-3): one per workspace, kept as a preference, since
-    // no conversation exists yet for the draft table to point at.
-    private readonly IPreferenceStore _preferences;
+    // New-exploration drafts (health check 2026-11-12, requirements-3): one per workspace, kept as workspace state, since
+    // no conversation exists yet for the draft table to point at. Memory holds only what was typed in this run.
+    private readonly IWorkspaceState _workspaceState;
     private readonly Dictionary<Core.Workspaces.WorkspaceId, string> _newDrafts = [];
     private readonly HashSet<Core.Workspaces.WorkspaceId> _dirtyNewDrafts = [];
 
-    /// <summary>The preference key of a workspace's new-exploration draft.</summary>
-    public static string NewDraftKey(Core.Workspaces.WorkspaceId workspace) => $"draft.new-exploration:{workspace}";
+    /// <summary>Stored key prefix of a workspace's new-exploration draft.</summary>
+    public const string NewDraftKeyPrefix = "draft.new-exploration:";
 
     // One open obligation per draft storage refused; resolved when that draft's newest value is saved.
     private readonly Dictionary<(ConversationId, ViewerSlotKey), StorageObligation> _draftObligations = [];
     private bool _scheduled;
 
-    public ReadingStateService(IReadingStateStore store, IClock clock, ILogger<ReadingStateService> logger, ReadingStateOptions options, StorageHealth health, IPreferenceStore preferences)
+    public ReadingStateService(IReadingStateStore store, IClock clock, ILogger<ReadingStateService> logger, ReadingStateOptions options, StorageHealth health, IWorkspaceState workspaceState)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(health);
-        ArgumentNullException.ThrowIfNull(preferences);
-        _preferences = preferences;
+        ArgumentNullException.ThrowIfNull(workspaceState);
+        _workspaceState = workspaceState;
         _store = store;
         _clock = clock;
         _logger = logger;
@@ -158,7 +158,7 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
 
         try
         {
-            return await _preferences.GetAsync(NewDraftKey(workspace), cancellationToken).ConfigureAwait(false) ?? string.Empty;
+            return await _workspaceState.GetAsync(workspace, NewDraftKeyPrefix, cancellationToken).ConfigureAwait(false) ?? string.Empty;
         }
 #pragma warning disable CA1031 // A failed read is logged, and the page opens with an empty box.
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -188,7 +188,7 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
 
     /// <summary>
     /// A deleted workspace's new-exploration draft goes with it, written or not. The store removes what is written in the
-    /// delete's own transaction; a write that was already under way is waited for and removed here.
+    /// delete's own transaction; a write that was already under way is waited for, and a later one finds no workspace.
     /// </summary>
     public async Task ForgetNewDraftAsync(Core.Workspaces.WorkspaceId workspace)
     {
@@ -200,8 +200,6 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
                 _newDrafts.Remove(workspace);
                 _dirtyNewDrafts.Remove(workspace);
             }
-
-            await SaveNewDraftAsync(workspace, string.Empty).ConfigureAwait(false);
         }
         finally
         {
@@ -298,18 +296,27 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
 
     public void Dispose() => _flushing.Dispose();
 
-    /// <summary>Writes one new-exploration draft (an empty one removes it); storage refusing it is reported like any draft.</summary>
+    /// <summary>
+    /// Writes one new-exploration draft (an empty one removes it); storage refusing it is reported like any draft. A draft
+    /// of a workspace that is gone is not written, and is dropped from memory: there is nothing left to save it for.
+    /// </summary>
     private async Task<bool> SaveNewDraftAsync(Core.Workspaces.WorkspaceId workspace, string value)
     {
         try
         {
             if (value.Length == 0)
             {
-                await _preferences.RemoveAsync(NewDraftKey(workspace), CancellationToken.None).ConfigureAwait(false);
+                await _workspaceState.RemoveAsync(workspace, NewDraftKeyPrefix, CancellationToken.None).ConfigureAwait(false);
             }
-            else
+            else if (!await _workspaceState.SetAsync(workspace, NewDraftKeyPrefix, value, CancellationToken.None).ConfigureAwait(false))
             {
-                await _preferences.SetAsync(NewDraftKey(workspace), value, CancellationToken.None).ConfigureAwait(false);
+                lock (_gate)
+                {
+                    if (_newDrafts.TryGetValue(workspace, out var known) && known == value)
+                    {
+                        _newDrafts.Remove(workspace);
+                    }
+                }
             }
 
             return true;

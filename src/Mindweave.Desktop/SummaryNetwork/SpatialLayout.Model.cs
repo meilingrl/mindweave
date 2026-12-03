@@ -1,5 +1,5 @@
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 
 namespace Mindweave.Desktop.SummaryNetwork;
 
@@ -12,7 +12,7 @@ public static partial class SpatialLayout
     private sealed partial class Model
     {
         private readonly SpatialLayoutSettings s;
-        private readonly SummaryNodeId[] ids;
+        private readonly ConversationId[] ids;
         private readonly int n;
         private readonly int[] parent;
         private readonly int[][] children;
@@ -44,22 +44,21 @@ public static partial class SpatialLayout
         private readonly int[] lastTurn;
         private readonly double maxReach;
 
-        /// <summary>Each root's exploration key (its conversation, else its dot's id), and the saved places of those that have one.</summary>
-        private readonly Guid[] key;
+        /// <summary>The saved places of the roots that have one.</summary>
         private readonly Dictionary<int, ExplorationPlace> saved = [];
 
-        public Model(IReadOnlyList<SpatialNode> input, SpatialLayoutSettings settings, IReadOnlyDictionary<Guid, ExplorationPlace>? places = null)
+        public Model(IReadOnlyList<SpatialNode> input, SpatialLayoutSettings settings, IReadOnlyDictionary<ConversationId, ExplorationPlace>? places = null)
         {
             s = settings;
 
             // Creation order, ids breaking ties, so the input's order does not matter; nodes in a parent cycle are left out.
             var sorted = input.OrderBy(node => node.Order).ThenBy(node => node.Id.Value).ToList();
             var known = sorted.Select(node => node.Id).ToHashSet();
-            var parentOf = sorted.ToDictionary(node => node.Id, node => node.Parent is { } p && known.Contains(p) && p != node.Id ? p : (SummaryNodeId?)null);
+            var parentOf = sorted.ToDictionary(node => node.Id, node => node.Parent is { } p && known.Contains(p) && p != node.Id ? p : (ConversationId?)null);
             var kept = sorted.Where(node => ReachesRoot(node.Id, parentOf)).ToList();
             n = kept.Count;
             ids = [.. kept.Select(node => node.Id)];
-            var index = new Dictionary<SummaryNodeId, int>(n);
+            var index = new Dictionary<ConversationId, int>(n);
             for (var i = 0; i < n; i++)
             {
                 index[ids[i]] = i;
@@ -115,12 +114,11 @@ public static partial class SpatialLayout
                 hand[i] = 1;
             }
 
-            key = [.. kept.Select(node => node.Conversation ?? node.Id.Value)];
             if (places is not null)
             {
                 foreach (var r in roots)
                 {
-                    if (places.TryGetValue(key[r], out var place))
+                    if (places.TryGetValue(ids[r], out var place))
                     {
                         saved[r] = place;
                     }
@@ -249,9 +247,9 @@ public static partial class SpatialLayout
             return hull;
         }
 
-        private static bool ReachesRoot(SummaryNodeId id, Dictionary<SummaryNodeId, SummaryNodeId?> parentOf)
+        private static bool ReachesRoot(ConversationId id, Dictionary<ConversationId, ConversationId?> parentOf)
         {
-            var seen = new HashSet<SummaryNodeId>();
+            var seen = new HashSet<ConversationId>();
             var current = id;
             while (parentOf[current] is { } p)
             {
@@ -320,8 +318,8 @@ public static partial class SpatialLayout
 
         public SpatialArrangement Result()
         {
-            var positions = new Dictionary<SummaryNodeId, NodePosition>(n);
-            var labels = new Dictionary<SummaryNodeId, SpatialLabel>(n);
+            var positions = new Dictionary<ConversationId, NodePosition>(n);
+            var labels = new Dictionary<ConversationId, SpatialLabel>(n);
             for (var i = 0; i < n; i++)
             {
                 positions[ids[i]] = new NodePosition(x[i], y[i]);
@@ -330,7 +328,7 @@ public static partial class SpatialLayout
 
             return new SpatialArrangement(positions, labels)
             {
-                Places = roots.ToDictionary(r => key[r], r => new ExplorationPlace(x[r], y[r], Heading(r), size[r])),
+                Places = roots.ToDictionary(r => ids[r], r => new ExplorationPlace(x[r], y[r], Heading(r), size[r])),
             };
         }
 

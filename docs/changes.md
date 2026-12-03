@@ -17,6 +17,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.62 · 2026-12-03
+
+- Changed the performance limits to what a person would notice (about 0.1 s for a reaction, about 1 s for opening) plus a baseline per machine that flags a case more than 25% slower; the cases run one at a time, so the `performance` workflow no longer fails on a busy runner (health check M-1, D-051, architecture §11.2)
+- Changed the layering and boundary rules to check types instead of searching text, and the start-up code to reach the app's services only through their interfaces (P6-1, C1-3)
+- Changed the summary network to key every dot, line, link and recommendation by its conversation, with one map from summary to dot (C3-4)
+- Fixed a workspace's own settings (隐藏推荐, 隐藏关联, the unsent first question, prepared names) staying behind after the workspace was deleted, and half-working when the workspace was imported back in the same run (C4-2)
+- Try: `scripts/perf.sh` on a quiet Mac compares each case with `tests/perf-baselines/`
+- Not verified: the CI runner has no baseline yet, so only the classes apply there; sizes from real use; Windows; settings left by workspaces deleted before this version stay in the database. You ended the hand test on 2026-12-02 after start-up, the summary network and the import showed nothing wrong; restore and erase all were checked by the automated tests only
+
 ## 0.6.61 · 2026-12-03
 
 - Changed what the next question sends after an answer that did not complete: a failed or interrupted answer that kept text is sent, marked as cut off, as a stopped one now is too; after a regenerate that ended with no text, the complete answer before it is sent (health check P5-3, D-051, requirements v0.43)

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Mindweave.Application.Conversations;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Startup;
 using Mindweave.Application.Storage;
@@ -14,19 +13,16 @@ namespace Mindweave.Desktop.Services;
 /// <summary>Drives root navigation from the startup outcome: recovery page, onboarding, or the workbench.</summary>
 public sealed partial class AppStartup : IDisposable
 {
-    private readonly StartupCoordinator _coordinator;
-    private readonly WorkspaceService _workspaces;
+    private readonly IStartup _startup;
+    private readonly IWorkspaces _workspaces;
     private readonly IRootNavigator _root;
     private readonly Workbench _workbench;
     private readonly ShellViewModel _shell;
     private readonly ISystemShell _system;
     private readonly ExitCoordinator _exit;
-    private readonly AppearanceService _appearance;
+    private readonly IAppearance _appearance;
     private readonly IThemeApplier _theme;
-    private readonly StorageHealth _health;
-    private readonly ConversationMarksService _marks;
     private readonly WorkspaceDeletionViewModel _workspaceDeletion;
-    private readonly Infrastructure.Hosting.AppPaths _paths;
     private readonly IOnboardingProgress _onboarding;
     private readonly Application.Models.IModelSettings _models;
     private readonly LanguageSwitch _language;
@@ -36,21 +32,21 @@ public sealed partial class AppStartup : IDisposable
     private readonly DiagnosticPackageViewModel _diagnostics;
     private readonly ILogger<AppStartup> _logger;
 
+    /// <remarks>
+    /// Storage health's registration ends where the session is built (<c>AppSession</c>), and every root service, the
+    /// workspace name preparer among them, is made with the first view: this class starts neither.
+    /// </remarks>
     public AppStartup(
-        StartupCoordinator coordinator,
-        WorkspaceService workspaces,
+        IStartup startup,
+        IWorkspaces workspaces,
         IRootNavigator root,
         Workbench workbench,
         ShellViewModel shell,
         ISystemShell system,
         ExitCoordinator exit,
-        AppearanceService appearance,
+        IAppearance appearance,
         IThemeApplier theme,
-        StorageHealth health,
         WorkspaceDeletionViewModel workspaceDeletion,
-        ConversationMarksService marks,
-        Application.Workspaces.WorkspaceNamePreparer namePreparer,
-        Infrastructure.Hosting.AppPaths paths,
         IOnboardingProgress onboarding,
         Application.Models.IModelSettings models,
         LanguageSwitch language,
@@ -65,14 +61,10 @@ public sealed partial class AppStartup : IDisposable
         _language = language;
         _summaryNetworkDetails = summaryNetworkDetails;
         _textWidth = textWidth;
-        _paths = paths;
         _onboarding = onboarding;
         _models = models;
         _logger = logger;
-        // Composed here so it listens for titles from the start (2026-11-11); it acts on its own from then on.
-        ArgumentNullException.ThrowIfNull(namePreparer);
-
-        _coordinator = coordinator;
+        _startup = startup;
         _workspaces = workspaces;
         _root = root;
         _workbench = workbench;
@@ -81,8 +73,6 @@ public sealed partial class AppStartup : IDisposable
         _exit = exit;
         _appearance = appearance;
         _theme = theme;
-        _health = health;
-        _marks = marks;
 
         ArgumentNullException.ThrowIfNull(workspaceDeletion);
         _workspaceDeletion = workspaceDeletion;
@@ -163,16 +153,13 @@ public sealed partial class AppStartup : IDisposable
 
     public async Task RunAsync()
     {
-        // Every owner of kept writes was composed with this class (through the exit coordinator and the shell's pages),
-        // so retry registration ends here, before any work is admitted.
-        _health.Start();
         var installation = Application.Diagnostics.Installation.Describe(_environment);
         LogStarting(_logger, installation);
         var page = new StartupViewModel();
         _root.Show(page);
         await GuardAsync(async () =>
         {
-            var outcome = await _coordinator.StartAsync(new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
+            var outcome = await _startup.StartAsync(new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
             await ApplyPreferencesAsync(outcome);
             await ApplyAsync(outcome);
             ShowUpgradeNotice(outcome);
@@ -204,11 +191,11 @@ public sealed partial class AppStartup : IDisposable
 #pragma warning restore CA1031
         {
             LogStartFailed(_logger, ex);
-            var result = new DatabaseOpenResult(DatabaseOpenStatus.IoError, _paths.DataDirectory, _paths.DatabasePath, null, 0, ErrorDetail: ex.Message);
+            var result = new DatabaseOpenResult(DatabaseOpenStatus.IoError, _environment.DataDirectory, _environment.DatabasePath, null, 0, ErrorDetail: ex.Message);
             IReadOnlyList<BackupInfo> backups;
             try
             {
-                backups = _coordinator.ListBackups();
+                backups = _startup.ListBackups();
             }
 #pragma warning disable CA1031 // The list is a convenience on a page that is already about a failure.
             catch (Exception swallowed)
@@ -243,7 +230,7 @@ public sealed partial class AppStartup : IDisposable
         _root.Show(page);
         await GuardAsync(async () =>
         {
-            var outcome = await _coordinator.RestoreAsync(backup, new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
+            var outcome = await _startup.RestoreAsync(backup, new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
             await ApplyPreferencesAsync(outcome);
             await ApplyAsync(outcome);
             ShowUpgradeNotice(outcome);
@@ -258,12 +245,11 @@ public sealed partial class AppStartup : IDisposable
     public async Task RestoreInPlaceAsync(BackupInfo backup, string keptCopy)
     {
         ArgumentNullException.ThrowIfNull(backup);
-        _health.Start();
         var page = new StartupViewModel();
         _root.Show(page);
         await GuardAsync(async () =>
         {
-            var restore = await _coordinator.RestoreInPlaceAsync(backup, keptCopy, new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
+            var restore = await _startup.RestoreInPlaceAsync(backup, keptCopy, new Progress<DataUpgradeStarting>(page.Upgrading), CancellationToken.None);
             await ApplyPreferencesAsync(restore.Outcome);
             await ApplyAsync(restore.Outcome);
             if (restore.Result.Restored)
@@ -279,7 +265,7 @@ public sealed partial class AppStartup : IDisposable
     }
 
     /// <summary>
-    /// The stored appearance, sidebar layout and unread marks take effect as soon as the database is open; until then (and on the
+    /// The stored appearance and sidebar layout take effect as soon as the database is open; until then (and on the
     /// recovery page) the application follows the system. A failed read is not an error worth a page: the defaults stay.
     /// </summary>
     private async Task ApplyPreferencesAsync(StartupOutcome outcome)
@@ -292,7 +278,6 @@ public sealed partial class AppStartup : IDisposable
         await _shell.RestoreSidebarAsync();
         await _summaryNetworkDetails.RestoreAsync();
         await _textWidth.RestoreAsync();
-        await _marks.LoadAsync(CancellationToken.None);
 
         try
         {

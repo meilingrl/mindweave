@@ -121,7 +121,7 @@ public sealed partial class SummaryNetworkHomeView : UserControl
     /// </summary>
     private void RefreshQuestion()
     {
-        var node = (DataContext as SummaryNetworkHomeViewModel)?.Selected?.Id;
+        var node = (DataContext as SummaryNetworkHomeViewModel)?.Selected?.Conversation;
         var text = DetailQuestion.Text;
         var width = DetailQuestion.Bounds.Width;
         // The details are as tall as their content: what they may take is the height beside the canvas.

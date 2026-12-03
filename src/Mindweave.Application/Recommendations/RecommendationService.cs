@@ -134,7 +134,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     private readonly StorageHealth _health;
     private readonly GenerationCoordinator _generation;
     private readonly IRecommendationSettings _settings;
-    private readonly IPreferenceStore _preferences;
+    private readonly IWorkspaceState _workspaceState;
     private readonly RecommendationOptions _options;
     private readonly IClock _clock;
     private readonly ILogger<RecommendationService> _logger;
@@ -145,8 +145,10 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     private readonly Dictionary<(WorkspaceId, RecommendationKind), RecommendationOutcome> _failures = [];
     private readonly Dictionary<(WorkspaceId, RecommendationKind), string> _tried = [];
     private readonly Dictionary<(WorkspaceId, RecommendationKind), ITimer> _timers = [];
+
+    // 隐藏推荐 / 显示推荐 chosen in this run. Memory holds only what was chosen here; anything else is read from the store,
+    // so a workspace that comes back by import shows only what is stored for it (health check C4-2).
     private readonly Dictionary<WorkspaceId, bool> _hidden = [];
-    private readonly HashSet<WorkspaceId> _forgotten = [];
     private readonly HashSet<WorkspaceId> _openedPending = [];
     private readonly HashSet<Task> _inFlight = [];
     private readonly HashSet<WorkspaceId> _shown = [];
@@ -161,7 +163,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         StorageHealth health,
         GenerationCoordinator generation,
         IRecommendationSettings settings,
-        IPreferenceStore preferences,
+        IWorkspaceState workspaceState,
         RecommendationOptions options,
         IClock clock,
         ILogger<RecommendationService> logger)
@@ -172,7 +174,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         _health = health;
         _generation = generation;
         _settings = settings;
-        _preferences = preferences;
+        _workspaceState = workspaceState;
         _options = options;
         _clock = clock;
         _logger = logger;
@@ -312,7 +314,6 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         List<Run> runs;
         lock (_gate)
         {
-            _forgotten.Add(workspace);
             _hidden.Remove(workspace);
             foreach (var key in _timers.Keys.Where(k => k.Item1 == workspace).ToList())
             {
@@ -350,8 +351,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             }
         }
 
-        // The network's remembered tier and hidden state are kept as preferences: they go with the workspace too.
-        await ForgetPreferencesAsync(workspace).ConfigureAwait(false);
+        // The network's remembered tier and hidden state are workspace state: they went in the delete's transaction.
     }
 
     /// <summary>A model is configured (whether its key works is known only by asking).</summary>

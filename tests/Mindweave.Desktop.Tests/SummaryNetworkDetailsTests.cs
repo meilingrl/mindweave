@@ -46,7 +46,7 @@ public class SummaryNetworkDetailsTests
         Assert.True((await app.Services.GetRequiredService<ISummaryNetworkDetailsLayout>().GetAsync(CancellationToken.None)).IsCollapsed);
 
         // Selecting a dot does not open them again.
-        network.Select(network.Session.Projection.Nodes[0].Id);
+        network.Select(network.Session.Projection.Nodes[0].Conversation);
         window.UpdateLayout();
         Assert.False(Find<Grid>(window, "DetailsArea").IsEffectivelyVisible);
 

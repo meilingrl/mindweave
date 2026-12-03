@@ -49,4 +49,10 @@ public interface IConversationMarks
 
     /// <summary>Writes the newest marks if they changed since the last successful write; never faults.</summary>
     Task FlushAsync();
+
+    /// <summary>
+    /// Reads the stored marks; called at start once the database is open. A failed read starts without them, and the
+    /// next write reads again first instead of replacing what is stored.
+    /// </summary>
+    Task LoadAsync(CancellationToken cancellationToken);
 }

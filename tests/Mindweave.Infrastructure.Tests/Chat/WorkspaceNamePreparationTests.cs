@@ -405,7 +405,7 @@ public class WorkspaceNamePreparationTests
         // answers afterwards; its names must not be kept under the deleted workspace for ever.
         await using var h = await ChatHarness.StartAsync();
         var workspace = h.Workspace;
-        await h.NameCache.ForgetAsync(workspace, Ct);
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(workspace, Ct)).Status);
         await h.NameCache.SetAsync(workspace, new PreparedNames([Name("蒸汽机车史")], DateTimeOffset.UnixEpoch, 3), Ct);
         Assert.Null(await h.NameCache.GetAsync(workspace, null, Ct));
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, $"SELECT count(*) FROM app_state WHERE key LIKE '%{workspace}%';"), Ct));

@@ -11,13 +11,13 @@ namespace Mindweave.Application.SummaryNetwork;
 /// A conversation as the network draws it: short label, full name for details, its summary's markers (if it has one),
 /// where it came from and how much was asked.
 /// </summary>
-/// <param name="Id">The summary node's id; for a conversation without a summary, an id made from the conversation's.</param>
+/// <param name="Conversation">The dot's identity: every conversation is a dot (requirements v0.25).</param>
 /// <param name="Root">The root conversation of its exploration.</param>
 /// <param name="SourceArchived">The conversation is hidden by an archive; its dot and place stay (D-021).</param>
 /// <param name="Ancestors">Every conversation from the exploration's root down to the parent, root first; empty for a root.</param>
+/// <param name="Summary">The conversation's summary node, which a dot may have; null when it has none.</param>
 /// <param name="Weight">How much was asked in the conversation and its branches (<see cref="ConversationWeights"/>).</param>
 public sealed record SummaryNetworkNode(
-    SummaryNodeId Id,
     ConversationId Conversation,
     ConversationId Root,
     string ShortTitle,
@@ -26,10 +26,13 @@ public sealed record SummaryNetworkNode(
     DateTimeOffset CreatedAt,
     IReadOnlyList<ConversationId> Ancestors,
     bool SourceArchived = false,
-    bool HasSummary = true,
+    SummaryNodeId? Summary = null,
     int Weight = 1,
     string? FirstQuestion = null)
 {
+    /// <summary>The conversation has a summary (drawn as a ring).</summary>
+    public bool HasSummary => Summary is not null;
+
     /// <summary>
     /// The other titles a summarized dot is found by (architecture §10.2): its conversation's name in the sidebar and the
     /// summary's own title. A dot without a summary shows its conversation's name already.
@@ -52,8 +55,8 @@ public enum SummaryNetworkEdgeKind
     TimeThread,
 }
 
-/// <summary>A line of the network: real lineage, or the time thread between explorations (architecture §11).</summary>
-public sealed record SummaryNetworkEdge(SummaryNodeId From, SummaryNodeId To, SummaryNetworkEdgeKind Kind = SummaryNetworkEdgeKind.Branch);
+/// <summary>A line of the network between two conversations: real lineage, or the time thread between explorations (architecture §11).</summary>
+public sealed record SummaryNetworkEdge(ConversationId From, ConversationId To, SummaryNetworkEdgeKind Kind = SummaryNetworkEdgeKind.Branch);
 
 public sealed record SummaryNetworkProjection(IReadOnlyList<SummaryNetworkNode> Nodes, IReadOnlyList<SummaryNetworkEdge> Edges);
 
@@ -87,9 +90,9 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
             if (summarized.TryGetValue(id, out var entry))
             {
                 nodes.Add(new SummaryNetworkNode(
-                    entry.Node.Id, id, root, SummaryRules.ShortTitleOf(entry.Current.Title, entry.Current.ShortTitle),
+                    id, root, SummaryRules.ShortTitleOf(entry.Current.Title, entry.Current.ShortTitle),
                     entry.Node.DisplayName, entry.Markers, item.Conversation.CreatedAt, ancestors, archived,
-                    true, weights[id], item.FirstQuestion)
+                    entry.Node.Id, weights[id], item.FirstQuestion)
                 {
                     OtherTitles = [ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion), entry.Current.Title],
                     Import = marks.GetValueOrDefault(id),
@@ -103,9 +106,9 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
             // moment; a language switch rebuilds the page, which projects again.
             var shortTitle = ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion);
             nodes.Add(new SummaryNetworkNode(
-                new SummaryNodeId(id.Value), id, root, shortTitle, shortTitle,
+                id, root, shortTitle, shortTitle,
                 new SummaryMarkers(false, false, false), item.Conversation.CreatedAt, ancestors, archived,
-                false, weights[id], item.FirstQuestion)
+                null, weights[id], item.FirstQuestion)
             {
                 IsUnexplored = item.IsUnexplored,
                 Import = marks.GetValueOrDefault(id),
@@ -113,20 +116,20 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
         }
 
         var edges = new List<SummaryNetworkEdge>();
-        var idOf = nodes.ToDictionary(n => n.Conversation, n => n.Id);
+        var listedIds = nodes.Select(n => n.Conversation).ToHashSet();
         var parentOf = listed.ToDictionary(c => c.Conversation.Id, c => c.Parent);
         foreach (var node in nodes)
         {
-            if (parentOf[node.Conversation] is { } parent && idOf.TryGetValue(parent, out var from))
+            if (parentOf[node.Conversation] is { } parent && listedIds.Contains(parent))
             {
-                edges.Add(new SummaryNetworkEdge(from, node.Id));
+                edges.Add(new SummaryNetworkEdge(parent, node.Conversation));
             }
         }
 
         var roots = nodes.Where(n => n.Root == n.Conversation).ToList();
         for (var i = 1; i < roots.Count; i++)
         {
-            edges.Add(new SummaryNetworkEdge(roots[i - 1].Id, roots[i].Id, SummaryNetworkEdgeKind.TimeThread));
+            edges.Add(new SummaryNetworkEdge(roots[i - 1].Conversation, roots[i].Conversation, SummaryNetworkEdgeKind.TimeThread));
         }
 
         return new SummaryNetworkProjection(nodes, edges);

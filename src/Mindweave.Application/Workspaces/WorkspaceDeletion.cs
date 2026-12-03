@@ -54,7 +54,6 @@ public sealed partial class WorkspaceDeletionService(
     StorageHealth health,
     GenerationCoordinator generation,
     ILogger<WorkspaceDeletionService> logger,
-    IWorkspaceNameCache names,
     Recommendations.RecommendationService recommendations,
     SummaryLinks.SummaryLinkService links,
     SummaryLinks.LinkSuggestionService suggestions,
@@ -134,14 +133,15 @@ public sealed partial class WorkspaceDeletionService(
         // Their task rows are gone with the commit; a title or naming still running is stopped and its late write finds nothing.
         await generation.CancelBackgroundAsync(result.Deleted.ToHashSet()).ConfigureAwait(false);
 
-        // Its kept names go with it (2026-11-11); its requests were recorded for it and went with the commit (v10 cascade).
-        await names.ForgetAsync(workspace, CancellationToken.None).ConfigureAwait(false);
+        // Its requests were recorded for it and went with the commit (v10 cascade), as did its workspace state (kept names,
+        // the network's hidden choices, the unsent first question). What follows stops work for it and drops what is held
+        // in memory.
 
         // Its recommendations went with the commit (v11 cascade); a request still running for it is stopped, and what was
         // remembered about it in memory goes (architecture §6: recommendations never hold a deletion up).
         await recommendations.ForgetAsync(workspace).ConfigureAwait(false);
 
-        // Its links and suggestions went with the commit (v13 cascade); its remembered 显示关联 goes too.
+        // Its links and suggestions went with the commit (v13 cascade); its 显示关联 chosen in this run goes too.
         await links.ForgetAsync(workspace).ConfigureAwait(false);
 
         // A 建议关联 request still running for it is stopped; its late result finds no workspace (§10.3.4, architecture §6).

@@ -31,7 +31,7 @@ public partial class LanguageSwitchTests
             UiInput.Click(window, Find<RadioButton>(PageViewOf(window), "TimelineViewButton"));
             window.UpdateLayout();
             Assert.True(network.IsTimeline);
-            var dot = network.Session.Projection.Nodes.Single(n => n.Conversation == summarized).Id;
+            var dot = summarized;
             network.Select(dot);
             var panned = new Viewport(123, -45, 1.7);
             network.Session.Viewport = panned;
@@ -47,7 +47,7 @@ public partial class LanguageSwitchTests
             Assert.Equal(SummaryNetworkViewMode.Timeline, again.Session.ViewMode);
             Assert.True(Find<RadioButton>(view, "TimelineViewButton").IsChecked);
             Assert.Equal(panned, CanvasOf(window).Current);
-            Assert.Equal(dot, again.Selected?.Id);
+            Assert.Equal(dot, again.Selected?.Conversation);
             LegendCard.Toggle(window);
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Solid line: branch" && t.IsEffectivelyVisible);
             window.Close();

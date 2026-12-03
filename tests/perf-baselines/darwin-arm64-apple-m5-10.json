@@ -1,0 +1,123 @@
+{
+  "machine": "darwin-arm64-apple-m5-10",
+  "recorded": "2026-12-02",
+  "reason": "First baseline (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet",
+  "cases": {
+    "answer: show 100k": {
+      "ms": 677.36,
+      "moment": "Opening"
+    },
+    "answer: show 30k": {
+      "ms": 211.38,
+      "moment": "Opening"
+    },
+    "conversation: open 60 turns": {
+      "ms": 730.26,
+      "moment": "Opening"
+    },
+    "conversation: open one answer of 100k": {
+      "ms": 764.71,
+      "moment": "Opening"
+    },
+    "conversation: open one answer of 30k": {
+      "ms": 254.3,
+      "moment": "Opening"
+    },
+    "conversation: render step after opening 60 turns": {
+      "ms": 63.91,
+      "moment": "Direct"
+    },
+    "network: load 1,000 conversations": {
+      "ms": 94.94,
+      "moment": "Opening"
+    },
+    "spatial layout: 1,000 sessions without branches": {
+      "ms": 70.35,
+      "moment": "Opening"
+    },
+    "spatial layout: 220 roots": {
+      "ms": 227.2,
+      "moment": "Opening"
+    },
+    "spatial layout: one binary tree": {
+      "ms": 85.02,
+      "moment": "Opening"
+    },
+    "spatial layout: one session with 1,000 branches": {
+      "ms": 94.44,
+      "moment": "Opening"
+    },
+    "statistics: all workspaces, by day": {
+      "ms": 54.9,
+      "moment": "Opening"
+    },
+    "statistics: all workspaces, by month": {
+      "ms": 54.74,
+      "moment": "Opening"
+    },
+    "statistics: one workspace, by month": {
+      "ms": 35.01,
+      "moment": "Opening"
+    },
+    "storage: backup before a delete": {
+      "ms": 73.2,
+      "moment": "Progress"
+    },
+    "storage: deepest branch context": {
+      "ms": 55.58,
+      "moment": "Opening"
+    },
+    "storage: list 1,000 conversations": {
+      "ms": 32.6,
+      "moment": "Opening"
+    },
+    "storage: load 200 turns": {
+      "ms": 30.54,
+      "moment": "Opening"
+    },
+    "stream in the app: chunk at 100k": {
+      "ms": 8.91,
+      "moment": "Direct"
+    },
+    "stream in the app: chunk at 30k": {
+      "ms": 4.86,
+      "moment": "Direct"
+    },
+    "stream: apply and lay out at 100k": {
+      "ms": 1.89,
+      "moment": "Direct"
+    },
+    "stream: apply and lay out at 10k": {
+      "ms": 0.34,
+      "moment": "Direct"
+    },
+    "stream: apply and lay out at 30k": {
+      "ms": 0.29,
+      "moment": "Direct"
+    },
+    "stream: apply and lay out at 60k": {
+      "ms": 0.56,
+      "moment": "Direct"
+    },
+    "stream: parse at 100k": {
+      "ms": 1.58,
+      "moment": "Direct"
+    },
+    "stream: parse at 10k": {
+      "ms": 0.12,
+      "moment": "Direct"
+    },
+    "stream: parse at 30k": {
+      "ms": 0.36,
+      "moment": "Direct"
+    },
+    "stream: parse at 60k": {
+      "ms": 0.86,
+      "moment": "Direct"
+    },
+    "timeline layout: 1,000 dots": {
+      "ms": 1.78,
+      "moment": "Opening"
+    }
+  }
+}

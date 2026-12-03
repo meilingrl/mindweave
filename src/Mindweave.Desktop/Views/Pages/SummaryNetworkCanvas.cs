@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.SummaryNetwork;
-using Mindweave.Core.Summaries;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 
@@ -53,7 +53,7 @@ public sealed class SummaryNetworkCanvas : Control
     private static readonly Typeface Face = new(FontFamily.Default);
     internal static readonly Cursor HandCursor = new(StandardCursorType.Hand);
 
-    private readonly Dictionary<SummaryNodeId, Vector> _offsets = [];
+    private readonly Dictionary<ConversationId, Vector> _offsets = [];
     private readonly DispatcherTimer _motion;
     private SummaryNetworkHomeViewModel? _page;
     private SummaryNetworkPalette? _palette;
@@ -66,7 +66,7 @@ public sealed class SummaryNetworkCanvas : Control
     /// The summary the last press of "关联到…" landed on: the second press of a double click there belongs to that pick,
     /// so it neither opens the summary (leaving the new link's note editor) nor links it again.
     /// </summary>
-    private SummaryNodeId? _picked;
+    private ConversationId? _picked;
 
     public SummaryNetworkCanvas()
     {
@@ -84,7 +84,7 @@ public sealed class SummaryNetworkCanvas : Control
     internal Viewport Current => _page?.Session.Viewport ?? Fit();
 
     /// <summary>The node under the pointer, if any (drawn larger, with a halo and its edges brightened).</summary>
-    internal SummaryNodeId? Hovered { get; private set; }
+    internal ConversationId? Hovered { get; private set; }
 
     /// <summary>The recommended node under the pointer, if any (its ring and line drawn stronger).</summary>
     internal RecommendationId? HoveredRecommendation { get; private set; }
@@ -362,7 +362,7 @@ public sealed class SummaryNetworkCanvas : Control
     }
 
     /// <summary>A label rectangle touches no other node's dot or summary ring as drawn.</summary>
-    private bool ClearOfOtherDots(SummaryNodeId self, Rect label, Dictionary<SummaryNodeId, Point> drawn) =>
+    private bool ClearOfOtherDots(ConversationId self, Rect label, Dictionary<ConversationId, Point> drawn) =>
         _page!.Nodes.Where(n => n.Id != self).All(n =>
         {
             var center = drawn[n.Id];
@@ -529,7 +529,7 @@ public sealed class SummaryNetworkCanvas : Control
     /// The nodes brought out while a dot with links is selected: it, its link partners and its
     /// path to the root. Empty otherwise, so nothing fades (design §8).
     /// </summary>
-    private HashSet<SummaryNodeId> LinkFocus()
+    private HashSet<ConversationId> LinkFocus()
     {
         if (_page?.Session.Selected is not { } selected)
         {
@@ -542,13 +542,13 @@ public sealed class SummaryNetworkCanvas : Control
             return [];
         }
 
-        var focus = new HashSet<SummaryNodeId>(_page.Trail) { selected };
+        var focus = new HashSet<ConversationId>(_page.Trail) { selected };
         focus.UnionWith(partners);
         return focus;
     }
 
     /// <summary>The two ends of the hovered link, if any: they come out like a hovered dot.</summary>
-    private HashSet<SummaryNodeId> HoveredLinkEnds() =>
+    private HashSet<ConversationId> HoveredLinkEnds() =>
         HoveredLink is { } hovered && _page?.LinkEdges.FirstOrDefault(l => l.Id == hovered) is { } link ? [link.A, link.B] : [];
 
     /// <summary>The suggestion whose words are under a control point (drawn last, so above summaries and their labels).</summary>
@@ -619,7 +619,7 @@ public sealed class SummaryNetworkCanvas : Control
     /// Where a spatial date sits (spec §4.4): beside the root dot, on the title's line of text, above it, or below it when
     /// an edge lifted the title up, so it stays inside the block the layout keeps free for the root (dot, title, and the room for a lifted title).
     /// </summary>
-    private static Point SpatialDateOrigin(NodeView node, Point center, FormattedText date, ILookup<SummaryNodeId, Point> incident, double labelSize)
+    private static Point SpatialDateOrigin(NodeView node, Point center, FormattedText date, ILookup<ConversationId, Point> incident, double labelSize)
     {
         var title = Text(SummaryNetworkLayout.Label(node.ShortTitle, node.HasCandidate), labelSize, Brushes.Black);
         var radius = RadiusOf(node);

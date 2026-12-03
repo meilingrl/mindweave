@@ -10,7 +10,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Summaries;
-using Mindweave.Core.Summaries;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.Views;
@@ -74,7 +73,7 @@ public class SummaryNetworkCanvasTests
         network.Select(leaf.Id);
 
         var middle = network.Nodes.Single(n => !n.HasSummary);
-        Assert.Equal(new HashSet<Core.Summaries.SummaryNodeId> { leaf.Id, middle.Id, root.Id }, network.Trail);
+        Assert.Equal(new HashSet<Core.Conversations.ConversationId> { leaf.Id, middle.Id, root.Id }, network.Trail);
         var nodes = canvas.PaintNodes();
         Assert.True(nodes.Single(p => p.Node.Id == root.Id).OnTrail);
         Assert.False(nodes.Single(p => p.Node.Id == sibling.Id).OnTrail);
@@ -301,8 +300,8 @@ public class SummaryNetworkCanvasTests
     public async Task Hit_boxes_stay_apart_while_labels_show_and_every_dot_is_clickable_at_the_smallest_zoom()
     {
         // Two nodes as close as the layout allows, one above the other.
-        var upper = new NodeView(new SummaryNodeId(Guid.NewGuid()), "上面的知识点", "上", 0, 0, true, false, SummaryNetworkLayout.LabelWidth("上面的知识点"));
-        var lower = upper with { Id = new SummaryNodeId(Guid.NewGuid()), Y = SummaryNetworkLayout.NodeHeight };
+        var upper = new NodeView(Core.Conversations.ConversationId.New(), "上面的知识点", "上", 0, 0, true, false, SummaryNetworkLayout.LabelWidth("上面的知识点"), HasSummary: true);
+        var lower = upper with { Id = Core.Conversations.ConversationId.New(), Y = SummaryNetworkLayout.NodeHeight };
         foreach (var zoom in new[] { 0.46, 1.0 })
         {
             var a = SummaryNetworkGeometry.HitBox(new Point(100, 100), upper, zoom, labelVisible: true);
@@ -311,7 +310,7 @@ public class SummaryNetworkCanvasTests
         }
 
         // Side by side at the layout's padding: also apart.
-        var right = upper with { Id = new SummaryNodeId(Guid.NewGuid()), X = SummaryNetworkLayout.BoxRight(0, upper.LabelWidth) + SummaryNetworkLayout.LabelPadding + SummaryNetworkLayout.NodeRadius };
+        var right = upper with { Id = Core.Conversations.ConversationId.New(), X = SummaryNetworkLayout.BoxRight(0, upper.LabelWidth) + SummaryNetworkLayout.LabelPadding + SummaryNetworkLayout.NodeRadius };
         Assert.False(SummaryNetworkGeometry.HitBox(new Point(0, 0), upper, 0.46, true).Intersects(SummaryNetworkGeometry.HitBox(new Point(right.X * 0.46, 0), right, 0.46, true)));
 
         await using var app = DesktopHarness.Create();
@@ -406,8 +405,8 @@ public class SummaryNetworkCanvasTests
         var summaries = app.Services.GetRequiredService<SummaryService>();
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         var read = network.Nodes.Single(n => n.ShortTitle == "铁轨");
-        var entry = (await summaries.GetAsync(read.Id, CancellationToken.None))!;
-        await summaries.SetReadAsync(read.Id, entry.Current.Id, true, CancellationToken.None);
+        var entry = (await summaries.GetAsync(network.SummaryOf(read.Id), CancellationToken.None))!;
+        await summaries.SetReadAsync(network.SummaryOf(read.Id), entry.Current.Id, true, CancellationToken.None);
         await UiWait.UntilAsync(() => network.Items.Any(i => i.Node == read.Id && !i.Unread));
         T Named<T>(string name)
             where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);

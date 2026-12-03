@@ -46,14 +46,14 @@ public interface ISummaryLinks
     Task SetHiddenAsync(WorkspaceId workspace, bool hidden, CancellationToken cancellationToken);
 }
 
-public sealed class SummaryLinkService(ISummaryLinkStore store, IPreferenceStore preferences, StorageHealth health, IClock clock) : ISummaryLinks
+public sealed class SummaryLinkService(ISummaryLinkStore store, IWorkspaceState workspaceState, StorageHealth health, IClock clock) : ISummaryLinks
 {
-    /// <summary>Preference key (with the workspace appended) holding "1" while the network hides links; absent when shown.</summary>
+    /// <summary>Stored key prefix of the workspace state holding "1" while the network hides links; absent when shown.</summary>
     public const string HiddenKeyPrefix = "summary.links.hidden:";
 
+    // 显示关联 / 隐藏关联 chosen in this run. Memory holds only what was chosen here; anything else is read from the store.
     private readonly Lock _lock = new();
     private readonly Dictionary<WorkspaceId, bool> _hidden = [];
-    private readonly HashSet<WorkspaceId> _forgotten = [];
 
     public event EventHandler<WorkspaceId>? Changed;
 
@@ -109,17 +109,17 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IPreferenceStore
     {
         lock (_lock)
         {
-            if (_hidden.TryGetValue(workspace, out var known))
+            if (_hidden.TryGetValue(workspace, out var chosen))
             {
-                return known;
+                return chosen;
             }
         }
 
-        var hidden = await preferences.GetAsync(HiddenKeyPrefix + workspace, cancellationToken).ConfigureAwait(false) == "1";
+        var hidden = await workspaceState.GetAsync(workspace, HiddenKeyPrefix, cancellationToken).ConfigureAwait(false) == "1";
         lock (_lock)
         {
-            // A choice made while this read ran wins over what was stored before it.
-            return _hidden.TryAdd(workspace, hidden) ? hidden : _hidden[workspace];
+            // A choice made while this read ran wins over what was stored before it. What was read is not kept.
+            return _hidden.TryGetValue(workspace, out var chosen) ? chosen : hidden;
         }
     }
 
@@ -128,45 +128,41 @@ public sealed class SummaryLinkService(ISummaryLinkStore store, IPreferenceStore
         lock (_lock)
         {
             _hidden[workspace] = hidden;
-            _forgotten.Remove(workspace);
         }
 
         Changed?.Invoke(this, workspace);
-        var key = HiddenKeyPrefix + workspace;
-        if (hidden)
+        if (!hidden)
         {
-            await preferences.SetAsync(key, "1", cancellationToken).ConfigureAwait(false);
-            bool forgotten;
+            await workspaceState.RemoveAsync(workspace, HiddenKeyPrefix, cancellationToken).ConfigureAwait(false);
+        }
+        else if (!await workspaceState.SetAsync(workspace, HiddenKeyPrefix, "1", cancellationToken).ConfigureAwait(false))
+        {
+            // A click that landed after the workspace was deleted: nothing was kept, and nothing is held for it either.
             lock (_lock)
             {
-                forgotten = _forgotten.Contains(workspace);
+                if (_hidden.TryGetValue(workspace, out var chosen) && chosen)
+                {
+                    _hidden.Remove(workspace);
+                }
             }
-
-            // The workspace was deleted while this was written: the late key goes too.
-            if (forgotten)
-            {
-                await preferences.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            await preferences.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <summary>A link of the workspace was made elsewhere (a suggestion accepted, <see cref="LinkSuggestionService"/>).</summary>
     internal void RaiseChanged(WorkspaceId workspace) => Changed?.Invoke(this, workspace);
 
-    /// <summary>The workspace was deleted: its links went with the commit (v13 cascade); its remembered 显示关联 goes too.</summary>
-    public async Task ForgetAsync(WorkspaceId workspace)
+    /// <summary>
+    /// The workspace was deleted: its links went with the commit (v13 cascade), and so did its stored 显示关联 (workspace
+    /// state); what was chosen for it in this run goes too.
+    /// </summary>
+    public Task ForgetAsync(WorkspaceId workspace)
     {
         lock (_lock)
         {
             _hidden.Remove(workspace);
-            _forgotten.Add(workspace);
         }
 
-        await preferences.RemoveAsync(HiddenKeyPrefix + workspace, CancellationToken.None).ConfigureAwait(false);
+        return Task.CompletedTask;
     }
 
     private static string? CheckNote(string? note)

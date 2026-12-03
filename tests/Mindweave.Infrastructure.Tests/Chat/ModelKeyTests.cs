@@ -142,9 +142,7 @@ public class ModelKeyTests
         credentials.Items["c/left-behind"] = "sk-old";
         credentials.Items[active] = "sk-test";
         using var sweep = TestKeySweep.For(database, store, credentials);
-        var startup = new StartupCoordinator(
-            database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),
-            NullLogger<StartupCoordinator>.Instance, new NoResources(), sweep);
+        var startup = TestStartup.For(database, store, sweep);
 
         Assert.IsType<StartupOutcome.ReadyToWork>(await startup.StartAsync(Ct));
         await sweep.Latest;

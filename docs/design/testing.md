@@ -15,7 +15,7 @@ Settled after the test health check on 2026-11-15 (at the time 1,157 tests, abou
 
 Existing categories (the `Category` attribute): `FaultInjection`, `Performance`, `Gallery`, `RealApi`, `Trial`, `Quarantine`. By default, depending on environment variables or attributes, all but `FaultInjection` do not run or do not block.
 
-- **Performance** (`scripts/perf.sh`) also runs in the `performance` workflow on every push to `main`, at three times the local budgets (`PerfBudget`; on a CI runner the factor is 3, `MINDWEAVE_PERF_BUDGET_SCALE` sets it anywhere). It is a workflow of its own and never blocks: "CI passes on `main`" means the `ci` workflow. A red run there is a regression to look at. The gallery stays manual.
+- **Performance** (`scripts/perf.sh`, see "Performance" below) also runs in the `performance` workflow on every push to `main`. It is a workflow of its own and never blocks: "CI passes on `main`" means the `ci` workflow. A red run there is a slowdown to look at. The gallery stays manual.
 - **The real key store** (`PlatformCredentialStoreTests`, `MINDWEAVE_CREDENTIAL_TESTS=1`) runs on Windows CI and in `full` on macOS, where the Keychain raised no prompt (tried 2026-11-27). Each run makes and deletes its own items under a throw-away name.
 
 ## Desktop test shards
@@ -38,6 +38,17 @@ Avalonia headless tests have only one UI thread per process, so desktop tests in
 - A new test over budget must have a reason (a real child process, a real lock wait, and so on); where `ManualTime` can advance time, do not use real waits.
 - Data rules go in Infrastructure tests (fast, can run in parallel); desktop tests only verify what is seen in the UI and how it is wired, and do not verify storage behavior again.
 - A new page, form or menu gets a scene in `CutOffPagesTests`, which checks in both languages, at the first and at the smallest window size, that nothing is cut off and no controls lie over each other. A name that comes from a person, a model, a web page or a tool server is also shown there at its longest, and a scene sets the names it shows instead of waiting for generated ones.
+
+## Performance
+
+D-051 (2026-12-02) sets what a performance limit is: something a person would notice, or a slowdown against a measured baseline. The fixed budgets chosen when each test was written are gone.
+
+- **Each measured moment is a case with a class** (`PerfCase`, `PerfMoment` in `Mindweave.Testing`). A direct reaction (a click, typing, a streamed chunk) is about 0.1 s; opening a page, a conversation or the network is about 1 s; anything longer shows a visible progress state and has no time limit. A step inside a moment takes the moment's class: the storage read of a conversation is part of opening it. A case past its class fails its test. On a CI runner the classes are three times as long (`PerfBudget.Scale`; `MINDWEAVE_PERF_BUDGET_SCALE` sets it anywhere), a coarse guard only.
+- **Each case is compared with a baseline recorded on the same machine.** `tests/perf-baselines/<machine>.json` holds one time per case; the machine is the system, the architecture, the processor and its count (`scripts/perf-baseline.py machine`). A case more than 25% and more than 2 ms slower than its baseline is flagged and `scripts/perf.sh` fails. A flagged run is measured once more and each case keeps its faster time, so one slow moment of a shared machine is not a slowdown. On a machine with no baseline only the classes apply.
+- **A slower time accepted on purpose updates the baseline in the same commit, with the reason**: `scripts/perf.sh record "REASON"` measures every case and writes the file; each case it records as more than 25% slower carries the reason and the date. A new case, or a new machine, is recorded the same way. For a CI runner the `performance` workflow's step summary holds the results of its run; they are recorded with `scripts/perf-baseline.py record --reason "REASON" FILE` and committed.
+- **The cases run one at a time**, never beside each other or beside other work: on 2026-12-02 the 1,000-dot spatial layout took about 210 ms alone and 480–550 ms beside the other cases (health check M-1). Measure on a quiet machine; a baseline recorded under load hides the next slowdown.
+- **Sizes come from real use, with a stated margin.** The sizes in the cases (1,000 conversations, a conversation of 200 turns, 60 turns of 2,500 characters, answers of 30,000 and 100,000 characters, 2,000 conversations and 20,000 requests for the statistics) were set when the tests were written and are not yet checked against real use. When they are, each case states its real size and the margin.
+- **Times accepted on 2026-12-02** (health check M-1, profiled): opening 60 turns takes about 0.75 s on the development Mac, inside the 1 s class. Nearly all of it is building the 120 rows' controls while the answers wait to render (a question row is 74 controls); making rows lighter is code finding C3-1. The 1,000-dot spatial layout takes about 0.2 s alone, inside its class; most of it is the force settling and packing, which decide where dots land, so a faster version changes the look and is not a cheap gain.
 
 ## Intermittent failures
 

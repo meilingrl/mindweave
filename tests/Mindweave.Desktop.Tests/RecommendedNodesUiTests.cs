@@ -133,7 +133,7 @@ public class RecommendedNodesUiTests
         var summary = canvas.PaintNodes()[0];
         UiInput.Click(window, canvas, at: summary.Center);
         Assert.Null(network.SelectedRecommendation);
-        Assert.Equal(summary.Node.Id, network.Selected?.Id);
+        Assert.Equal(summary.Node.Id, network.Selected?.Conversation);
         Assert.False(Find<StackPanel>(window, "RecommendationDetailPanel").IsEffectivelyVisible);
         window.Close();
     }
@@ -184,7 +184,7 @@ public class RecommendedNodesUiTests
         Assert.Equal(RecommendationState.Used, row.State);
 
         // The conversation remembers the node and its basis (requirements §10.3.5).
-        Assert.Equal((recommended.Id.ToString(), "node", recommended.Basis.ToString()), await RecommendedQuestionsUiTests.StartingAsync(app, made));
+        Assert.Equal((recommended.Id.ToString(), "node", recommended.Recommendation.Basis.ToString()), await RecommendedQuestionsUiTests.StartingAsync(app, made));
 
         // Gone from the network, and its slot is not filled by itself.
         await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 0);

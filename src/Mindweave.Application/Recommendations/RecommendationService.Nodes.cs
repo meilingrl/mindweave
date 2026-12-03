@@ -114,43 +114,28 @@ public sealed partial class RecommendationService
     {
         lock (_gate)
         {
-            if (_forgotten.Contains(workspace))
-            {
-                return;
-            }
-
             // Applies at once for this run, even when the write then fails (as the other hints).
             _hidden[workspace] = hidden;
         }
 
         Changed?.Invoke(this, workspace);
-        var key = NodesHiddenKeyPrefix + workspace;
-        if (hidden)
+        if (!hidden)
         {
-            await _preferences.SetAsync(key, "1", cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            await _preferences.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
-        }
+            await _workspaceState.RemoveAsync(workspace, NodesHiddenKeyPrefix, cancellationToken).ConfigureAwait(false);
 
-        if (hidden)
-        {
-            bool forgotten;
-            lock (_gate)
-            {
-                forgotten = _forgotten.Contains(workspace);
-            }
-
-            if (forgotten)
-            {
-                await _preferences.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        else
-        {
             // Shown again: what was not prepared while hidden may be prepared now.
             Arm(workspace, RecommendationKind.Node, opened: false);
+        }
+        else if (!await _workspaceState.SetAsync(workspace, NodesHiddenKeyPrefix, "1", cancellationToken).ConfigureAwait(false))
+        {
+            // A click that landed after the workspace was deleted: nothing was kept, and nothing is held for it either.
+            lock (_gate)
+            {
+                if (_hidden.TryGetValue(workspace, out var chosen) && chosen)
+                {
+                    _hidden.Remove(workspace);
+                }
+            }
         }
     }
 
@@ -158,23 +143,18 @@ public sealed partial class RecommendationService
     {
         lock (_gate)
         {
-            if (_hidden.TryGetValue(workspace, out var known))
+            if (_hidden.TryGetValue(workspace, out var chosen))
             {
-                return known;
+                return chosen;
             }
         }
 
-        var hidden = await _preferences.GetAsync(NodesHiddenKeyPrefix + workspace, cancellationToken).ConfigureAwait(false) == "1";
+        var hidden = await _workspaceState.GetAsync(workspace, NodesHiddenKeyPrefix, cancellationToken).ConfigureAwait(false) == "1";
         lock (_gate)
         {
-            if (!_forgotten.Contains(workspace))
-            {
-                _hidden.TryAdd(workspace, hidden);
-                return _hidden[workspace];
-            }
+            // A choice made while this read ran wins over what was stored before it. What was read is not kept.
+            return _hidden.TryGetValue(workspace, out var chosen) ? chosen : hidden;
         }
-
-        return hidden;
     }
 
     /// <summary>
@@ -195,7 +175,7 @@ public sealed partial class RecommendationService
         var key = (workspace, RecommendationKind.Node);
         lock (_gate)
         {
-            if (_running.ContainsKey(key) || _forgotten.Contains(workspace))
+            if (_running.ContainsKey(key))
             {
                 return;
             }
@@ -292,46 +272,9 @@ public sealed partial class RecommendationService
     }
 
     private async Task<NodePlan?> ReadPlanAsync(WorkspaceId workspace) =>
-        NodePlan.Parse(await _preferences.GetAsync(NodePlanKeyPrefix + workspace, CancellationToken.None).ConfigureAwait(false));
+        NodePlan.Parse(await _workspaceState.GetAsync(workspace, NodePlanKeyPrefix, CancellationToken.None).ConfigureAwait(false));
 
-    private async Task WritePlanAsync(WorkspaceId workspace, NodePlan plan)
-    {
-        lock (_gate)
-        {
-            if (_forgotten.Contains(workspace))
-            {
-                return;
-            }
-        }
-
-        var key = NodePlanKeyPrefix + workspace;
-        await _preferences.SetAsync(key, plan.Format(), CancellationToken.None).ConfigureAwait(false);
-
-        // Deleted while this was written: the forgetting may have run first, so it is done again.
-        bool forgotten;
-        lock (_gate)
-        {
-            forgotten = _forgotten.Contains(workspace);
-        }
-
-        if (forgotten)
-        {
-            await _preferences.RemoveAsync(key, CancellationToken.None).ConfigureAwait(false);
-        }
-    }
-
-    private async Task ForgetPreferencesAsync(WorkspaceId workspace)
-    {
-        try
-        {
-            await _preferences.RemoveAsync(NodePlanKeyPrefix + workspace, CancellationToken.None).ConfigureAwait(false);
-            await _preferences.RemoveAsync(NodesHiddenKeyPrefix + workspace, CancellationToken.None).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Deleting the workspace already succeeded; two leftover keys name nothing that exists.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogCrashed(_logger, ex);
-        }
-    }
+    /// <summary>Kept only while the workspace exists: a plan written after its delete lands nowhere (false).</summary>
+    private Task<bool> WritePlanAsync(WorkspaceId workspace, NodePlan plan) =>
+        _workspaceState.SetAsync(workspace, NodePlanKeyPrefix, plan.Format(), CancellationToken.None);
 }

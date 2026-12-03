@@ -40,20 +40,49 @@ public class LayeringTests
             f => File.ReadAllText(f).Contains("using ModelContextProtocol", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Desktop_mentions_infrastructure_only_in_the_composition_files()
+    /// <summary>
+    /// The composition types: the only Desktop types that may use Infrastructure (architecture §2, "references
+    /// Infrastructure only at startup composition"). They are the types of <c>Program.cs</c>, <c>CompositionRoot.cs</c>
+    /// and <c>AppHost.cs</c>.
+    /// </summary>
+    private static readonly HashSet<string> Composition = new(StringComparer.Ordinal)
     {
-        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Program.cs", "CompositionRoot.cs", "AppHost.cs" };
-        var desktop = Path.Combine(RepositoryRoot(), "src", "Mindweave.Desktop");
-        var offenders = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
-            .Where(f => f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".axaml", StringComparison.Ordinal))
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                     && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => !allowed.Contains(Path.GetFileName(f)))
-            .Where(f => File.ReadAllText(f).Contains("Mindweave.Infrastructure", StringComparison.Ordinal))
-            .Select(Path.GetFileName)
+        "Mindweave.Desktop.Program",
+        "Mindweave.Desktop.CompositionRoot",
+        "Mindweave.Desktop.AppHost",
+        "Mindweave.Desktop.AppSession",
+        "Mindweave.Desktop.AppHostLog",
+    };
+
+    /// <summary>
+    /// Checked on the compiled types (health check P6-1): a relative name such as <c>Infrastructure.Hosting.AppPaths</c>,
+    /// a <c>global using</c> or a <c>var</c> is caught as well as the full name. Every Desktop type other than the
+    /// composition types, with its nested and compiler-generated types, uses no Infrastructure type in a signature, a
+    /// field, a local or a method body.
+    /// </summary>
+    [Fact]
+    public void Desktop_uses_infrastructure_only_in_the_composition_types()
+    {
+        var desktop = typeof(Mindweave.Desktop.CompositionRoot).Assembly;
+        var composition = desktop.GetTypes().Where(t => Composition.Contains(t.FullName!)).Select(t => t.FullName).ToHashSet();
+        Assert.Equal(Composition.Order(StringComparer.Ordinal), composition.Order(StringComparer.Ordinal));
+
+        var offenders = desktop.GetTypes()
+            .Where(t => !Composition.Contains(TypeUse.Outermost(t).FullName!))
+            .SelectMany(t => TypeUse.Of(t).Where(u => u.Assembly == Infrastructure).Select(u => $"{TypeUse.Outermost(t).FullName} uses {u.FullName}"))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Empty(offenders);
+    }
+
+    /// <summary>The type check sees a use written with a relative name; a sample proves it is not blind.</summary>
+    [Fact]
+    public void The_infrastructure_check_sees_a_relative_name_in_a_method_body()
+    {
+        Assert.Contains(TypeUse.WithNested(typeof(Samples.UsesInfrastructureInABody)), u => u.Assembly == Infrastructure);
+        Assert.Contains(TypeUse.WithNested(typeof(Samples.UsesInfrastructureInALambda)), u => u.Assembly == Infrastructure);
+        Assert.DoesNotContain(TypeUse.WithNested(typeof(Samples.UsesNoInfrastructure)), u => u.Assembly == Infrastructure);
     }
 
     private static string[] References(Assembly assembly) =>

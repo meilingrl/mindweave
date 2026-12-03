@@ -65,7 +65,7 @@ public sealed partial class App : Avalonia.Application
                 session.Logger("Mindweave.UI"));
             desktop.Exit += (_, _) => guard.Dispose();
             desktop.ShutdownRequested += (_, e) => OnShutdownRequested(session.RootViewModel, e);
-            _host.Instance.StartListening(() => Dispatcher.UIThread.Post(window.BringToFront));
+            _host.ListenForSecondStart(() => Dispatcher.UIThread.Post(window.BringToFront));
             Dispatcher.UIThread.Post(async () => await session.View.GetRequiredService<AppStartup>().RunAsync());
         }
 

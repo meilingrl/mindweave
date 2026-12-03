@@ -313,8 +313,7 @@ public class KeySweepTests
         JsonSerializer.Deserialize<string[]>((await preferences.GetAsync(KeySweep.SeenKey, Ct))!)!;
 
     private static StartupCoordinator Startup(SqliteDatabase database, SqliteConversationStore store, KeySweep sweep) =>
-        new(database, new SqliteWorkspaceStore(database), store, new SystemClock(), new SqliteLocationStore(database, new SystemClock()),
-            NullLogger<StartupCoordinator>.Instance, new NoResources(), sweep);
+        TestStartup.For(database, store, sweep);
 
     /// <summary>The sweep's clock, fixed, so a loaded machine cannot move "just before" out of the margin.</summary>
     private sealed class FixedClock(DateTimeOffset now) : IClock

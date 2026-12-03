@@ -89,7 +89,7 @@ public class UiPointsGalleryTests
             var network = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
             await network.Loaded;
             await UiWait.UntilAsync(() => network.Nodes.Count > 0);
-            network.Select(network.Session.Projection.Nodes[0].Id);
+            network.Select(network.Session.Projection.Nodes[0].Conversation);
             LegendCard.Toggle(window);
             await SettleAsync(window);
             Capture(window, $"points-3-network-{look}");

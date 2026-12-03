@@ -4,7 +4,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Summaries;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
@@ -34,7 +33,7 @@ public class SummaryNetworkPointerTests
         window.MouseMove(at);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
-        Assert.Equal(node.Id, network.Selected?.Id);
+        Assert.Equal(node.Id, network.Selected?.Conversation);
         Assert.Equal(before, Positions(network));
         Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
 
@@ -81,7 +80,7 @@ public class SummaryNetworkPointerTests
 
         Drag(window, canvas, canvas.ToScreen(node.X, node.Y), new Vector(60, 40));
 
-        Assert.Equal(node.Id, network.Selected?.Id);
+        Assert.Equal(node.Id, network.Selected?.Conversation);
         Assert.Equal(before, Positions(network));
         Assert.Equal(viewport, canvas.Current);
         window.Close();
@@ -123,6 +122,6 @@ public class SummaryNetworkPointerTests
         window.MouseUp(InWindow(from + by), MouseButton.Left);
     }
 
-    private static Dictionary<SummaryNodeId, NodePosition> Positions(SummaryNetworkHomeViewModel network) =>
+    private static Dictionary<Core.Conversations.ConversationId, NodePosition> Positions(SummaryNetworkHomeViewModel network) =>
         network.Nodes.ToDictionary(n => n.Id, n => new NodePosition(n.X, n.Y));
 }

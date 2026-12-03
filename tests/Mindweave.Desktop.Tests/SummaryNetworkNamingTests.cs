@@ -56,7 +56,7 @@ public class SummaryNetworkNamingTests
         window.UpdateLayout();
         window.UpdateLayout();
 
-        var id = network.Session.Projection.Nodes.Single(n => n.Conversation == longOne).Id;
+        var id = longOne;
         Assert.Equal("一个很长的提问", network.Items.Single(i => i.Node == id).DisplayName);
         var list = Find<ItemsControl>(window.GetVisualDescendants().OfType<SummaryNetworkHomeView>().Single(), "SummaryList");
         var rows = list.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("list-name")).ToList();
@@ -65,7 +65,7 @@ public class SummaryNetworkNamingTests
         Assert.Equal("一个很长的提问", row.Content);
         Assert.True(row.Bounds.Width < list.Bounds.Width, $"the row is {row.Bounds.Width} wide in a list of {list.Bounds.Width}");
 
-        var plainId = network.Session.Projection.Nodes.Single(n => n.Conversation == plain).Id;
+        var plainId = plain;
         Assert.False(rows.Single(b => Equals(b.CommandParameter, plainId)).Classes.Contains("read"), "a row without a summary is muted as read");
         Screenshots.Capture(window, "session-network-list-long-question");
         window.Close();
@@ -104,10 +104,10 @@ public class SummaryNetworkNamingTests
         foreach (var conversation in new[] { branch, plain, bare })
         {
             var node = network.Session.Projection.Nodes.Single(n => n.Conversation == conversation);
-            network.Select(node.Id);
-            Assert.Equal(sidebar[conversation], network.Nodes.Single(n => n.Id == node.Id).ShortTitle);
+            network.Select(node.Conversation);
+            Assert.Equal(sidebar[conversation], network.Nodes.Single(n => n.Id == node.Conversation).ShortTitle);
             Assert.Equal(sidebar[conversation], network.Selected!.DisplayName);
-            Assert.Equal(sidebar[conversation], network.Items.Single(i => i.Node == node.Id).DisplayName);
+            Assert.Equal(sidebar[conversation], network.Items.Single(i => i.Node == node.Conversation).DisplayName);
         }
 
         Assert.NotEqual(sidebar[summarized], network.Nodes.Single(n => n.HasSummary).ShortTitle);

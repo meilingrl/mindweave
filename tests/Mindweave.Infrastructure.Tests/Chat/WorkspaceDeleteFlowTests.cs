@@ -78,7 +78,7 @@ public class WorkspaceDeleteFlowTests
         Assert.True(await h.Reading.FlushAsync());
         var kept = await h.Database.ReadAsync(
             c => c.Scalar<string>(null, "SELECT group_concat(key || '=' || value) FROM app_state WHERE key LIKE 'pref:draft.new-exploration:%';"), Ct);
-        Assert.Equal($"pref:{Application.Reading.ReadingStateService.NewDraftKey(other)}=留下的草稿", kept);
+        Assert.Equal($"pref:{Application.Reading.ReadingStateService.NewDraftKeyPrefix}{other}=留下的草稿", kept);
         Assert.Equal(string.Empty, await h.Reading.GetNewDraftAsync(h.Workspace, Ct));
     }
 
@@ -171,7 +171,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.NameCache, h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
 
         var outcome = await deletion.DeleteAsync(h.Workspace, Ct);
 
@@ -212,7 +212,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.NameCache, h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
 
         await Assert.ThrowsAsync<StorageWriteException>(() => deletion.DeleteAsync(h.Workspace, Ct));
 
