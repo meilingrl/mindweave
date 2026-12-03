@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Mindweave.Application.Languages;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Storage;
@@ -53,7 +52,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             {
                 var id = ("$c", (object?)conversation.ToString());
                 using var command = connection.Command(null, """
-                    SELECT key_points, covers_seq, language, generation_id, generated_at FROM recap WHERE conversation_id = $c;
+                    SELECT key_points, covers_seq, generation_id, generated_at FROM recap WHERE conversation_id = $c;
                     """, id);
                 using var reader = command.ExecuteReader();
                 if (!reader.Read())
@@ -63,9 +62,8 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
 
                 var keyPoints = JsonSerializer.Deserialize<List<string>>(reader.GetString(0)) ?? [];
                 var coversSeq = reader.GetInt32(1);
-                var language = SqlNames.ParseLanguage(reader.GetString(2));
-                var generation = Guid.ParseExact(reader.GetString(3), "D");
-                var at = reader.Time(4);
+                var generation = Guid.ParseExact(reader.GetString(2), "D");
+                var at = reader.Time(3);
 
                 using var questions = connection.Command(null, """
                     SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
@@ -80,7 +78,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                 var later = connection.Scalar<long>(null, """
                     SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
                     """, id, ("$covers", coversSeq)) > 0;
-                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, language, generation, at) { IsOlder = later };
+                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
             },
             cancellationToken);
 
@@ -123,7 +121,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             },
             cancellationToken);
 
-    public Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, UiLanguage language, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken)
+    public Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentOutOfRangeException.ThrowIfNegative(coversSeq);
@@ -165,12 +163,12 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                 var generation = ("$gen", (object?)generationId.ToString("D"));
                 var time = ("$at", (object?)at.Ms());
                 connection.Execute(transaction, """
-                    INSERT INTO recap (conversation_id, key_points, covers_seq, language, generation_id, generated_at)
-                    VALUES ($c, $points, $covers, $lang, $gen, $at)
+                    INSERT INTO recap (conversation_id, key_points, covers_seq, generation_id, generated_at)
+                    VALUES ($c, $points, $covers, $gen, $at)
                     ON CONFLICT (conversation_id) DO UPDATE SET
-                        key_points = excluded.key_points, covers_seq = excluded.covers_seq, language = excluded.language,
+                        key_points = excluded.key_points, covers_seq = excluded.covers_seq,
                         generation_id = excluded.generation_id, generated_at = excluded.generated_at;
-                    """, c, ("$points", JsonSerializer.Serialize(draft.KeyPoints)), covers, ("$lang", SqlNames.Of(language)), generation, time);
+                    """, c, ("$points", JsonSerializer.Serialize(draft.KeyPoints)), covers, generation, time);
 
                 var seq = 0;
                 foreach (var question in draft.Questions)

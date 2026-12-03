@@ -292,7 +292,6 @@ public class PromptLibraryTests
         ["瓦特改良了冷凝器"],
         [new OpenQuestion(new OpenQuestionId(Guid.Empty), new ConversationId(Guid.Empty), "为什么铁轨是钢的？", OpenQuestionState.Open)],
         3,
-        UiLanguage.Chinese,
         Guid.Empty,
         DateTimeOffset.UnixEpoch);
 

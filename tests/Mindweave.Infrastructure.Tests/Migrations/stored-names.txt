@@ -154,7 +154,6 @@ column recap.covers_seq INTEGER
 column recap.generated_at INTEGER
 column recap.generation_id TEXT
 column recap.key_points TEXT
-column recap.language TEXT
 column recap_question.conversation_id TEXT
 column recap_question.generation_id TEXT
 column recap_question.id TEXT
@@ -554,5 +553,3 @@ value ToolResultStatus succeeded
 value ToolRisk local_read
 value ToolRisk network_read
 value ToolRisk side_effect
-value UiLanguage en
-value UiLanguage zh

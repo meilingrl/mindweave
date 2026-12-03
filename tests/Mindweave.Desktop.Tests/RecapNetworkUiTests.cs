@@ -6,7 +6,6 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Languages;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Preferences;
@@ -191,7 +190,7 @@ public class RecapNetworkUiTests
         var messages = (await app.Services.GetRequiredService<ConversationService>().LoadAsync(conversation, CancellationToken.None))!.Messages;
         var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete }).Max(m => m.Seq);
         Assert.True(await app.Services.GetRequiredService<IRecapStore>().SaveAsync(
-            conversation, new RecapDraft(keyPoints, questions), covers, UiLanguage.Chinese, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
+            conversation, new RecapDraft(keyPoints, questions), covers, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
     }
 
     /// <summary>Three questions in all: enough, in a workspace this small, for the conversation to be due once it rests.</summary>

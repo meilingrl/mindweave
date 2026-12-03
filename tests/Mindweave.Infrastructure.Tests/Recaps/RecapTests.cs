@@ -1,6 +1,5 @@
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
@@ -69,7 +68,7 @@ public class RecapTests
             M(8, MessageRole.User, "问四"), M(9, MessageRole.Assistant, big),
             M(10, MessageRole.User, "问五"), M(11, MessageRole.Assistant, "失败了", MessageState.Failed),
         ];
-        var earlier = new ConversationRecap(conversation, ["旧要点"], [], 1, UiLanguage.Chinese, Guid.Empty, at);
+        var earlier = new ConversationRecap(conversation, ["旧要点"], [], 1, Guid.Empty, at);
 
         var input = RecapPrompt.SelectInput("蒸汽机车", messages, earlier, ["火车"])!;
 
@@ -93,7 +92,7 @@ public class RecapTests
         await h.AskAsync(conversation, "谁发明的");
         var store = h.Get<IRecapStore>();
 
-        Assert.False(await store.SaveAsync(conversation, Draft("旧的要点"), first.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.False(await store.SaveAsync(conversation, Draft("旧的要点"), first.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
         Assert.Null(await store.GetAsync(conversation, Ct));
     }
 
@@ -104,7 +103,7 @@ public class RecapTests
         var (conversation, answer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         var store = h.Get<IRecapStore>();
         var recaps = h.Get<IRecaps>();
-        Assert.True(await store.SaveAsync(conversation, Draft("要点一", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), answer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(conversation, Draft("要点一", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
         var questions = (await store.GetAsync(conversation, Ct))!.Questions;
         var changed = new List<RecapChange>();
         recaps.Changed += (_, change) => changed.Add(change);
@@ -114,7 +113,7 @@ public class RecapTests
         Assert.Equal([new RecapChange(h.Workspace, conversation)], changed);
         Assert.Equal(new RecapMark(1), (await store.MarksAsync(h.Workspace, Ct))[conversation]);
 
-        Assert.True(await store.SaveAsync(conversation, Draft("要点二", "为什么铁轨 是钢的", "铁路何时出现？"), answer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(conversation, Draft("要点二", "为什么铁轨 是钢的", "铁路何时出现？"), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
 
         var recap = (await store.GetAsync(conversation, Ct))!;
         Assert.Equal(["要点二"], recap.KeyPoints);
@@ -129,8 +128,8 @@ public class RecapTests
         var (kept, keptAnswer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         var (deleted, deletedAnswer) = await h.RootWithAnswerAsync("火车多快");
         var store = h.Get<IRecapStore>();
-        Assert.True(await store.SaveAsync(kept, Draft("要点", "为什么铁轨是钢的？"), keptAnswer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
-        Assert.True(await store.SaveAsync(deleted, Draft("要点", "为什么铁轨是钢的？"), deletedAnswer.Seq, UiLanguage.Chinese, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(kept, Draft("要点", "为什么铁轨是钢的？"), keptAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(deleted, Draft("要点", "为什么铁轨是钢的？"), deletedAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
 
         Assert.True((await h.Conversations.ArchiveAsync(kept, Ct)).Archived);
         await h.DeleteAsync(deleted);

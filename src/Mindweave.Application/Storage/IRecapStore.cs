@@ -47,7 +47,7 @@ public interface IRecapStore
     /// false is returned, when the conversation is gone or has a complete answer after <paramref name="coversSeq"/> (it
     /// moved on while the request ran).
     /// </summary>
-    Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, Languages.UiLanguage language, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <summary>An open question becomes asked or dismissed. Returns its conversation, or null when it was not open (or is gone).</summary>
     Task<ConversationId?> EndQuestionAsync(OpenQuestionId question, OpenQuestionState state, DateTimeOffset at, CancellationToken cancellationToken);

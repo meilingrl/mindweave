@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recommendations;
@@ -224,7 +223,6 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
             return Written.Skipped;
         }
 
-        var language = CurrentLanguage.Value;
         var result = await _generation.TryRequestTransientAsync(
             RecapPrompt.Request(model, input),
             stop,
@@ -244,7 +242,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 
         try
         {
-            if (!await _store.SaveAsync(id, draft, input.CoversSeq, language, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
+            if (!await _store.SaveAsync(id, draft, input.CoversSeq, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
             {
                 return Written.Skipped;
             }

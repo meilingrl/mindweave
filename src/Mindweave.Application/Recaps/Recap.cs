@@ -1,4 +1,3 @@
-using Mindweave.Application.Languages;
 using Mindweave.Core.Conversations;
 
 namespace Mindweave.Application.Recaps;
@@ -35,14 +34,12 @@ public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation
 /// <param name="KeyPoints">One or two key points, each one line.</param>
 /// <param name="Questions">Its questions still open, in the order written; asked and dismissed ones are not listed.</param>
 /// <param name="CoversSeq">The sequence number of the last message it covers.</param>
-/// <param name="Language">The interface language it was written in; it stays as written.</param>
 /// <param name="GenerationId">The request that wrote it.</param>
 public sealed record ConversationRecap(
     ConversationId Conversation,
     IReadOnlyList<string> KeyPoints,
     IReadOnlyList<OpenQuestion> Questions,
     int CoversSeq,
-    UiLanguage Language,
     Guid GenerationId,
     DateTimeOffset GeneratedAt)
 {
