@@ -10,7 +10,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
-1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). One tidy-up item is left: the daily trial of migrations v21 to v23 and a daily build you use (under Needs you).
+1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
    - Return and review, increments 1 to 3 ([return-and-review.md](docs/design/return-and-review.md)): recaps in the summary network (a migration), recaps at the branch entry and on the new exploration page, answers that build on recaps.
@@ -92,7 +92,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Before you publish a daily build of 0.6.42 or later: `scripts/daily.sh trial` on a copy of your data | Migrations v21 to v23 upgrade your real data; a build before v23 cannot open it afterwards | Several connections in daily use |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
 | Look at the icon size in a real window (direction A looks smaller than before; making it bigger is one size in the style) | Look and feel is yours to judge | Nothing |
@@ -112,6 +111,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
-| Daily build | 599fd19 (0.6.32, schema v20) | 2026-11-28 | published by you; the backup taken before it is `mindweave-v20-20261127T200932Z-before-publish-599fd19.db`. No migration since v20, so a later publish needs no upgrade |
+| Daily build | b9ea5fd (0.6.71, schema v23) | 2026-12-03 | published by you after a trial on a copy. Your data went from v20 to v23 with the publish of b93b7b3 (0.6.68) earlier that day; the backup from before it is `mindweave-v20-20261203T112249Z-before-publish-b93b7b3.db` |
 
 First command: `scripts/test.sh full`.

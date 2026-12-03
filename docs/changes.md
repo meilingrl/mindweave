@@ -24,7 +24,7 @@ Sharing a thinking path is finished and on by default: a share with structure on
 
 - Documents: the version is 0.7.0, called by you; STATUS.md's roadmap moves to its second stage, 0.7.x towards 0.8.0, ask from anywhere
 - Try: Settings shows 0.7.0
-- Not verified: migrations v21 to v23 on your real data (`scripts/daily.sh trial`); your daily build is still 0.6.32. The candidate runs of 2026-12-03 were at 0.6.68; this merge and 0.6.69 to 0.6.71 changed documents, two lines of text and one test since, and passed CI
+- Not verified: the candidate runs of 2026-12-03 were at 0.6.68; 0.6.69 to 0.6.71 and this merge changed documents, two lines of text and one test since, and passed CI. Your daily build is 0.6.71 on your data, upgraded to v23 that day
 
 ## 0.6.71 · 2026-12-03
 
