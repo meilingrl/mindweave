@@ -5,8 +5,8 @@
 #                                         the desktop tests whose full name contains any NAME (none without NAME)
 #   scripts/test.sh suite [DIR]           everything CI blocks on, with TRX results in DIR if given; the desktop tests
 #                                         run as several processes at once (scripts/test-shards.py)
-#   scripts/test.sh full                  suite (on macOS with the real Keychain tests), then the quarantined tests,
-#                                         which only report
+#   scripts/test.sh full                  suite (on macOS with the real Keychain tests), then the format check CI runs,
+#                                         then the quarantined tests, which only report
 #   scripts/test.sh repeat N FILTER [PROJECT] [--load]
 #                                         runs a dotnet test filter N times and counts failed runs; --load keeps all
 #                                         cores busy meanwhile, the way a slow CI runner or a full parallel run does
@@ -95,8 +95,15 @@ full() {
   # in docs/design/diagnostics-and-upkeep.md). Windows CI runs it; other systems have none and skip it.
   if [[ "$(uname -s)" == Darwin ]]; then export MINDWEAVE_CREDENTIAL_TESTS=1; fi
   suite || failed=1
+  format_check || failed=1
   quarantined_run
   ((failed == 0))
+}
+
+# The same check as CI's Format step (.github/workflows/ci.yml): the code stays as .editorconfig says.
+format_check() {
+  echo "test: format check (to fix: dotnet format Mindweave.slnx):"
+  dotnet format "$SLN" --no-restore --verify-no-changes || { echo "test: the format check failed (see above)"; return 1; }
 }
 
 quarantined_run() {

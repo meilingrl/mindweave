@@ -8,7 +8,7 @@ Settled after the test health check on 2026-11-15 (at the time 1,157 tests, abou
 | --- | --- | --- |
 | `scripts/test.sh quick [NAME…]` | Core, Architecture, Infrastructure (without fault injection), plus the desktop tests whose full name contains any of the names | The loop while changing code, about 15–30 seconds |
 | `scripts/test.sh suite [DIR]` | The tests that block CI, with desktop tests run in parallel shards (see below); writes TRX when given a directory | Full suite locally |
-| `scripts/test.sh full` | `suite`, then the quarantined tests run separately, report only; on macOS the real Keychain test runs too | Before merging back into `main`; must pass |
+| `scripts/test.sh full` | `suite`, then the format check CI runs (`dotnet format --verify-no-changes`), then the quarantined tests run separately, report only; on macOS the real Keychain test runs too | Before merging back into `main`; must pass |
 | `scripts/test.sh repeat N FILTER [PROJECT] [--load]` | Runs the same filter N times in a row and counts failures; `--load` also keeps all cores busy | Hunting intermittent failures |
 | `scripts/test.sh timings [DIR]` | Full suite with TRX recorded; lists the slowest projects, classes and tests, and the tests over budget; also refreshes the per-class timings used for sharding | When things feel slower; after desktop test classes are noticeably added or removed |
 | `scripts/test.sh quarantined` | Lists the quarantined tests | At the start of a fix batch |

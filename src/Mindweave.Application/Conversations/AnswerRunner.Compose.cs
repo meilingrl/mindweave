@@ -133,7 +133,11 @@ internal sealed partial class AnswerRunner
         {
             _results.Add(new SentResult(Turns.Count, outcome.Line)
             {
-                Tool = call.Name, Failed = outcome.Failed, Findings = outcome.Findings ?? [], Numbers = outcome.Numbers ?? [], Cut = outcome.Cut,
+                Tool = call.Name,
+                Failed = outcome.Failed,
+                Findings = outcome.Findings ?? [],
+                Numbers = outcome.Numbers ?? [],
+                Cut = outcome.Cut,
             });
             Turns.Add(new ChatTurn(ChatRole.Tool, outcome.Content) { ToolCallId = call.Id });
         }
