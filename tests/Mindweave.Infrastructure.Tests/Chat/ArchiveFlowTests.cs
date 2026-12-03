@@ -260,7 +260,7 @@ public class ArchiveFlowTests
         var late = new GenerationTaskRecord(GenerationTaskId.New(), GenerationTaskKind.Title, root, null, model, [], DateTimeOffset.UtcNow);
         await h.Store.AddTaskAsync(late, Ct);
         Assert.True((await h.Conversations.ArchiveAsync(root, Ct)).Archived);
-        h.Generation.Enqueue(new TitleWork(late, new ChatRequest(model, [new ChatTurn(ChatRole.System, "起一个简短标题"), new ChatTurn(ChatRole.User, "问")])));
+        Assert.True(await h.Generation.EnqueueOrCancelAsync(new TitleWork(late, new ChatRequest(model, [new ChatTurn(ChatRole.System, "起一个简短标题"), new ChatTurn(ChatRole.User, "问")]))));
         gate.TrySetResult();
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
 

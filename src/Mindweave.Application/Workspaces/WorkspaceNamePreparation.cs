@@ -232,7 +232,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
     private readonly StorageHealth _health;
     private readonly WorkspaceNamePreparationOptions _options;
     private readonly ILogger<WorkspaceNamePreparer> _logger;
-    private readonly CancellationTokenSource _stop = new();
+    private readonly BackgroundTasks _work;
     private readonly Lock _gate = new();
     private readonly Dictionary<WorkspaceId, ITimer> _timers = [];
     private readonly Dictionary<WorkspaceId, int> _seen = [];
@@ -240,7 +240,6 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
     // The titled count at which a request gave no names (failed, or nothing usable came back), per workspace, for this run.
     private readonly Dictionary<WorkspaceId, int> _gaveNothingAt = [];
     private readonly List<WorkspaceId> _waiting = [];
-    private readonly HashSet<Task> _inFlight = [];
     private WorkspaceId? _running;
     private bool _disposed;
     private int _sent;
@@ -268,6 +267,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
         _health = health;
         _options = options;
         _logger = logger;
+        _work = new BackgroundTasks(ex => LogCrashed(_logger, ex));
         conversations.TitleSet += OnTitleSet;
     }
 
@@ -284,26 +284,9 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
     }
 
     /// <summary>Completes once nothing this does is in flight: no title being looked at, no request running (tests).</summary>
-    public async Task SettledAsync()
-    {
-        while (true)
-        {
-            Task[] pending;
-            lock (_gate)
-            {
-                pending = [.. _inFlight];
-            }
+    public Task SettledAsync() => _work.SettledAsync();
 
-            if (pending.Length == 0)
-            {
-                return;
-            }
-
-            await Task.WhenAll(pending).ConfigureAwait(false);
-        }
-    }
-
-    private void OnTitleSet(object? sender, ConversationId conversation) => Track(ConsiderAsync(conversation));
+    private void OnTitleSet(object? sender, ConversationId conversation) => _work.Track(ConsiderAsync(conversation));
 
     /// <summary>A title was set: if the workspace's names are due, the wait starts again from now.</summary>
     private async Task ConsiderAsync(ConversationId conversation)
@@ -393,7 +376,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
             _running = workspace;
         }
 
-        Track(RunAsync(workspace));
+        _work.Track(RunAsync(workspace));
     }
 
     private async Task RunAsync(WorkspaceId workspace)
@@ -425,7 +408,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
     private async Task PrepareAsync(WorkspaceId workspace)
     {
         // Looked at again when the wait ends: the setting, an exit, storage and the count may all have changed.
-        if (_stop.IsCancellationRequested || _generation.IsClosed || _health.IsBlocked
+        if (_work.IsStopped || _generation.IsClosed || _health.IsBlocked
             || !await _settings.GetPrepareNamesAsync(CancellationToken.None).ConfigureAwait(false))
         {
             return;
@@ -451,7 +434,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
         try
         {
             Interlocked.Increment(ref _sent);
-            result = await _suggester.SuggestAsync(workspace, name, NameRequestMode.Prepared, _stop.Token).ConfigureAwait(false);
+            result = await _suggester.SuggestAsync(workspace, name, NameRequestMode.Prepared, _work.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -501,31 +484,6 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
         }
     }
 
-    private void Track(Task task)
-    {
-        lock (_gate)
-        {
-            _inFlight.Add(task);
-        }
-
-        _ = task.ContinueWith(
-            t =>
-            {
-                lock (_gate)
-                {
-                    _inFlight.Remove(t);
-                }
-
-                if (t.Exception is { } ex)
-                {
-                    LogCrashed(_logger, ex.InnerException ?? ex);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-    }
-
     /// <summary>Stops waiting and any request running (the application is closing).</summary>
     public void Dispose()
     {
@@ -549,8 +507,7 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
             timer.Dispose();
         }
 
-        // Cancelled, not disposed: a request ending meanwhile may still read the token.
-        _stop.Cancel();
+        _work.Stop();
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Background workspace names failed: {Kind}")]

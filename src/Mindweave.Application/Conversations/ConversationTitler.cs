@@ -130,20 +130,13 @@ internal sealed partial class ConversationTitler
             return;
         }
 
-        try
-        {
-            _generation.Enqueue(new TitleWork(task, new ChatRequest(model with { MaxOutputTokens = TitleOutputTokens },
-            [
-                new ChatTurn(ChatRole.System, PromptLibrary.Get("title")),
-                new ChatTurn(ChatRole.User, T($"Question: {asked}\n\nStart of the answer: {excerpt}", $"提问：{asked}\n\n回答开头：{excerpt}")),
-            ])));
-        }
-        catch (InvalidOperationException)
-        {
-            // Closed between the check and the enqueue: no queued row is left behind, and the next answer asks again.
-            _titleRequested.TryRemove(e.ConversationId, out _);
-            await _store.FinishTaskAsync(task.Id, GenerationTaskState.Cancelled, null, null, _clock.UtcNow, CancellationToken.None).ConfigureAwait(false);
-        }
+        // Closed between the check and the enqueue: the row is cancelled and the title reported abandoned, which drops the
+        // mark, so the next answer asks again (health check C1-6).
+        await _generation.EnqueueOrCancelAsync(new TitleWork(task, new ChatRequest(model with { MaxOutputTokens = TitleOutputTokens },
+        [
+            new ChatTurn(ChatRole.System, PromptLibrary.Get("title")),
+            new ChatTurn(ChatRole.User, T($"Question: {asked}\n\nStart of the answer: {excerpt}", $"提问：{asked}\n\n回答开头：{excerpt}")),
+        ]))).ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Automatic title for {ConversationId} not scheduled")]

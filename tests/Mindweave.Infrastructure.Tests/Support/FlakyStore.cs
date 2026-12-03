@@ -46,7 +46,17 @@ internal sealed class FlakyStore(IConversationStore inner) : IConversationStore
 
     public Task<Message> AddRetryAsync(Message answer, GenerationTaskRecord task, CancellationToken cancellationToken) => inner.AddRetryAsync(answer, task, cancellationToken);
 
-    public Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken) => inner.AddTaskAsync(task, cancellationToken);
+    /// <summary>Awaited after a task row was stored, before the caller queues its work.</summary>
+    public Func<GenerationTaskRecord, Task>? AfterAddTask { get; set; }
+
+    public async Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken)
+    {
+        await inner.AddTaskAsync(task, cancellationToken);
+        if (AfterAddTask is { } after)
+        {
+            await after(task);
+        }
+    }
 
     public Task<bool> MarkRunningAsync(GenerationTaskId task, MessageId? answer, DateTimeOffset at, CancellationToken cancellationToken) => inner.MarkRunningAsync(task, answer, at, cancellationToken);
 

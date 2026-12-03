@@ -33,19 +33,6 @@ public class CatchPolicyTests
         ["Mindweave.Infrastructure/Tools/GuardedPageFetcher.cs::GuardedPageFetcher.GoesThroughProxy"] = "An unreadable proxy setting means a direct connection, which gets every address check.",
     };
 
-    /// <summary>
-    /// Catches of InvalidOperationException that read it as "shutting down" or "closed" (maintainability review
-    /// 2026-11-22, EXC-3). They are to be replaced by a dedicated type; no new one may be added.
-    /// </summary>
-    private static readonly HashSet<string> InvalidOperationAsSignal = new(StringComparer.Ordinal)
-    {
-        "Mindweave.Application/Conversations/ConversationTitler.cs::ConversationTitler.ScheduleTitleAsync",
-        "Mindweave.Application/Recommendations/RecommendationService.cs::RecommendationService.ExecuteAsync",
-        "Mindweave.Application/SummaryLinks/LinkSuggestionService.cs::LinkSuggestionService.ExecuteAsync",
-        "Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs::WorkspaceNameSuggester.SuggestAsync",
-        "Mindweave.Infrastructure/Resources/FileResourceBlobStore.cs::FileResourceBlobStore.SweepAsync",
-    };
-
     /// <summary>Names that, called inside a catch, show the failure went somewhere: a log, a fault, a failure path.</summary>
     private static bool LeavesTrace(string name) =>
         name == "Swallowed"
@@ -84,7 +71,7 @@ public class CatchPolicyTests
         var keys = SourceFiles()
             .SelectMany(f => f.Root.DescendantNodes().OfType<CatchClauseSyntax>().Select(c => $"{f.File}::{Member(c)}"))
             .ToHashSet(StringComparer.Ordinal);
-        var stale = QuietOnPurpose.Keys.Concat(InvalidOperationAsSignal).Where(k => !keys.Contains(k)).ToList();
+        var stale = QuietOnPurpose.Keys.Where(k => !keys.Contains(k)).ToList();
         Assert.True(stale.Count == 0, "Listed catches that no longer exist (remove them from the list):\n" + string.Join('\n', stale));
     }
 
@@ -114,7 +101,7 @@ public class CatchPolicyTests
                 {
                     found.Add($"{file}::{Member(clause)} catches {type}");
                 }
-                else if (type == "InvalidOperationException" && !Rethrows(clause) && !InvalidOperationAsSignal.Contains($"{file}::{Member(clause)}"))
+                else if (type == "InvalidOperationException" && !Rethrows(clause))
                 {
                     found.Add($"{file}::{Member(clause)} catches InvalidOperationException (use a dedicated exception type for an expected state)");
                 }

@@ -73,7 +73,7 @@ public sealed partial class SqliteDatabase : IDeletedContentStore
     /// </summary>
     public Task RewriteAsync(CancellationToken cancellationToken)
     {
-        var writer = Volatile.Read(ref _writer) ?? throw new InvalidOperationException("The database is not open.");
+        var writer = Volatile.Read(ref _writer) ?? throw new Application.Storage.StorageClosedException();
         return writer.EnqueueWithoutTransactionAsync(
             connection =>
             {

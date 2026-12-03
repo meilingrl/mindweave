@@ -138,7 +138,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     private readonly RecommendationOptions _options;
     private readonly IClock _clock;
     private readonly ILogger<RecommendationService> _logger;
-    private readonly CancellationTokenSource _stop = new();
+    private readonly BackgroundTasks _work;
     private readonly Lock _gate = new();
     private readonly Dictionary<(WorkspaceId, RecommendationKind), Run> _running = [];
     private readonly Dictionary<WorkspaceId, Task> _tails = [];
@@ -150,7 +150,6 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     // so a workspace that comes back by import shows only what is stored for it (health check C4-2).
     private readonly Dictionary<WorkspaceId, bool> _hidden = [];
     private readonly HashSet<WorkspaceId> _openedPending = [];
-    private readonly HashSet<Task> _inFlight = [];
     private readonly HashSet<WorkspaceId> _shown = [];
     private bool _disposed;
     private bool _credentialsRefused;
@@ -178,6 +177,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         _options = options;
         _clock = clock;
         _logger = logger;
+        _work = new BackgroundTasks(ex => LogCrashed(_logger, ex));
         _models.Changed += OnModelsChanged;
     }
 
@@ -205,24 +205,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     }
 
     /// <summary>Completes once nothing this does is in flight: no look, no request (tests).</summary>
-    public async Task SettledAsync()
-    {
-        while (true)
-        {
-            Task[] pending;
-            lock (_gate)
-            {
-                pending = [.. _inFlight];
-            }
-
-            if (pending.Length == 0)
-            {
-                return;
-            }
-
-            await Task.WhenAll(pending).ConfigureAwait(false);
-        }
-    }
+    public Task SettledAsync() => _work.SettledAsync();
 
     public async Task<QuestionOffer> GetQuestionsAsync(WorkspaceId workspace, CancellationToken cancellationToken)
     {
@@ -458,7 +441,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             }
         }
 
-        Track(kind == RecommendationKind.Question ? ConsiderAsync(workspace, opened) : ConsiderNodesAsync(workspace));
+        _work.Track(kind == RecommendationKind.Question ? ConsiderAsync(workspace, opened) : ConsiderNodesAsync(workspace));
     }
 
     /// <summary>
@@ -467,7 +450,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     /// </summary>
     private async Task ConsiderAsync(WorkspaceId workspace, bool opened)
     {
-        if (_stop.IsCancellationRequested || _generation.IsClosed || _health.IsBlocked
+        if (_work.IsStopped || _generation.IsClosed || _health.IsBlocked
             || !await _settings.GetQuestionsAsync(CancellationToken.None).ConfigureAwait(false)
             || !await _settings.GetAutoPrepareAsync(CancellationToken.None).ConfigureAwait(false))
         {
@@ -547,7 +530,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             }
 
             previous = _tails.GetValueOrDefault(workspace) ?? Task.CompletedTask;
-            var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(_work.Token);
             started = new TaskCompletionSource<RecommendationOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
             run = new Run(started.Task, stop);
             _running[(workspace, kind)] = run;
@@ -555,7 +538,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             _tails[workspace] = run.Task;
         }
 
-        Track(Task.Run(() => ExecuteAfterAsync(previous, workspace, kind, count, manual, replace, planTier, run, started)));
+        _work.Track(Task.Run(() => ExecuteAfterAsync(previous, workspace, kind, count, manual, replace, planTier, run, started)));
         Changed?.Invoke(this, workspace);
         return run.Task;
     }
@@ -652,36 +635,16 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         }
 
         var ask = new RecommendationAsk(kind, count);
-        string output;
-        try
+        Interlocked.Increment(ref _sent);
+        var result = await _generation.TryRequestTransientAsync(
+            RecommendationPrompt.Request(model, input, ask),
+            stop,
+            GenerationPriority.Idle,
+            new RequestAttribution(workspace, kind == RecommendationKind.Question ? RequestAttribution.RecommendQuestions : RequestAttribution.RecommendNodes),
+            yields: false).ConfigureAwait(false);
+        if (result is not TransientResult.Done { Text: var output })
         {
-            Interlocked.Increment(ref _sent);
-            output = await _generation.RequestTransientAsync(
-                RecommendationPrompt.Request(model, input, ask),
-                stop,
-                GenerationPriority.Idle,
-                new RequestAttribution(workspace, kind == RecommendationKind.Question ? RequestAttribution.RecommendQuestions : RequestAttribution.RecommendNodes),
-                yields: false).ConfigureAwait(false);
-        }
-        catch (GenerationPreemptedException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Unavailable);
-        }
-        catch (InvalidOperationException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Unavailable);
-        }
-        catch (StorageAdmissionRefusedException)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.StoragePaused);
-        }
-        catch (ChatClientException ex) when (ex.Kind is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Credentials, ex.Kind);
-        }
-        catch (ChatClientException ex)
-        {
-            return RecommendationOutcome.Refused(RecommendationProblem.Failed, ex.Kind);
+            return Refusal(result);
         }
 
         // Not repeated: an existing conversation's title or first question, or anything shown, used or ignored before.
@@ -728,30 +691,16 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         };
     }
 
-    private void Track(Task task)
+    /// <summary>Why a request without a task row gave no text, as recommendations and link suggestions say it.</summary>
+    internal static RecommendationOutcome Refusal(TransientResult result) => result switch
     {
-        lock (_gate)
-        {
-            _inFlight.Add(task);
-        }
-
-        _ = task.ContinueWith(
-            t =>
-            {
-                lock (_gate)
-                {
-                    _inFlight.Remove(t);
-                }
-
-                if (t.Exception is { } ex)
-                {
-                    LogCrashed(_logger, ex.InnerException ?? ex);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-    }
+        TransientResult.Refused { Reason: TransientRefusal.StoragePaused } => RecommendationOutcome.Refused(RecommendationProblem.StoragePaused),
+        TransientResult.Refused => RecommendationOutcome.Refused(RecommendationProblem.Unavailable),
+        TransientResult.Failed { Kind: GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured } failed
+            => RecommendationOutcome.Refused(RecommendationProblem.Credentials, failed.Kind),
+        TransientResult.Failed failed => RecommendationOutcome.Refused(RecommendationProblem.Failed, failed.Kind),
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result, "Not a refusal."),
+    };
 
     /// <summary>Stops waiting and any request running (the application is closing).</summary>
     public void Dispose()
@@ -776,8 +725,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
         _models.Changed -= OnModelsChanged;
 
-        // Cancelled, not disposed: a request ending meanwhile may still read the token.
-        _stop.Cancel();
+        _work.Stop();
     }
 
     private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop);

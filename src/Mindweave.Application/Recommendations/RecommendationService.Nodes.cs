@@ -166,7 +166,7 @@ public sealed partial class RecommendationService
     /// </summary>
     private async Task ConsiderNodesAsync(WorkspaceId workspace)
     {
-        if (_stop.IsCancellationRequested || _generation.IsClosed || _health.IsBlocked
+        if (_work.IsStopped || _generation.IsClosed || _health.IsBlocked
             || !await _settings.GetNodesAsync(CancellationToken.None).ConfigureAwait(false))
         {
             return;
