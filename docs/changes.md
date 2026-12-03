@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.71 · 2026-12-03
+
+- Fixed the manual-backup join test failing now and then on a slow machine: it read every task's row while a conversation's title was still being asked for in the background, and the row changed before the second read (Windows CI on 0.6.70, seed 26). It now waits for the title after each answer, as the other import tests do. With every title made 0.4 s slow, the old test failed 4 of 40 seeds and the new one none; the whole Infrastructure suite passed with titles that slow, so no other test has this race
+- Try: `scripts/test.sh quick ManualBackupJoinFlowTests`
+- Not verified: nothing beyond the above; this changes a test only
+
 ## 0.6.70 · 2026-12-03
 
 - Fixed a key or secret longer than Windows Credential Manager holds in one item (2,560 bytes) being refused with a line that sent you to retry or unlock: "Couldn’t save. Try again later." for an MCP server's secrets, "check the credential store" for a web search key, "unlock and try again" for a model key. All three now say it is too long, name the limit, and say nothing was saved. Found by the Windows candidate run at 0.6.68
