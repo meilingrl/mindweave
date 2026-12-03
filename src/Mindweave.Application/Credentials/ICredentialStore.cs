@@ -40,4 +40,10 @@ public sealed class CredentialUnavailableException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>
+    /// Set when the secret is longer than the store holds in one item (Windows Credential Manager: 2,560 bytes). Nothing
+    /// was written, and trying again cannot help: only a shorter value can be saved.
+    /// </summary>
+    public int? MaxBytes { get; init; }
 }

@@ -224,7 +224,7 @@ public static partial class UiText
 
     public static string ExportFailed(ExportFailure failure, string detail) => failure switch
     {
-        ExportFailure.InUse => T("The file is in use by another program and wasn’t exported. Close the program using it and try again; the original file is unchanged.", "文件正被其他程序使用，没有导出。请关闭占用它的程序后重试；原文件未改动。"),
+        ExportFailure.InUse => T("The file is in use by another program and wasn’t saved. Close the program using it and try again; the original file is unchanged.", "文件正被其他程序使用，没有保存。请关闭占用它的程序后重试；原文件未改动。"),
         ExportFailure.NotWritable => T("Can’t write: the file or folder is read-only, or you don’t have permission to write to it. The original file is unchanged.", "无法写入：文件或文件夹是只读的，或没有写入权限。原文件未改动。"),
         _ => T("Export failed; the original file is unchanged: " + detail, "导出失败，原文件未改动：" + detail),
     };

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mindweave.Application.Credentials;
 using Mindweave.Application.Preferences;
 using Mindweave.Core.Runs;
 using Mindweave.Desktop.Services;
@@ -181,6 +182,10 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
         try
         {
             (Status, StatusIsError) = await action();
+        }
+        catch (CredentialUnavailableException ex) when (ex.MaxBytes is { } max)
+        {
+            (Status, StatusIsError) = (UiText.CredentialTooLong(max), true);
         }
 #pragma warning disable CA1031 // A credential store or preference that fails is said so on the page.
         catch (Exception ex)

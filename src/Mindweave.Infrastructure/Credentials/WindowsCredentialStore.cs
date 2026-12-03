@@ -16,6 +16,9 @@ internal sealed partial class WindowsCredentialStore(string prefix) : ICredentia
     private const int CredPersistLocalMachine = 2;
     private const int ErrorNotFound = 1168;
 
+    /// <summary>CRED_MAX_CREDENTIAL_BLOB_SIZE: the most one generic credential holds. A longer write fails with error 1783.</summary>
+    internal const int MaxBlobBytes = 5 * 512;
+
     public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken) =>
         Task.Run(() => Read(Target(reference)), cancellationToken);
 
@@ -92,6 +95,16 @@ internal sealed partial class WindowsCredentialStore(string prefix) : ICredentia
     private static void Write(string target, string secret)
     {
         var bytes = Encoding.UTF8.GetBytes(secret);
+        if (bytes.Length > MaxBlobBytes)
+        {
+            var length = bytes.Length;
+            Array.Clear(bytes);
+            throw new CredentialUnavailableException($"Credential Manager holds at most {MaxBlobBytes} bytes in one item; this secret is {length} bytes.")
+            {
+                MaxBytes = MaxBlobBytes,
+            };
+        }
+
         var blob = Marshal.AllocHGlobal(bytes.Length);
         var targetName = Marshal.StringToHGlobalUni(target);
         try

@@ -834,7 +834,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
         catch (CredentialUnavailableException ex)
         {
-            Report(UiText.CredentialUnavailable(ex.Message), isError: true);
+            Report(ex.MaxBytes is { } max ? UiText.CredentialTooLong(max) : UiText.CredentialUnavailable(ex.Message), isError: true);
         }
         catch (StorageWriteException)
         {

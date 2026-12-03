@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using Mindweave.Application.Credentials;
 
 namespace Mindweave.Testing;
@@ -17,6 +18,9 @@ public sealed class MemoryCredentialStore : ICredentialStore
     /// <summary>Simulates a locked or missing system credential service.</summary>
     public bool Unavailable { get; set; }
 
+    /// <summary>Simulates a store that holds at most this many UTF-8 bytes in one item, as Windows Credential Manager (2,560).</summary>
+    public int? MaxBytes { get; set; }
+
     /// <summary>Simulates a store that does not answer (a locked keychain waiting for the user): reads never complete.</summary>
     public bool Hangs { get; set; }
 
@@ -32,6 +36,11 @@ public sealed class MemoryCredentialStore : ICredentialStore
     public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken)
     {
         ThrowIfUnavailable();
+        if (MaxBytes is { } max && Encoding.UTF8.GetByteCount(secret) > max)
+        {
+            throw new CredentialUnavailableException("simulated: longer than one item holds") { MaxBytes = max };
+        }
+
         Items[reference] = secret;
         Written[reference] = Time.GetUtcNow();
         return Task.CompletedTask;
