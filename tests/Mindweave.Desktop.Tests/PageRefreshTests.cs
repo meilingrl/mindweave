@@ -65,7 +65,7 @@ public class PageRefreshTests
         await settings.Model.Loaded;
 
         Assert.Same(settings, app.Workbench.CurrentPage);
-        Assert.Equal(Appearance.Dark, settings.Appearance);
+        Assert.Equal(Appearance.Dark, settings.Theme.Value);
         Assert.Equal("model-2", settings.Model.Model);
 
         // A field being edited is not replaced by a read.

@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels.Pages"
+             xmlns:d="using:Mindweave.Desktop"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:v="using:Mindweave.Desktop.Views"
+             xmlns:p="using:Mindweave.Desktop.Views.Pages"
+             x:Class="Mindweave.Desktop.Views.Pages.Settings.ModelFormView"
+             x:DataType="vm:ModelSettingsViewModel"
+             ClipToBounds="False">
+  <!-- The model form under the connections, with its actions, removals and status (onboarding hosts the fields alone). Hosted by 设置 (health check C3-3, C4-5). -->
+  <StackPanel Spacing="12">
+    <!-- What the form below edits, under the list (onboarding shows the form alone, without this heading). -->
+    <TextBlock Name="ModelFormHeading" Classes="connection-name" Margin="2,0,0,-4" Text="{Binding Heading}" />
+    <p:ModelSettingsForm Name="ModelForm" />
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,0">
+      <Button Name="SaveModel" Classes="primary" Content="{x:Static t:UiText.Save}" Command="{Binding SaveCommand}" />
+      <Button Name="TestModel" Classes="secondary" Content="{x:Static t:UiText.TestConnection}" Command="{Binding TestCommand}"
+              ToolTip.Tip="{x:Static t:UiText.TestCostTip}" />
+      <TextBlock Classes="caption" VerticalAlignment="Center" Margin="4,0,0,0" Text="{x:Static t:UiText.TestCostHint}" />
+      <!-- 移除密钥 (D2 §2.3), as the web search key has; asks first only while requests use the key. -->
+      <Button Name="RemoveModelKey" Classes="quiet" Margin="4,0,0,0" Content="{x:Static t:UiText.RemoveModelKey}" Command="{Binding RemoveKeyCommand}"
+              IsVisible="{Binding CanRemoveKey}" />
+    </StackPanel>
+    <!-- Removing what the form shows (requirements §10.11.2, item 9): the model alone while its connection holds others, or
+         the connection with its models and key. Both ask first. -->
+    <StackPanel Name="ModelRemovals" Orientation="Horizontal" Spacing="4" Margin="-6,-6,0,0" IsVisible="{Binding EditsSavedModel}">
+      <Button Name="RemoveModel" Classes="quiet small" Content="{x:Static t:UiText.RemoveModel}" Command="{Binding RemoveModelCommand}"
+              IsVisible="{Binding CanRemoveModel}" />
+      <Button Name="RemoveConnection" Classes="quiet small" Content="{x:Static t:UiText.RemoveConnection}" Command="{Binding RemoveConnectionCommand}" />
+    </StackPanel>
+    <Border Name="ModelRemovalConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingRemoval}">
+      <StackPanel Spacing="6">
+        <TextBlock Name="ModelRemovalQuestion" TextWrapping="Wrap" Text="{Binding RemovalQuestion}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="ModelRemovalYes" Classes="danger small" Content="{x:Static t:UiText.ConfirmRemove}" Command="{Binding ConfirmRemovalCommand}" />
+          <Button Classes="quiet small" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRemovalCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Name="ModelKeyRemovalConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingKeyRemoval}">
+      <StackPanel Spacing="6">
+        <TextBlock TextWrapping="Wrap" Text="{Binding KeyRemovalQuestion}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="ModelKeyRemovalYes" Classes="danger small" Content="{x:Static t:UiText.StopAndRemoveKey}" Command="{Binding ConfirmKeyRemovalCommand}" />
+          <Button Classes="quiet small" Content="{x:Static t:UiText.KeepKey}" Command="{Binding CancelKeyRemovalCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <TextBlock Name="ModelStatus" v:Motion.Appear="Fade" Margin="2,0,0,0" Text="{Binding Status}" TextWrapping="Wrap" FontSize="13"
+               Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
+               IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <!-- A failed test or model list: the failure block (D2 §2.1). -->
+    <Border Name="ModelFailure" Classes="notice error" HorizontalAlignment="Left" MaxWidth="640" IsVisible="{Binding HasFailure}">
+      <DockPanel>
+        <TextBlock Classes="notice-icon" Text="!" />
+        <v:FailureBlock Name="ModelFailureBlock" DataContext="{Binding Failure}" />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

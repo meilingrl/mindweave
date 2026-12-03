@@ -301,13 +301,13 @@ public class ConversationNewsHintTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
-        Assert.True(settings.ShowsInWorkspaceNews);
+        Assert.True(settings.Hints.InWorkspace.Value);
         window.UpdateLayout();
         var toggle = Find<CheckBox>(window, "NewsInWorkspaceToggle");
         Assert.Equal(UiText.NewsInWorkspace, AutomationProperties.GetName(toggle));
         Assert.True(toggle.IsChecked);
         SettingsInput.Click(window, toggle);
-        Assert.False(settings.ShowsInWorkspaceNews);
+        Assert.False(settings.Hints.InWorkspace.Value);
         await settings.Saving;
 
         var open = await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？", expectHint: false);
@@ -354,17 +354,17 @@ public class ConversationNewsHintTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
-        settings.ShowsInWorkspaceNews = false;
+        settings.Hints.InWorkspace.Value = false;
         await settings.Saving;
         await app.RestartAsync();
         Assert.False(await app.Services.GetRequiredService<INewsAlerts>().GetInWorkspaceAsync(CancellationToken.None));
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await again.Loaded;
-        Assert.False(again.ShowsInWorkspaceNews);
+        Assert.False(again.Hints.InWorkspace.Value);
 
         // And on again, the same way.
-        again.ShowsInWorkspaceNews = true;
+        again.Hints.InWorkspace.Value = true;
         await again.Saving;
         await app.RestartAsync();
         Assert.True(await app.Services.GetRequiredService<INewsAlerts>().GetInWorkspaceAsync(CancellationToken.None));

@@ -20,10 +20,26 @@ public sealed partial class ToolSettingsPanel : ViewModelBase
 
     public ToolSettingsPanel(IToolSettings settings, IModelSettings models, WebSearchSettingsPanel web, McpServersPanel mcp)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
         _models = models;
         Web = web;
         Mcp = mcp;
+        Enabled = new(nameof(Enabled), true, settings.GetEnabledAsync, settings.SetEnabledAsync, UiText.ToolSettingsSaveFailed);
+        Enabled.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingChoice<bool>.Value))
+            {
+                OnPropertyChanged(nameof(UsesTools));
+                OnPropertyChanged(nameof(CanEditLimits));
+                OnPropertyChanged(nameof(IsTurnedOff));
+                Web.IsAvailable = IsAvailable && UsesTools;
+                Mcp.IsAvailable = IsAvailable && UsesTools;
+            }
+        };
+
+        // The switch shares the section's status line with the limits.
+        Enabled.SaveEnded += (_, failed) => (Status, StatusIsError) = failed ? (UiText.ToolSettingsSaveFailed, true) : (UiText.LimitsSaved, false);
         Loaded = LoadAsync();
     }
 
@@ -43,9 +59,14 @@ public sealed partial class ToolSettingsPanel : ViewModelBase
 
     public bool IsUnavailable => !IsAvailable;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEditLimits), nameof(IsTurnedOff))]
-    public partial bool UsesTools { get; set; } = true;
+    /// <summary>使用工具, as a stored choice: a read never overwrites a flip made meanwhile.</summary>
+    public SettingChoice<bool> Enabled { get; }
+
+    public bool UsesTools
+    {
+        get => Enabled.Value;
+        set => Enabled.Value = value;
+    }
 
     public bool CanEditLimits => IsAvailable && UsesTools;
 
@@ -108,8 +129,9 @@ public sealed partial class ToolSettingsPanel : ViewModelBase
     {
         try
         {
+            var enabled = Enabled.LoadAsync();
             await RefreshAvailabilityAsync();
-            UsesTools = await _settings.GetEnabledAsync(CancellationToken.None);
+            await enabled;
             Show(await _settings.GetLimitsAsync(CancellationToken.None));
         }
         finally
@@ -124,17 +146,6 @@ public sealed partial class ToolSettingsPanel : ViewModelBase
         ToolCalls = limits.ToolCalls;
         Minutes = (decimal)limits.Duration.TotalMinutes;
         Tokens = limits.Tokens;
-    }
-
-    partial void OnUsesToolsChanged(bool value)
-    {
-        Web.IsAvailable = IsAvailable && value;
-        Mcp.IsAvailable = IsAvailable && value;
-
-        if (!_loading)
-        {
-            _ = SaveAsync(() => _settings.SetEnabledAsync(value, CancellationToken.None));
-        }
     }
 
     partial void OnModelRequestsChanged(decimal? value) => LimitChanged();
