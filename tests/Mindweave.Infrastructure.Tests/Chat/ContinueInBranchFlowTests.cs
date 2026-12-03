@@ -74,7 +74,7 @@ public class ContinueInBranchFlowTests
         var (root, _) = await h.RootWithAnswerAsync("问");
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
 
         Assert.Equal(BranchRejection.AnswerNotFinished, (await h.Conversations.ContinueInBranchAsync(root, Ct)).Rejection);
         Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.ContinueInBranchAsync(Core.Conversations.ConversationId.New(), Ct)).Rejection);

@@ -3,6 +3,7 @@ using Mindweave.Application;
 using Mindweave.Application.Startup;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -17,7 +18,7 @@ public sealed class KillDuringStreamTests : IDisposable
     public async Task Killing_the_process_mid_answer_leaves_an_interrupted_answer_with_its_last_checkpoint()
     {
         using var child = ChildProcess.Start("stream-then-hang", _dir.Paths.DataDirectory);
-        var line = await child.WaitForLineAsync(TimeSpan.FromSeconds(30));
+        var line = await child.WaitForLineAsync(TestWaits.Seconds(30));
         var answerId = MessageId.Parse(line["streaming ".Length..]);
 
         await child.KillAsync();

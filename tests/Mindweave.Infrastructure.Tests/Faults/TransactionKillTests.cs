@@ -9,6 +9,7 @@ using Mindweave.Core.Reading;
 using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Faults;
 
@@ -331,7 +332,7 @@ public sealed class TransactionKillTests : IDisposable
     private async Task<long> KillInsideAsync(int changes, string operation, params string[] ids)
     {
         using var child = ChildProcess.Start("hang-before-commit", _dir.Paths.DataDirectory, [operation, .. ids]);
-        var line = await child.WaitForLineAsync(TimeSpan.FromSeconds(60));
+        var line = await child.WaitForLineAsync(TestWaits.Seconds(60));
         await child.KillAsync();
         var parts = line.Split(' ');
         Assert.Equal("in-transaction", parts[0]);

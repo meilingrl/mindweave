@@ -457,7 +457,7 @@ public partial class LanguageSwitchTests
         var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
         draft.Composer.Text = question;
         await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(TestWaits.Ms(5000) / 1000));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await UiWait.UntilAsync(() => page.Messages.Count == 2);
         return page;

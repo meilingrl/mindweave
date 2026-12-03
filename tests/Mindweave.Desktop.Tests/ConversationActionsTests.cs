@@ -280,7 +280,7 @@ public partial class ConversationActionsTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句**粗体**");
         var page = await AskAsync(app, window, "问");
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].Body == "半句**粗体**");
         window.UpdateLayout();
         var view = CurrentView(window);
@@ -351,7 +351,7 @@ public partial class ConversationActionsTests
         var conversations = app.Services.GetRequiredService<IConversations>();
         var held = app.Client.Hold("进行中");
         await conversations.StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         Assert.Same(page, app.Workbench.CurrentPage);
         Assert.True(app.Root.Exit.InterceptClose());
         Assert.True(app.Root.Exit.IsTaskPromptOpen);
@@ -387,7 +387,7 @@ public partial class ConversationActionsTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句");
         var page = await AskAsync(app, window, "问");
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.RunningAnswer is not null);
         window.UpdateLayout();
 

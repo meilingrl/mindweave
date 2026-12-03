@@ -15,6 +15,13 @@ public static class TestWaits
     /// <summary>The time to wait, in milliseconds, for a wait written as <paramref name="timeoutMs"/>.</summary>
     public static int Ms(int timeoutMs) => checked(timeoutMs * Scale);
 
+    /// <summary>
+    /// The time to wait for a wait written as <paramref name="seconds"/> seconds: what a test passes to <c>WaitAsync</c> on
+    /// a task it waits for. A <c>TimeSpan</c> written in a test's wait does not scale, and ran out on a Windows runner
+    /// (2026-12-03); <c>TestWaitTests</c> keeps them out.
+    /// </summary>
+    public static TimeSpan Seconds(int seconds) => TimeSpan.FromMilliseconds(Ms(checked(seconds * 1000)));
+
     private static int ReadScale()
     {
         if (int.TryParse(Environment.GetEnvironmentVariable("MINDWEAVE_TEST_WAIT_SCALE"), NumberStyles.None, CultureInfo.InvariantCulture, out var scale)

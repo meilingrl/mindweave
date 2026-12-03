@@ -214,7 +214,7 @@ public class UnexpectedFailureTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("答");
         var sent = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
 
         // Attached now, so it fires from the generation worker when the answer finishes.
         h.Conversations.ConversationChanged += (_, _) => throw new InvalidOperationException("subscriber defect");

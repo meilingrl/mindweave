@@ -5,6 +5,7 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -41,7 +42,7 @@ internal static class ExitScenario
     {
         var held = app.Client.Hold("进行中");
         var sent = await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         return sent.Answer!.Value;
     }
 

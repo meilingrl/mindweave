@@ -1,4 +1,5 @@
 using Mindweave.Infrastructure.Hosting;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests;
 
@@ -69,7 +70,7 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.Equal(SecondaryLaunchResult.Activated, result);
 
         // The reply goes out just before the window is asked to come forward.
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
         while (Volatile.Read(ref activated) == 0 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(20, Ct);
@@ -101,7 +102,7 @@ public sealed class SingleInstanceTests : IDisposable
         var result = await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct);
 
         Assert.Equal(SecondaryLaunchResult.Activated, result);
-        await activated.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await activated.Task.WaitAsync(TestWaits.Seconds(5), Ct);
     }
 
     [Fact]
@@ -130,11 +131,11 @@ public sealed class SingleInstanceTests : IDisposable
     public async Task Another_process_holds_the_lock_until_it_is_killed()
     {
         using var child = ChildProcess.Start("hold-lock", _dir.Paths.DataDirectory);
-        Assert.Equal("ready", await child.WaitForLineAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal("ready", await child.WaitForLineAsync(TestWaits.Seconds(30)));
 
         Assert.Null(SingleInstance.TryAcquire(_dir.Paths));
         Assert.Equal(SecondaryLaunchResult.Activated, await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct));
-        Assert.Equal("activated", await child.WaitForLineAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("activated", await child.WaitForLineAsync(TestWaits.Seconds(5)));
 
         await child.KillAsync();
 

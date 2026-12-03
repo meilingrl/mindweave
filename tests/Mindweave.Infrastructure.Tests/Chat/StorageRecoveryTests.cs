@@ -5,6 +5,7 @@ using Mindweave.Application.Reading;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Reading;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -27,7 +28,7 @@ public class StorageRecoveryTests
         await using var health = Health(probe);
 
         health.Report(Full());
-        await probe.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await probe.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         health.Report(Full());
         gate.SetResult();
 
@@ -72,12 +73,12 @@ public class StorageRecoveryTests
         await using var health = Health(probe);
 
         health.Report(Full());
-        await probe.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await probe.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         var stop = health.StopAsync();
         await ChatHarness.StaysAsync(() => !stop.IsCompleted, 100);
 
         gate.SetResult();
-        await stop.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await stop.WaitAsync(TestWaits.Seconds(5), Ct);
         var calls = probe.Calls;
         health.Report(Full());
         await ChatHarness.StaysAsync(() => probe.Calls == calls, 100);
@@ -125,7 +126,7 @@ public class StorageRecoveryTests
                 }
             }
         }, Ct));
-        await Task.WhenAll(work).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        await Task.WhenAll(work).WaitAsync(TestWaits.Seconds(10), Ct);
         Assert.Equal(0, health.Outstanding);
     }
 
@@ -136,9 +137,9 @@ public class StorageRecoveryTests
         var first = h.Client.Hold("一");
         var second = h.Client.Hold("二");
         var a = await h.Conversations.StartAsync(h.Workspace, "问A", Ct);
-        await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await first.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         var b = await h.Conversations.StartAsync(h.Workspace, "问B", Ct);
-        await second.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await second.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         var c = await h.Conversations.StartAsync(h.Workspace, "问C", Ct);
         Assert.True(c.Accepted);
 

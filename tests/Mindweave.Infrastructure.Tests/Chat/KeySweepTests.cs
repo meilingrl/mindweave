@@ -56,7 +56,7 @@ public class KeySweepTests
         var old = (await h.Models.GetAsync(Ct))!.CredentialRef;
         var held = h.Client.Hold("一");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new"), Ct);
         var current = (await h.Models.GetAsync(Ct))!.CredentialRef;
         h.Credentials.Written.Clear();
@@ -69,7 +69,7 @@ public class KeySweepTests
         // the test waits for its result rather than for a particular cleanup.
         held.Finish("完");
         Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
-        var until = DateTime.UtcNow.AddSeconds(10);
+        var until = DateTime.UtcNow + TestWaits.Seconds(10);
         while (h.Credentials.Items.Count > 1 && DateTime.UtcNow < until)
         {
             await Task.Delay(20, Ct);
@@ -173,7 +173,7 @@ public class KeySweepTests
         h.Credentials.Items["c/left-behind"] = "sk-old";
         var held = h.Client.Hold("已经");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
 
         var removed = await h.Get<KeyRemovalService>().RemoveAllAsync(Ct);
 
@@ -286,7 +286,7 @@ public class KeySweepTests
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-the-tasks-key"), Ct);
         var held = h.Client.Hold("一");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-connection"), Ct);
         await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
         await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
