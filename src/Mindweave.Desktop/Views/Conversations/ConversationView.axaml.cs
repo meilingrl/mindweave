@@ -110,8 +110,10 @@ public sealed partial class ConversationView : UserControl
     /// <summary>When the page was placed (<see cref="System.Diagnostics.Stopwatch"/> ticks); for the open benchmark.</summary>
     internal long RestoredTimestamp { get; private set; }
 
-    /// <summary>The longest single step of rendering the remaining answers, in ticks; for the open benchmark.</summary>
-    internal long LongestRenderStep { get; private set; }
+    /// <summary>How long each step of rendering the remaining answers took, in ticks, in order; for the open benchmark.</summary>
+    internal IReadOnlyList<long> RenderSteps => _renderSteps;
+
+    private readonly List<long> _renderSteps = [];
 
     /// <summary>Completes once every answer on the page is rendered (the ones away from the reading position come after <see cref="Restored"/>).</summary>
     internal Task Rendered => _rendered.Task;
@@ -341,7 +343,7 @@ public sealed partial class ConversationView : UserControl
         next.RenderNow();
         _deferred.Remove(next);
         UpdateLayout();
-        LongestRenderStep = Math.Max(LongestRenderStep, System.Diagnostics.Stopwatch.GetTimestamp() - started);
+        _renderSteps.Add(System.Diagnostics.Stopwatch.GetTimestamp() - started);
         Dispatcher.UIThread.Post(() => RenderNext(page), DispatcherPriority.Background);
     }
 
