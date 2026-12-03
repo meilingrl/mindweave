@@ -135,7 +135,8 @@ internal sealed class SqliteImportStore(SqliteDatabase database) : IImportStore
     /// <summary>A message as it arrives: its text, and what stands for what did not travel (docs/design/sharing-import.md §3).</summary>
     private static Message Message(SqliteConnection connection, SqliteTransaction transaction, ConversationId conversation, ExchangeMessage message, WorkspaceId workspace)
     {
-        var blocks = message.Attachments.Select(ContentBlock (name) => new AbsentAttachmentBlock(name)).ToList();
+        // A question's quotes first, as the app stores a question (requirements §10.11.1), then what stands for its attachments.
+        var blocks = message.Quotes.Cast<ContentBlock>().Concat(message.Attachments.Select(ContentBlock (name) => new AbsentAttachmentBlock(name))).ToList();
         if (!string.IsNullOrWhiteSpace(message.Text))
         {
             blocks.Add(new TextBlock(message.Text));

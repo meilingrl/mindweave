@@ -28,6 +28,12 @@ public sealed class RunSources
     private readonly Dictionary<int, RunSource> _sources = [];
     private readonly Dictionary<ResourceId, string> _texts = [];
 
+    /// <summary>
+    /// The first number given: 1, or after the question's quotes, which are [1]…[k] in the same answer (D-054, requirements
+    /// §10.11.1).
+    /// </summary>
+    public int First { get; init; } = 1;
+
     /// <summary>The key a web address is numbered by.</summary>
     public static string KeyOf(Uri url)
     {
@@ -72,7 +78,7 @@ public sealed class RunSources
                 return number;
             }
 
-            number = _numbers.Count == 0 ? 1 : _numbers.Values.Max() + 1;
+            number = _numbers.Count == 0 ? First : _numbers.Values.Max() + 1;
             _numbers[key] = number;
             return number;
         }

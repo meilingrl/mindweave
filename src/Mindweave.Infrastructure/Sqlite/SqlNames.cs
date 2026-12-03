@@ -237,6 +237,9 @@ internal static class SqlNames
 
     public const string ActivityCountBlockKind = "activity_count";
 
+    /// <summary>A quote sent with a question (architecture §18.2): its text, and its number, note and passage as data.</summary>
+    public const string QuoteBlockKind = "quote";
+
     public static string Of(Core.Runs.Approval approval) => approval switch
     {
         Core.Runs.Approval.NotNeeded => "not_needed",

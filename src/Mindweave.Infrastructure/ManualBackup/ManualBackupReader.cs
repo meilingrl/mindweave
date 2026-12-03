@@ -14,6 +14,8 @@ using Mindweave.Core.Workspaces;
 using Mindweave.Application.SummaryLinks;
 using Mindweave.Infrastructure.Share;
 
+using static Mindweave.Infrastructure.Import.ExchangeJson;
+
 namespace Mindweave.Infrastructure.ManualBackup;
 
 /// <summary>
@@ -143,7 +145,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             cancellationToken.ThrowIfCancellationRequested();
 
             // The entry's name is made from the identity, never taken from the package.
-            var id = new WorkspaceId(Guid(workspace.GetProperty("id")));
+            var id = new WorkspaceId(Uuid(workspace.GetProperty("id")));
             var entry = zip.GetEntry(ManualBackupPackage.DocumentEntry(id)) ?? throw new InvalidDataException("A workspace's document is missing.");
             using var document = JsonDocument.Parse(Bytes(entry, MaxDocumentBytes, cancellationToken));
             var read = Document(document.RootElement);
@@ -269,7 +271,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             [.. root.GetProperty("links").EnumerateArray().Select(Link)])
         {
             Workspace = new ExchangeWorkspace(
-                new WorkspaceId(Guid(workspace.GetProperty("id"))),
+                new WorkspaceId(Uuid(workspace.GetProperty("id"))),
                 WorkspaceName.TryCreate(Text(workspace.GetProperty("name")), out var name, out _) ? name!.Value : throw new FormatException("A workspace's name is not one."),
                 Instant(workspace.GetProperty("created_at"))),
             Resources = resources,
@@ -280,7 +282,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         new(Identity(link.GetProperty("a")), Identity(link.GetProperty("b")))
         {
             Note = link.TryGetProperty("note", out var note) ? Name(note) : null,
-            Stored = new ExchangeStoredLink(new SummaryLinkId(Guid(link.GetProperty("id"))), Parse<SummaryLinkOrigin>(link.GetProperty("origin")), Instant(link.GetProperty("at"))),
+            Stored = new ExchangeStoredLink(new SummaryLinkId(Uuid(link.GetProperty("id"))), Parse<SummaryLinkOrigin>(link.GetProperty("origin")), Instant(link.GetProperty("at"))),
         };
 
     private static ExchangeConversation Conversation(JsonElement conversation, IReadOnlyDictionary<ResourceId, ExchangeResource> material)
@@ -333,13 +335,13 @@ public sealed class ManualBackupReader : IManualBackupReader
         var stored = new ExchangeStoredMessage([.. blocks.EnumerateArray().Select(b => Block(b, material))], Instant(message.GetProperty("created_at")))
         {
             CompletedAt = message.TryGetProperty("completed_at", out var completed) ? Instant(completed) : null,
-            Supersedes = message.TryGetProperty("supersedes", out var supersedes) ? new MessageId(Guid(supersedes)) : null,
+            Supersedes = message.TryGetProperty("supersedes", out var supersedes) ? new MessageId(Uuid(supersedes)) : null,
             Error = message.TryGetProperty("error", out var error) ? Parse<GenerationErrorKind>(error) : null,
             Model = message.TryGetProperty("model", out var model) ? Name(model) : null,
             Run = message.TryGetProperty("run", out var run) ? Run(run) : null,
         };
         return new ExchangeMessage(
-            new MessageId(Guid(message.GetProperty("id"))),
+            new MessageId(Uuid(message.GetProperty("id"))),
             Number(message.GetProperty("seq")),
             role,
             Instant(message.GetProperty("at")),
@@ -370,7 +372,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             Tool = Optional(s, "tool"),
             Risk = s.TryGetProperty("risk", out var risk) ? Parse<ToolRisk>(risk) : null,
             Input = Optional(s, "input"),
-            Result = s.TryGetProperty("result", out var result) ? new ResourceId(Guid(result)) : null,
+            Result = s.TryGetProperty("result", out var result) ? new ResourceId(Uuid(result)) : null,
             Error = s.TryGetProperty("error", out var error) ? Parse<GenerationErrorKind>(error) : null,
             Approval = s.TryGetProperty("approval", out var approval) ? Parse<Approval>(approval) : null,
         })],
@@ -380,7 +382,7 @@ public sealed class ManualBackupReader : IManualBackupReader
     private static ContentBlock Block(JsonElement block, IReadOnlyDictionary<ResourceId, ExchangeResource> material) => Text(block.GetProperty("type")) switch
     {
         "text" => new TextBlock(Body(block.GetProperty("markdown"))),
-        "attachment" => new ResourceId(Guid(block.GetProperty("resource"))) is var id && material.TryGetValue(id, out var resource)
+        "attachment" => new ResourceId(Uuid(block.GetProperty("resource"))) is var id && material.TryGetValue(id, out var resource)
             ? new AttachmentBlock(id, resource.Name, resource.MediaType, resource.Size, resource.Text)
             : throw new FormatException("An attachment names material that is not described."),
         "absent_attachment" => new AbsentAttachmentBlock(Optional(block, "name")),
@@ -389,7 +391,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             Text(block.GetProperty("call_id")),
             Parse<ToolResultStatus>(block.GetProperty("status")),
             Body(block.GetProperty("preview")),
-            block.TryGetProperty("resource", out var result) ? new ResourceId(Guid(result)) : null,
+            block.TryGetProperty("resource", out var result) ? new ResourceId(Uuid(result)) : null,
             block.TryGetProperty("detail", out var detail) ? Body(detail) : null,
             block.TryGetProperty("findings", out var findings)
                 ? [.. findings.EnumerateArray().Select(f => new ToolFinding(Parse<ToolFindingKind>(f.GetProperty("kind")), Body(f.GetProperty("id")), Body(f.GetProperty("title")), f.TryGetProperty("part", out var part) ? part.GetInt32() : null))]
@@ -402,7 +404,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             Body(block.GetProperty("title")),
             block.TryGetProperty("url", out var url) ? Address(url) : null,
             block.TryGetProperty("fetched_at", out var fetched) ? Instant(fetched) : null,
-            block.TryGetProperty("resource", out var cited) ? new ResourceId(Guid(cited)) : null,
+            block.TryGetProperty("resource", out var cited) ? new ResourceId(Uuid(cited)) : null,
             block.GetProperty("start").GetInt32(),
             block.GetProperty("end").GetInt32())
         {
@@ -416,6 +418,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             },
             Target = Optional(block, "target"),
         },
+        "quote" => Quote(block),
         _ => throw new FormatException("A block of a kind this version does not know."),
     };
 
@@ -428,7 +431,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         }
 
         return new ExchangeBranchSource(
-            new MessageId(Guid(source.GetProperty("message"))),
+            new MessageId(Uuid(source.GetProperty("message"))),
             quote,
             source.TryGetProperty("position", out var position) ? new ExchangePosition(Number(position.GetProperty("block")), Number(position.GetProperty("offset"), ImportLimits.MaxTextLength)) : null,
             source.TryGetProperty("anchor", out var anchor)
@@ -441,21 +444,21 @@ public sealed class ManualBackupReader : IManualBackupReader
     }
 
     private static ExchangeSummaryHistory History(JsonElement history) => new(
-        new SummaryNodeId(Guid(history.GetProperty("node"))),
+        new SummaryNodeId(Uuid(history.GetProperty("node"))),
         NonEmpty(history.GetProperty("name")),
         Parse<NameSource>(history.GetProperty("name_source")),
         NonEmpty(history.GetProperty("base_title")),
-        new SummaryVersionId(Guid(history.GetProperty("current"))),
+        new SummaryVersionId(Uuid(history.GetProperty("current"))),
         Instant(history.GetProperty("created_at")),
         [.. history.GetProperty("versions").EnumerateArray().Select(v => new ExchangeSummaryVersion(
-            new SummaryVersionId(Guid(v.GetProperty("id"))),
+            new SummaryVersionId(Uuid(v.GetProperty("id"))),
             Number(v.GetProperty("seq")) is > 0 and var seq ? seq : throw new FormatException("A version is numbered from 1."),
             NonEmpty(v.GetProperty("title")),
             Optional(v, "short_title"),
             Body(v.GetProperty("body")) is { Length: > 0 } body ? body : throw new FormatException("A version has a text."),
             Number(v.GetProperty("to_seq")),
             Parse<SummaryOrigin>(v.GetProperty("origin")),
-            v.TryGetProperty("baseline", out var baseline) ? new SummaryVersionId(Guid(baseline)) : null,
+            v.TryGetProperty("baseline", out var baseline) ? new SummaryVersionId(Uuid(baseline)) : null,
             Optional(v, "model"),
             Instant(v.GetProperty("at")),
             v.TryGetProperty("read", out var read) ? Parse<ReadSource>(read) : null))]);
@@ -464,7 +467,7 @@ public sealed class ManualBackupReader : IManualBackupReader
     {
         var size = resource.GetProperty("size").GetInt64();
         return new ExchangeResource(
-            new ResourceId(Guid(resource.GetProperty("id"))),
+            new ResourceId(Uuid(resource.GetProperty("id"))),
             resource.TryGetProperty("conversation", out var conversation) ? Identity(conversation) : null,
             ContentHash.Parse(Text(resource.GetProperty("hash"))),
             Name(resource.GetProperty("media_type")),
@@ -499,40 +502,4 @@ public sealed class ManualBackupReader : IManualBackupReader
 
     private static Uri Address(JsonElement value) =>
         Uri.TryCreate(Text(value), UriKind.Absolute, out var url) && Text(value).Length <= ImportLimits.MaxAddressLength ? url : throw new FormatException("An address is not one.");
-
-    private static string? Optional(JsonElement element, string name) => element.TryGetProperty(name, out var value) ? Body(value) : null;
-
-    private static int Number(JsonElement value, int most = ImportLimits.MaxNumber) =>
-        value.GetInt32() is var number && number >= 0 && number <= most ? number : throw new FormatException("A number is out of range.");
-
-    private static string Body(JsonElement value)
-    {
-        var text = Text(value);
-        return text.Length > ImportLimits.MaxTextLength ? throw new FormatException("A text is too long.") : text;
-    }
-
-    private static string NonEmpty(JsonElement value) => Name(value) is { Length: > 0 } text ? text : throw new FormatException("A name is empty.");
-
-    private static ConversationId Identity(JsonElement value) => new(Guid(value));
-
-    private static Guid Guid(JsonElement value)
-    {
-        var id = System.Guid.ParseExact(Text(value), "D");
-        return id == System.Guid.Empty ? throw new FormatException("An identity is never empty.") : id;
-    }
-
-    private static string Name(JsonElement value)
-    {
-        var text = Text(value);
-        return text.Length > ImportLimits.MaxNameLength ? throw new FormatException("A name is too long.") : text;
-    }
-
-    /// <summary>A text as Markdown reads it: without the NUL character, which would also end it for the database's own checks.</summary>
-    private static string Text(JsonElement value) => value.GetString()?.Replace('\0', '�') ?? throw new FormatException("A text is missing.");
-
-    private static DateTimeOffset Instant(JsonElement value)
-    {
-        var at = DateTimeOffset.Parse(Text(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-        return at.Year is >= ImportLimits.FirstYear and <= ImportLimits.LastYear ? at : throw new FormatException("A time is out of range.");
-    }
 }

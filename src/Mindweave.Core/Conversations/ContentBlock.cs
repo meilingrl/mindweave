@@ -62,6 +62,30 @@ public sealed record ToolResultBlock(string CallId, ToolResultStatus Status, str
 /// </summary>
 public sealed record ActivityCountBlock(int AttachmentSearches, int SummarySearches, int WebSearches, int PagesRead, int OtherCalls) : ContentBlock;
 
+/// <summary>
+/// A quote sent with a question (requirements §10.11.1, architecture §18.2): numbered material with an optional note, shown above
+/// the user's own words and never as text the user wrote. <paramref name="Number"/> is its [n], from 1 in the question's order;
+/// <paramref name="Text"/> is what was quoted. A passage of an answer in the conversation keeps where it was
+/// (<see cref="Passage"/>) so it leads back there; it creates no branch.
+/// </summary>
+public sealed record QuoteBlock(int Number, string Text, string? Note) : ContentBlock
+{
+    /// <summary>The longest quoted text, in characters (a passage of an answer; a selection from outside is cut to it).</summary>
+    public const int MaxText = 20_000;
+
+    /// <summary>The longest note, in characters.</summary>
+    public const int MaxNote = 2_000;
+
+    /// <summary>The passage of an answer it quotes; null for a quote from outside (quoting step 2).</summary>
+    public QuotedPassage? Passage { get; init; }
+}
+
+/// <summary>
+/// Where a quoted passage is: the answer, the block within it, and the anchor in the format branch sources use (architecture §5),
+/// so the passage can be found and highlighted again.
+/// </summary>
+public sealed record QuotedPassage(MessageId Message, int Block, string AnchorJson, int AnchorFormatVersion, string RenderProfile);
+
 /// <summary>What a 出处 is (docs/design/agent-loop.md L11): a web page or search result, or material of this app.</summary>
 public enum CitationKind
 {
@@ -128,7 +152,60 @@ public static class ContentBlocks
     /// planned apart from the conversation, so no single message can outgrow the context window. Parts are joined by a
     /// blank line, so a message of text blocks only reads exactly as before attachments existed.
     /// </summary>
-    public static string TextOf(IReadOnlyList<ContentBlock> blocks, IModelPhrases phrases) => BriefOf(blocks, phrases);
+    /// <remarks>
+    /// A question's quotes (requirements §10.11.1) go first as numbered material, each with its note, inside one section the
+    /// question cannot close, then the rest as above.
+    /// </remarks>
+    public static string TextOf(IReadOnlyList<ContentBlock> blocks, IModelPhrases phrases)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(phrases);
+        var quotes = QuotesOf(blocks);
+        if (quotes.Count == 0)
+        {
+            return BriefOf(blocks, phrases);
+        }
+
+        var rest = string.Join("\n\n", blocks.Where(b => b is not QuoteBlock).Select(b => BriefTextOf(b, phrases)).Where(t => t is not null));
+        var material = QuoteSection(quotes, phrases);
+        return rest.Length == 0 ? material : material + "\n\n" + rest;
+    }
+
+    /// <summary>
+    /// A question's quotes as the model reads them: one section opened by <see cref="IModelPhrases.QuotesLead"/>, each quote
+    /// as its [n], what it is, the quoted text line by line ("> ") and its note. Text inside cannot close the section.
+    /// </summary>
+    public static string QuoteSection(IReadOnlyList<QuoteBlock> quotes, IModelPhrases phrases)
+    {
+        ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(phrases);
+        var text = new StringBuilder(phrases.QuotesLead(quotes.Count)).Append("\n<quotes>");
+        foreach (var quote in quotes)
+        {
+            text.Append("\n[").Append(quote.Number).Append("] ").Append(phrases.QuoteOrigin(quote)).Append('\n')
+                .Append(Quoted(quote.Text));
+            if (!string.IsNullOrWhiteSpace(quote.Note))
+            {
+                text.Append('\n').Append(phrases.QuoteNote(Escaped(quote.Note.Trim())));
+            }
+
+            text.Append('\n');
+        }
+
+        return text.Append("</quotes>").ToString();
+
+        static string Escaped(string value) => value.Replace("</quotes", "<\\/quotes", StringComparison.OrdinalIgnoreCase);
+
+        static string Quoted(string value) =>
+            string.Join("\n", Escaped(value.Trim()).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(line => "> " + line));
+    }
+
+    /// <summary>A question's quotes, in number order.</summary>
+    public static IReadOnlyList<QuoteBlock> QuotesOf(IReadOnlyList<ContentBlock> blocks)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        return [.. blocks.OfType<QuoteBlock>().OrderBy(q => q.Number)];
+    }
 
     /// <summary>
     /// The message as conversation context and summary input (architecture §15.4, §15.9): <see cref="TextOf"/>, then an
@@ -221,8 +298,18 @@ public static class ContentBlocks
         TextBlock t => t.Markdown,
         AttachmentBlock a => BriefOf(a, phrases),
         AbsentAttachmentBlock => phrases.AttachmentNotIncluded,
+        QuoteBlock q => $"[{q.Number}] “{Excerpt(q.Text)}”",
         _ => null,
     };
+
+    /// <summary>The longest part of a quote a brief line shows (titles, excerpts).</summary>
+    internal const int QuoteExcerpt = 120;
+
+    private static string Excerpt(string text)
+    {
+        var line = string.Join(' ', text.Split((char[])['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return line.Length <= QuoteExcerpt ? line : line[..QuoteExcerpt].TrimEnd() + "…";
+    }
 
     private static string Attribute(string value) => value
         .Replace("&", "&amp;", StringComparison.Ordinal)

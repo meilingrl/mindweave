@@ -37,6 +37,9 @@ public enum SendRejection
     /// <summary>More than <see cref="Resources.ResourceLimits.MaxAttachmentsPerMessage"/> attachments.</summary>
     TooManyAttachments,
 
+    /// <summary>More than <see cref="ConversationService.MaxQuotes"/> quotes, or a quote or note longer than its limit (requirements §10.11.1).</summary>
+    TooManyQuotes,
+
     /// <summary>An image is attached and the active model does not declare image input (requirements §10.4.3).</summary>
     ImagesNotSupported,
 
@@ -83,6 +86,9 @@ public sealed record ArchiveOutcome(IReadOnlyList<ConversationId> Busy, bool Mis
 public sealed partial class ConversationService : IConversations
 {
     public const int MaxQuestionLength = 100_000;
+
+    /// <summary>The most quotes one question takes (requirements §10.11.1).</summary>
+    public const int MaxQuotes = 20;
 
     private readonly IConversationStore _store;
     private readonly IBranchStore _branches;
@@ -315,25 +321,30 @@ public sealed partial class ConversationService : IConversations
     /// <summary>The same, with the composer's choices for this question (the web search switch, requirements §10.4.5).</summary>
     public Task<SendOutcome> StartAsync(
         WorkspaceId workspace, string question, IReadOnlyList<ResourceId> attachments, Recommendations.StartingRecommendation? from, SendOptions? options, CancellationToken cancellationToken) =>
-        StartAsync(workspace, null, question, attachments, from, options, cancellationToken);
+        StartAsync(workspace, new Question(question) { Attachments = attachments, From = from, Options = options }, cancellationToken);
+
+    /// <summary>Creates a conversation from its first question (its attachments, quotes and choices) and starts answering it.</summary>
+    public Task<SendOutcome> StartAsync(WorkspaceId workspace, Question question, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return StartAsync(workspace, null, question, cancellationToken);
+    }
 
     /// <summary>
     /// A conversation stored with its first question: a root, or (<paramref name="parent"/>) the user's own conversation that
     /// continues a received one (decision I4): a branch that left from its last message, with all of it as its context. Of an
     /// empty one it is a branch with no source and no context.
     /// </summary>
-    private async Task<SendOutcome> StartAsync(
-        WorkspaceId workspace, ConversationId? parent, string question, IReadOnlyList<ResourceId> attachments, Recommendations.StartingRecommendation? from, SendOptions? options, CancellationToken cancellationToken)
+    private async Task<SendOutcome> StartAsync(WorkspaceId workspace, ConversationId? parent, Question question, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(attachments);
         var id = ConversationId.New();
-        var ready = await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false);
+        var ready = await CheckAsync(question, id, cancellationToken).ConfigureAwait(false);
         if (ready is not { Model: { } model })
         {
             return ready.Rejected!;
         }
 
-        var (blocks, refused) = await AttachmentBlocksAsync(attachments, model, cancellationToken, parent).ConfigureAwait(false);
+        var (blocks, refused) = await AttachmentBlocksAsync(question.Attachments, model, cancellationToken, parent).ConfigureAwait(false);
         if (refused is { } attachmentRejection)
         {
             return SendOutcome.Reject(attachmentRejection, id);
@@ -346,7 +357,7 @@ public sealed partial class ConversationService : IConversations
         var conversation = new Conversation(id, workspace, null, TitleSource.None, now, now);
         var user = QuestionMessage(id, question, blocks, now);
         var answer = NewMessage(id, 1, MessageRole.Assistant, string.Empty, MessageState.Pending, null, now);
-        var (prepared, rejection) = await PrepareAsync(conversation, [user], answer, model, options, question, cancellationToken, chain).ConfigureAwait(false);
+        var (prepared, rejection) = await PrepareAsync(conversation, [user], answer, model, question.Options, question.Text, cancellationToken, chain).ConfigureAwait(false);
         if (prepared is null)
         {
             return SendOutcome.Reject(rejection!.Value, id);
@@ -358,7 +369,7 @@ public sealed partial class ConversationService : IConversations
             {
                 await (parent is { } received
                     ? _store.CreateBranchAsync(received, chain, conversation, user, answer, prepared.Task, cancellationToken)
-                    : _store.CreateAsync(conversation, user, answer, prepared.Task, from, cancellationToken)).ConfigureAwait(false);
+                    : _store.CreateAsync(conversation, user, answer, prepared.Task, question.From, cancellationToken)).ConfigureAwait(false);
                 return answer;
             },
             SendRejection.AnswerInProgress,
@@ -386,19 +397,23 @@ public sealed partial class ConversationService : IConversations
         AskAsync(id, question, attachments, null, cancellationToken);
 
     /// <summary>The same, with the composer's choices for this question (the web search switch, requirements §10.4.5).</summary>
-    public async Task<SendOutcome> AskAsync(ConversationId id, string question, IReadOnlyList<ResourceId> attachments, SendOptions? options, CancellationToken cancellationToken)
+    public Task<SendOutcome> AskAsync(ConversationId id, string question, IReadOnlyList<ResourceId> attachments, SendOptions? options, CancellationToken cancellationToken) =>
+        AskAsync(id, new Question(question) { Attachments = attachments, Options = options }, cancellationToken);
+
+    /// <summary>Asks a question (its attachments, quotes and choices) in a conversation.</summary>
+    public async Task<SendOutcome> AskAsync(ConversationId id, Question question, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(attachments);
+        ArgumentNullException.ThrowIfNull(question);
 
         // The conversation row is read once for the whole question (health check C2-2). A received conversation takes no
         // message: the question continues it in a conversation of the user's own (decision I4).
         var conversation = await _store.GetAsync(id, cancellationToken).ConfigureAwait(false);
         if (conversation is { IsImported: true } received)
         {
-            return await StartAsync(received.WorkspaceId, id, question, attachments, null, options, cancellationToken).ConfigureAwait(false);
+            return await StartAsync(received.WorkspaceId, id, question with { From = null }, cancellationToken).ConfigureAwait(false);
         }
 
-        var ready = await CheckAsync(question, attachments, id, cancellationToken).ConfigureAwait(false);
+        var ready = await CheckAsync(question, id, cancellationToken).ConfigureAwait(false);
         if (ready is not { Model: { } model })
         {
             return ready.Rejected!;
@@ -415,7 +430,7 @@ public sealed partial class ConversationService : IConversations
             return SendOutcome.Reject(SendRejection.AnswerInProgress, id);
         }
 
-        var (blocks, refused) = await AttachmentBlocksAsync(attachments, model, cancellationToken).ConfigureAwait(false);
+        var (blocks, refused) = await AttachmentBlocksAsync(question.Attachments, model, cancellationToken).ConfigureAwait(false);
         if (refused is { } attachmentRejection)
         {
             return SendOutcome.Reject(attachmentRejection, id);
@@ -424,7 +439,7 @@ public sealed partial class ConversationService : IConversations
         var now = _clock.UtcNow;
         var user = QuestionMessage(id, question, blocks, now);
         var answer = NewMessage(id, 0, MessageRole.Assistant, string.Empty, MessageState.Pending, null, now);
-        var (prepared, rejection) = await PrepareAsync(conversation, [.. history, user], answer, model, options, question, cancellationToken).ConfigureAwait(false);
+        var (prepared, rejection) = await PrepareAsync(conversation, [.. history, user], answer, model, question.Options, question.Text, cancellationToken).ConfigureAwait(false);
         if (prepared is null)
         {
             return SendOutcome.Reject(rejection!.Value, id);
@@ -765,12 +780,14 @@ public sealed partial class ConversationService : IConversations
         public static implicit operator Ready(SendOutcome rejected) => new(rejected, null);
     }
 
-    private async Task<Ready> CheckAsync(string question, IReadOnlyList<ResourceId> attachments, ConversationId id, CancellationToken cancellationToken)
+    private async Task<Ready> CheckAsync(Question question, ConversationId id, CancellationToken cancellationToken)
     {
-        var trimmed = (question ?? string.Empty).Trim();
+        var trimmed = (question.Text ?? string.Empty).Trim();
+        var attachments = question.Attachments ?? [];
+        var quotes = question.Quotes ?? [];
 
-        // A question may be its attachments alone (requirements §10.4.3).
-        if (trimmed.Length == 0 && attachments.Count == 0)
+        // A question may be its attachments or quotes alone (requirements §10.4.3, §10.11.1).
+        if (trimmed.Length == 0 && attachments.Count == 0 && !quotes.Any(q => !string.IsNullOrWhiteSpace(q.Text)))
         {
             return SendOutcome.Reject(SendRejection.EmptyQuestion, id);
         }
@@ -778,6 +795,11 @@ public sealed partial class ConversationService : IConversations
         if (attachments.Count > Resources.ResourceLimits.MaxAttachmentsPerMessage)
         {
             return SendOutcome.Reject(SendRejection.TooManyAttachments, id);
+        }
+
+        if (quotes.Count > MaxQuotes || quotes.Any(q => q.Text.Length > QuoteBlock.MaxText || q.Note?.Length > QuoteBlock.MaxNote))
+        {
+            return SendOutcome.Reject(SendRejection.TooManyQuotes, id);
         }
 
         if (trimmed.Length > MaxQuestionLength)
@@ -972,11 +994,16 @@ public sealed partial class ConversationService : IConversations
         return (blocks, null);
     }
 
-    /// <summary>A question: its attachments first (shown above its text), then the text the user typed, if any.</summary>
-    private static Message QuestionMessage(ConversationId conversation, string question, IReadOnlyList<ContentBlock> attachments, DateTimeOffset at)
+    /// <summary>
+    /// A question: its quotes first, numbered [1]…[k] in the composer's order (requirements §10.11.1), then its attachments (both
+    /// shown above its text), then the text the user typed, if any.
+    /// </summary>
+    private static Message QuestionMessage(ConversationId conversation, Question question, IReadOnlyList<ContentBlock> attachments, DateTimeOffset at)
     {
-        var text = (question ?? string.Empty).Trim();
-        IReadOnlyList<ContentBlock> blocks = text.Length == 0 ? attachments : [.. attachments, new TextBlock(text)];
+        var text = (question.Text ?? string.Empty).Trim();
+        var quotes = (question.Quotes ?? []).Where(q => !string.IsNullOrWhiteSpace(q.Text))
+            .Select((q, i) => q with { Number = i + 1, Text = q.Text.Trim(), Note = string.IsNullOrWhiteSpace(q.Note) ? null : q.Note.Trim() });
+        IReadOnlyList<ContentBlock> blocks = [.. quotes, .. attachments, .. text.Length == 0 ? Array.Empty<ContentBlock>() : [new TextBlock(text)]];
         return new(MessageId.New(), conversation, 0, MessageRole.User, blocks, MessageState.Complete, 0, null, null, null, at, at);
     }
 
@@ -1011,9 +1038,12 @@ public sealed partial class ConversationService : IConversations
             })
             .OfType<ResourceId>();
         var mode = options?.WebSearch ?? await _webSearch.GetDefaultModeAsync(cancellationToken).ConfigureAwait(false);
+        // The question's quotes are [1]…[k]; the run's sources are numbered after them (D-054).
+        var first = (inputs.Own.Messages.LastOrDefault(m => m.Role == MessageRole.User) is { } asked ? ContentBlocks.QuotesOf(asked.Blocks).Count : 0) + 1;
         var scope = new Tools.ToolScope(conversation.WorkspaceId, conversation.Id, resources)
         {
-            Web = await WebRunAsync(conversation, inputs, options, question, cancellationToken).ConfigureAwait(false),
+            FirstSource = first,
+            Web = await WebRunAsync(conversation, inputs, options, question, first, cancellationToken).ConfigureAwait(false),
             NetworkAllowed = mode != WebSearchMode.Off, // Decision M8: third-party network reads follow the switch.
         };
         var offered = await _tools.OfferAsync(scope, cancellationToken).ConfigureAwait(false);
@@ -1034,7 +1064,7 @@ public sealed partial class ConversationService : IConversations
     /// attachments along the frozen chain may be read without asking (Q10, decision W9), except in what arrived by import,
     /// which someone else wrote (decision I3). Null: no web tools.
     /// </summary>
-    private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, CancellationToken cancellationToken)
+    private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, int firstSource, CancellationToken cancellationToken)
     {
         var mode = options?.WebSearch ?? await _webSearch.GetDefaultModeAsync(cancellationToken).ConfigureAwait(false);
         if (mode == WebSearchMode.Off || !await _webSearch.HasKeyAsync(cancellationToken).ConfigureAwait(false))
@@ -1059,7 +1089,7 @@ public sealed partial class ConversationService : IConversations
         var questions = inputs.Own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
         var previous = questions.Count > 1 ? questions[^2] : null;
         var preSearch = Tools.WebRun.PreSearchQuery(question ?? string.Empty, title, inputs.Own.Quote, previous);
-        return new Tools.WebRun(mode, question ?? string.Empty, texts) { PreSearch = preSearch };
+        return new Tools.WebRun(mode, question ?? string.Empty, texts) { PreSearch = preSearch, FirstSource = firstSource };
     }
 
     /// <summary>The user allowed or refused a call waiting for approval in a running answer (Q10). False when it no longer waits.</summary>

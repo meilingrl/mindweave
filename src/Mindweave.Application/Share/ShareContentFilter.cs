@@ -83,6 +83,7 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
         new(message.Id, message.Seq, message.Role, message.CreatedAt.ToUniversalTime(), message.State, message.Text)
         {
             Attachments = [.. ContentBlocks.AttachmentNamesOf(message.Blocks).Select(name => string.IsNullOrWhiteSpace(name) ? null : name)],
+            Quotes = ContentBlocks.QuotesOf(message.Blocks),
         };
 
     private ExchangeMessage Answer(Message message) =>
