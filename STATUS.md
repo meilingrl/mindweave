@@ -110,7 +110,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 0.6.69, the code of the candidate 0.6.68 | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1721 + 31 skipped, Desktop 4 shards 0 failed |
+| macOS full run | 7bd8af5 (0.7.5, before its merge) | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1734 + 32 skipped, Desktop 2 shards 1257 + 156 skipped, 0 failed |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
