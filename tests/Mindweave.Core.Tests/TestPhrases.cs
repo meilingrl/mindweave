@@ -55,6 +55,12 @@ internal static class TestPhrases
         public string AnswerCutOff => "[以上回答未完成，在中途中断]";
 
         public string QuotedQuestion(string quoted, string question) => $"关于上文中的这段内容：\n{quoted}\n\n{question}";
+
+        public string QuotesLead(int count) => $"用户引用了 {count} 段内容。";
+
+        public string QuoteOrigin(QuoteBlock quote) => "本对话中的一段内容：";
+
+        public string QuoteNote(string note) => $"用户的批注：{note}";
     }
 
     private sealed class EnglishSet : IModelPhrases
@@ -98,5 +104,11 @@ internal static class TestPhrases
         public string AnswerCutOff => "[Cut off]";
 
         public string QuotedQuestion(string quoted, string question) => $"About this passage:\n{quoted}\n\n{question}";
+
+        public string QuotesLead(int count) => $"The user quotes {count} passages.";
+
+        public string QuoteOrigin(QuoteBlock quote) => "A passage of this conversation:";
+
+        public string QuoteNote(string note) => $"The user's note: {note}";
     }
 }

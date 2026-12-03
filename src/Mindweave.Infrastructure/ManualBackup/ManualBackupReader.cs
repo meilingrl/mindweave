@@ -418,6 +418,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             },
             Target = Optional(block, "target"),
         },
+        "quote" => Quote(block),
         _ => throw new FormatException("A block of a kind this version does not know."),
     };
 

@@ -483,6 +483,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
+            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, JsonSerializer.Serialize(QuoteData.Of(quote), BlockJson), null),
             _ => throw new NotSupportedException($"No storage mapping for {block.GetType().Name}."),
         };
         connection.Execute(transaction, sql,
@@ -522,6 +523,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             SqlNames.ToolCallBlockKind => ReadToolCall(reader.GetString(2), reader.NullableString(8)),
             SqlNames.ToolResultBlockKind => ReadToolResult(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             SqlNames.CitationBlockKind => ReadCitation(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
+            SqlNames.QuoteBlockKind => Data<QuoteData>(reader.NullableString(8)).ToBlock(reader.GetString(2)),
             _ => throw new InvalidDataException($"Unknown message block kind '{kind}'."),
         };
     }
@@ -588,6 +590,20 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             Target = d.Target,
         };
     }
+
+    /// <summary>A quote's data (architecture §18.2): its number and note, and for a passage of an answer where it is.</summary>
+    private sealed record QuoteData(int Number, string? Note, PassageData? Passage)
+    {
+        public static QuoteData Of(QuoteBlock quote) => new(
+            quote.Number, quote.Note, quote.Passage is { } p ? new PassageData(p.Message.ToString(), p.Block, p.AnchorJson, p.AnchorFormatVersion, p.RenderProfile) : null);
+
+        public QuoteBlock ToBlock(string text) => new(Number, text, Note)
+        {
+            Passage = Passage is { } p ? new QuotedPassage(MessageId.Parse(p.Message), p.Block, p.Anchor, p.FormatVersion, p.RenderProfile) : null,
+        };
+    }
+
+    private sealed record PassageData(string Message, int Block, string Anchor, int FormatVersion, string RenderProfile);
 
     /// <summary>A run's frozen tools, as stored in <c>generation_task.tools</c>.</summary>
     private sealed record OfferedToolData(string Name, string Hash);

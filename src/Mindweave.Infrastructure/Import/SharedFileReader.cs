@@ -180,10 +180,15 @@ public sealed class SharedFileReader : ISharedFileReader
         };
     }
 
-    private static ExchangeContent Content(JsonElement conversation) => new(
-        [.. conversation.GetProperty("messages").EnumerateArray().Select(Message)],
-        conversation.TryGetProperty("source", out var source) ? Source(source) : null,
-        conversation.TryGetProperty("summary", out var summary) ? Summary(summary) : null);
+    private static ExchangeContent Content(JsonElement conversation)
+    {
+        List<ExchangeMessage> messages = [.. conversation.GetProperty("messages").EnumerateArray().Select(Message)];
+        var ids = messages.Select(m => m.Id).ToHashSet();
+        return new(
+            [.. messages.Select(m => m.Quotes.Count == 0 ? m : m with { Quotes = ExchangeJson.Within(m.Quotes, ids) })],
+            conversation.TryGetProperty("source", out var source) ? Source(source) : null,
+            conversation.TryGetProperty("summary", out var summary) ? Summary(summary) : null);
+    }
 
     private static ExchangeMessage Message(JsonElement message) =>
         new(
@@ -210,6 +215,11 @@ public sealed class SharedFileReader : ISharedFileReader
                 ? attachments.GetArrayLength() > Application.Resources.ResourceLimits.MaxAttachmentsPerMessage
                     ? throw new FormatException("A question has too many attachments.")
                     : [.. attachments.EnumerateArray().Select(a => a.ValueKind == JsonValueKind.Null ? null : ImportRules.OneLine(Name(a)) is { Length: > 0 } name ? name : null)]
+                : [],
+            Quotes = message.TryGetProperty("quotes", out var quotes)
+                ? quotes.GetArrayLength() > Application.Conversations.ConversationService.MaxQuotes
+                    ? throw new FormatException("A question has too many quotes.")
+                    : [.. quotes.EnumerateArray().Select(Quote)]
                 : [],
             Activity = message.TryGetProperty("activity", out var activity) ? Activity(activity) : null,
             Citations = message.TryGetProperty("citations", out var citations) ? [.. citations.EnumerateArray().Select(Citation)] : [],

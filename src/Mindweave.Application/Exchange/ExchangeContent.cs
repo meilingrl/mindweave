@@ -20,6 +20,12 @@ public sealed record ExchangeMessage(MessageId Id, int Seq, MessageRole Role, Da
     /// <summary>The file names of a question's attachments; null for pasted text, which has none.</summary>
     public IReadOnlyList<string?> Attachments { get; init; } = [];
 
+    /// <summary>
+    /// A question's quotes, numbered (requirements §10.11.1). A quote's passage stays only when its answer is a message of the same
+    /// conversation in the document; otherwise it is the quoted text alone.
+    /// </summary>
+    public IReadOnlyList<QuoteBlock> Quotes { get; init; } = [];
+
     /// <summary>Null when the answer used no tools.</summary>
     public ExchangeActivity? Activity { get; init; }
 
@@ -36,7 +42,8 @@ public sealed record ExchangeMessage(MessageId Id, int Seq, MessageRole Role, Da
 
     public bool Equals(ExchangeMessage? other) =>
         other is not null && Id == other.Id && Seq == other.Seq && Role == other.Role && At == other.At && State == other.State && Text == other.Text && Activity == other.Activity
-        && ReplacedBy == other.ReplacedBy && Attachments.SequenceEqual(other.Attachments) && Citations.SequenceEqual(other.Citations) && Stored == other.Stored;
+        && ReplacedBy == other.ReplacedBy && Attachments.SequenceEqual(other.Attachments) && Quotes.SequenceEqual(other.Quotes) && Citations.SequenceEqual(other.Citations)
+        && Stored == other.Stored;
 
     public override int GetHashCode() => HashCode.Combine(Id, State, Text);
 }

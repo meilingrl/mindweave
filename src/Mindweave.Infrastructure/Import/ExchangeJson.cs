@@ -45,6 +45,68 @@ internal static class ExchangeJson
     /// <summary>A text as Markdown reads it: without the NUL character, which would also end it for the database's own checks.</summary>
     public static string Text(JsonElement value) => value.GetString()?.Replace('\0', '�') ?? throw new FormatException("A text is missing.");
 
+    /// <summary>
+    /// A quote (requirements §10.11.1): its number from 1, its text and note within their limits, and a passage's place in the
+    /// form a branch source's anchor has.
+    /// </summary>
+    public static QuoteBlock Quote(JsonElement quote)
+    {
+        var text = Text(quote.GetProperty("text"));
+        var note = quote.TryGetProperty("note", out var noted) ? Text(noted) : null;
+        return new QuoteBlock(
+            Number(quote.GetProperty("number")) is > 0 and var number ? number : throw new FormatException("A quote's number is from 1."),
+            string.IsNullOrWhiteSpace(text) || text.Length > QuoteBlock.MaxText ? throw new FormatException("A quote is empty or too long.") : text,
+            note is { Length: > QuoteBlock.MaxNote } ? throw new FormatException("A quote's note is too long.") : note)
+        {
+            Passage = quote.TryGetProperty("passage", out var passage) ? Passage(passage) : null,
+        };
+    }
+
+    private static QuotedPassage Passage(JsonElement passage)
+    {
+        var anchor = passage.GetProperty("anchor");
+        var data = Text(anchor.GetProperty("data"));
+        return new QuotedPassage(
+            new MessageId(Uuid(passage.GetProperty("message"))),
+            Number(passage.GetProperty("block")),
+            data.Length > Core.Branches.BranchRules.MaxAnchorLength ? throw new FormatException("An anchor is too long.") : data,
+            Number(anchor.GetProperty("version")),
+            Name(anchor.GetProperty("profile")));
+    }
+
+    /// <summary>Writes a quote's fields into the object being written, in the form <see cref="Quote"/> reads.</summary>
+    public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(quote);
+        json.WriteNumber("number", quote.Number);
+        json.WriteString("text", quote.Text);
+        if (!string.IsNullOrEmpty(quote.Note))
+        {
+            json.WriteString("note", quote.Note);
+        }
+
+        if (quote.Passage is { } passage)
+        {
+            json.WriteStartObject("passage");
+            json.WriteString("message", passage.Message.ToString());
+            json.WriteNumber("block", passage.Block);
+            json.WriteStartObject("anchor");
+            json.WriteNumber("version", passage.AnchorFormatVersion);
+            json.WriteString("profile", passage.RenderProfile);
+            json.WriteString("data", passage.AnchorJson);
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+    }
+
+    /// <summary>
+    /// Quotes whose passage is not a message of their own conversation in the document keep their text and lose the place, so
+    /// nothing points outside what arrived.
+    /// </summary>
+    public static IReadOnlyList<QuoteBlock> Within(IReadOnlyList<QuoteBlock> quotes, IReadOnlySet<MessageId> messages) =>
+        [.. quotes.Select(q => q.Passage is { } p && !messages.Contains(p.Message) ? q with { Passage = null } : q)];
+
     public static DateTimeOffset Instant(JsonElement value)
     {
         var at = DateTimeOffset.Parse(Text(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);

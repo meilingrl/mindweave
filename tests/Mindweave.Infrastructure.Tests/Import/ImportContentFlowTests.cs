@@ -678,9 +678,9 @@ public sealed class ImportContentFlowTests : IDisposable
         },
         Ct);
 
-    private static ShareService Shares(ChatHarness h) =>
+    internal static ShareService Shares(ChatHarness h) =>
         new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
 
-    private static ImportService Imports(ChatHarness h) =>
+    internal static ImportService Imports(ChatHarness h) =>
         new(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links);
 }

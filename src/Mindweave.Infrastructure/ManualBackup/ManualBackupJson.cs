@@ -201,6 +201,10 @@ internal static class ManualBackupJson
                 json.WriteNumber("end", citation.End);
                 SharePage.WriteIfAny(json, "target", citation.Target);
                 break;
+            case QuoteBlock quote:
+                json.WriteString("type", "quote");
+                Import.ExchangeJson.WriteQuote(json, quote);
+                break;
             default:
                 throw new InvalidOperationException("A manual backup has no form for a " + block.GetType().Name + " yet.");
         }

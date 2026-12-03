@@ -106,7 +106,10 @@ public sealed partial class WebRun
     }
 
     /// <summary>The numbering of the run's sources, shared with its local results (L11).</summary>
-    public RunSources Numbering { get; } = new();
+    public RunSources Numbering { get; private set; } = new();
+
+    /// <summary>The first number of the run's sources: after the question's quotes (D-054).</summary>
+    public int FirstSource { init => Numbering = new RunSources { First = value }; }
 
     /// <summary>The sources numbered so far, by number.</summary>
     public IReadOnlyList<RunSource> Sources => Numbering.All;
