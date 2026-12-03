@@ -27,18 +27,18 @@ public class SettingsSaveFailureTests
         preferences.FailWrites = true;
         settings.IsDark = true;
         settings.IsBoldSlate = true;
-        settings.PlaysNewsSound = !settings.PlaysNewsSound;
-        settings.ShowsInWorkspaceNews = !settings.ShowsInWorkspaceNews;
-        settings.PreparesNames = !settings.PreparesNames;
-        settings.RecommendsQuestions = !settings.RecommendsQuestions;
+        settings.Hints.Sound.Value = !settings.Hints.Sound.Value;
+        settings.Hints.InWorkspace.Value = !settings.Hints.InWorkspace.Value;
+        settings.Hints.PrepareNames.Value = !settings.Hints.PrepareNames.Value;
+        settings.Hints.Questions.Value = !settings.Hints.Questions.Value;
         await settings.Saving;
 
-        Assert.Equal(UiText.AppearanceSaveFailed, settings.AppearanceStatus);
-        Assert.Equal(UiText.BoldColourSaveFailed, settings.BoldColourStatus);
-        Assert.Equal(UiText.NewsSoundSaveFailed, settings.NewsSoundStatus);
-        Assert.Equal(UiText.NewsInWorkspaceSaveFailed, settings.InWorkspaceNewsStatus);
-        Assert.Equal(UiText.PrepareNamesSaveFailed, settings.PrepareNamesStatus);
-        Assert.Equal(UiText.RecommendationsSaveFailed, settings.RecommendationsStatus);
+        Assert.Equal(UiText.AppearanceSaveFailed, settings.Theme.Status);
+        Assert.Equal(UiText.BoldColourSaveFailed, settings.Bold.Status);
+        Assert.Equal(UiText.NewsSoundSaveFailed, settings.Hints.Sound.Status);
+        Assert.Equal(UiText.NewsInWorkspaceSaveFailed, settings.Hints.InWorkspace.Status);
+        Assert.Equal(UiText.PrepareNamesSaveFailed, settings.Hints.PrepareNames.Status);
+        Assert.Equal(UiText.RecommendationsSaveFailed, settings.Hints.RecommendationsStatus);
 
         // The choices still apply for this run.
         Assert.True(settings.IsDark);
@@ -47,18 +47,18 @@ public class SettingsSaveFailureTests
         preferences.FailWrites = false;
         settings.IsLight = true;
         settings.IsBoldPlum = true;
-        settings.PlaysNewsSound = !settings.PlaysNewsSound;
-        settings.ShowsInWorkspaceNews = !settings.ShowsInWorkspaceNews;
-        settings.PreparesNames = !settings.PreparesNames;
-        settings.RecommendsQuestions = !settings.RecommendsQuestions;
+        settings.Hints.Sound.Value = !settings.Hints.Sound.Value;
+        settings.Hints.InWorkspace.Value = !settings.Hints.InWorkspace.Value;
+        settings.Hints.PrepareNames.Value = !settings.Hints.PrepareNames.Value;
+        settings.Hints.Questions.Value = !settings.Hints.Questions.Value;
         await settings.Saving;
 
-        Assert.Null(settings.AppearanceStatus);
-        Assert.Null(settings.BoldColourStatus);
-        Assert.Null(settings.NewsSoundStatus);
-        Assert.Null(settings.InWorkspaceNewsStatus);
-        Assert.Null(settings.PrepareNamesStatus);
-        Assert.Null(settings.RecommendationsStatus);
+        Assert.Null(settings.Theme.Status);
+        Assert.Null(settings.Bold.Status);
+        Assert.Null(settings.Hints.Sound.Status);
+        Assert.Null(settings.Hints.InWorkspace.Status);
+        Assert.Null(settings.Hints.PrepareNames.Status);
+        Assert.Null(settings.Hints.RecommendationsStatus);
     }
 
     [AvaloniaFact]

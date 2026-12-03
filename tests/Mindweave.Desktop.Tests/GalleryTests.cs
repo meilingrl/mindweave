@@ -1395,7 +1395,7 @@ public class GalleryTests
         scene.App.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(scene.App.Workbench.CurrentPage);
         await settings.Loaded;
-        settings.PlaysNewsSound = true;
+        settings.Hints.Sound.Value = true;
         await settings.Saving;
         await SettleAsync(window);
         Capture(window, "g43-settings-news-sound");

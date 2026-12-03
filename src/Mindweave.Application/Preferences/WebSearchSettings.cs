@@ -124,7 +124,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
         await RetireAsync(old).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
     }
 
     public async Task RemoveKeyAsync(CancellationToken cancellationToken)
@@ -132,7 +132,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, string.Empty, cancellationToken).ConfigureAwait(false);
         await RetireAsync(old).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
     }
 
     public async Task<WebSearchMode> GetDefaultModeAsync(CancellationToken cancellationToken) =>
@@ -141,7 +141,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
     public async Task SetDefaultModeAsync(WebSearchMode mode, CancellationToken cancellationToken)
     {
         await _store.SetAsync(DefaultKey, Format(mode), cancellationToken).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
     }
 
     public async Task<WebSearchTestResult> TestAsync(string? key, CancellationToken cancellationToken)

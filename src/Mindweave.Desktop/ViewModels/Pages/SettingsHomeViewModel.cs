@@ -18,20 +18,10 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, ICarriesViewState
 {
     private readonly IContentNavigator _content;
-    private readonly IAppearance _appearanceService;
-    private readonly IThemeApplier _theme;
     private readonly IWorkspaceDirectory _workspaces;
-    private readonly INewsAlerts _newsAlerts;
-    private readonly IRecommendationSettings _recommendationSettings;
     private readonly LanguageSwitch _language;
     private readonly TextWidth _textWidth;
-
-    /// <summary>
-    /// The choices the reader made since the page last loaded, by property name: a load still under way never
-    /// overwrites them with what it read.
-    /// </summary>
-    private readonly HashSet<string> _chosen = [];
-    private bool _loading;
+    private readonly SettingSaves _saves = new();
 
     public SettingsHomeViewModel(
         AppEnvironment environment,
@@ -64,17 +54,34 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
         // So does choosing another current model (requirements §10.11.2).
         connections.Refreshed += (_, _) => _ = tools.RefreshAvailabilityAsync();
-        _newsAlerts = newsAlerts;
-        _recommendationSettings = recommendationSettings;
+        ArgumentNullException.ThrowIfNull(appearance);
+        ArgumentNullException.ThrowIfNull(theme);
+        Hints = new HintsPanel(newsAlerts, recommendationSettings, _saves);
+        Theme = new(nameof(Theme), Appearance.FollowSystem, appearance.GetAsync, appearance.SetAsync, UiText.AppearanceSaveFailed, _saves);
+        Theme.Chosen += (_, value) => theme.Apply(value);
+        Theme.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IsFollowSystem));
+            OnPropertyChanged(nameof(IsLight));
+            OnPropertyChanged(nameof(IsDark));
+        };
+        Bold = new(nameof(Bold), BoldColour.Brown, appearance.GetBoldColourAsync, appearance.SetBoldColourAsync, UiText.BoldColourSaveFailed, _saves);
+        Bold.Chosen += (_, value) => theme.ApplyBoldColour(value);
+        Bold.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IsBoldBrown));
+            OnPropertyChanged(nameof(IsBoldSlate));
+            OnPropertyChanged(nameof(IsBoldSage));
+            OnPropertyChanged(nameof(IsBoldPlum));
+            OnPropertyChanged(nameof(IsBoldSameAsText));
+        };
         _workspaces = context.Workspaces;
         _workspaces.Workspaces.CollectionChanged += OnWorkspacesChanged;
 
         Environment = environment;
         Model = model;
         _content = context.Navigator;
-        _appearanceService = appearance;
-        _theme = theme;
-        Loaded = LoadAsync();
+        Loaded = LoadAllAsync();
     }
 
     public AppEnvironment Environment { get; }
@@ -137,38 +144,37 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
             return;
         }
 
-        _chosen.Clear();
-        Loaded = LoadAsync();
         Model.ReloadIfUnchanged();
         Tools.Web.Reload();
         Note.Refresh();
+        Loaded = LoadAllAsync();
     }
 
-    /// <summary>The stored choice; changing it applies at once and is saved in the background.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFollowSystem), nameof(IsLight), nameof(IsDark))]
-    public partial Appearance Appearance { get; set; }
+    /// <summary>设置 › 提示: its switches.</summary>
+    public HintsPanel Hints { get; }
 
-    /// <summary>Shown only when saving the choice failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? AppearanceStatus { get; private set; }
+    /// <summary>The theme (D-022); a choice applies at once.</summary>
+    public SettingChoice<Appearance> Theme { get; }
+
+    /// <summary>The colour of bold text in answers (D-027); a choice applies at once.</summary>
+    public SettingChoice<BoldColour> Bold { get; }
 
     public bool IsFollowSystem
     {
-        get => Appearance == Appearance.FollowSystem;
-        set => Choose(value, Appearance.FollowSystem);
+        get => Theme.Value == Appearance.FollowSystem;
+        set => Choose(Theme, value, Appearance.FollowSystem);
     }
 
     public bool IsLight
     {
-        get => Appearance == Appearance.Light;
-        set => Choose(value, Appearance.Light);
+        get => Theme.Value == Appearance.Light;
+        set => Choose(Theme, value, Appearance.Light);
     }
 
     public bool IsDark
     {
-        get => Appearance == Appearance.Dark;
-        set => Choose(value, Appearance.Dark);
+        get => Theme.Value == Appearance.Dark;
+        set => Choose(Theme, value, Appearance.Dark);
     }
 
     /// <summary>The text widths offered (the owner, 2026-11-23); any other is dragged on the page itself.</summary>
@@ -223,68 +229,38 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         OnPropertyChanged(nameof(TextWidthHint));
     }
 
-    /// <summary>The colour of bold text in answers (D-027); changing it applies at once and is saved in the background.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBoldBrown), nameof(IsBoldSlate), nameof(IsBoldSage), nameof(IsBoldPlum), nameof(IsBoldSameAsText))]
-    public partial BoldColour BoldColour { get; set; }
-
-    /// <summary>Shown only when saving the bold colour failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? BoldColourStatus { get; private set; }
-
     public bool IsBoldBrown
     {
-        get => BoldColour == BoldColour.Brown;
-        set => ChooseBoldColour(value, BoldColour.Brown);
+        get => Bold.Value == BoldColour.Brown;
+        set => Choose(Bold, value, BoldColour.Brown);
     }
 
     public bool IsBoldSlate
     {
-        get => BoldColour == BoldColour.Slate;
-        set => ChooseBoldColour(value, BoldColour.Slate);
+        get => Bold.Value == BoldColour.Slate;
+        set => Choose(Bold, value, BoldColour.Slate);
     }
 
     public bool IsBoldSage
     {
-        get => BoldColour == BoldColour.Sage;
-        set => ChooseBoldColour(value, BoldColour.Sage);
+        get => Bold.Value == BoldColour.Sage;
+        set => Choose(Bold, value, BoldColour.Sage);
     }
 
     public bool IsBoldPlum
     {
-        get => BoldColour == BoldColour.Plum;
-        set => ChooseBoldColour(value, BoldColour.Plum);
+        get => Bold.Value == BoldColour.Plum;
+        set => Choose(Bold, value, BoldColour.Plum);
     }
 
     public bool IsBoldSameAsText
     {
-        get => BoldColour == BoldColour.SameAsText;
-        set => ChooseBoldColour(value, BoldColour.SameAsText);
-    }
-
-    private void ChooseBoldColour(bool chosen, BoldColour colour)
-    {
-        if (chosen)
-        {
-            _chosen.Add(nameof(BoldColour));
-            BoldColour = colour;
-        }
-    }
-
-    partial void OnBoldColourChanged(BoldColour value)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _chosen.Add(nameof(BoldColour));
-        _theme.ApplyBoldColour(value);
-        SaveInBackground(() => _appearanceService.SetBoldColourAsync(value, CancellationToken.None), failed => BoldColourStatus = failed ? UiText.BoldColourSaveFailed : null);
+        get => Bold.Value == BoldColour.SameAsText;
+        set => Choose(Bold, value, BoldColour.SameAsText);
     }
 
     /// <summary>Completes when the last choice made on this page has been written (or failed).</summary>
-    internal Task Saving { get; private set; } = Task.CompletedTask;
+    internal Task Saving => _saves.Last;
 
     /// <summary>
     /// The interface language (bilingual-ui.md §7). Choosing saves the choice and switches in place: this page is
@@ -334,73 +310,6 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         OnPropertyChanged(nameof(IsLanguageWaiting));
         OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(IsChinese));
-    }
-
-    /// <summary>
-    /// The system's alert sound when a new-answer hint pops up (2026-11-10); off unless chosen. Changing it applies at
-    /// once and is saved in the background.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool PlaysNewsSound { get; set; }
-
-    /// <summary>Shown only when saving the sound choice failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? NewsSoundStatus { get; private set; }
-
-    /// <summary>
-    /// Conversations of the open workspace pop up a hint too, not only other workspaces (2026-11-10); on unless turned
-    /// off. Changing it applies at once and is saved in the background.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool ShowsInWorkspaceNews { get; set; } = true;
-
-    /// <summary>Shown only when saving that choice failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? InWorkspaceNewsStatus { get; private set; }
-
-    /// <summary>
-    /// A workspace's names are prepared in the background once new conversations have titles (2026-11-11); on unless
-    /// turned off. Changing it applies at once and is saved in the background.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool PreparesNames { get; set; } = true;
-
-    /// <summary>Shown only when saving that choice failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? PrepareNamesStatus { get; private set; }
-
-    /// <summary>新探索推荐问题 (on unless turned off).</summary>
-    [ObservableProperty]
-    public partial bool RecommendsQuestions { get; set; } = true;
-
-    /// <summary>Mindweave 推荐节点 (on unless turned off).</summary>
-    [ObservableProperty]
-    public partial bool RecommendsNodes { get; set; } = true;
-
-    /// <summary>自动准备推荐 (on unless turned off): off, recommendations are made only when asked for.</summary>
-    [ObservableProperty]
-    public partial bool AutoPreparesRecommendations { get; set; } = true;
-
-    /// <summary>Shown only when saving one of those choices failed; the choice still applies until the application closes.</summary>
-    [ObservableProperty]
-    public partial string? RecommendationsStatus { get; private set; }
-
-    partial void OnRecommendsQuestionsChanged(bool value) => ChooseRecommendation(nameof(RecommendsQuestions), value, (s, on) => s.SetQuestionsAsync(on, CancellationToken.None));
-
-    partial void OnRecommendsNodesChanged(bool value) => ChooseRecommendation(nameof(RecommendsNodes), value, (s, on) => s.SetNodesAsync(on, CancellationToken.None));
-
-    partial void OnAutoPreparesRecommendationsChanged(bool value) =>
-        ChooseRecommendation(nameof(AutoPreparesRecommendations), value, (s, on) => s.SetAutoPrepareAsync(on, CancellationToken.None));
-
-    private void ChooseRecommendation(string choice, bool value, Func<IRecommendationSettings, bool, Task> save)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _chosen.Add(choice);
-        SaveInBackground(() => save(_recommendationSettings, value), failed => RecommendationsStatus = failed ? UiText.RecommendationsSaveFailed : null);
     }
 
     /// <summary>How far the page is scrolled; the view keeps it current, so a language switch can carry it over.</summary>
@@ -477,160 +386,22 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         OnPropertyChanged(nameof(ManageWorkspacesName));
     }
 
-    partial void OnAppearanceChanged(Appearance value)
+    /// <summary>A radio button of a choice was ticked: the choice becomes its value.</summary>
+    private static void Choose<T>(SettingChoice<T> choice, bool ticked, T value)
     {
-        if (_loading)
+        if (ticked)
         {
-            return;
+            choice.Value = value;
         }
-
-        _chosen.Add(nameof(Appearance));
-        _theme.Apply(value);
-        SaveInBackground(() => _appearanceService.SetAsync(value, CancellationToken.None), failed => AppearanceStatus = failed ? UiText.AppearanceSaveFailed : null);
-    }
-
-    partial void OnPlaysNewsSoundChanged(bool value)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _chosen.Add(nameof(PlaysNewsSound));
-        SaveInBackground(() => _newsAlerts.SetSoundAsync(value, CancellationToken.None), failed => NewsSoundStatus = failed ? UiText.NewsSoundSaveFailed : null);
-    }
-
-    partial void OnShowsInWorkspaceNewsChanged(bool value)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _chosen.Add(nameof(ShowsInWorkspaceNews));
-        SaveInBackground(() => _newsAlerts.SetInWorkspaceAsync(value, CancellationToken.None), failed => InWorkspaceNewsStatus = failed ? UiText.NewsInWorkspaceSaveFailed : null);
-    }
-
-    partial void OnPreparesNamesChanged(bool value)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        _chosen.Add(nameof(PreparesNames));
-        SaveInBackground(() => _newsAlerts.SetPrepareNamesAsync(value, CancellationToken.None), failed => PrepareNamesStatus = failed ? UiText.PrepareNamesSaveFailed : null);
     }
 
     /// <summary>
-    /// Saves a choice in the background, one write after another, so the last choice made is the one that stays. A
-    /// failed write is logged and reported beside the setting; the choice still applies until the application closes.
+    /// Reads every stored choice of the page itself (one the reader makes meanwhile wins over what the read brings), then
+    /// waits for the sections that read their own: <see cref="Loaded"/> completes once the whole page shows what is stored.
     /// </summary>
-    private void SaveInBackground(Func<Task> write, Action<bool> reportFailed, [CallerMemberName] string choice = "") =>
-        Saving = SaveAfterAsync(Saving, write, reportFailed, choice);
-
-    private static async Task SaveAfterAsync(Task previous, Func<Task> write, Action<bool> reportFailed, string choice)
+    private async Task LoadAllAsync()
     {
-        await previous;
-        try
-        {
-            await write();
-            reportFailed(false);
-        }
-#pragma warning disable CA1031 // A choice that could not be saved is reported beside the setting; it still applies for this run.
-        catch (Exception swallowed)
-#pragma warning restore CA1031
-        {
-            DesktopLog.Swallowed(swallowed, choice);
-            reportFailed(true);
-        }
+        await Task.WhenAll(Theme.LoadAsync(), Bold.LoadAsync(), Hints.LoadAsync());
+        await Task.WhenAll(Model.Loaded, Connections.Loaded, Tools.Loaded, Tools.Web.Loaded, Note.Loaded);
     }
-
-    /// <summary>A stored choice; unreadable means its default, as at startup.</summary>
-    private static async Task<T> ReadAsync<T>(Func<Task<T>> read, T fallback, string choice)
-    {
-        try
-        {
-            return await read();
-        }
-#pragma warning disable CA1031 // Unreadable means the default, as at startup.
-        catch (Exception swallowed)
-#pragma warning restore CA1031
-        {
-            DesktopLog.Swallowed(swallowed, "Load" + choice);
-            return fallback;
-        }
-    }
-
-    private void Choose(bool chosen, Appearance appearance)
-    {
-        if (chosen)
-        {
-            _chosen.Add(nameof(Appearance));
-            Appearance = appearance;
-        }
-    }
-
-    private async Task LoadAsync()
-    {
-        var stored = await ReadAsync(() => _appearanceService.GetAsync(CancellationToken.None), Appearance.FollowSystem, nameof(Appearance));
-        var boldColour = await ReadAsync(() => _appearanceService.GetBoldColourAsync(CancellationToken.None), BoldColour.Brown, nameof(BoldColour));
-
-        // Unreadable means the defaults: the sound off, the other two on.
-        var alerts = _newsAlerts;
-        var sound = await ReadAsync(() => alerts.GetSoundAsync(CancellationToken.None), false, nameof(PlaysNewsSound));
-        var inWorkspace = await ReadAsync(() => alerts.GetInWorkspaceAsync(CancellationToken.None), true, nameof(ShowsInWorkspaceNews));
-        var prepareNames = await ReadAsync(() => alerts.GetPrepareNamesAsync(CancellationToken.None), true, nameof(PreparesNames));
-        var recommendations = _recommendationSettings;
-        var questions = await ReadAsync(() => recommendations.GetQuestionsAsync(CancellationToken.None), true, nameof(RecommendsQuestions));
-        var nodes = await ReadAsync(() => recommendations.GetNodesAsync(CancellationToken.None), true, nameof(RecommendsNodes));
-        var auto = await ReadAsync(() => recommendations.GetAutoPrepareAsync(CancellationToken.None), true, nameof(AutoPreparesRecommendations));
-
-        // A choice the reader made while this was loading wins over the stored one it would otherwise overwrite.
-        _loading = true;
-        if (Unchosen(nameof(RecommendsQuestions)))
-        {
-            RecommendsQuestions = questions;
-        }
-
-        if (Unchosen(nameof(RecommendsNodes)))
-        {
-            RecommendsNodes = nodes;
-        }
-
-        if (Unchosen(nameof(AutoPreparesRecommendations)))
-        {
-            AutoPreparesRecommendations = auto;
-        }
-
-        if (Unchosen(nameof(Appearance)))
-        {
-            Appearance = stored;
-        }
-
-        if (Unchosen(nameof(BoldColour)))
-        {
-            BoldColour = boldColour;
-        }
-
-        if (Unchosen(nameof(PlaysNewsSound)))
-        {
-            PlaysNewsSound = sound;
-        }
-
-        if (Unchosen(nameof(ShowsInWorkspaceNews)))
-        {
-            ShowsInWorkspaceNews = inWorkspace;
-        }
-
-        if (Unchosen(nameof(PreparesNames)))
-        {
-            PreparesNames = prepareNames;
-        }
-
-        _loading = false;
-    }
-
-    private bool Unchosen(string choice) => !_chosen.Contains(choice);
 }
-

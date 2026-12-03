@@ -68,6 +68,6 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
         // task completes a moment after that, so it is not what this checks (it raced the close on a busy machine).
         Assert.True(Volatile.Read(ref finished), "The close returned while an admitted read still held the database open.");
         await read.WaitAsync(Wait, Ct);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => database.ReadAsync(_ => 0, Ct));
+        await Assert.ThrowsAsync<Application.Storage.StorageClosedException>(() => database.ReadAsync(_ => 0, Ct));
     }
 }

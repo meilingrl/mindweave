@@ -27,89 +27,47 @@ internal sealed partial class TaskRunners(
     private readonly IGenerationEvents _events = events;
     private readonly ILogger _logger = logger;
 
-    public async Task RunTitleAsync(TitleWork work, CancellationToken stop)
-    {
-        var task = work.Task;
-        try
+    public Task RunTitleAsync(TitleWork work, CancellationToken stop) => RunTaskAsync(
+        work,
+        async secret =>
         {
-            if (await MarkRunningAsync(task).ConfigureAwait(false) is not true)
-            {
-                return;
-            }
-
-            var key = await _requests.ReadKeyAsync(task).ConfigureAwait(false);
-            if (key.Error is { } keyError)
-            {
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, keyError, key.Detail), retryOnFailure: true).ConfigureAwait(false);
-                return;
-            }
-
             // Like summaries and naming, a title is used only from a normal, non-empty finish; a cut-off one is not.
-            var (output, problem) = await _requests.RequestCompleteTextAsync(task, work.Request, key.Secret!, stop).ConfigureAwait(false);
+            var task = work.Task;
+            var (output, problem) = await _requests.RequestCompleteTextAsync(task.Id, work.Request, secret, stop).ConfigureAwait(false);
             var title = output is null ? null : ConversationRules.CleanGeneratedTitle(output);
-            if (title is not null)
+            if (title is null)
             {
-                if (await _writes.SaveAsync(() => _store.SetAutoTitleAsync(task.ConversationId, title, _clock.UtcNow, CancellationToken.None)).ConfigureAwait(false) == SaveResult.Applied)
-                {
-                    _events.TitleSaved(task.ConversationId);
-                }
+                return new Ending(GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, problem);
             }
 
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, title is null ? GenerationTaskState.Failed : GenerationTaskState.Completed, title is null ? GenerationErrorKind.InvalidResponse : null, title is null ? problem : null), retryOnFailure: true)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Stopped, null, null), retryOnFailure: true).ConfigureAwait(false);
-            _events.TitleAbandoned(task.ConversationId);
-        }
-        catch (ChatClientException ex)
-        {
-            // Titles are best effort: keep the current name, never retry automatically.
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, ex.Kind, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-        }
-        catch (StorageAdmissionRefusedException ex)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Health check 2026-11-12: whatever ends the run, its task row ends too instead of staying running.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            await FailUnexpectedlyAsync(task, ex).ConfigureAwait(false);
-        }
-    }
-
-    public async Task RunSummaryAsync(SummaryWork work, CancellationToken stop)
-    {
-        var task = work.Task;
-        try
-        {
-            if (await MarkRunningAsync(task).ConfigureAwait(false) is not true)
+            if (await _writes.SaveAsync(() => _store.SetAutoTitleAsync(task.ConversationId, title, _clock.UtcNow, CancellationToken.None)).ConfigureAwait(false) == SaveResult.Applied)
             {
-                return;
+                _events.TitleSaved(task.ConversationId);
             }
 
-            var key = await _requests.ReadKeyAsync(task).ConfigureAwait(false);
-            if (key.Error is { } keyError)
-            {
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, keyError, key.Detail), retryOnFailure: true).ConfigureAwait(false);
-                return;
-            }
+            return new Ending(GenerationTaskState.Completed, null, null);
+        },
+        stopped: () => _events.TitleAbandoned(work.Task.ConversationId),
+        ended: null,
+        stop);
 
+    public Task RunSummaryAsync(SummaryWork work, CancellationToken stop) => RunTaskAsync(
+        work,
+        async secret =>
+        {
+            var task = work.Task;
             var request = work.Request;
             if (work.Plan is { IsCompressed: true } plan)
             {
-                var prepared = await _requests.PrepareCompressedAsync(task, plan, work.Budget, key.Secret!, stop).ConfigureAwait(false);
+                var prepared = await _requests.PrepareCompressedAsync(task, plan, work.Budget, secret, stop).ConfigureAwait(false);
                 request = request with { Turns = [.. request.Turns.TakeWhile(t => t.Role == ChatRole.System), .. prepared.Turns] };
                 await _requests.RecordCompressedInputAsync(task.Id, prepared.SummaryIds).ConfigureAwait(false);
             }
 
-            var (output, problem) = await _requests.RequestCompleteTextAsync(task, request, key.Secret!, stop).ConfigureAwait(false);
+            var (output, problem) = await _requests.RequestCompleteTextAsync(task.Id, request, secret, stop).ConfigureAwait(false);
             if (output is null)
             {
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, problem), retryOnFailure: true).ConfigureAwait(false);
-                return;
+                return new Ending(GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, problem);
             }
 
             SummarySaveResult saved;
@@ -130,44 +88,43 @@ internal sealed partial class TaskRunners(
                     _health.Report(storage);
                 }
 
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-                return;
+                return new Ending(GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message);
             }
 
-            if (saved == SummarySaveResult.Unusable)
+            // A saved version completed its task in the same commit; one no longer running was finished by its stop.
+            return saved == SummarySaveResult.Unusable
+                ? new Ending(GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, Bilingual.T("The summary has no title or body.", "总结缺少标题或正文。"))
+                : null;
+        },
+        stopped: null,
+        ended: () => _events.SummaryTaskFinished(work.Task),
+        stop);
+
+    public Task RunNamingAsync(NamingWork work, CancellationToken stop) => RunTaskAsync(
+        work,
+        async secret =>
+        {
+            // Names are best effort: a failure keeps the current names and is never retried automatically.
+            var (output, problem) = await _requests.RequestCompleteTextAsync(work.Task.Id, work.Request, secret, stop).ConfigureAwait(false);
+            if (output is null)
             {
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, Bilingual.T("The summary has no title or body.", "总结缺少标题或正文。")), retryOnFailure: true).ConfigureAwait(false);
+                return new Ending(GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, problem);
             }
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Stopped, null, null), retryOnFailure: true).ConfigureAwait(false);
-        }
-        catch (ContextCompressionException ex)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.CompressionFailed, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-        }
-        catch (ChatClientException ex)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, ex.Kind, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-        }
-        catch (StorageAdmissionRefusedException ex)
-        {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message), retryOnFailure: true).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Health check 2026-11-12: whatever ends the run, its task row ends too instead of staying running.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            await FailUnexpectedlyAsync(task, ex).ConfigureAwait(false);
-        }
-        finally
-        {
-            _events.SummaryTaskFinished(task);
-        }
-    }
 
-    public async Task RunNamingAsync(NamingWork work, CancellationToken stop)
+            await work.Apply(output).ConfigureAwait(false);
+            return new Ending(GenerationTaskState.Completed, null, null);
+        },
+        stopped: null,
+        ended: () => _events.SummaryTaskFinished(work.Task),
+        stop);
+
+    /// <summary>
+    /// The one life of a task with a row (health check C4-4): mark it running, read its key, run its body, and write its final
+    /// state whatever happens. <paramref name="body"/> returns the final state, or null when it already wrote one.
+    /// <paramref name="stopped"/> is told when the task was stopped; <paramref name="ended"/> whenever it ends, stopped or not.
+    /// Titles, summaries and naming are best effort: a failure is written to the row and never retried automatically.
+    /// </summary>
+    private async Task RunTaskAsync(TaskWork work, Func<string, Task<Ending?>> body, Action? stopped, Action? ended, CancellationToken stop)
     {
         var task = work.Task;
         try
@@ -180,43 +137,48 @@ internal sealed partial class TaskRunners(
             var key = await _requests.ReadKeyAsync(task).ConfigureAwait(false);
             if (key.Error is { } keyError)
             {
-                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, keyError, key.Detail), retryOnFailure: true).ConfigureAwait(false);
+                await FinishAsync(task, new Ending(GenerationTaskState.Failed, keyError, key.Detail)).ConfigureAwait(false);
                 return;
             }
 
-            // Names are best effort: a failure keeps the current names and is never retried automatically.
-            var (output, problem) = await _requests.RequestCompleteTextAsync(task, work.Request, key.Secret!, stop).ConfigureAwait(false);
-            if (output is not null)
+            if (await body(key.Secret!).ConfigureAwait(false) is { } ending)
             {
-                await work.Apply(output).ConfigureAwait(false);
+                await FinishAsync(task, ending).ConfigureAwait(false);
             }
-
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, output is null ? GenerationTaskState.Failed : GenerationTaskState.Completed, output is null ? GenerationErrorKind.InvalidResponse : null, problem), retryOnFailure: true)
-                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Stopped, null, null), retryOnFailure: true).ConfigureAwait(false);
+            await FinishAsync(task, new Ending(GenerationTaskState.Stopped, null, null)).ConfigureAwait(false);
+            stopped?.Invoke();
+        }
+        catch (ContextCompressionException ex)
+        {
+            await FinishAsync(task, new Ending(GenerationTaskState.Failed, GenerationErrorKind.CompressionFailed, ex.Message)).ConfigureAwait(false);
         }
         catch (ChatClientException ex)
         {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, ex.Kind, ex.Message), retryOnFailure: true).ConfigureAwait(false);
+            await FinishAsync(task, new Ending(GenerationTaskState.Failed, ex.Kind, ex.Message)).ConfigureAwait(false);
         }
         catch (StorageAdmissionRefusedException ex)
         {
-            await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message), retryOnFailure: true).ConfigureAwait(false);
+            await FinishAsync(task, new Ending(GenerationTaskState.Failed, GenerationErrorKind.StorageUnavailable, ex.Message)).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Health check 2026-11-12: whatever ends the run, its task row ends too instead of staying running.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            await FailUnexpectedlyAsync(task, ex).ConfigureAwait(false);
+            LogUnexpectedFailure(_logger, ex, task.Id);
+            await FinishAsync(task, new Ending(GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, AnswerRunner.UnexpectedDetail(ex))).ConfigureAwait(false);
         }
         finally
         {
-            _events.SummaryTaskFinished(task);
+            ended?.Invoke();
         }
     }
+
+    /// <summary>The task's final write, kept until storage takes it.</summary>
+    private Task<SaveResult> FinishAsync(GenerationTaskRecord task, Ending ending) =>
+        _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, ending.State, ending.Error, ending.Detail), retryOnFailure: true);
 
     /// <summary>
     /// A request whose output is only shown (<see cref="TransientWork"/>): no task row is marked or finished; the request
@@ -227,14 +189,14 @@ internal sealed partial class TaskRunners(
     {
         try
         {
-            var key = await _requests.ReadKeyAsync(work.Task).ConfigureAwait(false);
+            var key = await _requests.ReadKeyAsync(work.Model).ConfigureAwait(false);
             if (key.Error is { } keyError)
             {
                 work.Output.TrySetException(new ChatClientException(keyError, key.Detail ?? keyError.ToString()));
                 return;
             }
 
-            var (output, problem) = await _requests.RequestCompleteTextAsync(work.Task, work.Request, key.Secret!, stop, record: false, attribution: work.Attribution).ConfigureAwait(false);
+            var (output, problem) = await _requests.RequestCompleteTextAsync(work.Id, work.Request, key.Secret!, stop, record: false, attribution: work.Attribution).ConfigureAwait(false);
             if (output is null)
             {
                 work.Output.TrySetException(new ChatClientException(GenerationErrorKind.InvalidResponse, problem ?? Bilingual.T("The service returned nothing.", "服务返回了空内容。")));
@@ -272,15 +234,12 @@ internal sealed partial class TaskRunners(
         return marked == SaveResult.Applied;
     }
 
-    private async Task FailUnexpectedlyAsync(GenerationTaskRecord task, Exception ex)
-    {
-        LogUnexpectedFailure(_logger, ex, task.Id);
-        await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Id, GenerationTaskState.Failed, GenerationErrorKind.InvalidResponse, AnswerRunner.UnexpectedDetail(ex)), retryOnFailure: true).ConfigureAwait(false);
-    }
-
     [LoggerMessage(Level = LogLevel.Error, Message = "Task {TaskId} failed unexpectedly")]
     private static partial void LogUnexpectedFailure(ILogger logger, Exception exception, GenerationTaskId taskId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Summary of task {TaskId} could not be stored")]
     private static partial void LogSummaryNotSaved(ILogger logger, Exception exception, GenerationTaskId taskId);
+
+    /// <summary>A task's final state, error kind and detail.</summary>
+    private sealed record Ending(GenerationTaskState State, GenerationErrorKind? Error, string? Detail);
 }

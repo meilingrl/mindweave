@@ -507,19 +507,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             string.Format(CultureInfo.InvariantCulture, chinese, seconds));
     }
 
-    private void Raise(string serverId)
-    {
-        try
-        {
-            StatusChanged?.Invoke(this, serverId);
-        }
-#pragma warning disable CA1031 // A subscriber's failure must not break a call or a start.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogSubscriberFailed(_logger, ex);
-        }
-    }
+    private void Raise(string serverId) => Notify.All(StatusChanged, this, serverId, _logger);
 
     private async Task CloseAsync(IMcpConnection connection)
     {
@@ -577,6 +565,4 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Closing an MCP connection failed")]
     private static partial void LogCloseFailed(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A subscriber to MCP server status failed")]
-    private static partial void LogSubscriberFailed(ILogger logger, Exception exception);
 }

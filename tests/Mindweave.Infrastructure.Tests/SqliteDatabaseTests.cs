@@ -537,7 +537,7 @@ public sealed class SqliteDatabaseTests : IDisposable
         await Task.WhenAll(pending);
         using var raw = _dir.Raw();
         Assert.Equal(20, Scalar<long>(raw, "SELECT count(*) FROM app_state;"));
-        Assert.Throws<InvalidOperationException>(() => { _ = database.WriteAsync((c, t) => 0, Ct); });
+        Assert.Throws<Application.Storage.StorageClosedException>(() => { _ = database.WriteAsync((c, t) => 0, Ct); });
     }
 
     [Fact]

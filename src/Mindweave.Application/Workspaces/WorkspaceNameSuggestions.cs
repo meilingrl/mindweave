@@ -117,31 +117,28 @@ public sealed partial class WorkspaceNameSuggester(
             return NameSuggestions.Refused(NameSuggestionProblem.StoragePaused);
         }
 
+        var result = await generation.TryRequestTransientAsync(
+            WorkspaceNamePrompt.Request(model, current, input),
+            cancellationToken,
+            mode == NameRequestMode.Asked ? GenerationPriority.User : GenerationPriority.Idle,
+            new RequestAttribution(workspace, RequestAttribution.WorkspaceNames)).ConfigureAwait(false);
         string output;
-        try
+        switch (result)
         {
-            output = await generation.RequestTransientAsync(
-                WorkspaceNamePrompt.Request(model, current, input),
-                cancellationToken,
-                mode == NameRequestMode.Asked ? GenerationPriority.User : GenerationPriority.Idle,
-                new RequestAttribution(workspace, RequestAttribution.WorkspaceNames)).ConfigureAwait(false);
-        }
-        catch (GenerationPreemptedException)
-        {
-            return NameSuggestions.Refused(NameSuggestionProblem.Deferred);
-        }
-        catch (InvalidOperationException)
-        {
-            return NameSuggestions.Refused(NameSuggestionProblem.Unavailable);
-        }
-        catch (StorageAdmissionRefusedException)
-        {
-            return NameSuggestions.Refused(NameSuggestionProblem.StoragePaused);
-        }
-        catch (ChatClientException ex)
-        {
-            LogFailed(logger, ex.Kind);
-            return NameSuggestions.Refused(NameSuggestionProblem.Failed, ex.Kind);
+            case TransientResult.Done done:
+                output = done.Text;
+                break;
+            case TransientResult.Refused { Reason: TransientRefusal.Preempted }:
+                return NameSuggestions.Refused(NameSuggestionProblem.Deferred);
+            case TransientResult.Refused { Reason: TransientRefusal.StoragePaused }:
+                return NameSuggestions.Refused(NameSuggestionProblem.StoragePaused);
+            case TransientResult.Refused:
+                return NameSuggestions.Refused(NameSuggestionProblem.Unavailable);
+            case TransientResult.Failed failed:
+                LogFailed(logger, failed.Kind);
+                return NameSuggestions.Refused(NameSuggestionProblem.Failed, failed.Kind);
+            default:
+                throw new System.Diagnostics.UnreachableException($"Unknown result {result}.");
         }
 
         var names = WorkspaceNamePrompt.ParseCandidates(output, current);

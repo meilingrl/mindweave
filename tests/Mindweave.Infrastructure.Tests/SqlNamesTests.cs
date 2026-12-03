@@ -29,7 +29,7 @@ public class SqlNamesTests
         RoundTrips<ChatProtocol>(SqlNames.Of, SqlNames.ParseProtocol);
         RoundTrips<AiRequestOutcome>(SqlNames.Of, SqlNames.ParseOutcome);
         // Name suggestions are never task rows (they run as transient work and are recorded per workspace, migration v10).
-        Assert.All(Enum.GetValues<GenerationTaskKind>().Where(k => k != GenerationTaskKind.NameSuggestion), kind => Assert.False(string.IsNullOrEmpty(SqlNames.Of(kind))));
+        Assert.All(Enum.GetValues<GenerationTaskKind>(), kind => Assert.False(string.IsNullOrEmpty(SqlNames.Of(kind))));
     }
 
     private static void RoundTrips<T>(Func<T, string> write, Func<string, T> read)

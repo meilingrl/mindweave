@@ -285,6 +285,28 @@ public class RecommendationTests
         Assert.Equal(3, (await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Items.Count);
     }
 
+    /// <summary>
+    /// Health check C4-1: the refusals a request without a task row returns are said as before. While an exit holds the
+    /// queue closed a refresh is unavailable, and with storage paused it says so; nothing is asked of the model.
+    /// </summary>
+    [Fact]
+    public async Task A_refresh_during_an_exit_is_unavailable_and_with_storage_paused_says_so()
+    {
+        await using var h = await ChatHarness.StartAsync(storageRetry: TimeSpan.FromHours(1));
+        var steam = await TitledAsync(h, "蒸汽机是怎么工作的？", "蒸汽机原理");
+        await SummaryAsync(h, steam, "蒸汽机", "蒸汽推动活塞往复运动。");
+        var asked = h.Client.Requests.Count;
+
+        await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(RecommendationProblem.Unavailable, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Problem);
+        Assert.Equal(RecommendationProblem.Unavailable, (await h.Recommendations.RefreshNodesAsync(h.Workspace, Ct)).Problem);
+        h.Generation.Reopen();
+
+        h.Health.Report(new StorageWriteException(StorageFailureKind.Full, "disk full", null));
+        Assert.Equal(RecommendationProblem.StoragePaused, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Problem);
+        Assert.Equal(asked, h.Client.Requests.Count);
+    }
+
     [Fact]
     public async Task After_a_refused_key_stored_recommendations_are_not_shown_until_the_model_is_saved_again()
     {

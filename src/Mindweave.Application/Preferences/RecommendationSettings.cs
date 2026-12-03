@@ -29,7 +29,7 @@ public interface IRecommendationSettings
 }
 
 /// <summary>One preference key each (no migration), held in memory once read or made, as for the other hints.</summary>
-public sealed class RecommendationSettingsService(IPreferenceStore store) : IRecommendationSettings
+public sealed class RecommendationSettingsService(IPreferenceStore store, Microsoft.Extensions.Logging.ILogger<RecommendationSettingsService> logger) : IRecommendationSettings
 {
     public const string QuestionsKey = "recommend.questions";
 
@@ -63,7 +63,7 @@ public sealed class RecommendationSettingsService(IPreferenceStore store) : IRec
         }
         finally
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            Notify.All(Changed, this, logger);
         }
     }
 }

@@ -110,13 +110,4 @@ public sealed partial class SettingsHomeView : UserControl
             (page.IsEnglish ? LanguageEnglish : LanguageChinese).Focus();
         }
     }
-
-    /// <summary>How to install a local model server: Ollama's own page, in the system browser. Mindweave installs nothing.</summary>
-    private async void OnLocalServerHowTo(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
-        {
-            await launcher.LaunchUriAsync(new Uri("https://ollama.com/download"));
-        }
-    }
 }

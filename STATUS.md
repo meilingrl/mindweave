@@ -6,7 +6,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 - The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
   - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: the two refactors it needs first are in (0.7.1); step 1, the quote list in the input box and quotes from inside a conversation, is being built (migration v24, requirements v0.44, D-054).
-  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: its health-check findings first (C4-1 with C1-6 and C4-4), then increments 1 to 3. Increment 1 brings a migration, tried on a copy of your data first.
+  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: the health-check findings it needs are in (0.7.4); increment 1, recaps in the summary network, is being built. It brings a migration, tried on a copy of your data first.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, brings a migration. Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
@@ -48,7 +48,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record comes with quoting step 1;
-  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6, C3-3 with C4-5 (before the recap switch), C3-5 (its `Reach` before the dashed ring);
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4). Left: C3-6's `HintRequest` for the two recommendation hosts, with increment 2; the rest of C3-5 (one pass, one hit test); converting `ConversationService` and `LiveAnswer` to `Notify.All` once quoting step 1 has merged;
   - with collapsing branches: C3-2;
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;

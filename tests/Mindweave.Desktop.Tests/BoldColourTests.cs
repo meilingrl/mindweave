@@ -42,7 +42,7 @@ public class BoldColourTests
         Assert.True(settings.IsBoldSlate);
         Assert.False(settings.IsBoldBrown);
         await settings.Saving;
-        Assert.Null(settings.BoldColourStatus);
+        Assert.Null(settings.Bold.Status);
         Assert.Equal(BoldColour.Slate, await app.Services.GetRequiredService<AppearanceService>().GetBoldColourAsync(CancellationToken.None));
 
         await app.RestartAsync();

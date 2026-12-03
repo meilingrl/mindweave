@@ -39,7 +39,7 @@ public class ThemeTests
         Assert.True(settings.IsDark);
         Assert.False(settings.IsFollowSystem);
         await settings.Saving;
-        Assert.Null(settings.AppearanceStatus);
+        Assert.Null(settings.Theme.Status);
         Assert.Equal(Appearance.Dark, await app.Services.GetRequiredService<AppearanceService>().GetAsync(CancellationToken.None));
 
         await app.RestartAsync();

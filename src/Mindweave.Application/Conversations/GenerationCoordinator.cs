@@ -152,7 +152,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         {
             // A running answer counts until its live state is terminal — not until its slot is released,
             // which happens a moment after the terminal write a retry may already be reacting to.
-            return _userQueue.Any(w => w is AnswerWork && w.Task.ConversationId == conversation)
+            return _userQueue.Any(w => w is AnswerWork a && a.Task.ConversationId == conversation)
                 || _running.Values.Any(r => r.Work is AnswerWork a && a.Task.ConversationId == conversation && IsLive(a));
         }
     }
@@ -181,8 +181,8 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     {
         lock (_gate)
         {
-            return _userQueue.Concat(_backgroundQueue).Any(w => w is SummaryWork && w.Task.ConversationId == conversation)
-                || _running.Values.Any(r => r.Work is SummaryWork && r.Work.Task.ConversationId == conversation);
+            return _userQueue.Concat(_backgroundQueue).Any(w => w is SummaryWork s && s.Task.ConversationId == conversation)
+                || _running.Values.Any(r => r.Work is SummaryWork s && s.Task.ConversationId == conversation);
         }
     }
 
@@ -191,9 +191,10 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     /// <summary>
     /// Queues work whose task row is already stored; once shutdown has begun (an exit started while the row was being
     /// written), the stored answer or task is finished as cancelled instead, and false is returned (low finding
-    /// concurrency-3: the throw reached the command, and an answer left pending locked its conversation).
+    /// concurrency-3: the throw reached the command, and an answer left pending locked its conversation). A cancelled title
+    /// is reported abandoned and anything else finished, as when an exit takes it off the queue (health check C4-4).
     /// </summary>
-    public async Task<bool> EnqueueOrCancelAsync(GenerationWork work)
+    public async Task<bool> EnqueueOrCancelAsync(TaskWork work)
     {
         ArgumentNullException.ThrowIfNull(work);
         if (TryEnqueue(work))
@@ -201,26 +202,8 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             return true;
         }
 
-        if (work is AnswerWork answer)
-        {
-            await _answers.CancelQueuedAsync(answer).ConfigureAwait(false);
-        }
-        else
-        {
-            await CancelQueuedTaskAsync(work).ConfigureAwait(false);
-        }
-
+        await CancelQueuedAsync(work).ConfigureAwait(false);
         return false;
-    }
-
-    /// <summary>Queues work whose task row is already stored. Throws once shutdown has begun.</summary>
-    public void Enqueue(GenerationWork work)
-    {
-        ArgumentNullException.ThrowIfNull(work);
-        if (!TryEnqueue(work))
-        {
-            throw new InvalidOperationException("Generation is shutting down.");
-        }
     }
 
     /// <summary>Queues the work unless shutdown has begun; the check and the queueing happen under one lock.</summary>
@@ -248,28 +231,49 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
 
     /// <summary>
     /// Runs one request whose output is only shown, never stored as content (<see cref="TransientWork"/>), in a slot at
-    /// <paramref name="priority"/> (user when asked for, idle when prepared in advance), and returns its complete text.
-    /// The request is recorded for <paramref name="attribution"/> when one is given. Cancelling
-    /// <paramref name="cancellationToken"/> takes it off the queue or stops it, and the returned task is then cancelled.
-    /// Throws <see cref="InvalidOperationException"/> when new work is refused (an exit is under way),
-    /// <see cref="ChatClientException"/> when the service failed or its output was cut off or empty,
-    /// <see cref="StorageAdmissionRefusedException"/> when storage paused before it was sent, and
-    /// <see cref="GenerationPreemptedException"/> when idle work gave its slot up to other work (never when
-    /// <paramref name="yields"/> is false: such idle work waits its turn but is not interrupted once it runs).
+    /// <paramref name="priority"/> (user when asked for, idle when prepared in advance), and returns its complete text, or
+    /// why there is none (health check C4-1): refused when new work is refused or an exit stopped it, when storage paused
+    /// before it was sent, or when idle work gave its slot up (never when <paramref name="yields"/> is false: such idle work
+    /// waits its turn but is not interrupted once it runs); failed when the service failed or its output was cut off or
+    /// empty. The request is recorded for <paramref name="attribution"/> when one is given. Cancelling
+    /// <paramref name="cancellationToken"/> takes it off the queue or stops it, and the returned task is then cancelled. A
+    /// defect still throws.
     /// </summary>
-    internal async Task<string> RequestTransientAsync(ChatRequest request, CancellationToken cancellationToken, GenerationPriority priority = GenerationPriority.User, RequestAttribution? attribution = null, bool yields = true)
+    internal async Task<TransientResult> TryRequestTransientAsync(ChatRequest request, CancellationToken cancellationToken, GenerationPriority priority = GenerationPriority.User, RequestAttribution? attribution = null, bool yields = true)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var task = new GenerationTaskRecord(GenerationTaskId.New(), GenerationTaskKind.NameSuggestion, default, null, request.Model, [], _clock.UtcNow);
-        var work = new TransientWork(task, request, priority, attribution, yields);
-        Enqueue(work);
-
-        // Registered after the work is queued, so a stop always finds it (queued or running); a token already cancelled
-        // runs the callback at once.
-        using (cancellationToken.Register(() => _ = StopTaskAsync(task.Id)))
+        var work = new TransientWork(request, priority, attribution, yields);
+        if (!TryEnqueue(work))
         {
-            return await work.Output.Task.ConfigureAwait(false);
+            return new TransientResult.Refused(TransientRefusal.Unavailable);
+        }
+
+        try
+        {
+            // Registered after the work is queued, so a stop always finds it (queued or running); a token already cancelled
+            // runs the callback at once.
+            using (cancellationToken.Register(() => _ = StopTaskAsync(work.Id)))
+            {
+                return new TransientResult.Done(await work.Output.Task.ConfigureAwait(false));
+            }
+        }
+        catch (GenerationPreemptedException)
+        {
+            return new TransientResult.Refused(TransientRefusal.Preempted);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Stopped, but not by the caller: an exit took it off the queue or stopped it.
+            return new TransientResult.Refused(TransientRefusal.Unavailable);
+        }
+        catch (StorageAdmissionRefusedException)
+        {
+            return new TransientResult.Refused(TransientRefusal.StoragePaused);
+        }
+        catch (ChatClientException ex)
+        {
+            return new TransientResult.Failed(ex.Kind, ex.Message);
         }
     }
 
@@ -287,9 +291,9 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             }
         }
 
-        if (queued is AnswerWork cancelled)
+        if (queued is not null)
         {
-            await _answers.CancelQueuedAsync(cancelled).ConfigureAwait(false);
+            await CancelQueuedAsync(queued).ConfigureAwait(false);
             RaiseChanged();
         }
         else if (running is not null)
@@ -308,16 +312,16 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         Running? running = null;
         lock (_gate)
         {
-            queued = RemoveQueued(w => w is not AnswerWork && w.Task.Id == task);
+            queued = RemoveQueued(w => w is not AnswerWork && w.Id == task);
             if (queued is null)
             {
-                running = _running.Values.FirstOrDefault(r => r.Work is not AnswerWork && r.Work.Task.Id == task);
+                running = _running.Values.FirstOrDefault(r => r.Work is not AnswerWork && r.Work.Id == task);
             }
         }
 
         if (queued is not null)
         {
-            await CancelQueuedTaskAsync(queued).ConfigureAwait(false);
+            await CancelQueuedAsync(queued).ConfigureAwait(false);
             RaiseChanged();
         }
         else if (running is not null)
@@ -344,69 +348,42 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     /// Stops all work accepted with this key, as the user's stop does: a queued answer or task becomes cancelled, a running
     /// answer keeps what arrived, a running task stores nothing. Completes once the stopped runs have ended.
     /// </summary>
-    public async Task StopUsingAsync(string credentialRef)
-    {
-        var queued = new List<GenerationWork>();
-        List<Running> running;
-        lock (_gate)
-        {
-            while (RemoveQueued(w => Uses(w, credentialRef)) is { } work)
-            {
-                queued.Add(work);
-            }
+    public Task StopUsingAsync(string credentialRef) => StopWhereAsync(w => Uses(w, credentialRef));
 
-            running = [.. _running.Values.Where(r => Uses(r.Work, credentialRef))];
-        }
-
-        foreach (var work in queued)
-        {
-            if (work is AnswerWork answer)
-            {
-                await _answers.CancelQueuedAsync(answer).ConfigureAwait(false);
-            }
-            else
-            {
-                await CancelQueuedTaskAsync(work).ConfigureAwait(false);
-            }
-        }
-
-        foreach (var r in running)
-        {
-            await r.Cancellation.CancelAsync().ConfigureAwait(false);
-        }
-
-        await Task.WhenAll(running.Select(r => r.Completion)).ConfigureAwait(false);
-        if (queued.Count + running.Count > 0)
-        {
-            RaiseChanged();
-        }
-    }
-
-    private static bool Uses(GenerationWork work, string credentialRef) => string.Equals(work.Task.Model.CredentialRef, credentialRef, StringComparison.Ordinal);
+    private static bool Uses(GenerationWork work, string credentialRef) => string.Equals(work.Model.CredentialRef, credentialRef, StringComparison.Ordinal);
 
     /// <summary>
     /// Cancels the background work (titles and naming) of these conversations before they are archived or deleted
     /// (MW-C14): queued tasks become cancelled, running ones are stopped, and this waits until they have ended. A title
     /// stopped this way is asked for again after the next answer, like one stopped by an exit.
     /// </summary>
-    public async Task CancelBackgroundAsync(IReadOnlySet<ConversationId> conversations)
+    public Task CancelBackgroundAsync(IReadOnlySet<ConversationId> conversations)
     {
         ArgumentNullException.ThrowIfNull(conversations);
+        return StopWhereAsync(w => w is TitleWork or NamingWork && conversations.Contains(((TaskWork)w).Task.ConversationId));
+    }
+
+    /// <summary>
+    /// Stops all work that matches, as the user's stop does: queued work becomes cancelled, a running answer keeps what
+    /// arrived, a running task stores nothing. Completes once the stopped runs have ended.
+    /// </summary>
+    private async Task StopWhereAsync(Func<GenerationWork, bool> match)
+    {
         var queued = new List<GenerationWork>();
         List<Running> running;
         lock (_gate)
         {
-            while (RemoveQueued(w => w is TitleWork or NamingWork && conversations.Contains(w.Task.ConversationId)) is { } work)
+            while (RemoveQueued(match) is { } work)
             {
                 queued.Add(work);
             }
 
-            running = [.. _running.Values.Where(r => r.Work is TitleWork or NamingWork && conversations.Contains(r.Work.Task.ConversationId))];
+            running = [.. _running.Values.Where(r => match(r.Work))];
         }
 
         foreach (var work in queued)
         {
-            await CancelQueuedTaskAsync(work).ConfigureAwait(false);
+            await CancelQueuedAsync(work).ConfigureAwait(false);
         }
 
         foreach (var r in running)
@@ -445,15 +422,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
 
         foreach (var work in queued)
         {
-            switch (work)
-            {
-                case AnswerWork answer:
-                    await _answers.CancelQueuedAsync(answer).ConfigureAwait(false);
-                    break;
-                default:
-                    await CancelQueuedTaskAsync(work).ConfigureAwait(false);
-                    break;
-            }
+            await CancelQueuedAsync(work).ConfigureAwait(false);
         }
 
         foreach (var r in running)
@@ -518,26 +487,31 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     }
 
     /// <summary>
-    /// Cancels a title, summary or naming task taken off a queue before it started: its row becomes cancelled, then a
-    /// title is reported abandoned (asked for again after the next answer) and anything else reported finished.
+    /// Cancels work taken off a queue before it started: a queued answer becomes cancelled; a title, summary or naming
+    /// task's row becomes cancelled, then a title is reported abandoned (asked for again after the next answer) and anything
+    /// else reported finished; a transient request's caller is told.
     /// </summary>
-    private async Task CancelQueuedTaskAsync(GenerationWork work)
+    private async Task CancelQueuedAsync(GenerationWork work)
     {
-        if (work is TransientWork transient)
+        switch (work)
         {
-            // No row to finish: only its caller is told.
-            transient.Output.TrySetCanceled();
-            return;
-        }
-
-        await _writes.SaveAsync(() => _requests.FinishTaskAsync(work.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
-        if (work is TitleWork)
-        {
-            TitleAbandoned?.Invoke(this, work.Task.ConversationId);
-        }
-        else
-        {
-            SummaryTaskFinished?.Invoke(this, work.Task);
+            case AnswerWork answer:
+                await _answers.CancelQueuedAsync(answer).ConfigureAwait(false);
+                break;
+            case TransientWork transient:
+                // No row to finish: only its caller is told.
+                transient.Output.TrySetCanceled();
+                break;
+            case TitleWork title:
+                await _writes.SaveAsync(() => _requests.FinishTaskAsync(title.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
+                Notify.All(TitleAbandoned, this, title.Task.ConversationId, _logger);
+                break;
+            case TaskWork task:
+                await _writes.SaveAsync(() => _requests.FinishTaskAsync(task.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
+                Notify.All(SummaryTaskFinished, this, task.Task, _logger);
+                break;
+            default:
+                throw new InvalidOperationException($"No way to cancel queued work of type {work.GetType().Name}.");
         }
     }
 
@@ -589,7 +563,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
                 var work = queue.First!.Value;
                 queue.RemoveFirst();
                 var running = new Running(work, new CancellationTokenSource());
-                _running[work.Task.Id] = running;
+                _running[work.Id] = running;
 
                 // Assigned under the lock, so the run's own cleanup (which takes the lock) always sees it.
                 running.Completion = Task.Run(() => RunAsync(running));
@@ -698,13 +672,15 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
                 case TransientWork transient:
                     await _tasks.RunTransientAsync(transient, running.Cancellation.Token).ConfigureAwait(false);
                     break;
+                default:
+                    throw new InvalidOperationException($"No runner for work of type {running.Work.GetType().Name}.");
             }
         }
 #pragma warning disable CA1031 // A failed run must never take down the scheduler; it is logged and its slot freed.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            LogRunCrashed(_logger, ex, running.Work.Task.Id);
+            LogRunCrashed(_logger, ex, running.Work.Id);
         }
         finally
         {
@@ -713,7 +689,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             bool closed;
             lock (_gate)
             {
-                _running.Remove(running.Work.Task.Id);
+                _running.Remove(running.Work.Id);
                 closed = _closed;
             }
 
@@ -730,19 +706,19 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         }
     }
 
-    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private void RaiseChanged() => Notify.All(Changed, this, _logger);
 
     void IGenerationEvents.Changed() => RaiseChanged();
 
-    void IGenerationEvents.AnswerEnded(AnswerOutcome outcome) => AnswerEnded?.Invoke(this, outcome);
+    void IGenerationEvents.AnswerEnded(AnswerOutcome outcome) => Notify.All(AnswerEnded, this, outcome, _logger);
 
-    void IGenerationEvents.AnswerFinished(AnswerOutcome outcome) => AnswerFinished?.Invoke(this, outcome);
+    void IGenerationEvents.AnswerFinished(AnswerOutcome outcome) => Notify.All(AnswerFinished, this, outcome, _logger);
 
-    void IGenerationEvents.TitleSaved(ConversationId conversation) => TitleSaved?.Invoke(this, conversation);
+    void IGenerationEvents.TitleSaved(ConversationId conversation) => Notify.All(TitleSaved, this, conversation, _logger);
 
-    void IGenerationEvents.TitleAbandoned(ConversationId conversation) => TitleAbandoned?.Invoke(this, conversation);
+    void IGenerationEvents.TitleAbandoned(ConversationId conversation) => Notify.All(TitleAbandoned, this, conversation, _logger);
 
-    void IGenerationEvents.SummaryTaskFinished(GenerationTaskRecord task) => SummaryTaskFinished?.Invoke(this, task);
+    void IGenerationEvents.SummaryTaskFinished(GenerationTaskRecord task) => Notify.All(SummaryTaskFinished, this, task, _logger);
 
     private sealed class Running(GenerationWork work, CancellationTokenSource cancellation)
     {

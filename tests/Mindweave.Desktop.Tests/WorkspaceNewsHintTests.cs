@@ -289,11 +289,11 @@ public class WorkspaceNewsHintTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
-        Assert.False(settings.PlaysNewsSound);
+        Assert.False(settings.Hints.Sound.Value);
         scene.Window.UpdateLayout();
         var toggle = Find<CheckBox>(scene.Window, "NewsSoundToggle");
         SettingsInput.Click(scene.Window, toggle);
-        Assert.True(settings.PlaysNewsSound);
+        Assert.True(settings.Hints.Sound.Value);
         await settings.Saving;
 
         var other = await scene.AddWorkspaceAsync("地铁");
@@ -323,7 +323,7 @@ public class WorkspaceNewsHintTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
-        settings.PlaysNewsSound = true;
+        settings.Hints.Sound.Value = true;
         await settings.Saving;
 
         await app.RestartAsync();
@@ -331,10 +331,10 @@ public class WorkspaceNewsHintTests
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await again.Loaded;
-        Assert.True(again.PlaysNewsSound);
+        Assert.True(again.Hints.Sound.Value);
 
         // And off again, the same way.
-        again.PlaysNewsSound = false;
+        again.Hints.Sound.Value = false;
         await again.Saving;
         await app.RestartAsync();
         Assert.False(await app.Services.GetRequiredService<INewsAlerts>().GetSoundAsync(CancellationToken.None));

@@ -77,7 +77,7 @@ public interface IMcpServers
     event EventHandler? Changed;
 }
 
-public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore credentials, IMcpConnector connector) : IMcpServers, IDisposable
+public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore credentials, IMcpConnector connector, Microsoft.Extensions.Logging.ILogger<McpServerSettings> logger) : IMcpServers, IDisposable
 {
     public const string Key = "mcp.servers";
 
@@ -223,7 +223,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             _gate.Release();
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
         return server;
     }
 
@@ -261,7 +261,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
         }
 
         connector.DeleteWorkingDirectory(id);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, logger);
     }
 
     public async Task<McpServerSecrets> ReadSecretsAsync(McpServerConfig server, CancellationToken cancellationToken)
@@ -344,7 +344,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
         }, cancellationToken, notify: false).ConfigureAwait(false);
         if (changed.Count > 0)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            Notify.All(Changed, this, logger);
         }
 
         return changed;
@@ -380,7 +380,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
 
         if (notify)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            Notify.All(Changed, this, logger);
         }
 
         return result;

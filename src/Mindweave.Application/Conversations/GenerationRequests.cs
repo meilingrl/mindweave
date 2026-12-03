@@ -133,7 +133,7 @@ public sealed partial class GenerationRequests
                         var tokens = await _resources.SummarizeAsync(
                                 background.Task.Model,
                                 placement.Attachment,
-                                r => RequestCompleteTextAsync(background.Task, r, background.Key, stop, attribution: background.Attribution, purpose: RequestPurpose.ResourceSummary),
+                                r => RequestCompleteTextAsync(background.Task.Id, r, background.Key, stop, attribution: background.Attribution, purpose: RequestPurpose.ResourceSummary),
                                 stop)
                             .ConfigureAwait(false);
                         candidates = [.. candidates.Select(c => c.Attachment.Resource == placement.Resource ? c with { SummaryTokens = tokens } : c)];
@@ -168,14 +168,14 @@ public sealed partial class GenerationRequests
     /// <paramref name="record"/> false, nothing is recorded.
     /// </summary>
     internal async Task<(string? Text, string? Problem)> RequestCompleteTextAsync(
-        GenerationTaskRecord task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null)
+        GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null)
     {
         if (!_health.TryAdmit())
         {
             throw new StorageAdmissionRefusedException();
         }
 
-        var trace = attribution is null ? new RequestTrace(task.Id, _clock, request, purpose) : new RequestTrace(attribution, _clock, request, purpose);
+        var trace = attribution is null ? new RequestTrace(task, _clock, request, purpose) : new RequestTrace(attribution, _clock, request, purpose);
         record = record || attribution is not null;
         var text = new System.Text.StringBuilder();
         ChatStreamEvent.Completed? completed = null;

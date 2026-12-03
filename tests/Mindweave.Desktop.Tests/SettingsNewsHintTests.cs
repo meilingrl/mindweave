@@ -69,9 +69,9 @@ public class SettingsNewsHintTests
         await scene.AnswerAsync(scene.Trains, "火车有多快？");
         await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？");
         await SettleAsync(window);
-        var before = settings.AutoPreparesRecommendations;
+        var before = settings.Hints.AutoPrepare.Value;
         UiInput.Click(window, Find<CheckBox>(window, "AutoPrepareRecommendationsToggle"));
-        Assert.NotEqual(before, settings.AutoPreparesRecommendations);
+        Assert.NotEqual(before, settings.Hints.AutoPrepare.Value);
         Assert.Equal(2, scene.News.Toasts.Count);
         window.Close();
     }

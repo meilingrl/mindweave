@@ -199,7 +199,7 @@ public sealed partial class ConversationMarksService : IConversationMarks
 
         if (changed)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            Notify.All(Changed, this, _logger);
         }
 
         return true;
@@ -305,12 +305,12 @@ public sealed partial class ConversationMarksService : IConversationMarks
 
         if (changed)
         {
-            Marked?.Invoke(this, e.ConversationId);
+            Notify.All(Marked, this, e.ConversationId, _logger);
         }
 
         if (offScreen)
         {
-            Answered?.Invoke(this, e.ConversationId);
+            Notify.All(Answered, this, e.ConversationId, _logger);
         }
 
         Announce(changed);
@@ -341,7 +341,7 @@ public sealed partial class ConversationMarksService : IConversationMarks
             return;
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
         _ = FlushAsync();
     }
 

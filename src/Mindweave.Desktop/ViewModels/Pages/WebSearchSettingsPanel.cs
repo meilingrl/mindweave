@@ -15,11 +15,25 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.ICarriesViewState
 {
     private readonly IWebSearchSettings _settings;
-    private bool _loading = true;
 
     public WebSearchSettingsPanel(IWebSearchSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        Mode = new(nameof(Mode), default, null, settings.SetDefaultModeAsync, UiText.WebSearchSaveFailed);
+        Mode.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingChoice<WebSearchMode>.Value))
+            {
+                OnPropertyChanged(nameof(DefaultMode));
+                OnPropertyChanged(nameof(IsAuto));
+                OnPropertyChanged(nameof(IsOn));
+                OnPropertyChanged(nameof(IsOff));
+            }
+        };
+
+        // The mode shares the section's status line with the key and the test.
+        Mode.SaveEnded += (_, failed) => (Status, StatusIsError) = failed ? (UiText.WebSearchSaveFailed, true) : (UiText.LimitsSaved, false);
         ServiceName = settings.Provider.DisplayName;
         Loaded = LoadAsync();
     }
@@ -30,11 +44,7 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
     /// Reads whether a key is set again, when the settings page is shown again: 诊断's 移除所有密钥 or another workspace's page
     /// may have changed it. A key typed and not yet saved stays.
     /// </summary>
-    public void Reload()
-    {
-        _loading = true;
-        Loaded = LoadAsync();
-    }
+    public void Reload() => Loaded = LoadAsync();
 
     /// <summary>A key typed and not yet saved, carried over a language switch (bilingual-ui.md §6.6).</summary>
     public object? CaptureViewState() => NewKey.Length > 0 ? NewKey : null;
@@ -65,9 +75,10 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
     [NotifyCanExecuteChangedFor(nameof(SaveKeyCommand))]
     public partial string NewKey { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAuto), nameof(IsOn), nameof(IsOff))]
-    public partial WebSearchMode DefaultMode { get; private set; }
+    /// <summary>Whether a question searches the web, unless its own switch says otherwise (requirements §10.4.5).</summary>
+    public SettingChoice<WebSearchMode> Mode { get; }
+
+    public WebSearchMode DefaultMode => Mode.Value;
 
     public bool IsAuto { get => DefaultMode == WebSearchMode.Auto; set => Choose(value, WebSearchMode.Auto); }
 
@@ -141,39 +152,26 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
 
     private void Choose(bool chosen, WebSearchMode mode)
     {
-        if (!chosen || DefaultMode == mode)
+        if (chosen)
         {
-            return;
-        }
-
-        DefaultMode = mode;
-        if (!_loading)
-        {
-            _ = RunAsync(async () =>
-            {
-                await _settings.SetDefaultModeAsync(mode, CancellationToken.None);
-                return (UiText.LimitsSaved, false);
-            });
+            Mode.Value = mode;
         }
     }
 
     private async Task LoadAsync()
     {
+        Mode.BeginLoad();
         try
         {
             var state = await _settings.GetAsync(CancellationToken.None);
             HasKey = state.HasKey;
-            DefaultMode = state.DefaultMode;
+            Mode.Show(state.DefaultMode);
         }
 #pragma warning disable CA1031 // A store that cannot be read shows no key; saving says why if it fails too.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             DesktopLog.Swallowed(ex);
-        }
-        finally
-        {
-            _loading = false;
         }
     }
 

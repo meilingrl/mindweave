@@ -32,8 +32,15 @@ public static class SummaryNetworkLayout
     /// </summary>
     public static double DotRadius(int weight) => Math.Clamp(5 + (1.3765 * Math.Sqrt(Math.Max(0, weight - 1))), 5, 14);
 
-    /// <summary>A dot with the summary ring around it, pen included: what its footprint must cover and an arrow must stop short of.</summary>
-    public static double DotFootprintRadius(int weight, bool hasSummary) => DotRadius(weight) + (hasSummary ? SummaryRingGap + 1 : 0);
+    /// <summary>
+    /// How far a dot reaches from its centre as drawn (health check C3-5): the dot at <paramref name="radius"/> (hover
+    /// growth included when it is hovered), then the summary ring around it, pen included. Labels, dates, arrows, hit
+    /// boxes and the layout all keep to it; a mark drawn round a dot widens it here and nowhere else.
+    /// </summary>
+    public static double Reach(double radius, bool hasSummary) => radius + (hasSummary ? SummaryRingGap + 1 : 0);
+
+    /// <summary>A dot's <see cref="Reach"/> at rest: what its footprint must cover and an arrow must stop short of.</summary>
+    public static double DotFootprintRadius(int weight, bool hasSummary) => Reach(DotRadius(weight), hasSummary);
 
     /// <summary>Left edge of a node's box: the dot.</summary>
     public static double BoxLeft(double x) => x - NodeRadius;
