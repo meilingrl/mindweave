@@ -342,7 +342,8 @@ public sealed partial class ModelSettingsService(
             // starts from the protocol defaults. The context capacity is what the form says now.
             (input.Capabilities
              ?? (existing is not null && existing.Model == model ? existing.Capabilities : ModelCapabilities.DefaultsFor(input.Protocol)))
-                with { ContextWindowTokens = input.ContextWindowTokens })
+                with
+            { ContextWindowTokens = input.ContextWindowTokens })
         {
             CacheLifetime = input.CacheLifetime,
         };

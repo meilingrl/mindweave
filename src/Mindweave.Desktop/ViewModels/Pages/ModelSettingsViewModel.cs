@@ -504,7 +504,8 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ApiKey,
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
-                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit)) { Protocol = Protocol, CacheLifetime = CacheLifetime },
+                ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit))
+            { Protocol = Protocol, CacheLifetime = CacheLifetime },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
