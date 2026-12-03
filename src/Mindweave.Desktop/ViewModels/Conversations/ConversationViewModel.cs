@@ -321,10 +321,26 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         }
     }
 
-    /// <summary>A question in a received conversation starts the user's own (decision I4), which opens unless the reader went elsewhere meanwhile.</summary>
-    private async Task<SendOutcome> AskAsync(string text, IReadOnlyList<Core.Resources.ResourceId> attachments)
+    /// <summary>The view shows a quote of a question, or the passage a quote came from (requirements §10.11.1).</summary>
+    public event EventHandler<QuoteReveal>? RevealRequested;
+
+    /// <summary>
+    /// 引用: the selected passage joins the composer's quotes as the next number (requirements §10.11.1); it keeps where it
+    /// is, so the sent question leads back to it.
+    /// </summary>
+    public bool Quote(BranchSelection selection)
     {
-        var outcome = await _conversations.AskAsync(Id, text, attachments, Composer.Options, CancellationToken.None);
+        ArgumentNullException.ThrowIfNull(selection);
+        return Composer.AddQuote(new QuoteBlock(0, selection.Quote, null)
+        {
+            Passage = new QuotedPassage(selection.SourceMessage, selection.SourceBlock, selection.AnchorJson, selection.AnchorFormatVersion, selection.RenderProfile),
+        });
+    }
+
+    /// <summary>A question in a received conversation starts the user's own (decision I4), which opens unless the reader went elsewhere meanwhile.</summary>
+    private async Task<SendOutcome> AskAsync(Question question)
+    {
+        var outcome = await _conversations.AskAsync(Id, question with { Options = Composer.Options }, CancellationToken.None);
         if (outcome.Accepted && outcome.Conversation != Id)
         {
             _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(outcome.Conversation)) { From = this });
@@ -463,6 +479,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _summaries.Changed -= OnSummaryChanged;
 
         Composer.PropertyChanged -= OnComposerChanged;
+        Composer.QuotesChanged -= OnQuotesChanged;
         foreach (var message in Messages)
         {
             message.Dispose();
@@ -473,7 +490,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     {
         // Page state first, so the draft is in place before the reader can type.
         Composer.Text = await _reading.GetDraftAsync(Id, _slot, CancellationToken.None);
+        Composer.LoadQuotes(await _reading.GetDraftQuotesAsync(Id, _slot, CancellationToken.None));
         Composer.PropertyChanged += OnComposerChanged;
+        Composer.QuotesChanged += OnQuotesChanged;
         _draftLoaded = true;
         if (sourceOf is { } child)
         {
@@ -492,7 +511,15 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private async Task FollowDraftAsync()
     {
         var shown = Composer.Text;
+        var shownQuotes = Composer.QuoteBlocks;
         var stored = await _reading.GetDraftAsync(Id, _slot, CancellationToken.None);
+        var storedQuotes = await _reading.GetDraftQuotesAsync(Id, _slot, CancellationToken.None);
+
+        // The quotes follow the same way: taken from the draft unless they changed here while it was read.
+        if (!_disposed && !storedQuotes.SequenceEqual(Composer.QuoteBlocks) && Composer.QuoteBlocks.SequenceEqual(shownQuotes))
+        {
+            Composer.LoadQuotes(storedQuotes);
+        }
 
         // Typed meanwhile (the read went to the database): what was typed is the draft now, and it is not replaced.
         if (_disposed || stored == Composer.Text || Composer.Text != shown)
@@ -504,6 +531,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.Text = stored;
         Composer.PropertyChanged += OnComposerChanged;
     }
+
+    private void OnQuotesChanged(object? sender, EventArgs e) => _reading.SetDraftQuotes(Id, _slot, Composer.QuoteBlocks);
 
     private void OnComposerChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -683,6 +712,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     {
         var item = new MessageItemViewModel(message, _conversations.Observe(message.Id), _dispatcher, _time, Composer.Open, OpenToolResult, OpenSummary, OpenCitation, _conversations.DecideApproval)
         {
+            OpenPassage = passage => RevealRequested?.Invoke(this, new QuoteReveal(message.Id, null, passage)),
+            RevealQuote = (question, number) => RevealRequested?.Invoke(this, new QuoteReveal(question, number, null)),
             IsBranchPaused = IsStorageBlocked,
             IsReceived = IsReceived,
 
@@ -744,3 +775,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         }
     }
 }
+
+/// <summary>
+/// What the conversation view is asked to show: quote <paramref name="Number"/> of the question <paramref name="Question"/>,
+/// or, when <paramref name="Passage"/> is given, the passage of an answer that question quoted.
+/// </summary>
+public sealed record QuoteReveal(MessageId Question, int? Number, QuotedPassage? Passage);

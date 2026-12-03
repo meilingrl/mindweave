@@ -27,6 +27,28 @@ public static partial class UiText
     public static string MarkerNewAnswer => T("New answer", "有新回答");
     public static string CreateBranch => T("Create branch", "创建分支");
 
+    /// <summary>The second action beside a selection in an answer (requirements §10.11.1).</summary>
+    public static string Quote => T("Quote", "引用");
+
+    public static string QuoteTip => T("Add the selected passage to the question as a numbered quote", "把选中的段落作为编号引用加入提问");
+
+    public static string QuoteNotePlaceholder => T("Add a note", "添加批注");
+
+    public static string QuoteListName => T("Quotes in this question", "这条提问的引用");
+
+    public static string RemoveQuote(int number) => T($"Remove quote [{number}]", $"移除引用 [{number}]");
+
+    /// <summary>A quote shown in a sent question: its number and, for a passage of an answer, where it leads.</summary>
+    public static string QuoteNoteLine(string note) => T($"Note: {note}", $"批注：{note}");
+
+    public static string GoToQuotedPassage => T("Go to the quoted passage", "转到引用的段落");
+
+    public static string QuotedPassageMissing => T("The quoted passage is no longer here.", "引用的段落已不在。");
+
+    public static string QuestionWithQuotesTooLarge => T(
+        "The question, with its quotes and attachments, is too large for the model’s context window. Remove or shorten some quotes, remove attachments, or switch to a model with a larger context window in Settings.",
+        "问题连同引用和附件超出了模型的上下文容量。请移除或缩短一些引用、减少附件，或在设置中换用容量更大的模型。");
+
     /// <summary>Above a message whose formulas or formatting could not be drawn (D2 §2.5).</summary>
     public static string MessageShownAsPlainText => T(
         "This message’s formatting couldn’t be drawn, so it is shown as plain text.",
@@ -236,6 +258,9 @@ public static partial class UiText
         SendRejection.TooManyAttachments => T("A question can have at most 10 attachments.", "一条提问最多带 10 个附件。"),
         SendRejection.ImagesNotSupported => T("The current model can’t view images. Remove the image attachments, or declare image support in Settings › Model connection › Advanced settings.", "当前模型不能查看图片，请移除图片附件，或在设置 › 模型连接 › 高级设置中声明。"),
         SendRejection.AttachmentMissing => T("An attachment is no longer there. Attach it again.", "有附件已不在，请重新附加。"),
+        SendRejection.TooManyQuotes => T(
+            "A question can have at most 20 quotes, each up to 20,000 characters with a note up to 2,000. Remove or shorten some.",
+            "一条提问最多带 20 条引用，每条不超过 20,000 字，批注不超过 2,000 字。请移除或缩短一些。"),
         _ => T("Couldn’t send.", "无法发送。"),
     };
 

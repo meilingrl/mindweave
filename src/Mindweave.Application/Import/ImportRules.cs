@@ -73,7 +73,8 @@ public static class ImportRules
             if (message.Role == MessageRole.User)
             {
                 if (message is not { State: MessageState.Complete, Activity: null, ReplacedBy: null, Citations.Count: 0 } || message.Text.Length > ConversationService.MaxQuestionLength
-                    || (string.IsNullOrWhiteSpace(message.Text) && message.Attachments.Count == 0))
+                    || (string.IsNullOrWhiteSpace(message.Text) && message.Attachments.Count == 0 && message.Quotes.Count == 0)
+                    || !QuotesAreSound(message.Quotes))
                 {
                     return false;
                 }
@@ -83,7 +84,7 @@ public static class ImportRules
 
             // The last answer to a question stands; those before it say which one that is.
             var next = i + 1 < messages.Count && messages[i + 1].Role == MessageRole.Assistant ? messages[i + 1] : null;
-            if (string.IsNullOrWhiteSpace(message.Text) || message.Attachments.Count > 0
+            if (string.IsNullOrWhiteSpace(message.Text) || message.Attachments.Count > 0 || message.Quotes.Count > 0
                 || message.Citations.Select(c => c.Number).Distinct().Count() != message.Citations.Count
                 || message.ReplacedBy != (next is null ? null : next.ReplacedBy ?? next.Id))
             {
@@ -93,6 +94,10 @@ public static class ImportRules
 
         return true;
     }
+
+    /// <summary>A question's quotes are numbered [1]…[k] in order, at most as many as a question takes (requirements §10.11.1).</summary>
+    internal static bool QuotesAreSound(IReadOnlyList<QuoteBlock> quotes) =>
+        quotes.Count <= ConversationService.MaxQuotes && quotes.Select((q, i) => q.Number == i + 1).All(ordered => ordered);
 
     /// <summary>A quoted sentence is an answer's. The parent itself can be missing from the file only when it is in the store.</summary>
     private static bool SourceIsSound(ExchangeBranchSource source, ConversationId? parent, Dictionary<ConversationId, Dictionary<MessageId, MessageRole>> parts) =>

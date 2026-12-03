@@ -61,14 +61,14 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         // The page's attachments are kept with its own draft, per workspace (architecture §15.2).
         var attachments = new ComposerAttachmentServices(resources, models, () => Application.Storage.DraftSlot.NewExploration(workspace));
         Composer = new Composer(
-            async (text, attached) =>
+            async (Question question) =>
         {
             var source = _source;
             var node = _node;
 
             // Remembered by the conversation (requirements §10.3.5): its first summary is linked to the basis summary.
             var from = source is not null ? StartingRecommendation.From(source.Recommendation) : node;
-            var outcome = await conversations.StartAsync(workspace, text, attached, from, webSearch.Options, CancellationToken.None);
+            var outcome = await conversations.StartAsync(workspace, question with { From = from, Options = webSearch.Options }, CancellationToken.None);
             if (outcome.Accepted)
             {
                 // Sent: the question is in the new conversation now (the page is replaced before its box is cleared).

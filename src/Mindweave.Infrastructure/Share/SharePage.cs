@@ -303,6 +303,19 @@ public static partial class SharePage
             json.WriteEndArray();
         }
 
+        if (message.Quotes.Count > 0)
+        {
+            json.WriteStartArray("quotes");
+            foreach (var quote in message.Quotes)
+            {
+                json.WriteStartObject();
+                Import.ExchangeJson.WriteQuote(json, quote);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+        }
+
         if (message.Activity is { } activity)
         {
             json.WriteStartObject("activity");
