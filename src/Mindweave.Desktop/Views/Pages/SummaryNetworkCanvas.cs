@@ -278,7 +278,7 @@ public sealed class SummaryNetworkCanvas : Control
                 // The spatial layout placed this label round its dot and wrapped it; its date line, if any, goes under it.
                 text = visible ? PlacedText(placed, labelSize, brush, weight) : null;
                 var day = text is not null && node.Dated ? DayText(node, palette) : null;
-                origin = text is null ? default : PlaceBlock(placed.Side, radius + (node.HasSummary ? SummaryNetworkLayout.SummaryRingGap + 1 : 0), center, Size(text), day is null ? null : Size(day)).Title;
+                origin = text is null ? default : PlaceBlock(placed.Side, SummaryNetworkLayout.Reach(radius, node.HasSummary), center, Size(text), day is null ? null : Size(day)).Title;
             }
             else
             {
@@ -292,7 +292,7 @@ public sealed class SummaryNetworkCanvas : Control
             {
                 // A placed label's hover date follows the same rule (final review M6): after the title's last line when
                 // that covers no other dot, else on its own line under the block or over it, else not at all.
-                var reach = radius + (node.HasSummary ? SummaryNetworkLayout.SummaryRingGap + 1 : 0);
+                var reach = SummaryNetworkLayout.Reach(radius, node.HasSummary);
                 var day = node.Dated ? DayText(node, palette) : null;
                 var lines = hoveredPlaced.Lines;
                 var longer = new SpatialLabel(hoveredPlaced.Side, [.. lines.Take(lines.Count - 1), UiText.DotHoverLabel(lines[^1], node.CreatedAt)]);
@@ -398,7 +398,7 @@ public sealed class SummaryNetworkCanvas : Control
             {
                 Arrow = arrow,
                 ArrowInset = arrow && nodes.TryGetValue(edge.To, out var target)
-                    ? SummaryNetworkGeometry.DotFootprintRadius(target.Weight, target.HasSummary) + (target.Id == Hovered ? HoverGrowth : 0) + 2
+                    ? SummaryNetworkLayout.Reach(RadiusOf(target) + (target.Id == Hovered ? HoverGrowth : 0), target.HasSummary) + 2
                     : 0,
                 Curved = edge.Curved,
                 Timeline = timeline,
@@ -596,7 +596,7 @@ public sealed class SummaryNetworkCanvas : Control
                     // As drawn: the pointer's pull moves the dot, and hovering grows it, so the title moves too.
                     var title = PlacedText(placed, size, Brushes.Black, root.Unread ? FontWeight.SemiBold : FontWeight.Normal);
                     var grow = root.Id == Hovered ? HoverGrowth : 0;
-                    var reach = RadiusOf(root) + grow + (root.HasSummary ? SummaryNetworkLayout.SummaryRingGap + 1 : 0);
+                    var reach = SummaryNetworkLayout.Reach(RadiusOf(root) + grow, root.HasSummary);
                     var at = members[0].At + _offsets.GetValueOrDefault(root.Id);
                     result.Add(new CaptionPaint(caption, date, PlaceBlock(placed.Side, reach, at, Size(title), Size(date)).Date));
                     continue;

@@ -65,16 +65,13 @@ internal static class SummaryNetworkGeometry
         var size = zoom > SummaryNetworkCanvas.LabelHideScale ? LabelSize(zoom) : Math.Max(LabelSize(zoom), SummaryNetworkCanvas.FocusedLabelMinSize);
         var (w, h) = SpatialLayout.BlockSize(placed.Lines, node.Dated);
         var (width, height) = (w * size / SummaryNetworkLayout.LabelEm, h * size / SummaryNetworkCanvas.LabelMaxSize);
-        var reach = SummaryNetworkLayout.DotFootprintRadius(node.Weight, node.HasSummary) + grow;
+        var reach = SummaryNetworkLayout.Reach(DotRadius(node.Weight) + grow, node.HasSummary);
         var (l, t) = SpatialLayout.LabelOffset(placed.Side, reach, width, height);
         return new Rect(center.X + l, center.Y + t, width, height);
     }
 
     /// <summary>A dot's radius from its weight (<see cref="SummaryNetworkLayout.DotRadius"/>).</summary>
     internal static double DotRadius(int weight) => SummaryNetworkLayout.DotRadius(weight);
-
-    /// <summary>The dot with its summary ring (<see cref="SummaryNetworkLayout.DotFootprintRadius"/>): the radius the packing keeps clear.</summary>
-    internal static double DotFootprintRadius(int weight, bool hasSummary) => SummaryNetworkLayout.DotFootprintRadius(weight, hasSummary);
 
     /// <summary>
     /// Where a label goes: to the right of the dot, level with it; lifted above (or dropped below) the dot when one of

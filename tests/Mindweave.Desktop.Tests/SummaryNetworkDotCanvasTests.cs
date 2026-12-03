@@ -36,8 +36,8 @@ public class SummaryNetworkDotCanvasTests
         Assert.Equal(5, SummaryNetworkGeometry.DotRadius(0));
         Assert.Equal(11, SummaryNetworkGeometry.DotRadius(20), 0.05);
         Assert.Equal(14, SummaryNetworkGeometry.DotRadius(500));
-        Assert.Equal(5, SummaryNetworkGeometry.DotFootprintRadius(1, hasSummary: false));
-        Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + 1, SummaryNetworkGeometry.DotFootprintRadius(1, hasSummary: true));
+        Assert.Equal(5, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: false));
+        Assert.Equal(5 + SummaryNetworkCanvas.SummaryRingGap + 1, SummaryNetworkLayout.DotFootprintRadius(1, hasSummary: true));
     }
 
     [Fact]
