@@ -108,6 +108,10 @@ The order and number on the page are a writer's call below.
 - There is one ring per dot, however many questions it has. The questions are listed in the details; a click on one opens the conversation with the question in the input box, and nothing is sent.
 - The details say in words that the conversation has open questions, so the ring is never the only sign (requirements §7.3). The legend gets one line.
 - The ring must stay easy to tell from the two marks near it: the solid summary ring, which the same dot may also wear, and a recommended node, which is a light dashed dot with a “推荐” (Recommended) label. The owner judges this from a picture of the canvas with real data, in both themes.
+- The owner's answers of 2026-12-04, through the decisions desk:
+  - The dashed ring alone did not pass: with the summary ring and a selection ring, a dot wore too many rings. Selection on the network became a glow, everywhere ("Passes"); a search hit keeps its ring. The mark became the user's choice (D-056).
+  - “不感兴趣” (Not interested) sits on its own line under each question in the details.
+  - The recaps migration (v25) reaches the owner's data only once their own `scripts/daily.sh trial task/recaps` opens the copy cleanly.
 
 How an open question ends (writer's call, no objection from the owner):
 
