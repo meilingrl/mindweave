@@ -17,12 +17,12 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 public sealed partial class WebSearchSwitch : ViewModelBase, IDisposable
 {
     private readonly IWebSearchSettings _settings;
-    private readonly IToolSettings? _tools;
-    private readonly IModelSettings? _models;
-    private readonly Services.IUiDispatcher? _dispatcher;
+    private readonly IToolSettings _tools;
+    private readonly IModelSettings _models;
+    private readonly Services.IUiDispatcher _dispatcher;
     private bool _chosen;
 
-    public WebSearchSwitch(IWebSearchSettings settings, IToolSettings? tools, IModelSettings? models, Services.IUiDispatcher? dispatcher = null)
+    public WebSearchSwitch(IWebSearchSettings settings, IToolSettings tools, IModelSettings models, Services.IUiDispatcher dispatcher)
     {
         _settings = settings;
         _tools = tools;
@@ -86,8 +86,8 @@ public sealed partial class WebSearchSwitch : ViewModelBase, IDisposable
         try
         {
             var state = await _settings.GetAsync(CancellationToken.None);
-            var calls = _models is null || await _models.ActiveModelHasAsync(ModelCapability.ToolCalls, CancellationToken.None);
-            var enabled = _tools is null || await _tools.GetEnabledAsync(CancellationToken.None);
+            var calls = await _models.ActiveModelHasAsync(ModelCapability.ToolCalls, CancellationToken.None);
+            var enabled = await _tools.GetEnabledAsync(CancellationToken.None);
             if (!_chosen)
             {
                 Mode = state.DefaultMode;
@@ -109,13 +109,6 @@ public sealed partial class WebSearchSwitch : ViewModelBase, IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        if (_dispatcher is not null)
-        {
-            _dispatcher.Post(() => _ = RefreshAsync());
-        }
-        else
-        {
-            _ = RefreshAsync();
-        }
+        _dispatcher.Post(() => _ = RefreshAsync());
     }
 }

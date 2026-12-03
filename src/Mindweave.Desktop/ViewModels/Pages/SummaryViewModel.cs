@@ -28,7 +28,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     private readonly IUiDispatcher _dispatcher;
     private readonly SerialRefresh _load;
     private readonly UiThrottle _reload;
-    private readonly ISummaryLinks? _links;
+    private readonly ISummaryLinks _links;
     private SummaryDetail? _detail;
     private SummaryVersionId? _shownId;
 
@@ -53,7 +53,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     private long _draftRevision;
     private SummaryVersionId _draftBaseline;
 
-    public SummaryViewModel(SummaryRoute route, PageContext context, ISummaries summaries, IUiDispatcher dispatcher, TimeProvider time, ISummaryExport exports, ISystemShell shell, ISummaryLinks? links = null, TextWidth? textWidth = null)
+    public SummaryViewModel(SummaryRoute route, PageContext context, ISummaries summaries, IUiDispatcher dispatcher, TimeProvider time, ISummaryExport exports, ISystemShell shell, ISummaryLinks links, TextWidth textWidth)
         : base(route)
     {
         TextWidth = textWidth;
@@ -70,12 +70,10 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         _reload = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(30), () => _ = _load.Request());
         _summaries.Changed += OnChanged;
         _links = links;
-        if (links is not null)
-        {
-            // Jumping from a link opens the other summary, in the network section like every summary page.
-            Links = new SummaryLinksPanel(links, other => _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(other))), opens: true);
-            links.Changed += OnLinksChanged;
-        }
+
+        // Jumping from a link opens the other summary, in the network section like every summary page.
+        Links = new SummaryLinksPanel(links, other => _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(other))), opens: true);
+        links.Changed += OnLinksChanged;
 
         Loaded = _load.Request();
     }
@@ -83,13 +81,13 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     public SummaryNodeId Node { get; }
 
     /// <summary>How wide the text may be, shared with the conversation pages.</summary>
-    public TextWidth? TextWidth { get; }
+    public TextWidth TextWidth { get; }
 
     /// <summary>
     /// This summary's content links (requirements §10.3.3): "关联到…" in the action bar opens the keyboard picker; the list shows
-    /// only when there are links, each with open, 改说明 and 删除关联. Null without the links service.
+    /// only when there are links, each with open, 改说明 and 删除关联.
     /// </summary>
-    public SummaryLinksPanel? Links { get; }
+    public SummaryLinksPanel Links { get; }
 
     internal Task Loaded { get; }
 
@@ -339,7 +337,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         var nextVersion = next is { } id ? detail.Versions.Single(v => v.Id == id) : null;
 
         // The last version takes the summary and its content links along: the question says how many (§8.2).
-        var links = nextVersion is null ? Links?.Items.Count ?? 0 : 0;
+        var links = nextVersion is null ? Links.Items.Count : 0;
         Confirmation = new PendingConfirmation(UiText.DeleteVersionsConfirm(selected.Count, nextVersion, links), () => RunAsync(async () =>
         {
             var current = await _summaries.DeleteVersionsAsync(Node, selected, CancellationToken.None);
@@ -533,16 +531,13 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     {
         _disposed = true;
         _summaries.Changed -= OnChanged;
-        if (_links is not null)
-        {
-            _links.Changed -= OnLinksChanged;
-        }
+        _links.Changed -= OnLinksChanged;
     }
 
     /// <summary>A link changed somewhere (this page, the network): the list follows.</summary>
     private void OnLinksChanged(object? sender, Core.Workspaces.WorkspaceId workspace)
     {
-        if (!_disposed && Links is not null)
+        if (!_disposed)
         {
             _dispatcher.Post(() => _ = Links.ReloadAsync());
         }
@@ -606,7 +601,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         _detail = detail;
         if (detail is null)
         {
-            Links?.ClosePicker();
+            Links.ClosePicker();
             IsMissing = true;
             DisplayName = UiText.SummaryMissing;
             Shown = null;
@@ -615,10 +610,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         }
 
         DisplayName = detail.Node.DisplayName;
-        if (Links is not null)
-        {
-            await Links.ShowAsync(Node, detail.Node.DisplayName);
-        }
+        await Links.ShowAsync(Node, detail.Node.DisplayName);
 
         var markers = detail.Markers;
         MarkersText = UiText.Markers(markers);

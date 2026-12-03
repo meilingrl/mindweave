@@ -82,10 +82,10 @@ public sealed record BackgroundChoice(string? ModelConfigId, string Label)
 public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposable
 {
     private readonly IModelSettings _settings;
-    private readonly IUiDispatcher? _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
 
-    public ModelConnectionsViewModel(IModelSettings settings, ModelSettingsViewModel editor, IUiDispatcher? dispatcher = null)
+    public ModelConnectionsViewModel(IModelSettings settings, ModelSettingsViewModel editor, IUiDispatcher dispatcher)
     {
         _settings = settings;
         _dispatcher = dispatcher;
@@ -206,14 +206,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 
     private void OnChanged(object? sender, EventArgs e)
     {
-        if (_dispatcher is null)
-        {
-            Loaded = Refresh();
-        }
-        else
-        {
-            _dispatcher.Post(() => Loaded = Refresh());
-        }
+        _dispatcher.Post(() => Loaded = Refresh());
     }
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)

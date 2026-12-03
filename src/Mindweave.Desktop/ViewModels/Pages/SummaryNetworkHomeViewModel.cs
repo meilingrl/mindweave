@@ -28,15 +28,15 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private readonly IWorkbenchNavigator _navigator;
     private readonly SerialRefresh _load;
     private readonly UiThrottle _reload;
-    private readonly IRecommendations? _recommendations;
-    private readonly Application.Preferences.IRecommendationSettings? _recommendationSettings;
+    private readonly IRecommendations _recommendations;
+    private readonly Application.Preferences.IRecommendationSettings _recommendationSettings;
     private readonly IUiDispatcher _dispatcher;
     private readonly SerialRefresh _recommendationLoad;
     private Dictionary<ConversationId, string> _titles = [];
     private NodeOffer _offer = NodeOffer.Off;
     private RecommendationId? _selectedRecommendation;
-    private readonly ISummaryLinks? _links;
-    private readonly ShareRequests? _share;
+    private readonly ISummaryLinks _links;
+    private readonly ShareRequests _share;
     private readonly SerialRefresh _linkLoad;
     private IReadOnlyList<SummaryLink> _workspaceLinks = [];
     private bool _linksHidden;
@@ -48,31 +48,31 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private bool _replayed;
 
     public SummaryNetworkHomeViewModel(
-        Workspace workspace,
-        SummaryNetworkSession session,
+        PageContext context,
+        SummaryNetworkSessions sessions,
         ISummaries summaries,
         IConversations conversations,
-        IWorkbenchNavigator navigator,
         IUiDispatcher dispatcher,
         SummaryNetworkDetails details,
-        IRecommendations? recommendations = null,
-        Application.Preferences.IRecommendationSettings? recommendationSettings = null,
-        ISummaryLinks? links = null,
-        ILinkSuggestions? suggestions = null,
-        bool replayed = false,
-        ShareRequests? share = null)
+        IRecommendations recommendations,
+        Application.Preferences.IRecommendationSettings recommendationSettings,
+        ISummaryLinks links,
+        ILinkSuggestions suggestions,
+        ShareRequests share)
         : base(SummaryNetworkHomeRoute.Instance)
     {
-        _replayed = replayed;
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(sessions);
+        _replayed = context.Replayed;
         _share = share;
         ArgumentNullException.ThrowIfNull(details);
         Details = details;
         Details.PropertyChanged += OnDetailsChanged;
-        Workspace = workspace;
-        Session = session;
+        Workspace = context.Workspace;
+        Session = sessions.Get(Workspace.Id);
         _summaries = summaries;
         _conversations = conversations;
-        _navigator = navigator;
+        _navigator = context.Navigator;
         _dispatcher = dispatcher;
         _recommendations = recommendations;
         _recommendationSettings = recommendationSettings;
@@ -80,18 +80,11 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recommendationLoad = new SerialRefresh(ReloadRecommendationsAsync);
         _links = links;
         _linkLoad = new SerialRefresh(ReloadLinksAsync);
-        Links = links is null ? null : new SummaryLinksPanel(links, JumpTo, opens: false);
-        if (Links is not null)
-        {
-            Links.PropertyChanged += OnLinksPanelChanged;
-        }
-
-        if (_links is not null)
-        {
-            _links.Changed += OnLinksChanged;
-        }
-
-        AttachSuggestions(suggestions);
+        Links = new SummaryLinksPanel(links, JumpTo, opens: false);
+        Links.PropertyChanged += OnLinksPanelChanged;
+        _links.Changed += OnLinksChanged;
+        _suggestions = suggestions;
+        Suggestions = AttachSuggestions(suggestions);
         _reload = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(30), () => _ = _load.Request());
         _summaries.Changed += OnConversationChanged;
         _conversations.VisibilityChanged += OnVisibilityChanged;
@@ -99,15 +92,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         // Every conversation is a dot: a new one, a new question (its weight) or a new title shows. Only this workspace's
         // conversations reload the page (design session-network §15.3).
         _conversations.ConversationChanged += OnConversationChanged;
-        if (_recommendations is not null)
-        {
-            _recommendations.Changed += OnRecommendationsChanged;
-        }
-
-        if (_recommendationSettings is not null)
-        {
-            _recommendationSettings.Changed += OnRecommendationSettingsChanged;
-        }
+        _recommendations.Changed += OnRecommendationsChanged;
+        _recommendationSettings.Changed += OnRecommendationSettingsChanged;
 
         Loaded = _load.Request();
     }
@@ -140,8 +126,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// </summary>
     public IReadOnlyList<LinkEdgeView> LinkEdges { get; private set; } = [];
 
-    /// <summary>The selected summary's links with jump, note editing, delete and the "关联到…" picker; null without the links service.</summary>
-    public SummaryLinksPanel? Links { get; }
+    /// <summary>The selected summary's links with jump, note editing, delete and the "关联到…" picker.</summary>
+    public SummaryLinksPanel Links { get; }
 
     /// <summary>The latest reload of the links after a change (tests).</summary>
     internal Task LinksReloaded { get; private set; } = Task.CompletedTask;
@@ -151,7 +137,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// for a click and then stays for this page, so the toolbar never gains a row (moving the canvas) under the pointer
     /// right after the click that makes the first link.
     /// </summary>
-    public bool ShowsLinkTools => _links is not null && (_linkToolsShown = _linkToolsShown || _workspaceLinks.Count > 0 || _linksHidden || IsPicking);
+    public bool ShowsLinkTools => (_linkToolsShown = _linkToolsShown || _workspaceLinks.Count > 0 || _linksHidden || IsPicking);
 
     /// <summary>隐藏关联 is on for this workspace (remembered across restarts).</summary>
     public bool LinksHidden => _linksHidden;
@@ -178,10 +164,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     public bool HasPickRefusal => PickRefusal is not null;
 
     /// <summary>The details show the selected summary (not the keyboard picker, which takes their place while open).</summary>
-    public bool ShowsDetail => Selected is not null && Links is not { IsPickerOpen: true };
+    public bool ShowsDetail => Selected is not null && !Links.IsPickerOpen;
 
     /// <summary>The keyboard picker of "关联到…" is open in the details' place.</summary>
-    public bool ShowsLinkPicker => Selected is not null && Links is { IsPickerOpen: true };
+    public bool ShowsLinkPicker => Selected is not null && Links.IsPickerOpen;
 
     /// <summary>The details beside the canvas: their width and whether they are folded away (remembered).</summary>
     public SummaryNetworkDetails Details { get; }
@@ -292,8 +278,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsDetail), nameof(ShowsLinkPicker), nameof(PickHint), nameof(ShowsLinksSection), nameof(ShowsDetails), nameof(ShowsDetailsButton))]
     public partial NodeDetail? Selected { get; private set; }
 
-    /// <summary>The details offer links and "关联到…": with the links service, and not for a dot without a summary.</summary>
-    public bool ShowsLinksSection => Links is not null && Selected is not { HasSummary: false };
+    /// <summary>The details offer links and "关联到…", but not for a dot without a summary.</summary>
+    public bool ShowsLinksSection => Selected is not { HasSummary: false };
 
     /// <summary>The canvas redraws; <c>true</c> when the viewport was reset and should fit everything again.</summary>
     public event EventHandler<bool>? ViewChanged;
@@ -310,7 +296,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _selectedRecommendation = null;
         SelectedRecommendation = null;
         HighlightedSuggestion = null;
-        Suggestions?.Highlight(null);
+        Suggestions.Highlight(null);
         OnPropertyChanged(nameof(ShowsDetails));
         OnPropertyChanged(nameof(ShowsDetailsButton));
         Session.Selected = node;
@@ -324,7 +310,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private void BeginLink()
     {
-        if (Selected is null || Links is null)
+        if (Selected is null)
         {
             return;
         }
@@ -340,7 +326,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         IsPicking = false;
         PickRefusal = null;
-        Links?.ReturnFocus();
+        Links.ReturnFocus();
     }
 
     /// <summary>从列表选择…: leaves pick mode for the searchable list in the details.</summary>
@@ -349,13 +335,13 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         IsPicking = false;
         PickRefusal = null;
-        return Links?.OpenPickerCommand.ExecuteAsync(null) ?? Task.CompletedTask;
+        return Links.OpenPickerCommand.ExecuteAsync(null);
     }
 
     /// <summary>A click on a dot in pick mode: links its summary, or says why not (the same summary, none, an already linked one).</summary>
     public async Task PickNodeAsync(ConversationId node)
     {
-        if (!IsPicking || _linking || Selected is not { Summary: { } source } selected || Links is null)
+        if (!IsPicking || _linking || Selected is not { Summary: { } source } selected)
         {
             return;
         }
@@ -408,11 +394,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private async Task ToggleLinksAsync()
     {
-        if (_links is null)
-        {
-            return;
-        }
-
         _linksHidden = !_linksHidden;
         BuildLinkViews();
         BuildSuggestionViews();
@@ -442,11 +423,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     private void ShowLinksOfSelected()
     {
-        if (Links is null)
-        {
-            return;
-        }
-
         if (Selected is null)
         {
             IsPicking = false;
@@ -480,11 +456,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// <summary>Reads the workspace's links and whether they are hidden; the views are rebuilt by the caller.</summary>
     private async Task ReadLinksAsync()
     {
-        if (_links is null)
-        {
-            return;
-        }
-
         try
         {
             _workspaceLinks = await _links.ListAsync(Workspace.Id, CancellationToken.None);
@@ -511,11 +482,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         BuildSuggestionViews();
         RefreshListLinks();
         RaiseLinkState();
-        if (Links is not null)
-        {
-            await Links.ReloadAsync();
-        }
-
+        await Links.ReloadAsync();
         ViewChanged?.Invoke(this, false);
     }
 
@@ -609,7 +576,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private async Task IgnoreRecommendationAsync()
     {
-        if (SelectedRecommendation is not { } node || _recommendations is null)
+        if (SelectedRecommendation is not { } node)
         {
             return;
         }
@@ -636,11 +603,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand(CanExecute = nameof(CanRefreshRecommendations))]
     private async Task RefreshRecommendationsAsync()
     {
-        if (_recommendations is null)
-        {
-            return;
-        }
-
         IsRefreshingRecommendations = true;
         ClearRecommendationNote();
         RecommendationOutcome outcome;
@@ -678,11 +640,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private async Task ToggleRecommendationsAsync()
     {
-        if (_recommendations is null)
-        {
-            return;
-        }
-
         var hidden = !_offer.Hidden;
         _offer = _offer with { Hidden = hidden };
         if (hidden)
@@ -746,7 +703,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         if (Selected is { } detail)
         {
-            _share?.Open(Workspace.Id, detail.Conversation);
+            _share.Open(Workspace.Id, detail.Conversation);
         }
     }
 
@@ -856,25 +813,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _conversations.VisibilityChanged -= OnVisibilityChanged;
         _conversations.ConversationChanged -= OnConversationChanged;
         Details.PropertyChanged -= OnDetailsChanged;
-        if (_recommendations is not null)
-        {
-            _recommendations.Changed -= OnRecommendationsChanged;
-        }
-
-        if (_recommendationSettings is not null)
-        {
-            _recommendationSettings.Changed -= OnRecommendationSettingsChanged;
-        }
-
-        if (_links is not null)
-        {
-            _links.Changed -= OnLinksChanged;
-        }
-
-        if (Links is not null)
-        {
-            Links.PropertyChanged -= OnLinksPanelChanged;
-        }
+        _recommendations.Changed -= OnRecommendationsChanged;
+        _recommendationSettings.Changed -= OnRecommendationSettingsChanged;
+        _links.Changed -= OnLinksChanged;
+        Links.PropertyChanged -= OnLinksPanelChanged;
 
         DetachSuggestions();
     }
@@ -890,7 +832,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _dispatcher.Post(() =>
         {
             RecommendationsReloaded = _recommendationLoad.Request();
-            _recommendations?.SummaryNetworkOpened(Workspace.Id);
+            _recommendations.SummaryNetworkOpened(Workspace.Id);
         });
     }
 
@@ -907,11 +849,6 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// <summary>Reads what the network shows of its recommended nodes; the views are rebuilt by the caller.</summary>
     private async Task ReadOfferAsync()
     {
-        if (_recommendations is null)
-        {
-            return;
-        }
-
         try
         {
             _offer = await _recommendations.GetNodesAsync(Workspace.Id, CancellationToken.None);
@@ -1156,8 +1093,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         }
 
         // Only summaries count: most dots are conversations without one.
-        Suggestions?.SetSummaryCount(Session.Projection.Nodes.Count(n => n.HasSummary));
-        await (Suggestions?.ReloadAsync() ?? Task.CompletedTask);
+        Suggestions.SetSummaryCount(Session.Projection.Nodes.Count(n => n.HasSummary));
+        await Suggestions.ReloadAsync();
         if (_disposed)
         {
             return;
@@ -1202,7 +1139,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             return;
         }
 
-        _recommendations?.SummaryNetworkOpened(Workspace.Id);
+        _recommendations.SummaryNetworkOpened(Workspace.Id);
     }
 
     /// <summary>The legend's line for hollow dots, only while there are any.</summary>

@@ -20,11 +20,11 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     private readonly IContentNavigator _content;
     private readonly IAppearance _appearanceService;
     private readonly IThemeApplier _theme;
-    private readonly IWorkspaceDirectory? _workspaces;
-    private readonly INewsAlerts? _newsAlerts;
-    private readonly IRecommendationSettings? _recommendationSettings;
-    private readonly LanguageSwitch? _language;
-    private readonly TextWidth? _textWidth;
+    private readonly IWorkspaceDirectory _workspaces;
+    private readonly INewsAlerts _newsAlerts;
+    private readonly IRecommendationSettings _recommendationSettings;
+    private readonly LanguageSwitch _language;
+    private readonly TextWidth _textWidth;
 
     /// <summary>
     /// The choices the reader made since the page last loaded, by property name: a load still under way never
@@ -36,52 +36,42 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     public SettingsHomeViewModel(
         AppEnvironment environment,
         ModelSettingsViewModel model,
-        IContentNavigator content,
+        PageContext context,
         IAppearance appearance,
         IThemeApplier theme,
-        IWorkspaceDirectory? workspaces = null,
-        INewsAlerts? newsAlerts = null,
-        IRecommendationSettings? recommendationSettings = null,
-        ToolSettingsPanel? tools = null,
-        LanguageSwitch? language = null,
-        TextWidth? textWidth = null,
-        PersonalNotePanel? note = null,
-        ModelConnectionsViewModel? connections = null)
+        INewsAlerts newsAlerts,
+        IRecommendationSettings recommendationSettings,
+        ToolSettingsPanel tools,
+        LanguageSwitch language,
+        TextWidth textWidth,
+        PersonalNotePanel note,
+        ModelConnectionsViewModel connections)
         : base(SettingsHomeRoute.Instance)
     {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(connections);
         Note = note;
         Connections = connections;
         _textWidth = textWidth;
         _language = language;
-        if (language is not null)
-        {
-            language.Changed += OnLanguageSwitchChanged;
-        }
-
+        language.Changed += OnLanguageSwitchChanged;
         Tools = tools;
-        if (tools is not null)
-        {
-            // Declaring or undeclaring tool calls for the model changes whether 设置 › 工具 can be used.
-            model.Saved += (_, _) => _ = tools.RefreshAvailabilityAsync();
 
-            // So does choosing another current model (requirements §10.11.2).
-            if (connections is not null)
-            {
-                connections.Refreshed += (_, _) => _ = tools.RefreshAvailabilityAsync();
-            }
-        }
+        // Declaring or undeclaring tool calls for the model changes whether 设置 › 工具 can be used.
+        model.Saved += (_, _) => _ = tools.RefreshAvailabilityAsync();
 
+        // So does choosing another current model (requirements §10.11.2).
+        connections.Refreshed += (_, _) => _ = tools.RefreshAvailabilityAsync();
         _newsAlerts = newsAlerts;
         _recommendationSettings = recommendationSettings;
-        _workspaces = workspaces;
-        if (workspaces is not null)
-        {
-            workspaces.Workspaces.CollectionChanged += OnWorkspacesChanged;
-        }
+        _workspaces = context.Workspaces;
+        _workspaces.Workspaces.CollectionChanged += OnWorkspacesChanged;
 
         Environment = environment;
         Model = model;
-        _content = content;
+        _content = context.Navigator;
         _appearanceService = appearance;
         _theme = theme;
         Loaded = LoadAsync();
@@ -112,26 +102,17 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     public ModelSettingsViewModel Model { get; }
 
-    /// <summary>The saved connections and their models above the form (requirements §10.11.2); null where not wired.</summary>
-    public ModelConnectionsViewModel? Connections { get; }
+    /// <summary>The saved connections and their models above the form (requirements §10.11.2).</summary>
+    public ModelConnectionsViewModel Connections { get; }
 
-    public bool HasConnectionList => Connections is not null;
+    /// <summary>设置 › 工具 (requirements §10.4.4).</summary>
+    public ToolSettingsPanel Tools { get; }
 
-    /// <summary>设置 › 工具 (requirements §10.4.4); null where tool settings are not wired.</summary>
-    public ToolSettingsPanel? Tools { get; }
+    /// <summary>设置 › 个人说明 (requirements §10.9).</summary>
+    public PersonalNotePanel Note { get; }
 
-    public bool HasTools => Tools is not null;
-
-    /// <summary>设置 › 个人说明 (requirements §10.9); null where the note is not wired.</summary>
-    public PersonalNotePanel? Note { get; }
-
-    public bool HasNote => Note is not null;
-
-    /// <summary>The 工作区 section's entry to 设置 › 工作区 is offered (the page is built with the workbench's list).</summary>
-    public bool CanManageWorkspaces => _workspaces is not null;
-
-    /// <summary>How many workspaces there are, beside that entry (2026-11-10).</summary>
-    public int WorkspaceCount => _workspaces?.Workspaces.Count ?? 0;
+    /// <summary>How many workspaces there are, beside the entry to 设置 › 工作区 (2026-11-10).</summary>
+    public int WorkspaceCount => _workspaces.Workspaces.Count;
 
     public string WorkspaceCountText => UiText.WorkspacesCount(WorkspaceCount);
 
@@ -159,8 +140,8 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         _chosen.Clear();
         Loaded = LoadAsync();
         Model.ReloadIfUnchanged();
-        Tools?.Web?.Reload();
-        Note?.Refresh();
+        Tools.Web.Reload();
+        Note.Refresh();
     }
 
     /// <summary>The stored choice; changing it applies at once and is saved in the background.</summary>
@@ -197,41 +178,38 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     public const double WideText = 960;
 
-    /// <summary>The settings page can offer the text width (it is built with it).</summary>
-    public bool CanChooseTextWidth => _textWidth is not null;
-
     public bool IsTextWhole
     {
-        get => _textWidth?.Pixels is null;
+        get => _textWidth.Pixels is null;
         set => ChooseTextWidth(value, null);
     }
 
     public bool IsTextWide
     {
-        get => _textWidth?.Pixels == WideText;
+        get => _textWidth.Pixels == WideText;
         set => ChooseTextWidth(value, WideText);
     }
 
     public bool IsTextMedium
     {
-        get => _textWidth?.Pixels == MediumText;
+        get => _textWidth.Pixels == MediumText;
         set => ChooseTextWidth(value, MediumText);
     }
 
     public bool IsTextNarrow
     {
-        get => _textWidth?.Pixels == NarrowText;
+        get => _textWidth.Pixels == NarrowText;
         set => ChooseTextWidth(value, NarrowText);
     }
 
     /// <summary>The way to any other width; a dragged one is named here, as no choice above is it.</summary>
-    public string TextWidthHint => _textWidth?.Pixels is { } width and not (WideText or MediumText or NarrowText)
+    public string TextWidthHint => _textWidth.Pixels is { } width and not (WideText or MediumText or NarrowText)
         ? UiText.TextWidthCustom((int)Math.Round(width))
         : UiText.TextWidthHint;
 
     private void ChooseTextWidth(bool chosen, double? width)
     {
-        if (!chosen || _textWidth is null || _textWidth.Pixels == width)
+        if (!chosen || _textWidth.Pixels == width)
         {
             return;
         }
@@ -308,9 +286,6 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     /// <summary>Completes when the last choice made on this page has been written (or failed).</summary>
     internal Task Saving { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The page can offer the interface language (it is built with the switch).</summary>
-    public bool CanChooseLanguage => _language is not null;
-
     /// <summary>
     /// The interface language (bilingual-ui.md §7). Choosing saves the choice and switches in place: this page is
     /// rebuilt in the new language, on the same section, with the language row in view.
@@ -331,10 +306,10 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     /// Beside the choice: the switch waits for something to finish, it could not be made, or saving the choice failed
     /// (the language still applies until the application closes); otherwise nothing.
     /// </summary>
-    public string? LanguageStatus => _language?.Notice;
+    public string? LanguageStatus => _language.Notice;
 
     /// <summary>The status says the switch waits: shown as progress, not as a problem.</summary>
-    public bool IsLanguageWaiting => _language?.IsWaiting == true;
+    public bool IsLanguageWaiting => _language.IsWaiting;
 
     /// <summary>The language was chosen on this page: the page built in its place shows the language row and focuses it.</summary>
     public bool FocusesLanguage { get; set; }
@@ -343,7 +318,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     private void ChooseLanguage(bool chosen, UiLanguage language)
     {
-        if (chosen && _language is not null)
+        if (chosen)
         {
             _languageChosen = true;
 
@@ -360,9 +335,6 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(IsChinese));
     }
-
-    /// <summary>The settings page can offer the sound (it is built with the preference).</summary>
-    public bool CanChooseNewsSound => _newsAlerts is not null;
 
     /// <summary>
     /// The system's alert sound when a new-answer hint pops up (2026-11-10); off unless chosen. Changing it applies at
@@ -397,9 +369,6 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     [ObservableProperty]
     public partial string? PrepareNamesStatus { get; private set; }
 
-    /// <summary>The recommendation choices are offered (requirements §10.3; the page is built with them).</summary>
-    public bool CanChooseRecommendations => _recommendationSettings is not null;
-
     /// <summary>新探索推荐问题 (on unless turned off).</summary>
     [ObservableProperty]
     public partial bool RecommendsQuestions { get; set; } = true;
@@ -425,13 +394,13 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     private void ChooseRecommendation(string choice, bool value, Func<IRecommendationSettings, bool, Task> save)
     {
-        if (_loading || _recommendationSettings is not { } settings)
+        if (_loading)
         {
             return;
         }
 
         _chosen.Add(choice);
-        SaveInBackground(() => save(settings, value), failed => RecommendationsStatus = failed ? UiText.RecommendationsSaveFailed : null);
+        SaveInBackground(() => save(_recommendationSettings, value), failed => RecommendationsStatus = failed ? UiText.RecommendationsSaveFailed : null);
     }
 
     /// <summary>How far the page is scrolled; the view keeps it current, so a language switch can carry it over.</summary>
@@ -447,7 +416,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     private sealed record CarriedState(object? Model, object? WebSearch, object? Mcp, double Scroll, bool LanguageChosen);
 
     public object? CaptureViewState() =>
-        new CarriedState(Model.CaptureViewState(), Tools?.Web?.CaptureViewState(), Tools?.Mcp?.CaptureViewState(), ScrollOffset, _languageChosen);
+        new CarriedState(Model.CaptureViewState(), Tools.Web.CaptureViewState(), Tools.Mcp.CaptureViewState(), ScrollOffset, _languageChosen);
 
     public void RestoreViewState(object state)
     {
@@ -463,12 +432,12 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
         if (carried.WebSearch is { } key)
         {
-            Tools?.Web?.RestoreViewState(key);
+            Tools.Web.RestoreViewState(key);
         }
 
         if (carried.Mcp is { } form)
         {
-            Tools?.Mcp?.RestoreViewState(form);
+            Tools.Mcp.RestoreViewState(form);
         }
 
         ScrollOffset = carried.Scroll;
@@ -493,18 +462,12 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     public void Dispose()
     {
-        if (_workspaces is not null)
-        {
-            _workspaces.Workspaces.CollectionChanged -= OnWorkspacesChanged;
-        }
+        _workspaces.Workspaces.CollectionChanged -= OnWorkspacesChanged;
 
         // 设置 › 工具 › MCP 服务器 listens to the servers' state and settings (phase 4).
-        Tools?.Mcp?.Dispose();
-        Connections?.Dispose();
-        if (_language is not null)
-        {
-            _language.Changed -= OnLanguageSwitchChanged;
-        }
+        Tools.Mcp.Dispose();
+        Connections.Dispose();
+        _language.Changed -= OnLanguageSwitchChanged;
     }
 
     private void OnWorkspacesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -528,35 +491,35 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     partial void OnPlaysNewsSoundChanged(bool value)
     {
-        if (_loading || _newsAlerts is not { } alerts)
+        if (_loading)
         {
             return;
         }
 
         _chosen.Add(nameof(PlaysNewsSound));
-        SaveInBackground(() => alerts.SetSoundAsync(value, CancellationToken.None), failed => NewsSoundStatus = failed ? UiText.NewsSoundSaveFailed : null);
+        SaveInBackground(() => _newsAlerts.SetSoundAsync(value, CancellationToken.None), failed => NewsSoundStatus = failed ? UiText.NewsSoundSaveFailed : null);
     }
 
     partial void OnShowsInWorkspaceNewsChanged(bool value)
     {
-        if (_loading || _newsAlerts is not { } alerts)
+        if (_loading)
         {
             return;
         }
 
         _chosen.Add(nameof(ShowsInWorkspaceNews));
-        SaveInBackground(() => alerts.SetInWorkspaceAsync(value, CancellationToken.None), failed => InWorkspaceNewsStatus = failed ? UiText.NewsInWorkspaceSaveFailed : null);
+        SaveInBackground(() => _newsAlerts.SetInWorkspaceAsync(value, CancellationToken.None), failed => InWorkspaceNewsStatus = failed ? UiText.NewsInWorkspaceSaveFailed : null);
     }
 
     partial void OnPreparesNamesChanged(bool value)
     {
-        if (_loading || _newsAlerts is not { } alerts)
+        if (_loading)
         {
             return;
         }
 
         _chosen.Add(nameof(PreparesNames));
-        SaveInBackground(() => alerts.SetPrepareNamesAsync(value, CancellationToken.None), failed => PrepareNamesStatus = failed ? UiText.PrepareNamesSaveFailed : null);
+        SaveInBackground(() => _newsAlerts.SetPrepareNamesAsync(value, CancellationToken.None), failed => PrepareNamesStatus = failed ? UiText.PrepareNamesSaveFailed : null);
     }
 
     /// <summary>
@@ -614,39 +577,30 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         var boldColour = await ReadAsync(() => _appearanceService.GetBoldColourAsync(CancellationToken.None), BoldColour.Brown, nameof(BoldColour));
 
         // Unreadable means the defaults: the sound off, the other two on.
-        var sound = false;
-        var inWorkspace = true;
-        var prepareNames = true;
-        if (_newsAlerts is { } alerts)
-        {
-            sound = await ReadAsync(() => alerts.GetSoundAsync(CancellationToken.None), false, nameof(PlaysNewsSound));
-            inWorkspace = await ReadAsync(() => alerts.GetInWorkspaceAsync(CancellationToken.None), true, nameof(ShowsInWorkspaceNews));
-            prepareNames = await ReadAsync(() => alerts.GetPrepareNamesAsync(CancellationToken.None), true, nameof(PreparesNames));
-        }
-
-        bool? questions = null, nodes = null, auto = null;
-        if (_recommendationSettings is { } recommendations)
-        {
-            questions = await ReadAsync(() => recommendations.GetQuestionsAsync(CancellationToken.None), true, nameof(RecommendsQuestions));
-            nodes = await ReadAsync(() => recommendations.GetNodesAsync(CancellationToken.None), true, nameof(RecommendsNodes));
-            auto = await ReadAsync(() => recommendations.GetAutoPrepareAsync(CancellationToken.None), true, nameof(AutoPreparesRecommendations));
-        }
+        var alerts = _newsAlerts;
+        var sound = await ReadAsync(() => alerts.GetSoundAsync(CancellationToken.None), false, nameof(PlaysNewsSound));
+        var inWorkspace = await ReadAsync(() => alerts.GetInWorkspaceAsync(CancellationToken.None), true, nameof(ShowsInWorkspaceNews));
+        var prepareNames = await ReadAsync(() => alerts.GetPrepareNamesAsync(CancellationToken.None), true, nameof(PreparesNames));
+        var recommendations = _recommendationSettings;
+        var questions = await ReadAsync(() => recommendations.GetQuestionsAsync(CancellationToken.None), true, nameof(RecommendsQuestions));
+        var nodes = await ReadAsync(() => recommendations.GetNodesAsync(CancellationToken.None), true, nameof(RecommendsNodes));
+        var auto = await ReadAsync(() => recommendations.GetAutoPrepareAsync(CancellationToken.None), true, nameof(AutoPreparesRecommendations));
 
         // A choice the reader made while this was loading wins over the stored one it would otherwise overwrite.
         _loading = true;
-        if (questions is { } q && Unchosen(nameof(RecommendsQuestions)))
+        if (Unchosen(nameof(RecommendsQuestions)))
         {
-            RecommendsQuestions = q;
+            RecommendsQuestions = questions;
         }
 
-        if (nodes is { } n && Unchosen(nameof(RecommendsNodes)))
+        if (Unchosen(nameof(RecommendsNodes)))
         {
-            RecommendsNodes = n;
+            RecommendsNodes = nodes;
         }
 
-        if (auto is { } a && Unchosen(nameof(AutoPreparesRecommendations)))
+        if (Unchosen(nameof(AutoPreparesRecommendations)))
         {
-            AutoPreparesRecommendations = a;
+            AutoPreparesRecommendations = auto;
         }
 
         if (Unchosen(nameof(Appearance)))

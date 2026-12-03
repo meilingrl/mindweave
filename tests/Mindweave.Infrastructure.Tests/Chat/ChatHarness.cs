@@ -104,6 +104,10 @@ internal sealed class ChatHarness : IAsyncDisposable
     public T Get<T>()
         where T : notnull => _services.GetRequiredService<T>();
 
+    /// <summary>A service as the app builds it, with <paramref name="given"/> in place of the registered ones of their types.</summary>
+    public T Create<T>(params object[] given)
+        where T : notnull => ActivatorUtilities.CreateInstance<T>(_services, given);
+
     /// <summary>The keys the log scrubs (D2).</summary>
     public Application.Diagnostics.KnownSecrets Secrets => _services.GetRequiredService<Application.Diagnostics.KnownSecrets>();
 

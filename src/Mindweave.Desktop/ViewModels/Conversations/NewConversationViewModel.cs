@@ -20,9 +20,9 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 {
     private readonly WorkspaceId _workspace;
     private readonly IMenuNavigator _menu;
-    private readonly IRecommendations? _recommendations;
-    private readonly IUiDispatcher? _dispatcher;
-    private readonly Application.Preferences.IRecommendationSettings? _settings;
+    private readonly IRecommendations _recommendations;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly Application.Preferences.IRecommendationSettings _settings;
     private RecommendedQuestionViewModel? _source;
     private StartingRecommendation? _node;
     private int _loads;
@@ -31,35 +31,35 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     private readonly HashSet<RecommendationId> _ignoring = [];
     private bool _autoPrepares = true;
     private bool _disposed;
-    private readonly Application.Reading.IReadingState? _reading;
+    private readonly Application.Reading.IReadingState _reading;
     private bool _draftLoaded;
 
     public NewConversationViewModel(
-        WorkspaceId workspace,
+        NewConversationRoute route,
+        PageContext context,
         IConversations conversations,
-        IContentNavigator content,
-        IMenuNavigator menu,
-        IRecommendations? recommendations = null,
-        IUiDispatcher? dispatcher = null,
-        NewConversationRoute? route = null,
-        Application.Preferences.IRecommendationSettings? settings = null,
-        Application.Reading.IReadingState? reading = null,
-        Application.Models.IModelSettings? models = null,
-        Application.Resources.IResources? resources = null,
-        WebSearchSwitch? webSearch = null,
-        bool replayed = false)
-        : base(route ?? NewConversationRoute.Instance)
+        IRecommendations recommendations,
+        IUiDispatcher dispatcher,
+        Application.Preferences.IRecommendationSettings settings,
+        Application.Reading.IReadingState reading,
+        Application.Models.IModelSettings models,
+        Application.Resources.IResources resources,
+        WebSearchSwitch webSearch)
+        : base(route)
     {
-        ModelNote = models is null ? null : new ModelConnectionNote(models, conversations, dispatcher);
+        ArgumentNullException.ThrowIfNull(route);
+        ArgumentNullException.ThrowIfNull(context);
+        var workspace = context.Workspace.Id;
+        var content = context.Navigator;
+        ModelNote = new ModelConnectionNote(models, conversations, dispatcher);
         _reading = reading;
         _workspace = workspace;
-        _menu = menu;
+        _menu = context.Navigator;
         _recommendations = recommendations;
         _dispatcher = dispatcher;
+        _settings = settings;
         // The page's attachments are kept with its own draft, per workspace (architecture §15.2).
-        var attachments = resources is null || models is null
-            ? null
-            : new ComposerAttachmentServices(resources, models, () => Application.Storage.DraftSlot.NewExploration(workspace));
+        var attachments = new ComposerAttachmentServices(resources, models, () => Application.Storage.DraftSlot.NewExploration(workspace));
         Composer = new Composer(
             async (text, attached) =>
         {
@@ -68,11 +68,11 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
             // Remembered by the conversation (requirements §10.3.5): its first summary is linked to the basis summary.
             var from = source is not null ? StartingRecommendation.From(source.Recommendation) : node;
-            var outcome = await conversations.StartAsync(workspace, text, attached, from, webSearch?.Options, CancellationToken.None);
+            var outcome = await conversations.StartAsync(workspace, text, attached, from, webSearch.Options, CancellationToken.None);
             if (outcome.Accepted)
             {
                 // Sent: the question is in the new conversation now (the page is replaced before its box is cleared).
-                _reading?.SetNewDraft(workspace, string.Empty);
+                _reading.SetNewDraft(workspace, string.Empty);
 
                 if (source is not null)
                 {
@@ -92,14 +92,11 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             attachments)
         {
             WebSearch = webSearch,
-            ModelPicker = models is null ? null : new ModelPicker(models, dispatcher),
+            ModelPicker = new ModelPicker(models, dispatcher),
         };
-        if (attachments is not null)
-        {
-            _ = PrepareAttachmentsAsync();
-            _conversationsForModel = conversations;
-            conversations.ModelChanged += OnModelChanged;
-        }
+        _ = PrepareAttachmentsAsync();
+        _conversationsForModel = conversations;
+        conversations.ModelChanged += OnModelChanged;
 
         // From a recommended node: its question waits in the input, unsent; no conversation exists until it is sent.
         if (route is { From: { } from, Question: { } question })
@@ -112,26 +109,18 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
         // The unsent first question is kept per workspace (health check 2026-11-12, requirements-3): it survives going
         // back, opening the page again and a restart. A question brought from a recommended node replaces it.
-        DraftLoaded = reading is null ? Task.CompletedTask : LoadDraftAsync(route is { Question: not null });
-        if (recommendations is not null)
+        DraftLoaded = LoadDraftAsync(route is { Question: not null });
+        recommendations.Changed += OnRecommendationsChanged;
+
+        // The page stays in its section while the reader is elsewhere (设置 included): a changed choice applies to it.
+        settings.Changed += OnSettingsChanged;
+        Loaded = LoadAsync();
+
+        // Opening 新探索 may prepare questions (a paid request). A page built in place of one a language switch
+        // replaced was not opened again (review of merge 2, M4).
+        if (!context.Replayed)
         {
-            recommendations.Changed += OnRecommendationsChanged;
-
-            // The page stays in its section while the reader is elsewhere (设置 included): a changed choice applies to it.
-            _settings = settings;
-            if (settings is not null)
-            {
-                settings.Changed += OnSettingsChanged;
-            }
-
-            Loaded = LoadAsync();
-
-            // Opening 新探索 may prepare questions (a paid request). A page built in place of one a language switch
-            // replaced was not opened again (review of merge 2, M4).
-            if (!replayed)
-            {
-                recommendations.NewExplorationOpened(workspace);
-            }
+            recommendations.NewExplorationOpened(workspace);
         }
     }
 
@@ -140,7 +129,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     public AttachmentViewer AttachmentViewer => Composer.Viewer;
 
     /// <summary>Shown while no model is connected (2026-11-17); its action is <see cref="OpenSettingsCommand"/>.</summary>
-    public ModelConnectionNote? ModelNote { get; }
+    public ModelConnectionNote ModelNote { get; }
 
     public override string Title => UiText.NewConversation;
 
@@ -183,7 +172,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     private sealed record CarriedState(string? Text, Mindweave.Core.Runs.WebSearchMode? WebSearch);
 
     /// <summary>The first load of the recommendations (tests).</summary>
-    public Task Loaded { get; } = Task.CompletedTask;
+    public Task Loaded { get; }
 
     /// <summary>The latest reload after a change (tests).</summary>
     public Task Reloaded { get; private set; } = Task.CompletedTask;
@@ -237,11 +226,6 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync()
     {
-        if (_recommendations is null)
-        {
-            return;
-        }
-
         IsRefreshing = true;
         ClearNote();
         RecommendationOutcome outcome;
@@ -290,7 +274,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     internal async Task IgnoreAsync(RecommendedQuestionViewModel item)
     {
         var index = Recommendations.IndexOf(item);
-        if (index < 0 || _recommendations is null)
+        if (index < 0)
         {
             return;
         }
@@ -324,24 +308,13 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     public void Dispose()
     {
         _disposed = true;
-        if (_conversationsForModel is not null)
-        {
-            _conversationsForModel.ModelChanged -= OnModelChanged;
-        }
-
-        ModelNote?.Dispose();
+        _conversationsForModel.ModelChanged -= OnModelChanged;
+        ModelNote.Dispose();
         Composer.WebSearch?.Dispose();
         Composer.ModelPicker?.Dispose();
         Composer.PropertyChanged -= OnComposerChanged;
-        if (_recommendations is not null)
-        {
-            _recommendations.Changed -= OnRecommendationsChanged;
-        }
-
-        if (_settings is not null)
-        {
-            _settings.Changed -= OnSettingsChanged;
-        }
+        _recommendations.Changed -= OnRecommendationsChanged;
+        _settings.Changed -= OnSettingsChanged;
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e) => OnRecommendationsChanged(sender, _workspace);
@@ -350,7 +323,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     {
         try
         {
-            await _recommendations!.MarkUsedAsync(recommendation, CancellationToken.None);
+            await _recommendations.MarkUsedAsync(recommendation, CancellationToken.None);
         }
 #pragma warning disable CA1031 // A hint: if it cannot be marked, it is offered again; the question was sent either way.
         catch (Exception swallowed)
@@ -364,7 +337,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     {
         try
         {
-            await _recommendations!.MarkUsedAsync(_workspace, id, CancellationToken.None);
+            await _recommendations.MarkUsedAsync(_workspace, id, CancellationToken.None);
         }
 #pragma warning disable CA1031 // A hint: if it cannot be marked, it stays in the network; the question was sent either way.
         catch (Exception swallowed)
@@ -381,33 +354,19 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             return;
         }
 
-        if (_dispatcher is null)
-        {
-            Reloaded = ReloadAsync();
-        }
-        else
-        {
-            _dispatcher.Post(() => Reloaded = ReloadAsync());
-        }
+        _dispatcher.Post(() => Reloaded = ReloadAsync());
     }
 
     /// <summary>
     /// The input says which recommendation a question would come from: one put there (or typed exactly), kept while it
     /// is edited, and forgotten once the input is empty again.
     /// </summary>
-    private readonly IConversations? _conversationsForModel;
+    private readonly IConversations _conversationsForModel;
 
     /// <summary>A changed model may see images or not: 图片 follows it. Raised on any thread.</summary>
     private void OnModelChanged(object? sender, EventArgs e)
     {
-        if (_dispatcher is null)
-        {
-            _ = Composer.RefreshCapabilitiesAsync();
-        }
-        else
-        {
-            _dispatcher.Post(() => _ = Composer.RefreshCapabilitiesAsync());
-        }
+        _dispatcher.Post(() => _ = Composer.RefreshCapabilitiesAsync());
     }
 
     /// <summary>Whether 图片 is offered, and the attachments of the page's draft (they survive a restart).</summary>
@@ -422,11 +381,11 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         if (fromNode)
         {
             _draftLoaded = true;
-            _reading!.SetNewDraft(_workspace, Composer.Text);
+            _reading.SetNewDraft(_workspace, Composer.Text);
             return;
         }
 
-        var stored = await _reading!.GetNewDraftAsync(_workspace, CancellationToken.None);
+        var stored = await _reading.GetNewDraftAsync(_workspace, CancellationToken.None);
 
         _draftLoaded = true;
         if (_disposed)
@@ -441,7 +400,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         }
         else if (Composer.Text != stored)
         {
-            _reading!.SetNewDraft(_workspace, Composer.Text);
+            _reading.SetNewDraft(_workspace, Composer.Text);
         }
     }
 
@@ -454,7 +413,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
         if (_draftLoaded && !_disposed)
         {
-            _reading?.SetNewDraft(_workspace, Composer.Text);
+            _reading.SetNewDraft(_workspace, Composer.Text);
         }
 
         var text = Composer.Text;
@@ -473,7 +432,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
     private async Task ReloadAsync()
     {
-        if (_recommendations is null || _disposed)
+        if (_disposed)
         {
             return;
         }

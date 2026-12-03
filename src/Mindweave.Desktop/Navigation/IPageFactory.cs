@@ -11,7 +11,7 @@ namespace Mindweave.Desktop.Navigation;
 /// the page takes the place of one a language switch replaced (bilingual-ui.md §6.4). The reader did not open it, so it
 /// does nothing that opening a page does, such as telling the recommendations, which may then start a paid request.
 /// </summary>
-public sealed record PageContext(Workspace Workspace, ViewerSlotKey Slot, IWorkbenchNavigator Navigator, IWorkspaceDirectory? Workspaces = null, bool Replayed = false);
+public sealed record PageContext(Workspace Workspace, ViewerSlotKey Slot, IWorkbenchNavigator Navigator, IWorkspaceDirectory Workspaces, bool Replayed = false);
 
 public interface IPageFactory
 {
