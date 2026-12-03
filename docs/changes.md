@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.67 · 2026-12-03
+
+- Fixed closing the database returning while a read still held the database file open: each read has a connection of its own, and closing now admits no new reads and waits for those already admitted. On Windows a file still open cannot be moved, so erasing all data or restoring right after a read could fall back to the old data (found looking into an intermittent Windows CI failure of erase all at 0.6.65)
+- Try: 设置 › 数据与存储 › 清除全部数据… on a throw-away data folder; the app comes back as a first launch
+- Not verified: that this race caused that CI failure (Windows Defender holding a new file is the other likely cause); the test now prints which file could not be moved if it fails again. The fix has not run on Windows until this push
+
 ## 0.6.66 · 2026-12-03
 
 - Fixed 160 test waits that did not get CI's three-times-longer waits, written with a plain `TimeSpan` or seconds count; one ran out on a slow Windows runner at 0.6.65 (`ReasoningAndStatusTests`, run 47007672593). They take `TestWaits.Seconds`, and a structure test (`TestWaitTests`) keeps new ones out
