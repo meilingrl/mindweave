@@ -17,6 +17,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.66 · 2026-12-03
+
+- Fixed 160 test waits that did not get CI's three-times-longer waits, written with a plain `TimeSpan` or seconds count; one ran out on a slow Windows runner at 0.6.65 (`ReasoningAndStatusTests`, run 47007672593). They take `TestWaits.Seconds`, and a structure test (`TestWaitTests`) keeps new ones out
+- Try: `scripts/test.sh quick TestWaitTests`
+- Not verified: what the run was doing at the 5 s mark on that runner; CI keeps no per-test trace. The failed job passed on its second attempt
+
 ## 0.6.65 · 2026-12-03
 
 - Fixed the `performance` workflow failing at random on the case of opening 60 turns: it checked the single longest of some 200 render steps, which is the runner's worst pause; it now checks their 95th percentile, still as a direct reaction (about 0.1 s), and reports the longest (health check M-1, testing.md "Performance")
