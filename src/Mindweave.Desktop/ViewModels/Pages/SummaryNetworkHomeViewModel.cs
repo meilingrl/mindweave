@@ -34,7 +34,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private readonly SerialRefresh _recommendationLoad;
     private Dictionary<ConversationId, string> _titles = [];
     private NodeOffer _offer = NodeOffer.Off;
-    private RecommendationId? _selectedRecommendation;
+    private NetworkSelection _selection;
     private readonly ISummaryLinks _links;
     private readonly ShareRequests _share;
     private readonly SerialRefresh _linkLoad;
@@ -70,6 +70,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Details.PropertyChanged += OnDetailsChanged;
         Workspace = context.Workspace;
         Session = sessions.Get(Workspace.Id);
+        _selection = NetworkSelection.Of(Session.Selected);
         _summaries = summaries;
         _conversations = conversations;
         _navigator = context.Navigator;
@@ -288,22 +289,36 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     public event EventHandler<double>? ZoomRequested;
 
     /// <summary>Single click: select and show details. Not reading: the summary's read state does not change.</summary>
-    public void Select(ConversationId? node)
+    public void Select(ConversationId? node) => Choose(NetworkSelection.Of(node));
+
+    /// <summary>
+    /// The one place the selection changes (health check C3-6): what is shown of it, the session's dot, the suggestion's
+    /// highlight and whether the details show all follow from <paramref name="value"/>. Any change ends "关联到…", whose
+    /// source was the dot selected before. <paramref name="redraw"/> is false when the caller redraws anyway.
+    /// </summary>
+    private void Choose(NetworkSelection value, bool redraw = true)
     {
-        // Selecting another summary ends "关联到…" (its source was the one selected).
+        var before = _selection;
+        _selection = value;
         IsPicking = false;
         PickRefusal = null;
-        _selectedRecommendation = null;
-        SelectedRecommendation = null;
-        HighlightedSuggestion = null;
-        Suggestions.Highlight(null);
+        Session.Selected = value.DotOrNull;
+        Selected = value.DotOrNull is { } id ? Detail(id) : null;
+        Trail = TrailOf(value.DotOrNull);
+        SelectedRecommendation = value.RecommendationOrNull is { } recommendation ? RecommendedNodes.FirstOrDefault(n => n.Id == recommendation) : null;
+        Suggestions.Highlight(value.SuggestionOrNull);
+        OnPropertyChanged(nameof(HighlightedSuggestion));
         OnPropertyChanged(nameof(ShowsDetails));
         OnPropertyChanged(nameof(ShowsDetailsButton));
-        Session.Selected = node;
-        Selected = node is { } id ? Detail(id) : null;
-        Trail = TrailOf(node);
-        ShowLinksOfSelected();
-        ViewChanged?.Invoke(this, false);
+        if (value is NetworkSelection.Dot || before is NetworkSelection.Dot)
+        {
+            ShowLinksOfSelected();
+        }
+
+        if (redraw)
+        {
+            ViewChanged?.Invoke(this, false);
+        }
     }
 
     /// <summary>"关联到…" on the network: the next click on another summary links it to the selected one (D-018: the hint also offers the keyboard picker).</summary>
@@ -547,16 +562,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// with 开始探索 and 忽略. No summary is selected meanwhile; nothing is read.
     /// </summary>
     [RelayCommand]
-    public void SelectRecommendation(RecommendedNodeView? node)
-    {
-        Session.Selected = null;
-        Selected = null;
-        Trail = TrailOf(null);
-        ShowLinksOfSelected();
-        _selectedRecommendation = node?.Id;
-        SelectedRecommendation = node;
-        ViewChanged?.Invoke(this, false);
-    }
+    public void SelectRecommendation(RecommendedNodeView? node) =>
+        Choose(node is null ? NetworkSelection.None : new NetworkSelection.Recommended(node.Id));
 
     /// <summary>
     /// 开始探索: 新探索 opens with the question in the input, not sent. The root conversation is made only by the first send,
@@ -581,7 +588,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             return;
         }
 
-        SelectRecommendation(null);
+        Choose(NetworkSelection.None);
         _offer = _offer with { Items = [.. _offer.Items.Where(r => r.Id != node.Id)] };
         BuildRecommendationViews();
         ViewChanged?.Invoke(this, false);
@@ -642,9 +649,9 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     {
         var hidden = !_offer.Hidden;
         _offer = _offer with { Hidden = hidden };
-        if (hidden)
+        if (hidden && _selection is NetworkSelection.Recommended)
         {
-            SelectRecommendation(null);
+            Choose(NetworkSelection.None);
         }
 
         BuildRecommendationViews();
@@ -944,15 +951,17 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             OnPropertyChanged(nameof(ShowsRecommendationLegend));
         }
 
-        if (_selectedRecommendation is { } selected)
+        if (_selection.RecommendationOrNull is { } selected)
         {
-            var again = RecommendedNodes.FirstOrDefault(n => n.Id == selected);
-            if (again is null)
+            // The kept view follows the rebuilt node; a node gone from the offer is no longer selected.
+            if (RecommendedNodes.FirstOrDefault(n => n.Id == selected) is { } again)
             {
-                _selectedRecommendation = null;
+                SelectedRecommendation = again;
             }
-
-            SelectedRecommendation = again;
+            else
+            {
+                Choose(NetworkSelection.None, redraw: false);
+            }
         }
     }
 
@@ -1125,7 +1134,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         OnPropertyChanged(nameof(ShowsDetailsButton));
         OnPropertyChanged(nameof(ShowsCanvas));
         OnPropertyChanged(nameof(IsTimeline));
-        Selected = Session.Selected is { } selected ? Detail(selected) : null;
+        Selected = _selection.DotOrNull is { } selected ? Detail(selected) : null;
         Trail = TrailOf(Selected?.Conversation);
         ShowLinksOfSelected();
         Matches = FindMatches();

@@ -2,6 +2,7 @@ using Mindweave.Application.SummaryLinks;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
+using Mindweave.Desktop.SummaryNetwork;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
@@ -25,7 +26,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     public IReadOnlyList<SuggestionEdgeView> SuggestionEdges { get; private set; } = [];
 
     /// <summary>The suggestion whose line was clicked: its row in the details stands out.</summary>
-    public LinkSuggestionId? HighlightedSuggestion { get; private set; }
+    public LinkSuggestionId? HighlightedSuggestion => _selection.SuggestionOrNull;
 
     /// <summary>The legend explains the dash-dot line only while one is drawn.</summary>
     public bool ShowsSuggestionLegend => SuggestionEdges.Count > 0 && !IsListView;
@@ -37,15 +38,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     public bool ShowsSuggestionsInList => Suggestions.HasItems;
 
     /// <summary>A click on a suggestion's words: nothing is selected, and its row in the details stands out with 接受 and 忽略.</summary>
-    public void SelectSuggestion(LinkSuggestionId id)
-    {
-        Select(null);
-        HighlightedSuggestion = id;
-        Suggestions.Highlight(id);
-        OnPropertyChanged(nameof(ShowsDetails));
-        OnPropertyChanged(nameof(ShowsDetailsButton));
-        ViewChanged?.Invoke(this, false);
-    }
+    public void SelectSuggestion(LinkSuggestionId id) => Choose(new NetworkSelection.Suggestion(id));
 
     /// <summary>The panel of <see cref="Suggestions"/>, followed by this page (from the constructor).</summary>
     private LinkSuggestionsPanel AttachSuggestions(ILinkSuggestions suggestions)
@@ -108,9 +101,10 @@ public sealed partial class SummaryNetworkHomeViewModel
 
     private void OnSuggestionItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        // An accepted or ignored suggestion is no longer selected; the details fold back if they were folded.
         if (HighlightedSuggestion is { } id && Suggestions.Items.All(i => i.Id != id))
         {
-            HighlightedSuggestion = null;
+            Choose(NetworkSelection.None, redraw: false);
         }
 
         BuildSuggestionViews();
