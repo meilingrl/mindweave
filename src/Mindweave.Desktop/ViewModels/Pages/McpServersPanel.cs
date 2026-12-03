@@ -2,6 +2,7 @@ using Mindweave.Desktop.Services;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mindweave.Application.Credentials;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Runs;
 
@@ -195,6 +196,10 @@ public sealed partial class McpServersPanel : ViewModelBase, IDisposable, Naviga
         catch (ArgumentException ex)
         {
             (Status, StatusIsError) = (ex.Message, true);
+        }
+        catch (CredentialUnavailableException ex) when (ex.MaxBytes is { } max)
+        {
+            (Status, StatusIsError) = (UiText.CredentialTooLong(max), true);
         }
 #pragma warning disable CA1031 // A store that cannot be written is said so on the page.
         catch (Exception ex)

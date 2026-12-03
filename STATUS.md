@@ -42,9 +42,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
-- Two wordings the Windows candidate run raised (2026-12-03), not yet changed:
-  - adding an MCP server whose secrets are over Windows Credential Manager's 2,560 bytes for one item is refused with "Couldn’t save. Try again later.", but trying again cannot help; the cause is only in the log;
-  - a manual backup saved over a file another program holds says the file "wasn’t exported"; the line is shared with exporting.
 - Detail to-dos from you (2026-12-03), recorded only; nothing is designed or started, and when each is done is yours to say:
   - The notes that earlier conversation was sent as a context summary and that only digests of earlier attachments were sent should not show on every question. They belong in the context details (the page behind the context ring).
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
@@ -99,7 +96,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Call 0.7.0. The candidate 0.6.68 passed the macOS full run, CI and the full Windows run with its six Windows checks (2026-12-03); 0.6.69 only moved the health check documents | You call a rise of the second number | Nothing |
+| Call 0.7.0. The candidate 0.6.68 passed the macOS full run, CI and the full Windows run with its six Windows checks (2026-12-03); 0.6.69 only moved the health check documents, and 0.6.70 fixed the two lines that run found | You call a rise of the second number | Nothing |
 | Before you publish a daily build of 0.6.42 or later: `scripts/daily.sh trial` on a copy of your data | Migrations v21 to v23 upgrade your real data; a build before v23 cannot open it afterwards | Several connections in daily use |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |

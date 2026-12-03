@@ -242,6 +242,11 @@ public static partial class UiText
         $"The key couldn’t be removed: the system’s key store is unavailable ({detail}). Unlock it and try again; the key is still saved.",
         $"未能移除密钥：系统的密钥存储不可用（{detail}）。请解锁后重试；密钥仍然保存着。");
 
+    /// <summary>A key or secret longer than the system's store holds in one item; retrying cannot help (Windows: 2,560 bytes).</summary>
+    public static string CredentialTooLong(int maxBytes) => T(
+        string.Format(CultureInfo.CurrentCulture, "Too long for the system credential store, which holds at most {0:N0} bytes in one item. Nothing was saved; use a shorter value.", maxBytes),
+        string.Format(CultureInfo.CurrentCulture, "超出系统凭据存储的上限（每项最多 {0:N0} 字节），没有保存。请改用更短的值。", maxBytes));
+
     public static string CredentialUnavailable(string detail) => T(
         $"The system credential service is unavailable. Unlock it and try again ({detail}). The key will not be saved in plain text instead.",
         $"系统凭据服务不可用，请解锁后重试（{detail}）。密钥不会改为明文保存。");

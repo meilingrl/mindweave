@@ -17,6 +17,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.6.70 · 2026-12-03
+
+- Fixed a key or secret longer than Windows Credential Manager holds in one item (2,560 bytes) being refused with a line that sent you to retry or unlock: "Couldn’t save. Try again later." for an MCP server's secrets, "check the credential store" for a web search key, "unlock and try again" for a model key. All three now say it is too long, name the limit, and say nothing was saved. Found by the Windows candidate run at 0.6.68
+- Fixed saving over a file another program holds saying the file "wasn’t exported" for a manual backup and a diagnostic package; the line now says it wasn’t saved, for those and for shares and summary exports
+- Try: on Windows, 设置 › 工具 › MCP 服务器, add a server by address with a header value of 3,000 characters; the refusal names the 2,560-byte limit
+- Not verified: the real Credential Manager limit, until Windows CI runs the new boundary test (2,560 bytes kept, 2,561 refused) on this push; the Mac's Keychain has no such limit, so the lines are tested with a fake store
+
 ## 0.6.69 · 2026-12-03
 
 - Documents: the health check before 0.7.0 is finished, so its design and plan moved to `docs/history/design/` (frozen records); the candidate 0.6.68 passed the macOS full run, CI and the full Windows run with the six Windows checks of the review

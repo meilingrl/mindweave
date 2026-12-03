@@ -1,3 +1,4 @@
+using Mindweave.Application.Credentials;
 using Mindweave.Infrastructure.Credentials;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -75,5 +76,38 @@ public class PlatformCredentialStoreTests
 
         Assert.Empty(await store.ListAsync(ct));
         Assert.Empty(await neighbour.ListAsync(ct));
+    }
+
+    /// <summary>
+    /// Credential Manager holds at most 2,560 bytes in one item: a secret of exactly that many is kept, one byte more is refused
+    /// with the limit named, before anything is written (found by the Windows candidate run of 2026-12-03).
+    /// </summary>
+    [Fact]
+    public async Task Credential_Manager_keeps_2560_bytes_and_refuses_one_more_with_the_limit()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("MINDWEAVE_CREDENTIAL_TESTS") == "1", "Set MINDWEAVE_CREDENTIAL_TESTS=1 to touch the real credential store.");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The limit is Windows Credential Manager's.");
+        var ct = TestContext.Current.CancellationToken;
+        var store = CredentialStores.ForPlatform($"test-{Guid.NewGuid():N}", TimeProvider.System);
+        var kept = $"{Guid.NewGuid():D}/kept";
+        var refused = $"{Guid.NewGuid():D}/refused";
+        try
+        {
+            await store.WriteAsync(kept, new string('x', 2560), ct);
+            Assert.Equal(2560, (await store.ReadAsync(kept, ct))!.Length);
+
+            var error = await Assert.ThrowsAsync<CredentialUnavailableException>(() => store.WriteAsync(refused, new string('x', 2561), ct));
+            Assert.Equal(2560, error.MaxBytes);
+            Assert.Null(await store.ReadAsync(refused, ct));
+
+            // Bytes, not characters: 854 Chinese characters are 2,562 bytes in UTF-8.
+            error = await Assert.ThrowsAsync<CredentialUnavailableException>(() => store.WriteAsync(refused, new string('测', 854), ct));
+            Assert.Equal(2560, error.MaxBytes);
+        }
+        finally
+        {
+            await store.DeleteAsync(kept, ct);
+            await store.DeleteAsync(refused, ct);
+        }
     }
 }
