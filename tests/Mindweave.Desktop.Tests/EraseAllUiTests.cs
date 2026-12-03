@@ -69,7 +69,8 @@ public class EraseAllUiTests
         await app.Session.LastReset;
         window.UpdateLayout();
 
-        Assert.IsType<OnboardingViewModel>(app.Root.Current);
+        // When a file could not be moved aside, the data opens as before and the shell says which file (0.6.65, Windows).
+        Assert.True(app.Root.Current is OnboardingViewModel, app.Root.Current is ShellViewModel shell ? $"The data opened as before: {shell.RestoreNotice}" : app.Root.Current?.GetType().Name);
         Assert.Empty(app.Credentials.Items);
         Assert.False(EraseUiTests.MarkerInDataFolder(app, Marker));
         Assert.Empty(Directory.GetDirectories(app.Paths.DataDirectory, "erasing-*"));
