@@ -3,15 +3,20 @@ using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Core.Conversations;
+using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.Text;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
-/// <summary>A question left open, as the details list it, with “不感兴趣” (not interested).</summary>
-public sealed record RecapQuestionItem(OpenQuestionId Id, string Text)
+/// <summary>A question left open, as the details list it: a click asks it in its conversation; “不感兴趣” (not interested) ends it.</summary>
+public sealed record RecapQuestionItem(OpenQuestionId Id, ConversationId Conversation, string Text)
 {
     public string DismissName => UiText.IgnoreRecommendationName(Text);
+
+    public string AskName => UiText.AskOpenQuestionName(Text);
+
+    public OpenQuestion Question => new(Id, Conversation, Text, OpenQuestionState.Open);
 }
 
 /// <summary>
@@ -86,6 +91,19 @@ public sealed partial class SummaryNetworkHomeViewModel
         MarkSaved = _recapSettings.SetMarkAsync(mark, CancellationToken.None);
     }
 
+    /// <summary>
+    /// A question left open is clicked: its conversation opens with the question in the input, unsent (requirements
+    /// §10.10.3). It counts as asked only once it is sent.
+    /// </summary>
+    [RelayCommand]
+    private void AskQuestion(RecapQuestionItem? question)
+    {
+        if (question is not null)
+        {
+            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(question.Conversation, Ask: question.Question)));
+        }
+    }
+
     /// <summary>A question left open is marked “不感兴趣”: it ends, and does not come back with a newer recap.</summary>
     [RelayCommand]
     private async Task DismissQuestionAsync(RecapQuestionItem? question)
@@ -117,7 +135,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         var next = recap is null ? null : new RecapDetail(
             conversation,
             recap.KeyPoints,
-            [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, q.Text))],
+            [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, conversation, q.Text))],
             recap.IsOlder);
         if (next is null || Recap is not { } shown || !shown.SameAs(next))
         {

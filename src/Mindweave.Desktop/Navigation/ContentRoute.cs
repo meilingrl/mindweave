@@ -23,9 +23,14 @@ public interface IRestorableRoute
 
 /// <summary>
 /// A conversation page. <paramref name="SourceOf"/> asks the page to locate and highlight the passage that branch
-/// was created from (return to source); without it the page restores its own reading position.
+/// was created from (return to source); without it the page restores its own reading position. <paramref name="Ask"/>
+/// is a question left open of this conversation's recap, put in the input unsent (requirements §10.10.3); once sent it
+/// counts as asked.
 /// </summary>
-public sealed record ConversationRoute(Mindweave.Core.Conversations.ConversationId Id, Mindweave.Core.Conversations.ConversationId? SourceOf = null)
+public sealed record ConversationRoute(
+    Mindweave.Core.Conversations.ConversationId Id,
+    Mindweave.Core.Conversations.ConversationId? SourceOf = null,
+    Mindweave.Application.Recaps.OpenQuestion? Ask = null)
     : ContentRoute, IRestorableRoute
 {
     private const string Prefix = "conversation:";

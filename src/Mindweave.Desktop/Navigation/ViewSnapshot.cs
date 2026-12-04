@@ -26,7 +26,8 @@ public sealed record WorkspaceRoutes(MainSection Section, IReadOnlyDictionary<Ma
 /// <summary>
 /// One page of a stack: its route, and what it carries over that lives only in the page (see
 /// <see cref="ICarriesViewState"/>). A conversation's <see cref="ConversationRoute.SourceOf"/> is left out, so the
-/// replayed page opens at its own reading position instead of jumping to the branch's passage again.
+/// replayed page opens at its own reading position instead of jumping to the branch's passage again; so is its
+/// <see cref="ConversationRoute.Ask"/>, whose text the page's own input already carries.
 /// </summary>
 public sealed record PageSnapshot(ContentRoute Route, object? State);
 

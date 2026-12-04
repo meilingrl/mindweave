@@ -222,7 +222,7 @@ public class RecommendedNodesUiTests
 
         // 换一批推荐: a different one (the ignored question is not offered again).
         UiInput.Click(window, Find<Button>(window, "RefreshRecommendedNodesButton"));
-        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 1 && !network.IsRefreshingRecommendations);
+        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 1 && !network.RecommendationHints.IsRunning);
         Assert.Equal("铁路信号灯是怎样发展起来的？", network.RecommendedNodes[0].Question);
         window.Close();
     }
@@ -324,21 +324,21 @@ public class RecommendedNodesUiTests
         await service.SettledAsync();
 
         // The background failed: one quiet line with 重试, nothing drawn; 重试 asks again and the node comes.
-        await UiWait.UntilAsync(() => network.RecommendationNote == UiText.RecommendedNodesQuietFailure);
+        await UiWait.UntilAsync(() => network.RecommendationHints.Note == UiText.RecommendedNodesQuietFailure);
         window.UpdateLayout();
-        Assert.True(Find<WrapPanel>(window, "RecommendedNodesNoteLine").IsEffectivelyVisible);
-        Assert.False(Find<Button>(window, "RecommendedNodesSettingsButton").IsEffectivelyVisible);
+        Assert.True(Find<WrapPanel>(Find<HintRequestView>(window, "RecommendedNodesHints"), "HintNoteLine").IsEffectivelyVisible);
+        Assert.False(Find<Button>(Find<HintRequestView>(window, "RecommendedNodesHints"), "HintSettingsButton").IsEffectivelyVisible);
         Assert.Empty(network.RecommendedNodes);
-        UiInput.Click(window, Find<Button>(window, "RetryRecommendedNodesButton"));
-        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 1 && !network.IsRefreshingRecommendations);
-        Assert.False(network.HasRecommendationNote);
+        UiInput.Click(window, Find<Button>(Find<HintRequestView>(window, "RecommendedNodesHints"), "HintRetryButton"));
+        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 1 && !network.RecommendationHints.IsRunning);
+        Assert.False(network.RecommendationHints.HasNote);
 
         // No model: 换一批推荐 says why and offers the settings; the background never says anything.
         await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync((c, t) => c.Execute(t, "DELETE FROM app_state WHERE key = 'active_model_config_id';"), CancellationToken.None);
         await network.RefreshRecommendationsCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.RecommendedNodesProblemText(RecommendationProblem.NotConfigured, null), network.RecommendationNote);
+        Assert.Equal(UiText.RecommendedNodesProblemText(RecommendationProblem.NotConfigured, null), network.RecommendationHints.Note);
         window.UpdateLayout();
-        Assert.True(Find<Button>(window, "RecommendedNodesSettingsButton").IsEffectivelyVisible);
+        Assert.True(Find<Button>(Find<HintRequestView>(window, "RecommendedNodesHints"), "HintSettingsButton").IsEffectivelyVisible);
 
         // Without a model none is drawn (§10.3 共同规则; review 2026-11-13), the kept one included.
         Assert.Empty(network.RecommendedNodes);
@@ -349,7 +349,7 @@ public class RecommendedNodesUiTests
         window.UpdateLayout();
         Assert.False(Find<Button>(window, "RefreshRecommendedNodesButton").IsEffectivelyVisible);
         Assert.False(LegendCard.Shows(window, "RecommendationLegend"));
-        Assert.False(network.HasRecommendationNote);
+        Assert.False(network.RecommendationHints.HasNote);
         Assert.Empty(CanvasOf(window).PaintRecommendations());
         window.Close();
     }

@@ -34,6 +34,15 @@ public interface IRecapStore
     /// <summary>The conversation's recap with its open questions; null when it has none.</summary>
     Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken);
 
+    /// <summary>The recaps of those of <paramref name="conversations"/> that have one (the branch entries of a page).</summary>
+    Task<IReadOnlyDictionary<ConversationId, ConversationRecap>> GetManyAsync(IReadOnlyCollection<ConversationId> conversations, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Up to <paramref name="limit"/> open questions of the workspace, newest recap first and each recap's in the order
+    /// written; those of an archived conversation, or one under an archived one, are left out.
+    /// </summary>
+    Task<IReadOnlyList<WaitingQuestion>> OpenQuestionsAsync(WorkspaceId workspace, int limit, CancellationToken cancellationToken);
+
     /// <summary>For each conversation of the workspace that has a recap, how many of its questions are open.</summary>
     Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 

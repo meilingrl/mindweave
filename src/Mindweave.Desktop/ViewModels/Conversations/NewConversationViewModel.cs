@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
@@ -15,6 +16,8 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// empty conversations behind. Under the input, up to three recommended questions (requirements §10.3.1, 2026-11-12):
 /// the first also as a placeholder in the empty input; clicking one, or Tab on the placeholder, only fills the input.
 /// A question sent after being filled in from one (edited or not) uses it up. Branch conversations never come here.
+/// Above them, up to three questions left open of the workspace's recaps (requirements §10.10.3, R4): a click opens that
+/// question's own conversation with it in the input, unsent.
 /// </summary>
 public sealed partial class NewConversationViewModel : PageViewModel, IDisposable, IAttachmentViewerHost, ICarriesViewState
 {
@@ -23,6 +26,8 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     private readonly IRecommendations _recommendations;
     private readonly IUiDispatcher _dispatcher;
     private readonly Application.Preferences.IRecommendationSettings _settings;
+    private readonly IRecaps _recaps;
+    private readonly SerialRefresh _openLoad;
     private RecommendedQuestionViewModel? _source;
     private StartingRecommendation? _node;
     private int _loads;
@@ -30,6 +35,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     // Questions removed by 不感兴趣 whose ignoring is not stored yet: a load that read them before it was stays without them.
     private readonly HashSet<RecommendationId> _ignoring = [];
     private bool _autoPrepares = true;
+    private bool _preparing;
     private bool _disposed;
     private readonly Application.Reading.IReadingState _reading;
     private bool _draftLoaded;
@@ -44,6 +50,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         Application.Reading.IReadingState reading,
         Application.Models.IModelSettings models,
         Application.Resources.IResources resources,
+        IRecaps recaps,
         WebSearchSwitch webSearch)
         : base(route)
     {
@@ -58,6 +65,12 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         _recommendations = recommendations;
         _dispatcher = dispatcher;
         _settings = settings;
+        _recaps = recaps;
+        Hints = new HintRequest(
+            new HintTexts(UiText.RecommendationProblemText, UiText.RecommendationsQuietFailure, UiText.RefreshingRecommendations, UiText.PreparingRecommendations, UiText.RetryRecommendationsName),
+            () => RefreshCommand.ExecuteAsync(null),
+            OpenSettings);
+        Hints.PropertyChanged += OnHintsChanged;
         // The page's attachments are kept with its own draft, per workspace (architecture §15.2).
         var attachments = new ComposerAttachmentServices(resources, models, () => Application.Storage.DraftSlot.NewExploration(workspace));
         Composer = new Composer(
@@ -116,6 +129,12 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         settings.Changed += OnSettingsChanged;
         Loaded = LoadAsync();
 
+        // Questions left open: a recap written or a question ended, or a conversation archived, restored or deleted.
+        _openLoad = new SerialRefresh(LoadOpenQuestionsAsync);
+        recaps.Changed += OnRecapsChanged;
+        conversations.VisibilityChanged += OnVisibilityChanged;
+        OpenQuestionsLoaded = _openLoad.Request();
+
         // Opening 新探索 may prepare questions (a paid request). A page built in place of one a language switch
         // replaced was not opened again (review of merge 2, M4).
         if (!context.Replayed)
@@ -135,6 +154,17 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
     /// <summary>The recommended questions shown under the input, in order; the first is also the placeholder.</summary>
     public ObservableCollection<RecommendedQuestionViewModel> Recommendations { get; } = [];
+
+    /// <summary>Up to three questions left open, newest recap first, above the recommended questions (R4).</summary>
+    public ObservableCollection<WaitingQuestionViewModel> OpenQuestions { get; } = [];
+
+    public bool HasOpenQuestions => OpenQuestions.Count > 0;
+
+    /// <summary>The latest load of the questions left open (tests).</summary>
+    public Task OpenQuestionsLoaded { get; private set; }
+
+    /// <summary>换一批 and the background request, with what they said.</summary>
+    public HintRequest Hints { get; }
 
     /// <summary>The stored draft is in the box (tests).</summary>
     public Task DraftLoaded { get; }
@@ -184,81 +214,21 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     [ObservableProperty]
     public partial bool ShowsRecommendations { get; private set; }
 
-    /// <summary>A background request for them runs.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBusyLine), nameof(BusyText), nameof(ShowsEmptyHint))]
-    public partial bool IsPreparing { get; private set; }
-
-    /// <summary>换一批 (or 重试) runs.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsBusyLine), nameof(BusyText), nameof(ShowsEmptyHint))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
-    public partial bool IsRefreshing { get; private set; }
-
-    /// <summary>Why nothing new came: a manual request explains; a background failure says so quietly.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNote), nameof(ShowsEmptyHint))]
-    public partial string? Note { get; private set; }
-
-    [ObservableProperty]
-    public partial bool NoteCanRetry { get; private set; }
-
-    [ObservableProperty]
-    public partial bool NoteNeedsSettings { get; private set; }
-
-    public bool HasNote => Note is not null;
-
-    /// <summary>The spinner line: 换一批 runs, or the background prepares while nothing is shown yet.</summary>
-    public bool ShowsBusyLine => IsRefreshing || (IsPreparing && Recommendations.Count == 0);
-
-    public string BusyText => IsRefreshing ? UiText.RefreshingRecommendations : UiText.PreparingRecommendations;
-
     /// <summary>
     /// Nothing to show, nothing running, nothing to explain, and nothing will come by itself (自动准备推荐 off): how to get
     /// some. With it on, the background is about to look, and the line would only flash.
     /// </summary>
-    public bool ShowsEmptyHint => Recommendations.Count == 0 && !IsRefreshing && !IsPreparing && Note is null && !_autoPrepares;
+    public bool ShowsEmptyHint => Recommendations.Count == 0 && !Hints.IsRunning && !_preparing && !Hints.HasNote && !_autoPrepares;
 
     /// <summary>A question's row removed itself by 不感兴趣 at this index (the view moves the focus on).</summary>
     public event EventHandler<int>? Ignored;
 
     /// <summary>换一批: asks for new questions now; the old ones stay until new ones arrive.</summary>
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private async Task RefreshAsync()
-    {
-        IsRefreshing = true;
-        ClearNote();
-        RecommendationOutcome outcome;
-        try
-        {
-            outcome = await _recommendations.RefreshQuestionsAsync(_workspace, CancellationToken.None);
-        }
-#pragma warning disable CA1031 // A recommendation is a hint: any failure is said beside it and can be retried.
-        catch (Exception swallowed)
-#pragma warning restore CA1031
-        {
-            DesktopLog.Swallowed(swallowed);
-            outcome = RecommendationOutcome.Refused(RecommendationProblem.Failed);
-        }
+    private Task RefreshAsync() =>
+        Hints.RunAsync(() => _recommendations.RefreshQuestionsAsync(_workspace, CancellationToken.None), ReloadAsync, () => _disposed);
 
-        if (_disposed)
-        {
-            IsRefreshing = false;
-            return;
-        }
-
-        // The new ones are shown before the line saying they are coming goes, so the old ones never show alone in between.
-        await ReloadAsync();
-        IsRefreshing = false;
-        if (outcome.Problem is { } problem and not RecommendationProblem.Cancelled and not RecommendationProblem.Disabled)
-        {
-            Note = UiText.RecommendationProblemText(problem, outcome.Error);
-            NoteCanRetry = problem is RecommendationProblem.Failed or RecommendationProblem.Empty or RecommendationProblem.StoragePaused;
-            NoteNeedsSettings = problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials;
-        }
-    }
-
-    private bool CanRefresh() => !IsRefreshing;
+    private bool CanRefresh() => !Hints.IsRunning;
 
     [RelayCommand]
     private void OpenSettings() => _menu.Navigate(new NavigationRequest(MainSection.Settings));
@@ -308,6 +278,9 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     public void Dispose()
     {
         _disposed = true;
+        Hints.PropertyChanged -= OnHintsChanged;
+        _recaps.Changed -= OnRecapsChanged;
+        _conversationsForModel.VisibilityChanged -= OnVisibilityChanged;
         _conversationsForModel.ModelChanged -= OnModelChanged;
         ModelNote.Dispose();
         Composer.WebSearch?.Dispose();
@@ -459,7 +432,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
         ShowsRecommendations = offer.Enabled && offer.HasContent;
         _autoPrepares = offer.AutoPrepares;
-        IsPreparing = offer.IsPreparing;
+        _preparing = offer.IsPreparing;
         if (!offer.Enabled)
         {
             Recommendations.Clear();
@@ -476,9 +449,9 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             }
 
             // New questions answer whatever was said before.
-            if (Recommendations.Count > 0 && !IsRefreshing)
+            if (Recommendations.Count > 0)
             {
-                ClearNote();
+                Hints.Arrived();
             }
         }
 
@@ -487,30 +460,9 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             _source = same;
         }
 
-        // A background failure is mentioned quietly, unless the user's own request already said something.
-        if (offer.Failure is not null)
-        {
-            if (Note is null && !IsRefreshing)
-            {
-                Note = UiText.RecommendationsQuietFailure;
-                NoteCanRetry = true;
-                NoteNeedsSettings = false;
-            }
-        }
-        else if (Note == UiText.RecommendationsQuietFailure)
-        {
-            ClearNote();
-        }
-
+        Hints.Background(offer.Failure is not null);
         SyncGhost();
         RaiseListChanged();
-    }
-
-    private void ClearNote()
-    {
-        Note = null;
-        NoteCanRetry = false;
-        NoteNeedsSettings = false;
     }
 
     /// <summary>The first question still shown is the placeholder.</summary>
@@ -525,9 +477,121 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 
     private void RaiseListChanged()
     {
-        OnPropertyChanged(nameof(ShowsBusyLine));
+        Hints.IsPreparing = _preparing && Recommendations.Count == 0;
         OnPropertyChanged(nameof(ShowsEmptyHint));
     }
+
+    private void OnHintsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HintRequest.IsRunning) or nameof(HintRequest.Note))
+        {
+            OnPropertyChanged(nameof(ShowsEmptyHint));
+            RefreshCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>A question left open is clicked: its own conversation opens with it in the input, unsent (§10.10.3).</summary>
+    internal void Ask(WaitingQuestionViewModel item) =>
+        _menu.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(item.Question.Conversation, Ask: item.Question)));
+
+    /// <summary>“不感兴趣” on a question left open: it leaves the list at once, and does not come back with a newer recap.</summary>
+    internal async Task DismissAsync(WaitingQuestionViewModel item)
+    {
+        var index = OpenQuestions.IndexOf(item);
+        if (index < 0)
+        {
+            return;
+        }
+
+        OpenQuestions.RemoveAt(index);
+        OnPropertyChanged(nameof(HasOpenQuestions));
+        try
+        {
+            await _recaps.EndQuestionAsync(_workspace, item.Question.Id, OpenQuestionState.Dismissed, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Not remembered this time: the next load shows it again.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+        }
+
+        OpenQuestionsLoaded = _openLoad.Request();
+    }
+
+    private void OnRecapsChanged(object? sender, RecapChange change)
+    {
+        if (change.Workspace == _workspace && !_disposed)
+        {
+            _dispatcher.Post(() => OpenQuestionsLoaded = _openLoad.Request());
+        }
+    }
+
+    private void OnVisibilityChanged(object? sender, IReadOnlyList<Mindweave.Core.Conversations.ConversationId> changed)
+    {
+        if (!_disposed)
+        {
+            _dispatcher.Post(() => OpenQuestionsLoaded = _openLoad.Request());
+        }
+    }
+
+    private async Task LoadOpenQuestionsAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        IReadOnlyList<WaitingQuestion> waiting;
+        try
+        {
+            waiting = await _recaps.OpenQuestionsAsync(_workspace, MaxOpenQuestions, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Unreadable recaps are none: the page works as before.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            return;
+        }
+
+        if (_disposed || waiting.Select(w => w.Question.Id).SequenceEqual(OpenQuestions.Select(q => q.Question.Id)))
+        {
+            return;
+        }
+
+        OpenQuestions.Clear();
+        foreach (var item in waiting)
+        {
+            OpenQuestions.Add(new WaitingQuestionViewModel(this, item));
+        }
+
+        OnPropertyChanged(nameof(HasOpenQuestions));
+    }
+
+    /// <summary>As many as the recommended questions (the writer's call in return-and-review.md: each list keeps its limit of 3).</summary>
+    internal const int MaxOpenQuestions = 3;
+}
+
+/// <summary>A question left open, above the recommended questions: it names its conversation (R4).</summary>
+public sealed partial class WaitingQuestionViewModel(NewConversationViewModel page, WaitingQuestion waiting) : ViewModelBase
+{
+    public OpenQuestion Question { get; } = (waiting ?? throw new ArgumentNullException(nameof(waiting))).Question;
+
+    public string Text => Question.Text;
+
+    /// <summary>"所在会话：…", with the conversation's title, or 新会话 while it has none.</summary>
+    public string ConversationText { get; } = UiText.OpenQuestionFrom(waiting.ConversationTitle ?? UiText.NewConversation);
+
+    public string AskName => UiText.AskOpenQuestionName(Question.Text);
+
+    public string DismissName => UiText.IgnoreRecommendationName(Question.Text);
+
+    [RelayCommand]
+    private void Ask() => page.Ask(this);
+
+    [RelayCommand]
+    private Task DismissAsync() => page.DismissAsync(this);
 }
 
 /// <summary>One recommended question under the input.</summary>

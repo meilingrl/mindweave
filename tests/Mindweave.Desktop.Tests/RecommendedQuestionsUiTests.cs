@@ -187,38 +187,38 @@ public class RecommendedQuestionsUiTests
         var gate = app.Client.Recommendations.Hold();
         app.Client.Recommendations.Replies.Enqueue($"[\"{First}\", \"铁路信号灯怎么工作？\", \"火车为什么要编组？\"]");
         UiInput.Click(window, Find<Button>(view, "RefreshRecommendationsButton"));
-        await UiWait.UntilAsync(() => page.IsRefreshing);
+        await UiWait.UntilAsync(() => page.Hints.IsRunning);
         window.UpdateLayout();
-        Assert.True(Find<StackPanel>(view, "RecommendationBusyLine").IsEffectivelyVisible);
-        Assert.Equal(UiText.RefreshingRecommendations, page.BusyText);
+        Assert.True(Find<StackPanel>(view, "HintBusyLine").IsEffectivelyVisible);
+        Assert.Equal(UiText.RefreshingRecommendations, page.Hints.BusyText);
         Assert.Equal(2, QuestionButtons(view).Count);
         Assert.False(Find<Button>(view, "RefreshRecommendationsButton").IsEffectivelyEnabled);
         app.Client.Recommendations.Gate = null;
         gate.TrySetResult();
-        await UiWait.UntilAsync(() => !page.IsRefreshing);
+        await UiWait.UntilAsync(() => !page.Hints.IsRunning);
         await page.Reloaded;
         window.UpdateLayout();
         Assert.Equal(["铁路信号灯怎么工作？", "火车为什么要编组？"], page.Recommendations.Select(r => r.Question));
         Assert.Equal("铁路信号灯怎么工作？", input.Offered);
-        Assert.False(Find<StackPanel>(view, "RecommendationBusyLine").IsEffectivelyVisible);
+        Assert.False(Find<StackPanel>(view, "HintBusyLine").IsEffectivelyVisible);
 
         // A failure says why with 重试; what was shown stays.
         app.Client.Recommendations.FailNext(GenerationErrorKind.Network);
         UiInput.Click(window, Find<Button>(view, "RefreshRecommendationsButton"));
-        await UiWait.UntilAsync(() => page.Note is not null);
+        await UiWait.UntilAsync(() => page.Hints.Note is not null);
         window.UpdateLayout();
-        Assert.Equal(UiText.RecommendationProblemText(RecommendationProblem.Failed, GenerationErrorKind.Network), Find<TextBlock>(view, "RecommendationNote").Text);
-        Assert.True(Find<Button>(view, "RetryRecommendationsButton").IsEffectivelyVisible);
-        Assert.False(Find<Button>(view, "RecommendationSettingsButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecommendationProblemText(RecommendationProblem.Failed, GenerationErrorKind.Network), Find<TextBlock>(view, "HintNote").Text);
+        Assert.True(Find<Button>(view, "HintRetryButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>(view, "HintSettingsButton").IsEffectivelyVisible);
         Assert.Equal(2, QuestionButtons(view).Count);
 
         // 重试 asks again and clears the note.
         app.Client.Recommendations.Replies.Enqueue("[\"轨距是多少？\"]");
-        UiInput.Click(window, Find<Button>(view, "RetryRecommendationsButton"));
-        await UiWait.UntilAsync(() => page.Recommendations.Count == 1 && !page.IsRefreshing);
+        UiInput.Click(window, Find<Button>(view, "HintRetryButton"));
+        await UiWait.UntilAsync(() => page.Recommendations.Count == 1 && !page.Hints.IsRunning);
         window.UpdateLayout();
-        Assert.Null(page.Note);
-        Assert.False(Find<WrapPanel>(view, "RecommendationNoteLine").IsEffectivelyVisible);
+        Assert.Null(page.Hints.Note);
+        Assert.False(Find<WrapPanel>(view, "HintNoteLine").IsEffectivelyVisible);
         window.Close();
     }
 
@@ -239,16 +239,16 @@ public class RecommendedQuestionsUiTests
 
         var gate = app.Client.Recommendations.Hold();
         app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
-        await UiWait.UntilAsync(() => page.IsPreparing);
+        await UiWait.UntilAsync(() => page.Hints.IsPreparing);
         window.UpdateLayout();
-        Assert.True(Find<StackPanel>(view, "RecommendationBusyLine").IsEffectivelyVisible);
-        Assert.Equal(UiText.PreparingRecommendations, page.BusyText);
+        Assert.True(Find<StackPanel>(view, "HintBusyLine").IsEffectivelyVisible);
+        Assert.Equal(UiText.PreparingRecommendations, page.Hints.BusyText);
         app.Client.Recommendations.Gate = null;
         gate.TrySetResult();
-        await UiWait.UntilAsync(() => page.Recommendations.Count == 3 && !page.IsPreparing);
+        await UiWait.UntilAsync(() => page.Recommendations.Count == 3 && !page.Hints.IsPreparing);
         window.UpdateLayout();
         Assert.Equal(First, Input(view).Offered);
-        Assert.False(Find<StackPanel>(view, "RecommendationBusyLine").IsEffectivelyVisible);
+        Assert.False(Find<StackPanel>(view, "HintBusyLine").IsEffectivelyVisible);
 
         // All used or ignored: prepared again; when that fails, a quiet line with 重试, nothing else.
         app.Client.Recommendations.FailNext(GenerationErrorKind.ServerError);
@@ -268,9 +268,9 @@ public class RecommendedQuestionsUiTests
         await UiWait.UntilAsync(() => page.Recommendations.Count == 0);
         app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
         await app.Services.GetRequiredService<RecommendationService>().SettledAsync();
-        await UiWait.UntilAsync(() => page.Note == UiText.RecommendationsQuietFailure);
+        await UiWait.UntilAsync(() => page.Hints.Note == UiText.RecommendationsQuietFailure);
         window.UpdateLayout();
-        Assert.True(Find<Button>(view, "RetryRecommendationsButton").IsEffectivelyVisible);
+        Assert.True(Find<Button>(view, "HintRetryButton").IsEffectivelyVisible);
         Assert.Equal(2, app.Client.Requests.Count(FakeChatClient.IsRecommendation));
         window.Close();
     }
@@ -288,18 +288,18 @@ public class RecommendedQuestionsUiTests
         await page.Reloaded;
         window.UpdateLayout();
         Assert.Empty(page.Recommendations);
-        Assert.Null(page.Note);
-        Assert.False(Find<WrapPanel>(view, "RecommendationNoteLine").IsEffectivelyVisible);
+        Assert.Null(page.Hints.Note);
+        Assert.False(Find<HintRequestView>(view, "RecommendationHints").IsEffectivelyVisible);
 
         UiInput.Click(window, Find<Button>(view, "RefreshRecommendationsButton"));
-        await UiWait.UntilAsync(() => page.Note is not null);
+        await UiWait.UntilAsync(() => page.Hints.Note is not null);
         window.UpdateLayout();
-        Assert.Equal(UiText.RecommendationProblemText(RecommendationProblem.NotConfigured, null), page.Note);
-        Assert.True(Find<Button>(view, "RecommendationSettingsButton").IsEffectivelyVisible);
-        Assert.False(Find<Button>(view, "RetryRecommendationsButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecommendationProblemText(RecommendationProblem.NotConfigured, null), page.Hints.Note);
+        Assert.True(Find<Button>(view, "HintSettingsButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>(view, "HintRetryButton").IsEffectivelyVisible);
         Assert.DoesNotContain(app.Client.Requests, FakeChatClient.IsRecommendation);
 
-        UiInput.Click(window, Find<Button>(view, "RecommendationSettingsButton"));
+        UiInput.Click(window, Find<Button>(view, "HintSettingsButton"));
         Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         window.Close();
     }
