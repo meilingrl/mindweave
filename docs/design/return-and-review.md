@@ -67,6 +67,7 @@ What the recap says, after the owner's trial of 2026-12-04 (recaps "can't even e
 
 - **Key points** state what was learned about the subject, in words a reader understands without the conversation. They do not describe what the answer did.
 - **A question left open** is only one the user asked that the answers did not reach. Something already covered, even briefly, does not count; nor does asking to repeat, simplify, expand or continue, nor a new topic (that is what recommendations are for). When unsure, there is none.
+- **Strict, by the owner's choice** (2026-12-04, after a check with the same model on the five conversations of the trial: the first way offered 6 open questions, at least 5 already answered; the current way offered none). Few dots will carry the mark; that is accepted.
 - **The model sees each answer whole in outline.** A message over 5,000 characters keeps its opening, the headings of the part left out, and its end, with a mark that the message is complete. Cut at its opening alone, a long answer read as one that stopped, and the model asked for the rest. All messages together are at most 16,000 characters, the newest kept. On the owner's data (60 conversations with more than one question) the model now sees the end of every answer sent (91% before) and every heading (84% before); a request is about a quarter larger.
 
 ### R2 When a recap is written (owner, 2026-11-25)
