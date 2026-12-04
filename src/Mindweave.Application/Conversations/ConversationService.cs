@@ -108,7 +108,7 @@ public sealed partial class ConversationService : IConversations
     private readonly Preferences.IWebSearchSettings _webSearch;
     private readonly Preferences.IPersonalNote _personalNote;
     private readonly Summaries.MatchingSummaries _matching;
-    private readonly Resources.ResourceService? _quotePictures;
+    private readonly Resources.ResourceService _quotePictures;
 
     public ConversationService(
         IConversationStore store,
@@ -129,9 +129,9 @@ public sealed partial class ConversationService : IConversations
         Preferences.IWebSearchSettings webSearch,
         Preferences.IPersonalNote personalNote,
         Summaries.MatchingSummaries matching,
-        Resources.ResourceService? quotePictures = null)
+        Resources.ResourceService quotePictures)
     {
-        _quotePictures = quotePictures;
+        _quotePictures = quotePictures ?? throw new ArgumentNullException(nameof(quotePictures));
         ArgumentNullException.ThrowIfNull(personalNote);
         ArgumentNullException.ThrowIfNull(matching);
         _personalNote = personalNote;
@@ -1039,7 +1039,7 @@ public sealed partial class ConversationService : IConversations
                 return (question, SendRejection.ImagesNotSupported);
             }
 
-            var sent = _quotePictures is null ? null : await _quotePictures.ForSendingAsync(picture, workspace, conversation, cancellationToken).ConfigureAwait(false);
+            var sent = await _quotePictures.ForSendingAsync(picture, workspace, conversation, cancellationToken).ConfigureAwait(false);
             if (sent is null)
             {
                 return (question, SendRejection.AttachmentMissing);

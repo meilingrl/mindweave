@@ -29,7 +29,7 @@ public enum PendingQuoteOutcome
 /// Changes are made one after another, in the order they were asked for.
 /// </summary>
 public sealed partial class PendingQuotes(
-    IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger, Resources.ResourceService? pictures = null) : IPendingQuotes, IDisposable
+    IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger, Resources.ResourceService pictures) : IPendingQuotes, IDisposable
 {
     /// <summary>The most quotes that wait at once, the same as one question takes.</summary>
     public const int MaxQuotes = 20;
@@ -102,7 +102,7 @@ public sealed partial class PendingQuotes(
         ArgumentNullException.ThrowIfNull(png);
         ArgumentNullException.ThrowIfNull(recognizedText);
         ArgumentNullException.ThrowIfNull(from);
-        if (pictures is null || png.Length == 0)
+        if (png.Length == 0)
         {
             return PendingQuoteOutcome.Empty;
         }
