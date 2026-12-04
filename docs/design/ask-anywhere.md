@@ -92,6 +92,10 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-12-04 | Mindweave stays in the Dock while its window is closed (owner: "Always in the Dock", against Claude's suggestion of leaving the Dock). Clicking the Dock icon opens the window again; the menu-bar item stays as well. |
 | 2026-12-04 | Quoting step 2, quotes from outside: look approved (owner: "Passes"), judged from the screenshots of the permission explanation, the box near the pointer, the panel, the sent question and the composer's offer. It merges after the owner's hand test, which also serves as the trial of migration 24. |
 | 2026-12-04 | The rectangle is macOS's own screenshot selection (owner: "A: macOS's own"): the crosshair and dimming of ⇧⌘4, Space for a whole window, Esc to cancel. Then Mindweave's usual box shows the picture, its recognized text and the note field. |
+| 2026-12-04 | Quoting step 1: the hand test is accepted without a separate run (owner: "Yes, accepted"). |
+| 2026-12-04 | Quoting step 3, screen pictures: look approved (owner: "Passes"), judged from the screenshots of the box with a picture, the screen-access explanation, the blank picture, the panel, the composer and the sent question. A sent picture shows as a file chip (屏幕图片 [1] with its size), not a thumbnail; the owner kept it. It merges after the owner's hand test. |
+| 2026-12-04 | A picture from the screen becomes a resource when it is kept, not when its question is sent, and its recognized text is not cut into chunks a second time, since it is the quote's own text (owner: "Confirm"; architecture §18.2, D-058). |
+| 2026-12-04 | Migration 26 may reach the real data once `scripts/daily.sh trial` opens a copy of the owner's data after the upgrade with nothing wrong (owner: "Yes, if the trial opens"), as for migration 24. |
 
 ## 6. Set aside
 
