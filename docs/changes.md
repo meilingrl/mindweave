@@ -18,6 +18,17 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.7 · 2026-12-04
+
+- Added (quoting step 2, requirements §10.11.1, architecture §18, D-058): on macOS, Mindweave stays running when its window closes, with a quote-mark item in the menu bar; "打开 Mindweave" or the Dock icon brings the window back, and "退出" quits through the usual questions
+- Added the global shortcut ⌃⌥Q: in another application, select text and press it. A box near the pointer shows the text and where it came from (the application and the window title), with a note field; Return keeps the quote, Esc drops it, and the application you were in comes back to the front. The first time, the box explains the Accessibility permission before macOS asks for it
+- Added waiting quotes: kept quotes wait in the menu-bar item, which shows their number. Its panel lists them as [1], [2]… with their notes, and sends a question about them to a new exploration in any workspace or to the conversation open in the window. In the window, an offer above the input adds the waiting quotes to its quote list. Quotes from outside reach the model marked as not trusted, and they are kept across a restart
+- Added (scripts): `scripts/daily.sh signing` creates one local signing certificate in your login keychain, saying first what it creates and how to remove it; daily and trial builds are signed with it, so the Accessibility permission lasts across builds. A trial installs as "Mindweave Trial" in ~/Applications and reuses the installed build of the same commit, so the keychain does not ask again
+- Fixed: drop-down lists and menu flyouts keep their rows inside their rounded card. A sent question's Copy menu and a text box's cut/copy/paste ran their band over the menu's corners; drop-down lists (the panel's target, the settings pickers) had square rows to the card's edge. Every drop-down now has the menus' rounded rows and neutral hover
+- Documents: you confirmed the architecture wording of §18.2 and the glossary row for quote, and your answers on storage, the shortcut, signing and the Dock (D-058, [ask-anywhere.md](design/ask-anywhere.md) §5); you passed the look of step 2 and its hand test
+- Try: `scripts/daily.sh trial`, then select a sentence in Safari and press ⌃⌥Q; allow Mindweave Trial under Accessibility (on recent macOS, Device Control and Data Access) and press it again. Keep it with a note, keep a second one, then ask about both from the menu-bar item's panel
+- Not verified: the daily build: before the publish that brings this, run `scripts/daily.sh signing` once, and after it remove the old "Mindweave" entry from the Accessibility list with − and allow again; a shortcut another application already holds; a second screen; whether every Electron application now gives its selection on the first press (Claude, VS Code and DeepSeek Harness needed a second press before the last change, which you did not retry); Windows and Linux, which have no quoting from outside yet; Windows, until CI runs on this push
+
 ## 0.7.6 · 2026-12-04
 
 - Changed (testing): `scripts/test.sh full` runs the same format check as CI, so a merge no longer passes locally and fails on formatting there

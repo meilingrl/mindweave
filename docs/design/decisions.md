@@ -363,7 +363,7 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Quotes in a conversation's input box survive quitting**, like the draft's text and attachments. They are kept in one new table, which the quotes from outside of quoting step 2 use as well, so quoting brings one migration. A trial on a copy of your data (`scripts/daily.sh trial`) comes before your real data, as with every migration.
 - **The requirement wording is confirmed** (you, 2026-12-03): requirements v0.44 changes §10.11.1 and §10.4.5 points 1 and 3 as above; you answered "Confirm" to the three sentences through the decisions desk.
 
-## D-057 Quoting from outside: storage, shortcut, signing and the Dock (you, 2026-12-04)
+## D-058 Quoting from outside: storage, shortcut, signing and the Dock (you, 2026-12-04)
 
 - **A text quote from outside is kept in the quote** ([ask-anywhere.md](ask-anywhere.md) §5, architecture §18.2). Its text and where it came from (application, window title) stay in the quote block, marked external, both while it waits and once sent. It does not become a resource, so it needs no migration beyond the quotes table of D-054. A picture taken from the screen (quoting step 3) becomes a resource with origin `capture` when its question is sent. Reconsider if quotes from outside should be searched by meaning like attachments.
 - **The shortcut is ⌃⌥Q.** It can be changed once Settings has its quoting section. When another application holds it, the menu-bar item says so.
