@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
@@ -45,6 +46,9 @@ public sealed class SummaryNetworkCanvas : Control
 
     /// <summary>How far outside a dot its summary ring is drawn.</summary>
     internal const double SummaryRingGap = SummaryNetworkLayout.SummaryRingGap;
+
+    /// <summary>How far a selected dot's glow spreads past its outermost ring.</summary>
+    internal const double GlowReach = 12;
 
     /// <summary>The time thread's arrowhead.</summary>
     private const double ArrowLength = 6;
@@ -165,7 +169,7 @@ public sealed class SummaryNetworkCanvas : Control
 
         var dot = _page.Nodes
             .Select(n => (Node: n, Distance: Point.Distance(ScreenOf(n), screen)))
-            .Where(x => x.Distance <= SummaryNetworkLayout.DotFootprintRadius(x.Node.Weight, x.Node.HasSummary))
+            .Where(x => x.Distance <= SummaryNetworkLayout.DotFootprintRadius(x.Node.Weight, x.Node.HasSummary, x.Node.HasOpenRing))
             .OrderBy(x => x.Distance)
             .Select(x => x.Node)
             .FirstOrDefault();
@@ -278,7 +282,7 @@ public sealed class SummaryNetworkCanvas : Control
                 // The spatial layout placed this label round its dot and wrapped it; its date line, if any, goes under it.
                 text = visible ? PlacedText(placed, labelSize, brush, weight) : null;
                 var day = text is not null && node.Dated ? DayText(node, palette) : null;
-                origin = text is null ? default : PlaceBlock(placed.Side, SummaryNetworkLayout.Reach(radius, node.HasSummary), center, Size(text), day is null ? null : Size(day)).Title;
+                origin = text is null ? default : PlaceBlock(placed.Side, SummaryNetworkLayout.Reach(radius, node.HasSummary, node.HasOpenRing), center, Size(text), day is null ? null : Size(day)).Title;
             }
             else
             {
@@ -292,7 +296,7 @@ public sealed class SummaryNetworkCanvas : Control
             {
                 // A placed label's hover date follows the same rule (final review M6): after the title's last line when
                 // that covers no other dot, else on its own line under the block or over it, else not at all.
-                var reach = SummaryNetworkLayout.Reach(radius, node.HasSummary);
+                var reach = SummaryNetworkLayout.Reach(radius, node.HasSummary, node.HasOpenRing);
                 var day = node.Dated ? DayText(node, palette) : null;
                 var lines = hoveredPlaced.Lines;
                 var longer = new SpatialLabel(hoveredPlaced.Side, [.. lines.Take(lines.Count - 1), UiText.DotHoverLabel(lines[^1], node.CreatedAt)]);
@@ -356,6 +360,8 @@ public sealed class SummaryNetworkCanvas : Control
                 DateText = date,
                 DateBounds = dateBounds,
                 SummaryRing = node.HasSummary,
+                OpenRing = node.HasOpenRing,
+                OpenBadge = node.OpenMark == OpenQuestionMark.SmallCircle,
                 Dimmed = focus.Count > 0 && !focus.Contains(node.Id) && !linkEnds.Contains(node.Id),
             };
         })];
@@ -366,7 +372,7 @@ public sealed class SummaryNetworkCanvas : Control
         _page!.Nodes.Where(n => n.Id != self).All(n =>
         {
             var center = drawn[n.Id];
-            var reach = SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary);
+            var reach = SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenRing);
             var x = Math.Clamp(center.X, label.Left, label.Right) - center.X;
             var y = Math.Clamp(center.Y, label.Top, label.Bottom) - center.Y;
             return (x * x) + (y * y) > reach * reach;
@@ -398,7 +404,7 @@ public sealed class SummaryNetworkCanvas : Control
             {
                 Arrow = arrow,
                 ArrowInset = arrow && nodes.TryGetValue(edge.To, out var target)
-                    ? SummaryNetworkLayout.Reach(RadiusOf(target) + (target.Id == Hovered ? HoverGrowth : 0), target.HasSummary) + 2
+                    ? SummaryNetworkLayout.Reach(RadiusOf(target) + (target.Id == Hovered ? HoverGrowth : 0), target.HasSummary, target.HasOpenRing) + 2
                     : 0,
                 Curved = edge.Curved,
                 Timeline = timeline,
@@ -596,7 +602,7 @@ public sealed class SummaryNetworkCanvas : Control
                     // As drawn: the pointer's pull moves the dot, and hovering grows it, so the title moves too.
                     var title = PlacedText(placed, size, Brushes.Black, root.Unread ? FontWeight.SemiBold : FontWeight.Normal);
                     var grow = root.Id == Hovered ? HoverGrowth : 0;
-                    var reach = SummaryNetworkLayout.Reach(RadiusOf(root) + grow, root.HasSummary);
+                    var reach = SummaryNetworkLayout.Reach(RadiusOf(root) + grow, root.HasSummary, root.HasOpenRing);
                     var at = members[0].At + _offsets.GetValueOrDefault(root.Id);
                     result.Add(new CaptionPaint(caption, date, PlaceBlock(placed.Side, reach, at, Size(title), Size(date)).Date));
                     continue;
@@ -819,14 +825,14 @@ public sealed class SummaryNetworkCanvas : Control
     {
         var p = item.Center;
         var r = item.Radius;
-        if (item.Selected || item.Hovered)
-        {
-            context.DrawEllipse(item.Selected ? palette.HaloSelected : palette.HaloHover, null, p, r + 11, r + 11);
-        }
-
         if (item.Selected)
         {
-            context.DrawEllipse(null, palette.RingSelected, p, r + 5, r + 5);
+            var glow = r + GlowReach;
+            context.DrawEllipse(palette.Glow(r / glow), null, p, glow, glow);
+        }
+        else if (item.Hovered)
+        {
+            context.DrawEllipse(palette.HaloHover, null, p, r + 11, r + 11);
         }
 
         // A dashed ring over a pale fill (the line to the basis ends under it), then the word in a thin frame.
@@ -922,16 +928,22 @@ public sealed class SummaryNetworkCanvas : Control
     {
         var p = node.Center;
         var r = node.Radius;
-        if (node.Halo)
+        if (node.Ring == NodeRing.Selected)
         {
-            context.DrawEllipse(node.Ring == NodeRing.Selected ? palette.HaloSelected : palette.HaloHover, null, p, r + 11, r + 11);
+            // Selection is a glow, not one more ring (the owner, 2026-12-04): it spreads past the dot's own rings and fades.
+            var glow = r + node.OuterRingGap + GlowReach;
+            context.DrawEllipse(palette.Glow(r / glow), null, p, glow, glow);
+        }
+        else if (node.Halo)
+        {
+            context.DrawEllipse(palette.HaloHover, null, p, r + 11, r + 11);
         }
 
-        if (node.Ring != NodeRing.None)
+        if (node.Ring == NodeRing.Match)
         {
-            // Outside a summary ring, so the two never run together.
-            var gap = node.SummaryRing ? SummaryRingGap + 3.5 : 5;
-            context.DrawEllipse(null, node.Ring == NodeRing.Selected ? palette.RingSelected : palette.RingMatch, p, r + gap, r + gap);
+            // Outside the dot's rings, so they never run together.
+            var gap = node.SummaryRing || node.OpenRing ? node.OuterRingGap + 3.5 : 5;
+            context.DrawEllipse(null, palette.RingMatch, p, r + gap, r + gap);
         }
 
         var tone = node.Hovered ? palette.NodeHover : node.OnTrail ? palette.NodeTrail : palette.Node;
@@ -948,6 +960,16 @@ public sealed class SummaryNetworkCanvas : Control
         if (node.SummaryRing)
         {
             context.DrawEllipse(null, palette.SummaryRingPen(tone), p, r + SummaryRingGap, r + SummaryRingGap);
+        }
+
+        if (node.OpenRing)
+        {
+            var open = r + node.OuterRingGap;
+            context.DrawEllipse(null, palette.OpenRingPen(tone), p, open, open);
+        }
+        else if (node.OpenBadge)
+        {
+            context.DrawEllipse(palette.Background, palette.OpenBadgePen(tone), node.OpenBadgeCenter, NodePaint.OpenBadgeRadius, NodePaint.OpenBadgeRadius);
         }
 
         if (node.UnreadDot)

@@ -88,8 +88,8 @@ public static partial class UiText
 
     /// <summary>The button's tooltip and help text: what it does, and that it never renames by itself.</summary>
     public static string SuggestNamesTip => T(
-        "The model offers 2–3 names to choose from, based on the titles of this workspace’s conversations and summaries. The titles are sent to the model, which may cost a little. Nothing is renamed automatically.",
-        "根据这个工作区的会话与总结的标题，由模型给出 2–3 个名称供选择；会把标题发给模型，可能产生少量费用；不会自动改名。");
+        "The model offers 2–3 names to choose from. This may cost a little. Nothing is renamed automatically.",
+        "由模型给出 2–3 个名称供选择，可能产生少量费用；不会自动改名。");
 
     /// <summary>Why the button is unavailable: nothing to name the workspace after.</summary>
     public static string SuggestNamesEmptyTip => T(
@@ -98,8 +98,8 @@ public static partial class UiText
 
     /// <summary>Under the rename box (in place of the counts) while the workspace has something to name it after.</summary>
     public static string SuggestNamesHint => T(
-        "Suggesting names sends the titles of conversations and summaries to the model, which may cost a little.",
-        "建议名称会把会话与总结的标题发给模型，可能产生少量费用");
+        "Suggesting names may cost a little.",
+        "建议名称可能产生少量费用");
 
     public static string SuggestingNames => T("Thinking of names from the conversations…", "正在根据会话想名称…");
 
@@ -144,8 +144,8 @@ public static partial class UiText
 
     /// <summary>The 换一批 button's tooltip and help text.</summary>
     public static string SuggestOtherNamesTip => T(
-        "The model offers 2–3 new names, based on the titles of conversations and summaries. The titles are sent to the model, which may cost a little. Nothing is renamed automatically.",
-        "根据会话与总结的标题重新给出 2–3 个名称；会把标题发给模型，可能产生少量费用；不会自动改名。");
+        "The model offers 2–3 new names. This may cost a little. Nothing is renamed automatically.",
+        "重新给出 2–3 个名称，可能产生少量费用；不会自动改名。");
 
     /// <summary>The rename box's help text while a name is offered after the text (screen readers; it changes as Tab cycles).</summary>
     public static string GhostNameHelpFormat => T("Suggested name: {0}. Press Tab to use it.", "建议名称：{0}，按 Tab 使用");

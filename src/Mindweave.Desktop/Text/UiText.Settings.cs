@@ -1,6 +1,5 @@
 using System.Globalization;
 using Mindweave.Application.Models;
-using Mindweave.Application.Workspaces;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
 
@@ -20,8 +19,8 @@ public static partial class UiText
     public static string NoSettingFound(string text) => T($"No setting matches “{text}”.", $"没有找到与“{text}”有关的设置。");
     public static string DataAndWorkspaceSection => T("Data and workspaces", "数据与工作区");
     public static string SettingInfo(string? label) => T($"About: {label}", $"说明：{label}");
-    public static string PrepareNamesCost => T("Sends the titles of conversations and summaries; may cost a little.", "会把会话与总结的标题发给模型，可能产生少量费用。");
-    public static string RecommendationsCost => T("Sends only titles and short excerpts; may cost a little.", "只发送标题和简短摘录，可能产生少量费用。");
+    public static string PrepareNamesCost => T("Name suggestions are ready when you rename a workspace; may cost a little.", "改名时直接给出名称建议，可能产生少量费用。");
+    public static string RecommendationsCost => T("Recommendations are ready when you open the page; may cost a little.", "打开页面时推荐已经备好，可能产生少量费用。");
     public static string TextWidthLabel => T("Text width", "正文宽度");
     public static string TextWidthWhole => T("Whole page", "整页");
     public static string TextWidthWide => T("Wide", "宽");
@@ -89,7 +88,7 @@ public static partial class UiText
 
     // Hints (2026-11-10): whether the open workspace's conversations pop up a hint too (on unless turned off), and the
     // sound for a hint (off unless chosen).
-    public static string HintsSection => T("Notifications and suggestions", "提示");
+    public static string HintsSection => T("Notifications and suggestions", "通知与建议");
     public static string NewsInWorkspace => T("Also notify in the current workspace", "当前工作区内也弹出提示");
     public static string NewsInWorkspaceHint => T(
         "Also pops up when a conversation you aren’t viewing gets a new answer. When off, notifications pop up only for other workspaces; the dots in the sidebar show as usual.",
@@ -106,8 +105,8 @@ public static partial class UiText
     // Names prepared in the background (2026-11-11): on unless turned off.
     public static string PrepareNames => T("Prepare workspace name suggestions automatically", "自动准备工作区名称建议");
     public static string PrepareNamesHint => T(
-        $"When a new conversation gets its title, name suggestions for the workspace are prepared in the background and shown right away when you rename it. This sends the model up to {WorkspaceNamePrompt.MaxConversations} conversation titles (the start of the first question for one without a title), up to {WorkspaceNamePrompt.MaxSummaries} summary names and the workspace’s current name, and may cost a little.",
-        $"新会话有了标题后，在后台为工作区想好名称，改名时直接显示；会把最多 {WorkspaceNamePrompt.MaxConversations} 个会话标题（没有标题的用第一个问题的开头）、最多 {WorkspaceNamePrompt.MaxSummaries} 个总结名称和工作区现在的名称发给模型，可能产生少量费用。");
+        "Name suggestions for a workspace are thought of ahead, so they show right away when you rename it. This may cost a little.",
+        "提前为工作区想好名称，改名时直接显示。可能产生少量费用。");
     public static string PrepareNamesSaveFailed => T(
         "The name suggestion setting couldn’t be saved. It still applies until you quit.",
         "名称建议设置未能保存，本次运行中仍然有效。");
@@ -160,14 +159,14 @@ public static partial class UiText
         "Sends one very short real request. Getting the model list generates no content.",
         "发出一次很短的真实请求。获取模型列表不生成内容。");
     public static string PrivacyHint => T(
-        "Questions and conversation content are sent to this service, with your personal note and the titles of up to three matching summaries of the workspace. The key is stored only in the system Keychain / Credential Manager.",
-        "提问与会话内容会发送到此服务，同时发送你的个人说明和本工作区最多三个相关总结的标题；密钥只存于系统钥匙串／凭据管理器。");
+        "Your questions and conversations go to this service. The key is stored only in the system Keychain / Credential Manager.",
+        "提问与会话内容会发送到此服务；密钥只存于系统钥匙串／凭据管理器。");
 
     // The personal note (requirements §10.9): what the user writes about themself and how they want answers.
     public static string PersonalNoteSection => T("Personal note", "个人说明");
     public static string PersonalNoteIntro => T(
-        "A few lines about you and how you like answers: your background, what to skip, how long. Sent to the AI service with every question and every summary as your own preferences; when it is empty, nothing is sent.",
-        "写几句关于你自己、以及你希望怎样回答的话：你的背景、可以略过什么、回答多长。它会作为你的个人偏好，随每次提问和每次生成总结发给 AI 服务；留空则不发送。");
+        "A few lines about you and how you like answers: your background, what to skip, how long. Answers and summaries follow it.",
+        "写几句关于你自己、以及你希望怎样回答的话：你的背景、可以略过什么、回答多长。回答和总结会照着它来。");
     public static string PersonalNotePlaceholder => T(
         "For example: I’m a nurse and know basic chemistry. Skip the history and keep answers short.",
         "例如：我是护士，懂一些基础化学。不用讲历史背景，回答简短一些。");

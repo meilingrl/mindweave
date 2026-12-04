@@ -438,6 +438,14 @@ internal static class SqlNames
         _ => throw new InvalidDataException($"Unknown request outcome '{value}'."),
     };
 
+    public static string Of(Application.Recaps.OpenQuestionState state) => state switch
+    {
+        Application.Recaps.OpenQuestionState.Open => "open",
+        Application.Recaps.OpenQuestionState.Asked => "asked",
+        Application.Recaps.OpenQuestionState.Dismissed => "dismissed",
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
     private static readonly JsonSerializerOptions CapabilityJson = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     public static string Of(ModelCapabilities capabilities) => JsonSerializer.Serialize(capabilities, CapabilityJson);

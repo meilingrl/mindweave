@@ -68,7 +68,30 @@ public sealed partial class SummaryNetworkHomeView : UserControl
                 e.Handled = true;
             }
         };
-        LegendButton.LostFocus += (_, _) => CloseLegend();
+        // Focus going into the card (the mark of questions left open is chosen there) keeps it open.
+        LegendButton.LostFocus += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!LegendCard.IsKeyboardFocusWithin)
+            {
+                CloseLegend();
+            }
+        });
+        LegendCard.LostFocus += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!LegendCard.IsKeyboardFocusWithin && !LegendButton.IsFocused)
+            {
+                CloseLegend();
+            }
+        });
+        LegendCard.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseLegend();
+                LegendButton.Focus();
+                e.Handled = true;
+            }
+        };
     }
 
     private SummaryNetworkHomeViewModel? Page => DataContext as SummaryNetworkHomeViewModel;

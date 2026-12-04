@@ -1,3 +1,4 @@
+using Mindweave.Application.Preferences;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
@@ -26,15 +27,23 @@ public readonly record struct Viewport(double CenterX, double CenterY, double Zo
 public sealed class SummaryNetworkSession
 {
     private readonly ISummaryNetworkLayout _network;
+    private readonly IRecapSettings? _recapSettings;
     private Dictionary<ConversationId, NodePosition> _positions = [];
     private IReadOnlyList<ConversationId> _dayStarts = [];
     private IReadOnlyDictionary<ConversationId, SpatialLabel> _labels = SpatialArrangement.Empty.Labels;
 
-    public SummaryNetworkSession(WorkspaceId workspace, ISummaryNetworkLayout network)
+    public SummaryNetworkSession(WorkspaceId workspace, ISummaryNetworkLayout network, IRecapSettings? recapSettings = null)
     {
         Workspace = workspace;
         _network = network;
+        _recapSettings = recapSettings;
     }
+
+    /// <summary>
+    /// How a dot with questions left open is marked, as read at the last load (D-056; the dashed ring without settings):
+    /// the dashed ring takes room round the dot, so the layout follows it.
+    /// </summary>
+    public OpenQuestionMark OpenMark { get; private set; } = OpenQuestionMark.DashedRing;
 
     /// <summary>The view shown; remembered for the life of the process.</summary>
     public SummaryNetworkViewMode ViewMode { get; private set; } = SummaryNetworkViewMode.Spatial;
@@ -75,7 +84,7 @@ public sealed class SummaryNetworkSession
         }
 
         // Explorations return to their places (design §16, option C): the saved ones, or the ones this run last used.
-        var spatial = SpatialLayout.Arrange(SpatialNodes(projection, parents, _dayStarts), places: _places);
+        var spatial = SpatialLayout.Arrange(SpatialNodes(projection, parents, _dayStarts, OpenMark), places: _places);
         _positions = new Dictionary<ConversationId, NodePosition>(spatial.Positions);
         _labels = spatial.Labels;
         _places = new Dictionary<ConversationId, ExplorationPlace>(spatial.Places);
@@ -135,7 +144,9 @@ public sealed class SummaryNetworkSession
     /// order, the weight is the mass, a dot is as large as drawn (its summary ring included), the label is the one the
     /// canvas shows, and a root that starts a new day carries its date under the label (spec §4.4).
     /// </summary>
-    internal static List<SpatialNode> SpatialNodes(SummaryNetworkProjection projection, IReadOnlyDictionary<ConversationId, ConversationId> parents, IReadOnlyList<ConversationId> dayStarts)
+    internal static List<SpatialNode> SpatialNodes(
+        SummaryNetworkProjection projection, IReadOnlyDictionary<ConversationId, ConversationId> parents, IReadOnlyList<ConversationId> dayStarts,
+        OpenQuestionMark mark = OpenQuestionMark.DashedRing)
     {
         var dated = dayStarts.ToHashSet();
         return [.. projection.Nodes.Select((n, i) => new SpatialNode(
@@ -143,7 +154,7 @@ public sealed class SummaryNetworkSession
             parents.TryGetValue(n.Conversation, out var parent) ? parent : null,
             i,
             n.Weight,
-            SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary),
+            SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenQuestions && mark == OpenQuestionMark.DashedRing),
             SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate),
             dated.Contains(n.Conversation)))];
     }
@@ -232,6 +243,11 @@ public sealed class SummaryNetworkSession
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         var projection = await _network.ProjectAsync(Workspace, cancellationToken);
+        if (_recapSettings is not null)
+        {
+            OpenMark = await _recapSettings.GetMarkAsync(cancellationToken);
+        }
+
         var saved = await _network.GetExplorationPlacesAsync(Workspace, cancellationToken);
         _places = saved.ToDictionary(p => p.Key, p => p.Value);
         ComputePositions(projection);
@@ -241,7 +257,7 @@ public sealed class SummaryNetworkSession
 }
 
 /// <summary>The network sessions of all workspaces opened in this process.</summary>
-public sealed class SummaryNetworkSessions(ISummaryNetworkLayout network)
+public sealed class SummaryNetworkSessions(ISummaryNetworkLayout network, IRecapSettings recapSettings)
 {
     private readonly Dictionary<WorkspaceId, SummaryNetworkSession> _sessions = [];
 
@@ -249,7 +265,7 @@ public sealed class SummaryNetworkSessions(ISummaryNetworkLayout network)
     {
         if (!_sessions.TryGetValue(workspace, out var session))
         {
-            session = new SummaryNetworkSession(workspace, network);
+            session = new SummaryNetworkSession(workspace, network, recapSettings);
             _sessions[workspace] = session;
         }
 

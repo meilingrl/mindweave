@@ -3,7 +3,7 @@ using Mindweave.Application.Storage;
 namespace Mindweave.Application.Preferences;
 
 /// <summary>
-/// The recommendation choices (requirements §10.3 共同规则, beside 自动准备工作区名称建议 in 设置 › 提示): recommended
+/// The recommendation choices (requirements §10.3 共同规则, beside 自动准备工作区名称建议 in 设置 › 通知与建议): recommended
 /// questions on 新探索 and recommended nodes in the network can each be turned off, and 自动准备推荐 off means they are
 /// only made when the user asks (换一批). All three are on unless turned off.
 /// </summary>

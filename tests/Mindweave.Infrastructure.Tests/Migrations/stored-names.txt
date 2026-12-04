@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 24
+schema 25
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -157,6 +157,19 @@ column reading_position.locator_version INTEGER
 column reading_position.message_id TEXT
 column reading_position.slot_key TEXT
 column reading_position.updated_at INTEGER
+column recap.conversation_id TEXT
+column recap.covers_seq INTEGER
+column recap.generated_at INTEGER
+column recap.generation_id TEXT
+column recap.key_points TEXT
+column recap_question.conversation_id TEXT
+column recap_question.generation_id TEXT
+column recap_question.id TEXT
+column recap_question.normalized TEXT
+column recap_question.question TEXT
+column recap_question.seq INTEGER
+column recap_question.state TEXT
+column recap_question.updated_at INTEGER
 column recommendation.basis_node_id TEXT
 column recommendation.generated_at INTEGER
 column recommendation.generation_id TEXT
@@ -306,6 +319,8 @@ index node_layout_by_workspace on node_layout
 index pending_quote_by_owner on pending_quote
 index pending_quote_by_resource on pending_quote
 index reading_position_by_message on reading_position
+index recap_by_generated_at on recap
+index recap_question_by_conversation on recap_question
 index recommendation_by_basis on recommendation
 index recommendation_by_workspace on recommendation
 index resource_by_conversation on resource
@@ -386,6 +401,8 @@ key news.in-workspace
 key news.sound
 key onboarding.step
 key personal-note
+key recap.auto
+key recap.open-mark
 key recommend.auto-prepare
 key recommend.nodes
 key recommend.nodes.hidden:
@@ -428,6 +445,8 @@ table model_config
 table node_layout
 table pending_quote
 table reading_position
+table recap
+table recap_question
 table recommendation
 table resource
 table resource_chunk
@@ -507,6 +526,9 @@ value MessageState streaming
 value NameSource auto
 value NameSource base
 value NameSource manual
+value OpenQuestionState asked
+value OpenQuestionState dismissed
+value OpenQuestionState open
 value QuoteBlockKind quote
 value ReadSource edit
 value ReadSource manual

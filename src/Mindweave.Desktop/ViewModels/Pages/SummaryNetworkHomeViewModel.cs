@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.SummaryNetwork;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Summaries;
@@ -58,7 +59,9 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Application.Preferences.IRecommendationSettings recommendationSettings,
         ISummaryLinks links,
         ILinkSuggestions suggestions,
-        ShareRequests share)
+        ShareRequests share,
+        Application.Recaps.IRecaps recaps,
+        Application.Preferences.IRecapSettings recapSettings)
         : base(SummaryNetworkHomeRoute.Instance)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -87,6 +90,11 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _suggestions = suggestions;
         Suggestions = AttachSuggestions(suggestions);
         _reload = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(30), () => _ = _load.Request());
+        _recaps = recaps;
+        _recapLoad = new SerialRefresh(LoadRecapAsync);
+        _recaps.Changed += OnRecapsChanged;
+        _recapSettings = recapSettings;
+        _recapSettings.Changed += OnRecapSettingsChanged;
         _summaries.Changed += OnConversationChanged;
         _conversations.VisibilityChanged += OnVisibilityChanged;
 
@@ -313,6 +321,11 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         if (value is NetworkSelection.Dot || before is NetworkSelection.Dot)
         {
             ShowLinksOfSelected();
+            if (value.DotOrNull != before.DotOrNull)
+            {
+                Recap = null;
+                LoadRecap();
+            }
         }
 
         if (redraw)
@@ -824,11 +837,13 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recommendationSettings.Changed -= OnRecommendationSettingsChanged;
         _links.Changed -= OnLinksChanged;
         Links.PropertyChanged -= OnLinksPanelChanged;
+        _recaps.Changed -= OnRecapsChanged;
+        _recapSettings.Changed -= OnRecapSettingsChanged;
 
         DetachSuggestions();
     }
 
-    /// <summary>Mindweave 推荐节点 or 自动准备推荐 changed in 设置 › 提示 while this page stays open: shown or hidden now, prepared if due.</summary>
+    /// <summary>Mindweave 推荐节点 or 自动准备推荐 changed in 设置 › 通知与建议 while this page stays open: shown or hidden now, prepared if due.</summary>
     private void OnRecommendationSettingsChanged(object? sender, EventArgs e)
     {
         if (_disposed)
@@ -1137,6 +1152,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Selected = _selection.DotOrNull is { } selected ? Detail(selected) : null;
         Trail = TrailOf(Selected?.Conversation);
         ShowLinksOfSelected();
+        LoadRecap();
         Matches = FindMatches();
         ViewChanged?.Invoke(this, Session.Viewport is null);
 
@@ -1170,8 +1186,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Nodes = [.. Session.Projection.Nodes.Where(n => positions.ContainsKey(n.Conversation)).Select(n => new NodeView(
             n.Conversation, n.ShortTitle, n.DisplayName, positions[n.Conversation].X, positions[n.Conversation].Y, n.Markers.Unread, n.Markers.HasCandidate, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate)),
             n.HasSummary, parents.TryGetValue(n.Conversation, out var parent) && positions.ContainsKey(parent) ? parent : null, n.Conversation == n.Root, n.Weight, n.CreatedAt,
-            placed.GetValueOrDefault(n.Conversation), dated.Contains(n.Conversation)) { Unexplored = n.IsUnexplored })];
+            placed.GetValueOrDefault(n.Conversation), dated.Contains(n.Conversation)) { Unexplored = n.IsUnexplored, HasOpenQuestions = n.HasOpenQuestions, OpenMark = n.HasOpenQuestions ? Session.OpenMark : OpenQuestionMark.None })];
         ShowsUnexploredLegend = Nodes.Any(n => n.Unexplored);
+        ShowsOpenQuestionsLegend = Nodes.Any(n => n.HasOpenQuestions);
+        OpenMark = Session.OpenMark;
         Edges = [.. Session.Projection.Edges.Where(e => positions.ContainsKey(e.From) && positions.ContainsKey(e.To)).Select(e => new EdgeView(
             e.From, e.To, positions[e.From].X, positions[e.From].Y, positions[e.To].X, positions[e.To].Y, e.Kind,
             timeline && e.Kind == SummaryNetworkEdgeKind.Branch && positions[e.From].Y != positions[e.To].Y))];

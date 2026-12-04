@@ -75,6 +75,18 @@ internal static class SummaryNetworkScenario
         await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
     }
 
+    /// <summary>
+    /// Marks an answered conversation seen once it shows as unread, and waits until no hint is up: as
+    /// <see cref="SeedSeenAsync"/> does for a seed, for an answer a test adds before clicking in Settings.
+    /// </summary>
+    internal static async Task SeeAsync(DesktopHarness app, ConversationId conversation)
+    {
+        var marks = app.Services.GetRequiredService<ConversationMarksService>();
+        await UiWait.UntilAsync(() => marks.IsUnread(conversation));
+        marks.MarkSeen(conversation);
+        await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
+    }
+
     internal static async Task<ConversationId> AskAsync(DesktopHarness app, ConversationService conversations, ConversationId? existing, WorkspaceId workspace, string question)
     {
         var sent = existing is { } id ? await conversations.AskAsync(id, question, CancellationToken.None) : await conversations.StartAsync(workspace, question, CancellationToken.None);

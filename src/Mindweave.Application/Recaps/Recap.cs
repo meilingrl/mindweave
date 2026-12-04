@@ -1,0 +1,56 @@
+using Mindweave.Core.Conversations;
+
+namespace Mindweave.Application.Recaps;
+
+public readonly record struct OpenQuestionId(Guid Value)
+{
+    public static OpenQuestionId New() => new(Guid.CreateVersion7());
+
+    public static OpenQuestionId Parse(string text) => new(Guid.ParseExact(text, "D"));
+
+    public override string ToString() => Value.ToString("D");
+}
+
+/// <summary>How a question left open ended (requirements v0.33 §10.10.3), or that it has not.</summary>
+public enum OpenQuestionState
+{
+    Open,
+
+    /// <summary>A question filled in from it was sent, edited or not.</summary>
+    Asked,
+
+    /// <summary>Marked “不感兴趣” (not interested): remembered, so a newer recap does not bring it back unchanged.</summary>
+    Dismissed,
+}
+
+/// <summary>A question left open (未解决的问题) of a conversation's recap.</summary>
+public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation, string Text, OpenQuestionState State);
+
+/// <summary>
+/// A conversation's recap (回顾, requirements v0.33 §10.10; architecture "ConversationRecap"): one or two key points and the
+/// questions it left open, written by the model for a conversation that rested and carries weight. At most one per
+/// conversation, replaced as a whole by a newer one. It is not a summary: no versions, no read state, no ring of its own.
+/// </summary>
+/// <param name="KeyPoints">One or two key points, each one line.</param>
+/// <param name="Questions">Its questions still open, in the order written; asked and dismissed ones are not listed.</param>
+/// <param name="CoversSeq">The sequence number of the last message it covers.</param>
+/// <param name="GenerationId">The request that wrote it.</param>
+public sealed record ConversationRecap(
+    ConversationId Conversation,
+    IReadOnlyList<string> KeyPoints,
+    IReadOnlyList<OpenQuestion> Questions,
+    int CoversSeq,
+    Guid GenerationId,
+    DateTimeOffset GeneratedAt)
+{
+    public bool HasOpenQuestions => Questions.Count > 0;
+
+    /// <summary>The conversation has complete answers after what the recap covers: the details say it is older (§10.10.1).</summary>
+    public bool IsOlder { get; init; }
+}
+
+/// <summary>What the summary network needs of a conversation's recap to draw its dot: that it has one, and how many questions are open.</summary>
+public readonly record struct RecapMark(int OpenQuestions)
+{
+    public bool HasOpenQuestions => OpenQuestions > 0;
+}

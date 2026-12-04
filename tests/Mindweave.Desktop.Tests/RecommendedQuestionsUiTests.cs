@@ -349,7 +349,7 @@ public class RecommendedQuestionsUiTests
             Assert.Equal(UiText.RecommendationsHint, AutomationProperties.GetHelpText(toggle));
         }
 
-        // What is sent and that it costs a little stays in sight; the rest is behind the row's icon.
+        // What it does and that it costs a little stays in sight; the rest is behind the row's icon.
         var row = Find<CheckBox>(window, "AutoPrepareRecommendationsToggle").FindAncestorOfType<Views.Pages.SettingRow>()!;
         Assert.Equal(UiText.RecommendationsHint, row.Info);
         Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == UiText.RecommendationsCost);

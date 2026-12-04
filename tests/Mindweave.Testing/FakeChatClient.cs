@@ -28,6 +28,7 @@ public sealed class FakeChatClient : IChatClient
         Recommendations = new RequestScript("recommendations", _ => DefaultRecommendations);
         NodeRecommendations = new RequestScript("node recommendations", _ => DefaultNodeRecommendations);
         LinkSuggestions = new RequestScript("link suggestions", r => LinkSuggestionAnswer?.Invoke(r) ?? DefaultLinkSuggestions);
+        Recaps = new RequestScript("recap", _ => DefaultRecap);
     }
 
     public ConcurrentQueue<ChatRequest> Requests { get; } = new();
@@ -74,6 +75,14 @@ public sealed class FakeChatClient : IChatClient
         "[{\"question\":\"蒸汽机车的锅炉为什么会爆炸？\",\"reason\":\"从动力往安全延伸\",\"basis\":\"S1\"}," +
         "{\"question\":\"铁路信号灯是怎样发展起来的？\",\"reason\":\"相邻但还没问过\",\"basis\":\"S2\"}," +
         "{\"question\":\"世界上最长的铁路隧道在哪里？\",\"reason\":\"换个角度看铁路\",\"basis\":\"S3\"}]";
+
+    /// <summary>Recaps (requirements v0.33 §10.10); the default is <see cref="DefaultRecap"/>.</summary>
+    public RequestScript Recaps { get; }
+
+    /// <summary>Two key points and two questions left open, as the recap prompt asks for them.</summary>
+    public const string DefaultRecap = "要点：蒸汽机车靠蒸汽推动活塞\n要点：铁路让运输变快\n未解决：为什么铁轨是钢的？\n未解决：蒸汽机车为什么被淘汰？";
+
+    public static bool IsRecap(ChatRequest request) => SystemSays(request, "简短的回顾", "Write a short recap");
 
     /// <summary>Suggested links between summaries (requirements §10.3.4); the default is <see cref="DefaultLinkSuggestions"/>.</summary>
     public RequestScript LinkSuggestions { get; }
@@ -140,7 +149,7 @@ public sealed class FakeChatClient : IChatClient
     public static bool IsNaming(ChatRequest request) => SystemSays(request, "区分词", "distinguishing term");
 
     public static bool IsAnswer(ChatRequest request) =>
-        !IsTitle(request) && !IsSummary(request) && !IsResourceSummary(request) && !IsKnowledgeSummary(request) && !IsNaming(request) && !IsWorkspaceNaming(request) && !IsRecommendation(request) && !IsLinkSuggestion(request);
+        !IsTitle(request) && !IsSummary(request) && !IsResourceSummary(request) && !IsKnowledgeSummary(request) && !IsNaming(request) && !IsWorkspaceNaming(request) && !IsRecommendation(request) && !IsLinkSuggestion(request) && !IsRecap(request);
 
     /// <summary>
     /// The turns of an answer request after the answer instructions that open it (requirements §10.9), without the app's own
@@ -446,6 +455,7 @@ public sealed class FakeChatClient : IChatClient
         : IsNodeRecommendation(request) ? NodeRecommendations
         : IsRecommendation(request) ? Recommendations
         : IsLinkSuggestion(request) ? LinkSuggestions
+        : IsRecap(request) ? Recaps
         : null;
 
     /// <summary>What listing the models returns.</summary>

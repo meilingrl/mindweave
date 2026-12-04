@@ -6,6 +6,7 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              xmlns:views="using:Mindweave.Desktop.Views"
              xmlns:sn="using:Mindweave.Desktop.SummaryNetwork"
+             xmlns:p="using:Mindweave.Application.Preferences"
              x:Class="Mindweave.Desktop.Views.Pages.SummaryNetworkHomeView"
              x:DataType="vm:SummaryNetworkHomeViewModel">
   <UserControl.KeyBindings>
@@ -191,6 +192,41 @@
               <TextBlock Text="{x:Static t:UiText.SourceArchived}" />
             </Border>
           </WrapPanel>
+          <!-- The dot's recap (requirements v0.33 §10.10.4): a hint by the AI, its key points, then its questions left open
+               in words, each with 不感兴趣. Absent while the conversation has none. -->
+          <StackPanel Name="RecapSection" Spacing="4" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      AutomationProperties.Name="{Binding Recap.Spoken, FallbackValue=''}">
+            <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.RecapHeading}" />
+            <ItemsControl Name="RecapKeyPoints" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <DockPanel Margin="0,0,0,2">
+                    <TextBlock DockPanel.Dock="Left" Text="·" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="RecapQuestionsHeading" Classes="muted" FontSize="12" Margin="0,4,0,0" Text="{Binding Recap.QuestionsHeading, FallbackValue=''}"
+                       IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}" />
+            <ItemsControl Name="RecapQuestions" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecapQuestionItem">
+                  <!-- The question has the panel's whole width; 不感兴趣 sits on its own line under it (the owner, 2026-12-04). -->
+                  <StackPanel Margin="0,0,0,4">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    <Button Classes="quiet small" HorizontalAlignment="Left"
+                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).DismissQuestionCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}"
+                            Content="{x:Static t:UiText.IgnoreRecommendation}" AutomationProperties.Name="{Binding DismissName}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="RecapOlder" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapOlder}"
+                       IsVisible="{Binding Recap.IsOlder, FallbackValue=False}" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapCaption}" />
+          </StackPanel>
           <StackPanel Spacing="3">
             <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.SourcePathHeading}" />
             <!-- Root first; unsummarized conversations are muted and say so, never passing for summaries (§11). -->
@@ -350,6 +386,47 @@
               <Ellipse Width="7" Height="7" Fill="{DynamicResource SummaryNetworkNode}" />
             </Panel>
             <TextBlock Text="{x:Static t:UiText.LegendSummaryRing}" />
+          </StackPanel>
+          <!-- Requirements v0.46 §10.10.4 and D-056: shown while any dot has questions left open, whatever its mark, since the
+               mark is chosen here: a dashed ring (the default), a small open circle, or none. The details say the questions
+               in words whatever is chosen. -->
+          <StackPanel Name="LegendOpenMark" Spacing="5" IsVisible="{Binding ShowsOpenQuestionsLegend}">
+            <StackPanel Orientation="Horizontal">
+              <Panel Classes="mark">
+                <Panel Name="OpenMarkDashedRingIcon" IsVisible="{Binding IsDashedRingMark}">
+                  <Ellipse Width="15" Height="15" Stroke="{DynamicResource SummaryNetworkNode}" StrokeThickness="1.5" StrokeDashArray="2.1, 1.5" />
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource SummaryNetworkNode}" />
+                </Panel>
+                <Panel Name="OpenMarkSmallCircleIcon" IsVisible="{Binding IsSmallCircleMark}">
+                  <Ellipse Width="9" Height="9" Fill="{DynamicResource SummaryNetworkNode}" Margin="2,0,0,2" />
+                  <Ellipse Width="5.2" Height="5.2" Fill="{DynamicResource SummaryNetworkBackground}" Stroke="{DynamicResource SummaryNetworkNode}" StrokeThickness="1.2"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-1,0,0,-1" />
+                </Panel>
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource SummaryNetworkNode}" IsVisible="{Binding IsNoMark}" />
+              </Panel>
+              <TextBlock Name="OpenMarkLegendText" Text="{Binding OpenMarkLegend}" />
+            </StackPanel>
+            <Border Name="OpenMarkPicker" Classes="segmented" Margin="32,0,0,0" HorizontalAlignment="Left"
+                    AutomationProperties.Name="{x:Static t:UiText.OpenMarkMenuName}" AutomationProperties.HelpText="{x:Static t:UiText.OpenMarkMenuHelp}"
+                    ToolTip.Tip="{x:Static t:UiText.OpenMarkMenuHelp}">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <StackPanel.Styles>
+                  <Style Selector="RadioButton.segment">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Padding" Value="8,1" />
+                  </Style>
+                </StackPanel.Styles>
+                <RadioButton Name="OpenMarkDashedRingButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsDashedRingMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkDashedRing}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkDashedRing}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.DashedRing}" />
+                <RadioButton Name="OpenMarkSmallCircleButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsSmallCircleMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkSmallCircle}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkSmallCircle}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.SmallCircle}" />
+                <RadioButton Name="OpenMarkNoneButton" Classes="segment" GroupName="OpenQuestionMark" IsChecked="{Binding IsNoMark, Mode=OneWay}"
+                             Content="{x:Static t:UiText.OpenMarkNone}" AutomationProperties.Name="{x:Static t:UiText.OpenMarkNone}"
+                             Command="{Binding ChooseOpenMarkCommand}" CommandParameter="{x:Static p:OpenQuestionMark.None}" />
+              </StackPanel>
+            </Border>
           </StackPanel>
           <StackPanel Name="LegendUnexplored" Orientation="Horizontal" IsVisible="{Binding ShowsUnexploredLegend}">
             <Panel Classes="mark">

@@ -4,7 +4,7 @@ using static Mindweave.Application.Languages.Bilingual;
 
 namespace Mindweave.Desktop.Text;
 
-// Recommended questions on 新探索 (requirements §10.3.1, 2026-11-12) and the recommendation settings in 设置 › 提示.
+// Recommended questions on 新探索 (requirements §10.3.1, 2026-11-12) and the recommendation settings in 设置 › 通知与建议.
 public static partial class UiText
 {
     /// <summary>The list's heading under the input.</summary>
@@ -81,13 +81,13 @@ public static partial class UiText
         _ => T("Couldn’t recommend questions. Please try again.", "没能推荐问题，请重试。"),
     };
 
-    // Settings (设置 › 提示, beside 自动准备工作区名称建议): requirements §10.3 共同规则 and §9.4.
+    // Settings (设置 › 通知与建议, beside 自动准备工作区名称建议): requirements §10.3 共同规则 and §9.4.
     public static string RecommendQuestionsSetting => T("Recommended questions in New exploration", "新探索推荐问题");
     public static string RecommendNodesSetting => T("Recommended nodes in Mindweave", "Mindweave 推荐节点");
     public static string AutoPrepareRecommendations => T("Prepare recommendations automatically", "自动准备推荐");
     public static string RecommendationsHint => T(
-        "Only conversation titles, summary titles and short summary excerpts are sent to the model, never whole conversations. Preparing automatically sends requests in the background, which costs a little. With it off, recommendations are made only when you click “Refresh”.",
-        "只把会话标题、总结标题和总结的简短摘录发给模型，不发送完整对话；自动准备会在后台发请求，产生少量调用费用。关闭自动准备后，只在点“换一批”时生成。");
+        "New exploration and Mindweave recommend questions to explore next. Preparing them automatically has them ready ahead, which may cost a little; with it off, they are made only when you click “Refresh”.",
+        "新探索和 Mindweave 会推荐可以接着探索的问题。自动准备会提前备好，可能产生少量费用；关闭后，只在点“换一批”时生成。");
     public static string RecommendationsSaveFailed => T(
         "Couldn’t save the recommendation settings. They still apply until you quit.",
         "推荐设置未能保存，本次运行中仍然有效。");

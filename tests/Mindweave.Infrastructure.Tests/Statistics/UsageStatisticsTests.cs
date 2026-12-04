@@ -149,6 +149,7 @@ public class UsageStatisticsTests
                 (UsagePurpose.WorkspaceName, new TokenCounts(80, 30, 1, 0)),
                 (UsagePurpose.Recommendation, new TokenCounts(700, 100, 2, 0)),
                 (UsagePurpose.LinkSuggestion, new TokenCounts(900, 120, 1, 0)),
+                (UsagePurpose.Recap, new TokenCounts(0, 0, 0, 0)),
                 (UsagePurpose.AttachmentSummary, new TokenCounts(600, 90, 1, 0)),
             ],
             report.ByPurpose.Select(p => (p.Purpose, p.Counts)));

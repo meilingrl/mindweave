@@ -14,9 +14,11 @@ public static class TimelineColumns
 {
     /// <summary>
     /// Room for the widest dot and its summary ring, pen included, in canvas units at zoom 1
-    /// (<see cref="SummaryNetworkLayout.DotFootprintRadius"/> at its clamp).
+    /// (<see cref="SummaryNetworkLayout.DotFootprintRadius"/> at its clamp). The dashed ring of questions left open is
+    /// not counted: the columns do not move when a recap comes, and that ring takes at most
+    /// <see cref="SummaryNetworkLayout.OpenRingStep"/> of the <see cref="ColumnGap"/>.
     /// </summary>
-    public static readonly double DotRoom = SummaryNetworkLayout.DotFootprintRadius(int.MaxValue, hasSummary: true);
+    public static readonly double DotRoom = SummaryNetworkLayout.DotFootprintRadius(int.MaxValue, hasSummary: true, hasOpenRing: false);
 
     /// <summary>Space between the end of a column's widest label and the next column's dots.</summary>
     public const double ColumnGap = 28;
