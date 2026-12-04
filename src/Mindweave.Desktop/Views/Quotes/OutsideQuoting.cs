@@ -190,7 +190,7 @@ internal sealed class OutsideQuoting : IDisposable
         var toRectangle = capture.IsAvailable && reading.Failure switch
         {
             SelectionFailure.NothingGiven => true,
-            SelectionFailure.NotAllowed => await view.GetRequiredService<IQuoteSettings>().GetAccessAskedAsync(CancellationToken.None),
+            SelectionFailure.NotAllowed => await view.GetRequiredService<QuoteSettings>().GetAccessAskedAsync(CancellationToken.None),
             _ => false,
         };
         if (toRectangle)
@@ -203,14 +203,14 @@ internal sealed class OutsideQuoting : IDisposable
         box.RectangleWanted += async (_, _) =>
         {
             // The explanation was answered: from now on the shortcut goes straight to the rectangle.
-            _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+            _ = view.GetRequiredService<QuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
             await CaptureQuietlyAsync(reading.From);
         };
         ShowBox(box, () =>
         {
             if (box.AskedForAccess)
             {
-                _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+                _ = view.GetRequiredService<QuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
             }
 
             // Back to where the text was, unless the system's own permission prompt is up or the rectangle takes over.

@@ -128,7 +128,7 @@ public partial class OutsideQuoteUiTests
         Find<Button>(quoting.Box, "QuoteBoxRectangle").Command!.Execute(null);
         await UiWait.UntilAsync(() => capture.Taken == 1);
         Assert.Null(quoting.Box);
-        Assert.True(await app.Services.GetRequiredService<IQuoteSettings>().GetAccessAskedAsync(CancellationToken.None));
+        Assert.True(await app.Services.GetRequiredService<QuoteSettings>().GetAccessAskedAsync(CancellationToken.None));
 
         // From then on, straight to the rectangle.
         shortcut.Press();
