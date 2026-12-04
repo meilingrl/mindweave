@@ -122,6 +122,8 @@ Each concept in requirements §4 has only one name in code: namespaces, folders,
 | continuation (接续): a branch with no quoted sentence that left from the end of its parent and may use all of it: the user's own conversation that continues a received one (requirements v0.30 §10.7), or one made with “新建分支” (New branch) (requirements v0.37 §6.2) | `BranchSource.IsContinuation` |
 | stand-in (替身): what shows that an attachment or the tool steps did not travel in a share (requirements v0.30 §10.7) | `AbsentAttachmentBlock`, `ActivityCountBlock`; a citation without stored material is a `CitationBlock` without a resource |
 | quote (引用): a piece of content sent with a question as numbered material, with an optional note (requirements v0.34 §10.11.1) | `Quote` (content block `QuoteBlock`); a text quote taken outside the app keeps its text and its `QuoteSource` in the block; a picture taken from the screen becomes a resource with `ResourceOrigin.Capture` when it is kept; the quotes that wait to be sent are `PendingQuotes` |
+| shortcut (快捷键) (requirements §10.11.1): the key combination that quotes from outside, ⌃⌥Q unless changed in Settings | `Shortcut`; registered with the system through `IGlobalShortcut`; the menu-bar item and Settings share `QuotingShortcut` |
+| start at login (登录时启动) (requirements §10.11.1) | `ILoginItem`, `LoginItemState` |
 | current model, model for background work, model for search by meaning (requirements v0.34 §10.11.2, §10.11.3) | `ModelRole`: `Current`, `Background`, `Embedding`; `IModelSettings.ActiveModelHasAsync` keeps asking about the current model |
 | search by meaning (语义检索) and its index (requirements v0.34 §10.11.3) | `MeaningSearch`; a stored vector is an `Embedding`; `Semantic` stays the word of the vision in requirements §10.1 and is not used for this |
 | cache point: a place in a request up to which the provider may cache (requirements v0.34 §10.11.4) | `CachePoint`; how long is `CacheLifetime`: `Off`, `FiveMinutes`, `OneHour` |
@@ -925,6 +927,7 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 - The quit path is the one of §12 and requirements §9.2, unchanged; it is reached from the menu, the item in the menu bar or tray, and the system's quit.
 - The single-instance pipe (`SingleInstance`) still serves activation; a second launch opens the main window.
 - On Windows the earlier behavior stays until quoting from outside exists there (requirements §10.11.1).
+- Starting at login is the system's own setting (on macOS, the application registered as a login item): Mindweave reads its state from the system each time and keeps no copy, since the user can also change it in the system's settings. The permissions are read from the system the same way.
 
 ### 18.4 Search by meaning
 
