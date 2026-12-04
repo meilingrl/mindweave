@@ -73,9 +73,6 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
     /// <summary>Read after the name by a screen reader: the marker, or that it is not explored yet.</summary>
     public string? HelpText => MarkerHint ?? UnexploredHint;
 
-    /// <summary>The conversation it was branched from, when that one is listed too.</summary>
-    internal ConversationId? ParentId { get; set; }
-
     /// <summary>Branch level: 0 for a root conversation. The view shows it as indentation (<c>Views.TreeIndent</c>), not as a separate tree control.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBranch))]

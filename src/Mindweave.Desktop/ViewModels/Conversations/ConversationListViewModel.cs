@@ -31,6 +31,9 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     private readonly IUiDispatcher _dispatcher;
     private WorkspaceId? _shown;
 
+    /// <summary>The tree of the last load: the rows are its projection, and every question about the tree asks it.</summary>
+    private ConversationTree _tree = ConversationTree.Empty;
+
     /// <summary>Where a Shift click's range starts: the last row toggled, or the conversation shown.</summary>
     private ConversationId? _anchor;
 
@@ -295,21 +298,10 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     private List<ConversationItemViewModel> SelectionRoots()
     {
         var selected = Selection.Select(i => i.Id).ToHashSet();
-        return [.. Selection.Where(i => !Ancestors(i.Id).Any(selected.Contains))];
+        return [.. Selection.Where(i => !_tree.Ancestors(i.Id).Any(selected.Contains))];
     }
 
-    private bool IsBelow(ConversationId conversation, ConversationId ancestor) => Ancestors(conversation).Contains(ancestor);
-
-    private IEnumerable<ConversationId> Ancestors(ConversationId conversation)
-    {
-        var parents = Items.Where(i => i.ParentId is not null).ToDictionary(i => i.Id, i => i.ParentId!.Value);
-        var seen = new HashSet<ConversationId>();
-        while (parents.TryGetValue(conversation, out var parent) && seen.Add(parent))
-        {
-            yield return parent;
-            conversation = parent;
-        }
-    }
+    private bool IsBelow(ConversationId conversation, ConversationId ancestor) => _tree.IsBelow(conversation, ancestor);
 
     private void SelectionChanged() => SelectedCount = Items.Count(i => i.IsChecked);
 
@@ -543,16 +535,16 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
 
         // Update in place so selection and scroll position in the list are not disturbed.
         ArchivedCount = summaries.Count(s => s.IsArchived);
-        var tree = AsTree([.. summaries.Where(s => !s.IsHidden)]);
+        _tree = ConversationTree.Of([.. summaries.Where(s => !s.IsHidden)]);
+        var rows = _tree.Rows;
         var existing = Items.ToDictionary(i => i.Id);
-        var ordered = tree.Select(t => existing.GetValueOrDefault(t.Summary.Conversation.Id) ?? new ConversationItemViewModel(t.Summary.Conversation.Id, this) { IsStoragePaused = IsStoragePaused }).ToList();
-        for (var i = 0; i < tree.Count; i++)
+        var ordered = rows.Select(t => existing.GetValueOrDefault(t.Summary.Conversation.Id) ?? new ConversationItemViewModel(t.Summary.Conversation.Id, this) { IsStoragePaused = IsStoragePaused }).ToList();
+        for (var i = 0; i < rows.Count; i++)
         {
-            ordered[i].Title = UiText.ConversationTitle(tree[i].Summary.Conversation, tree[i].Summary.FirstQuestion, tree[i].Summary.Quote);
-            ordered[i].LastAnswerState = tree[i].Summary.LastAnswerState;
-            ordered[i].Depth = tree[i].Depth;
-            ordered[i].IsUnexplored = tree[i].Summary.IsUnexplored;
-            ordered[i].ParentId = tree[i].Summary.Parent;
+            ordered[i].Title = UiText.ConversationTitle(rows[i].Summary.Conversation, rows[i].Summary.FirstQuestion, rows[i].Summary.Quote);
+            ordered[i].LastAnswerState = rows[i].Summary.LastAnswerState;
+            ordered[i].Depth = rows[i].Depth;
+            ordered[i].IsUnexplored = rows[i].Summary.IsUnexplored;
         }
 
         for (var i = 0; i < ordered.Count; i++)
@@ -595,7 +587,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
 
         // What archiving or deleting a row would take along: the listed rows below it (archived ones are not listed and run nothing).
         var busy = Items.Where(i => i.IsGenerating).Select(i => i.Id).ToList();
-        var below = busy.SelectMany(Ancestors).ToHashSet();
+        var below = busy.SelectMany(_tree.Ancestors).ToHashSet();
         foreach (var item in Items)
         {
             item.IsBusyBelow = below.Contains(item.Id);
@@ -626,52 +618,6 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     }
 
     private ConversationId? Shown() => (_workbench.CurrentPage?.Route as ConversationRoute)?.Id;
-
-    /// <summary>Depth-first order of the branch tree; a branch whose parent is missing is shown as a root.</summary>
-    internal static List<(ConversationSummary Summary, int Depth)> AsTree(IReadOnlyList<ConversationSummary> summaries)
-    {
-        var known = summaries.Select(s => s.Conversation.Id).ToHashSet();
-        var children = summaries.Where(s => s.Parent is { } p && known.Contains(p))
-            .GroupBy(s => s.Parent!.Value)
-            .ToDictionary(g => g.Key, g => g.OrderBy(s => s.Conversation.CreatedAt).ToList());
-        var latest = new Dictionary<ConversationId, DateTimeOffset>();
-        var roots = summaries.Where(s => s.Parent is not { } p || !known.Contains(p))
-            .Select((s, index) => (Summary: s, Index: index, Latest: Latest(s)))
-            .OrderByDescending(r => r.Latest).ThenBy(r => r.Index)
-            .Select(r => r.Summary);
-        var result = new List<(ConversationSummary, int)>(summaries.Count);
-        foreach (var root in roots)
-        {
-            Visit(root, 0);
-        }
-
-        return result;
-
-        DateTimeOffset Latest(ConversationSummary summary)
-        {
-            if (!latest.TryGetValue(summary.Conversation.Id, out var value))
-            {
-                value = summary.Conversation.UpdatedAt;
-                foreach (var child in children.GetValueOrDefault(summary.Conversation.Id) ?? [])
-                {
-                    value = value > Latest(child) ? value : Latest(child);
-                }
-
-                latest[summary.Conversation.Id] = value;
-            }
-
-            return value;
-        }
-
-        void Visit(ConversationSummary summary, int depth)
-        {
-            result.Add((summary, depth));
-            foreach (var child in children.GetValueOrDefault(summary.Conversation.Id) ?? [])
-            {
-                Visit(child, depth + 1);
-            }
-        }
-    }
 
     private void UpdateSelection()
     {
