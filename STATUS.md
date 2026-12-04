@@ -5,7 +5,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 ## In progress
 
 - The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
-  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054). Step 2 is next: Mindweave stays running when the window closes, with a menu-bar item, a global hotkey, text quoted from other apps, and the panel; then step 3, the screen rectangle and text recognition. macOS first.
+  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058). Step 3 is next: the screen rectangle and text recognition, for when nothing is selected. Then the Settings section for quoting (the shortcut, start at login, the permission's state).
   - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057). Increment 2 is next: the recap at the branch entry and on the new exploration page (R3, R4), with C3-6's `HintRequest`; then increment 3 (R6).
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, is built (0.7.7, migration v25). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
@@ -95,8 +95,8 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Quoting step 1 (0.7.5): run `scripts/daily.sh trial`, check that your copied data opens after the upgrade to v24 with nothing wrong, and do the hand test sent through the decisions desk | You allowed migration v24 to reach your data only if the trial opens (2026-12-04) | Publishing a daily build with schema v24 |
-| Recaps (0.7.7): your trial of `task/recaps` upgraded a copy of your data to v25 and opened (2026-12-04). A daily build with schema v25 also carries v24, so it waits for the quoting row above too | You allowed the recaps migration to reach your data once your own trial opens (2026-12-04) | Publishing a daily build with schema v25 |
+| Quoting step 1 (0.7.5): the hand test sent through the decisions desk, if not done yet. The trial on a copy of your data opened after the upgrade to v24 with nothing wrong (2026-12-04, in step 2's trial), so v24 may reach your data. The recaps trial upgraded a copy to v25 and opened too (0.7.7, 2026-12-04), so a daily build with schema v25 may be published | A hand test is yours | Nothing |
+| Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
 | Look at the icon size in a real window (direction A looks smaller than before; making it bigger is one size in the style) | Look and feel is yours to judge | Nothing |
@@ -112,7 +112,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 6788775 (0.7.7, before its merge) | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1752 + 33 skipped, Desktop 2 shards 1109 + 156 skipped, the format check, 0 failed |
+| macOS full run | b8c0ea9 (0.7.8, before its merge) | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1769 + 33 skipped, Desktop 2 shards 1121 + 156 skipped, the format check, 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

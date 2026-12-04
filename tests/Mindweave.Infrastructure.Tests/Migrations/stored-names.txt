@@ -375,9 +375,12 @@ json PassageData.block
 json PassageData.format_version
 json PassageData.message
 json PassageData.render_profile
+json QuoteData.from
 json QuoteData.note
 json QuoteData.number
 json QuoteData.passage
+json SourceData.application
+json SourceData.window
 json ToolCallData.arguments
 json ToolCallData.call_id
 json ToolCallData.risk

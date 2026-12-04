@@ -69,6 +69,7 @@ public static class InfrastructureServices
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
         services.TryAddSingleton<IConversationArchiveStore, SqliteArchiveStore>();
         services.TryAddSingleton<IReadingStateStore, SqliteReadingStateStore>();
+        services.TryAddSingleton<Application.Quotes.IPendingQuoteStore, SqlitePendingQuoteStore>();
         services.AddSingleton<IContextSummaryStore, SqliteContextSummaryStore>();
         services.TryAddSingleton<ISummaryStore, SqliteSummaryStore>();
         services.TryAddSingleton<ISummaryNetworkStore, SqliteSummaryNetworkStore>();

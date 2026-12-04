@@ -380,3 +380,12 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **The whole class changes at once.** Workspace name suggestions, recommendations and recaps in Settings; the model connection's privacy line, the personal note and the tools switch; and the same sentence in the rename dialog.
 - **What stays.** Where content leaves for a connection other than the one that answers questions (a search provider, the model for background work), Settings still say so before anything is sent (§10.11): that is where data goes, not how a feature works. The cost of the connection test and of longer caching stays.
 - **Confirmed.** You confirmed requirements v0.47 on 2026-12-04.
+
+## D-058 Quoting from outside: storage, shortcut, signing and the Dock (you, 2026-12-04)
+
+- **A text quote from outside is kept in the quote** ([ask-anywhere.md](ask-anywhere.md) §5, architecture §18.2). Its text and where it came from (application, window title) stay in the quote block, marked external, both while it waits and once sent. It does not become a resource, so it needs no migration beyond the quotes table of D-054. A picture taken from the screen (quoting step 3) becomes a resource with origin `capture` when its question is sent. Reconsider if quotes from outside should be searched by meaning like attachments.
+- **The shortcut is ⌃⌥Q.** It can be changed once Settings has its quoting section. When another application holds it, the menu-bar item says so.
+- **The daily build is signed with one local certificate.** macOS ties the Accessibility permission to the signature. A build that is not signed with a stable certificate counts as a new application after each publish, and the permission would be asked again. `scripts/daily.sh signing` creates a self-signed code-signing certificate "Mindweave Local Signing" in your login keychain once; `publish`, `app`, `rollback` and `trial` then sign with it. Nothing is notarized and nothing leaves the machine. Reconsider if Mindweave is distributed to others: that needs an Apple Developer ID.
+- **Mindweave stays in the Dock while its window is closed**, against my suggestion to leave the Dock. Clicking the Dock icon opens the window again.
+- **The architecture wording is confirmed** (you, 2026-12-04): you answered "Confirm" through the decisions desk to architecture §18.2 (its first two points) and the glossary row for quote, as changed for the first point above.
+

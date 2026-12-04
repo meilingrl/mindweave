@@ -200,7 +200,10 @@ class DailyBuildTests(unittest.TestCase):
         own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
         self.env = dict(
             own, MINDWEAVE_DAILY_HOME=self.path("builds"), MINDWEAVE_DAILY_APP=self.path("Mindweave.app"),
-            MINDWEAVE_DAILY_BACKUP_DIR=self.path("backups"), MINDWEAVE_DAILY_DATA=self.path("data"), TMPDIR=self.path("tmp"))
+            MINDWEAVE_DAILY_BACKUP_DIR=self.path("backups"), MINDWEAVE_DAILY_DATA=self.path("data"), TMPDIR=self.path("tmp"),
+            # A keychain that does not exist: the made-up builds are never signed with the owner's certificate.
+            MINDWEAVE_SIGNING_KEYCHAIN=self.path("no.keychain-db"),
+            MINDWEAVE_TRIAL_APP=self.path("Mindweave Trial.app"))
         os.makedirs(self.path("tmp"))
         self.git("init", "-q", "-b", "main")
         self.first = self.commit("1.0.0")
@@ -238,6 +241,7 @@ class DailyBuildTests(unittest.TestCase):
     def daily(self, *arguments):
         done = subprocess.run(["bash", os.path.join(self.repo, "scripts", "daily.sh"), *arguments], cwd=self.repo, env=self.env, capture_output=True, text=True)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        return done.stdout
 
     def version(self):
         with open(self.path("Mindweave.app", "Contents", "Info.plist"), "rb") as f:
@@ -247,7 +251,8 @@ class DailyBuildTests(unittest.TestCase):
         os.symlink(self.release("old", self.first), self.path("builds", "previous"))
         os.symlink(self.release("new", self.second), self.path("builds", "current"))
         self.write("repo/Directory.Build.props", "<Project><PropertyGroup><Version>9.9.9</Version></PropertyGroup></Project>")
-        self.daily("app")
+        # Without the local certificate the bundle is signed ad hoc, and the script says what that costs.
+        self.assertIn("ad hoc (no local certificate", self.daily("app"))
         self.assertEqual("2.0.0", self.version())
         self.daily("rollback")
         self.assertEqual("1.0.0", self.version())

@@ -411,6 +411,39 @@
   <Style Selector="ContextMenu Separator, MenuFlyoutPresenter Separator">
     <Setter Property="Margin" Value="8,4" />
   </Style>
+  <!--
+    A menu flyout's template takes its inner padding from a theme resource, not from Padding (Avalonia 12.1.4), and a value
+    the template sets outranks a plain style: the padding above never reached it, the entries ran edge to edge and their
+    rounded band crossed the card's corners (a sent question's Copy menu, a text box's cut/copy/paste; owner, 2026-12-04).
+    The entries keep the same inset as a context menu's by their own margin.
+  -->
+  <Style Selector="MenuFlyoutPresenter MenuItem">
+    <Setter Property="Margin" Value="5,1" />
+  </Style>
+  <!--
+    Drop-down lists (owner, 2026-12-04: the quote panel's target): the same rounded card as the menus, with the rows inset
+    and rounded, instead of square rows running to the card's rounded edge. Under the pointer and selected, the neutral
+    rows of the menus rather than Fluent's accent. The card exists only while the list is open, and :dropdownopen lets
+    these setters outrank the values the template sets.
+  -->
+  <Style Selector="ComboBox:dropdownopen /template/ Border#PopupBorder">
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+    <Setter Property="Padding" Value="5" />
+  </Style>
+  <Style Selector="ComboBox:dropdownopen /template/ ItemsPresenter#PART_ItemsPresenter">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
+  </Style>
+  <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+  </Style>
+  <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+  </Style>
   <!-- A destructive menu entry: a sidebar row's 删除…. -->
   <Style Selector="MenuItem.danger">
     <Setter Property="Foreground" Value="{DynamicResource DangerText}" />

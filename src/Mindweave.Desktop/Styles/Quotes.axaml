@@ -29,6 +29,13 @@
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- Where a quote from outside came from: quieter than its note, on one line. -->
+  <Style Selector="Border.quote-item TextBlock.quote-source">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
   <!-- The note field in the composer: quiet until used, one line that grows. -->
   <Style Selector="Border.quote-item TextBox.quote-note">
     <Setter Property="FontSize" Value="12" />

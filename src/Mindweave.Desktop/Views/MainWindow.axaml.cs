@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using Avalonia.Controls;
+using Mindweave.Desktop.ViewModels;
 
 namespace Mindweave.Desktop.Views;
 
@@ -36,17 +38,68 @@ public sealed partial class MainWindow : Window
         Content = new RootView();
     }
 
+    /// <summary>
+    /// Closing the window hides it and Mindweave keeps running (macOS, requirements §10.11.1); quitting is explicit. Set by
+    /// the application; elsewhere closing the window quits.
+    /// </summary>
+    internal bool StaysRunning { get; set; }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+        if (DataContext is RootViewModel { Exit.Stage: ExitStage.Releasing })
+        {
+            base.OnClosing(e);
+            return;
+        }
+
+        if (StaysRunning && e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic)
+        {
+            // The user closed the window: it goes, Mindweave stays in the menu bar.
+            e.Cancel = true;
+            Hide();
+            base.OnClosing(e);
+            return;
+        }
+
         // Closing the window is one way of quitting: the exit coordinator asks, stops and saves, then shuts down
         // itself; only that final shutdown passes here.
-        if (DataContext is ViewModels.RootViewModel root && root.Exit.InterceptClose())
+        if (DataContext is RootViewModel root && root.Exit.InterceptClose())
         {
             e.Cancel = true;
         }
 
         base.OnClosing(e);
+    }
+
+    private ExitCoordinator? _exit;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_exit is not null)
+        {
+            _exit.PropertyChanged -= OnExitChanged;
+        }
+
+        _exit = (DataContext as RootViewModel)?.Exit;
+        if (_exit is not null)
+        {
+            _exit.PropertyChanged += OnExitChanged;
+        }
+    }
+
+    /// <summary>
+    /// Quitting from the menu-bar item or the Dock while the window is closed: its questions and progress are shown in the
+    /// window, so it comes back for them.
+    /// </summary>
+    private void OnExitChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ExitCoordinator.Stage) && !IsVisible
+            && _exit?.Stage is ExitStage.TaskPrompt or ExitStage.Stopping or ExitStage.Flushing or ExitStage.Failed or ExitStage.Restoring)
+        {
+            BringToFront();
+        }
     }
 
     /// <summary>

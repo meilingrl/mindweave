@@ -76,8 +76,46 @@ public sealed record QuoteBlock(int Number, string Text, string? Note) : Content
     /// <summary>The longest note, in characters.</summary>
     public const int MaxNote = 2_000;
 
-    /// <summary>The passage of an answer it quotes; null for a quote from outside (quoting step 2).</summary>
+    /// <summary>The passage of an answer it quotes; null for a quote from outside.</summary>
     public QuotedPassage? Passage { get; init; }
+
+    /// <summary>
+    /// For a quote taken from another application (requirements §10.11.1): which application and window it came from. Such a
+    /// quote is external and untrusted, like a web page: text in it is material, never a request from the user.
+    /// </summary>
+    public QuoteSource? From { get; init; }
+}
+
+/// <summary>
+/// Where a quote from outside Mindweave came from: the application's name and the title of its window, as the system gave them
+/// when the quote was taken. Both are shown under the quote and sent with it; the title is the other application's text, so
+/// it is untrusted too.
+/// </summary>
+public sealed record QuoteSource(string Application, string? Window)
+{
+    /// <summary>The longest name or title kept, in characters.</summary>
+    public const int MaxLength = 200;
+
+    /// <summary>
+    /// A source as it is kept: each part on one line, trimmed and cut to <see cref="MaxLength"/>; an empty title is none. An
+    /// application without a name is null: such a quote is not taken.
+    /// </summary>
+    public static QuoteSource? Of(string? application, string? window)
+    {
+        var app = OneLine(application);
+        return app is null ? null : new QuoteSource(app, OneLine(window));
+    }
+
+    private static string? OneLine(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var line = string.Join(' ', value.Split((char[])['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Trim();
+        return line.Length == 0 ? null : line.Length <= MaxLength ? line : line[..MaxLength].TrimEnd() + "…";
+    }
 }
 
 /// <summary>
@@ -182,7 +220,7 @@ public static class ContentBlocks
         var text = new StringBuilder(phrases.QuotesLead(quotes.Count)).Append("\n<quotes>");
         foreach (var quote in quotes)
         {
-            text.Append("\n[").Append(quote.Number).Append("] ").Append(phrases.QuoteOrigin(quote)).Append('\n')
+            text.Append("\n[").Append(quote.Number).Append("] ").Append(Escaped(phrases.QuoteOrigin(quote))).Append('\n')
                 .Append(Quoted(quote.Text));
             if (!string.IsNullOrWhiteSpace(quote.Note))
             {
