@@ -166,6 +166,22 @@ public partial class OutsideQuoteUiTests
         window.UpdateLayout();
         await UiWait.UntilAsync(() => Thumbnail(window) is { Source: not null });
         Screenshots.Capture(window, "quotes-outside-composer-picture");
+
+        // Sent, the question shows the picture as the chip a sent image has, above its recognized text; the chip opens it.
+        app.Client.Reply("这是标准轨距。");
+        page.Composer.Text = "这是什么轨距？";
+        await page.Composer.SendCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].State == MessageState.Complete);
+        var sent = Assert.Single(page.Messages[2].Quotes);
+        Assert.True(sent.HasPicture);
+        Assert.Equal(("轨距 1435 毫米", "屏幕图片，来自 剪贴板", "屏幕图片 [1]"), (sent.Text, sent.SourceLine, sent.Picture!.Name));
+        window.UpdateLayout();
+        await Task.Delay(100);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "quotes-outside-sent-picture");
+        sent.Picture.OpenCommand.Execute(null);
+        await UiWait.UntilAsync(() => page.Composer.Viewer is { IsOpen: true });
+        Assert.Equal("屏幕图片 [1]", page.Composer.Viewer.Title);
     }
 
     private static QuotePictureImage? Thumbnail(Avalonia.Visual root) =>

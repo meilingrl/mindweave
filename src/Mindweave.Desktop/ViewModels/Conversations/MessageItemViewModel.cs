@@ -51,6 +51,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     private readonly UiThrottle? _throttle;
     private readonly TimeProvider _time;
     private readonly Action<Core.Resources.ResourceId, string>? _openToolResult;
+    private readonly Action<AttachmentChip>? _openAttachment;
     private readonly Action<Core.Summaries.SummaryNodeId>? _openSummary;
     private readonly Action<CitationBlock>? _openCitation;
     private readonly Func<MessageId, string, bool, bool>? _decide;
@@ -70,6 +71,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         Func<MessageId, string, bool, bool>? decide = null)
     {
         _openCitation = openCitation;
+        _openAttachment = openAttachment;
         _decide = decide;
         CitationBlocks = ContentBlocks.CitationsOf(message.Blocks);
         _openToolResult = openToolResult;
@@ -123,7 +125,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     public bool IsRetryAttempt { get; }
 
     /// <summary>A question's quotes, numbered, shown above its words and its attachments (requirements §10.11.1); empty for an answer.</summary>
-    public IReadOnlyList<SentQuote> Quotes => _quotes ??= [.. _quoteBlocks.Select(q => new SentQuote(q, OpenPassage))];
+    public IReadOnlyList<SentQuote> Quotes => _quotes ??= [.. _quoteBlocks.Select(q => new SentQuote(q, OpenPassage, _openAttachment))];
 
     public bool HasQuotes => _quoteBlocks.Count > 0;
 

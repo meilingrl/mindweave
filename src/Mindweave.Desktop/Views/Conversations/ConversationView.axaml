@@ -233,6 +233,13 @@
                         <DockPanel>
                           <TextBlock DockPanel.Dock="Left" Classes="quote-number" Text="{Binding Label}" />
                           <StackPanel Spacing="2">
+                            <ContentControl Content="{Binding Picture}" IsVisible="{Binding HasPicture}" HorizontalAlignment="Left" Margin="0,0,0,2">
+                              <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:AttachmentChip">
+                                  <v:AttachmentChipView />
+                                </DataTemplate>
+                              </ContentControl.ContentTemplate>
+                            </ContentControl>
                             <TextBlock Classes="quote-text" Text="{Binding Text}" />
                             <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
                             <TextBlock Classes="quote-note" Text="{Binding NoteLine}" IsVisible="{Binding HasNote}" />

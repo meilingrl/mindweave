@@ -30,6 +30,7 @@ public static partial class UiText
     public static string PictureSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
         ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
         : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
+    public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
     public static string ScreenSourceName => T("the screen", "屏幕");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
