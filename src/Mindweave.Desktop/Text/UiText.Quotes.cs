@@ -32,8 +32,8 @@ public static partial class UiText
     public static string AccessAllow => T("Continue…", "继续…");
     public static string AccessOpenSettings => T("Open System Settings", "打开系统设置");
     public static string AccessWaiting => T(
-        "Turn on Mindweave in the list, then press the shortcut again. If it is on and this still appears, quit Mindweave and open it again.",
-        "在列表中打开 Mindweave，然后再按一次快捷键。如果已经打开仍看到这里，请退出 Mindweave 后重新打开。");
+        "Turn on Mindweave in the list, then press the shortcut again. If it is already on and this still appears, Mindweave has changed since it was allowed: remove it from the list with −, then press the shortcut and allow it again.",
+        "在列表中打开 Mindweave，然后再按一次快捷键。如果已经打开仍看到这里，说明 Mindweave 在获得允许后有了变化：请用 − 把它从列表中移除，再按快捷键并重新允许。");
 
     // The menu-bar item
     public static string MenuBarName => "Mindweave";
