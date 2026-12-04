@@ -112,7 +112,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | PENDING | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1752 + 33 skipped, Desktop 2 shards 1109 + 156 skipped, the format check, 0 failed |
+| macOS full run | b8c0ea9 (0.7.8, before its merge) | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1769 + 33 skipped, Desktop 2 shards 1121 + 156 skipped, the format check, 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
