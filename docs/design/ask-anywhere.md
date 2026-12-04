@@ -86,6 +86,10 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-12-03 | Quotes in a conversation's input box survive quitting, like the draft's text and attachments (owner). They are kept in one new table, which step 2's quotes from outside use too, so quoting brings one migration (D-054). |
 | 2026-12-04 | Quoting step 1, quotes in the input box and from inside a conversation: look approved (owner), judged from the three screenshots of the selection card, the composer with two quotes, and the sent question with its [1] [2] links. A quote taken in a received conversation leads nowhere from the user's continuation; the owner did not ask for a link to the parent. |
 | 2026-12-04 | Migration 24 may reach the real data once `scripts/daily.sh trial` opens a copy of the owner's data after the upgrade with nothing wrong (owner: "Yes, if the trial opens"). The consent is conditional: a daily build with schema 24 is published only after the owner's trial. |
+| 2026-12-04 | A text quote from outside keeps its text and where it came from in the quote itself, marked external (owner: "In the quote"). Only a picture from the screen becomes a resource, when its question is sent. Architecture §18.2 changes to match, in a commit of its own (D-057). |
+| 2026-12-04 | The shortcut is ⌃⌥Q (owner), as built. Changing it in Settings comes with the Settings section. |
+| 2026-12-04 | The daily build is signed with one local certificate (owner: "Local certificate"), so one Accessibility grant lasts across daily builds. `scripts/daily.sh signing` creates it once in the owner's login keychain, saying what it creates and how to remove it; the owner runs it before the next publish (D-057). |
+| 2026-12-04 | Mindweave stays in the Dock while its window is closed (owner: "Always in the Dock", against Claude's suggestion of leaving the Dock). Clicking the Dock icon opens the window again; the menu-bar item stays as well. |
 
 ## 6. Set aside
 
@@ -136,7 +140,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 
 **Staying running.** Closing the main window no longer quits. Mindweave stays in the menu bar, where the item has the kept quotes, "Open Mindweave" and "Quit". Answers keep running after the window closes. The warning about running answers moves to quitting. Starting at login is a setting, off by default. The hotkey can be changed in settings.
 
-**Storage.** A quote from outside is a resource with external provenance, stored like a long paste or an image; the recognized text is a derived form of the picture. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
+**Storage.** A text quote from outside keeps its text and where it came from in the quote itself, marked external (§5, 2026-12-04). A picture from the screen becomes a resource with external provenance when its question is sent; the recognized text is a derived form of the picture. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
 
 #### What it needs, and what leaves the machine
 
