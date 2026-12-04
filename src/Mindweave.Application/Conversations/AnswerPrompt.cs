@@ -1,4 +1,5 @@
 using Mindweave.Application.Prompts;
+using Mindweave.Application.Summaries;
 
 namespace Mindweave.Application.Conversations;
 
@@ -14,8 +15,9 @@ public static class AnswerPrompt
     /// The version of the answer instructions (the "answer" and "answer-branch" prompt files); raise it whenever the text
     /// changes, so evaluation reports can be compared by it. Version 0 is the time before they existed. Version 2 (reply
     /// quality increment 2): the personal note and the titles of matching summaries ("answer-note", "answer-summaries").
+    /// Version 3 (return and review increment 3, R6): matching recaps with their key points ("answer-recaps").
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The answer instructions for a conversation that is a branch from a selected passage, or not.</summary>
     public static string For(bool branch) => Join(Fixed, BranchPart(branch));
@@ -50,12 +52,50 @@ public static class AnswerPrompt
         return lines.Count == 0 ? string.Empty : Filled("answer-summaries", ("titles", string.Join('\n', lines)));
     }
 
+    /// <summary>
+    /// The matching recaps of the workspace (requirements §10.10.7): each conversation's title with its key points, marked
+    /// as written by the app and not checked by the user; empty when there are none.
+    /// </summary>
+    public static string RecapsPart(IReadOnlyList<KnownMatch> recaps)
+    {
+        ArgumentNullException.ThrowIfNull(recaps);
+        var lines = new List<string>();
+        foreach (var recap in recaps.Where(r => r.IsRecap))
+        {
+            var points = recap.KeyPoints.Select(p => p.ReplaceLineEndings(" ").Trim()).Where(p => p.Length > 0).ToList();
+            if (points.Count == 0)
+            {
+                continue;
+            }
+
+            var title = recap.Title.ReplaceLineEndings(" ").Trim();
+            if (title.Length > 0)
+            {
+                lines.Add("- " + title);
+                lines.AddRange(points.Select(p => "  - " + p));
+            }
+            else
+            {
+                lines.AddRange(points.Select(p => "- " + p));
+            }
+        }
+
+        return lines.Count == 0 ? string.Empty : Filled("answer-recaps", ("recaps", string.Join('\n', lines)));
+    }
+
+    /// <summary>What the user already has on the question: the titles of matching summaries, then the matching recaps.</summary>
+    public static string KnownPart(IReadOnlyList<KnownMatch> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        return Join(SummariesPart([.. matches.Where(m => !m.IsRecap).Select(m => m.Title)]), RecapsPart(matches));
+    }
+
     /// <summary>The prompt filled in; empty when an evaluation edition leaves it out (an edition from before it existed).</summary>
     private static string Filled(string name, params (string Name, string Value)[] values) =>
         PromptLibrary.Get(name) is { Length: > 0 } template ? PromptLibrary.Fill(template, values) : string.Empty;
 
-    /// <summary>The parts that belong to one request: the branch part and the titles of matching summaries.</summary>
-    public static string RequestPart(bool branch, IReadOnlyList<string> titles) => Join(BranchPart(branch), SummariesPart(titles));
+    /// <summary>The parts that belong to one request: the branch part, then what the user already has (<see cref="KnownPart"/>).</summary>
+    public static string RequestPart(bool branch, IReadOnlyList<KnownMatch> matches) => Join(BranchPart(branch), KnownPart(matches));
 
     /// <summary>
     /// The branch part, for a branch from a selected passage; empty otherwise. It differs between a branch and its parent, so it

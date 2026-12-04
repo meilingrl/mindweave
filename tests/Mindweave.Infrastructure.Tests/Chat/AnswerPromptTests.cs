@@ -31,6 +31,7 @@ public class AnswerPromptTests
         { "answer-branch", 150 },
         { "answer-note", 90 },
         { "answer-summaries", 60 },
+        { "answer-recaps", 80 },
         { "summary", 440 },
     };
 
@@ -156,7 +157,7 @@ public class AnswerPromptTests
     [Fact]
     public void The_versions_moved_with_the_texts()
     {
-        Assert.Equal(2, AnswerPrompt.Version);
+        Assert.Equal(3, AnswerPrompt.Version);
         Assert.Equal(4, RunPrompt.Version);
         Assert.Equal(2, SummaryService.PromptVersion);
         Assert.StartsWith(PromptLibrary.Get("answer", UiLanguage.Chinese), AnswerPrompt.WithRun(PromptLibrary.Get("answer", UiLanguage.Chinese), "x"), StringComparison.Ordinal);

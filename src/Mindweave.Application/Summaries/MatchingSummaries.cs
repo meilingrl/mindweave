@@ -1,6 +1,7 @@
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
+using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Application.Summaries;
@@ -19,10 +20,13 @@ namespace Mindweave.Application.Summaries;
 /// <para>In a workspace of at least three summaries, a word found in all of them says nothing and does not count. The
 /// matches are ranked as the summary search tool ranks them (rare words weigh more, the title triple) and the first
 /// <see cref="MaxTitles"/> are kept.</para>
+/// <para>The search also covers the key points of the workspace's recaps (requirements §10.10.7, docs/design/return-and-review.md
+/// R6), under the same limit: a recap is searched as its conversation's title with its key points as the body, and a match
+/// gives both. A conversation that has a summary is searched by its summary only.</para>
 /// </summary>
-public sealed class MatchingSummaries(ISummaryStore summaries)
+public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recaps)
 {
-    /// <summary>At most this many titles go with a question.</summary>
+    /// <summary>At most this many matches, summaries and recaps together, go with a question.</summary>
     public const int MaxTitles = 3;
 
     /// <summary>A title match needs this many query words in the summary in all, unless the title is matched whole.</summary>
@@ -38,10 +42,10 @@ public sealed class MatchingSummaries(ISummaryStore summaries)
     public const int MaxQuery = 2_000;
 
     /// <summary>
-    /// The display names of the best-matching summaries of <paramref name="workspace"/> for <paramref name="query"/>, best
-    /// first; none of a conversation in <paramref name="excluded"/> (the ones whose text is in the request already).
+    /// The best-matching summaries and recaps of <paramref name="workspace"/> for <paramref name="query"/>, best first; none of
+    /// a conversation in <paramref name="excluded"/> (the ones whose text is in the request already).
     /// </summary>
-    public async Task<IReadOnlyList<string>> TitlesAsync(WorkspaceId workspace, string query, IReadOnlyCollection<ConversationId> excluded, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<KnownMatch>> MatchesAsync(WorkspaceId workspace, string query, IReadOnlyCollection<ConversationId> excluded, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(excluded);
@@ -52,23 +56,40 @@ public sealed class MatchingSummaries(ISummaryStore summaries)
         }
 
         var all = await summaries.ListAsync(workspace, cancellationToken).ConfigureAwait(false);
+        var summarized = all.Select(e => e.Node.Conversation).ToHashSet();
+        var written = (await recaps.KeyPointsAsync(workspace, cancellationToken).ConfigureAwait(false))
+            .Where(r => !summarized.Contains(r.Conversation) && r.KeyPoints.Count > 0)
+            .ToList();
         var entries = all.Where(e => !excluded.Contains(e.Node.Conversation)).ToList();
-        if (entries.Count == 0)
+        var recapEntries = written.Where(r => !excluded.Contains(r.Conversation)).ToList();
+        if (entries.Count == 0 && recapEntries.Count == 0)
         {
             return [];
         }
 
-        var bodies = await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
+        IReadOnlyDictionary<SummaryVersionId, string> bodies = entries.Count == 0
+            ? new Dictionary<SummaryVersionId, string>()
+            : await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
         var documents = entries.Select(e => new Document(
             e.Node.DisplayName,
             TermsOf(e.Node.DisplayName),
             TermsOf(bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty),
             e.Node.UpdatedAt)).ToList();
-        return Rank(terms, documents, all.Count);
+        documents.AddRange(recapEntries.Select(r => new Document(
+            r.ConversationTitle ?? string.Empty,
+            TermsOf(r.ConversationTitle ?? string.Empty),
+            TermsOf(string.Join('\n', r.KeyPoints)),
+            r.GeneratedAt)
+        {
+            KeyPoints = r.KeyPoints,
+        }));
+        return [.. Rank(terms, documents, all.Count + written.Count).Select(d => new KnownMatch(d.Name, d.KeyPoints ?? []))];
     }
 
-    /// <summary>The ranking itself, apart from storage: <paramref name="workspaceSize"/> counts the excluded summaries too.</summary>
-    public static IReadOnlyList<string> Rank(IReadOnlySet<string> terms, IReadOnlyList<Document> documents, int workspaceSize)
+    /// <summary>
+    /// The ranking itself, apart from storage: <paramref name="workspaceSize"/> counts the excluded summaries and recaps too.
+    /// </summary>
+    public static IReadOnlyList<Document> Rank(IReadOnlySet<string> terms, IReadOnlyList<Document> documents, int workspaceSize)
     {
         var frequency = terms.ToDictionary(t => t, t => documents.Count(d => d.Title.Contains(t) || d.Body.Contains(t)), StringComparer.Ordinal);
 
@@ -86,13 +107,13 @@ public sealed class MatchingSummaries(ISummaryStore summaries)
                     || (inTitle.Count > 0 && matched >= MinTerms)
                     || inBody.Count >= MinBodyTerms;
                 var score = inTitle.Sum(t => 3 * Weight(t)) + inBody.Sum(Weight);
-                return (d.Name, d.UpdatedAt, matches, score);
+                return (Document: d, matches, score);
             })
             .Where(d => d.matches)
             .OrderByDescending(d => d.score)
-            .ThenByDescending(d => d.UpdatedAt)
+            .ThenByDescending(d => d.Document.UpdatedAt)
             .Take(MaxTitles)
-            .Select(d => d.Name)];
+            .Select(d => d.Document)];
     }
 
     /// <summary>The searched words of a text: <see cref="SearchTerms"/>' words and CJK pairs, without those that carry no topic.</summary>
@@ -137,6 +158,23 @@ public sealed class MatchingSummaries(ISummaryStore summaries)
         "解释", "说明", "讲讲", "介绍", "简单", "一点", "还有", "就是", "因为", "所以", "然后", "如果", "的是", "是怎", "么样", "怎样",
     };
 
-    /// <summary>One summary as the ranking sees it.</summary>
-    public sealed record Document(string Name, HashSet<string> Title, HashSet<string> Body, DateTimeOffset UpdatedAt);
+    /// <summary>One summary or recap as the ranking sees it.</summary>
+    public sealed record Document(string Name, HashSet<string> Title, HashSet<string> Body, DateTimeOffset UpdatedAt)
+    {
+        /// <summary>A recap's key points; null for a summary.</summary>
+        public IReadOnlyList<string>? KeyPoints { get; init; }
+    }
+}
+
+/// <summary>
+/// What the user already has on a question (requirements §10.9, §10.10.7): a summary's display name, or a recap's conversation
+/// title (empty while untitled) with its key points.
+/// </summary>
+public sealed record KnownMatch(string Title, IReadOnlyList<string> KeyPoints)
+{
+    /// <summary>A match on a recap, which carries its key points; a summary carries its title only.</summary>
+    public bool IsRecap => KeyPoints.Count > 0;
+
+    /// <summary>A summary's display name.</summary>
+    public static KnownMatch Summary(string title) => new(title, []);
 }

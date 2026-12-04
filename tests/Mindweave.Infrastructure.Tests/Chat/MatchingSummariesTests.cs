@@ -2,6 +2,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Prompts;
+using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Context;
@@ -13,7 +14,8 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <summary>
 /// The titles of matching summaries (requirements §10.9, docs/design/reply-quality.md Q4, Q7): one local keyword search of
 /// the workspace's summaries before each answer; at most three titles go with the question, by the follow-up rule (L9), and
-/// they are the first thing left out when room is short.
+/// they are the first thing left out when room is short. The same search covers the key points of recaps (requirements
+/// §10.10.7, docs/design/return-and-review.md R6).
 /// </summary>
 [Collection(Languages.LanguageTests.Name)]
 public class MatchingSummariesTests
@@ -23,8 +25,13 @@ public class MatchingSummariesTests
     private static MatchingSummaries.Document Doc(string name, string body) =>
         new(name, MatchingSummaries.TermsOf(name), MatchingSummaries.TermsOf(body), DateTimeOffset.UnixEpoch);
 
+    private static MatchingSummaries.Document Recap(string title, params string[] keyPoints) =>
+        new(title, MatchingSummaries.TermsOf(title), MatchingSummaries.TermsOf(string.Join('\n', keyPoints)), DateTimeOffset.UnixEpoch) { KeyPoints = keyPoints };
+
     private static IReadOnlyList<string> Rank(string query, params MatchingSummaries.Document[] documents) =>
-        MatchingSummaries.Rank(MatchingSummaries.TermsOf(query), documents, documents.Length);
+        [.. MatchingSummaries.Rank(MatchingSummaries.TermsOf(query), documents, documents.Length).Select(d => d.Name)];
+
+    private static string NoteOfLast(ChatHarness h) => FakeChatClient.NoteOf(h.Client.Requests.Last(FakeChatClient.IsAnswer));
 
     private static readonly MatchingSummaries.Document[] Workspace =
     [
@@ -127,7 +134,7 @@ public class MatchingSummariesTests
         // In a branch the selected passage goes with the question, and the branch part stays first.
         var child = await h.BranchAsync(root, answer, "蒸汽机车");
         await h.AskAsync(child, "A question long enough to stand on its own, about something else entirely");
-        Assert.Equal(AnswerPrompt.RequestPart(true, [FakeChatClient.DefaultSummaryTitle]), FakeChatClient.NoteOf(h.Client.Requests.Last(FakeChatClient.IsAnswer)));
+        Assert.Equal(AnswerPrompt.RequestPart(true, [KnownMatch.Summary(FakeChatClient.DefaultSummaryTitle)]), FakeChatClient.NoteOf(h.Client.Requests.Last(FakeChatClient.IsAnswer)));
     }
 
     [Fact]
@@ -177,5 +184,84 @@ public class MatchingSummariesTests
         Assert.Contains("do not explain it again from the start", PromptLibrary.Get("answer-summaries", UiLanguage.English), StringComparison.Ordinal);
         Assert.Equal(string.Empty, AnswerPrompt.SummariesPart([]));
         Assert.Equal(string.Empty, AnswerPrompt.RequestPart(false, []));
+    }
+
+    [Fact]
+    public void A_recap_is_ranked_with_the_summaries_by_its_title_and_key_points()
+    {
+        var steam = Recap("蒸汽机车的改进", "瓦特改良了冷凝器", "高压蒸汽让机车更轻");
+        var workspace = new[] { Doc("无砟轨道", "无砟轨道把钢轨固定在混凝土轨道板上。"), steam, Doc("受电弓", "受电弓从接触网取电。") };
+
+        Assert.Equal(["蒸汽机车的改进"], Rank("蒸汽机车早期有什么改进？", workspace)); // words of its title
+        Assert.Equal(["蒸汽机车的改进"], Rank("瓦特的冷凝器为什么能省煤？", workspace)); // three words of its key points
+        Assert.Empty(Rank("量子纠缠是什么？", workspace));
+
+        // One limit for both: at most three, best first.
+        var many = Enumerable.Range(1, 3).Select(i => Doc($"蒸汽机车 {i}", "锅炉")).Append(Recap("蒸汽机车的锅炉", "锅炉 锅炉")).Append(Doc("其他", "无关")).ToArray();
+        Assert.Equal(3, Rank("蒸汽机车的锅炉", many).Count);
+    }
+
+    [Fact]
+    public void The_recaps_part_gives_each_title_with_its_key_points_after_the_summary_titles()
+    {
+        var recap = new KnownMatch("无砟轨道的结构", ["钢轨固定在混凝土轨道板上", "平顺性好，维护少"]);
+        var part = AnswerPrompt.RecapsPart([recap]);
+        Assert.Contains("- 无砟轨道的结构\n  - 钢轨固定在混凝土轨道板上\n  - 平顺性好，维护少\n", part, StringComparison.Ordinal);
+        Assert.Contains("用户没有核对", part, StringComparison.Ordinal);
+
+        // A summary and a recap: the titles line first, then the recaps.
+        Assert.Equal(
+            AnswerPrompt.SummariesPart(["蒸汽机车"]) + "\n\n" + part,
+            AnswerPrompt.KnownPart([recap, KnownMatch.Summary("蒸汽机车")]));
+        Assert.Equal(AnswerPrompt.SummariesPart(["蒸汽机车"]), AnswerPrompt.KnownPart([KnownMatch.Summary("蒸汽机车")]));
+
+        // An untitled conversation's recap gives its key points alone.
+        Assert.Contains("\n- 钢轨固定在混凝土轨道板上\n- 平顺性好，维护少\n", AnswerPrompt.RecapsPart([recap with { Title = "" }]), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, AnswerPrompt.RecapsPart([KnownMatch.Summary("蒸汽机车")]));
+
+        foreach (var language in new[] { UiLanguage.English, UiLanguage.Chinese })
+        {
+            try
+            {
+                CurrentLanguage.Set(language);
+                var three = AnswerPrompt.RecapsPart([recap, recap with { Title = "蒸汽机车的改进" }, recap with { Title = "受电弓与接触网" }]);
+                Assert.True(TokenEstimator.Estimate(three) <= 200, $"{language}: {TokenEstimator.Estimate(three)}");
+            }
+            finally
+            {
+                CurrentLanguage.Set(UiLanguage.Chinese);
+            }
+        }
+
+        Assert.Contains("not checked by the user", PromptLibrary.Get("answer-recaps", UiLanguage.English), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_question_on_a_topic_with_a_recap_carries_its_title_and_key_points()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Titles.Replies.Enqueue("无砟轨道的结构");
+        var (recapped, answer) = await h.RootWithAnswerAsync("无砟轨道是什么？");
+        await h.SettleAsync(recapped);
+        string[] points = ["无砟轨道把钢轨固定在混凝土轨道板上", "平顺性好，维护少"];
+        Assert.True(await h.Get<IRecapStore>().SaveAsync(recapped, new RecapDraft(points, []), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+
+        // Acceptance 9: the conversation's title and its key points go with the question.
+        var (other, _) = await h.RootWithAnswerAsync("无砟轨道的轨道板怎么铺？");
+        Assert.Equal(AnswerPrompt.RecapsPart([new KnownMatch("无砟轨道的结构", points)]), NoteOfLast(h));
+
+        // No match: nothing.
+        await h.RootWithAnswerAsync("量子纠缠是怎么回事？");
+        Assert.Empty(NoteOfLast(h));
+
+        // The conversation's own recap is not named in it.
+        await h.AskAsync(recapped, "无砟轨道的轨道板怎么铺？");
+        Assert.Empty(NoteOfLast(h));
+
+        // Once the conversation has a summary, the summary stands for it: its recap is no longer searched.
+        await h.SettleAsync(recapped);
+        await h.SummarizeAsync(recapped);
+        await h.AskAsync(other, "无砟轨道的轨道板为什么要用混凝土？");
+        Assert.DoesNotContain(points[0], NoteOfLast(h), StringComparison.Ordinal);
     }
 }

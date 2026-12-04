@@ -19,6 +19,7 @@ public static partial class PromptLibrary
         "answer-branch",
         "answer-note",
         "answer-summaries",
+        "answer-recaps",
         "summary",
         "summary-branch-background",
         "summary-naming",
