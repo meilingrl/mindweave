@@ -407,6 +407,7 @@ key news.sound
 key onboarding.step
 key personal-note
 key quotes.access-asked
+key quotes.shortcut
 key recap.auto
 key recap.open-mark
 key recommend.auto-prepare

@@ -1,0 +1,57 @@
+using Microsoft.Extensions.Logging;
+using Mindweave.Application.Quotes;
+
+namespace Mindweave.Infrastructure.Platform;
+
+/// <summary>Starting at login on the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
+public static class LoginItems
+{
+    public static ILoginItem ForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacLoginItem(logger) : new NoLoginItem();
+
+    private sealed class NoLoginItem : ILoginItem
+    {
+        public LoginItemState State => LoginItemState.NotAvailable;
+
+        public LoginItemState Turn(bool start) => LoginItemState.NotAvailable;
+
+        public void OpenSystemSettings()
+        {
+        }
+    }
+}
+
+/// <summary>
+/// The application itself as a login item, through ServiceManagement's <c>SMAppService.mainAppService</c> (macOS 13 and
+/// later). It shows in System Settings › General › Login Items, where the user can turn it off too. Only an application
+/// bundle can be one: a build run from the command line is not available.
+/// </summary>
+internal sealed partial class MacLoginItem(ILogger logger) : ILoginItem
+{
+    public LoginItemState State => MacNative.LoginItemStatus() switch
+    {
+        MacNative.LoginItemEnabled => LoginItemState.On,
+        MacNative.LoginItemRequiresApproval => LoginItemState.NeedsApproval,
+        MacNative.LoginItemNotRegistered => LoginItemState.Off,
+        _ => LoginItemState.NotAvailable,
+    };
+
+    public LoginItemState Turn(bool start)
+    {
+        if (State == LoginItemState.NotAvailable)
+        {
+            return LoginItemState.NotAvailable;
+        }
+
+        if (!MacNative.SetLoginItem(start))
+        {
+            LogSetFailed(logger, start);
+        }
+
+        return State;
+    }
+
+    public void OpenSystemSettings() => MacNative.OpenLoginItemsSettings();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The system did not take starting at login {Start}")]
+    private static partial void LogSetFailed(ILogger logger, bool start);
+}

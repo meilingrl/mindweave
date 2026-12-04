@@ -381,7 +381,8 @@ public partial class OutsideQuoteUiTests
         window.UpdateLayout();
         var quoting = new OutsideQuoting(() => app.Services, window.BringToFront);
         quoting.Ready();
-        await UiWait.UntilAsync(() => quoting.Menu is not null && Waiting(quoting) is not null);
+        // The shortcut is registered once the chosen one is read.
+        await UiWait.UntilAsync(() => quoting.Menu is not null && Waiting(quoting) is not null && quoting.Registration != ShortcutRegistration.NotAvailable);
         return (window, quoting);
     }
 

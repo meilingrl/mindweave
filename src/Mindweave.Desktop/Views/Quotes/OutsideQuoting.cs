@@ -33,7 +33,7 @@ internal sealed class OutsideQuoting : IDisposable
     private TrayIcon? _item;
     private IServiceProvider? _boundView;
     private IPendingQuotes? _quotes;
-    private IGlobalShortcut? _shortcut;
+    private QuotingShortcut? _shortcut;
     private ISelectionReader? _reader;
     private QuoteBoxWindow? _box;
     private QuotePanelWindow? _panel;
@@ -53,10 +53,10 @@ internal sealed class OutsideQuoting : IDisposable
         _quit.Command = new RelayCommand(Quit);
     }
 
-    /// <summary>The shortcut in use (until Settings can change it, the default).</summary>
-    public Shortcut Shortcut { get; private set; } = Shortcut.Default;
+    /// <summary>The shortcut in use: the one chosen in Settings, or the default.</summary>
+    public Shortcut Shortcut => _shortcut?.Current ?? Shortcut.Default;
 
-    public ShortcutRegistration Registration { get; private set; } = ShortcutRegistration.NotAvailable;
+    public ShortcutRegistration Registration => _shortcut?.Registration ?? ShortcutRegistration.NotAvailable;
 
     /// <summary>The box near the pointer while it is open; for tests.</summary>
     internal QuoteBoxWindow? Box => _box;
@@ -84,7 +84,7 @@ internal sealed class OutsideQuoting : IDisposable
     /// <summary>Puts the item in the menu bar and registers the shortcut, when this platform has both (macOS).</summary>
     public void Start()
     {
-        if (!_view().GetRequiredService<IGlobalShortcut>().IsAvailable)
+        if (!_view().GetRequiredService<QuotingShortcut>().IsAvailable)
         {
             return;
         }
@@ -131,17 +131,19 @@ internal sealed class OutsideQuoting : IDisposable
             _ = quotes.LoadAsync(CancellationToken.None);
         }
 
-        var shortcut = view.GetRequiredService<IGlobalShortcut>();
+        var shortcut = view.GetRequiredService<QuotingShortcut>();
         if (!ReferenceEquals(shortcut, _shortcut))
         {
             if (_shortcut is not null)
             {
                 _shortcut.Pressed -= OnPressed;
+                _shortcut.Changed -= OnShortcutChanged;
             }
 
             _shortcut = shortcut;
             shortcut.Pressed += OnPressed;
-            Registration = shortcut.Register(Shortcut);
+            shortcut.Changed += OnShortcutChanged;
+            _ = shortcut.StartAsync();
         }
 
         var reader = view.GetRequiredService<ISelectionReader>();
@@ -190,7 +192,7 @@ internal sealed class OutsideQuoting : IDisposable
         var toRectangle = capture.IsAvailable && reading.Failure switch
         {
             SelectionFailure.NothingGiven => true,
-            SelectionFailure.NotAllowed => await view.GetRequiredService<QuoteSettings>().GetAccessAskedAsync(CancellationToken.None),
+            SelectionFailure.NotAllowed => await view.GetRequiredService<IQuoteSettings>().GetAccessAskedAsync(CancellationToken.None),
             _ => false,
         };
         if (toRectangle)
@@ -203,14 +205,14 @@ internal sealed class OutsideQuoting : IDisposable
         box.RectangleWanted += async (_, _) =>
         {
             // The explanation was answered: from now on the shortcut goes straight to the rectangle.
-            _ = view.GetRequiredService<QuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+            _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
             await CaptureQuietlyAsync(reading.From);
         };
         ShowBox(box, () =>
         {
             if (box.AskedForAccess)
             {
-                _ = view.GetRequiredService<QuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+                _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
             }
 
             // Back to where the text was, unless the system's own permission prompt is up or the rectangle takes over.
@@ -347,7 +349,8 @@ internal sealed class OutsideQuoting : IDisposable
         if (_shortcut is not null)
         {
             _shortcut.Pressed -= OnPressed;
-            _shortcut.Unregister();
+            _shortcut.Changed -= OnShortcutChanged;
+            _shortcut.Stop();
         }
 
         _box?.Close();
@@ -377,6 +380,8 @@ internal sealed class OutsideQuoting : IDisposable
     }
 
     private void OnQuotesChanged(object? sender, EventArgs e) => _view().GetRequiredService<IUiDispatcher>().Post(UpdateItem);
+
+    private void OnShortcutChanged(object? sender, EventArgs e) => UpdateItem();
 
     private void UpdateItem()
     {

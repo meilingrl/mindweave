@@ -210,6 +210,63 @@ internal static partial class MacNative
         return text;
     }
 
+    /// <summary><c>SMAppServiceStatusNotRegistered</c>: the application is not a login item.</summary>
+    internal const nint LoginItemNotRegistered = 0;
+
+    /// <summary><c>SMAppServiceStatusEnabled</c>.</summary>
+    internal const nint LoginItemEnabled = 1;
+
+    /// <summary><c>SMAppServiceStatusRequiresApproval</c>: registered, waiting for the user in System Settings.</summary>
+    internal const nint LoginItemRequiresApproval = 2;
+
+    /// <summary>Not one of the system's answers: ServiceManagement is missing, or this is not an application bundle.</summary>
+    internal const nint LoginItemNotAvailable = -1;
+
+    private const string ServiceManagement = "/System/Library/Frameworks/ServiceManagement.framework/ServiceManagement";
+
+    /// <summary>The status of the main application as a login item, or <see cref="LoginItemNotAvailable"/>.</summary>
+    internal static nint LoginItemStatus() => MainAppService() is var service and not 0 ? Send(service, "status") : LoginItemNotAvailable;
+
+    /// <summary>Registers or unregisters the main application as a login item; false when the system refused.</summary>
+    internal static bool SetLoginItem(bool on)
+    {
+        var service = MainAppService();
+        if (service == 0)
+        {
+            return false;
+        }
+
+        // The error is not asked for (nil): the status read afterwards says what holds.
+        var done = SendNUInt(service, on ? "registerAndReturnError:" : "unregisterAndReturnError:", 0);
+        return (done & 0xFF) != 0;
+    }
+
+    /// <summary>System Settings › General › Login Items.</summary>
+    internal static void OpenLoginItemsSettings()
+    {
+        if (LoadServiceManagement() && Class("SMAppService") is var type and not 0)
+        {
+            _ = Send(type, "openSystemSettingsLoginItems");
+        }
+    }
+
+    /// <summary><c>SMAppService.mainAppService</c> when this process runs from an application bundle; 0 otherwise.</summary>
+    private static nint MainAppService()
+    {
+        var bundle = Send(Class("NSBundle"), "mainBundle");
+        if (NSStringOf(Send(bundle, "bundleIdentifier")) is null
+            || NSStringOf(Send(bundle, "bundlePath")) is not { } path
+            || !path.EndsWith(".app", StringComparison.Ordinal)
+            || !LoadServiceManagement())
+        {
+            return 0;
+        }
+
+        return Send(Class("SMAppService"), "mainAppService");
+    }
+
+    private static bool LoadServiceManagement() => NativeLibrary.TryLoad(ServiceManagement, out _);
+
     /// <summary>An NSString's text (toll-free bridged with CFString); not owned, so not released.</summary>
     private static string? NSStringOf(nint value) => StringOf(value);
 
