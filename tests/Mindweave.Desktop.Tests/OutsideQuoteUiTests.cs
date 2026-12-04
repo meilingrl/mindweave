@@ -221,7 +221,9 @@ public class OutsideQuoteUiTests
 
         await KeepAsync(quoting, shortcut, reader, "第一段", Safari);
         await KeepAsync(quoting, shortcut, reader, "第二段", Notes);
-        await UiWait.UntilAsync(() => offer.IsShown);
+        // The offer counts on the UI thread after each change, so it may show 1 before the second quote's turn comes.
+        await UiWait.UntilAsync(() => offer.Count == 2);
+        Assert.True(offer.IsShown);
         Assert.Equal("加入 2 条外部引用", offer.Label);
         window.UpdateLayout();
         Assert.True(Find<Button>(window, "AddWaitingQuotes").IsEffectivelyVisible);
