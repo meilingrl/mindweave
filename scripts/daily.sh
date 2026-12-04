@@ -32,6 +32,7 @@
 # MINDWEAVE_DAILY_APP (the launcher bundle; default ~/Applications/Mindweave.app),
 # MINDWEAVE_DAILY_BACKUP_DIR (database copies and attachment originals; default ~/Documents/Mindweave-daily-backups; best on another drive),
 # MINDWEAVE_DAILY_DATA (daily data directory; for testing this script only),
+# MINDWEAVE_TRIAL_APP (where a trial build is installed; default ~/Applications/Mindweave Trial.app),
 # MINDWEAVE_SIGNING_KEYCHAIN (the keychain holding the signing certificate; default the login keychain; for testing only).
 #
 # Signing (D-057): macOS ties permissions such as Accessibility to an application's signature. publish, app, rollback
@@ -44,6 +45,9 @@ CHANNEL="claude-auto"
 TRIAL_CHANNEL="daily-trial"
 # The bundle id of a trial build: its permissions (Accessibility) are its own, never the daily app's.
 TRIAL_BUNDLE_ID="local.mindweave.trial"
+# Where a trial build is installed: one fixed place, so System Settings lists it and its permissions stay with one entry.
+# The trial's data copy stays in a temporary folder.
+TRIAL_APP="${MINDWEAVE_TRIAL_APP:-$HOME/Applications/Mindweave Trial.app}"
 MAINLINE="main"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 APP_HOME="${MINDWEAVE_DAILY_HOME:-$HOME/Applications/Mindweave-daily}"
@@ -296,6 +300,8 @@ TEXT
   note "the next publish (or: scripts/daily.sh app) signs the daily build with it; give that build the Accessibility permission once more"
 }
 
+trial_running() { pgrep -f "$TRIAL_APP/Contents/MacOS/Mindweave" >/dev/null 2>&1; }
+
 bundle_release() { cat "$APP_BUNDLE/Contents/Resources/release-name" 2>/dev/null || true; }
 
 resolve_commit() {
@@ -367,6 +373,7 @@ cmd_trial() {
       *) ref="$arg" ;;
     esac
   done
+  if [[ "$ref" != "current" ]] && trial_running; then die "a trial is open; quit Mindweave Trial first"; fi
   trial="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/mindweave-trial.XXXXXX")" && pwd -P)"
   if [[ "$ref" == "current" ]]; then
     [[ "$channel" == "$CHANNEL" ]] || die "--own-keys needs a build of its own; name a commit or branch instead of current"
@@ -376,14 +383,18 @@ cmd_trial() {
     sha="$(resolve_commit "$ref")"
     # A bundle of its own, so macOS treats the trial as an application: its menu-bar item, and permissions such as
     # Accessibility asked for in its own name (not the terminal's). Its bundle id is not the daily one, so a permission
-    # given to the trial is not given to the daily app.
-    app="$trial/Mindweave Trial.app/Contents/MacOS"
-    build_release "$sha" "$app" "$channel"
-    local version
+    # given to the trial is not given to the daily app. Built beside the data, then installed at TRIAL_APP.
+    local staged="$trial/Mindweave Trial.app" version
+    build_release "$sha" "$staged/Contents/MacOS" "$channel"
     version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
-    info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$trial/Mindweave Trial.app/Contents/Info.plist"
-    plutil -lint -s "$trial/Mindweave Trial.app/Contents/Info.plist" || die "generated Info.plist is invalid"
-    sign_bundle "$trial/Mindweave Trial.app"
+    info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$staged/Contents/Info.plist"
+    plutil -lint -s "$staged/Contents/Info.plist" || die "generated Info.plist is invalid"
+    sign_bundle "$staged"
+    if trial_running; then die "a trial was opened while this one was building; quit it and run this again"; fi
+    mkdir -p "$(dirname "$TRIAL_APP")"
+    rm -rf "$TRIAL_APP"
+    mv "$staged" "$TRIAL_APP"
+    [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$TRIAL_APP" >/dev/null 2>&1 || true
   fi
   mkdir -p "$trial/data"
   if [[ -f "$DB" ]]; then
@@ -418,9 +429,9 @@ cmd_trial() {
   if [[ "$ref" == "current" ]]; then
     MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
   fi
-  note "the trial runs as \"Mindweave Trial\": $trial/Mindweave Trial.app"
+  note "the trial runs as \"Mindweave Trial\": $TRIAL_APP"
   note "its output is in $trial/output.log; this waits until it quits"
-  open -n -W --env "MINDWEAVE_DATA_DIR=$trial/data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$trial/Mindweave Trial.app"
+  open -n -W --env "MINDWEAVE_DATA_DIR=$trial/data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$TRIAL_APP"
 }
 
 cmd_run() {

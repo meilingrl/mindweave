@@ -202,7 +202,8 @@ class DailyBuildTests(unittest.TestCase):
             own, MINDWEAVE_DAILY_HOME=self.path("builds"), MINDWEAVE_DAILY_APP=self.path("Mindweave.app"),
             MINDWEAVE_DAILY_BACKUP_DIR=self.path("backups"), MINDWEAVE_DAILY_DATA=self.path("data"), TMPDIR=self.path("tmp"),
             # A keychain that does not exist: the made-up builds are never signed with the owner's certificate.
-            MINDWEAVE_SIGNING_KEYCHAIN=self.path("no.keychain-db"))
+            MINDWEAVE_SIGNING_KEYCHAIN=self.path("no.keychain-db"),
+            MINDWEAVE_TRIAL_APP=self.path("Mindweave Trial.app"))
         os.makedirs(self.path("tmp"))
         self.git("init", "-q", "-b", "main")
         self.first = self.commit("1.0.0")
