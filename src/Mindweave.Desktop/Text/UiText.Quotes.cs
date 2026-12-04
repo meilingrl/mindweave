@@ -27,13 +27,13 @@ public static partial class UiText
     // The permission (macOS accessibility), explained before the system asks
     public static string AccessTitle => T("Allow Mindweave to read selected text", "允许 Mindweave 读取选中的文字");
     public static string AccessBody => T(
-        "To quote what you select in another app, macOS needs you to allow Mindweave under Privacy & Security › Accessibility. Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
-        "要引用你在其他应用中选中的文字，macOS 需要你在“隐私与安全性 › 辅助功能”中允许 Mindweave。Mindweave 只在你按下快捷键时读取选中的内容，发送提问之前，任何内容都不会离开这台 Mac。");
+        "To quote what you select in another app, macOS needs you to allow Mindweave in System Settings, under Privacy & Security (Accessibility; on newer macOS, Device Control and Data Access). Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
+        "要引用你在其他应用中选中的文字，macOS 需要你在系统设置的“隐私与安全性”中允许 Mindweave（“辅助功能”；较新的 macOS 中为“设备控制与数据访问”）。Mindweave 只在你按下快捷键时读取选中的内容，发送提问之前，任何内容都不会离开这台 Mac。");
     public static string AccessAllow => T("Continue…", "继续…");
     public static string AccessOpenSettings => T("Open System Settings", "打开系统设置");
     public static string AccessWaiting => T(
-        "Turn on Mindweave in the list, then press the shortcut again.",
-        "在列表中打开 Mindweave，然后再按一次快捷键。");
+        "Turn on Mindweave in the list, then press the shortcut again. If it is on and this still appears, quit Mindweave and open it again.",
+        "在列表中打开 Mindweave，然后再按一次快捷键。如果已经打开仍看到这里，请退出 Mindweave 后重新打开。");
 
     // The menu-bar item
     public static string MenuBarName => "Mindweave";

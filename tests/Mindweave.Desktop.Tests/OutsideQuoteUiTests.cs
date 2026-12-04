@@ -96,7 +96,7 @@ public class OutsideQuoteUiTests
 
         Find<Button>(box, "QuoteBoxAllow").Command!.Execute(null);
         Assert.Equal(1, reader.Asked);
-        Assert.Equal("在列表中打开 Mindweave，然后再按一次快捷键。", model.Message);
+        Assert.Equal("在列表中打开 Mindweave，然后再按一次快捷键。如果已经打开仍看到这里，请退出 Mindweave 后重新打开。", model.Message);
 
         // Closing leaves the system's own prompt in front, rather than going back to the other application.
         box.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);

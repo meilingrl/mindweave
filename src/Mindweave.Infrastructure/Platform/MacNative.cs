@@ -27,17 +27,22 @@ internal static partial class MacNative
     }
 
     /// <summary>An attribute's value, owned by the caller (release it); 0 when it has none or the call failed.</summary>
-    public static nint CopyAttribute(nint element, string attribute)
+    public static nint CopyAttribute(nint element, string attribute) => CopyAttribute(element, attribute, out _);
+
+    /// <summary>The attribute's value, or 0; <paramref name="error"/> is the accessibility error (0 when it worked).</summary>
+    public static nint CopyAttribute(nint element, string attribute, out int error)
     {
         if (element == 0)
         {
+            error = NoElement;
             return 0;
         }
 
         var name = CreateString(attribute);
         try
         {
-            return AXUIElementCopyAttributeValue(element, name, out var value) == 0 ? value : 0;
+            error = AXUIElementCopyAttributeValue(element, name, out var value);
+            return error == 0 ? value : 0;
         }
         finally
         {
@@ -45,18 +50,26 @@ internal static partial class MacNative
         }
     }
 
+    /// <summary>Not an accessibility error: there was no element to ask.</summary>
+    public const int NoElement = 1;
+
     /// <summary>A parameterized attribute's value as a string (a web view's text for a range); null when there is none.</summary>
-    public static string? CopyParameterizedString(nint element, string attribute, nint parameter)
+    public static string? CopyParameterizedString(nint element, string attribute, nint parameter) =>
+        CopyParameterizedString(element, attribute, parameter, out _);
+
+    public static string? CopyParameterizedString(nint element, string attribute, nint parameter, out int error)
     {
         if (element == 0 || parameter == 0)
         {
+            error = NoElement;
             return null;
         }
 
         var name = CreateString(attribute);
         try
         {
-            if (AXUIElementCopyParameterizedAttributeValue(element, name, parameter, out var value) != 0)
+            error = AXUIElementCopyParameterizedAttributeValue(element, name, parameter, out var value);
+            if (error != 0)
             {
                 return null;
             }
@@ -160,7 +173,7 @@ internal static partial class MacNative
         }
     }
 
-    private static unsafe string? StringOf(nint value)
+    public static unsafe string? StringOf(nint value)
     {
         if (value == 0 || CFGetTypeID(value) != CFStringGetTypeID())
         {
