@@ -12,6 +12,7 @@ using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Conversations;
 using static Mindweave.Desktop.Tests.UiTree;
+using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -76,11 +77,20 @@ public class RecapReturnUiTests
         var route = Assert.IsType<ConversationRoute>(opened.Route);
         Assert.Equal(sibling, route.Id);
         Assert.Equal("为什么铁轨是钢的？", route.Ask!.Text);
+        await opened.Loaded;
+        Assert.Equal("为什么铁轨是钢的？", opened.Composer.Text);
         Assert.Equal(requests, app.Client.Requests.Count);
 
-        // Archiving a conversation takes its questions off the page.
-        Assert.True((await app.Services.GetRequiredService<ConversationService>().ArchiveAsync(sibling, CancellationToken.None)).Archived);
+        // Sent, even edited, it counts as asked: it leaves the list.
+        opened.Composer.Text += "说详细一点。";
+        await opened.Composer.SendCommand.ExecuteAsync(null);
+        await opened.Marking;
+        Assert.Empty((await app.Services.GetRequiredService<IRecaps>().GetAsync(sibling, CancellationToken.None))!.Questions);
         await UiWait.UntilAsync(() => page.OpenQuestions.Select(q => q.Text).SequenceEqual(["早期火车有多快？"]));
+
+        // Archiving a conversation takes its questions off the page.
+        Assert.True((await app.Services.GetRequiredService<ConversationService>().ArchiveAsync(root, CancellationToken.None)).Archived);
+        await UiWait.UntilAsync(() => page.OpenQuestions.Count == 0);
         window.Close();
     }
 
@@ -105,6 +115,46 @@ public class RecapReturnUiTests
         Assert.Equal(summarized, route.Id);
         Assert.Equal(network.Recap!.Questions[0].Id, route.Ask!.Id);
         Assert.Equal(requests, app.Client.Requests.Count);
+
+        // Emptied, the input no longer comes from the question: what is sent then leaves it open.
+        var opened = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await opened.Loaded;
+        Assert.Equal("为什么铁轨是钢的？", opened.Composer.Text);
+        opened.Composer.Text = string.Empty;
+        opened.Composer.Text = "火车能开多远？";
+        await opened.Composer.SendCommand.ExecuteAsync(null);
+        await opened.Marking;
+        Assert.Equal(["为什么铁轨是钢的？"], (await app.Services.GetRequiredService<IRecaps>().GetAsync(summarized, CancellationToken.None))!.Questions.Select(q => q.Text));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_branch_entry_shows_the_branch_recap_and_follows_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var (root, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        await SaveAsync(app, branch, ["第一台机车由特里维西克制造", "它跑在矿山的铁轨上"], ["它比马车快多少？"], DateTimeOffset.UtcNow);
+        app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(root)));
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await page.Loaded;
+        window.UpdateLayout();
+
+        var entry = Assert.Single(page.Messages.SelectMany(m => m.Branches));
+        Assert.Equal("· 第一台机车由特里维西克制造\n· 它跑在矿山的铁轨上", entry.Recap!.KeyPoints);
+        Assert.Equal(UiText.BranchOpenQuestions(["它比马车快多少？"]), entry.Recap.Questions);
+        Assert.True(Find<TextBlock>(window, "BranchRecapPoints").IsEffectivelyVisible);
+        Assert.True(Find<TextBlock>(window, "BranchRecapQuestions").IsEffectivelyVisible);
+        Find<TextBlock>(window, "BranchRecapPoints").BringIntoView();
+        window.UpdateLayout();
+        Screenshots.Capture(window, "recap-branch-entry");
+
+        // The question ends elsewhere: the entry follows, keeping its key points.
+        var question = (await app.Services.GetRequiredService<IRecaps>().GetAsync(branch, CancellationToken.None))!.Questions[0];
+        Assert.True(await app.Services.GetRequiredService<IRecaps>().EndQuestionAsync(app.Workbench.CurrentWorkspace!.Id, question.Id, OpenQuestionState.Dismissed, CancellationToken.None));
+        await UiWait.UntilAsync(() => page.Messages.SelectMany(m => m.Branches).Single().Recap is { HasQuestions: false });
+        window.UpdateLayout();
+        Assert.False(Find<TextBlock>(window, "BranchRecapQuestions").IsEffectivelyVisible);
         window.Close();
     }
 
