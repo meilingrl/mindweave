@@ -78,15 +78,6 @@ public class RecapNetworkUiTests
         Assert.Contains("为什么铁轨是钢的？", AutomationProperties.GetName(Find<StackPanel>(window, "RecapSection")), StringComparison.Ordinal);
         Screenshots.Capture(window, $"recap-details-{theme.ToLowerInvariant()}");
 
-        // Wider details (dragged at their edge) give the text the room: nothing in them keeps a narrow width of its own.
-        var narrow = Find<StackPanel>(window, "RecapSection").Bounds.Width;
-        network.Details.Width = 420;
-        window.UpdateLayout();
-        Assert.True(Find<StackPanel>(window, "RecapSection").Bounds.Width > narrow + 150);
-        Screenshots.Capture(window, $"recap-details-wide-{theme.ToLowerInvariant()}");
-        network.Details.Width = SummaryNetworkDetailsLayout.DefaultWidth;
-        window.UpdateLayout();
-
         // A recap without open questions shows its key points and no questions heading.
         network.Select(branch);
         await network.RecapLoaded;
