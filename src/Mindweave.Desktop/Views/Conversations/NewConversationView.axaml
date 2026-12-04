@@ -28,7 +28,46 @@
          does not move when they appear. -->
     <!-- Scrolls when the page has no room for all of it. -->
     <ScrollViewer Grid.Row="2" Classes="autohide" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Name="RecommendationPanel" MaxWidth="720" Margin="0,18,0,0" Spacing="6" VerticalAlignment="Top"
+    <StackPanel MaxWidth="720" VerticalAlignment="Top">
+    <!-- Questions left open (requirements §10.10.3, R4): up to three, newest recap first, each naming its conversation; a
+         click opens that conversation with the question in the input, unsent; the cross is 不感兴趣. Above the
+         recommended questions, whose first stays the placeholder. Shown whenever there are some, recommendations on or off. -->
+    <StackPanel Name="OpenQuestionPanel" Margin="0,18,0,0" Spacing="6" IsVisible="{Binding HasOpenQuestions}" views:Motion.Appear="Fade">
+      <TextBlock Classes="caption" Margin="4,0,0,0" Text="{x:Static t:UiText.OpenQuestionsHeading}" />
+      <Border Classes="card recommendations" Padding="4">
+        <ItemsControl Name="OpenQuestionList" ItemsSource="{Binding OpenQuestions}"
+                      AutomationProperties.Name="{x:Static t:UiText.OpenQuestionsListName}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WaitingQuestionViewModel">
+              <DockPanel Classes="recommendation-row">
+                <Button DockPanel.Dock="Right" Name="DismissOpenQuestionButton" Classes="quiet small recommendation-ignore" VerticalAlignment="Center" Margin="4,0,4,0"
+                        Command="{Binding DismissCommand}" ToolTip.Tip="{x:Static t:UiText.IgnoreRecommendation}"
+                        AutomationProperties.Name="{Binding DismissName}">
+                  <PathIcon Data="{StaticResource IconClose}" />
+                </Button>
+                <Button Name="OpenQuestionButton" Classes="entry recommendation" Padding="12,8" Command="{Binding AskCommand}"
+                        AutomationProperties.Name="{Binding AskName}" ToolTip.Tip="{x:Static t:UiText.AskOpenQuestionTip}">
+                  <DockPanel>
+                    <PathIcon Classes="entry-icon" Data="{StaticResource IconReturn}" />
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="recommended-question" Text="{Binding Text}" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption" Text="{Binding ConversationText}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </DockPanel>
+                </Button>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+
+    <StackPanel Name="RecommendationPanel" Margin="0,18,0,0" Spacing="6"
                 IsVisible="{Binding ShowsRecommendations}" views:Motion.Appear="Fade">
       <DockPanel Margin="4,0,0,0">
         <Button DockPanel.Dock="Right" Name="RefreshRecommendationsButton" Classes="quiet small" Command="{Binding RefreshCommand}"
@@ -74,21 +113,11 @@
         </ItemsControl>
       </Border>
 
-      <StackPanel Name="RecommendationBusyLine" Orientation="Horizontal" Spacing="8" Margin="4,2,0,0" IsVisible="{Binding ShowsBusyLine}">
-        <views:ActivitySpinner Classes="suggest-spinner" VerticalAlignment="Center" />
-        <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding BusyText}" />
-      </StackPanel>
+      <views:HintRequestView Name="RecommendationHints" Margin="4,2,0,0" DataContext="{Binding Hints}" IsVisible="{Binding ShowsAny, FallbackValue=False}" />
 
       <TextBlock Name="RecommendationEmptyHint" Classes="caption" Margin="4,2,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.NoRecommendationsYet}"
                  IsVisible="{Binding ShowsEmptyHint}" />
-
-      <WrapPanel Name="RecommendationNoteLine" Margin="4,2,0,0" ItemSpacing="4" IsVisible="{Binding HasNote}">
-        <TextBlock Name="RecommendationNote" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,4,0" Text="{Binding Note}" />
-        <Button Name="RetryRecommendationsButton" Classes="quiet small" Content="{x:Static t:UiText.Retry}" Command="{Binding RefreshCommand}"
-                IsVisible="{Binding NoteCanRetry}" AutomationProperties.Name="{x:Static t:UiText.RetryRecommendationsName}" />
-        <Button Name="RecommendationSettingsButton" Classes="quiet small" Content="{x:Static t:UiText.OpenSettingsLink}"
-                Command="{Binding OpenSettingsCommand}" IsVisible="{Binding NoteNeedsSettings}" />
-      </WrapPanel>
+    </StackPanel>
     </StackPanel>
     </ScrollViewer>
   </Grid>

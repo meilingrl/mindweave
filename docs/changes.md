@@ -18,6 +18,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.9 · 2026-12-05
+
+- Added (return-and-review increment 2, R4): 新会话 shows 未解决的问题 above 推荐问题: up to 3 questions left open by the newest recaps in the workspace, each with a line naming its conversation. Clicking one opens that conversation with the question in the input box, unsent; once a question is sent from there, changed or not, it counts as asked and leaves every list. Its × ends it, as 不感兴趣 does in the network
+- Added (R4): in the network's details, each question under 未解决的问题（n） is now a button that does the same; 不感兴趣 stays on its own line under it
+- Added (R3): a branch's entry under the answer it left from (从这里分出的探索) shows the branch's recap: its key points, each starting with ·, then a line 未解决：… when it has questions left open. It updates when the recap changes or a question ends
+- Changed (health check C3-6): recommended questions on 新会话 and recommended nodes in the network share one helper for the busy line, the note, 重试 and the settings button; they look and work as before
+- Documents: you passed the hand test and the look of the list and the branch entry (2026-12-05)
+- Try: `scripts/daily.sh trial`, leave it open a minute, then click 新会话: the questions left open are above 推荐问题. Click one: its conversation opens with the question in the input box. In Mindweave (the network), open a branch's parent: the branch's entry under its answer shows the recap
+- Not verified: Windows, until CI runs on this push; recaps of branches with a real model in daily use. No migration: the schema stays v25
+
 ## 0.7.8 · 2026-12-04
 
 - Added (quoting step 2, requirements §10.11.1, architecture §18, D-058): on macOS, Mindweave stays running when its window closes, with a quote-mark item in the menu bar; "打开 Mindweave" or the Dock icon brings the window back, and "退出" quits through the usual questions

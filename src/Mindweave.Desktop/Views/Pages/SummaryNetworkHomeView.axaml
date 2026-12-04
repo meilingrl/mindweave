@@ -106,18 +106,8 @@
       </WrapPanel>
     </DockPanel>
     <!-- 换一批推荐 running, or the background preparing while none is drawn; then a quiet line when it did not work. -->
-    <StackPanel DockPanel.Dock="Top" Name="RecommendedNodesBusyLine" Orientation="Horizontal" Spacing="8" Margin="2,0,0,8"
-                IsVisible="{Binding ShowsRecommendationBusy}">
-      <views:ActivitySpinner Classes="suggest-spinner" VerticalAlignment="Center" />
-      <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding RecommendationBusyText}" />
-    </StackPanel>
-    <WrapPanel DockPanel.Dock="Top" Name="RecommendedNodesNoteLine" Margin="2,0,0,8" ItemSpacing="4" IsVisible="{Binding HasRecommendationNote}">
-      <TextBlock Name="RecommendedNodesNote" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,4,0" Text="{Binding RecommendationNote}" />
-      <Button Name="RetryRecommendedNodesButton" Classes="quiet small" Content="{x:Static t:UiText.Retry}" Command="{Binding RefreshRecommendationsCommand}"
-              IsVisible="{Binding RecommendationNoteCanRetry}" AutomationProperties.Name="{x:Static t:UiText.RetryRecommendedNodesName}" />
-      <Button Name="RecommendedNodesSettingsButton" Classes="quiet small" Content="{x:Static t:UiText.OpenSettingsLink}"
-              Command="{Binding OpenSettingsCommand}" IsVisible="{Binding RecommendationNoteNeedsSettings}" />
-    </WrapPanel>
+    <views:HintRequestView DockPanel.Dock="Top" Name="RecommendedNodesHints" Margin="2,0,0,8" DataContext="{Binding RecommendationHints}"
+                           IsVisible="{Binding ShowsAny, FallbackValue=False}" />
     <!-- 建议关联 running, then a quiet line when it stored nothing: why, with 重试 or a way to the settings (never a dialog). -->
     <StackPanel DockPanel.Dock="Top" Name="LinkSuggestionsBusyLine" Orientation="Horizontal" Spacing="8" Margin="2,0,0,8"
                 IsVisible="{Binding Suggestions.IsRunning, FallbackValue=False}">
@@ -214,8 +204,13 @@
                 <DataTemplate x:DataType="vm:RecapQuestionItem">
                   <!-- The question has the panel's whole width; 不感兴趣 sits on its own line under it (the owner, 2026-12-04). -->
                   <StackPanel Margin="0,0,0,4">
-                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                    <Button Classes="quiet small" HorizontalAlignment="Left"
+                    <!-- A click asks it in its conversation: opened with the question in the input, nothing sent (§10.10.3). -->
+                    <Button Name="AskQuestionButton" Classes="entry" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,4"
+                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).AskQuestionCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}" ToolTip.Tip="{x:Static t:UiText.AskOpenQuestionTip}" AutomationProperties.Name="{Binding AskName}">
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    </Button>
+                    <Button Name="DismissQuestionButton" Classes="quiet small" HorizontalAlignment="Left"
                             Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).DismissQuestionCommand, FallbackValue={x:Null}}"
                             CommandParameter="{Binding}"
                             Content="{x:Static t:UiText.IgnoreRecommendation}" AutomationProperties.Name="{Binding DismissName}" />

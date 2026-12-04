@@ -11,12 +11,32 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// branch keeps its entry, marked (D-021).
 /// </summary>
 /// <param name="Text">The sentence it left from; the title of a continuation, which left from none.</param>
-public sealed record BranchEntry(ConversationId Child, string Text, bool Archived = false, bool IsContinuation = false)
+/// <param name="Recap">The branch's recap once it has one (R3): its key points, then its questions left open.</param>
+public sealed record BranchEntry(ConversationId Child, string Text, bool Archived = false, bool IsContinuation = false, BranchRecap? Recap = null)
 {
     /// <summary>A sentence in quotation marks, a title without.</summary>
     public string Named => IsContinuation ? Text : UiText.Quoted(Text);
 
-    public string Label => Named + (Archived ? " · " + UiText.ArchivedMarker : string.Empty);
+    public bool HasRecap => Recap is not null;
+
+    public string Label => Named + (Archived ? " · " + UiText.ArchivedMarker : string.Empty) + (Recap is { } recap ? " · " + recap.Spoken : string.Empty);
+}
+
+/// <summary>
+/// A branch's recap as its entry in the parent shows it (requirements §10.10, return-and-review.md R3): the key points one
+/// per line, then the questions left open in one line. Plain text, so an entry compares by value and a reload that
+/// finds the same recap keeps the row.
+/// </summary>
+public sealed record BranchRecap(string KeyPoints, string? Questions)
+{
+    public bool HasQuestions => Questions is not null;
+
+    public string Spoken => Questions is null ? KeyPoints.Replace('\n', ' ') : KeyPoints.Replace('\n', ' ') + " " + Questions;
+
+    public static BranchRecap? Of(Application.Recaps.ConversationRecap? recap) =>
+        recap is null || recap.KeyPoints.Count == 0 && recap.Questions.Count == 0 ? null : new BranchRecap(
+            string.Join('\n', recap.KeyPoints.Select(UiText.RecapPoint)),
+            recap.Questions.Count == 0 ? null : UiText.BranchOpenQuestions(recap.Questions.Select(q => q.Text)));
 }
 
 /// <summary>

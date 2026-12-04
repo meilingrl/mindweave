@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Storage;
@@ -47,40 +48,85 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             cancellationToken);
 
     public Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken) =>
-        database.ReadAsync(
+        database.ReadAsync(connection => Read(connection, conversation), cancellationToken);
+
+    public Task<IReadOnlyDictionary<ConversationId, ConversationRecap>> GetManyAsync(IReadOnlyCollection<ConversationId> conversations, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyDictionary<ConversationId, ConversationRecap>>(
             connection =>
             {
-                var id = ("$c", (object?)conversation.ToString());
-                using var command = connection.Command(null, """
-                    SELECT key_points, covers_seq, generation_id, generated_at FROM recap WHERE conversation_id = $c;
-                    """, id);
-                using var reader = command.ExecuteReader();
-                if (!reader.Read())
+                var recaps = new Dictionary<ConversationId, ConversationRecap>();
+                foreach (var conversation in conversations.Distinct())
                 {
-                    return null;
+                    if (Read(connection, conversation) is { } recap)
+                    {
+                        recaps[conversation] = recap;
+                    }
                 }
 
-                var keyPoints = JsonSerializer.Deserialize<List<string>>(reader.GetString(0)) ?? [];
-                var coversSeq = reader.GetInt32(1);
-                var generation = Guid.ParseExact(reader.GetString(2), "D");
-                var at = reader.Time(3);
-
-                using var questions = connection.Command(null, """
-                    SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
-                    """, id);
-                using var rows = questions.ExecuteReader();
-                var open = new List<OpenQuestion>();
-                while (rows.Read())
-                {
-                    open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
-                }
-
-                var later = connection.Scalar<long>(null, """
-                    SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
-                    """, id, ("$covers", coversSeq)) > 0;
-                return (ConversationRecap?)new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
+                return recaps;
             },
             cancellationToken);
+
+    public Task<IReadOnlyList<WaitingQuestion>> OpenQuestionsAsync(WorkspaceId workspace, int limit, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<WaitingQuestion>>(
+            connection =>
+            {
+                // Newest recap first, each recap's questions in the order written; an archived conversation's wait (§10.10.3).
+                using var command = connection.Command(null, $"""
+                    SELECT q.id, q.conversation_id, q.question, c.title
+                    FROM recap_question q
+                    JOIN recap p ON p.conversation_id = q.conversation_id
+                    JOIN conversation c ON c.id = q.conversation_id
+                    WHERE c.workspace_id = $ws AND q.state = 'open' AND NOT {SqliteArchive.HiddenCondition("q.conversation_id")}
+                    ORDER BY p.generated_at DESC, q.conversation_id, q.seq, q.rowid
+                    LIMIT $limit;
+                    """, ("$ws", workspace.ToString()), ("$limit", limit));
+                using var reader = command.ExecuteReader();
+                var list = new List<WaitingQuestion>();
+                while (reader.Read())
+                {
+                    var conversation = ConversationId.Parse(reader.GetString(1));
+                    list.Add(new WaitingQuestion(
+                        new OpenQuestion(OpenQuestionId.Parse(reader.GetString(0)), conversation, reader.GetString(2), OpenQuestionState.Open),
+                        reader.IsDBNull(3) ? null : reader.GetString(3)));
+                }
+
+                return list;
+            },
+            cancellationToken);
+
+    private static ConversationRecap? Read(SqliteConnection connection, ConversationId conversation)
+    {
+        var id = ("$c", (object?)conversation.ToString());
+        using var command = connection.Command(null, """
+            SELECT key_points, covers_seq, generation_id, generated_at FROM recap WHERE conversation_id = $c;
+            """, id);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+        {
+            return null;
+        }
+
+        var keyPoints = JsonSerializer.Deserialize<List<string>>(reader.GetString(0)) ?? [];
+        var coversSeq = reader.GetInt32(1);
+        var generation = Guid.ParseExact(reader.GetString(2), "D");
+        var at = reader.Time(3);
+
+        using var questions = connection.Command(null, """
+            SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
+            """, id);
+        using var rows = questions.ExecuteReader();
+        var open = new List<OpenQuestion>();
+        while (rows.Read())
+        {
+            open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
+        }
+
+        var later = connection.Scalar<long>(null, """
+            SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
+            """, id, ("$covers", coversSeq)) > 0;
+        return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
+    }
 
     public Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapMark>>(

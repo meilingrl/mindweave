@@ -166,6 +166,37 @@ public class RecapTests
         Assert.Equal([kept], (await store.MarksAsync(h.Workspace, Ct)).Keys);
     }
 
+    [Fact]
+    public async Task Open_questions_list_the_newest_recap_first_leave_out_archived_and_ended_ones_and_keep_the_limit()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (older, olderAnswer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        var (newer, newerAnswer) = await h.RootWithAnswerAsync("火车多快");
+        var (archived, archivedAnswer) = await h.RootWithAnswerAsync("铁路何时出现");
+        var store = h.Get<IRecapStore>();
+        var recaps = h.Get<IRecaps>();
+        var at = DateTimeOffset.UtcNow;
+        Assert.True(await store.SaveAsync(older, Draft("要点", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), olderAnswer.Seq, Guid.NewGuid(), at, Ct));
+        Assert.True(await store.SaveAsync(newer, Draft("要点", "高铁为什么快？", "磁悬浮能多快？"), newerAnswer.Seq, Guid.NewGuid(), at.AddMinutes(1), Ct));
+        Assert.True(await store.SaveAsync(archived, Draft("要点", "第一条铁路在哪？"), archivedAnswer.Seq, Guid.NewGuid(), at.AddMinutes(2), Ct));
+        Assert.True((await h.Conversations.ArchiveAsync(archived, Ct)).Archived);
+        var first = (await store.GetAsync(newer, Ct))!.Questions[0];
+        Assert.True(await recaps.EndQuestionAsync(h.Workspace, first.Id, OpenQuestionState.Asked, Ct));
+
+        var listed = await recaps.OpenQuestionsAsync(h.Workspace, 3, Ct);
+
+        Assert.Equal(["磁悬浮能多快？", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"], listed.Select(q => q.Question.Text));
+        Assert.Equal([newer, older, older], listed.Select(q => q.Question.Conversation));
+        Assert.Equal(2, (await recaps.OpenQuestionsAsync(h.Workspace, 2, Ct)).Count);
+        var shown = (await h.Conversations.ListAsync(h.Workspace, Ct)).Single(c => c.Conversation.Id == newer).Conversation.Title;
+        Assert.Equal(shown, listed[0].ConversationTitle);
+
+        var many = await recaps.GetManyAsync([older, newer, older], Ct);
+        Assert.Equal(2, many.Count);
+        Assert.Equal(newer, many[newer].Conversation);
+        Assert.Empty(await recaps.GetManyAsync([], Ct));
+    }
+
     // ── The check ─────────────────────────
 
     [Fact]
