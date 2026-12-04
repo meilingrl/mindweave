@@ -12,6 +12,7 @@
 #   scripts/daily.sh app                               (re)install ~/Applications/Mindweave.app from the current build
 #   scripts/daily.sh backup                            copy the daily database to the backup folder
 #   scripts/daily.sh status                            builds, data schema, latest backups
+#   scripts/daily.sh signing                           create, once, the local certificate the daily builds are signed with
 #
 # Launch it from ~/Applications/Mindweave.app (Dock, Launchpad, Spotlight). That bundle stays at one path for good:
 # publish and rollback replace only its Contents folder, so a Dock icon pinned to it keeps working across updates.
@@ -30,7 +31,12 @@
 # Environment: MINDWEAVE_DAILY_HOME (builds; default ~/Applications/Mindweave-daily),
 # MINDWEAVE_DAILY_APP (the launcher bundle; default ~/Applications/Mindweave.app),
 # MINDWEAVE_DAILY_BACKUP_DIR (database copies and attachment originals; default ~/Documents/Mindweave-daily-backups; best on another drive),
-# MINDWEAVE_DAILY_DATA (daily data directory; for testing this script only).
+# MINDWEAVE_DAILY_DATA (daily data directory; for testing this script only),
+# MINDWEAVE_SIGNING_KEYCHAIN (the keychain holding the signing certificate; default the login keychain; for testing only).
+#
+# Signing (D-057): macOS ties permissions such as Accessibility to an application's signature. publish, app, rollback
+# and trial sign the bundle with one self-signed certificate that `signing` creates, so a permission given once lasts
+# across builds. Without that certificate the bundle stays as the build made it, and macOS may ask again after a publish.
 set -euo pipefail
 
 CHANNEL="claude-auto"
@@ -48,6 +54,8 @@ LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
 BACKUP_DIR="${MINDWEAVE_DAILY_BACKUP_DIR:-$HOME/Documents/Mindweave-daily-backups}"
 DATA="${MINDWEAVE_DAILY_DATA:-$HOME/Library/Application Support/Mindweave/$CHANNEL}"
 DB="$DATA/mindweave.db"
+SIGNING_NAME="Mindweave Local Signing"
+SIGNING_KEYCHAIN="${MINDWEAVE_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 KEEP_RELEASES=3
 KEEP_BACKUPS=60
 
@@ -203,9 +211,85 @@ install_bundle() {
   mv "$staging" "$contents"
   rm -rf "$old"
   # Tell Launch Services the bundle changed so the Dock, Spotlight and Finder show the new version at once.
+  sign_bundle "$APP_BUNDLE"
   touch "$APP_BUNDLE"
   [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$APP_BUNDLE" >/dev/null 2>&1 || true
   note "launcher: $APP_BUNDLE -> $(basename "$rel")"
+}
+
+has_signing() {
+  security find-identity -p codesigning "$SIGNING_KEYCHAIN" 2>/dev/null | grep -qF "\"$SIGNING_NAME\""
+}
+
+# Signs a bundle with the local certificate, so macOS sees each build as the same application. Never fatal: an unsigned
+# bundle still runs; it only loses the permissions given to earlier builds.
+sign_bundle() {
+  local bundle="$1" log
+  if ! has_signing; then
+    note "not signed (no local certificate): macOS may ask for the Accessibility permission again; to stop that, run: scripts/daily.sh signing"
+    return 0
+  fi
+  log="$(mktemp "${TMPDIR:-/tmp}/mindweave-sign.XXXXXX")"
+  # --deep signs the libraries in Contents/MacOS first. No hardened runtime: .NET needs its JIT, and nothing is notarized.
+  if codesign --force --deep --sign "$SIGNING_NAME" --keychain "$SIGNING_KEYCHAIN" "$bundle" >"$log" 2>&1 \
+      && codesign --verify --deep --strict "$bundle" >>"$log" 2>&1; then
+    note "signed with \"$SIGNING_NAME\": $(basename "$bundle")"
+    rm -f "$log"
+  else
+    tail -5 "$log" >&2
+    note "signing failed (log: $log); the bundle runs, but macOS may ask for the Accessibility permission again"
+  fi
+}
+
+# Creates the local code-signing certificate, once, after saying what it is and how to remove it.
+cmd_signing() {
+  local remove="security delete-identity -c \"$SIGNING_NAME\" \"$SIGNING_KEYCHAIN\""
+  if has_signing; then
+    note "the certificate \"$SIGNING_NAME\" is already in $SIGNING_KEYCHAIN; nothing to do"
+    note "to remove it: $remove"
+    return 0
+  fi
+  cat <<TEXT
+This creates, once, in $SIGNING_KEYCHAIN:
+  a private key and a self-signed certificate named "$SIGNING_NAME",
+  usable for code signing only, valid for 10 years.
+
+publish, app, rollback and trial then sign the Mindweave bundles with it, so macOS treats every daily build
+as the same application and keeps the Accessibility permission you gave it. The certificate is trusted for
+nothing else, it signs nothing but these bundles, and nothing is sent anywhere.
+
+If macOS asks whether codesign may use the key, choose "Always Allow".
+
+To remove it later:
+  $remove
+Builds are then no longer signed, and macOS asks for the permission again after the next publish.
+
+TEXT
+  local answer
+  read -r -p "Create it? [y/N] " answer || true
+  [[ "$answer" == [yY] ]] || die "nothing created"
+
+  local tmp pass
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/mindweave-signing.XXXXXX")"
+  # The key exists outside the keychain only in this folder, and only until the import.
+  trap "rm -rf $(printf '%q' "$tmp")" EXIT
+  pass="$(/usr/bin/openssl rand -hex 16)"
+  printf '%s\n' "[req]" "distinguished_name = dn" "prompt = no" "x509_extensions = ext" \
+    "[dn]" "CN = $SIGNING_NAME" \
+    "[ext]" "basicConstraints = critical, CA:false" "keyUsage = critical, digitalSignature" \
+    "extendedKeyUsage = critical, codeSigning" "subjectKeyIdentifier = hash" >"$tmp/req.conf"
+  # /usr/bin/openssl (LibreSSL) writes a PKCS#12 the keychain can import; a newer OpenSSL would need -legacy for that.
+  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$tmp/req.conf" \
+      -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>"$tmp/openssl.log" \
+    && /usr/bin/openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -name "$SIGNING_NAME" \
+      -out "$tmp/identity.p12" -passout "pass:$pass" 2>>"$tmp/openssl.log" \
+    || { cat "$tmp/openssl.log" >&2; die "could not make the certificate; nothing created"; }
+  # -T lets codesign use the key without asking each time.
+  security import "$tmp/identity.p12" -k "$SIGNING_KEYCHAIN" -f pkcs12 -P "$pass" -T /usr/bin/codesign >/dev/null \
+    || die "could not add the certificate to $SIGNING_KEYCHAIN; nothing created"
+  has_signing || die "the certificate was added, but codesign cannot find it; remove it with: $remove"
+  note "created \"$SIGNING_NAME\" in $SIGNING_KEYCHAIN"
+  note "the next publish (or: scripts/daily.sh app) signs the daily build with it; give that build the Accessibility permission once more"
 }
 
 bundle_release() { cat "$APP_BUNDLE/Contents/Resources/release-name" 2>/dev/null || true; }
@@ -295,6 +379,7 @@ cmd_trial() {
     version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
     info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$trial/Mindweave Trial.app/Contents/Info.plist"
     plutil -lint -s "$trial/Mindweave Trial.app/Contents/Info.plist" || die "generated Info.plist is invalid"
+    sign_bundle "$trial/Mindweave Trial.app"
   fi
   mkdir -p "$trial/data"
   if [[ -f "$DB" ]]; then
@@ -404,5 +489,6 @@ case "${1:-}" in
   app) cmd_app ;;
   backup) backup_db manual ;;
   status) cmd_status ;;
-  *) sed -n '2,10p' "$0"; exit 64 ;;
+  signing) cmd_signing ;;
+  *) sed -n '2,15p' "$0"; exit 64 ;;
 esac
