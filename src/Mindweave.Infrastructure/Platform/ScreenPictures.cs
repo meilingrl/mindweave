@@ -38,8 +38,8 @@ public static class ScreenPictures
 }
 
 /// <summary>
-/// Takes the picture with the system's own tool, <c>screencapture -i -s</c>: the crosshair the user knows from ⇧⌘4, Esc to
-/// leave, no sound. The picture goes through a file of its own in the temporary folder, removed at once.
+/// Takes the picture with the system's own tool, <c>screencapture -i -o</c> (D-058, owner: macOS's own): the crosshair and
+/// dimming the user knows from ⇧⌘4, Space for a whole window (without its shadow), Esc to leave, no sound. The picture goes through a file of its own in the temporary folder, removed at once.
 /// </summary>
 internal sealed partial class MacScreenCapture(ILogger logger) : IScreenCapture
 {
@@ -65,7 +65,7 @@ internal sealed partial class MacScreenCapture(ILogger logger) : IScreenCapture
         try
         {
             var start = new ProcessStartInfo("/usr/sbin/screencapture") { UseShellExecute = false };
-            foreach (var argument in new[] { "-i", "-s", "-x", file })
+            foreach (var argument in new[] { "-i", "-o", "-x", file })
             {
                 start.ArgumentList.Add(argument);
             }
