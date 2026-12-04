@@ -90,12 +90,13 @@ internal sealed class OutsideQuoting : IDisposable
             Menu = [_waiting, _ask, new NativeMenuItemSeparator(), _shortcutLine, new NativeMenuItemSeparator(), _open, _quit],
         };
         MacOSProperties.SetIsTemplateIcon(_item, true);
+
+        // Texts and icon first: the native item takes them when it is attached, and refuses an empty tooltip.
+        Rebind();
         if (Avalonia.Application.Current is { } app)
         {
             TrayIcon.SetIcons(app, [_item]);
         }
-
-        Rebind();
     }
 
     /// <summary>

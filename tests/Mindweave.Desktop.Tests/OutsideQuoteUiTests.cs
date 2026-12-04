@@ -302,6 +302,43 @@ public class OutsideQuoteUiTests
         }
     }
 
+    /// <summary>
+    /// The item has its tooltip, icon and every line when it is handed to the system: macOS's native item refuses an empty
+    /// tooltip, and that failure once stopped the start (the owner's trial, 2026-12-04). The headless item accepts one, so
+    /// this looks at the item at the moment it is attached.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_item_is_complete_when_it_is_attached()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out _, out _));
+        var application = Avalonia.Application.Current!;
+        (string? Tip, bool HasIcon, string[] Lines)? attached = null;
+        void OnChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == TrayIcon.IconsProperty && e.NewValue is TrayIcons { Count: > 0 } icons)
+            {
+                var item = icons[0];
+                attached = (item.ToolTipText, item.Icon is not null, [.. item.Menu!.Items.OfType<NativeMenuItem>()
+                    .Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header ?? "(none)")]);
+            }
+        }
+
+        application.PropertyChanged += OnChanged;
+        try
+        {
+            var (_, quoting) = await OpenAsync(app);
+            using var owned = quoting;
+            Assert.NotNull(attached);
+            Assert.Equal("Mindweave", attached.Value.Tip);
+            Assert.True(attached.Value.HasIcon);
+            Assert.Equal(["没有等待中的引用", "就引用提问…", "引用选中的文字：⌃⌥Q", "打开 Mindweave", "退出"], attached.Value.Lines);
+        }
+        finally
+        {
+            application.PropertyChanged -= OnChanged;
+        }
+    }
+
     /// <summary>The window's close button: a close the platform asks for, which code cannot do through <c>Close()</c>.</summary>
     private static void CloseAsUser(Window window)
     {

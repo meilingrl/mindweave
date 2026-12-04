@@ -109,7 +109,18 @@ public sealed partial class App : Avalonia.Application
         {
             if (e.PropertyName == nameof(RootViewModel.Current) && watched?.Current is ShellViewModel)
             {
-                quoting.Ready();
+                // Quoting from outside is an addition: if the system's item or shortcut fails, it is logged and Mindweave
+                // runs without them. It runs inside showing the start page, so a failure here must never fail the start.
+                try
+                {
+                    quoting.Ready();
+                }
+#pragma warning disable CA1031 // Any failure of the native item or shortcut leaves the app running without them.
+                catch (Exception ex)
+#pragma warning restore CA1031
+                {
+                    DesktopLog.Swallowed(ex);
+                }
             }
         }
 
