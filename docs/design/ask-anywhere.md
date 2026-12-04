@@ -90,6 +90,7 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-12-04 | The shortcut is ⌃⌥Q (owner), as built. Changing it in Settings comes with the Settings section. |
 | 2026-12-04 | The daily build is signed with one local certificate (owner: "Local certificate"), so one Accessibility grant lasts across daily builds. `scripts/daily.sh signing` creates it once in the owner's login keychain, saying what it creates and how to remove it; the owner runs it before the next publish (D-057). |
 | 2026-12-04 | Mindweave stays in the Dock while its window is closed (owner: "Always in the Dock", against Claude's suggestion of leaving the Dock). Clicking the Dock icon opens the window again; the menu-bar item stays as well. |
+| 2026-12-04 | Quoting step 2, quotes from outside: look approved (owner: "Passes"), judged from the screenshots of the permission explanation, the box near the pointer, the panel, the sent question and the composer's offer. It merges after the owner's hand test, which also serves as the trial of migration 24. |
 
 ## 6. Set aside
 
