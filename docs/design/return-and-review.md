@@ -90,6 +90,8 @@ What follows: a recap exists only for older, heavier conversations. Right after 
 
 Considered: on leaving a conversation (the writer's first recommendation; a request per visit, most of them never read); after every answer; only when a place needs to show it.
 
+Open, from the owner's trial of 2026-12-04 (not changed yet; to be discussed): it was hard to find which dot had a recap, and once found, it was not clear why that conversation was chosen. It was not an important one, and the owner had little memory of it.
+
 ### R3 Returning from a branch (2026-11-25)
 
 - The immediate return stays as it is: the parent opens at the selected passage, highlighted, and nothing else is added.
