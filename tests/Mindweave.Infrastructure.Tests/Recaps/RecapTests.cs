@@ -82,6 +82,33 @@ public class RecapTests
         Assert.Null(RecapPrompt.SelectInput("蒸汽机车", messages[..2], earlier, []));
     }
 
+    [Fact]
+    public void A_long_answer_keeps_its_opening_the_headings_of_what_is_left_out_and_its_end_and_says_it_is_complete()
+    {
+        // The owner's trial (2026-12-04): a 9,000-character answer cut at its opening read as one that stopped mid-way, and
+        // the recap asked for the rest.
+        var section = string.Concat(Enumerable.Repeat("这一层讲的是角色词和口径。\n", 120));
+        var answer = "开头：先建立词汇。\n" + section + "## 第 3 层：半导体角色词\n" + section + "**易混的词**\n" + section
+            + "## 建议的阅读顺序\n" + section + "结尾：按这个顺序就不会晕。";
+        Assert.True(answer.Length > RecapPrompt.MessageChars);
+
+        var cut = RecapPrompt.Cut(answer);
+
+        Assert.True(cut.Length <= RecapPrompt.MessageChars, $"{cut.Length}");
+        Assert.StartsWith("开头：先建立词汇。", cut, StringComparison.Ordinal);
+        Assert.EndsWith("结尾：按这个顺序就不会晕。", cut, StringComparison.Ordinal);
+        Assert.Contains("原消息是完整的", cut, StringComparison.Ordinal);
+        Assert.Contains("\n## 第 3 层：半导体角色词\n", cut, StringComparison.Ordinal);
+        Assert.Contains("\n**易混的词**\n", cut, StringComparison.Ordinal);
+        Assert.Contains("\n## 建议的阅读顺序\n", cut, StringComparison.Ordinal);
+
+        var plain = RecapPrompt.Cut(string.Concat(Enumerable.Repeat("没有小标题的一行。\n", 800)));
+        Assert.True(plain.Length <= RecapPrompt.MessageChars);
+        Assert.Contains("原消息是完整的。】", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("小标题：", plain, StringComparison.Ordinal);
+        Assert.Equal("短", RecapPrompt.Cut("短"));
+    }
+
     // ── The store ─────────────────────────
 
     [Fact]

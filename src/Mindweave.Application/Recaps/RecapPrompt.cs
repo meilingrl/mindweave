@@ -32,10 +32,17 @@ public sealed record RecapInput(
 public static partial class RecapPrompt
 {
     /// <summary>All the messages sent together, at most this many characters; the newest are kept.</summary>
-    public const int InputChars = 12_000;
+    public const int InputChars = 16_000;
 
-    /// <summary>Each message is cut to this many characters.</summary>
-    public const int MessageChars = 3_000;
+    /// <summary>
+    /// A longer message is cut to this many characters: its opening, the headings of the part left out, and its end
+    /// (<see cref="Cut"/>). A message cut at its opening alone read as an answer that stopped, and the model asked for the
+    /// rest (owner's trial, 2026-12-04).
+    /// </summary>
+    public const int MessageChars = 5_000;
+
+    /// <summary>The share of <see cref="MessageChars"/> kept from a long message's end.</summary>
+    private const double EndShare = 0.2;
 
     /// <summary>Key points kept at most.</summary>
     public const int MaxKeyPoints = 2;
@@ -88,9 +95,91 @@ public static partial class RecapPrompt
         return new RecapInput(ConversationRules.Shorten(name, RecommendationPrompt.TitleLength), earlier, kept, sent.Count - kept.Count, last, avoided);
     }
 
-    /// <summary>At most <see cref="MessageChars"/> characters, line breaks kept, with "…" when cut.</summary>
-    private static string Cut(string text) =>
-        ConversationRules.FirstTextElements(text, MessageChars).Length == text.Length ? text : ConversationRules.FirstTextElements(text, MessageChars - 1) + "…";
+    /// <summary>
+    /// At most <see cref="MessageChars"/> text elements. A longer message keeps its opening and its end, each cut at a line
+    /// break where one is near; between them a mark says how much was left out and that the message itself is complete,
+    /// followed by the headings of the part left out, as many as fit, so the model sees what the answer went on to cover.
+    /// </summary>
+    public static string Cut(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var info = new StringInfo(text);
+        var length = info.LengthInTextElements;
+        if (length <= MessageChars)
+        {
+            return text;
+        }
+
+        var endLength = (int)(MessageChars * EndShare);
+        var end = info.SubstringByTextElements(length - endLength);
+        var endBreak = end.IndexOf('\n', StringComparison.Ordinal);
+        if (endBreak >= 0 && endBreak < end.Length / 4)
+        {
+            end = end[(endBreak + 1)..];
+        }
+
+        // The opening and the headings share what the end and the marks leave. The mark is counted at its longest: the
+        // number of characters left out has no more digits than the whole length.
+        var overhead = Length(LeftOut(length, withHeadings: true)) + Length(T("[…]", "【……】")) + 4;
+        var room = MessageChars - Length(end) - overhead;
+        var opening = info.SubstringByTextElements(0, room * 4 / 5);
+        var openingBreak = opening.LastIndexOf('\n');
+        if (openingBreak > opening.Length * 4 / 5)
+        {
+            opening = opening[..openingBreak];
+        }
+
+        var headingRoom = room - Length(opening);
+        var middle = info.SubstringByTextElements(Length(opening), length - Length(end) - Length(opening));
+        var headings = new List<string>();
+        var used = 0;
+        foreach (var line in middle.Split('\n'))
+        {
+            var heading = line.Trim();
+            if (!Heading().IsMatch(heading))
+            {
+                continue;
+            }
+
+            var size = Length(heading) + 1;
+            if (used + size > headingRoom)
+            {
+                break;
+            }
+
+            headings.Add(heading);
+            used += size;
+        }
+
+        var left = length - Length(opening) - Length(end) - used;
+        var cut = new StringBuilder(opening.TrimEnd()).Append('\n').Append(LeftOut(left, headings.Count > 0)).Append('\n');
+        foreach (var heading in headings)
+        {
+            cut.Append(heading).Append('\n');
+        }
+
+        if (headings.Count > 0)
+        {
+            cut.Append(T("[…]", "【……】")).Append('\n');
+        }
+
+        return cut.Append(end.TrimStart('\n')).ToString();
+    }
+
+    private static int Length(string text) => new StringInfo(text).LengthInTextElements;
+
+    private static string LeftOut(int characters, bool withHeadings)
+    {
+        var count = characters.ToString(CultureInfo.InvariantCulture);
+        return withHeadings
+            ? T($"[About {count} characters left out here; the message itself is complete. Its headings in that part:]",
+                $"【此处略去约 {count} 字，原消息是完整的。略去部分的小标题：】")
+            : T($"[About {count} characters left out here; the message itself is complete.]", $"【此处略去约 {count} 字，原消息是完整的。】");
+    }
+
+    /// <summary>A Markdown heading, or a line that is bold text only.</summary>
+    [GeneratedRegex(@"^(?:#{1,6}\s+\S.*|\*\*[^*\n]{1,80}\*\*[:\uFF1A]?)$")]
+    private static partial Regex Heading();
 
     public static ChatRequest Request(Core.Models.ModelSnapshot model, RecapInput input)
     {

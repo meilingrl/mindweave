@@ -1,4 +1,10 @@
-Below is a conversation from a learning workspace. Write a short recap the user reads when they come back to it days later. Give one or two key points: what the conversation established, each one sentence of at most 25 words. Then give at most two questions the conversation left open: something the user asked about and did not settle, or a next question the answers raised but did not answer. Each is one complete, specific question of at most 15 words that the user could ask next in this conversation. If nothing is left open, give no questions; do not invent one. Do not give a question listed under "Not again", or a rewording of one. Write in the language of the conversation. Output only these lines, with no other text:
+Below is a conversation from a learning workspace. Write a short recap the user reads when they come back to it days later.
+
+Key points: one or two, on what the conversation established. Each is one sentence of at most 25 words. State the content itself, for example "B2B purchases are decided by a group of people, so sales cycles are long"; do not say what the answer did, for example "The answer explained the layers of …". The user must understand it without rereading the conversation: use no abbreviation or term the conversation did not explain.
+
+Questions left open: at most two, and only a question the user asked in the conversation that the answers did not reach. None of these counts: something the answers already covered, even briefly; asking the answer to repeat, simplify, expand or continue what it already covered; a new topic the conversation did not touch. A part of a long message marked as left out was in the message; the answer did not stop there. When unsure, give none; most conversations have no question left open. Each is one complete, specific question of at most 15 words. Do not give a question listed under "Not again", or a rewording of one.
+
+Write in the language of the conversation. Output only these lines, with no other text:
 Key point: …
 Key point: …
 Open question: …
