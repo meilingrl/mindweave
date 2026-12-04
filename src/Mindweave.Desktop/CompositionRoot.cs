@@ -70,6 +70,8 @@ public static class CompositionRoot
         // Quoting from outside (architecture §18.1): one of each per root, so a restore unregisters the old shortcut; tests give fakes.
         services.TryAddSingleton<Application.Quotes.IGlobalShortcut>(sp => GlobalShortcuts.ForPlatform(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Mindweave.GlobalShortcut")));
         services.TryAddSingleton<Application.Quotes.ISelectionReader>(sp => SelectionReaders.ForPlatform(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Mindweave.SelectionReader")));
+        services.TryAddSingleton<Application.Quotes.IScreenCapture>(sp => ScreenPictures.CaptureForPlatform(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Mindweave.ScreenCapture")));
+        services.TryAddSingleton<Application.Quotes.ITextRecognizer>(sp => ScreenPictures.RecognizerForPlatform(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Mindweave.TextRecognizer")));
         services.TryAddSingleton<IInAppRestore, UnavailableInAppRestore>(); // The application session registers itself first.
         services.TryAddSingleton<IInAppReset, UnavailableInAppReset>(); // So does it for a reset.
         services.TryAddSingleton<IViewSession, UnavailableViewSession>(); // So does it here.

@@ -29,6 +29,7 @@ public class CatchPolicyTests
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider.Prune"] = "The logger itself: logging must never stop the application.",
         ["Mindweave.Infrastructure/Platform/SystemAlertSound.cs::Sound.Play"] = "A missing system sound is not a failure: the visible hint is already shown.",
         ["Mindweave.Infrastructure/Resources/SkiaImageProcessor.cs::SkiaImageProcessor.Probe"] = "Bad bytes fail anywhere in the native codec; the result is \"not an image\", which the caller reports.",
+        ["Mindweave.Infrastructure/Resources/SkiaImageProcessor.cs::SkiaImageProcessor.IsBlank"] = "Bad bytes fail anywhere in the native codec; the result is \"not blank\", so the picture is shown as it is.",
         ["Mindweave.Infrastructure/Resources/SkiaImageProcessor.cs::SkiaImageProcessor.ScaleForSending"] = "Bad bytes fail anywhere in the native codec; the result is \"does not decode\", which the caller reports.",
         ["Mindweave.Infrastructure/Tools/GuardedPageFetcher.cs::GuardedPageFetcher.GoesThroughProxy"] = "An unreadable proxy setting means a direct connection, which gets every address check.",
     };

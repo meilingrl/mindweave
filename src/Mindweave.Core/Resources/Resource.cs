@@ -26,6 +26,12 @@ public enum ResourceOrigin
     /// <see cref="ResourceProvenance.External"/>.
     /// </summary>
     Mcp,
+
+    /// <summary>
+    /// A picture the user took of the screen as a quote (requirements §10.11.1, architecture §18.2), made a resource when its
+    /// question is sent; always <see cref="ResourceProvenance.External"/>, its recognized text a <see cref="DerivativeKind.Ocr"/>.
+    /// </summary>
+    Capture,
 }
 
 /// <summary>
@@ -76,6 +82,9 @@ public enum DerivativeKind
 
     /// <summary>An image scaled for sending; its bytes are a blob named by <see cref="ResourceDerivative.BlobHash"/>.</summary>
     ImageScaled,
+
+    /// <summary>The text the system recognized in a picture (a <see cref="ResourceOrigin.Capture"/>); its chunks are searched like a text's.</summary>
+    Ocr,
 }
 
 /// <summary>

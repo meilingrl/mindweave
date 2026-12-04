@@ -34,11 +34,21 @@ public sealed partial class ComposerQuote : ViewModelBase
 
     public string Text => _quote.Text;
 
-    /// <summary>The passage on one or a few lines, cut at <see cref="ShownLength"/>.</summary>
+    /// <summary>A picture taken from the screen: its thumbnail shows above its recognized text.</summary>
+    public QuotePicture? Picture => _quote.Picture;
+
+    public bool IsPicture => _quote.Picture is not null;
+
+    /// <summary>The passage, or a picture's recognized text, on one or a few lines, cut at <see cref="ShownLength"/>.</summary>
     public string Excerpt
     {
         get
         {
+            if (IsPicture && string.IsNullOrWhiteSpace(_quote.Text))
+            {
+                return UiText.PictureNoText;
+            }
+
             var flat = string.Join(' ', _quote.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             return flat.Length <= ShownLength ? flat : string.Concat(flat.AsSpan(0, ShownLength).TrimEnd(), "…");
         }
@@ -48,7 +58,7 @@ public sealed partial class ComposerQuote : ViewModelBase
     public partial string Note { get; set; }
 
     /// <summary>For a quote from outside: the application and window it came from.</summary>
-    public string? SourceLine => _quote.From is { } from ? UiText.QuoteSourceLine(from) : null;
+    public string? SourceLine => _quote.From is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;
 
     public bool HasSource => _quote.From is not null;
 

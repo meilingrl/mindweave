@@ -24,6 +24,33 @@ public static partial class UiText
         "No selected text could be read. Select some text and press the shortcut again.",
         "没能读到选中的文字。请选中文字后再按快捷键。");
 
+    // A picture of the screen (when no selected text could be read)
+    public static string PictureRecognizing => T("Recognizing text…", "正在识别文字…");
+    public static string PictureNoText => T("No text was recognized in the picture.", "图片中没有识别出文字。");
+    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
+        ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
+        : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
+    public static string ScreenSourceName => T("the screen", "屏幕");
+    public static string PictureNotSaved => T(
+        "This picture couldn’t be saved, so it isn’t kept.",
+        "这张图片无法保存，没有保留。");
+    public static string PictureBlank => T(
+        "The picture came out as one colour, so it isn’t kept. The app may protect what it shows (a video, a password field), or the screen recording permission is not in force yet.",
+        "截到的图片是一片纯色，没有保留。该应用可能保护了它显示的内容（视频、密码框），或者屏幕录制权限尚未生效。");
+    public static string PictureFailed => T(
+        "Couldn’t take a picture of the screen.",
+        "无法截取屏幕图片。");
+    public static string TakeRectangle => T("Take a rectangle instead", "改为截取区域");
+
+    // The permission (macOS screen recording), explained before the system asks
+    public static string ScreenAccessTitle => T("Allow Mindweave to take pictures of the screen", "允许 Mindweave 截取屏幕");
+    public static string ScreenAccessBody => T(
+        "When no selected text can be read, the shortcut lets you drag a rectangle on the screen and quotes its picture. macOS needs you to allow Mindweave in System Settings, under Privacy & Security (Screen & System Audio Recording). Mindweave takes a picture only of the rectangle you drag, and nothing leaves your Mac until you send a question. Without it, text quotes still work, and you can paste a screenshot into the quote panel.",
+        "读不到选中的文字时，快捷键让你在屏幕上拖出一个区域，并引用它的图片。macOS 需要你在系统设置的“隐私与安全性”中允许 Mindweave（“录屏与系统录音”）。Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。不允许时，文字引用照常可用，也可以把截图粘贴到引用面板中。");
+    public static string ScreenAccessWaiting => T(
+        "Turn on Mindweave in the list. macOS applies it after Mindweave restarts: quit Mindweave from the menu bar and open it again, then press the shortcut.",
+        "在列表中打开 Mindweave。macOS 在 Mindweave 重新启动后才会生效：从菜单栏退出 Mindweave 再重新打开，然后按快捷键。");
+
     // The permission (macOS accessibility), explained before the system asks
     public static string AccessTitle => T("Allow Mindweave to read selected text", "允许 Mindweave 读取选中的文字");
     public static string AccessBody => T(
@@ -43,7 +70,7 @@ public static partial class UiText
     public static string MenuAsk => T("Ask about the quotes…", "就引用提问…");
     public static string MenuOpen => T("Open Mindweave", "打开 Mindweave");
     public static string MenuQuit => T("Quit", "退出");
-    public static string MenuShortcut(Shortcut shortcut) => T($"Quote selected text: {ShortcutText(shortcut)}", $"引用选中的文字：{ShortcutText(shortcut)}");
+    public static string MenuShortcut(Shortcut shortcut) => T($"Quote selected text or the screen: {ShortcutText(shortcut)}", $"引用选中的文字或屏幕区域：{ShortcutText(shortcut)}");
     public static string MenuShortcutTaken(Shortcut shortcut) => T(
         $"{ShortcutText(shortcut)} is used by another app",
         $"{ShortcutText(shortcut)} 已被其他应用占用");
@@ -51,8 +78,10 @@ public static partial class UiText
     // The panel
     public static string QuotePanelTitle => T("Ask about quotes", "就引用提问");
     public static string QuotePanelEmpty(Shortcut shortcut) => T(
-        $"No quotes are waiting. Select text in any app and press {ShortcutText(shortcut)}.",
-        $"没有等待中的引用。在任意应用中选中文字后按 {ShortcutText(shortcut)}。");
+        $"No quotes are waiting. Select text in any app and press {ShortcutText(shortcut)}, or paste a screenshot here.",
+        $"没有等待中的引用。在任意应用中选中文字后按 {ShortcutText(shortcut)}，或在这里粘贴截图。");
+    /// <summary>Where a pasted screenshot came from, as its source line reads it: "Screen picture from the clipboard".</summary>
+    public static string PastedSourceName => T("the clipboard", "剪贴板");
     public static string QuoteTargetLabel => T("Ask in", "提问到");
     public static string QuoteTargetNew(string workspace) => T($"A new exploration in {workspace}", $"“{workspace}”中的新探索");
     public static string QuoteTargetOpen(string conversation) => T($"The open conversation: {conversation}", $"当前打开的会话：{conversation}");

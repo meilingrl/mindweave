@@ -75,6 +75,7 @@ public static class ApplicationServices
         services.AddSingleton<SummaryNetworkDetailsLayoutService>();
         services.AddSingleton<TextWidthService>();
         services.AddSingleton<NewsAlertsService>();
+        services.AddSingleton<QuoteSettings>();
         services.AddSingleton<OnboardingProgressService>();
         services.AddSingleton<WorkspaceNameSuggester>();
         services.AddSingleton<WorkspaceNameCache>();
@@ -142,6 +143,7 @@ public static class ApplicationServices
         services.AddSingleton<ITextWidth>(sp => sp.GetRequiredService<TextWidthService>());
         services.AddSingleton<ISummaryNetworkDetailsLayout>(sp => sp.GetRequiredService<SummaryNetworkDetailsLayoutService>());
         services.AddSingleton<INewsAlerts>(sp => sp.GetRequiredService<NewsAlertsService>());
+        services.AddSingleton<IQuoteSettings>(sp => sp.GetRequiredService<QuoteSettings>());
         services.AddSingleton<IOnboardingProgress>(sp => sp.GetRequiredService<OnboardingProgressService>());
         services.AddSingleton<ISummaryNetworkLayout>(sp => sp.GetRequiredService<SummaryNetworkService>());
         // A test may hold the statistics (to see the page while they load), as for the conversations interface.

@@ -28,7 +28,8 @@ public enum PendingQuoteOutcome
 /// Every change is written at once: a quote is kept only once it is saved, so what the item shows is what survives quitting.
 /// Changes are made one after another, in the order they were asked for.
 /// </summary>
-public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger) : IPendingQuotes, IDisposable
+public sealed partial class PendingQuotes(
+    IPendingQuoteStore store, IClock clock, StorageHealth health, ILogger<PendingQuotes> logger, Resources.ResourceService? pictures = null) : IPendingQuotes, IDisposable
 {
     /// <summary>The most quotes that wait at once, the same as one question takes.</summary>
     public const int MaxQuotes = 20;
@@ -91,6 +92,67 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
     }
 
     /// <summary>
+    /// Keeps a picture taken from the screen, after the others: its resource first, then the quote that refers to it. A
+    /// picture that cannot be kept, or a quote that cannot be saved, leaves nothing behind. The recognized text is cut to
+    /// <see cref="QuoteBlock.MaxText"/>. A picture whose resource is dropped later goes with the next clean-up of resources.
+    /// </summary>
+    public async Task<PendingQuoteOutcome> AddPictureAsync(
+        Core.Workspaces.WorkspaceId workspace, byte[] png, string recognizedText, QuoteSource from, string? note, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        ArgumentNullException.ThrowIfNull(recognizedText);
+        ArgumentNullException.ThrowIfNull(from);
+        if (pictures is null || png.Length == 0)
+        {
+            return PendingQuoteOutcome.Empty;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_quotes.Count >= MaxQuotes)
+            {
+                return PendingQuoteOutcome.Full;
+            }
+
+            if (health.IsBlocked)
+            {
+                LogBlocked(logger);
+                return PendingQuoteOutcome.NotSaved;
+            }
+
+            QuotePicture? picture;
+            try
+            {
+                picture = await pictures.KeepAsync(workspace, png, Cut(recognizedText.Trim(), QuoteBlock.MaxText), cancellationToken).ConfigureAwait(false);
+            }
+            catch (StorageWriteException failure)
+            {
+                LogNotSaved(logger, failure);
+                return PendingQuoteOutcome.NotSaved;
+            }
+
+            if (picture is null)
+            {
+                return PendingQuoteOutcome.Empty;
+            }
+
+            var quote = new QuoteBlock(_quotes.Count + 1, Cut(recognizedText.Trim(), QuoteBlock.MaxText), NoteOf(note)) { From = from, Picture = picture };
+            if (await WriteAsync([.. _quotes, quote], cancellationToken).ConfigureAwait(false))
+            {
+                return PendingQuoteOutcome.Kept;
+            }
+
+            await ReleaseQuietlyAsync(picture).ConfigureAwait(false);
+            return PendingQuoteOutcome.NotSaved;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
     /// Changes the waiting quotes (the panel removed one, wrote a note, or sent some): <paramref name="change"/> gets the list as
     /// it is when this change's turn comes, after any change asked for before it, so a quote kept meanwhile is not lost and one
     /// sent meanwhile does not come back. The result is numbered again in its order. False when it could not be saved; the
@@ -132,12 +194,12 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
         return rest;
     }
 
-    /// <summary>The same quote taken from outside: the same text from the same place.</summary>
+    /// <summary>The same quote taken from outside: the same text from the same place, and the same picture if it is one.</summary>
     public static bool IsSame(QuoteBlock a, QuoteBlock b)
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        return a.Text == b.Text && a.From == b.From;
+        return a.Text == b.Text && a.From == b.From && a.Picture?.Resource == b.Picture?.Resource;
     }
 
     public void Dispose() => _gate.Dispose();
@@ -167,6 +229,20 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
         return true;
     }
 
+    private async Task ReleaseQuietlyAsync(QuotePicture picture)
+    {
+        try
+        {
+            await pictures!.ReleaseAsync(picture, CancellationToken.None).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // A picture left behind goes with the next clean-up of resources.
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            LogNotReleased(logger, failure);
+        }
+    }
+
     private void Publish(IReadOnlyList<QuoteBlock> quotes)
     {
         Volatile.Write(ref _quotes, quotes);
@@ -183,4 +259,7 @@ public sealed partial class PendingQuotes(IPendingQuoteStore store, IClock clock
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A quote from outside could not be saved; the waiting quotes stay as they were")]
     private static partial void LogNotSaved(ILogger logger, Exception failure);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The picture of a quote that was not kept stays until the next clean-up of resources")]
+    private static partial void LogNotReleased(ILogger logger, Exception failure);
 }
