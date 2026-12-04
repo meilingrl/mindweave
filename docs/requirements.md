@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.46  
+**Version:** v0.47  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -282,8 +282,8 @@ Import and export of whole conversations, with messages, branch sources, summari
 
 ### 9.4 API and extension boundaries
 
-- Users should know which conversation content is handed to the AI for processing. In the first release the user provides the API: the UI configures one OpenAI-compatible Chat Completions service and model, and the desktop app calls it directly; no account system or relay backend is built. The architecture must separate the provider connection, the model and the protocol, and keep extension boundaries for multiple providers, multiple models and different interface formats. The first release does not implement full management of multiple configurations or offline inference. Credentials are managed separately and are not stored in ordinary business fields.
-- After the first release, several connections, further protocols, a model for background work and a model for search by meaning are in §10.11; what is sent to which connection is stated in Settings.
+- Settings say what each feature that uses the AI does and that it may cost a little. They do not explain how it works: which content it reads, or when it runs (user, 2026-12-04, D-057). Where content goes to a connection other than the one that answers questions, Settings say so before anything is sent (§10.11). In the first release the user provides the API: the UI configures one OpenAI-compatible Chat Completions service and model, and the desktop app calls it directly; no account system or relay backend is built. The architecture must separate the provider connection, the model and the protocol, and keep extension boundaries for multiple providers, multiple models and different interface formats. The first release does not implement full management of multiple configurations or offline inference. Credentials are managed separately and are not stored in ordinary business fields.
+- After the first release, several connections, further protocols, a model for background work and a model for search by meaning are in §10.11; which connection each kind of work goes to is stated in Settings.
 
 ### 9.5 Protecting branch sources
 
@@ -332,7 +332,7 @@ The user decided on 2026-11-10 to add recommendations and summary links once the
 **Common rules**
 
 - Recommendations and link suggestions are hints from the AI, not existing knowledge. They do not count toward the number of summaries or toward read/unread, and they do not rewrite conversations, lineage or summary text.
-- Only the conversation titles, summary titles and short excerpts of the current version of summaries in the current workspace are given to the AI. Full conversations, candidates and earlier versions are not sent. Settings state this (§9.4), and explain that automatic preparation incurs small call costs. The titles and summaries of archived conversations also serve as basis and as deduplication scope. Excerpt length [for detailed design].
+- Only the conversation titles, summary titles and short excerpts of the current version of summaries in the current workspace are given to the AI. Full conversations, candidates and earlier versions are not sent. Settings say what automatic preparation does and that it incurs small call costs (§9.4). The titles and summaries of archived conversations also serve as basis and as deduplication scope. Excerpt length [for detailed design].
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. A failure shows only a light note in the relevant place and can be retried, with no pop-up and no effect on chat. They are not resent automatically after restart. If the product records AI usage, these requests count too and can be told apart from questions and summaries.
 - Results are saved locally per workspace and remain after restart. They are regenerated only when the user clicks “换一批” (new batch) or in the cases written below, so that opening does not spend tokens every time. Items the user ignored are remembered and do not appear again unchanged.
 - Settings can turn off recommended questions and recommended nodes separately. “自动准备推荐” (Prepare recommendations automatically) is on by default; when it is off, recommendations are generated only when the user clicks a button. Link suggestions are generated only when the user clicks a button, and are not run automatically.
@@ -781,8 +781,6 @@ By the user's decisions of 2026-11-25 and 2026-11-26. The aim: an explanation is
 - When nothing matches, or the search fails, the answer is made without this line and no error is shown.
 - When the context is short of room, this line is dropped before anything else is compressed (§9.6).
 
-**What is sent.** Settings states that the personal note and the titles of matching summaries are sent to the AI service with questions (§9.4).
-
 **A long page.** When a web page read during a run is longer than what is given to the model (§10.4.4), the model gets the opening of the page, then the passages that best match the question and the search that led to the page, in page order, with a mark where text is left out, and the resource ID. When no passage matches well, it gets the beginning, as for any long result. A result that is data and not prose keeps its beginning. Citations still point at the page and are found in its full saved text (§10.4.5).
 
 **Summaries.** A summary (§6.4) starts with one or two sentences that say what was learned. Its body is organized by concept, not by the order of the questions. When the conversation introduced terms, the summary lists them with a one-line definition each. Everything §6.4 asks a summary to keep still holds. This applies to summaries and versions generated from v0.32 on; existing ones are not rewritten.
@@ -801,7 +799,7 @@ The user decided on 2026-11-25 and 2026-11-26 what the app does between two sess
 - When no model is connected or the credential is invalid, no recap is written, nothing is shown about it, and every page works as it does without recaps.
 - Settings can turn recaps off (“自动写回顾” (Write recaps automatically), on by default). When it is off, no new recap is written; recaps already written stay and still show.
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. They are not resent automatically after a restart. If the product records AI usage, these requests count too and can be told apart.
-- Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings state this (§9.4), and explain that writing recaps incurs small call costs.
+- Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings say what recaps are and that writing them incurs small call costs (§9.4).
 - A recap is written in the language of its conversation, the language the model reads; the interface language does not decide it (D-055). A recap already written stays as it is.
 - A recap is deleted with its conversation or workspace. Archiving keeps it.
 - A recap is not part of the first release's Markdown export.
@@ -1224,5 +1222,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.44 · 2026-12-03:** Following the user's decision of 2026-12-03 (D-054), §10.11.1 says how quotes are numbered: [1]…[k], with the citations of the same answer starting at k+1; §10.4.5 points 1 and 3 follow, so a quote's [n] is a link even in an answer that did not search.
 - **v0.45 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-055): a recap is written in the language of its conversation, not in the interface language (§10.10).
 - **v0.46 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-056): the user chooses how a conversation with questions left open is marked in the summary network, a dashed ring (the default), a small open circle or no mark, in the network's legend; the choice is kept (§10.10.4, and the note on node marks in §7.1).
+- **v0.47 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-057): Settings say what a feature that uses the AI does and that it may cost a little, not which content it reads or when it runs (§9.4); §10.3, §10.9 and §10.10 follow. Where content goes to another connection, Settings still say so first (§10.11).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
