@@ -2,8 +2,9 @@
 # The daily-use build of Mindweave on this Mac, kept apart from development (macOS only).
 #
 #   scripts/daily.sh publish [REF] [--accept-upgrade]  build REF (default main) as the new daily build
-#   scripts/daily.sh trial [REF|current] [--with-backups] [--own-keys]
+#   scripts/daily.sh trial [REF|current] [--with-backups] [--own-keys] [--rebuild]
 #                                                      run a build on a copy of the daily data; the real data is untouched;
+#                                                      a build of the same commit is reused unless --rebuild is given;
 #                                                      --with-backups copies the app's own backups and replaced data too;
 #                                                      --own-keys builds it on a channel of its own, so it cannot reach the
 #                                                      daily keychain entries (saved keys then do not work in it)
@@ -152,6 +153,7 @@ build_release() {
     echo "schema=$(schema_of_ref "$sha")"
     echo "built=$(date '+%Y-%m-%d %H:%M:%S %z')"
     echo "rid=$RID"
+    echo "channel=$channel"
   } >"$out/release.txt"
 }
 
@@ -300,6 +302,15 @@ TEXT
   note "the next publish (or: scripts/daily.sh app) signs the daily build with it; give that build the Accessibility permission once more"
 }
 
+# The installed trial is the build of commit $1 on channel $2, intact and signed the way a new build would be signed now.
+trial_is() {
+  local release="$TRIAL_APP/Contents/MacOS" signer
+  [[ "$(release_field "$release" commit)" == "$1" && "$(release_field "$release" channel)" == "$2" ]] || return 1
+  codesign --verify --deep --strict "$TRIAL_APP" >/dev/null 2>&1 || return 1
+  signer="$(codesign -dvv "$TRIAL_APP" 2>&1 | sed -n 's/^Authority=//p' | sed -n 1p)"
+  if has_signing; then [[ "$signer" == "$SIGNING_NAME" ]]; else [[ -z "$signer" ]]; fi
+}
+
 trial_running() { pgrep -f "$TRIAL_APP/Contents/MacOS/Mindweave" >/dev/null 2>&1; }
 
 bundle_release() { cat "$APP_BUNDLE/Contents/Resources/release-name" 2>/dev/null || true; }
@@ -365,11 +376,12 @@ cmd_publish() {
 }
 
 cmd_trial() {
-  local ref="$MAINLINE" with_backups="" channel="$CHANNEL" app sha trial
+  local ref="$MAINLINE" with_backups="" rebuild="" channel="$CHANNEL" app sha trial
   for arg in "$@"; do
     case "$arg" in
       --with-backups) with_backups=1 ;;
       --own-keys) channel="$TRIAL_CHANNEL" ;;
+      --rebuild) rebuild=1 ;;
       *) ref="$arg" ;;
     esac
   done
@@ -385,16 +397,21 @@ cmd_trial() {
     # Accessibility asked for in its own name (not the terminal's). Its bundle id is not the daily one, so a permission
     # given to the trial is not given to the daily app. Built beside the data, then installed at TRIAL_APP.
     local staged="$trial/Mindweave Trial.app" version
-    build_release "$sha" "$staged/Contents/MacOS" "$channel"
-    version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
-    info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$staged/Contents/Info.plist"
-    plutil -lint -s "$staged/Contents/Info.plist" || die "generated Info.plist is invalid"
-    sign_bundle "$staged"
-    if trial_running; then die "a trial was opened while this one was building; quit it and run this again"; fi
-    mkdir -p "$(dirname "$TRIAL_APP")"
-    rm -rf "$TRIAL_APP"
-    mv "$staged" "$TRIAL_APP"
-    [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$TRIAL_APP" >/dev/null 2>&1 || true
+    if [[ -z "$rebuild" ]] && trial_is "$sha" "$channel"; then
+      # The same build again: macOS knows it, so the keychain and the permissions it was given do not ask again.
+      note "reusing the trial build of $(git -C "$ROOT" rev-parse --short "$sha") at $TRIAL_APP (--rebuild builds it again)"
+    else
+      build_release "$sha" "$staged/Contents/MacOS" "$channel"
+      version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
+      info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$staged/Contents/Info.plist"
+      plutil -lint -s "$staged/Contents/Info.plist" || die "generated Info.plist is invalid"
+      sign_bundle "$staged"
+      if trial_running; then die "a trial was opened while this one was building; quit it and run this again"; fi
+      mkdir -p "$(dirname "$TRIAL_APP")"
+      rm -rf "$TRIAL_APP"
+      mv "$staged" "$TRIAL_APP"
+      [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$TRIAL_APP" >/dev/null 2>&1 || true
+    fi
   fi
   mkdir -p "$trial/data"
   if [[ -f "$DB" ]]; then
