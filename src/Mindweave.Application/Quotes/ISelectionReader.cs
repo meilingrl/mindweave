@@ -41,6 +41,12 @@ public interface ISelectionReader
     /// <summary>Opens the system's page where the permission is given or taken back.</summary>
     void OpenSystemSettings();
 
+    /// <summary>
+    /// From now until Mindweave quits, gets each application that comes to the front ready to give its selection, so the
+    /// first press of the shortcut finds it ready (an Electron application builds what the system reads only when asked).
+    /// </summary>
+    void KeepReady();
+
     /// <summary>The selection of the application in front. Called on the UI thread, before Mindweave comes forward.</summary>
     SelectionReading Read();
 

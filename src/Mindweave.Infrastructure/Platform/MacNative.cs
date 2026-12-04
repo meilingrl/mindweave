@@ -116,6 +116,21 @@ internal static partial class MacNative
 
     public static bool IsTrusted() => AXIsProcessTrusted();
 
+    /// <summary>The element that answers for the whole system (its focused application), owned by the caller.</summary>
+    public static nint CreateSystemWideElement() => AXUIElementCreateSystemWide();
+
+    /// <summary>The process an element belongs to; 0 when it cannot be told.</summary>
+    public static int ProcessOf(nint element) => element != 0 && AXUIElementGetPid(element, out var pid) == 0 ? pid : 0;
+
+    /// <summary>Sets how long a call to the element's application may wait for its answer.</summary>
+    public static void SetTimeout(nint element, float timeoutSeconds)
+    {
+        if (element != 0)
+        {
+            _ = AXUIElementSetMessagingTimeout(element, timeoutSeconds);
+        }
+    }
+
     /// <summary>Asks the system to add Mindweave to the accessibility list, with its own prompt that leads to System Settings.</summary>
     public static bool AskForTrust()
     {
@@ -240,6 +255,12 @@ internal static partial class MacNative
 
     [LibraryImport(ApplicationServices)]
     private static partial nint AXUIElementCreateApplication(int pid);
+
+    [LibraryImport(ApplicationServices)]
+    private static partial nint AXUIElementCreateSystemWide();
+
+    [LibraryImport(ApplicationServices)]
+    private static partial int AXUIElementGetPid(nint element, out int pid);
 
     [LibraryImport(ApplicationServices)]
     private static partial int AXUIElementSetMessagingTimeout(nint element, float timeoutSeconds);

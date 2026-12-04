@@ -32,6 +32,7 @@ internal sealed class OutsideQuoting : IDisposable
     private IServiceProvider? _boundView;
     private IPendingQuotes? _quotes;
     private IGlobalShortcut? _shortcut;
+    private ISelectionReader? _reader;
     private QuoteBoxWindow? _box;
     private QuotePanelWindow? _panel;
     private bool _started;
@@ -100,9 +101,9 @@ internal sealed class OutsideQuoting : IDisposable
     }
 
     /// <summary>
-    /// Takes up the services of the view shown now: its waiting quotes and, after a restore, its shortcut. The item's text is
-    /// written again, in the language now in use. A box or panel opened on an earlier view closes (the panel keeps its notes):
-    /// it works with that view's pages, which are gone, and speaks its language.
+    /// Takes up the services of the view shown now: its waiting quotes and, after a restore, its shortcut and selection
+    /// reader. The item's text is written again, in the language now in use. A box or panel opened on an earlier view closes
+    /// (the panel keeps its notes): it works with that view's pages, which are gone, and speaks its language.
     /// </summary>
     public void Rebind()
     {
@@ -138,6 +139,13 @@ internal sealed class OutsideQuoting : IDisposable
             _shortcut = shortcut;
             shortcut.Pressed += OnPressed;
             Registration = shortcut.Register(Shortcut);
+        }
+
+        var reader = view.GetRequiredService<ISelectionReader>();
+        if (!ReferenceEquals(reader, _reader))
+        {
+            _reader = reader;
+            reader.KeepReady();
         }
 
         UpdateItem();
