@@ -67,6 +67,21 @@
     <Setter Property="Width" Value="2" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- A grip that is easy to miss (the network's details, owner 2026-12-04) also shows a short quiet handle near its top. -->
+  <Style Selector="v|EdgeGrip.edge-grip.handle > Border.edge-grip-line">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,14,0,0" />
+    <Setter Property="CornerRadius" Value="1.5" />
+    <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+  </Style>
+  <Style Selector="v|EdgeGrip.edge-grip.handle:pointerover > Border.edge-grip-line, v|EdgeGrip.edge-grip.handle.dragging > Border.edge-grip-line, v|EdgeGrip.edge-grip.handle:focus-visible > Border.edge-grip-line">
+    <Setter Property="Width" Value="2" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <Style Selector="v|EdgeGrip.edge-grip:pointerover > Border.edge-grip-line, v|EdgeGrip.edge-grip.dragging > Border.edge-grip-line, v|EdgeGrip.edge-grip:focus-visible > Border.edge-grip-line">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>

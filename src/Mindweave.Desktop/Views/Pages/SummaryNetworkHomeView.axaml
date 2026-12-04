@@ -136,7 +136,7 @@
     <!-- Details of the selected node: never the body, never counted as reading. Only as tall as what they say; their left
          edge is dragged to resize them, and they fold away (both remembered; the owner, 2026-11-23). -->
     <Grid Name="DetailsArea" DockPanel.Dock="Right" ColumnDefinitions="Auto,*" Width="{Binding Details.Width}" Margin="3,0,0,0" IsVisible="{Binding ShowsDetails}">
-    <views:EdgeGrip Name="DetailsGrip" Width="7" Margin="0,0,2,0" AutomationProperties.Name="{x:Static t:UiText.SummaryNetworkDetailsWidth}"
+    <views:EdgeGrip Name="DetailsGrip" Classes="handle" Width="7" Margin="0,0,2,0" AutomationProperties.Name="{x:Static t:UiText.SummaryNetworkDetailsWidth}"
                     ToolTip.Tip="{x:Static t:UiText.SummaryNetworkDetailsWidthTip}" />
     <Border Grid.Column="1" Name="DetailsCard" Padding="14,12" VerticalAlignment="Top" Background="{DynamicResource PanelBackground}" CornerRadius="{StaticResource RadiusCard}">
       <Panel>
@@ -241,7 +241,7 @@
                 <DataTemplate x:DataType="vm:PathStep">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Classes="muted" Text="→" Margin="0,0,4,0" IsVisible="{Binding !IsFirst}" />
-                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="220" Margin="0,0,4,2"
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,4,2"
                                Classes.muted="{Binding !Summarized}" />
                   </DockPanel>
                 </DataTemplate>
