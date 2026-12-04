@@ -25,6 +25,14 @@ public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<stri
 
     public string QuestionsHeading => UiText.RecapOpenQuestions(Questions.Count);
 
+    /// <summary>
+    /// Says the same as <paramref name="other"/>. A page load that finds the recap unchanged keeps the one shown, so its
+    /// buttons are not replaced under the pointer (a second “不感兴趣” pressed just as the page reloaded did nothing).
+    /// </summary>
+    public bool SameAs(RecapDetail other) =>
+        other is not null && Conversation == other.Conversation && IsOlder == other.IsOlder
+        && KeyPoints.SequenceEqual(other.KeyPoints, StringComparer.Ordinal) && Questions.SequenceEqual(other.Questions);
+
     /// <summary>Everything in one line for a screen reader.</summary>
     public string Spoken => string.Join(" ", HasQuestions
         ? [UiText.RecapHeading, .. KeyPoints, QuestionsHeading, .. Questions.Select(q => q.Text)]
@@ -106,11 +114,15 @@ public sealed partial class SummaryNetworkHomeViewModel
             return;
         }
 
-        Recap = recap is null ? null : new RecapDetail(
+        var next = recap is null ? null : new RecapDetail(
             conversation,
             recap.KeyPoints,
             [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, q.Text))],
             recap.IsOlder);
+        if (next is null || Recap is not { } shown || !shown.SameAs(next))
+        {
+            Recap = next;
+        }
     }
 
     /// <summary>The mark changed (here, or on another page): the network is laid out again, as the dashed ring takes room.</summary>
