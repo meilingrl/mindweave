@@ -274,7 +274,7 @@ public class SummaryNetworkSpatialTests
         // The obstacles hold the placed labels: wherever a label lies round its dot, its block is covered (review 2026-11-22).
         foreach (var view in views)
         {
-            var block = SpatialLayout.BlockAround(view.Placed!, SummaryNetworkLayout.DotFootprintRadius(view.Weight, view.HasSummary), view.Dated);
+            var block = SpatialLayout.BlockAround(view.Placed!, SummaryNetworkLayout.DotFootprintRadius(view.Weight, view.HasSummary, view.HasOpenQuestions), view.Dated);
             var inside = new CanvasBox(view.X + block.Left + 1, view.Y + block.Top + 1, view.X + block.Right - 1, view.Y + block.Bottom - 1);
             Assert.Contains(obstacles, o => o.Left <= inside.Left && o.Top <= inside.Top && o.Right >= inside.Right && o.Bottom >= inside.Bottom);
         }

@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.44  
+**Version:** v0.47  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -196,7 +196,7 @@ States should be expressed in separate dimensions, rather than mixed into one "l
 
 Taking part in the original conversation does not mean the user has read its summary; having read the summary does not mean the user has read the whole original conversation either. A recommended direction that has not been generated is not existing knowledge. A generated candidate version can be marked read by the same rules, but it does not automatically become the adopted version.
 
-Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread and candidate update are shown on the dot of the summary's conversation, beside its summary ring (v0.25), and all of them in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a dashed ring of its own (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
+Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread and candidate update are shown on the dot of the summary's conversation, beside its summary ring (v0.25), and all of them in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a mark of its own, by default a dashed ring (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
 
 ### 7.2 Conversation titles and two-level node naming
 
@@ -282,8 +282,8 @@ Import and export of whole conversations, with messages, branch sources, summari
 
 ### 9.4 API and extension boundaries
 
-- Users should know which conversation content is handed to the AI for processing. In the first release the user provides the API: the UI configures one OpenAI-compatible Chat Completions service and model, and the desktop app calls it directly; no account system or relay backend is built. The architecture must separate the provider connection, the model and the protocol, and keep extension boundaries for multiple providers, multiple models and different interface formats. The first release does not implement full management of multiple configurations or offline inference. Credentials are managed separately and are not stored in ordinary business fields.
-- After the first release, several connections, further protocols, a model for background work and a model for search by meaning are in §10.11; what is sent to which connection is stated in Settings.
+- Settings say what each feature that uses the AI does and that it may cost a little. They do not explain how it works: which content it reads, or when it runs (user, 2026-12-04, D-057). Where content goes to a connection other than the one that answers questions, Settings say so before anything is sent (§10.11). In the first release the user provides the API: the UI configures one OpenAI-compatible Chat Completions service and model, and the desktop app calls it directly; no account system or relay backend is built. The architecture must separate the provider connection, the model and the protocol, and keep extension boundaries for multiple providers, multiple models and different interface formats. The first release does not implement full management of multiple configurations or offline inference. Credentials are managed separately and are not stored in ordinary business fields.
+- After the first release, several connections, further protocols, a model for background work and a model for search by meaning are in §10.11; which connection each kind of work goes to is stated in Settings.
 
 ### 9.5 Protecting branch sources
 
@@ -332,7 +332,7 @@ The user decided on 2026-11-10 to add recommendations and summary links once the
 **Common rules**
 
 - Recommendations and link suggestions are hints from the AI, not existing knowledge. They do not count toward the number of summaries or toward read/unread, and they do not rewrite conversations, lineage or summary text.
-- Only the conversation titles, summary titles and short excerpts of the current version of summaries in the current workspace are given to the AI. Full conversations, candidates and earlier versions are not sent. Settings state this (§9.4), and explain that automatic preparation incurs small call costs. The titles and summaries of archived conversations also serve as basis and as deduplication scope. Excerpt length [for detailed design].
+- Only the conversation titles, summary titles and short excerpts of the current version of summaries in the current workspace are given to the AI. Full conversations, candidates and earlier versions are not sent. Settings say what automatic preparation does and that it incurs small call costs (§9.4). The titles and summaries of archived conversations also serve as basis and as deduplication scope. Excerpt length [for detailed design].
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. A failure shows only a light note in the relevant place and can be retried, with no pop-up and no effect on chat. They are not resent automatically after restart. If the product records AI usage, these requests count too and can be told apart from questions and summaries.
 - Results are saved locally per workspace and remain after restart. They are regenerated only when the user clicks “换一批” (new batch) or in the cases written below, so that opening does not spend tokens every time. Items the user ignored are remembered and do not appear again unchanged.
 - Settings can turn off recommended questions and recommended nodes separately. “自动准备推荐” (Prepare recommendations automatically) is on by default; when it is off, recommendations are generated only when the user clicks a button. Link suggestions are generated only when the user clicks a button, and are not run automatically.
@@ -781,8 +781,6 @@ By the user's decisions of 2026-11-25 and 2026-11-26. The aim: an explanation is
 - When nothing matches, or the search fails, the answer is made without this line and no error is shown.
 - When the context is short of room, this line is dropped before anything else is compressed (§9.6).
 
-**What is sent.** Settings states that the personal note and the titles of matching summaries are sent to the AI service with questions (§9.4).
-
 **A long page.** When a web page read during a run is longer than what is given to the model (§10.4.4), the model gets the opening of the page, then the passages that best match the question and the search that led to the page, in page order, with a mark where text is left out, and the resource ID. When no passage matches well, it gets the beginning, as for any long result. A result that is data and not prose keeps its beginning. Citations still point at the page and are found in its full saved text (§10.4.5).
 
 **Summaries.** A summary (§6.4) starts with one or two sentences that say what was learned. Its body is organized by concept, not by the order of the questions. When the conversation introduced terms, the summary lists them with a one-line definition each. Everything §6.4 asks a summary to keep still holds. This applies to summaries and versions generated from v0.32 on; existing ones are not rewritten.
@@ -801,8 +799,8 @@ The user decided on 2026-11-25 and 2026-11-26 what the app does between two sess
 - When no model is connected or the credential is invalid, no recap is written, nothing is shown about it, and every page works as it does without recaps.
 - Settings can turn recaps off (“自动写回顾” (Write recaps automatically), on by default). When it is off, no new recap is written; recaps already written stay and still show.
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. They are not resent automatically after a restart. If the product records AI usage, these requests count too and can be told apart.
-- Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings state this (§9.4), and explain that writing recaps incurs small call costs.
-- A recap is written in the interface language at the time (§10.5); a recap already written stays as it is.
+- Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings say what recaps are and that writing them incurs small call costs (§9.4).
+- A recap is written in the language of its conversation, the language the model reads; the interface language does not decide it (D-055). A recap already written stays as it is.
 - A recap is deleted with its conversation or workspace. Archiving keeps it.
 - A recap is not part of the first release's Markdown export.
 
@@ -838,8 +836,9 @@ A conversation that has finished answers after its recap keeps the recap; the de
 #### 10.10.4 Recaps in the summary network
 
 - The details of a selected dot show its conversation's recap and list its questions left open; clicking a question behaves as in §10.10.3.
-- A conversation whose recap has at least one question left open wears a dashed ring round its dot, in both views. There is one ring however many questions there are, and it goes when the last one has ended. Nothing is added beside the dot, and the layout does not change.
-- The ring is never the only sign: the details say in words that the conversation has questions left open, and the legend has a line for the ring. It can be told apart from the summary ring, which the same dot may also wear, and from a recommended node, without relying on color alone.
+- A conversation whose recap has at least one question left open is marked on its dot, in both views, with the mark the user chooses: a dashed ring round the dot (the default), a small open circle low beside the dot on the side away from its label, or no mark. There is one mark however many questions there are, and it goes when the last one has ended. The dashed ring takes room round the dot as the summary ring does; the small open circle takes none.
+- The choice is made in the summary network's legend, on the line that explains the mark, and is kept across restarts. That line is in the legend while any dot has questions left open, whatever is chosen, so a choice of no mark can be undone there.
+- The mark is never the only sign: the details say in words that the conversation has questions left open, whichever mark is chosen. Each mark can be told apart from the summary ring, which the same dot may also wear, from the unread mark and from a recommended node, without relying on color alone.
 
 #### 10.10.5 Extending on request
 
@@ -1221,5 +1220,8 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.42 · 2026-12-02:** Following the health check before 0.7.0 (finding P3-2) and the user's confirmation of 2026-12-02: at start-up the app removes only the keys its own data once referred to and nothing refers to now; a key that another data folder of the same channel refers to is never removed this way. After restoring an older backup, a key entered later stays in the key store until all keys are removed (§10.8, keys item 2).
 - **v0.43 · 2026-12-02:** Following the health check before 0.7.0 (findings P5-3 and P5-1): later turns send the latest attempt at a question that has text, however it ended, marked as cut off when it did not complete; an attempt with no text leaves the one before it in place (§6.2, D-051). A summary reads its conversation whole while it fits the model, and a version whose earlier part was read as context summaries says so (§6.4, item 2).
 - **v0.44 · 2026-12-03:** Following the user's decision of 2026-12-03 (D-054), §10.11.1 says how quotes are numbered: [1]…[k], with the citations of the same answer starting at k+1; §10.4.5 points 1 and 3 follow, so a quote's [n] is a link even in an answer that did not search.
+- **v0.45 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-055): a recap is written in the language of its conversation, not in the interface language (§10.10).
+- **v0.46 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-056): the user chooses how a conversation with questions left open is marked in the summary network, a dashed ring (the default), a small open circle or no mark, in the network's legend; the choice is kept (§10.10.4, and the note on node marks in §7.1).
+- **v0.47 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-057): Settings say what a feature that uses the AI does and that it may cost a little, not which content it reads or when it runs (§9.4); §10.3, §10.9 and §10.10 follow. Where content goes to another connection, Settings still say so first (§10.11).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

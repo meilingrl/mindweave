@@ -162,6 +162,9 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
     /// <summary>Suggested links between summaries (requirements §10.3.4), asked for only with 建议关联.</summary>
     public const string SuggestLinks = "suggest-links";
 
+    /// <summary>A conversation's recap (requirements v0.33 §10.10), written in the background for a rested, heavier conversation.</summary>
+    public const string Recap = "recap";
+
     /// <summary>
     /// Background work inside an answer (compression, attachment digests) sent to the model for background work rather than
     /// the answer's own (architecture §7.5): counted for that model as part of answers. The same word as the task kind, so
@@ -173,7 +176,7 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
     public const string ForSummary = "summary";
 
     /// <summary>Every kind a request without a task may be recorded for; storage refuses any other.</summary>
-    public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal) { WorkspaceNames, RecommendQuestions, RecommendNodes, SuggestLinks, ForAnswer, ForSummary };
+    public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal) { WorkspaceNames, RecommendQuestions, RecommendNodes, SuggestLinks, Recap, ForAnswer, ForSummary };
 }
 
 /// <summary>

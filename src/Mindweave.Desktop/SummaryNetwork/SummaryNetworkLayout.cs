@@ -33,14 +33,27 @@ public static class SummaryNetworkLayout
     public static double DotRadius(int weight) => Math.Clamp(5 + (1.3765 * Math.Sqrt(Math.Max(0, weight - 1))), 5, 14);
 
     /// <summary>
-    /// How far a dot reaches from its centre as drawn (health check C3-5): the dot at <paramref name="radius"/> (hover
-    /// growth included when it is hovered), then the summary ring around it, pen included. Labels, dates, arrows, hit
-    /// boxes and the layout all keep to it; a mark drawn round a dot widens it here and nowhere else.
+    /// How far outside the summary ring the dashed ring of questions left open is drawn (requirements v0.46 §10.10.4);
+    /// without a summary it takes the summary ring's place. Drawn only when the user's mark is the dashed ring (D-056).
     /// </summary>
-    public static double Reach(double radius, bool hasSummary) => radius + (hasSummary ? SummaryRingGap + 1 : 0);
+    public const double OpenRingStep = 4;
+
+    /// <summary>The offset from a dot's edge of its outermost ring: none, the summary ring, or the dashed ring.</summary>
+    public static double OuterRingGap(bool hasSummary, bool hasOpenRing) =>
+        hasOpenRing ? SummaryRingGap + (hasSummary ? OpenRingStep : 0) : hasSummary ? SummaryRingGap : 0;
+
+    /// <summary>
+    /// How far a dot reaches from its centre as drawn (health check C3-5): the dot at <paramref name="radius"/> (hover
+    /// growth included when it is hovered), then its rings, pen included: the summary ring, and outside it the dashed ring
+    /// of questions left open when that is the mark chosen. Labels, dates, arrows, hit boxes and the layout all keep to
+    /// it; a ring drawn round a dot widens it here and nowhere else. The badges beside a dot (unread, the small circle of
+    /// questions left open) do not count, as they sit in the corners.
+    /// </summary>
+    public static double Reach(double radius, bool hasSummary, bool hasOpenRing) =>
+        radius + (hasSummary || hasOpenRing ? OuterRingGap(hasSummary, hasOpenRing) + 1 : 0);
 
     /// <summary>A dot's <see cref="Reach"/> at rest: what its footprint must cover and an arrow must stop short of.</summary>
-    public static double DotFootprintRadius(int weight, bool hasSummary) => Reach(DotRadius(weight), hasSummary);
+    public static double DotFootprintRadius(int weight, bool hasSummary, bool hasOpenRing) => Reach(DotRadius(weight), hasSummary, hasOpenRing);
 
     /// <summary>Left edge of a node's box: the dot.</summary>
     public static double BoxLeft(double x) => x - NodeRadius;

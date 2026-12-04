@@ -362,3 +362,21 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Quotes first, citations after** ([ask-anywhere.md](ask-anywhere.md) §5, requirements §10.11.1 and §10.4.5). A question's quotes are [1]…[k], in the question and in the answer. When the same answer cites material (web sources, attachment parts, summaries: the one sequence of §10.4.5), its citations start at k+1, so the two never clash. A quote's [n] in the answer leads back to the quote, also in an answer that did not search; a citation's [n] opens the viewer as before.
 - **Quotes in a conversation's input box survive quitting**, like the draft's text and attachments. They are kept in one new table, which the quotes from outside of quoting step 2 use as well, so quoting brings one migration. A trial on a copy of your data (`scripts/daily.sh trial`) comes before your real data, as with every migration.
 - **The requirement wording is confirmed** (you, 2026-12-03): requirements v0.44 changes §10.11.1 and §10.4.5 points 1 and 3 as above; you answered "Confirm" to the three sentences through the decisions desk.
+
+## D-055 A recap is written in its conversation's language (you, 2026-12-04)
+
+- **The language of a recap follows the conversation, not the interface** (requirements v0.45 §10.10; [return-and-review.md](return-and-review.md)). The model reads the conversation, and a recap is text about it: in the interface language a Chinese conversation would get an English recap after a switch of language, and the prompt rule that output follows what the model reads would be broken for this one prompt. A recap already written stays as it is.
+- **No language is stored with a recap.** Nothing reads it, so the column is dropped from the recaps migration (v25 since quoting took v24) before it reaches any data.
+
+## D-056 The user chooses the mark of questions left open (you, 2026-12-04)
+
+- **Three marks, the user's choice** (requirements v0.46 §10.10.4; [return-and-review.md](return-and-review.md) R5). The dashed ring did not pass on its own: with a summary ring and a selection ring a dot wore too many rings. Selection became a glow everywhere on the network (you: "Passes"; a search hit keeps its ring), and a small open circle beside the dot was offered instead. Since neither is easy to get right for everyone, you chose to let the user pick: a dashed ring, a small open circle, or no mark. The questions are listed in the selected dot's details whatever is chosen.
+- **The dashed ring is the default.** Your choice, against the desk's suggestion of the small circle.
+- **Chosen on the network.** The choice sits with the network's display controls: in the legend, on the line that explains the mark, as three small buttons. It is kept across restarts (preference `recap.open-mark`: `dashed-ring`, `small-circle` or `none`; anything else reads as the dashed ring).
+
+## D-057 Settings say what a feature does and what it may cost, not how it works (you, 2026-12-04)
+
+- **What the user reads in Settings** (requirements v0.47 §9.4). The lines under a switch and its ⓘ text say what the feature does for the user and that it may cost a little. They do not say which content is sent, how much, or what triggers the feature. You: such notes "reveal the mechanism behind the software to the user"; there is no need to say what a feature is derived from.
+- **The whole class changes at once.** Workspace name suggestions, recommendations and recaps in Settings; the model connection's privacy line, the personal note and the tools switch; and the same sentence in the rename dialog.
+- **What stays.** Where content leaves for a connection other than the one that answers questions (a search provider, the model for background work), Settings still say so before anything is sent (§10.11): that is where data goes, not how a feature works. The cost of the connection test and of longer caching stays.
+- **Confirmed.** You confirmed requirements v0.47 on 2026-12-04.

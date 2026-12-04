@@ -210,7 +210,7 @@ public sealed class WorkspaceNamePreparationOptions
 }
 
 /// <summary>
-/// Makes a workspace's names in the background (2026-11-11, on unless turned off in 设置 › 提示), so a rename shows one at
+/// Makes a workspace's names in the background (2026-11-11, on unless turned off in 设置 › 通知与建议), so a rename shows one at
 /// once. Listens to titles being set in any workspace; when <see cref="NameRefreshRule.IsDue"/> holds, it waits
 /// <see cref="WorkspaceNamePreparationOptions.Wait"/> after the last new title (each restarts the wait), then asks once,
 /// at idle priority: never ahead of, and never keeping a slot from, answers, summaries, titles or naming. One such

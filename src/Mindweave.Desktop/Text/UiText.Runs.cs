@@ -27,7 +27,7 @@ public static partial class UiText
         "When answering, the model can search this conversation’s attachments and this workspace’s summaries (this reads only data on this computer). Once you set up web search below, it can also search the web and read web pages. Once you add an MCP server and turn on its tools, it can also use third-party tools.",
         "模型可以在回答时检索本会话的附件与本工作区的总结（只读本机数据）；设置下面的网络搜索后，还可以搜索网络、读取网页；添加 MCP 服务器并启用它的工具后，还可以使用第三方工具。");
     public static string UseTools => T("Use tools", "使用工具");
-    public static string UseToolsHint => T("When this is off, each answer sends a single request and calls no tools.", "关闭后，回答只发送一次请求，不调用工具。");
+    public static string UseToolsHint => T("When this is off, the model answers without using tools.", "关闭后，模型回答时不使用工具。");
     public static string ToolsUnavailable => T(
         "The current model can’t call tools. You can declare tool support in Settings › Model connection › Advanced settings",
         "当前模型不能调用工具，可在设置 › 模型连接 › 高级设置中声明");

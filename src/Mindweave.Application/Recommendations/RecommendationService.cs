@@ -13,7 +13,7 @@ namespace Mindweave.Application.Recommendations;
 /// <summary>Why a request made no recommendations, or why none was sent.</summary>
 public enum RecommendationProblem
 {
-    /// <summary>Recommendations of this kind are turned off in 设置 › 提示; nothing was sent.</summary>
+    /// <summary>Recommendations of this kind are turned off in 设置 › 通知与建议; nothing was sent.</summary>
     Disabled,
 
     /// <summary>The workspace has no conversation title and no summary to draw on; nothing was sent.</summary>

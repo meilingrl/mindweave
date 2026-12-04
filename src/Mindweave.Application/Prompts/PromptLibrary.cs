@@ -31,6 +31,7 @@ public static partial class PromptLibrary
         "recommendations",
         "link-suggestions",
         "workspace-names",
+        "recap",
     ];
 
     private static readonly ConcurrentDictionary<(string Name, UiLanguage Language), string> Loaded = new();

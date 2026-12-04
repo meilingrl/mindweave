@@ -299,6 +299,7 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
             // in memory is saved once more by the exit's own list, while the database is still open (architecture review
             // R3, health check architecture-5).
             await root.GetRequiredService<Mindweave.Application.Storage.StorageHealth>().StopAsync().ConfigureAwait(false);
+            await root.GetRequiredService<Mindweave.Application.Recaps.RecapService>().StopAsync().ConfigureAwait(false);
             await root.GetRequiredService<Mindweave.Application.Storage.ISaveBeforeClose>().SaveAsync().ConfigureAwait(false);
         }
         finally

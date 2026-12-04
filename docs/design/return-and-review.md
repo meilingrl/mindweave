@@ -63,6 +63,13 @@ Considered: structure only, with no model (free, but no key points come back fro
 
 Follows from it: a new table (a migration, tried on a copy of the owner's data first), and a glossary row for the recap before any code.
 
+What the recap says, after the owner's trial of 2026-12-04 (recaps "can't even express itself clearly"; the open questions "have actually already been answered"):
+
+- **Key points** state what was learned about the subject, in words a reader understands without the conversation. They do not describe what the answer did.
+- **A question left open** is only one the user asked that the answers did not reach. Something already covered, even briefly, does not count; nor does asking to repeat, simplify, expand or continue, nor a new topic (that is what recommendations are for). When unsure, there is none.
+- **Strict, by the owner's choice** (2026-12-04, after a check with the same model on the five conversations of the trial: the first way offered 6 open questions, at least 5 already answered; the current way offered none). Few dots will carry the mark; that is accepted.
+- **The model sees each answer whole in outline.** A message over 5,000 characters keeps its opening, the headings of the part left out, and its end, with a mark that the message is complete. Cut at its opening alone, a long answer read as one that stopped, and the model asked for the rest. All messages together are at most 16,000 characters, the newest kept. On the owner's data (60 conversations with more than one question) the model now sees the end of every answer sent (91% before) and every heading (84% before); a request is about a quarter larger.
+
 ### R2 When a recap is written (owner, 2026-11-25)
 
 The owner's rule: a recap is not written each time a conversation is left. It is written only for a conversation that has rested for a fairly long time and that matters more than most; a conversation with no new messages never gets a second recap.
@@ -84,6 +91,8 @@ What follows: a recap exists only for older, heavier conversations. Right after 
 
 Considered: on leaving a conversation (the writer's first recommendation; a request per visit, most of them never read); after every answer; only when a place needs to show it.
 
+Open, from the owner's trial of 2026-12-04 (not changed yet; to be discussed): it was hard to find which dot had a recap, and once found, it was not clear why that conversation was chosen. It was not an important one, and the owner had little memory of it.
+
 ### R3 Returning from a branch (2026-11-25)
 
 - The immediate return stays as it is: the parent opens at the selected passage, highlighted, and nothing else is added.
@@ -104,10 +113,15 @@ The order and number on the page are a writer's call below.
 
 ### R5 Open questions in the summary network (2026-11-25)
 
-- A conversation whose recap has open questions wears a dashed ring round its dot. The mark is on the dot itself; nothing is added beside it and the layout does not change.
+- A conversation whose recap has open questions wears a mark on its dot. Changed 2026-12-04 (D-056): the user chooses the mark in the network's legend, a dashed ring (the default), a small open circle low beside the dot on the side away from its label, or none; the choice is kept. The dashed ring takes room round the dot as the summary ring does; the small circle takes none.
 - There is one ring per dot, however many questions it has. The questions are listed in the details; a click on one opens the conversation with the question in the input box, and nothing is sent.
 - The details say in words that the conversation has open questions, so the ring is never the only sign (requirements §7.3). The legend gets one line.
 - The ring must stay easy to tell from the two marks near it: the solid summary ring, which the same dot may also wear, and a recommended node, which is a light dashed dot with a “推荐” (Recommended) label. The owner judges this from a picture of the canvas with real data, in both themes.
+- The owner's answers of 2026-12-04, through the decisions desk:
+  - The dashed ring alone did not pass: with the summary ring and a selection ring, a dot wore too many rings. Selection on the network became a glow, everywhere ("Passes"); a search hit keeps its ring. The mark became the user's choice (D-056).
+  - “不感兴趣” (Not interested) sits on its own line under each question in the details.
+  - The recaps migration (v25) reaches the owner's data only once their own `scripts/daily.sh trial task/recaps` opens the copy cleanly.
+  - The choice in the legend (three buttons, 虚线圈 / 小空心点 / 不显示, under the line for questions left open): "Passes", judged from pictures of the picker and of the small circle, light theme. Requirements v0.46 and D-056: "Confirm".
 
 How an open question ends (writer's call, no objection from the owner):
 
@@ -176,7 +190,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 - **Sharing.** A recap is not part of a shared page. Whether a device copy carries recaps is the sharing design's to say; they can be written again on the other device.
 - **What goes to the model for a recap.** The conversation's own messages and its earlier recap, as for a summary. The settings text that explains automatic requests names recaps (requirements §9.4).
 - **Deleting.** A recap goes with its conversation or workspace. Archiving keeps it.
-- **Language.** A recap is written in the interface language at the time, like other generated text; a recap already written stays as it is.
+- **Language.** A recap is written in the language of its conversation, which is what the model reads; the interface language does not decide it (owner, 2026-12-04, D-055). A recap already written stays as it is.
 
 ## Out of scope
 
@@ -215,7 +229,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 5. **Returning to a parent days later.** Given a parent whose branch has a recap, when the parent is opened, then the branch's entry shows the key points and the open questions; a branch without a recap shows its title only. The immediate “返回来源” (Back to source) is unchanged.
 6. **An open question becomes the next question.** Given open questions in two conversations, when new exploration is opened, then they are listed above the recommended questions, each naming its conversation; a click opens that conversation with the question in the input box and sends nothing; after it is sent, the question is gone from the list.
 7. **Not interested.** When an open question is marked “不感兴趣” (not interested), it disappears from every place and does not come back with the same recap.
-8. **The ring.** Given a conversation whose recap has open questions, then its dot wears the dashed ring in both views, with or without a summary ring, the details list the questions in words, and the legend explains the ring. When the last open question is asked or dismissed, the ring goes.
+8. **The mark.** Given a conversation whose recap has open questions, then its dot wears the mark chosen in the legend in both views (by default the dashed ring), with or without a summary ring, the details list the questions in words whatever the mark, and the legend explains the mark and offers the choice. When the last open question is asked or dismissed, the mark goes.
 9. **Answers build on recaps.** Given a recap whose key points match a new question in the same workspace, then the answer's prompt carries that conversation's title and key points among at most three matches (with reply quality's Q4).
 10. **Extend.** Given a selected dot with a recap and no summary, when “延伸” (Extend) is clicked, then up to 3 recommended nodes appear beside it, each with a question and a reason, and “开始探索” (Start exploring) fills the question into new exploration.
 11. **A summary with branches.** Given a root with three branches, when it is summarized with its branches, then the root's dot gets the summary and its ring, the summary states the covered range, and a new answer in any covered branch marks it “有后续” (later content).

@@ -3,11 +3,13 @@ using System.Text.Json;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Prompts;
+using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.SummaryLinks;
 using Mindweave.Application.Tools;
 using Mindweave.Application.Workspaces;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Summaries;
@@ -44,6 +46,7 @@ public class PromptLibraryTests
         ["attachment-digest-merge"] = ("In the language of the material", "用材料所用的语言"),
         ["run"] = (null, null),
         ["recommendations"] = ("Use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
+        ["recap"] = ("Write in the language of the conversation.", "使用对话所用的语言。"),
         ["link-suggestions"] = ("Use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
         ["workspace-names"] = ("use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
     };
@@ -145,6 +148,9 @@ public class PromptLibraryTests
             Assert.Contains("[S1] 蒸汽机: 蒸汽机的原理\nExcerpt: 瓦特改良了冷凝器", english["recommendations.user"], StringComparison.Ordinal);
             Assert.Contains("- S1 and S2", english["link-suggestions.user"], StringComparison.Ordinal);
             Assert.Contains("引用的一段话", english["summary-branch-background"], StringComparison.Ordinal);
+            Assert.Contains("\nKey point: …\nKey point: …\nOpen question: …", english["recap"], StringComparison.Ordinal);
+            Assert.Contains("Earlier recap (replace it with one for the whole conversation):\nKey point: 瓦特改良了冷凝器\nOpen question: 为什么铁轨是钢的？", english["recap.user"], StringComparison.Ordinal);
+            Assert.Contains("(2 earlier messages left out for length)\n[User] 蒸汽机\n[Answer] 蒸汽机的原理", english["recap.user"], StringComparison.Ordinal);
 
             // Nothing Chinese is left in what is written for the model, apart from the sample content and the tools' own
             // display names (which are the tools' text, not the prompt's).
@@ -274,10 +280,21 @@ public class PromptLibraryTests
             ["workspace-names"] = WorkspaceNamePrompt.SystemPrompt,
             ["workspace-names.user"] = WorkspaceNamePrompt.UserText(current!, new WorkspaceNameInput(["蒸汽机车", "铁路"], 4, ["蒸汽机"], 1)),
             ["workspace-names.user-nosummary"] = WorkspaceNamePrompt.UserText(current!, new WorkspaceNameInput(["蒸汽机车"], 1, [], 0)),
+            ["recap"] = PromptLibrary.Get("recap"),
+            ["recap.user"] = RecapPrompt.UserText(new RecapInput("蒸汽机车", EarlierRecap, [new(MessageRole.User, "蒸汽机"), new(MessageRole.Assistant, "蒸汽机的原理")], 2, 7, ["火车"])),
+            ["recap.user-first"] = RecapPrompt.UserText(new RecapInput("蒸汽机车", null, [new(MessageRole.User, "蒸汽机"), new(MessageRole.Assistant, "蒸汽机的原理")], 0, 1, [])),
         };
     }
 
     /// <summary>A static string property of an internal or private member, read as the code reads it.</summary>
+    private static readonly ConversationRecap EarlierRecap = new(
+        new ConversationId(Guid.Empty),
+        ["瓦特改良了冷凝器"],
+        [new OpenQuestion(new OpenQuestionId(Guid.Empty), new ConversationId(Guid.Empty), "为什么铁轨是钢的？", OpenQuestionState.Open)],
+        3,
+        Guid.Empty,
+        DateTimeOffset.UnixEpoch);
+
     private static string Static(Type type, string name) =>
         (string)type.GetProperty(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
 

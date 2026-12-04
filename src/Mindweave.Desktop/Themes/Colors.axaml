@@ -95,7 +95,7 @@
       <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#2B47CC</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkNodeHover">#6F89FF</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#DCE3FF</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#8C2B47CC</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkHaloHover">#E9EDFB</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkRingSelected">#2B47CC</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkRingMatch">#D97706</SolidColorBrush>
@@ -257,7 +257,7 @@
       <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#BDC9F2</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkNodeHover">#E2E8FF</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#A3B8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#26324D</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#B8A9B2FF</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkHaloHover">#282E3C</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkRingSelected">#C1C6FA</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkRingMatch">#DFB87C</SolidColorBrush>

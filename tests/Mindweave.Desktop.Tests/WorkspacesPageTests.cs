@@ -31,7 +31,9 @@ public class WorkspacesPageTests
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var (city, photos) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
         app.Client.Reply("1863 年，伦敦。");
-        await SummaryNetworkScenario.AskAsync(app, app.Services.GetRequiredService<ConversationService>(), null, city.Id, "第一条地铁在哪里？");
+        var subway = await SummaryNetworkScenario.AskAsync(app, app.Services.GetRequiredService<ConversationService>(), null, city.Id, "第一条地铁在哪里？");
+        // Seen, so its hint does not come up under the click into the workspaces page (SettingsInput.OpenAsync).
+        await SummaryNetworkScenario.SeeAsync(app, subway);
 
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
@@ -90,7 +92,7 @@ public class WorkspacesPageTests
         var (city, _) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
         var conversations = app.Services.GetRequiredService<ConversationService>();
         app.Client.Reply("1863 年，伦敦。");
-        await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？");
+        await SummaryNetworkScenario.SeeAsync(app, await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？"));
         var subway = Assert.Single(await conversations.ListAsync(city.Id, CancellationToken.None));
         Assert.True((await conversations.ArchiveAsync(subway.Conversation.Id, CancellationToken.None)).Archived);
 
@@ -296,12 +298,13 @@ public class WorkspacesPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SummaryNetworkScenario.SeedAsync(app);
+        await SummaryNetworkScenario.SeedSeenAsync(app);
         var trains = app.Workbench.CurrentWorkspace!;
         var (city, photos) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
         var conversations = app.Services.GetRequiredService<ConversationService>();
-        await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？");
-        await SummaryNetworkScenario.AskAsync(app, conversations, null, photos.Id, "银版照相是怎么回事？");
+        // Seen, so no hint comes up under the clicks on the workspaces page.
+        await SummaryNetworkScenario.SeeAsync(app, await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？"));
+        await SummaryNetworkScenario.SeeAsync(app, await SummaryNetworkScenario.AskAsync(app, conversations, null, photos.Id, "银版照相是怎么回事？"));
         var page = await OpenPageAsync(app, window);
 
         UiInput.Click(window, Rows<Button>(window, "DeleteWorkspaceButton")[1]);

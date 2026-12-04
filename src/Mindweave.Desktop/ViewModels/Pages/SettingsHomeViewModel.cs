@@ -31,6 +31,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         IThemeApplier theme,
         INewsAlerts newsAlerts,
         IRecommendationSettings recommendationSettings,
+        IRecapSettings recapSettings,
         ToolSettingsPanel tools,
         LanguageSwitch language,
         TextWidth textWidth,
@@ -56,7 +57,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         connections.Refreshed += (_, _) => _ = tools.RefreshAvailabilityAsync();
         ArgumentNullException.ThrowIfNull(appearance);
         ArgumentNullException.ThrowIfNull(theme);
-        Hints = new HintsPanel(newsAlerts, recommendationSettings, _saves);
+        Hints = new HintsPanel(newsAlerts, recommendationSettings, recapSettings, _saves);
         Theme = new(nameof(Theme), Appearance.FollowSystem, appearance.GetAsync, appearance.SetAsync, UiText.AppearanceSaveFailed, _saves);
         Theme.Chosen += (_, value) => theme.Apply(value);
         Theme.PropertyChanged += (_, _) =>
@@ -150,7 +151,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         Loaded = LoadAllAsync();
     }
 
-    /// <summary>设置 › 提示: its switches.</summary>
+    /// <summary>设置 › 通知与建议: its switches.</summary>
     public HintsPanel Hints { get; }
 
     /// <summary>The theme (D-022); a choice applies at once.</summary>

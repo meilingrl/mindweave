@@ -389,6 +389,7 @@ public static partial class UiText
         UsagePurpose.WorkspaceName => T("Workspace names", "工作区名称"),
         UsagePurpose.Recommendation => T("Recommendations", "推荐"),
         UsagePurpose.LinkSuggestion => T("Link suggestions", "关联建议"),
+        UsagePurpose.Recap => T("Recaps", "回顾"),
         UsagePurpose.AttachmentSummary => T("Attachment digests", "附件摘要"),
         _ => T("Other", "其他"),
     };
@@ -402,6 +403,7 @@ public static partial class UiText
         UsagePurpose.WorkspaceName => T("Suggesting workspace names, including background preparation", "建议工作区名称，含后台准备"),
         UsagePurpose.Recommendation => T("Recommended questions and recommended nodes, including background preparation", "推荐问题与推荐节点，含后台准备"),
         UsagePurpose.LinkSuggestion => T("AI link suggestions, requested only when you click “Suggest links”", "AI 建议关联，只在点“建议关联”时请求"),
+        UsagePurpose.Recap => T("Recaps of conversations that have rested, written in the background", "为放置了一段时间的会话在后台写回顾"),
         UsagePurpose.AttachmentSummary => T("Digests of longer attachments, generated once per attachment", "较长附件的摘要，每个附件只生成一次"),
         _ => T("Other purposes recorded by a newer version", "新版本记录的其他用途"),
     };

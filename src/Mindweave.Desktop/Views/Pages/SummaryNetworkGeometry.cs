@@ -39,7 +39,7 @@ internal static class SummaryNetworkGeometry
                 DotRadius(node.Weight) + SummaryNetworkLayout.LabelGap + (node.LabelWidth * LabelSize(zoom) / SummaryNetworkLayout.LabelEm) + 12,
                 (SummaryNetworkLayout.NodeRadius + SummaryNetworkLayout.LabelGap + node.LabelWidth + (SummaryNetworkLayout.LabelPadding / 2)) * zoom)
             : Math.Min(DotRadius(node.Weight) + 4, (SummaryNetworkLayout.NodeRadius + (SummaryNetworkLayout.LabelPadding / 2)) * zoom);
-        var reach = SummaryNetworkLayout.DotFootprintRadius(node.Weight, node.HasSummary);
+        var reach = SummaryNetworkLayout.DotFootprintRadius(node.Weight, node.HasSummary, node.HasOpenRing);
         if (node.Placed is { } placed)
         {
             // A placed label: the dot and the label's block, drawn at most as large as the layout reserved it.
@@ -65,7 +65,7 @@ internal static class SummaryNetworkGeometry
         var size = zoom > SummaryNetworkCanvas.LabelHideScale ? LabelSize(zoom) : Math.Max(LabelSize(zoom), SummaryNetworkCanvas.FocusedLabelMinSize);
         var (w, h) = SpatialLayout.BlockSize(placed.Lines, node.Dated);
         var (width, height) = (w * size / SummaryNetworkLayout.LabelEm, h * size / SummaryNetworkCanvas.LabelMaxSize);
-        var reach = SummaryNetworkLayout.Reach(DotRadius(node.Weight) + grow, node.HasSummary);
+        var reach = SummaryNetworkLayout.Reach(DotRadius(node.Weight) + grow, node.HasSummary, node.HasOpenRing);
         var (l, t) = SpatialLayout.LabelOffset(placed.Side, reach, width, height);
         return new Rect(center.X + l, center.Y + t, width, height);
     }
@@ -269,7 +269,7 @@ internal static class SummaryNetworkGeometry
         // Recommended nodes count too (§10.3.2: 显示全部 shows them), each with its tag and label.
         // A label the spatial layout placed may lie on any side of its dot: its reserved block counts, in canvas units.
         var blocks = nodes.Select(n => n.Placed is { } p
-            ? SpatialLayout.BlockAround(p, SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary), n.Dated)
+            ? SpatialLayout.BlockAround(p, SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenRing), n.Dated)
             : (Left: 0, Top: 0, Right: n.LabelWidth, Bottom: 0)).ToList();
         var minX = nodes.Select((n, i) => n.X + blocks[i].Left).Concat(recommended.Select(r => r.X)).Min();
         var maxX = nodes.Select((n, i) => n.X + blocks[i].Right).Concat(recommended.Select(r => r.X + r.LabelWidth)).Max();

@@ -50,6 +50,8 @@ public sealed class DesktopHarness : IAsyncDisposable
 
             // Recommendations prepared on opening 新探索 (2026-11-12) wait on the same standing clock.
             services.AddSingleton(new Application.Recommendations.RecommendationOptions { Time = PreparationTime });
+            // Recaps are checked by hand: none at start, and the hourly check waits on the same standing clock.
+            services.AddSingleton(new Application.Recaps.RecapOptions { Time = PreparationTime, CheckAtStart = false });
             overrides?.Invoke(services);
         };
         _ownsDirectory = ownsDirectory;

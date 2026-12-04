@@ -155,7 +155,7 @@
         </p:SettingRow>
     </StackPanel>
 
-    <!-- 提示 (2026-11-10): hints in the open workspace, their sound, names prepared in the background, recommendations. What is
+    <!-- 提示 (2026-11-10): hints in the open workspace, their sound, names prepared in the background, recommendations, recaps. What is
          sent and what costs a little stays in sight; the rest is behind the icon. -->
     <StackPanel Name="HintsSection" Classes="settings-section">
       <StackPanel>
@@ -177,6 +177,9 @@
         </p:SettingRow>
         <p:SettingRow Label="{x:Static t:UiText.AutoPrepareRecommendations}" Caption="{x:Static t:UiText.RecommendationsCost}" Info="{x:Static t:UiText.RecommendationsHint}" Status="{Binding Hints.RecommendationsStatus}">
           <CheckBox Name="AutoPrepareRecommendationsToggle" IsChecked="{Binding Hints.AutoPrepare.Value}" AutomationProperties.Name="{x:Static t:UiText.AutoPrepareRecommendations}" AutomationProperties.HelpText="{x:Static t:UiText.RecommendationsHint}" />
+        </p:SettingRow>
+        <p:SettingRow Label="{x:Static t:UiText.WriteRecaps}" Caption="{x:Static t:UiText.RecapsCost}" Info="{x:Static t:UiText.RecapsHint}" Status="{Binding Hints.Recaps.Status}">
+          <CheckBox Name="WriteRecapsToggle" IsChecked="{Binding Hints.Recaps.Value}" AutomationProperties.Name="{x:Static t:UiText.WriteRecaps}" AutomationProperties.HelpText="{x:Static t:UiText.RecapsHint}" />
         </p:SettingRow>
       </StackPanel>
     </StackPanel>

@@ -18,6 +18,21 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.7 · 2026-12-04
+
+- Added (recaps, requirements v0.45–v0.47 §10.10, return-and-review increment 1): a conversation that has rested 36 hours and holds more questions than most in its workspace gets a short recap, written in the background: one or two key points and at most two questions left open. At most 3 per check and 10 per day; the check runs at start and every hour. The recap is written in the conversation's own language (D-055)
+- Added the recap in the network: a selected dot's details show 回顾 with the key points, then 未解决的问题（n） with 不感兴趣 under each question, and a caption saying it is a hint by the AI, not a summary. 不感兴趣 ends a question for good; a newer recap does not bring it back
+- Added the mark for questions left open: in the network's legend the user chooses a dashed ring (the default), a small open circle or no mark; the choice is kept across restarts (D-056). Migration v25 adds the tables `recap` and `recap_question`
+- Added (Settings): 自动写回顾 (Write recaps automatically), on by default; the statistics count recap requests on a row of their own
+- Changed (network): the selected dot glows instead of wearing a ring; a search hit keeps its ring
+- Changed (Settings, D-057): the lines under a switch and its ⓘ text say what a feature does and that it may cost a little, not what is sent or when it runs; the same for the model connection, the personal note, the tools switch and the rename dialog. The section 提示 is now 通知与建议
+- Changed (recaps): a long message reaches the model as its opening, the headings of the part left out and its end, marked as complete, so a recap no longer asks for the rest of an answer that was there. Key points state the content; a question counts as left open only if the user asked it and the answers did not reach it
+- Fixed a race in the network's details: each page reload replaced the recap, so a second 不感兴趣 pressed as the page reloaded did nothing. An unchanged recap is now kept
+- Fixed two flaky tests: the workspaces page tests now see the answers they add, so no new-answer hint comes up under their clicks
+- Documents: requirements v0.45, v0.46 and v0.47 (D-055, D-056, D-057), all confirmed by you on 2026-12-04; your answers on the look are in [return-and-review.md](design/return-and-review.md) R5. An opt-in check (`scripts/real-api.sh test <profile> RecapRealCheck`) writes recaps of real conversations the first and the current way: on your five trial conversations with deepseek-flash, the first way offered 6 open questions, at least 5 already answered, the current way none; you kept the strict rule
+- Try: `scripts/daily.sh trial`, then open Mindweave (the network) of a workspace with older, longer conversations; after a minute a dot may wear the dashed ring. Select it: the details show 回顾. In the legend (ⓘ) choose 小空心点 or 不显示. Settings › 通知与建议 › 自动写回顾 turns it off
+- Not verified: today's changes (the Settings texts, the recap input and prompt) in a trial on your data; they are covered by tests, screenshots and the real-model check. Windows, until CI runs on this push. How a conversation is chosen for a recap is open for discussion (your trial, 2026-12-04)
+
 ## 0.7.6 · 2026-12-04
 
 - Changed (testing): `scripts/test.sh full` runs the same format check as CI, so a merge no longer passes locally and fails on formatting there

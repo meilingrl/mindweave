@@ -27,6 +27,7 @@ public sealed partial class AppStartup : IDisposable
     private readonly Application.Models.IModelSettings _models;
     private readonly LanguageSwitch _language;
     private readonly SummaryNetwork.SummaryNetworkDetails _summaryNetworkDetails;
+    private readonly Application.Recaps.IRecapChecks _recaps;
     private readonly TextWidth _textWidth;
     private readonly Application.AppEnvironment _environment;
     private readonly DiagnosticPackageViewModel _diagnostics;
@@ -51,6 +52,7 @@ public sealed partial class AppStartup : IDisposable
         Application.Models.IModelSettings models,
         LanguageSwitch language,
         SummaryNetwork.SummaryNetworkDetails summaryNetworkDetails,
+        Application.Recaps.IRecapChecks recaps,
         TextWidth textWidth,
         Application.AppEnvironment environment,
         DiagnosticPackageViewModel diagnostics,
@@ -60,6 +62,7 @@ public sealed partial class AppStartup : IDisposable
         _diagnostics = diagnostics;
         _language = language;
         _summaryNetworkDetails = summaryNetworkDetails;
+        _recaps = recaps;
         _textWidth = textWidth;
         _onboarding = onboarding;
         _models = models;
@@ -313,10 +316,14 @@ public sealed partial class AppStartup : IDisposable
                 break;
             case StartupOutcome.NeedsFirstWorkspace:
                 _root.Show(Onboarding(await ReadOnboardingAsync()));
+                _recaps.Start();
                 break;
             case StartupOutcome.ReadyToWork ready:
                 _workbench.Initialize(ready.Workspaces, ready.LastLocation);
                 _root.Show(_shell);
+
+                // Recaps are checked now and once an hour (requirements v0.33 §10.10.1); the check reads stored times only.
+                _recaps.Start();
 
                 // A workspace exists, so the guide is behind the user (or predates it): never shown again, even once
                 // the last workspace is deleted. Written in the background: a slow store never holds up the workbench.
