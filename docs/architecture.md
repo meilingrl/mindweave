@@ -121,7 +121,7 @@ Each concept in requirements §4 has only one name in code: namespaces, folders,
 | sync (同步): networked sync between devices through a server; a vision (requirements §10.1), nothing is built | no code name; the word is not used for the manual backup |
 | continuation (接续): a branch with no quoted sentence that left from the end of its parent and may use all of it: the user's own conversation that continues a received one (requirements v0.30 §10.7), or one made with “新建分支” (New branch) (requirements v0.37 §6.2) | `BranchSource.IsContinuation` |
 | stand-in (替身): what shows that an attachment or the tool steps did not travel in a share (requirements v0.30 §10.7) | `AbsentAttachmentBlock`, `ActivityCountBlock`; a citation without stored material is a `CitationBlock` without a resource |
-| quote (引用): a piece of content sent with a question as numbered material, with an optional note (requirements v0.34 §10.11.1) | `Quote` (content block `QuoteBlock`); a quote taken outside the app is a resource with `ResourceOrigin.Capture`; quotes that wait to be sent are `PendingQuote` |
+| quote (引用): a piece of content sent with a question as numbered material, with an optional note (requirements v0.34 §10.11.1) | `Quote` (content block `QuoteBlock`); a text quote taken outside the app keeps its text and its `QuoteSource` in the block; a picture taken from the screen becomes a resource with `ResourceOrigin.Capture` when sent; the quotes that wait to be sent are `PendingQuotes` |
 | current model, model for background work, model for search by meaning (requirements v0.34 §10.11.2, §10.11.3) | `ModelRole`: `Current`, `Background`, `Embedding`; `IModelSettings.ActiveModelHasAsync` keeps asking about the current model |
 | search by meaning (语义检索) and its index (requirements v0.34 §10.11.3) | `MeaningSearch`; a stored vector is an `Embedding`; `Semantic` stays the word of the vision in requirements §10.1 and is not used for this |
 | cache point: a place in a request up to which the provider may cache (requirements v0.34 §10.11.4) | `CachePoint`; how long is `CacheLifetime`: `Off`, `FiveMinutes`, `OneHour` |
@@ -912,8 +912,8 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 
 ### 18.2 Quotes
 
-- A quote in a message is a content block of kind `quote` (§15.3; `kind` has no enumeration in the table). Its data holds the number, the note and where it came from. A quote of a passage holds an anchor (message, block, offsets, as §5); a quote from outside refers to a resource through `resource_id`.
-- A quote from outside is a resource with origin `capture` and external provenance (§15.2). A picture's recognized text is its derivative of kind `ocr`. Its chunks are searched like those of any attachment.
+- A quote in a message is a content block of kind `quote` (§15.3; `kind` has no enumeration in the table). Its data holds the number, the note and where it came from. A quote of a passage holds an anchor (message, block, offsets, as §5). A text quote from outside holds its text and where it came from (the application and the window title); a picture from outside refers to its resource through `resource_id`.
+- A text quote from outside is not a resource: the quote itself is marked external. A picture taken from the screen becomes a resource with origin `capture` and external provenance (§15.2) when its question is sent. Its recognized text is its derivative of kind `ocr`, whose chunks are searched like those of any attachment.
 - A quote does not write `branch_source`, and the conversation tree does not change.
 - Quotes that wait to be sent are stored like draft attachments, but belong to no conversation until they are sent; they survive a restart.
 - In the request, the quotes of a question are numbered material in the same user turn, before the user's words. A quote from outside carries the untrusted marking of §15.8.
