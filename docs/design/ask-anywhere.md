@@ -141,7 +141,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 
 **Staying running.** Closing the main window no longer quits. Mindweave stays in the menu bar, where the item has the kept quotes, "Open Mindweave" and "Quit". Answers keep running after the window closes. The warning about running answers moves to quitting. Starting at login is a setting, off by default. The hotkey can be changed in settings.
 
-**Storage.** A text quote from outside keeps its text and where it came from in the quote itself, marked external (§5, 2026-12-04). A picture from the screen becomes a resource with external provenance when its question is sent; the recognized text is a derived form of the picture. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
+**Storage.** A text quote from outside keeps its text and where it came from in the quote itself, marked external (§5, 2026-12-04). A picture from the screen becomes a resource with external provenance when it is kept, and waits as one; the recognized text is a derived form of the picture and is also the quote's text. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
 
 #### What it needs, and what leaves the machine
 
@@ -293,7 +293,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 
 **The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on any saved connection; a model entry says whether it is a chat model or an embedding model. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
 
-**The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment, including the recognized text of a picture quote. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
+**The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment. The recognized text of a picture quote is part of its question. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
 
 **Building and keeping current.** After the setting is turned on, the index is built in the background, with progress shown in settings; it can be interrupted and continues later. New content is added after it is saved: a finished answer, an adopted summary version, an extracted attachment. Choosing a different model builds the index again, because vectors of two models cannot be compared.
 
