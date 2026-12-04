@@ -6,8 +6,8 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 - The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
   - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058). Step 3 is next: the screen rectangle and text recognition, for when nothing is selected. Then the Settings section for quoting (the shortcut, start at login, the permission's state).
-  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057). Increment 2 is next: the recap at the branch entry and on the new exploration page (R3, R4), with C3-6's `HintRequest`; then increment 3 (R6).
-- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); its first increment, recaps in the network, is built (0.7.7, migration v25). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
+  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057); increment 2, the recap at the branch entry and the questions left open on the new exploration page (R3, R4), is in (0.7.9). Increment 3, answers that build on recaps (R6), is next.
+- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 and 2 are built (0.7.7 with migration v25, 0.7.9). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
 
@@ -34,6 +34,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
 - Collapsing branches in the sidebar (roadmap stage 2), with C3-2: quoting step 1 and recap increment 1 have merged (0.7.5, 0.7.7); it starts once the questions in [evolution D1](docs/evolution.md) are settled with you on screenshots.
 - C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It no longer waits for the page refactor (0.7.2), so it can be done at any time; it touches only the connection form.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming". They passed on rerun; worth a look of their own.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -48,7 +49,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
-  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4). Left: C3-6's `HintRequest` for the two recommendation hosts, with increment 2; the rest of C3-5 (one pass, one hit test); converting `ConversationService` and `LiveAnswer` to `Notify.All`, free to do now that quoting step 1 has merged;
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Left: the rest of C3-5 (one pass, one hit test); converting `ConversationService` and `LiveAnswer` to `Notify.All`, free to do now that quoting step 1 has merged;
   - with collapsing branches: C3-2;
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
@@ -112,7 +113,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | b8c0ea9 (0.7.8, before its merge) | 2026-12-04 | passed: Core 954, Architecture 47, Infrastructure 1769 + 33 skipped, Desktop 2 shards 1121 + 156 skipped, the format check, 0 failed |
+| macOS full run | ae34970 (0.7.9, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1770 + 33 skipped, Desktop 2 shards 1280 of 1281 + 156 skipped, the format check. The one failure, OutsideQuoteUiTests' offer label, is a race in that test, fixed on `task/quoting`; it passed 5 reruns of its class |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

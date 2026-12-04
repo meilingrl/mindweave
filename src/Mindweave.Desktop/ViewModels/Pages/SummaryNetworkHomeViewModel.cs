@@ -82,6 +82,11 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recommendationSettings = recommendationSettings;
         _load = new SerialRefresh(LoadAsync);
         _recommendationLoad = new SerialRefresh(ReloadRecommendationsAsync);
+        RecommendationHints = new HintRequest(
+            new HintTexts(UiText.RecommendedNodesProblemText, UiText.RecommendedNodesQuietFailure, UiText.RefreshingRecommendedNodes, UiText.PreparingRecommendedNodes, UiText.RetryRecommendedNodesName),
+            () => RefreshRecommendationsCommand.CanExecute(null) ? RefreshRecommendationsCommand.ExecuteAsync(null) : Task.CompletedTask,
+            OpenSettings);
+        RecommendationHints.PropertyChanged += OnRecommendationHintsChanged;
         _links = links;
         _linkLoad = new SerialRefresh(ReloadLinksAsync);
         Links = new SummaryLinksPanel(links, JumpTo, opens: false);
@@ -239,29 +244,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// <summary>The legend explains the dashed ring and the dotted line only while some are drawn.</summary>
     public bool ShowsRecommendationLegend => RecommendedNodes.Count > 0 && !IsListView;
 
-    /// <summary>换一批推荐 (or 重试) runs.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsRecommendationBusy), nameof(RecommendationBusyText))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshRecommendationsCommand))]
-    public partial bool IsRefreshingRecommendations { get; private set; }
-
-    /// <summary>The spinner line: 换一批推荐 runs, or the background prepares while none is drawn yet.</summary>
-    public bool ShowsRecommendationBusy => IsRefreshingRecommendations || (_offer.IsPreparing && !_offer.Hidden && RecommendedNodes.Count == 0);
-
-    public string RecommendationBusyText => IsRefreshingRecommendations ? UiText.RefreshingRecommendedNodes : UiText.PreparingRecommendedNodes;
-
-    /// <summary>Why nothing new came: a manual request explains; a background failure says so quietly.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRecommendationNote))]
-    public partial string? RecommendationNote { get; private set; }
-
-    [ObservableProperty]
-    public partial bool RecommendationNoteCanRetry { get; private set; }
-
-    [ObservableProperty]
-    public partial bool RecommendationNoteNeedsSettings { get; private set; }
-
-    public bool HasRecommendationNote => RecommendationNote is not null;
+    /// <summary>换一批推荐 and the background request for recommended nodes, with what they said (C3-6).</summary>
+    public HintRequest RecommendationHints { get; }
 
     /// <summary>The selected dot and every source up to its exploration's root; empty without a selection.</summary>
     public IReadOnlySet<ConversationId> Trail { get; private set; } = new HashSet<ConversationId>();
@@ -621,40 +605,18 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     /// <summary>换一批推荐: as many new nodes as the tier allows replace the shown ones; the old ones stay until they arrive.</summary>
     [RelayCommand(CanExecute = nameof(CanRefreshRecommendations))]
-    private async Task RefreshRecommendationsAsync()
+    private Task RefreshRecommendationsAsync() =>
+        RecommendationHints.RunAsync(() => _recommendations.RefreshNodesAsync(Workspace.Id, CancellationToken.None), _recommendationLoad.Request, () => _disposed);
+
+    private bool CanRefreshRecommendations() => !RecommendationHints.IsRunning && !_offer.Hidden;
+
+    private void OnRecommendationHintsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        IsRefreshingRecommendations = true;
-        ClearRecommendationNote();
-        RecommendationOutcome outcome;
-        try
+        if (e.PropertyName == nameof(HintRequest.IsRunning))
         {
-            outcome = await _recommendations.RefreshNodesAsync(Workspace.Id, CancellationToken.None);
-        }
-#pragma warning disable CA1031 // A recommendation is a hint: any failure is said beside it and can be retried.
-        catch (Exception swallowed)
-#pragma warning restore CA1031
-        {
-            DesktopLog.Swallowed(swallowed);
-            outcome = RecommendationOutcome.Refused(RecommendationProblem.Failed);
-        }
-
-        if (_disposed)
-        {
-            IsRefreshingRecommendations = false;
-            return;
-        }
-
-        await _recommendationLoad.Request();
-        IsRefreshingRecommendations = false;
-        if (outcome.Problem is { } problem and not RecommendationProblem.Cancelled and not RecommendationProblem.Disabled)
-        {
-            RecommendationNote = UiText.RecommendedNodesProblemText(problem, outcome.Error);
-            RecommendationNoteCanRetry = problem is RecommendationProblem.Failed or RecommendationProblem.Empty or RecommendationProblem.StoragePaused;
-            RecommendationNoteNeedsSettings = problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials;
+            RefreshRecommendationsCommand.NotifyCanExecuteChanged();
         }
     }
-
-    private bool CanRefreshRecommendations() => !IsRefreshingRecommendations && !_offer.Hidden;
 
     /// <summary>隐藏推荐 / 显示推荐: display only, remembered for the workspace.</summary>
     [RelayCommand]
@@ -839,6 +801,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Links.PropertyChanged -= OnLinksPanelChanged;
         _recaps.Changed -= OnRecapsChanged;
         _recapSettings.Changed -= OnRecapSettingsChanged;
+        RecommendationHints.PropertyChanged -= OnRecommendationHintsChanged;
 
         DetachSuggestions();
     }
@@ -894,9 +857,9 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         }
 
         // New nodes answer whatever was said before.
-        if (_offer.Items.Count > 0 && !IsRefreshingRecommendations && !_offer.Items.Select(r => r.Id).SequenceEqual(before))
+        if (_offer.Items.Count > 0 && !_offer.Items.Select(r => r.Id).SequenceEqual(before))
         {
-            ClearRecommendationNote();
+            RecommendationHints.Arrived();
         }
 
         BuildRecommendationViews();
@@ -906,37 +869,23 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     private void RaiseRecommendationState()
     {
-        // A background failure is mentioned quietly, unless the user's own request already said something.
-        if (_offer.Failure is not null && !_offer.Hidden && ShowsRecommendationTools)
+        // A background failure is mentioned quietly; turned off (or nothing left to extend), nothing about recommendations is said any more.
+        if (!ShowsRecommendationTools)
         {
-            if (RecommendationNote is null && !IsRefreshingRecommendations)
-            {
-                RecommendationNote = UiText.RecommendedNodesQuietFailure;
-                RecommendationNoteCanRetry = true;
-                RecommendationNoteNeedsSettings = false;
-            }
+            RecommendationHints.Clear();
         }
-        else if (RecommendationNote == UiText.RecommendedNodesQuietFailure || !ShowsRecommendationTools)
+        else
         {
-            // Turned off (or nothing left to extend): nothing about recommendations is said any more.
-            ClearRecommendationNote();
+            RecommendationHints.Background(_offer.Failure is not null && !_offer.Hidden);
         }
 
+        SyncPreparing();
         OnPropertyChanged(nameof(ShowsRecommendationTools));
         OnPropertyChanged(nameof(RecommendationsHidden));
         OnPropertyChanged(nameof(ToggleRecommendationsLabel));
         OnPropertyChanged(nameof(ToggleRecommendationsText));
         OnPropertyChanged(nameof(ShowsRecommendationLegend));
-        OnPropertyChanged(nameof(ShowsRecommendationBusy));
-        OnPropertyChanged(nameof(RecommendationBusyText));
         RefreshRecommendationsCommand.NotifyCanExecuteChanged();
-    }
-
-    private void ClearRecommendationNote()
-    {
-        RecommendationNote = null;
-        RecommendationNoteCanRetry = false;
-        RecommendationNoteNeedsSettings = false;
     }
 
     /// <summary>
@@ -978,7 +927,12 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
                 Choose(NetworkSelection.None, redraw: false);
             }
         }
+
+        SyncPreparing();
     }
+
+    /// <summary>The background prepares while none is drawn: the spinner line says so.</summary>
+    private void SyncPreparing() => RecommendationHints.IsPreparing = _offer.IsPreparing && !_offer.Hidden && RecommendedNodes.Count == 0;
 
     /// <summary>The question as drawn beside the node: its first <see cref="UiText.RecommendedNodeLabelLength"/> characters.</summary>
     internal static string RecommendedLabel(string question) => ConversationRules.Shorten(question, UiText.RecommendedNodeLabelLength);

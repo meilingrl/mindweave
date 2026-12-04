@@ -1733,7 +1733,7 @@ public class GalleryTests
         await page.Recommendations[0].IgnoreCommand.ExecuteAsync(null);
         scene.App.Client.Recommendations.Hold();
         page.RefreshCommand.Execute(null);
-        await UiWait.UntilAsync(() => page.IsRefreshing);
+        await UiWait.UntilAsync(() => page.Hints.IsRunning);
         Assert.Equal(2, page.Recommendations.Count);
         await SettleAsync(window);
         Capture(window, "g51a-new-exploration-dismissed-and-refreshing");
@@ -1754,7 +1754,7 @@ public class GalleryTests
 
         scene.App.PreparationTime.Advance(TimeSpan.FromSeconds(1));
         await scene.App.Services.GetRequiredService<Application.Recommendations.RecommendationService>().SettledAsync();
-        await UiWait.UntilAsync(() => page.Note == UiText.RecommendationsQuietFailure);
+        await UiWait.UntilAsync(() => page.Hints.Note == UiText.RecommendationsQuietFailure);
         await SettleAsync(window);
         Capture(window, "g51b-new-exploration-quiet-failure");
         window.Close();

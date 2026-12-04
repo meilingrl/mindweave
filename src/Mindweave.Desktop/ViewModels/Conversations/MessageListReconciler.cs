@@ -22,6 +22,7 @@ internal static class MessageListReconciler
     /// <param name="create">Makes the view for a message not shown yet.</param>
     /// <param name="continuations">The titles of the branches that left from no sentence (decision I4).</param>
     /// <param name="isReceived">Whether the page itself arrived by import, so nothing in it is tried again.</param>
+    /// <param name="recaps">The recaps of those of <paramref name="branches"/> that have one, shown on their entries (R3).</param>
     public static void Reconcile(
         ObservableCollection<MessageItemViewModel> items,
         ConversationContent content,
@@ -30,7 +31,8 @@ internal static class MessageListReconciler
         bool isArchived,
         Func<Message, MessageItemViewModel> create,
         IReadOnlyDictionary<ConversationId, string>? continuations = null,
-        bool isReceived = false)
+        bool isReceived = false,
+        IReadOnlyDictionary<ConversationId, Application.Recaps.ConversationRecap>? recaps = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(content);
@@ -87,7 +89,12 @@ internal static class MessageListReconciler
             item.IsArchived = isArchived;
             item.CanRetry = !isArchived && !isReceived && last?.Id == message.Id && message.IsFinished;
             var entries = places[message.Id]
-                .Select(b => new BranchEntry(b.Child, b.Quote ?? continuations?.GetValueOrDefault(b.Child) ?? UiText.NewConversation, archivedBranches.Contains(b.Child), b.IsContinuation))
+                .Select(b => new BranchEntry(
+                    b.Child,
+                    b.Quote ?? continuations?.GetValueOrDefault(b.Child) ?? UiText.NewConversation,
+                    archivedBranches.Contains(b.Child),
+                    b.IsContinuation,
+                    BranchRecap.Of(recaps?.GetValueOrDefault(b.Child))))
                 .ToList();
             if (!entries.SequenceEqual(item.Branches))
             {

@@ -1,6 +1,6 @@
 # Return and review
 
-**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Not built. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
+**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Increment 1 is built (0.7.7) and increment 2 (0.7.9); increments 3 to 5 are not. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
 
 **Related:** [more directions](../ideas/more-directions.md) (direction 6, gentle return), [evolution.md](../evolution.md) D8 ("Relation to other directions from the same discussion"), [session-network.md](session-network.md), [requirements](../requirements.md) §4.2, §6.3–6.5, §7, §10.1–10.3.
 

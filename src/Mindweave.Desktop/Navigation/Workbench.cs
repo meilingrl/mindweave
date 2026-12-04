@@ -391,7 +391,7 @@ public sealed class Workbench : ObservableObject, IWorkbenchNavigator, IWorkspac
                 .ToDictionary(
                     s => s.Section,
                     s => (IReadOnlyList<PageSnapshot>)[.. s.Stack.Select(page => new PageSnapshot(
-                        page.Route is ConversationRoute conversation ? conversation with { SourceOf = null } : page.Route,
+                        page.Route is ConversationRoute conversation ? conversation with { SourceOf = null, Ask = null } : page.Route,
                         (page as ICarriesViewState)?.CaptureViewState()))]);
             routes[id] = new WorkspaceRoutes(slot.Section, stacks);
         }

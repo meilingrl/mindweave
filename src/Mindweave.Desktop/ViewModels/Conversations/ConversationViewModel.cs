@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Reading;
+using Mindweave.Application.Recaps;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Branches;
@@ -26,7 +27,9 @@ public sealed record LineageItem(ConversationId Id, string Title, bool IsFirst =
 /// branches made from its answers, and — for a branch — its ancestors and source. Reading position and draft are
 /// kept per viewer slot by <see cref="ReadingStateService"/>; the view converts geometry to positions and back.
 /// An archived conversation (or one below an archived ancestor) opens read-only and offers "restore and continue"
-/// (D-021); archiving and deleting start here too.
+/// (D-021); archiving and deleting start here too. Opened with a question left open of its recap (requirements §10.10.3),
+/// the page puts it in the input unsent; once sent, edited or not, it counts as asked. A branch's entry carries the
+/// branch's recap (R3).
 /// </summary>
 public sealed partial class ConversationViewModel : PageViewModel, IDisposable, IAttachmentViewerHost, ICarriesViewState
 {
@@ -39,6 +42,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private readonly Application.Diagnostics.IFailureDetailsSource _failures;
     private readonly Application.Models.IModelSettings _models;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IRecaps _recaps;
     private readonly TimeProvider _time;
     private readonly ViewerSlotKey _slot;
     private readonly SerialRefresh _load;
@@ -59,6 +63,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private bool _draftLoaded;
     private ITimer? _tick;
 
+    // The question left open the input's text came from: kept while it is edited, forgotten once the input is empty.
+    private OpenQuestion? _asking;
+
     public ConversationViewModel(
         ConversationRoute route,
         PageContext context,
@@ -75,7 +82,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         WebSearchSwitch webSearch,
         TextWidth textWidth,
         Application.Diagnostics.IFailureDetailsSource failures,
-        Application.Quotes.IPendingQuotes pendingQuotes)
+        Application.Quotes.IPendingQuotes pendingQuotes,
+        IRecaps recaps)
         : base(route)
     {
         _failures = failures;
@@ -91,6 +99,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _storage = storage;
         _navigator = context.Navigator;
         _dispatcher = dispatcher;
+        _recaps = recaps;
         _time = time;
         _load = new SerialRefresh(LoadAsync);
         _offScreen = context.Replayed;
@@ -116,8 +125,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Lifecycle = new ConversationLifecycleActions(Id, conversations, deletion, deletionPrompt, _navigator, () => _workspace, () => _load.Request(), Summary.SummarizeAsync);
         _summaries = summaries;
         _summaries.Changed += OnSummaryChanged;
+        _recaps.Changed += OnRecapsChanged;
 
-        Loaded = LoadFirstAsync(route.SourceOf);
+        Loaded = LoadFirstAsync(route.SourceOf, route.Ask is { } ask && ask.Conversation == Id ? ask : null);
     }
 
     public ConversationId Id { get; }
@@ -142,6 +152,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
 
     /// <summary>Completes when the first load finished, including reading position and draft; the view and tests await it.</summary>
     internal Task Loaded { get; }
+
+    /// <summary>Marking the question left open a sent question came from as asked (tests).</summary>
+    internal Task Marking { get; private set; } = Task.CompletedTask;
 
     private BranchSource? _sourceFocus;
 
@@ -342,7 +355,15 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     /// <summary>A question in a received conversation starts the user's own (decision I4), which opens unless the reader went elsewhere meanwhile.</summary>
     private async Task<SendOutcome> AskAsync(Question question)
     {
+        var asking = _asking;
         var outcome = await _conversations.AskAsync(Id, question with { Options = Composer.Options }, CancellationToken.None);
+        if (outcome.Accepted && asking is not null)
+        {
+            // Sent, edited or not: it leaves every list of questions left open.
+            _asking = null;
+            Marking = MarkAskedAsync(asking);
+        }
+
         if (outcome.Accepted && outcome.Conversation != Id)
         {
             _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(outcome.Conversation)) { From = this });
@@ -457,17 +478,28 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
 
     /// <summary>
     /// What lives only in this page and is carried over a language switch: the web search position chosen beside the
-    /// composer (review of merge 2, M3). The draft and the reading position are with their service.
+    /// composer (review of merge 2, M3), and the question left open the input came from. The draft and the reading
+    /// position are with their service.
     /// </summary>
-    public object? CaptureViewState() => Composer.WebSearch?.Chosen;
+    public object? CaptureViewState() =>
+        Composer.WebSearch?.Chosen is null && _asking is null ? null : new CarriedState(Composer.WebSearch?.Chosen, _asking);
 
     public void RestoreViewState(object state)
     {
-        if (state is WebSearchMode mode)
+        if (state is not CarriedState carried)
+        {
+            return;
+        }
+
+        if (carried.WebSearch is { } mode)
         {
             Composer.WebSearch?.Restore(mode);
         }
+
+        _asking = carried.Asking;
     }
+
+    private sealed record CarriedState(WebSearchMode? WebSearch, OpenQuestion? Asking);
 
     public void Dispose()
     {
@@ -480,6 +512,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.Waiting?.Dispose();
         _storage.Changed -= OnStorageStateChanged;
         _summaries.Changed -= OnSummaryChanged;
+        _recaps.Changed -= OnRecapsChanged;
 
         Composer.PropertyChanged -= OnComposerChanged;
         Composer.QuotesChanged -= OnQuotesChanged;
@@ -489,7 +522,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         }
     }
 
-    private async Task LoadFirstAsync(ConversationId? sourceOf)
+    private async Task LoadFirstAsync(ConversationId? sourceOf, OpenQuestion? ask)
     {
         // Page state first, so the draft is in place before the reader can type.
         Composer.Text = await _reading.GetDraftAsync(Id, _slot, CancellationToken.None);
@@ -497,6 +530,13 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.PropertyChanged += OnComposerChanged;
         Composer.QuotesChanged += OnQuotesChanged;
         _draftLoaded = true;
+        if (ask is not null && !_disposed)
+        {
+            // A question left open, clicked where it was listed: it replaces the draft, unsent, and becomes the draft.
+            Composer.Fill(ask.Text);
+            _asking = ask;
+        }
+
         if (sourceOf is { } child)
         {
             _sourceFocus = await _conversations.GetSourceAsync(child, CancellationToken.None);
@@ -542,6 +582,49 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         if (e.PropertyName == nameof(Composer.Text))
         {
             _reading.SetDraft(Id, _slot, Composer.Text);
+            if (string.IsNullOrEmpty(Composer.Text))
+            {
+                _asking = null;
+            }
+        }
+    }
+
+    private async Task MarkAskedAsync(OpenQuestion question)
+    {
+        try
+        {
+            await _recaps.EndQuestionAsync(_workspace, question.Id, OpenQuestionState.Asked, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // A hint: if it cannot be marked, it is listed again; the question was sent either way.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+        }
+    }
+
+    /// <summary>A branch's recap was written or one of its questions ended: its entry under the answer shows it (R3).</summary>
+    private void OnRecapsChanged(object? sender, RecapChange change)
+    {
+        if (!_disposed && Volatile.Read(ref _related).Contains(change.Conversation))
+        {
+            _reload.Request();
+        }
+    }
+
+    /// <summary>The recaps of the branches made here; none when they cannot be read, and the entries show their sentences as before.</summary>
+    private async Task<IReadOnlyDictionary<ConversationId, ConversationRecap>> BranchRecapsAsync(IReadOnlyList<BranchSource> branches)
+    {
+        try
+        {
+            return await _recaps.GetManyAsync([.. branches.Select(b => b.Child)], CancellationToken.None);
+        }
+#pragma warning disable CA1031 // A recap is a hint: the page reads without it.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            return new Dictionary<ConversationId, ConversationRecap>();
         }
     }
 
@@ -633,6 +716,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         var archivedBranches = await _conversations.ArchivedAmongAsync([.. branches.Select(b => b.Child)], CancellationToken.None);
         var archive = await _conversations.PlanRestoreAsync(Id, CancellationToken.None);
         var continuations = await ContinuationTitlesAsync(branches);
+        var recaps = await BranchRecapsAsync(branches);
         if (_disposed)
         {
             return;
@@ -663,7 +747,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         ArchiveText = !archive.IsHidden ? null
             : archive.ArchivedAncestors.Count == 0 ? UiText.ArchivedReadOnly
             : UiText.HiddenByAncestors([.. archive.ArchivedAncestors.Select(a => Lineage.FirstOrDefault(l => l.Id == a)?.Title ?? UiText.NewConversation)]);
-        MessageListReconciler.Reconcile(Messages, content, branches, archivedBranches, IsArchived, NewItem, continuations, IsReceived);
+        MessageListReconciler.Reconcile(Messages, content, branches, archivedBranches, IsArchived, NewItem, continuations, IsReceived, recaps);
         HasBranches = Messages.Any(m => m.IsAnswer && m.Branches.Count > 0);
         Volatile.Write(ref _related, lineage.Select(l => l.Conversation.Id).Concat(branches.Select(b => b.Child)).ToHashSet());
         UpdateRunning();

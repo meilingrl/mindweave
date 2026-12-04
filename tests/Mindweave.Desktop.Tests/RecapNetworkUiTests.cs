@@ -158,7 +158,7 @@ public class RecapNetworkUiTests
 
         // A page load that finds the recap unchanged keeps the one shown, so the buttons are not replaced under the pointer.
         var shown = network.Recap;
-        var buttonsBefore = Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().ToList();
+        var buttonsBefore = Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().Where(b => b.Name == "DismissQuestionButton").ToList();
         var recapLoad = network.RecapLoaded;
         network.ChooseOpenMarkCommand.Execute(OpenQuestionMark.DashedRing);
         await network.MarkSaved;
@@ -166,11 +166,11 @@ public class RecapNetworkUiTests
         await network.RecapLoaded;
         window.UpdateLayout();
         Assert.Same(shown, network.Recap);
-        Assert.Equal(buttonsBefore, Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>());
+        Assert.Equal(buttonsBefore, Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().Where(b => b.Name == "DismissQuestionButton"));
 
         foreach (var left in new[] { 1, 0 })
         {
-            var buttons = Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().ToList();
+            var buttons = Find<ItemsControl>(window, "RecapQuestions").GetVisualDescendants().OfType<Button>().Where(b => b.Name == "DismissQuestionButton").ToList();
             Assert.Equal(left + 1, buttons.Count);
             Assert.Equal(UiText.IgnoreRecommendationName(network.Recap!.Questions[0].Text), AutomationProperties.GetName(buttons[0]));
             UiInput.Click(window, buttons[0]);

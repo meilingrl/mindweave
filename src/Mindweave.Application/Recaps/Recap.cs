@@ -26,6 +26,9 @@ public enum OpenQuestionState
 /// <summary>A question left open (未解决的问题) of a conversation's recap.</summary>
 public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation, string Text, OpenQuestionState State);
 
+/// <summary>An open question as the new exploration page lists it: with the title of the conversation it belongs to (null while untitled).</summary>
+public sealed record WaitingQuestion(OpenQuestion Question, string? ConversationTitle);
+
 /// <summary>
 /// A conversation's recap (回顾, requirements v0.33 §10.10; architecture "ConversationRecap"): one or two key points and the
 /// questions it left open, written by the model for a conversation that rested and carries weight. At most one per
