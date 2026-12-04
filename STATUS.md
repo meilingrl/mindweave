@@ -111,7 +111,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | c81b6c3 (0.7.6, before its merge) | 2026-12-04 | passed: Core 954, Infrastructure 1734 + 32 skipped, Desktop 2 shards 1257 + 156 skipped, the format check, 0 failed; Architecture 47 passed in a rerun after the change-log order was fixed |
+| macOS full run | 6d9d6ab (0.7.7, before its merge) | 2026-12-04 | passed: Core 954, Infrastructure 1751 + 32 skipped, Desktop 2 shards 1269 + 156 skipped, 0 failed; Architecture 47 and the format check passed in a rerun after a change-log line and one table's layout were fixed (whitespace only) |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
