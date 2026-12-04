@@ -112,6 +112,7 @@ The order and number on the page are a writer's call below.
   - The dashed ring alone did not pass: with the summary ring and a selection ring, a dot wore too many rings. Selection on the network became a glow, everywhere ("Passes"); a search hit keeps its ring. The mark became the user's choice (D-056).
   - “不感兴趣” (Not interested) sits on its own line under each question in the details.
   - The recaps migration (v25) reaches the owner's data only once their own `scripts/daily.sh trial task/recaps` opens the copy cleanly.
+  - The choice in the legend (three buttons, 虚线圈 / 小空心点 / 不显示, under the line for questions left open): "Passes", judged from pictures of the picker and of the small circle, light theme. Requirements v0.46 and D-056: "Confirm".
 
 How an open question ends (writer's call, no objection from the owner):
 
