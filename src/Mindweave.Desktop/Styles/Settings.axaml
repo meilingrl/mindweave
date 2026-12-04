@@ -303,17 +303,9 @@
   <Style Selector="ComboBox.settings:focus-visible /template/ Border#Background">
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
   </Style>
-  <!-- The provider list: the same neutral rows instead of Fluent's accent selection. -->
+  <!-- The provider list (its rows' colours and corners are every drop-down's, in Controls.axaml). -->
   <Style Selector="ComboBox.settings ComboBoxItem">
     <Setter Property="Padding" Value="11,6" />
-  </Style>
-  <Style Selector="ComboBox.settings ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource HoverRow}" />
-    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-  </Style>
-  <Style Selector="ComboBox.settings ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
-    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
   <Style Selector="ComboBox.settings ComboBoxItem:selected">
     <Setter Property="FontWeight" Value="SemiBold" />
