@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Mindweave.Application.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
@@ -116,12 +115,18 @@ public class SettingsFindingTests
         Screenshots.Capture(window, "settings-info");
         info.Flyout!.Hide();
 
-        // It says everything that is sent (WorkspaceNamePrompt): conversation titles, summary names and the workspace's name.
-        Assert.Contains("会话与总结的标题", UiText.PrepareNamesCost, StringComparison.Ordinal);
-        Assert.Contains($"{WorkspaceNamePrompt.MaxConversations} 个会话标题", UiText.PrepareNamesHint, StringComparison.Ordinal);
-        Assert.Contains("第一个问题的开头", UiText.PrepareNamesHint, StringComparison.Ordinal);
-        Assert.Contains($"{WorkspaceNamePrompt.MaxSummaries} 个总结名称", UiText.PrepareNamesHint, StringComparison.Ordinal);
-        Assert.Contains("工作区现在的名称", UiText.PrepareNamesHint, StringComparison.Ordinal);
+        // Every such text says what the feature does and that it may cost a little, never what is sent or when it runs
+        // (requirements v0.47 §9.4, D-057).
+        string[] costs = [UiText.PrepareNamesCost, UiText.PrepareNamesHint, UiText.RecommendationsCost, UiText.RecommendationsHint, UiText.RecapsCost, UiText.RecapsHint,
+            UiText.SuggestNamesTip, UiText.SuggestNamesHint, UiText.SuggestOtherNamesTip];
+        Assert.All(costs, text => Assert.Contains("可能产生少量费用", text, StringComparison.Ordinal));
+        foreach (var text in (string[])[.. costs, UiText.PrivacyHint, UiText.PersonalNoteIntro, UiText.UseToolsHint])
+        {
+            foreach (var how in (string[])["发给", "标题", "摘录", "请求", "一天半", "后台"])
+            {
+                Assert.DoesNotContain(how, text, StringComparison.Ordinal);
+            }
+        }
 
         // A setting without one has no icon.
         var theme = Find<Border>(window, "AppearancePicker").FindAncestorOfType<SettingRow>()!;

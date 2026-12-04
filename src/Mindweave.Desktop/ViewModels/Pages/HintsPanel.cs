@@ -4,7 +4,7 @@ using Mindweave.Application.Preferences;
 namespace Mindweave.Desktop.ViewModels.Pages;
 
 /// <summary>
-/// 设置 › 提示 (2026-11-10): hints in the open workspace and their sound, names prepared in the background, and the
+/// 设置 › 通知与建议 (2026-11-10): hints in the open workspace and their sound, names prepared in the background, and the
 /// recommendations, recaps. Each is a <see cref="SettingChoice{T}"/>; unreadable means its default.
 /// </summary>
 public sealed class HintsPanel : ViewModelBase

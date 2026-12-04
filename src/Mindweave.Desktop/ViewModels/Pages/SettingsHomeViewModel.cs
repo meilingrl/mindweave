@@ -151,7 +151,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         Loaded = LoadAllAsync();
     }
 
-    /// <summary>设置 › 提示: its switches.</summary>
+    /// <summary>设置 › 通知与建议: its switches.</summary>
     public HintsPanel Hints { get; }
 
     /// <summary>The theme (D-022); a choice applies at once.</summary>

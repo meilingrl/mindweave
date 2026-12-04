@@ -19,7 +19,7 @@ public enum OpenQuestionMark
 }
 
 /// <summary>
-/// The user's choices about recaps (requirements §10.10): “自动写回顾” (Write recaps automatically), in 设置 › 提示 beside
+/// The user's choices about recaps (requirements §10.10): “自动写回顾” (Write recaps automatically), in 设置 › 通知与建议 beside
 /// 自动准备推荐, on unless turned off (off, no new recap is written; recaps already written stay and still show); and the
 /// mark of questions left open on the summary network.
 /// </summary>

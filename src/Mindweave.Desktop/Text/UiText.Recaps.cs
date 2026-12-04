@@ -6,12 +6,12 @@ namespace Mindweave.Desktop.Text;
 // Recaps (requirements v0.46 §10.10): the Settings switch, a dot's recap in the network details, the mark of questions left open.
 public static partial class UiText
 {
-    // Settings (设置 › 提示, beside 自动准备推荐): requirements v0.33 §10.10 common rules and §9.4.
+    // Settings (设置 › 通知与建议, beside 自动准备推荐): requirements v0.33 §10.10 common rules and §9.4.
     public static string WriteRecaps => T("Write recaps automatically", "自动写回顾");
-    public static string RecapsCost => T("Sends a conversation’s own messages and its earlier recap; may cost a little.", "会把会话自己的消息和之前的回顾发给模型，可能产生少量费用。");
+    public static string RecapsCost => T("Short recaps of your conversations, shown in Mindweave; may cost a little.", "为会话写简短回顾，显示在 Mindweave 中，可能产生少量费用。");
     public static string RecapsHint => T(
-        "When a conversation has rested for a day and a half and holds more questions than most, the model writes a short recap of it: one or two key points and up to two questions left open. It shows in the details of the conversation’s dot. Only that conversation’s own messages and its earlier recap are sent. With it off, no new recap is written; those already written stay.",
-        "会话放置一天半以上、且问的问题比多数会话多时，模型会为它写一份简短回顾：一两条要点和最多两个未解决的问题，显示在这个会话圆点的详情里。只发送这个会话自己的消息和之前的回顾。关闭后不再写新回顾，已写的保留。");
+        "The model writes a short recap of a conversation: one or two key points and up to two questions left open. It shows in the details of the conversation’s dot in Mindweave. This may cost a little. With it off, no new recap is written; those already written stay.",
+        "模型为会话写一份简短回顾：一两条要点和最多两个未解决的问题，显示在 Mindweave 中这个会话圆点的详情里。可能产生少量费用。关闭后不再写新回顾，已写的保留。");
     public static string RecapsSaveFailed => T(
         "Couldn’t save the recap setting. It still applies until you quit.",
         "回顾设置未能保存，本次运行中仍然有效。");
