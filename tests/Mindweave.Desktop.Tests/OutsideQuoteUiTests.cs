@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Quotes;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.ViewModels;
@@ -260,6 +261,45 @@ public class OutsideQuoteUiTests
         app.Root.Exit.KeepRunningCommand.Execute(null);
         Assert.Equal(ExitStage.Idle, app.Root.Exit.Stage);
         Assert.Equal(0, app.Shell.ExitRequests);
+    }
+
+    /// <summary>
+    /// A language switch rebuilds the window's view; the item is not part of it, so it writes all of its lines again when it
+    /// takes up the new view, as the app does on <c>ViewReplaced</c>. A panel opened on the old view closes, keeping its
+    /// notes: its pages are gone.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_language_switch_rewrites_the_whole_item_and_closes_a_panel_opened_before_it()
+    {
+        try
+        {
+            await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader));
+            var (_, quoting) = await OpenAsync(app);
+            using var owned = quoting;
+            await KeepAsync(quoting, shortcut, reader, "轨距 1435 毫米。", Safari);
+            AskItem(quoting).Command!.Execute(null);
+            var model = Assert.IsType<QuotePanelViewModel>(quoting.Panel!.DataContext);
+            model.Quotes[0].Note = "为什么？";
+
+            await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
+            quoting.Ready();
+
+            Assert.Equal(
+                ["1 quote waiting", "Ask about the quotes…", "Quote selected text: ⌃⌥Q", "Open Mindweave", "Quit"],
+                quoting.Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header));
+            Assert.Null(quoting.Panel);
+            await UiWait.UntilAsync(() => app.Services.GetRequiredService<PendingQuotes>().Quotes[0].Note == "为什么？");
+
+            // Opened again, the panel speaks the new language and works with the new view.
+            AskItem(quoting).Command!.Execute(null);
+            var again = Assert.IsType<QuotePanelViewModel>(quoting.Panel!.DataContext);
+            Assert.Equal("为什么？", again.Quotes[0].Note);
+            Assert.Equal(["A new exploration in 火车历史"], again.Targets.Select(t => t.Label));
+        }
+        finally
+        {
+            CurrentLanguage.Set(UiLanguage.Chinese);
+        }
     }
 
     /// <summary>The window's close button: a close the platform asks for, which code cannot do through <c>Close()</c>.</summary>

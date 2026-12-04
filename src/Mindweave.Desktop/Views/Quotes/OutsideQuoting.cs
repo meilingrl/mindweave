@@ -26,7 +26,10 @@ internal sealed class OutsideQuoting : IDisposable
     private readonly NativeMenuItem _waiting = new() { IsEnabled = false };
     private readonly NativeMenuItem _ask = new();
     private readonly NativeMenuItem _shortcutLine = new() { IsEnabled = false };
+    private readonly NativeMenuItem _open = new();
+    private readonly NativeMenuItem _quit = new();
     private TrayIcon? _item;
+    private IServiceProvider? _boundView;
     private IPendingQuotes? _quotes;
     private IGlobalShortcut? _shortcut;
     private QuoteBoxWindow? _box;
@@ -42,6 +45,8 @@ internal sealed class OutsideQuoting : IDisposable
         _view = view;
         _showWindow = showWindow;
         _ask.Command = new RelayCommand(OpenPanel);
+        _open.Command = new RelayCommand(_showWindow);
+        _quit.Command = new RelayCommand(Quit);
     }
 
     /// <summary>The shortcut in use (until Settings can change it, the default).</summary>
@@ -80,13 +85,9 @@ internal sealed class OutsideQuoting : IDisposable
             return;
         }
 
-        var open = new NativeMenuItem(UiText.MenuOpen) { Command = new RelayCommand(_showWindow) };
-        var quit = new NativeMenuItem(UiText.MenuQuit) { Command = new RelayCommand(Quit) };
-        _ask.Header = UiText.MenuAsk;
         _item = new TrayIcon
         {
-            ToolTipText = UiText.MenuBarName,
-            Menu = [_waiting, _ask, new NativeMenuItemSeparator(), _shortcutLine, new NativeMenuItemSeparator(), open, quit],
+            Menu = [_waiting, _ask, new NativeMenuItemSeparator(), _shortcutLine, new NativeMenuItemSeparator(), _open, _quit],
         };
         MacOSProperties.SetIsTemplateIcon(_item, true);
         if (Avalonia.Application.Current is { } app)
@@ -97,10 +98,21 @@ internal sealed class OutsideQuoting : IDisposable
         Rebind();
     }
 
-    /// <summary>Takes up the services of the view shown now: its waiting quotes and, after a restore, its shortcut.</summary>
+    /// <summary>
+    /// Takes up the services of the view shown now: its waiting quotes and, after a restore, its shortcut. The item's text is
+    /// written again, in the language now in use. A box or panel opened on an earlier view closes (the panel keeps its notes):
+    /// it works with that view's pages, which are gone, and speaks its language.
+    /// </summary>
     public void Rebind()
     {
         var view = _view();
+        if (_boundView is not null && !ReferenceEquals(view, _boundView))
+        {
+            _box?.Close();
+            _panel?.Close();
+        }
+
+        _boundView = view;
         var quotes = view.GetRequiredService<IPendingQuotes>();
         if (!ReferenceEquals(quotes, _quotes))
         {
@@ -229,12 +241,17 @@ internal sealed class OutsideQuoting : IDisposable
 
     private void UpdateItem()
     {
+        // Every line is written each time, so the item follows a language switch like the window does.
         var waiting = _quotes?.Count ?? 0;
         _waiting.Header = UiText.MenuQuotesWaiting(waiting);
+        _ask.Header = UiText.MenuAsk;
         _ask.IsEnabled = waiting > 0;
         _shortcutLine.Header = Registration == ShortcutRegistration.Taken ? UiText.MenuShortcutTaken(Shortcut) : UiText.MenuShortcut(Shortcut);
+        _open.Header = UiText.MenuOpen;
+        _quit.Header = UiText.MenuQuit;
         if (_item is not null)
         {
+            _item.ToolTipText = UiText.MenuBarName;
             _item.Icon = MenuBarIcon.For(waiting);
         }
     }
