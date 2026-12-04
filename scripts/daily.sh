@@ -221,23 +221,27 @@ has_signing() {
   security find-identity -p codesigning "$SIGNING_KEYCHAIN" 2>/dev/null | grep -qF "\"$SIGNING_NAME\""
 }
 
-# Signs a bundle with the local certificate, so macOS sees each build as the same application. Never fatal: an unsigned
-# bundle still runs; it only loses the permissions given to earlier builds.
+# Signs a whole bundle, so macOS knows it as an application by its bundle id. The build leaves only the executable signed,
+# under the name "apphost", with the Info.plist not bound: macOS then cannot list it for a permission such as
+# Accessibility. With the local certificate the signature also stays the same across builds, so a permission given once
+# lasts; without it the bundle is signed ad hoc, which a later build does not match. Never fatal: the bundle runs either way.
 sign_bundle() {
-  local bundle="$1" log
-  if ! has_signing; then
-    note "not signed (no local certificate): macOS may ask for the Accessibility permission again; to stop that, run: scripts/daily.sh signing"
-    return 0
+  local bundle="$1" log identity="-" how="ad hoc (no local certificate: macOS asks for the Accessibility permission again after each build; to stop that, run: scripts/daily.sh signing)"
+  local keychain=()
+  if has_signing; then
+    identity="$SIGNING_NAME"
+    keychain=(--keychain "$SIGNING_KEYCHAIN")
+    how="with \"$SIGNING_NAME\""
   fi
   log="$(mktemp "${TMPDIR:-/tmp}/mindweave-sign.XXXXXX")"
   # --deep signs the libraries in Contents/MacOS first. No hardened runtime: .NET needs its JIT, and nothing is notarized.
-  if codesign --force --deep --sign "$SIGNING_NAME" --keychain "$SIGNING_KEYCHAIN" "$bundle" >"$log" 2>&1 \
+  if codesign --force --deep --sign "$identity" ${keychain[@]+"${keychain[@]}"} "$bundle" >"$log" 2>&1 \
       && codesign --verify --deep --strict "$bundle" >>"$log" 2>&1; then
-    note "signed with \"$SIGNING_NAME\": $(basename "$bundle")"
+    note "signed $(basename "$bundle") $how"
     rm -f "$log"
   else
     tail -5 "$log" >&2
-    note "signing failed (log: $log); the bundle runs, but macOS may ask for the Accessibility permission again"
+    note "signing failed (log: $log); the bundle runs, but macOS may not list it for the Accessibility permission"
   fi
 }
 
@@ -414,7 +418,8 @@ cmd_trial() {
   if [[ "$ref" == "current" ]]; then
     MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
   fi
-  note "the trial runs as \"Mindweave Trial\"; its output is in $trial/output.log; this waits until it quits"
+  note "the trial runs as \"Mindweave Trial\": $trial/Mindweave Trial.app"
+  note "its output is in $trial/output.log; this waits until it quits"
   open -n -W --env "MINDWEAVE_DATA_DIR=$trial/data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$trial/Mindweave Trial.app"
 }
 

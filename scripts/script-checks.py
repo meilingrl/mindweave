@@ -250,8 +250,8 @@ class DailyBuildTests(unittest.TestCase):
         os.symlink(self.release("old", self.first), self.path("builds", "previous"))
         os.symlink(self.release("new", self.second), self.path("builds", "current"))
         self.write("repo/Directory.Build.props", "<Project><PropertyGroup><Version>9.9.9</Version></PropertyGroup></Project>")
-        # Without the local certificate the bundle is left unsigned, and the script says what that costs.
-        self.assertIn("not signed (no local certificate)", self.daily("app"))
+        # Without the local certificate the bundle is signed ad hoc, and the script says what that costs.
+        self.assertIn("ad hoc (no local certificate", self.daily("app"))
         self.assertEqual("2.0.0", self.version())
         self.daily("rollback")
         self.assertEqual("1.0.0", self.version())
