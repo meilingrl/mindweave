@@ -43,6 +43,17 @@ public static class SelectionReaders
 internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionReader
 {
     private const float Timeout = 1f;
+
+    /// <summary>The accessibility error for an attribute that has no value now (kAXErrorNoValue).</summary>
+    private const int NoValue = -25212;
+
+    /// <summary>
+    /// How long to wait for the focused element of an application that has just been asked to build its accessibility
+    /// tree (Electron: Typora, Claude, VS Code), and how often to look: the first look comes before the tree exists.
+    /// </summary>
+    private static readonly TimeSpan FocusWait = TimeSpan.FromMilliseconds(500);
+
+    private static readonly TimeSpan FocusPoll = TimeSpan.FromMilliseconds(50);
     private readonly ILogger _logger = logger;
     private int _sourcePid;
 
@@ -84,12 +95,12 @@ internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionRea
             var from = QuoteSource.Of(name, title);
             if (from is null)
             {
-                LogRead(_logger, name, trace.Window, trace.Focused, trace.Selected, trace.SelectedLength, trace.Range, trace.Marked, trace.MarkedLength, clock.ElapsedMilliseconds);
+                LogRead(_logger, name, trace.Window, trace.Focused, trace.FocusTries, trace.Selected, trace.SelectedLength, trace.Range, trace.Marked, trace.MarkedLength, clock.ElapsedMilliseconds);
                 return SelectionReading.Failed(SelectionFailure.NoApplication);
             }
 
             var text = SelectedText(app, trace);
-            LogRead(_logger, name, trace.Window, trace.Focused, trace.Selected, trace.SelectedLength, trace.Range, trace.Marked, trace.MarkedLength, clock.ElapsedMilliseconds);
+            LogRead(_logger, name, trace.Window, trace.Focused, trace.FocusTries, trace.Selected, trace.SelectedLength, trace.Range, trace.Marked, trace.MarkedLength, clock.ElapsedMilliseconds);
             return string.IsNullOrWhiteSpace(text) ? SelectionReading.Failed(SelectionFailure.NothingGiven, from) : SelectionReading.Of(text, from);
         }
         finally
@@ -109,6 +120,14 @@ internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionRea
     private static string? SelectedText(nint app, Trace trace)
     {
         var focused = MacNative.CopyAttribute(app, "AXFocusedUIElement", out trace.Focused);
+        var waited = Stopwatch.StartNew();
+        while (focused == 0 && trace.Focused == NoValue && waited.Elapsed < FocusWait)
+        {
+            Thread.Sleep(FocusPoll);
+            trace.FocusTries++;
+            focused = MacNative.CopyAttribute(app, "AXFocusedUIElement", out trace.Focused);
+        }
+
         try
         {
             var value = MacNative.CopyAttribute(focused, "AXSelectedText", out trace.Selected);
@@ -152,6 +171,7 @@ internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionRea
     {
         public int Window;
         public int Focused = MacNative.NoElement;
+        public int FocusTries;
         public int Selected = MacNative.NoElement;
         public int SelectedLength = -1;
         public int Range = MacNative.NoElement;
@@ -163,6 +183,6 @@ internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionRea
     private static partial void LogNotTrusted(ILogger logger, string? application);
 
     [LoggerMessage(Level = LogLevel.Information, Message =
-        "Read the selection of {Application}: window {Window}, focused element {Focused}, selected text {Selected} ({SelectedLength} characters), marker range {Range}, its text {Marked} ({MarkedLength} characters), {Milliseconds} ms")]
-    private static partial void LogRead(ILogger logger, string? application, int window, int focused, int selected, int selectedLength, int range, int marked, int markedLength, long milliseconds);
+        "Read the selection of {Application}: window {Window}, focused element {Focused} after {FocusTries} more tries, selected text {Selected} ({SelectedLength} characters), marker range {Range}, its text {Marked} ({MarkedLength} characters), {Milliseconds} ms")]
+    private static partial void LogRead(ILogger logger, string? application, int window, int focused, int focusTries, int selected, int selectedLength, int range, int marked, int markedLength, long milliseconds);
 }
