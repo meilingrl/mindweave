@@ -14,7 +14,7 @@ namespace Mindweave.Desktop.Tests;
 
 /// <summary>
 /// A message's actions and time show only while the pointer is over it or focus is within it; the newest answer keeps
-/// them in view, and a stopped answer's state stays shown (the owner, 2026-12-05). Hidden, they keep their place, so
+/// them in view, and an earlier stopped answer's state hides with them (the owner, 2026-12-05: "(b) Hide it"). Hidden, they keep their place, so
 /// nothing moves when they appear, and they stay in the tab order.
 /// </summary>
 [Collection(Text.LanguageTests.Name)] // Drawn in both languages.
@@ -37,14 +37,14 @@ public sealed class HoverActionsUiTests
             window.MouseMove(new Point(2, 2));
             window.UpdateLayout();
 
-            // At rest: only the newest answer shows its actions and time; the stopped attempt keeps its state.
+            // At rest: only the newest answer shows its actions and time; the stopped attempt's state hides with them.
             Assert.True(page.Messages[4].KeepsActionsShown);
             Assert.All(page.Messages.Take(4), m => Assert.False(m.KeepsActionsShown));
             Assert.Equal(0, Revealed(window, page.Messages[0], "QuestionMeta").Opacity);
             Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerCopy").Opacity);
             Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerTime").Opacity);
             Assert.Equal(0, Revealed(window, page.Messages[3], "AnswerTime").Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[3], "StateText").Opacity);
+            Assert.Equal(0, Revealed(window, page.Messages[3], "StateText").Opacity);
             Assert.Equal(1, Revealed(window, page.Messages[4], "AnswerCopy").Opacity);
             Assert.Equal(1, Revealed(window, page.Messages[4], "RetryButton").Opacity);
             Assert.Equal(1, Revealed(window, page.Messages[4], "AnswerTime").Opacity);
@@ -66,6 +66,12 @@ public sealed class HoverActionsUiTests
             Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerCopy").Opacity);
             Screenshots.Capture(window, "hover-question" + en);
 
+            var stopped = Row(window, page.Messages[3]);
+            window.MouseMove(stopped.TranslatePoint(new Point(40, stopped.Bounds.Height / 2), window)!.Value);
+            window.UpdateLayout();
+            Assert.Equal(1, Revealed(window, page.Messages[3], "StateText").Opacity);
+            Screenshots.Capture(window, "hover-stopped" + en);
+
             // Keyboard: the hidden copy button is still reached by focus, and shows itself and its row.
             window.MouseMove(new Point(2, 2));
             var copy = Revealed(window, page.Messages[1], "AnswerCopy");
@@ -75,12 +81,6 @@ public sealed class HoverActionsUiTests
             Assert.Equal(1, copy.Opacity);
             Assert.Equal(1, Revealed(window, page.Messages[1], "AnswerTime").Opacity);
             Screenshots.Capture(window, "hover-focus" + en);
-
-            // For the owner's choice only: the same page if a stopped answer's state hid with its actions.
-            CurrentView(window).GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible).Focus();
-            Revealed(window, page.Messages[3], "StateText").Classes.Add("reveal");
-            window.UpdateLayout();
-            Screenshots.Capture(window, "hover-rest-state-hidden" + en);
             window.Close();
         }
         finally

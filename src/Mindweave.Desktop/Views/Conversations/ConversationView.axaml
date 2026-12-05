@@ -215,7 +215,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MessageItemViewModel">
             <!-- A message's actions and time show while the pointer is over it or focus is within it; the newest answer keeps
-                 them in view (the owner, 2026-12-05). A stopped or incomplete answer's state and a failure stay shown. -->
+                 them in view (the owner, 2026-12-05). An earlier answer's state (已停止) hides with them; a failure stays shown. -->
             <StackPanel Classes="message" Classes.keeps-actions="{Binding KeepsActionsShown}" Background="Transparent" Margin="0,6" Spacing="6">
               <!-- A question taken back and its attempts (requirements v0.50 §6.2, D-061): one quiet line that opens them, dimmed. -->
               <Button Name="TakenBackLine" Classes="quiet small" HorizontalAlignment="Right" IsVisible="{Binding IsTakenBackLine}"
@@ -489,7 +489,7 @@
                         <TextBlock Text="{Binding RetryLabel}" VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
-                    <TextBlock Name="StateText" Classes="caption" Text="{Binding StateLabel}" VerticalAlignment="Center" Margin="4,0,0,0"
+                    <TextBlock Name="StateText" Classes="reveal caption" Text="{Binding StateLabel}" VerticalAlignment="Center" Margin="4,0,0,0"
                                IsVisible="{Binding ShowsQuietState}" />
                     <TextBlock Name="AnswerTime" Classes="reveal timestamp" Text="{Binding TimestampText}" VerticalAlignment="Center" Margin="6,0,0,0" />
                     <TextBlock Name="AnswerImported" Classes="reveal timestamp" Text="{Binding Source={x:Static t:UiText.ImportedAnswer}, StringFormat='· {0}'}" VerticalAlignment="Center" Margin="1,0,0,0"
