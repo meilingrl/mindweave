@@ -241,7 +241,7 @@ public class ConversationPolishTests
         var rows = list.GetVisualDescendants().OfType<Button>().ToList();
         Assert.Equal([0, TreeIndent.Step], rows.Select(r => r.Margin.Left));
         // The branch glyph (the row also holds the 选择 mode's check box, hidden here).
-        static PathIcon Glyph(Button row) => row.GetVisualDescendants().OfType<PathIcon>().Single(p => p.FindAncestorOfType<Border>() is not { Name: "RowCheck" });
+        static PathIcon Glyph(Button row) => row.GetVisualDescendants().OfType<PathIcon>().Single(p => p.FindAncestorOfType<Border>() is not { Name: "RowCheck" or "FoldToggle" });
         Assert.False(Glyph(rows[0]).IsVisible);
         Assert.True(Glyph(rows[1]).IsEffectivelyVisible);
         Assert.True(rows[1].GetVisualDescendants().OfType<ActivitySpinner>().Single().IsEffectivelyVisible);

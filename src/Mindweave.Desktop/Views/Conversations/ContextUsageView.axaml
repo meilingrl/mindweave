@@ -23,10 +23,14 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ContextUsageRow">
-          <DockPanel AutomationProperties.Name="{Binding Name}">
+          <DockPanel AutomationProperties.Name="{Binding Name}" Background="Transparent" ToolTip.Tip="{Binding Tip}">
             <c:ContextPartMark DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center" Kind="{Binding Kind}" />
-            <TextBlock DockPanel.Dock="Right" FontSize="13" Text="{Binding Amount}" />
-            <TextBlock Classes="muted" FontSize="13" Text="{Binding Label}" />
+            <!-- A clear gap before the amount, however long the detail (the owner, 2026-12-05: "fix the gap"). -->
+            <TextBlock Name="ContextRowAmount" DockPanel.Dock="Right" FontSize="13" Margin="16,0,0,0" Text="{Binding Amount}" />
+            <TextBlock DockPanel.Dock="Left" Classes="muted" FontSize="13" Text="{Binding Label}" />
+            <!-- What does not go as it is (requirements §9.6, §10.4.3): short, muted; the tooltip has the rest. -->
+            <TextBlock Name="ContextRowDetail" Classes="timestamp" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Text="{Binding DetailText}" IsVisible="{Binding HasDetail}" />
           </DockPanel>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

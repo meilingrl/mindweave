@@ -54,13 +54,14 @@ public sealed record SendOutcome(SendRejection? Rejection, ConversationId Conver
     internal static SendOutcome Reject(SendRejection rejection, ConversationId conversation = default) => new(rejection, conversation, null);
 }
 
-/// <param name="CompressedAnswers">Answers whose request sent older context as a summary (shown with a light note).</param>
-/// <param name="ReducedAttachments">Answers whose request sent some attachment as only its summary or parts, and how (requirements §10.4.3).</param>
+/// <param name="ReducedAttachments">
+/// Answers whose request sent some attachment not as it is, and how (requirements §10.4.3). An answer shows only its own
+/// question's; how earlier attachments go is in the context details (<see cref="ContextUsage.Attachments"/>).
+/// </param>
 /// <param name="Runs">Answers that were runs (requirements §10.4.4): their steps and the limit reached, for the activity line.</param>
 public sealed record ConversationContent(
     Conversation Conversation,
     IReadOnlyList<Message> Messages,
-    IReadOnlySet<MessageId>? CompressedAnswers = null,
     IReadOnlyDictionary<MessageId, IReadOnlyList<ResourceInput>>? ReducedAttachments = null,
     IReadOnlyDictionary<MessageId, RunRecord>? Runs = null);
 
@@ -163,20 +164,11 @@ public sealed partial class ConversationService : IConversations
         _generation.AnswerFinished += OnAnswerFinished;
         _generation.TitleSaved += (_, id) =>
         {
-            RaiseFromWorker(id);
-            try
-            {
-                TitleSet?.Invoke(this, id);
-            }
-#pragma warning disable CA1031 // Raised on the generation worker: see RaiseFromWorker.
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                LogSubscriberFailed(_logger, ex, id);
-            }
+            Notify.All(ConversationChanged, this, id, _logger);
+            Notify.All(TitleSet, this, id, _logger);
         };
         _titler = new ConversationTitler(store, branches, generation, health, models, clock, logger);
-        _models.Changed += (_, _) => ModelChanged?.Invoke(this, EventArgs.Empty);
+        _models.Changed += (_, _) => Notify.All(ModelChanged, this, _logger);
     }
 
     /// <summary>The active model or its declared context capacity changed, so context budgets differ. Any thread.</summary>
@@ -218,10 +210,9 @@ public sealed partial class ConversationService : IConversations
         }
 
         var messages = await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false);
-        var compressed = await _summaries.CompressedAnswersAsync(id, cancellationToken).ConfigureAwait(false);
         var reduced = await _resourceStore.ReducedInputsAsync(id, cancellationToken).ConfigureAwait(false);
         var runs = await _runs.RunsAsync(id, cancellationToken).ConfigureAwait(false);
-        return new ConversationContent(conversation, messages, compressed, reduced, runs);
+        return new ConversationContent(conversation, messages, reduced, runs);
     }
 
     public LiveAnswer? Observe(MessageId answer) => _generation.Observe(answer);
@@ -294,9 +285,10 @@ public sealed partial class ConversationService : IConversations
         var sentRaw = plan.RawItems.Sum(i => TokenEstimator.Message(i.Text));
         var estimate = plan.EstimatedTokens - TokenEstimator.PerRequest + instructions + tools;
         var sent = budget.Predict(estimate);
-        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed || plan.IsResourceReduced, false)
+        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed, false)
         {
             Parts = ContextUsage.Share(PartsOf([.. plan.RawItems], [(ContextUsageKind.ContextSummaries, summaries)], plan.EstimatedTokens - TokenEstimator.PerRequest - sentRaw - summaries), sent),
+            Attachments = [.. ResourceContext.InputsOf(plan).Where(r => r.Form is not (ResourceForm.Whole or ResourceForm.Image))],
         };
 
         List<(ContextUsageKind Kind, int Estimate)> PartsOf(IReadOnlyList<ContextItem> sentItems, IReadOnlyList<(ContextUsageKind Kind, int Estimate)> others, int attached) =>
@@ -566,14 +558,14 @@ public sealed partial class ConversationService : IConversations
 
         var request = new ChatRequest(prepared.Model, ContextCompressor.Unsummarized(prepared.Plan).Turns);
         await _generation.EnqueueOrCancelAsync(new AnswerWork(
-            prepared.Task, request, new LiveAnswer(stored.Id, stored.ConversationId), prepared.Plan, prepared.Budget, prepared.Inputs, prepared.Run)
+            prepared.Task, request, new LiveAnswer(stored.Id, stored.ConversationId, _logger), prepared.Plan, prepared.Budget, prepared.Inputs, prepared.Run)
         { RunBudget = prepared.Whole });
         if (alsoChanged is { } continued)
         {
-            ConversationChanged?.Invoke(this, continued);
+            Notify.All(ConversationChanged, this, continued, _logger);
         }
 
-        ConversationChanged?.Invoke(this, id);
+        Notify.All(ConversationChanged, this, id, _logger);
         return new SendOutcome(null, id, stored.Id);
     }
 
@@ -621,8 +613,8 @@ public sealed partial class ConversationService : IConversations
             return new BranchOutcome(BranchRejection.StorageUnavailable, child);
         }
 
-        ConversationChanged?.Invoke(this, parent);
-        ConversationChanged?.Invoke(this, child);
+        Notify.All(ConversationChanged, this, parent, _logger);
+        Notify.All(ConversationChanged, this, child, _logger);
         return new BranchOutcome(null, child);
     }
 
@@ -698,12 +690,12 @@ public sealed partial class ConversationService : IConversations
         foreach (var id in scope.Conversations)
         {
             _titler.Forget([id]);
-            Deleted?.Invoke(this, id);
+            Notify.All(Deleted, this, id, _logger);
         }
 
         foreach (var parent in scope.ParentOf.Values.Distinct())
         {
-            ConversationChanged?.Invoke(this, parent);
+            Notify.All(ConversationChanged, this, parent, _logger);
         }
 
         NotifyVisibility(scope.Conversations);
@@ -718,10 +710,10 @@ public sealed partial class ConversationService : IConversations
     {
         foreach (var id in result.Created.Take(1).Concat(result.Parents).Concat(result.Gained).Distinct())
         {
-            ConversationChanged?.Invoke(this, id);
+            Notify.All(ConversationChanged, this, id, _logger);
         }
 
-        VisibilityChanged?.Invoke(this, [.. result.Created, .. result.Gained]);
+        Notify.All(VisibilityChanged, this, [.. result.Created, .. result.Gained], _logger);
     }
 
     /// <summary>Those of <paramref name="conversations"/> the user archived (markers on branch entries).</summary>
@@ -737,12 +729,12 @@ public sealed partial class ConversationService : IConversations
     {
         foreach (var id in conversations)
         {
-            ConversationChanged?.Invoke(this, id);
+            Notify.All(ConversationChanged, this, id, _logger);
         }
 
         if (conversations.Count > 0)
         {
-            VisibilityChanged?.Invoke(this, conversations);
+            Notify.All(VisibilityChanged, this, conversations, _logger);
         }
     }
 
@@ -760,8 +752,8 @@ public sealed partial class ConversationService : IConversations
             await _store.SetManualTitleAsync(id, clean, _clock.UtcNow, cancellationToken).ConfigureAwait(false);
             return true;
         }).ConfigureAwait(false);
-        ConversationChanged?.Invoke(this, id);
-        TitleSet?.Invoke(this, id);
+        Notify.All(ConversationChanged, this, id, _logger);
+        Notify.All(TitleSet, this, id, _logger);
     }
 
     /// <summary>
@@ -1156,36 +1148,18 @@ public sealed partial class ConversationService : IConversations
     private readonly ILogger<ConversationService> _logger;
 
     /// <summary>
-    /// Raised on the generation worker. A throwing ConversationChanged subscriber is logged here (low findings
+    /// Raised on the generation worker. A throwing ConversationChanged subscriber is logged by <see cref="Notify"/> (low findings
     /// concurrency-6, errors-7): it used to escape an async void handler on a worker thread, ending the process, and the
     /// title was never asked for. The titler handles its own failures.
     /// </summary>
     private void OnAnswerFinished(object? sender, AnswerOutcome e)
     {
-        RaiseFromWorker(e.ConversationId);
+        Notify.All(ConversationChanged, this, e.ConversationId, _logger);
         if (e.State == MessageState.Complete)
         {
             _ = _titler.OnAnswerCompletedAsync(e);
         }
     }
-
-    /// <summary>ConversationChanged raised on the generation worker: a subscriber's failure is logged, never thrown into the run.</summary>
-    private void RaiseFromWorker(ConversationId conversation)
-    {
-        try
-        {
-            ConversationChanged?.Invoke(this, conversation);
-        }
-#pragma warning disable CA1031 // A subscriber's failure must not reach the generation worker, fail its task or stop the title.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogSubscriberFailed(_logger, ex, conversation);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "A subscriber to conversation {ConversationId} changes failed")]
-    private static partial void LogSubscriberFailed(ILogger logger, Exception exception, ConversationId conversationId);
 
     private static Message NewMessage(ConversationId conversation, int seq, MessageRole role, string body, MessageState state, MessageId? supersedes, DateTimeOffset at) =>
         new(MessageId.New(), conversation, seq, role, ContentBlocks.FromText(body), state, 0, supersedes, null, null, at, state == MessageState.Complete ? at : null);

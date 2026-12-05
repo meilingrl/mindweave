@@ -77,16 +77,6 @@ public class CatchPolicyTests
     }
 
     /// <summary>
-    /// Application files whose events are still raised by hand, each with its reason; the list only shrinks (health check
-    /// C1-1). Key: path under src.
-    /// </summary>
-    private static readonly Dictionary<string, string> RaisedByHand = new(StringComparer.Ordinal)
-    {
-        ["Mindweave.Application/Conversations/ConversationService.cs"] = "Owned by the quoting line until its step 1 merges; its raises move to Notify.All then.",
-        ["Mindweave.Application/Conversations/LiveAnswer.cs"] = "Built only by ConversationService, which will hand it its logger with the same change.",
-    };
-
-    /// <summary>
     /// Health check C1-1: every event of an Application service is raised through <c>Notify.All</c>, which calls each
     /// subscriber in its own try and logs; a raise by hand lets one throwing view model reach a run, a send or a save.
     /// </summary>
@@ -101,7 +91,7 @@ public class CatchPolicyTests
             .ToHashSet();
 
         var found = new List<string>();
-        foreach (var (file, root) in files.Where(f => !RaisedByHand.ContainsKey(f.File)))
+        foreach (var (file, root) in files)
         {
             foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
@@ -123,8 +113,6 @@ public class CatchPolicyTests
         }
 
         Assert.True(found.Count == 0, string.Join('\n', found));
-        var stale = RaisedByHand.Keys.Where(k => !files.Any(f => f.File == k)).ToList();
-        Assert.True(stale.Count == 0, "Listed files that no longer exist:\n" + string.Join('\n', stale));
     }
 
     [Fact]

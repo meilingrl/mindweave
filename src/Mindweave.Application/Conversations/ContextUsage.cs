@@ -26,7 +26,8 @@ public sealed record ContextUsagePart(ContextUsageKind Kind, int Tokens);
 /// <summary>
 /// How much of the model's context the conversation takes now, as estimated by the planner that decides what is sent.
 /// <paramref name="Tokens"/> is what would be sent (after any summaries); <paramref name="FullTokens"/> is everything,
-/// raw. <paramref name="TooLong"/> when even summaries cannot make it fit.
+/// raw. <paramref name="Compressed"/> when earlier conversation goes as context summaries; <paramref name="TooLong"/> when
+/// even summaries cannot make it fit.
 /// </summary>
 public sealed record ContextUsage(int Tokens, int FullTokens, int Budget, bool Compressed, bool TooLong)
 {
@@ -34,6 +35,13 @@ public sealed record ContextUsage(int Tokens, int FullTokens, int Budget, bool C
 
     /// <summary>What <see cref="Tokens"/> is made of; the parts add up to it. Only parts that take something.</summary>
     public IReadOnlyList<ContextUsagePart> Parts { get; init; } = [];
+
+    /// <summary>
+    /// The attachments that do not go as they are with the next question: an earlier one as its digest, an earlier image
+    /// left out or as a text description, an original missing (requirements §10.4.3). Shown in the context details, since
+    /// it holds for every later question.
+    /// </summary>
+    public IReadOnlyList<Storage.ResourceInput> Attachments { get; init; } = [];
 
     /// <summary>
     /// Estimated sizes as shares of <paramref name="tokens"/> (billed tokens, through the model's calibration), so the parts
