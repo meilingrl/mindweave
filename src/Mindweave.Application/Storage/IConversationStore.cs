@@ -118,6 +118,13 @@ public interface IConversationStore
     Task<Message> AddRetryAsync(Message answer, GenerationTaskRecord task, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Marks the question taken back at <paramref name="at"/> (requirements v0.50 §6.2); nothing of it is rewritten. Refuses
+    /// (<see cref="AnswerInProgressException"/>) unless it may be taken back (<see cref="ConversationRules.CanTakeBack"/>),
+    /// and when the conversation is hidden by an archive or was deleted. Returns the question as marked.
+    /// </summary>
+    Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Stores a task row. Throws <see cref="ConversationMissingException"/> if the conversation was deleted, and
     /// <see cref="ConversationArchivedException"/> for any task but naming of a conversation hidden by an archive.
     /// </summary>

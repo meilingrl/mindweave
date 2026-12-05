@@ -188,6 +188,31 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             cancellationToken);
     }
 
+    public Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, CancellationToken cancellationToken) =>
+        database.WriteAsync(
+            (connection, transaction) =>
+            {
+                // Re-checked inside the transaction: only the last question, whose answer finished without completing.
+                SqliteArchive.RequireOpenForWork(connection, transaction, conversation);
+                RequireOwn(connection, transaction, conversation);
+                var messages = GetMessages(connection, transaction, conversation);
+                if (!ConversationRules.CanTakeBack(messages, question))
+                {
+                    throw new AnswerInProgressException("Only the last question whose answer did not complete can be taken back.");
+                }
+
+                using var command = connection.Command(
+                    transaction,
+                    "UPDATE message SET taken_back_at = $at WHERE id = $id AND conversation_id = $conv AND taken_back_at IS NULL;",
+                    ("$at", at.ToUnixTimeMilliseconds()),
+                    ("$id", question.ToString()),
+                    ("$conv", conversation.ToString()));
+                command.ExecuteNonQuery();
+                Touch(connection, transaction, conversation, at);
+                return messages.Single(m => m.Id == question) with { TakenBackAt = at };
+            },
+            cancellationToken);
+
     public Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(task);
@@ -669,7 +694,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             }
         }
 
-        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
+        using var messages = connection.Command(transaction, $"SELECT {MessageColumns}, taken_back_at FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
         using var row = messages.ExecuteReader();
         var result = new List<Message>();
         while (row.Read())
@@ -690,7 +715,10 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                 kind is null ? null : SqlNames.ParseErrorKind(kind),
                 row.NullableString(8),
                 row.Time(9),
-                completed is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null));
+                completed is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null)
+            {
+                TakenBackAt = row.NullableInt64(11) is { } back ? DateTimeOffset.FromUnixTimeMilliseconds(back) : null,
+            });
         }
 
         return result;
