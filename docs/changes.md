@@ -26,6 +26,19 @@ The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in
 - Try: nothing to try by hand; the change is in a failure message and in tests
 - Not verified: the Windows run-path timeouts are not fixed; their cause was not found from the logs, and the next one will say where the run stood. Windows, until CI runs on this push
 
+## 0.7.18 · 2026-12-05
+
+- Changed (refactor, health check C3-5): the summary network's canvas builds what it draws once per frame, in one order, and keeps nothing between frames; what is under the pointer is found by one hit test that hover and click both read; link notes and suggestion words place their words through one helper
+- Removed `SpatialDateOrigin` and the spatial view's path for a dot without a placed label, after a test that every spatial dot has one
+- Try: nothing on screen should change; `scripts/daily.sh trial`, open 探索 in both views, hover and click dots, links and suggestions
+- Not verified: Windows, until CI runs on this push. The pictures were compared on 111 headless shots, with no change from the canvas. No migration: the schema stays v26
+
+## 0.7.17 · 2026-12-05
+
+- Changed (refactor, health check C1-1): every event of `ConversationService` and `LiveAnswer` is raised through `Notify.All`, so a subscriber that throws is logged and neither silences the others nor reaches the answer, send or save that raised it. `CatchPolicyTests` no longer allows a raise by hand anywhere ([failure-handling.md](design/failure-handling.md) rule 9)
+- Try: nothing on screen changed; `scripts/daily.sh trial`, ask a question and branch from the answer: the answer streams and the sidebar follows as before
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.16 · 2026-12-05
 
 - Changed (refactor C3-7): everything typed in the model form is one record, so "unchanged since read", the input carried over a language switch and a reset cannot miss a field
