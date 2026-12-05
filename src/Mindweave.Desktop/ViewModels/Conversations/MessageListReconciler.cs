@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
+using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Resources;
 
 namespace Mindweave.Desktop.ViewModels.Conversations;
 
@@ -54,6 +57,7 @@ internal static class MessageListReconciler
         }
 
         (MessageId Question, IReadOnlySet<int> Numbers)? quoted = null;
+        IReadOnlySet<ResourceId> own = new HashSet<ResourceId>();
         for (var i = 0; i < content.Messages.Count; i++)
         {
             var message = content.Messages[i];
@@ -61,6 +65,7 @@ internal static class MessageListReconciler
             {
                 var numbers = ContentBlocks.QuotesOf(message.Blocks).Select(q => q.Number).ToHashSet();
                 quoted = numbers.Count == 0 ? null : (message.Id, numbers);
+                own = OwnMaterial(message.Blocks);
             }
 
             var item = i < items.Count && items[i].Id == message.Id ? items[i] : null;
@@ -78,8 +83,7 @@ internal static class MessageListReconciler
             }
 
             item.IsSuperseded = superseded.Contains(message.Id);
-            item.WasCompressed = content.CompressedAnswers?.Contains(message.Id) == true;
-            item.AttachmentInputs = content.ReducedAttachments?.GetValueOrDefault(message.Id);
+            item.AttachmentInputs = OwnInputs(content.ReducedAttachments?.GetValueOrDefault(message.Id), own);
             item.Run = content.Runs?.GetValueOrDefault(message.Id);
             if (message.Role == MessageRole.Assistant && !Equals(item.QuestionQuotes?.Question, quoted?.Question))
             {
@@ -106,6 +110,22 @@ internal static class MessageListReconciler
             }
         }
     }
+
+    /// <summary>The attachments and quoted pictures a question brought itself.</summary>
+    private static HashSet<ResourceId> OwnMaterial(IReadOnlyList<ContentBlock> blocks) =>
+    [
+        .. ContentBlocks.AttachmentsOf(blocks).Select(a => a.Resource),
+        .. ContentBlocks.QuotesOf(blocks).Where(q => q.Picture is not null).Select(q => q.Picture!.Resource),
+    ];
+
+    /// <summary>
+    /// What the answer's note is about: only its own question's material (requirements §10.4.3). How earlier attachments
+    /// went holds for every later question too, so the context details show it instead of each answer.
+    /// </summary>
+    private static List<ResourceInput>? OwnInputs(IReadOnlyList<ResourceInput>? inputs, IReadOnlySet<ResourceId> own) =>
+        inputs?.Where(i => own.Contains(i.Resource)).ToList() is { } mine && mine.Any(i => i.Form is not (ResourceForm.Whole or ResourceForm.Image))
+            ? mine
+            : null;
 
     /// <summary>The answer a branch is listed under: the one it left from; for a continuation of a question without one, the answer before it.</summary>
     private static MessageId? PlaceOf(IReadOnlyList<Message> messages, BranchSource branch) =>
