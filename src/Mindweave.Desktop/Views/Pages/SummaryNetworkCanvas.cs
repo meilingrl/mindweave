@@ -191,29 +191,83 @@ public sealed class SummaryNetworkCanvas : Control
     }
 
     /// <summary>
-    /// The recommended node under a control point, when no summary node is (summaries win). Hidden question text is not
-    /// clickable; the ring and the "推荐" tag always are.
+    /// What is under a control point, in the one order in which things take the pointer (health check C3-5): a dot or its
+    /// label; else a suggestion's words (not while "关联到…" waits for a summary); else a recommended node; else a link's
+    /// line. Hover and presses both read it.
     /// </summary>
-    internal RecommendedNodeView? HitTestRecommendation(Point screen) =>
-        PaintRecommendations().LastOrDefault(r => r.HitBounds.Contains(screen))?.Node;
+    internal CanvasHit Hit(Point screen)
+    {
+        if (HitTest(screen) is { } node)
+        {
+            return new CanvasHit(node, null, null, null);
+        }
+
+        if (NewPass() is not { } pass)
+        {
+            return default;
+        }
+
+        var links = PaintLinks(pass);
+        if (!pass.Page.IsPicking && PaintSuggestions(pass, links).LastOrDefault(s => s.Text is not null && s.LabelBounds.Inflate(2).Contains(screen)) is { } suggestion)
+        {
+            // Drawn last, so above summaries and their labels; a summary under the words still wins.
+            return new CanvasHit(null, suggestion.Suggestion, null, null);
+        }
+
+        // Hidden question text is not clickable; the ring and the "推荐" tag always are.
+        if (PaintRecommendations(pass).LastOrDefault(r => r.HitBounds.Contains(screen)) is { } recommended)
+        {
+            return new CanvasHit(null, null, recommended.Node, null);
+        }
+
+        return new CanvasHit(null, null, null, LinkAt(links, screen));
+    }
+
+    /// <summary>
+    /// What every list of one frame shares, worked out once (health check C3-5): the palette, the zoom, each dot's centre as
+    /// drawn (following the pull), the dots brought out by a selected dot's links, and the dots' hit boxes as drawn. Made for
+    /// each frame and each hit test and never kept, so it cannot be stale.
+    /// </summary>
+    private sealed class Pass(SummaryNetworkCanvas canvas, SummaryNetworkHomeViewModel page)
+    {
+        private List<Rect>? _dotBoxes;
+
+        public SummaryNetworkHomeViewModel Page => page;
+
+        public SummaryNetworkPalette Palette { get; } = canvas._palette ??= SummaryNetworkPalette.From(canvas);
+
+        public double Zoom { get; } = canvas.Current.Zoom;
+
+        public Dictionary<ConversationId, Point> Drawn { get; } =
+            page.Nodes.ToDictionary(n => n.Id, n => canvas.ScreenOf(n) + canvas._offsets.GetValueOrDefault(n.Id));
+
+        public HashSet<ConversationId> Focus { get; } = canvas.LinkFocus();
+
+        /// <summary>Each dot's hit box at its drawn place: what words on a line keep clear of.</summary>
+        public IReadOnlyList<Rect> DotBoxes => _dotBoxes ??= [.. page.Nodes.Select(n => canvas.HitBoxOf(n, Drawn[n.Id], Zoom))];
+    }
+
+    private Pass? NewPass() => _page is null ? null : new Pass(this, _page);
 
     /// <summary>What each recommended node looks like now (requirements §10.3.2). The render pass and the tests read the same list.</summary>
-    internal IReadOnlyList<RecommendationPaint> PaintRecommendations()
+    internal IReadOnlyList<RecommendationPaint> PaintRecommendations() => NewPass() is { } pass ? PaintRecommendations(pass) : [];
+
+    private IReadOnlyList<RecommendationPaint> PaintRecommendations(Pass pass)
     {
-        if (_page is null || _page.RecommendedNodes.Count == 0)
+        var page = pass.Page;
+        if (page.RecommendedNodes.Count == 0)
         {
             return [];
         }
 
-        var palette = _palette ??= SummaryNetworkPalette.From(this);
-        var zoom = Current.Zoom;
+        var palette = pass.Palette;
+        var zoom = pass.Zoom;
         var size = SummaryNetworkGeometry.LabelSize(zoom);
-        var nodes = _page.Nodes.ToDictionary(n => n.Id);
-        var selected = _page.SelectedRecommendation?.Id;
-        return [.. _page.RecommendedNodes.Select(node =>
+        var selected = page.SelectedRecommendation?.Id;
+        return [.. page.RecommendedNodes.Select(node =>
         {
             var center = ToScreen(node.X, node.Y);
-            var basis = nodes.TryGetValue(node.Basis, out var b) ? ScreenOf(b) + _offsets.GetValueOrDefault(b.Id) : ToScreen(node.BasisX, node.BasisY);
+            var basis = pass.Drawn.TryGetValue(node.Basis, out var b) ? b : ToScreen(node.BasisX, node.BasisY);
             var isSelected = node.Id == selected;
             var hovered = node.Id == HoveredRecommendation;
             var radius = RecommendedRadius + (hovered ? HoverGrowth : 0);
@@ -244,25 +298,25 @@ public sealed class SummaryNetworkCanvas : Control
         SummaryNetworkGeometry.HitBox(center, node, zoom, IsLabelVisible(node, zoom));
 
     /// <summary>What each node looks like now, in drawing order. The render pass and the tests read the same list.</summary>
-    internal IReadOnlyList<NodePaint> PaintNodes()
-    {
-        if (_page is null)
-        {
-            return [];
-        }
+    internal IReadOnlyList<NodePaint> PaintNodes() => NewPass() is { } pass ? PaintNodes(pass, PaintCaptions(pass)) : [];
 
-        var palette = _palette ??= SummaryNetworkPalette.From(this);
-        var zoom = Current.Zoom;
+    /// <summary>The nodes, given the frame's day captions: a hovered timeline dot's date line keeps clear of them.</summary>
+    private IReadOnlyList<NodePaint> PaintNodes(Pass pass, IReadOnlyList<CaptionPaint> captions)
+    {
+        var page = pass.Page;
+        var palette = pass.Palette;
+        var zoom = pass.Zoom;
         var size = SummaryNetworkGeometry.LabelSize(zoom);
-        var drawn = _page.Nodes.ToDictionary(n => n.Id, n => ScreenOf(n) + _offsets.GetValueOrDefault(n.Id));
-        var incident = _page.Edges.SelectMany(e => new[] { (Node: e.From, Other: e.To), (Node: e.To, Other: e.From) })
+        var drawn = pass.Drawn;
+        var incident = page.Edges.SelectMany(e => new[] { (Node: e.From, Other: e.To), (Node: e.To, Other: e.From) })
             .Where(x => drawn.ContainsKey(x.Other)).ToLookup(x => x.Node, x => drawn[x.Other]);
-        var selected = _page.Session.Selected;
-        var trail = _page.Trail;
-        var matches = _page.Matches;
-        var focus = LinkFocus();
+        var selected = page.Session.Selected;
+        var trail = page.Trail;
+        var matches = page.Matches;
+        var focus = pass.Focus;
         var linkEnds = HoveredLinkEnds();
-        return [.. _page.Nodes.Select(node =>
+        var captionBoxes = captions.Select(c => c.Bounds).ToList();
+        return [.. page.Nodes.Select(node =>
         {
             var hovered = node.Id == Hovered;
             var isSelected = node.Id == selected;
@@ -292,52 +346,51 @@ public sealed class SummaryNetworkCanvas : Control
 
             FormattedText? date = null;
             Rect dateBounds = default;
-            if (text is not null && hovered && node.Placed is { } hoveredPlaced)
+            if (text is not null && hovered)
             {
-                // A placed label's hover date follows the same rule (final review M6): after the title's last line when
-                // that covers no other dot, else on its own line under the block or over it, else not at all.
-                var reach = SummaryNetworkLayout.Reach(radius, node.HasSummary, node.HasOpenRing);
-                var day = node.Dated ? DayText(node, palette) : null;
-                var lines = hoveredPlaced.Lines;
-                var longer = new SpatialLabel(hoveredPlaced.Side, [.. lines.Take(lines.Count - 1), UiText.DotHoverLabel(lines[^1], node.CreatedAt)]);
-                var oneLine = PlacedText(longer, labelSize, brush, weight);
-                var (at, _, _) = PlaceBlock(hoveredPlaced.Side, reach, center, Size(oneLine), day is null ? null : Size(day));
-                if (ClearOfOtherDots(node.Id, new Rect(at, Size(oneLine)), drawn))
+                // A hovered dot also says when its conversation started (final review M6): after the title's last line
+                // when that covers no other dot, else on a line of its own under the title or over it, else not at all
+                // (the details still give it). The same rule in both views; only where the title sits differs.
+                FormattedText oneLine;
+                Point oneLineAt;
+                Rect title;
+                Func<double, double> left;
+                List<Rect> avoid;
+                if (node.Placed is { } hoveredPlaced)
                 {
-                    (label, text, origin) = (UiText.DotHoverLabel(label, node.CreatedAt), oneLine, at);
+                    // The placed block, its date line included, beside the dot on the layout's side.
+                    var reach = SummaryNetworkLayout.Reach(radius, node.HasSummary, node.HasOpenRing);
+                    var day = node.Dated ? DayText(node, palette) : null;
+                    var lines = hoveredPlaced.Lines;
+                    oneLine = PlacedText(new SpatialLabel(hoveredPlaced.Side, [.. lines.Take(lines.Count - 1), UiText.DotHoverLabel(lines[^1], node.CreatedAt)]), labelSize, brush, weight);
+                    oneLineAt = PlaceBlock(hoveredPlaced.Side, reach, center, Size(oneLine), day is null ? null : Size(day)).Title;
+                    title = PlaceBlock(hoveredPlaced.Side, reach, center, Size(text), day is null ? null : Size(day)).Block;
+                    var block = title;
+                    left = width => Aligned(hoveredPlaced.Side, block, width);
+
+                    // The block already holds the dot's own day caption.
+                    avoid = [];
                 }
                 else
                 {
-                    date = Text(UiText.DotHoverDate(node.CreatedAt), Math.Min(labelSize, CaptionSize), brush);
-                    var (_, _, block) = PlaceBlock(hoveredPlaced.Side, reach, center, Size(text), day is null ? null : Size(day));
-                    var x = Aligned(hoveredPlaced.Side, block, date.Width);
-                    var line = new Size(date.Width, date.Height);
-                    var place = new[] { new Rect(new Point(x, block.Bottom), line), new Rect(new Point(x, block.Top - date.Height), line) }
-                        .FirstOrDefault(r => ClearOfOtherDots(node.Id, r, drawn));
-                    (date, dateBounds) = place == default ? (null, default) : (date, place);
+                    oneLine = Text(UiText.DotHoverLabel(label, node.CreatedAt), labelSize, brush, weight);
+                    oneLineAt = SummaryNetworkGeometry.LabelOrigin(center, radius, Size(oneLine), incident[node.Id]);
+                    title = new Rect(origin, Size(text));
+                    var titleLeft = title.Left;
+                    left = _ => titleLeft;
+
+                    // A timeline date stands alone above its root, so the date line keeps clear of the captions too.
+                    avoid = captionBoxes;
                 }
-            }
-            else if (text is not null && hovered)
-            {
-                // A hovered dot also says when its conversation started (final review M6): after the title when that
-                // covers no other dot, else on a line of its own under the title or over it, else not at all (the details
-                // still give it).
-                var oneLine = Text(UiText.DotHoverLabel(label, node.CreatedAt), labelSize, brush, weight);
-                var oneLineOrigin = SummaryNetworkGeometry.LabelOrigin(center, radius, new Size(oneLine.Width, oneLine.Height), incident[node.Id]);
-                if (ClearOfOtherDots(node.Id, new Rect(oneLineOrigin, new Size(oneLine.Width, oneLine.Height)), drawn))
+
+                if (ClearOfOtherDots(node.Id, new Rect(oneLineAt, Size(oneLine)), drawn))
                 {
-                    (label, text, origin) = (UiText.DotHoverLabel(label, node.CreatedAt), oneLine, oneLineOrigin);
+                    (label, text, origin) = (UiText.DotHoverLabel(label, node.CreatedAt), oneLine, oneLineAt);
                 }
                 else
                 {
-                    // Its own line is as quiet as a day caption, and keeps clear of the captions too.
-                    date = Text(UiText.DotHoverDate(node.CreatedAt), Math.Min(labelSize, CaptionSize), brush);
-                    var title = new Rect(origin, new Size(text.Width, text.Height));
-                    var line = new Size(date.Width, date.Height);
-                    var captions = PaintCaptions().Select(c => c.Bounds).ToList();
-                    var place = new[] { new Rect(new Point(title.Left, title.Bottom), line), new Rect(new Point(title.Left, title.Top - date.Height), line) }
-                        .FirstOrDefault(r => ClearOfOtherDots(node.Id, r, drawn) && !captions.Any(r.Intersects));
-                    (date, dateBounds) = place == default ? (null, default) : (date, place);
+                    // Its own line is as quiet as a day caption.
+                    (date, dateBounds) = HoverDateLine(node.Id, Text(UiText.DotHoverDate(node.CreatedAt), Math.Min(labelSize, CaptionSize), brush), title, left, avoid, drawn);
                 }
             }
 
@@ -367,6 +420,19 @@ public sealed class SummaryNetworkCanvas : Control
         })];
     }
 
+    /// <summary>
+    /// A hovered dot's date on a line of its own: under its title, else over it, at <paramref name="left"/> for the date's
+    /// width, where it covers no other dot and nothing in <paramref name="avoid"/>; else no date.
+    /// </summary>
+    private (FormattedText? Date, Rect Bounds) HoverDateLine(ConversationId self, FormattedText date, Rect title, Func<double, double> left, List<Rect> avoid, Dictionary<ConversationId, Point> drawn)
+    {
+        var x = left(date.Width);
+        var line = Size(date);
+        var place = new[] { new Rect(new Point(x, title.Bottom), line), new Rect(new Point(x, title.Top - date.Height), line) }
+            .FirstOrDefault(r => ClearOfOtherDots(self, r, drawn) && !avoid.Any(r.Intersects));
+        return place == default ? (null, default) : (date, place);
+    }
+
     /// <summary>A label rectangle touches no other node's dot or summary ring as drawn.</summary>
     private bool ClearOfOtherDots(ConversationId self, Rect label, Dictionary<ConversationId, Point> drawn) =>
         _page!.Nodes.Where(n => n.Id != self).All(n =>
@@ -379,19 +445,17 @@ public sealed class SummaryNetworkCanvas : Control
         });
 
     /// <summary>Each edge from the parent's drawn position to the child's, with its state.</summary>
-    internal IReadOnlyList<EdgePaint> PaintEdges()
-    {
-        if (_page is null)
-        {
-            return [];
-        }
+    internal IReadOnlyList<EdgePaint> PaintEdges() => NewPass() is { } pass ? PaintEdges(pass) : [];
 
-        var trail = _page.Trail;
+    private IReadOnlyList<EdgePaint> PaintEdges(Pass pass)
+    {
+        var page = pass.Page;
+        var trail = page.Trail;
         // The time thread: dotted with an arrowhead in the spatial view, the main line on the timeline.
-        var timeline = _page.Session.IsTimeline;
-        var nodes = _page.Nodes.ToDictionary(n => n.Id);
-        var focus = LinkFocus();
-        return [.. _page.Edges.Select(edge =>
+        var timeline = page.Session.IsTimeline;
+        var nodes = page.Nodes.ToDictionary(n => n.Id);
+        var focus = pass.Focus;
+        return [.. page.Edges.Select(edge =>
         {
             var from = ToScreen(edge.FromX, edge.FromY) + _offsets.GetValueOrDefault(edge.From);
             var to = ToScreen(edge.ToX, edge.ToY) + _offsets.GetValueOrDefault(edge.To);
@@ -419,19 +483,21 @@ public sealed class SummaryNetworkCanvas : Control
     /// and its name) or an earlier link's note is there, then further along the line; where every place is taken it is left
     /// out (the details still give it), never drawn over a summary's name (review 2026-11-17, g55b).
     /// </summary>
-    internal IReadOnlyList<LinkPaint> PaintLinks()
+    internal IReadOnlyList<LinkPaint> PaintLinks() => NewPass() is { } pass ? PaintLinks(pass) : [];
+
+    private IReadOnlyList<LinkPaint> PaintLinks(Pass pass)
     {
-        if (_page is null || _page.LinkEdges.Count == 0)
+        var page = pass.Page;
+        if (page.LinkEdges.Count == 0)
         {
             return [];
         }
 
-        var palette = _palette ??= SummaryNetworkPalette.From(this);
-        var zoom = Current.Zoom;
-        var selected = _page.Session.Selected;
-        var focused = LinkFocus().Count > 0;
-        var taken = _page.Nodes.Select(n => HitBoxOf(n, ScreenOf(n) + _offsets.GetValueOrDefault(n.Id), zoom)).ToList();
-        return [.. _page.LinkEdges.Select(link =>
+        var palette = pass.Palette;
+        var selected = page.Session.Selected;
+        var focused = pass.Focus.Count > 0;
+        var taken = pass.DotBoxes.ToList();
+        return [.. page.LinkEdges.Select(link =>
         {
             var from = ToScreen(link.AX, link.AY) + _offsets.GetValueOrDefault(link.A);
             var to = ToScreen(link.BX, link.BY) + _offsets.GetValueOrDefault(link.B);
@@ -444,13 +510,11 @@ public sealed class SummaryNetworkCanvas : Control
             // No word at rest: the note shows only while the link is active (design §8).
             if (active && link.Note is { } words)
             {
+                // Where every place is taken it is left out.
                 var text = Text(words, EdgeLabelEmphasizedSize, palette.Link, FontWeight.SemiBold);
-                var size = new Size(text.Width + 8, text.Height + 2);
-                Rect At(double t) => new(from.X + ((to.X - from.X) * t) - (size.Width / 2), from.Y + ((to.Y - from.Y) * t) - (size.Height / 2), size.Width, size.Height);
-                if (LabelStops.Select(At).FirstOrDefault(r => !taken.Any(o => o.Intersects(r))) is { Width: > 0 } free)
+                if (WordsOnLine(from, to, text, taken, middleWhenTaken: false) is { } free)
                 {
                     (label, note, bounds) = (words, text, free);
-                    taken.Add(free);
                 }
             }
 
@@ -462,27 +526,53 @@ public sealed class SummaryNetworkCanvas : Control
     private static readonly double[] LabelStops = [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75];
 
     /// <summary>
+    /// Words in a small frame on a line, at the first of <see cref="LabelStops"/> whose box is clear of every box in
+    /// <paramref name="taken"/>, which then holds it too. When none is clear: the middle if <paramref name="middleWhenTaken"/>,
+    /// else nowhere (null). Each mark with words on a line names what it keeps clear of and what it does then.
+    /// </summary>
+    private static Rect? WordsOnLine(Point from, Point to, FormattedText text, List<Rect> taken, bool middleWhenTaken)
+    {
+        var size = new Size(text.Width + 8, text.Height + 2);
+        Rect At(double t) => new(from.X + ((to.X - from.X) * t) - (size.Width / 2), from.Y + ((to.Y - from.Y) * t) - (size.Height / 2), size.Width, size.Height);
+        var free = LabelStops.Select(At).FirstOrDefault(r => !taken.Any(o => o.Intersects(r)));
+        if (free.Width <= 0)
+        {
+            if (!middleWhenTaken)
+            {
+                return null;
+            }
+
+            free = At(0.5);
+        }
+
+        taken.Add(free);
+        return free;
+    }
+
+    /// <summary>
     /// Each pending link suggestion between the two summaries as drawn (following the pull), with "建议" and its
     /// note on the line, at the middle unless a summary, a link's note or another suggestion's words are there (requirements §10.3.4:
     /// never colour or line style alone). The words hide with the other labels when zoomed far out, unless an end is selected
     /// or hovered or the suggestion is highlighted.
     /// </summary>
-    internal IReadOnlyList<SuggestionPaint> PaintSuggestions()
+    internal IReadOnlyList<SuggestionPaint> PaintSuggestions() => NewPass() is { } pass ? PaintSuggestions(pass, PaintLinks(pass)) : [];
+
+    /// <summary>The suggestions, given the frame's links: their words keep clear of the links' notes.</summary>
+    private IReadOnlyList<SuggestionPaint> PaintSuggestions(Pass pass, IReadOnlyList<LinkPaint> links)
     {
-        if (_page is null || _page.SuggestionEdges.Count == 0)
+        var page = pass.Page;
+        if (page.SuggestionEdges.Count == 0)
         {
             return [];
         }
 
-        var palette = _palette ??= SummaryNetworkPalette.From(this);
-        var zoom = Current.Zoom;
-        var selected = _page.Session.Selected;
-        var highlighted = _page.HighlightedSuggestion;
+        var palette = pass.Palette;
+        var zoom = pass.Zoom;
+        var selected = page.Session.Selected;
+        var highlighted = page.HighlightedSuggestion;
         // A summary lying on the line (its ring and its name) is never covered: the words would hide it and take its clicks.
-        var taken = PaintLinks().Where(l => l.Note is not null).Select(l => l.NoteBounds)
-            .Concat(_page.Nodes.Select(n => HitBoxOf(n, ScreenOf(n) + _offsets.GetValueOrDefault(n.Id), zoom)))
-            .ToList();
-        return [.. _page.SuggestionEdges.Select(edge =>
+        var taken = links.Where(l => l.Note is not null).Select(l => l.NoteBounds).Concat(pass.DotBoxes).ToList();
+        return [.. page.SuggestionEdges.Select(edge =>
         {
             var from = ToScreen(edge.AX, edge.AY) + _offsets.GetValueOrDefault(edge.A);
             var to = ToScreen(edge.BX, edge.BY) + _offsets.GetValueOrDefault(edge.B);
@@ -492,12 +582,10 @@ public sealed class SummaryNetworkCanvas : Control
             var bounds = default(Rect);
             if (zoom > LabelHideScale || active)
             {
+                // Where every place is taken, still at the middle: a suggestion is never told by colour or line style alone.
                 label = edge.Label;
                 text = Text(label, active ? EdgeLabelEmphasizedSize : EdgeLabelSize, palette.Link, active ? FontWeight.SemiBold : FontWeight.Normal);
-                var size = new Size(text.Width + 8, text.Height + 2);
-                Rect At(double t) => new(from.X + ((to.X - from.X) * t) - (size.Width / 2), from.Y + ((to.Y - from.Y) * t) - (size.Height / 2), size.Width, size.Height);
-                bounds = LabelStops.Select(At).FirstOrDefault(r => !taken.Any(o => o.Intersects(r)), At(0.5));
-                taken.Add(bounds);
+                bounds = WordsOnLine(from, to, text, taken, middleWhenTaken: true)!.Value;
             }
 
             return new SuggestionPaint(edge, from, to, active) { Text = text, Label = label, LabelBounds = bounds };
@@ -505,12 +593,12 @@ public sealed class SummaryNetworkCanvas : Control
     }
 
     /// <summary>The link whose line passes within a few px of a control point, the nearest first; ends are left to the dots.</summary>
-    internal LinkEdgeView? HitTestLink(Point screen)
+    private static LinkEdgeView? LinkAt(IReadOnlyList<LinkPaint> links, Point screen)
     {
         const double reach = 5;
         LinkEdgeView? best = null;
         var bestDistance = reach;
-        foreach (var link in PaintLinks())
+        foreach (var link in links)
         {
             var d = link.To - link.From;
             var length = Math.Sqrt((d.X * d.X) + (d.Y * d.Y));
@@ -557,33 +645,26 @@ public sealed class SummaryNetworkCanvas : Control
     private HashSet<ConversationId> HoveredLinkEnds() =>
         HoveredLink is { } hovered && _page?.LinkEdges.FirstOrDefault(l => l.Id == hovered) is { } link ? [link.A, link.B] : [];
 
-    /// <summary>The suggestion whose words are under a control point (drawn last, so above summaries and their labels).</summary>
-    internal SuggestionEdgeView? HitTestSuggestion(Point screen) =>
-        PaintSuggestions().LastOrDefault(s => s.Text is not null && s.LabelBounds.Inflate(2).Contains(screen))?.Suggestion;
-
     /// <summary>
     /// The day labels of the roots that start a new day: above the root on the timeline, under its title in the spatial
     /// view; hidden with the other labels when zoomed far out.
     /// </summary>
-    internal IReadOnlyList<CaptionPaint> PaintCaptions()
+    internal IReadOnlyList<CaptionPaint> PaintCaptions() => NewPass() is { } pass ? PaintCaptions(pass) : [];
+
+    private List<CaptionPaint> PaintCaptions(Pass pass)
     {
-        if (_page is null || Current.Zoom <= LabelHideScale)
+        var page = pass.Page;
+        if (pass.Zoom <= LabelHideScale)
         {
             return [];
         }
 
-        var palette = _palette ??= SummaryNetworkPalette.From(this);
-        var nodes = _page.Nodes.ToDictionary(n => n.Id);
+        var palette = pass.Palette;
+        var nodes = page.Nodes.ToDictionary(n => n.Id);
         var result = new List<CaptionPaint>();
-        var size = SummaryNetworkGeometry.LabelSize(Current.Zoom);
-
-        // Spatial dates sit by their root's title, which the root's edges may have moved; only they need the edges.
-        var spatial = !_page.Session.IsTimeline;
-        var incident = spatial
-            ? _page.Edges.SelectMany(e => new[] { (Node: e.From, Other: e.To), (Node: e.To, Other: e.From) })
-                .Where(x => nodes.ContainsKey(x.Other)).ToLookup(x => x.Node, x => ScreenOf(nodes[x.Other]))
-            : null;
-        foreach (var caption in _page.Captions)
+        var size = SummaryNetworkGeometry.LabelSize(pass.Zoom);
+        var spatial = !page.Session.IsTimeline;
+        foreach (var caption in page.Captions)
         {
             var members = caption.Members.Where(nodes.ContainsKey).Select(id => (Node: nodes[id], At: ScreenOf(nodes[id]))).ToList();
             if (members.Count == 0)
@@ -591,24 +672,23 @@ public sealed class SummaryNetworkCanvas : Control
                 continue;
             }
 
-            if (incident is not null)
+            if (spatial)
             {
-                // Like the titles, a date shrinks below zoom 1 so it keeps clear of the dots round it.
-                var date = Text(caption.Text, CaptionSize * Math.Clamp(Current.Zoom, 0.6, 1), palette.Caption);
+                // Under the root's placed title, aligned like it, inside the block the layout reserved for both. Every
+                // spatial dot has a placed label (SummaryNetworkSpatialTests), so this is the one place a spatial date goes.
+                // As drawn: the pointer's pull moves the dot, and hovering grows it, so the title moves too.
                 var root = members[0].Node;
-                if (root.Placed is { } placed)
+                if (root.Placed is not { } placed)
                 {
-                    // Under the root's placed title, aligned like it, inside the block the layout reserved for both.
-                    // As drawn: the pointer's pull moves the dot, and hovering grows it, so the title moves too.
-                    var title = PlacedText(placed, size, Brushes.Black, root.Unread ? FontWeight.SemiBold : FontWeight.Normal);
-                    var grow = root.Id == Hovered ? HoverGrowth : 0;
-                    var reach = SummaryNetworkLayout.Reach(RadiusOf(root) + grow, root.HasSummary, root.HasOpenRing);
-                    var at = members[0].At + _offsets.GetValueOrDefault(root.Id);
-                    result.Add(new CaptionPaint(caption, date, PlaceBlock(placed.Side, reach, at, Size(title), Size(date)).Date));
                     continue;
                 }
 
-                result.Add(new CaptionPaint(caption, date, SpatialDateOrigin(root, members[0].At, date, incident, size)));
+                // Like the titles, a date shrinks below zoom 1 so it keeps clear of the dots round it.
+                var date = Text(caption.Text, CaptionSize * Math.Clamp(pass.Zoom, 0.6, 1), palette.Caption);
+                var title = PlacedText(placed, size, Brushes.Black, root.Unread ? FontWeight.SemiBold : FontWeight.Normal);
+                var grow = root.Id == Hovered ? HoverGrowth : 0;
+                var reach = SummaryNetworkLayout.Reach(RadiusOf(root) + grow, root.HasSummary, root.HasOpenRing);
+                result.Add(new CaptionPaint(caption, date, PlaceBlock(placed.Side, reach, pass.Drawn[root.Id], Size(title), Size(date)).Date));
                 continue;
             }
 
@@ -619,19 +699,6 @@ public sealed class SummaryNetworkCanvas : Control
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Where a spatial date sits (spec §4.4): beside the root dot, on the title's line of text, above it, or below it when
-    /// an edge lifted the title up, so it stays inside the block the layout keeps free for the root (dot, title, and the room for a lifted title).
-    /// </summary>
-    private static Point SpatialDateOrigin(NodeView node, Point center, FormattedText date, ILookup<ConversationId, Point> incident, double labelSize)
-    {
-        var title = Text(SummaryNetworkLayout.Label(node.ShortTitle, node.HasCandidate), labelSize, Brushes.Black);
-        var radius = RadiusOf(node);
-        var at = SummaryNetworkGeometry.LabelOrigin(center, radius, new Size(title.Width, title.Height), incident[node.Id]);
-        var x = center.X + radius + SummaryNetworkLayout.LabelGap;
-        return at.Y < center.Y - 9 - 0.5 ? new Point(x, center.Y + 3) : new Point(x, center.Y - 9 - 2 - date.Height);
     }
 
     /// <summary>A placed label's wrapped lines as one block of text, each line aligned toward the dot.</summary>
@@ -694,12 +761,15 @@ public sealed class SummaryNetworkCanvas : Control
         }
 
         // Layers: resting edges, label backdrops (resting edges pass behind labels), highlighted edges (above the
-        // backdrops, so a trail is never hidden by a label), nodes, label text, captions.
-        var edges = PaintEdges();
-        var nodes = PaintNodes();
-        var recommended = PaintRecommendations();
-        var links = PaintLinks();
-        var suggestions = PaintSuggestions();
+        // backdrops, so a trail is never hidden by a label), nodes, label text, captions. Each list is built once, in
+        // one order, and handed to the lists that need it (health check C3-5).
+        var pass = new Pass(this, _page);
+        var edges = PaintEdges(pass);
+        var captions = PaintCaptions(pass);
+        var nodes = PaintNodes(pass, captions);
+        var recommended = PaintRecommendations(pass);
+        var links = PaintLinks(pass);
+        var suggestions = PaintSuggestions(pass, links);
         // While a dot with links is selected, everything else fades (design §8).
         void Faded(bool dimmed, Action draw)
         {
@@ -727,7 +797,7 @@ public sealed class SummaryNetworkCanvas : Control
         }
 
         // While a dot with links is selected, suggestions, recommended nodes and dates fade too, unless they involve it.
-        var focusSet = LinkFocus();
+        var focusSet = pass.Focus;
         var fading = focusSet.Count > 0;
         var selectedNow = _page.Session.Selected;
 
@@ -796,7 +866,7 @@ public sealed class SummaryNetworkCanvas : Control
             });
         }
 
-        foreach (var caption in PaintCaptions())
+        foreach (var caption in captions)
         {
             Faded(fading && caption.Caption.Members.Count > 0 && !focusSet.Contains(caption.Caption.Members[0]), () => context.DrawText(caption.Text, caption.Origin));
         }
@@ -991,7 +1061,8 @@ public sealed class SummaryNetworkCanvas : Control
         base.OnPointerPressed(e);
         Focus();
         var point = e.GetPosition(this);
-        if (e.ClickCount >= 2 && _picked is { } last && HitTest(point)?.Id == last)
+        var hit = Hit(point);
+        if (e.ClickCount >= 2 && _picked is { } last && hit.Node?.Id == last)
         {
             e.Handled = true;
             return;
@@ -1002,7 +1073,7 @@ public sealed class SummaryNetworkCanvas : Control
         {
             // "关联到…": a click on another summary links it; a recommended node is refused with the reason; nothing is
             // selected. Empty canvas still pans.
-            if (HitTest(point) is { } picked)
+            if (hit.Node is { } picked)
             {
                 _picked = picked.Id;
                 _ = picking.PickNodeAsync(picked.Id);
@@ -1010,7 +1081,7 @@ public sealed class SummaryNetworkCanvas : Control
                 return;
             }
 
-            if (HitTestRecommendation(point) is not null)
+            if (hit.Recommended is not null)
             {
                 picking.RefusePickOfRecommendation();
                 e.Handled = true;
@@ -1018,15 +1089,15 @@ public sealed class SummaryNetworkCanvas : Control
             }
         }
 
-        if (_page is { IsPicking: false } && HitTest(point) is null && HitTestSuggestion(point) is { } suggestion)
+        if (hit.Suggestion is { } suggestion)
         {
             // The suggestion's words (a summary under them wins): its row in the details stands out with 接受 and 忽略.
-            _page.SelectSuggestion(suggestion.Id);
+            _page?.SelectSuggestion(suggestion.Id);
             e.Handled = true;
             return;
         }
 
-        if (HitTest(point) is { } node)
+        if (hit.Node is { } node)
         {
             _page?.Select(node.Id);
             if (e.ClickCount >= 2)
@@ -1038,7 +1109,7 @@ public sealed class SummaryNetworkCanvas : Control
             return;
         }
 
-        if (HitTestRecommendation(point) is { } recommended)
+        if (hit.Recommended is { } recommended)
         {
             // Selected only: never dragged (it has no place of its own), never opened by a double click.
             _page?.SelectRecommendation(recommended);
@@ -1165,10 +1236,11 @@ public sealed class SummaryNetworkCanvas : Control
     internal void SetPointer(Point? point)
     {
         _pointer = point;
-        var hovered = point is { } p ? HitTest(p)?.Id : null;
-        var suggestion = hovered is null && _page is { IsPicking: false } && point is { } s ? HitTestSuggestion(s)?.Id : null;
-        var recommended = hovered is null && suggestion is null && point is { } q ? HitTestRecommendation(q)?.Id : null;
-        var link = hovered is null && suggestion is null && recommended is null && point is { } l ? HitTestLink(l)?.Id : null;
+        var hit = point is { } p ? Hit(p) : default;
+        var hovered = hit.Node?.Id;
+        var suggestion = hit.Suggestion?.Id;
+        var recommended = hit.Recommended?.Id;
+        var link = hit.Link?.Id;
         if (hovered != Hovered || recommended != HoveredRecommendation || suggestion != HoveredSuggestion || link != HoveredLink)
         {
             Hovered = hovered;

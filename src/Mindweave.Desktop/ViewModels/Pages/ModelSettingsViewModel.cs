@@ -112,18 +112,8 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     private async Task ResetAndLoadAsync()
     {
         _saved = null;
-        _loading = true;
-        _settingModel = true;
-        Name = string.Empty;
-        BaseUrl = string.Empty;
-        Model = string.Empty;
-        Protocol = ChatProtocol.ChatCompletions;
-        CacheLifetime = CacheLifetime.OneHour;
-        _settingModel = false;
-        _loading = false;
+        Apply(ModelFormDraft.Empty);
         ApiKey = string.Empty;
-        ContextWindow = string.Empty;
-        OutputLimit = string.Empty;
         IsAdvancedOpen = false;
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
@@ -141,7 +131,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// </summary>
     public void ReloadIfUnchanged()
     {
-        if (IsBusy || ApiKey.Length > 0 || (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput) != _shownValues)
+        if (IsBusy || ApiKey.Length > 0 || Snapshot() != _shown)
         {
             return;
         }
@@ -151,28 +141,20 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>What the reader typed and has not saved, carried over a language switch (bilingual-ui.md §6.6).</summary>
     private sealed record Input(
-        string Name,
-        string BaseUrl,
-        string Model,
+        ModelFormDraft Draft,
         string ApiKey,
-        string ContextWindow,
-        string OutputLimit,
-        bool ToolCalls,
-        bool ImageInput,
         bool AdvancedOpen,
         ModelCapabilities Capabilities,
         string? ModelsFrom,
         IReadOnlyList<string> Models,
-        ModelTarget? Target,
-        ChatProtocol Protocol,
-        CacheLifetime CacheLifetime);
+        ModelTarget? Target);
 
     /// <summary>The unsaved input, or null when the form shows what was last read and nothing more.</summary>
     public object? CaptureViewState() =>
         !IsAdvancedOpen && ApiKey.Length == 0 && AvailableModels.Count == 0
-            && (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput) == _shownValues
+            && Snapshot() == _shown
             ? null
-            : new Input(Name, BaseUrl, Model, ApiKey, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target, Protocol, CacheLifetime);
+            : new Input(Snapshot(), ApiKey, IsAdvancedOpen, _capabilities, _modelsFrom, [.. AvailableModels], _target);
 
     /// <summary>Puts the carried input back once the stored settings have been read, so the read does not overwrite it.</summary>
     public void RestoreViewState(object state)
@@ -192,21 +174,9 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     private async Task RestoreAsync(Task loading, Input input)
     {
         await loading;
-        _loading = true;
-        _settingModel = true;
-        Name = input.Name;
-        BaseUrl = input.BaseUrl;
-        Protocol = input.Protocol;
-        CacheLifetime = input.CacheLifetime;
-        Model = input.Model;
-        _settingModel = false;
-        _loading = false;
+        Apply(input.Draft);
         ApiKey = input.ApiKey;
-        ContextWindow = input.ContextWindow;
-        OutputLimit = input.OutputLimit;
         _capabilities = input.Capabilities;
-        DeclaresToolCalls = input.ToolCalls;
-        DeclaresImageInput = input.ImageInput;
         IsAdvancedOpen = input.AdvancedOpen;
         AvailableModels.Clear();
         foreach (var model in input.Models)
@@ -217,9 +187,52 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _modelsFrom = input.ModelsFrom;
     }
 
-    /// <summary>The values the form was filled with by the last read; changed fields mean the reader is editing.</summary>
-    private (string Name, string BaseUrl, string Model, string ContextWindow, string OutputLimit, bool ToolCalls, bool ImageInput) _shownValues =
-        (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, false, false);
+    /// <summary>
+    /// Everything the reader can type or choose in the form, except the key (health check 0.7, C3-7). A field added to the
+    /// form is a member here, so "unchanged since read", the carried input and a reset cannot miss it.
+    /// </summary>
+    private sealed record ModelFormDraft(
+        string Name,
+        string BaseUrl,
+        ChatProtocol Protocol,
+        CacheLifetime CacheLifetime,
+        string Model,
+        string ContextWindow,
+        string OutputLimit,
+        bool ToolCalls,
+        bool ImageInput)
+    {
+        public static ModelFormDraft Empty { get; } =
+            new(string.Empty, string.Empty, ChatProtocol.ChatCompletions, CacheLifetime.OneHour, string.Empty, string.Empty, string.Empty, false, false);
+    }
+
+    /// <summary>What the form was filled with by the last read; a different <see cref="Snapshot"/> means the reader is editing.</summary>
+    private ModelFormDraft _shown = ModelFormDraft.Empty;
+
+    /// <summary>What the form holds now.</summary>
+    private ModelFormDraft Snapshot() =>
+        new(Name, BaseUrl, Protocol, CacheLifetime, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
+
+    /// <summary>
+    /// Fills the form with <paramref name="draft"/> as it is: a reset or carried input, not an edit, so the capabilities are
+    /// not filled again and the model suggestions stay closed.
+    /// </summary>
+    private void Apply(ModelFormDraft draft)
+    {
+        _loading = true;
+        _settingModel = true;
+        Name = draft.Name;
+        BaseUrl = draft.BaseUrl;
+        Protocol = draft.Protocol;
+        CacheLifetime = draft.CacheLifetime;
+        Model = draft.Model;
+        _settingModel = false;
+        _loading = false;
+        ContextWindow = draft.ContextWindow;
+        OutputLimit = draft.OutputLimit;
+        DeclaresToolCalls = draft.ToolCalls;
+        DeclaresImageInput = draft.ImageInput;
+    }
 
     [ObservableProperty]
     public partial string Name { get; set; } = string.Empty;
@@ -765,7 +778,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
             _saved = null;
             CanRemoveKey = false;
             HasSavedKey = false;
-            _shownValues = (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
+            _shown = Snapshot();
             OnPropertyChanged(nameof(SavedKeyApplies));
             OnPropertyChanged(nameof(KeyPlaceholder));
             return;
@@ -784,7 +797,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         FillCapabilities();
         ContextWindow = saved.Capabilities.ContextWindowTokens?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         OutputLimit = saved.MaxOutputTokens?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-        _shownValues = (Name, BaseUrl, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
+        _shown = Snapshot();
         CanRemoveKey = saved.CredentialRef.Length > 0;
         HasSavedKey = await _settings.SavedKeyExistsAsync(saved.ConnectionId, CancellationToken.None);
         if (!CanRemoveKey && !ServiceAddress.IsOnThisMachine(saved.BaseUrl))

@@ -405,3 +405,10 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **With reasons.** Every recap keeps why it was written, and a reason line shows it wherever its key points show.
 - **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
 - Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; both wait for your confirmation. The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
+
+## D-062 What holds for every later question is said in the context details (you, 2026-12-05)
+
+- **Moved off the answers** (requirements v0.51, §9.6, §10.4.3, §10.11.2). That earlier conversation goes as a context summary, and how earlier attachments go out, hold for every later question, so they are said once, in the context details behind the context ring, not under each answer. An answer's note covers only its own question's attachments and quoted pictures.
+- **Folded into the rows.** The first design, a separate block in the card, did not pass. You chose "Fold into the rows": the context summaries' row says how large the earlier conversation is in full (「· 完整约 96K」, "· 96K in full"), and the attachments' row how many earlier attachments do not go whole (「· 2 个未发原件」), each short and muted, with the whole in the row's tooltip.
+- **A clear gap before the amount.** "Passes, fix the gap": the amount keeps 16 px before it, and the Chinese detail was shortened. At large sizes, such as a million-token model, the English details do not fit the 260 px card; you chose "Keep the …": they end in an ellipsis and the tooltip has them whole.
+- **Confirmed.** You confirmed requirements v0.51 and the look on 2026-12-05 through the decisions desk.

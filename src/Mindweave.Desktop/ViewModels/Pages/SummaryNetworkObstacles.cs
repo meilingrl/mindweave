@@ -5,13 +5,10 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 /// <summary>
 /// What a recommended node must not cover (requirements §10.3.2): every node with its label, and every caption, as the
 /// canvas draws them at zoom 1. A dot is as large as its weight and summary ring make it, and a date sits
-/// above a timeline root or under a spatial root's placed label (spec §4.4).
+/// above a timeline root or under a spatial root's placed label, inside that label's block (spec §4.4).
 /// </summary>
 internal static class SummaryNetworkObstacles
 {
-    /// <summary>A spatial date's line sits this far above the centre of its root's title line (the title's half line plus 2 px).</summary>
-    private const double TitleHalfLine = 9;
-
     /// <summary>The boxes, in canvas units at zoom 1, of <paramref name="nodes"/> and <paramref name="captions"/>.</summary>
     internal static List<CanvasBox> Of(IReadOnlyList<NodeView> nodes, IReadOnlyList<GroupCaption> captions, bool timeline)
     {
@@ -25,27 +22,15 @@ internal static class SummaryNetworkObstacles
                 continue;
             }
 
-            var width = SummaryNetworkLayout.LabelWidth(caption.Text);
             if (!timeline)
             {
-                // A placed label's block already holds its root's date line (OfDot).
-                var root = members[0];
-                if (root.Placed is not null)
-                {
-                    continue;
-                }
-
-                // Beside the root, on its label's side: above its title, or below it when an edge lifted the title.
-                var left = root.X + SummaryNetworkLayout.DotRadius(root.Weight) + SummaryNetworkLayout.LabelGap;
-                obstacles.Add(new CanvasBox(
-                    left,
-                    root.Y - TitleHalfLine - 2 - SummaryNetworkLayout.CaptionLineHeight,
-                    left + width,
-                    root.Y + 3 + SummaryNetworkLayout.CaptionLineHeight));
+                // Every spatial dot has a placed label (SummaryNetworkSpatialTests), whose block already holds its root's
+                // date line (OfDot).
                 continue;
             }
 
             // Above the root, from its dot's edge (SummaryNetworkLayout.CaptionGap).
+            var width = SummaryNetworkLayout.LabelWidth(caption.Text);
             var top = members.Min(n => n.Y);
             var start = members.Min(n => n.X - SummaryNetworkLayout.DotRadius(n.Weight));
             const double headroom = SummaryNetworkLayout.CaptionGap + SummaryNetworkLayout.CaptionLineHeight;

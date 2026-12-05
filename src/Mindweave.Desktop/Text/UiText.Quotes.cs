@@ -129,8 +129,8 @@ public static partial class UiText
         "已在使用，但没能保存：下次启动时仍用之前的快捷键。");
     public static string StartAtLogin => T("Start Mindweave at login", "登录时启动 Mindweave");
     public static string StartAtLoginInfo => T(
-        "Mindweave starts when you log in, so the shortcut works without opening it first. You can also turn this off in System Settings › General › Login Items.",
-        "登录时自动启动 Mindweave，不必先打开它，快捷键即可使用。也可以在系统设置 › 通用 › 登录项中关闭。");
+        "Mindweave starts when you log in, so the shortcut works without opening it first.",
+        "登录时自动启动 Mindweave，不必先打开它，快捷键即可使用。");
     public static string StartAtLoginUnavailable => T(
         "Only an installed Mindweave can start at login.",
         "只有安装好的 Mindweave 能在登录时启动。");
@@ -139,14 +139,20 @@ public static partial class UiText
         "需要在系统设置 › 通用 › 登录项中允许。");
     public static string PermissionReading => T("Read selected text", "读取选中的文字");
     public static string PermissionScreen => T("Take pictures of the screen", "截取屏幕区域");
+    public static string PermissionReadingInfo => T(
+        "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
+    public static string PermissionScreenInfo => T(
+        "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
     public static string PermissionAllowed => T("Allowed", "已允许");
     public static string PermissionNotAllowed => T("Not allowed", "未允许");
     public static string ReadingNotAllowedCaption => T(
-        "Allow it under Accessibility in System Settings. Without it, the shortcut goes straight to a rectangle of the screen.",
-        "在系统设置的“辅助功能”中允许。未允许时，快捷键直接进入截取屏幕区域。");
+        "Allow it under Accessibility. Until then, the shortcut takes a rectangle of the screen instead.",
+        "在“辅助功能”中允许。在此之前，快捷键改为截取屏幕区域。");
     public static string ScreenNotAllowedCaption => T(
-        "Allow it under Screen & System Audio Recording in System Settings, then open Mindweave again. Without it, text quotes still work, and a screenshot can be pasted into the quote panel.",
-        "在系统设置的“录屏与系统录音”中允许，之后重新打开 Mindweave。未允许时，文字引用照常可用，也可以把截图粘贴到引用面板中。");
+        "Allow it under Screen & System Audio Recording, then open Mindweave again. Until then, you can still quote text or paste a screenshot.",
+        "在“录屏与系统录音”中允许，然后重新打开 Mindweave。在此之前，仍可引用文字或粘贴截图。");
 
     /// <summary>A shortcut as macOS writes it: ⌃⌥⇧⌘ then the key.</summary>
     public static string ShortcutText(Shortcut shortcut) =>

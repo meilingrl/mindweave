@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Runs;
 
@@ -81,8 +82,11 @@ public sealed class LiveAnswer
     private bool _turnText;
     private bool _final;
 
-    public LiveAnswer(MessageId messageId, ConversationId conversationId, string initialText = "", long initialRevision = 0)
+    private readonly ILogger _logger;
+
+    public LiveAnswer(MessageId messageId, ConversationId conversationId, ILogger logger, string initialText = "", long initialRevision = 0)
     {
+        _logger = logger;
         MessageId = messageId;
         ConversationId = conversationId;
         _text.Append(initialText);
@@ -281,7 +285,7 @@ public sealed class LiveAnswer
             return false;
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
         decision.TrySetResult(allow);
         return true;
     }
@@ -346,7 +350,7 @@ public sealed class LiveAnswer
             change();
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Notify.All(Changed, this, _logger);
     }
 }
 

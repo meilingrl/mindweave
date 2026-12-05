@@ -385,8 +385,11 @@
                   <!-- Round 4: a quiet live counter from the moment the question was sent. -->
                   <TextBlock Name="StatusElapsed" Classes="timestamp" Text="{Binding ElapsedText}" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Classes="caption" Text="{x:Static t:UiText.ContextCompressedNote}" IsVisible="{Binding WasCompressed}" />
-                <!-- Only parts or a summary of an attachment went out (requirements §10.4.3): a quiet line, expandable. -->
+                <!--
+                  Only parts of the question's own attachment went out, or its image as text (requirements §10.4.3): a quiet
+                  line, expandable. What holds for every later question (earlier conversation as a context summary, earlier
+                  attachments as digests) is in the context details instead.
+                -->
                 <StackPanel Name="AttachmentNotePanel" Spacing="2" IsVisible="{Binding HasAttachmentNote}">
                   <StackPanel Orientation="Horizontal" Spacing="2">
                     <TextBlock Name="AttachmentNoteText" Classes="caption" Text="{Binding AttachmentNote}" VerticalAlignment="Center" />
