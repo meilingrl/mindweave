@@ -26,7 +26,7 @@
         <TextBlock Text="{Binding ArchivedLabel}" VerticalAlignment="Center" />
       </StackPanel>
     </Button>
-    <!-- Why an action from a row's menu did not happen, until closed or the next one. -->
+    <!-- Why an action from a row's menu did not happen (or how 写回顾 went), until closed or the next one. -->
     <Border Name="RowNoticePanel" DockPanel.Dock="Bottom" Classes="row-notice" Margin="0,4,0,4"
             IsVisible="{Binding RowNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
       <DockPanel>
@@ -34,7 +34,7 @@
                 ToolTip.Tip="{x:Static t:UiText.CloseRowNotice}" AutomationProperties.Name="{x:Static t:UiText.CloseRowNotice}">
           <PathIcon Data="{StaticResource IconClose}" />
         </Button>
-        <TextBlock Name="RowNotice" Classes="error" Text="{Binding RowNotice}" TextWrapping="Wrap" VerticalAlignment="Center"
+        <TextBlock Name="RowNotice" Classes.error="{Binding RowNoticeIsProblem}" Text="{Binding RowNotice}" TextWrapping="Wrap" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </Border>
@@ -98,6 +98,12 @@
                   </MenuItem>
                   <MenuItem Name="RowMenuSummarize" Header="{x:Static t:UiText.Summarize}" Command="{Binding Owner.SummarizeRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
                             IsEnabled="{Binding CanSummarize}" ToolTip.Tip="{Binding SummarizeBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuWriteRecap" Header="{x:Static t:UiText.WriteRecap}" Command="{Binding Owner.WriteRecapRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanWriteRecap}" ToolTip.Tip="{Binding WriteRecapBlockedReason}" ToolTip.ShowOnDisabled="True">
                     <MenuItem.Icon>
                       <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
                     </MenuItem.Icon>

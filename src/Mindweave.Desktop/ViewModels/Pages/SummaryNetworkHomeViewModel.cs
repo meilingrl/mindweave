@@ -87,6 +87,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             () => RefreshRecommendationsCommand.CanExecute(null) ? RefreshRecommendationsCommand.ExecuteAsync(null) : Task.CompletedTask,
             OpenSettings);
         RecommendationHints.PropertyChanged += OnRecommendationHintsChanged;
+        RecapHints = CreateRecapHints();
         _links = links;
         _linkLoad = new SerialRefresh(ReloadLinksAsync);
         Links = new SummaryLinksPanel(links, JumpTo, opens: false);
@@ -806,6 +807,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recaps.Changed -= OnRecapsChanged;
         _recapSettings.Changed -= OnRecapSettingsChanged;
         RecommendationHints.PropertyChanged -= OnRecommendationHintsChanged;
+        RecapHints.PropertyChanged -= OnRecapHintsChanged;
 
         DetachSuggestions();
     }

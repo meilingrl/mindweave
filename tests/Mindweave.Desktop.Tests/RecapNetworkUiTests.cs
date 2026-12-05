@@ -188,6 +188,62 @@ public class RecapNetworkUiTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task Write_recap_in_the_details_says_why_it_failed_with_retry_then_writes_one_and_says_it_is_up_to_date(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (_, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var network = await OpenAsync(app, window);
+
+        // A dot without a recap, one question, not rested: “写回顾” is offered (requirements §10.10.8).
+        network.Select(branch);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+        Assert.Null(network.Recap);
+        Assert.True(Find<StackPanel>(window, "RecapRequest").IsEffectivelyVisible);
+        Assert.True(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.False(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-offered-{theme.ToLowerInvariant()}");
+
+        // A failure says why through the shared request lines (C3-6), with 重试 in place of the action.
+        app.Client.Recaps.FailNext(GenerationErrorKind.Network);
+        UiInput.Click(window, Find<Button>(window, "WriteRecapButton"));
+        await network.RecapRequested;
+        window.UpdateLayout();
+        var hints = Find<HintRequestView>(window, "RecapHints");
+        Assert.True(hints.IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapNotWritten(RecapRequestOutcome.Refused(RecapRequestProblem.Failed, GenerationErrorKind.Network)), network.RecapHints.Note);
+        Assert.True(network.RecapHints.CanRetry);
+        Assert.False(network.RecapHints.NeedsSettings);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-failed-{theme.ToLowerInvariant()}");
+
+        // 重试: while it is written the busy line says so; then the recap shows and the place says it is up to date.
+        var gate = app.Client.Recaps.Hold();
+        app.Client.Recaps.Replies.Enqueue("要点：第一台机车由特里维西克制造\n未解决：它比马车快多少？");
+        UiInput.Click(window, hints.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HintRetryButton"));
+        window.UpdateLayout();
+        Assert.True(network.RecapHints.ShowsBusy);
+        Assert.Equal(UiText.RecapWriting, network.RecapHints.BusyText);
+        Assert.True(hints.IsEffectivelyVisible);
+        Assert.Null(network.RecapHints.Note);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-running-{theme.ToLowerInvariant()}");
+        gate.SetResult();
+        await network.RecapRequested;
+        await UiWait.UntilAsync(() => network.Recap is not null);
+        window.UpdateLayout();
+        Assert.Equal(["第一台机车由特里维西克制造"], network.Recap!.KeyPoints);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapUpToDate, Find<TextBlock>(window, "RecapRequestStatus").Text);
+        Assert.True(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Assert.False(hints.IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-done-{theme.ToLowerInvariant()}");
+        window.Close();
+    }
+
     [Fact]
     public void A_stored_mark_reads_back_and_anything_else_is_the_dashed_ring()
     {

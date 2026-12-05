@@ -53,6 +53,7 @@ public static partial class UiText
     public static string ShowWholeQuestion => T("Show the whole question", "展开");
     public static string HideWholeQuestion => T("Show less", "收起");
     public static string DetailSourceHeading => T("Source", "来源");
+    public static string DetailNoRecap => T("No recap yet.", "这段会话还没有回顾。");
     public static string DetailOpenQuestionsHeading => T("Questions left open", "未解决的问题");
     /// <summary>The short label of 回到来源会话继续 beside 打开总结; its accessible name stays the long one.</summary>
     public static string ReturnToConversationShort => T("Continue", "回到会话");

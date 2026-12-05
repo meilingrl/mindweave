@@ -13,6 +13,44 @@ namespace Mindweave.Application.Recaps;
 /// <summary>A recap was written, or one of its questions ended: pages showing the conversation read it again.</summary>
 public sealed record RecapChange(WorkspaceId Workspace, ConversationId Conversation);
 
+/// <summary>Why a recap asked for (“写回顾”, requirements §10.10.8) was not written.</summary>
+public enum RecapRequestProblem
+{
+    /// <summary>Its recap already covers its last finished answer: with no new messages there is no new recap.</summary>
+    UpToDate,
+
+    /// <summary>It is archived, gone, or has no finished answer yet.</summary>
+    NothingToRecap,
+
+    /// <summary>No model is set for background work.</summary>
+    NotConfigured,
+
+    /// <summary>Storage is paused: nothing can be saved.</summary>
+    StoragePaused,
+
+    /// <summary>The application is closing.</summary>
+    Unavailable,
+
+    /// <summary>The service failed; <see cref="RecapRequestOutcome.Error"/> says how.</summary>
+    Failed,
+
+    /// <summary>The answer had no usable key point.</summary>
+    Unusable,
+
+    /// <summary>A newer answer came while it was written, so it was not saved.</summary>
+    MovedOn,
+}
+
+/// <summary>What a recap asked for came to: written, or the problem (and, when the service failed, how).</summary>
+public sealed record RecapRequestOutcome(RecapRequestProblem? Problem, GenerationErrorKind? Error = null)
+{
+    public static readonly RecapRequestOutcome Written = new((RecapRequestProblem?)null);
+
+    public bool IsWritten => Problem is null;
+
+    public static RecapRequestOutcome Refused(RecapRequestProblem problem, GenerationErrorKind? error = null) => new(problem, error);
+}
+
 /// <summary>What the pages read of recaps and change in them.</summary>
 public interface IRecaps
 {
@@ -32,6 +70,12 @@ public interface IRecaps
 
     /// <summary>A question left open was asked or marked “不感兴趣” (not interested). False when it was no longer open.</summary>
     Task<bool> EndQuestionAsync(WorkspaceId workspace, OpenQuestionId question, OpenQuestionState state, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// “写回顾”: writes the conversation's recap now, at the priority of a summary, outside the limits per check and per day
+    /// and with “自动写回顾” off too (requirements §10.10.8). A second request while one runs for it joins that one.
+    /// </summary>
+    Task<RecapRequestOutcome> WriteNowAsync(WorkspaceId workspace, ConversationId conversation, CancellationToken cancellationToken);
 }
 
 /// <summary>Starts the recap checks once the data is open (the application's start; tests check by hand).</summary>
@@ -74,6 +118,8 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
     private readonly BackgroundTasks _work;
     private readonly Lock _gate = new();
     private Task<int>? _checking;
+    private readonly Dictionary<ConversationId, Task<RecapRequestOutcome>> _asked = [];
+    private readonly List<DateTimeOffset> _askedAt = [];
     private int _started;
 
     public RecapService(
@@ -197,7 +243,15 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
             }
         }
 
-        var today = await _store.CountWrittenSinceAsync(now - TimeSpan.FromDays(1), stop).ConfigureAwait(false);
+        // Recaps written on request are outside the limit per day; those of this session are not counted against it.
+        var since = now - TimeSpan.FromDays(1);
+        int askedToday;
+        lock (_gate)
+        {
+            askedToday = _askedAt.Count(at => at >= since);
+        }
+
+        var today = Math.Max(0, await _store.CountWrittenSinceAsync(since, stop).ConfigureAwait(false) - askedToday);
         var written = 0;
         foreach (var due in RecapSchedule.Due(candidates, now, today))
         {
@@ -218,6 +272,116 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
     }
 
     private bool CanSend => !_work.IsStopped && !_generation.IsClosed && !_health.IsBlocked;
+
+    public Task<RecapRequestOutcome> WriteNowAsync(WorkspaceId workspace, ConversationId conversation, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_asked.TryGetValue(conversation, out var running))
+            {
+                return running;
+            }
+
+            var task = AskedAsync(workspace, conversation, cancellationToken);
+            _asked[conversation] = task;
+            return task;
+        }
+    }
+
+    private async Task<RecapRequestOutcome> AskedAsync(WorkspaceId workspace, ConversationId conversation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Yield();
+            return await WriteAskedAsync(workspace, conversation, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _asked.Remove(conversation);
+            }
+        }
+    }
+
+    private async Task<RecapRequestOutcome> WriteAskedAsync(WorkspaceId workspace, ConversationId id, CancellationToken stop)
+    {
+        if (_work.IsStopped || _generation.IsClosed)
+        {
+            return RecapRequestOutcome.Refused(RecapRequestProblem.Unavailable);
+        }
+
+        if (_health.IsBlocked)
+        {
+            return RecapRequestOutcome.Refused(RecapRequestProblem.StoragePaused);
+        }
+
+        if (await _models.GetSnapshotAsync(ModelRole.Background, stop).ConfigureAwait(false) is not { } model)
+        {
+            return RecapRequestOutcome.Refused(RecapRequestProblem.NotConfigured);
+        }
+
+        var item = (await _conversations.ListAsync(workspace, stop).ConfigureAwait(false)).FirstOrDefault(c => c.Conversation.Id == id);
+        if (item is null || item.IsArchived || item.IsHidden)
+        {
+            return RecapRequestOutcome.Refused(RecapRequestProblem.NothingToRecap);
+        }
+
+        var messages = await _conversations.GetMessagesAsync(id, stop).ConfigureAwait(false);
+        var earlier = await _store.GetAsync(id, stop).ConfigureAwait(false);
+        var dismissed = await _store.DismissedAsync(id, stop).ConfigureAwait(false);
+        var name = ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion);
+        if (RecapPrompt.SelectInput(name, messages, earlier, dismissed) is not { } input)
+        {
+            return RecapRequestOutcome.Refused(earlier is not null ? RecapRequestProblem.UpToDate : RecapRequestProblem.NothingToRecap);
+        }
+
+        // Asked for, it queues at the priority of a summary (return-and-review.md R2, “写回顾”): with the user's own work.
+        var result = await _generation.TryRequestTransientAsync(
+            RecapPrompt.Request(model, input),
+            stop,
+            GenerationPriority.User,
+            new RequestAttribution(workspace, RequestAttribution.Recap)).ConfigureAwait(false);
+        switch (result)
+        {
+            case TransientResult.Refused { Reason: TransientRefusal.StoragePaused }:
+                return RecapRequestOutcome.Refused(RecapRequestProblem.StoragePaused);
+            case TransientResult.Refused:
+                return RecapRequestOutcome.Refused(RecapRequestProblem.Unavailable);
+            case TransientResult.Failed { Kind: var kind }:
+                LogNotWritten(_logger, result);
+                return RecapRequestOutcome.Refused(RecapRequestProblem.Failed, kind);
+        }
+
+        if (RecapPrompt.Parse(((TransientResult.Done)result).Text, dismissed.Select(RecommendationText.Normalize).ToHashSet(StringComparer.Ordinal)) is not { } draft)
+        {
+            LogUnusable(_logger);
+            return RecapRequestOutcome.Refused(RecapRequestProblem.Unusable);
+        }
+
+        var at = _clock.UtcNow;
+        try
+        {
+            if (!await _store.SaveAsync(id, draft, input.CoversSeq, Guid.CreateVersion7(), at, CancellationToken.None).ConfigureAwait(false))
+            {
+                return RecapRequestOutcome.Refused(RecapRequestProblem.MovedOn);
+            }
+        }
+        catch (StorageWriteException ex)
+        {
+            _health.Report(ex);
+            return RecapRequestOutcome.Refused(RecapRequestProblem.StoragePaused);
+        }
+
+        lock (_gate)
+        {
+            _askedAt.RemoveAll(t => t < at - TimeSpan.FromDays(1));
+            _askedAt.Add(at);
+        }
+
+        Notify.All(Changed, this, new RecapChange(workspace, id), _logger);
+        return RecapRequestOutcome.Written;
+    }
 
     private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, CancellationToken stop)
     {

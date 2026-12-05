@@ -421,6 +421,8 @@ public class SummaryNetworkPageTests
         Assert.Equal(UiText.ReturnToConversation, Avalonia.Automation.AutomationProperties.GetName(back));
         Assert.Contains("primary", back.Classes);
         Assert.DoesNotContain("secondary", back.Classes);
+        // Alone, it takes the whole row.
+        Assert.Equal(Find<Control>(view, "DetailActions").Bounds.Width, back.Bounds.Width, 0.5);
         window.Close();
     }
 

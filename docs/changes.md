@@ -18,6 +18,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.22 · 2026-12-05
+
+- Added “写回顾” (Write a recap) on request (return and review R2, requirements §10.10.8): in a dot's details in the summary network, and in a conversation's menu in the sidebar. It writes that conversation's recap now, with 自动写回顾 on or off, outside the limits per check and per day, and queues at a summary's priority. The details show a busy line, then the recap and that it is up to date, or why nothing was written, with 重试 or the way to 设置. The sidebar's notice says it is being written, then written, up to date, or why not. You passed the pictures
+- Changed the sidebar's notice under the conversation list: it shows in the error colour only when something went wrong
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave: select a dot without a recap and click 写回顾; or right-click a conversation in the sidebar and choose 写回顾
+- Not verified: a recap on request with a real model. Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.21 · 2026-12-05
 
 - Added the 有回顾 filter to the summary network (return and review R2, requirements §10.10.4): “有回顾 (n)” in the canvas's bottom bar beside the legend ⓘ, shown while any dot has a recap, in the spatial view and the timeline. While it is on, the dots without a recap fade with their lines, suggestions and recommendations, as they do outside a search; nothing moves, and with a search a dot must match both. It is off each time the page opens. You chose the bottom bar over the toolbar from the pictures
