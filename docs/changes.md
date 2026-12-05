@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.1 · 2026-12-06
+
+- Documents: STATUS.md says the tags v0.7.1 to v0.8.0 are pushed, as you asked
+- Try: nothing on screen changed
+- Not verified: nothing beyond the above; this changes documents only
+
 ## 0.8.0 · 2026-12-06
 
 Ask from anywhere is finished on macOS and on by default: quotes in the input box, quoting from other applications with the menu-bar item and ⌃⌥Q, and pictures of the screen with recognized text. Return and review came with it (recaps in the summary network, at the branch entry and on the exploration page, answers that build on recaps, recaps for the conversations you acted on), and so did collapsing branches in the sidebar, taking a question back, the redesigned details of a dot and message actions on hover.
