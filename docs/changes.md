@@ -18,6 +18,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.11 · 2026-12-05
+
+- Added (quoting, requirements §10.11.1, architecture §18.3): on macOS, 设置 has a section 引用 after 工具, with the shortcut, starting at login and the two permissions quoting from outside needs. It is not shown where quoting from outside does not exist
+- Added the shortcut setting: click the key cap (⌃⌥Q) and press a new combination with ⌃, ⌥ or ⌘. A key alone, or one that cannot be global, says why and keeps waiting; Esc or clicking elsewhere keeps the shortcut in use. A combination another application holds is refused and the one before stays. 恢复为 ⌃⌥Q appears once another shortcut is in use. The choice is kept across restarts, and the menu-bar item shows the shortcut in use
+- Added starting at login: 登录时启动 Mindweave, off by default, uses macOS's own login items. The row says when macOS waits for your approval, with a button to System Settings, and why a build that is not an installed app cannot start at login
+- Added the permissions' state: 读取选中的文字 (Accessibility) and 截取屏幕区域 (Screen Recording) each say 已允许 or 未允许. When not allowed, a line says where to allow it and a button opens System Settings. Both are read again when the window comes forward; Mindweave keeps no copy of them
+- Documents: architecture glossary rows for shortcut (快捷键) and start at login (登录时启动), and the §18.3 rule that the login item and the permissions are read from the system, confirmed by you (2026-12-05). You passed the section's look and used it in a trial without problems (2026-12-05)
+- Try: `scripts/daily.sh trial`, then 设置 › 引用: click ⌃⌥Q and press ⌃⌥W; select a sentence in Safari and press ⌃⌥W. Tick 登录时启动 Mindweave and look in System Settings › 通用 › 登录项
+- Not verified: the steps of the written hand test, which you did not see (a shortcut another application holds, start at login in System Settings and after a login, turning a permission off and on); start at login in the daily app, which is a separate app from the trial and needs it ticked once after the publish; shortcuts with ⌘ that Mindweave's own menus use, which run the menu command instead; Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.10 · 2026-12-05
 
 - Added (quoting step 3, requirements §10.11.1, architecture §18.2, D-058): on macOS, when the shortcut finds no selected text, macOS's own screenshot selection takes over: drag a rectangle, or press Space to take a whole window (without its shadow); Esc cancels. The picture's text is recognized on the Mac with Vision. The box shows the picture, its text and a note field; Return keeps it. A blank picture is not kept

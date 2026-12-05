@@ -100,6 +100,54 @@ public static partial class UiText
         "Quotes taken from other apps wait in the menu bar; add them to this question.",
         "从其他应用摘取的引用在菜单栏中等待，可加入这次提问。");
 
+    // Settings › Quoting
+    public static string QuotingSection => T("Quoting", "引用");
+    public static string ShortcutLabel => T("Shortcut", "快捷键");
+    public static string ShortcutInfo => T(
+        "Press it in any app to quote the selected text, or a rectangle of the screen when nothing is selected. Click the shortcut, then press the new one.",
+        "在任意应用中按下它，引用选中的文字；没有选中文字时，截取屏幕区域。点击快捷键，再按下新的快捷键即可更改。");
+    public static string ShortcutName => T("Shortcut for quoting", "引用的快捷键");
+    public static string ShortcutRecording => T("Press the new shortcut…", "按下新的快捷键…");
+    public static string ShortcutReset(Shortcut shortcut) => T($"Use {ShortcutText(shortcut)}", $"恢复为 {ShortcutText(shortcut)}");
+    public static string ShortcutNeedsModifier => T(
+        "Hold ⌃, ⌥ or ⌘ with the key; F1–F12 may be used alone. Esc keeps the shortcut in use.",
+        "需要同时按住 ⌃、⌥ 或 ⌘；F1–F12 可以单独使用。按 Esc 保留当前快捷键。");
+    public static string ShortcutKeyNotUsable => T(
+        "Use a letter, a digit, F1–F12 or Space. Esc keeps the shortcut in use.",
+        "请使用字母、数字、F1–F12 或空格。按 Esc 保留当前快捷键。");
+    public static string ShortcutTaken(Shortcut shortcut) => T(
+        $"{ShortcutText(shortcut)} is used by another app, so it doesn’t work now. Choose another.",
+        $"{ShortcutText(shortcut)} 已被其他应用占用，现在不起作用，请换一个。");
+    public static string ShortcutRefused(Shortcut next, Shortcut current) => T(
+        $"{ShortcutText(next)} is used by another app; {ShortcutText(current)} stays in use.",
+        $"{ShortcutText(next)} 已被其他应用占用，仍在使用 {ShortcutText(current)}。");
+    public static string ShortcutNotAccepted(Shortcut next, Shortcut current) => T(
+        $"macOS didn’t accept {ShortcutText(next)}; {ShortcutText(current)} stays in use.",
+        $"macOS 没有接受 {ShortcutText(next)}，仍在使用 {ShortcutText(current)}。");
+    public static string ShortcutNotSaved => T(
+        "In use now, but it couldn’t be saved: the next start uses the earlier shortcut.",
+        "已在使用，但没能保存：下次启动时仍用之前的快捷键。");
+    public static string StartAtLogin => T("Start Mindweave at login", "登录时启动 Mindweave");
+    public static string StartAtLoginInfo => T(
+        "Mindweave starts when you log in, so the shortcut works without opening it first. You can also turn this off in System Settings › General › Login Items.",
+        "登录时自动启动 Mindweave，不必先打开它，快捷键即可使用。也可以在系统设置 › 通用 › 登录项中关闭。");
+    public static string StartAtLoginUnavailable => T(
+        "Only an installed Mindweave can start at login.",
+        "只有安装好的 Mindweave 能在登录时启动。");
+    public static string StartAtLoginNeedsApproval => T(
+        "macOS waits for you to allow it in System Settings › General › Login Items.",
+        "需要在系统设置 › 通用 › 登录项中允许。");
+    public static string PermissionReading => T("Read selected text", "读取选中的文字");
+    public static string PermissionScreen => T("Take pictures of the screen", "截取屏幕区域");
+    public static string PermissionAllowed => T("Allowed", "已允许");
+    public static string PermissionNotAllowed => T("Not allowed", "未允许");
+    public static string ReadingNotAllowedCaption => T(
+        "Allow it under Accessibility in System Settings. Without it, the shortcut goes straight to a rectangle of the screen.",
+        "在系统设置的“辅助功能”中允许。未允许时，快捷键直接进入截取屏幕区域。");
+    public static string ScreenNotAllowedCaption => T(
+        "Allow it under Screen & System Audio Recording in System Settings, then open Mindweave again. Without it, text quotes still work, and a screenshot can be pasted into the quote panel.",
+        "在系统设置的“录屏与系统录音”中允许，之后重新打开 Mindweave。未允许时，文字引用照常可用，也可以把截图粘贴到引用面板中。");
+
     /// <summary>A shortcut as macOS writes it: ⌃⌥⇧⌘ then the key.</summary>
     public static string ShortcutText(Shortcut shortcut) =>
         string.Concat(
