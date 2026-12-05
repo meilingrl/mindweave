@@ -1,8 +1,10 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
+using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Infrastructure.Hosting;
 using Mindweave.Infrastructure.Sqlite;
@@ -201,6 +203,33 @@ public class AppHostLifecycleTests
 
         Assert.Equal(1, app.Shell.ExitRequests);
         stubborn.Release.TrySetResult();
+    }
+
+    [AvaloniaFact]
+    public async Task A_session_ended_while_the_window_runs_disposes_its_view_on_the_ui_thread()
+    {
+        // The view's services belong to the UI thread, which still runs work posted to it while the session ends: disposed
+        // elsewhere, one could be torn down while that work changes it (WorkspaceNewsViewModel's hints, CI 2026-12-05).
+        // A view service (the page factory, which tests may wrap) stands in for them all.
+        UiThreadProbe? probe = null;
+        var app = DesktopHarness.Create(s => s.AddSingleton<IPageFactory>(sp => probe = new UiThreadProbe(ActivatorUtilities.CreateInstance<PageFactory>(sp))));
+        var pages = app.Services.GetRequiredService<IPageFactory>();
+        Assert.Same(probe, pages);
+
+        await app.DisposeAsync();
+
+        Assert.NotNull(probe!.DisposedOnUiThread);
+        Assert.True(probe.DisposedOnUiThread.Value);
+    }
+
+    /// <summary>The page factory, noting which thread disposed it.</summary>
+    private sealed class UiThreadProbe(IPageFactory inner) : IPageFactory, IDisposable
+    {
+        public bool? DisposedOnUiThread { get; private set; }
+
+        public PageViewModel Create(ContentRoute route, PageContext context) => inner.Create(route, context);
+
+        public void Dispose() => DisposedOnUiThread = Dispatcher.UIThread.CheckAccess();
     }
 
     [Fact]

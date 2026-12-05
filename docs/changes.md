@@ -18,6 +18,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.23 · 2026-12-05
+
+- Fixed a session that ends while the window stays (a restore's hand-over, and tests) disposing its view's services on a background thread while the UI thread still ran work posted to it. On CI the hints for other workspaces crashed with "Collection was modified" as a stopped answer added one. The view is now disposed on the UI thread whenever its loop runs; the exit, after the loop has ended, is unchanged
+- Try: nothing to try by hand; restoring a backup or erasing all data ends the old session as before
+- Not verified: the original failure was intermittent (one CI run in many); a test checks the thread the view is disposed on. Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.22 · 2026-12-05
 
 - Added “写回顾” (Write a recap) on request (return and review R2, requirements §10.10.8): in a dot's details in the summary network, and in a conversation's menu in the sidebar. It writes that conversation's recap now, with 自动写回顾 on or off, outside the limits per check and per day, and queues at a summary's priority. The details show a busy line, then the recap and that it is up to date, or why nothing was written, with 重试 or the way to 设置. The sidebar's notice says it is being written, then written, up to date, or why not. You passed the pictures

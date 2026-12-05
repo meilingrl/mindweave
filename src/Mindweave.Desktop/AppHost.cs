@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mindweave.Application.Startup;
@@ -60,7 +61,7 @@ internal sealed class AppHost(SingleInstance instance, AppSession session) : IAs
             var wait = view.GetRequiredService<ExitCoordinator>().Stage == ExitStage.Releasing
                 ? TimeSpan.Zero
                 : root.GetRequiredService<ExitOptions>().StopWait;
-            await AppSession.EndAsync(root, view, wait).ConfigureAwait(false);
+            await AppSession.EndAsync(root, view, wait, uiLoopRunning: false).ConfigureAwait(false);
         }
         finally
         {
@@ -246,7 +247,7 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
         // restore itself checks the files and puts the previous data back if it cannot use the copy.
         try
         {
-            await EndAsync(oldRoot, oldView, TimeSpan.Zero);
+            await EndAsync(oldRoot, oldView, TimeSpan.Zero, uiLoopRunning: true);
         }
 #pragma warning disable CA1031 // The old session is gone either way; the restore must not be left on a spinner.
         catch (Exception ex)
@@ -287,7 +288,13 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
     /// what is kept in memory by the same list as the exit (idempotent, normally nothing is left), then closes the database
     /// and disposes the view provider and the root provider.
     /// </summary>
-    internal static async Task EndAsync(ServiceProvider root, ServiceProvider view, TimeSpan wait)
+    /// <param name="uiLoopRunning">
+    /// The UI loop still runs (a restore's hand-over, tests): the view's services belong to its thread, which goes on running
+    /// work posted to it meanwhile, so they are disposed there and none is torn down while that work changes it (the pop-up
+    /// hints of a stopped answer, CI 2026-12-05). False after the loop has ended (the exit): nothing else runs on it then,
+    /// and a call to it would never return.
+    /// </param>
+    internal static async Task EndAsync(ServiceProvider root, ServiceProvider view, TimeSpan wait, bool uiLoopRunning)
     {
         try
         {
@@ -312,7 +319,14 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
             {
                 try
                 {
-                    await view.DisposeAsync().ConfigureAwait(false);
+                    if (uiLoopRunning)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() => view.DisposeAsync().AsTask()).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await view.DisposeAsync().ConfigureAwait(false);
+                    }
                 }
                 finally
                 {

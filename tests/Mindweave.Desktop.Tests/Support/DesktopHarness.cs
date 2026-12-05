@@ -163,7 +163,7 @@ public sealed class DesktopHarness : IAsyncDisposable
             root => CompositionRoot.BuildView(root, _overrides));
 
     /// <summary>Ends the session as the application does: generation stops (no time limit here), everything is saved by the exit's list, the database closes.</summary>
-    private Task EndSessionAsync() => AppSession.EndAsync(Session.Root, Session.View, Timeout.InfiniteTimeSpan);
+    private Task EndSessionAsync() => AppSession.EndAsync(Session.Root, Session.View, Timeout.InfiniteTimeSpan, uiLoopRunning: true);
 
     /// <summary>Event subscribers that threw (health check C1-1); a test that leaves any fails when the harness is disposed.</summary>
     public SubscriberFailureLog SubscriberFailures { get; } = new();
