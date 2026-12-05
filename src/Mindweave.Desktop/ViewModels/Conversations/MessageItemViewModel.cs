@@ -447,6 +447,13 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool CanTakeBack { get; set; }
 
+    /// <summary>
+    /// The newest answer still standing keeps its actions and time in view; every other message shows them only while
+    /// the pointer is over it or focus is within it (the owner, 2026-12-05).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool KeepsActionsShown { get; set; }
+
     /// <summary>This item draws the turn's folded line: it is the question taken back.</summary>
     public bool IsTakenBackLine => TakenBack is not null && IsUser;
 

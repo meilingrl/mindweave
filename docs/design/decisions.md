@@ -431,3 +431,12 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **写回顾 sits at the right of the 回顾 heading**, or 回顾已是最新 in its place; the lines while it runs and why none was written go under the heading.
 - **The default width is 280 px** (you: "Default 280"). A stored width stays, so no migration is needed. On a page under 640 px wide the details stay at most 232 px, so the canvas and its link-picking line keep their room (added while building, from the cut-off check).
 - **Confirmed.** You passed the built panel on screenshots on 2026-12-05 ("Approved").
+
+## D-064 A message's actions and time show on hover (you, 2026-12-05)
+
+- **Why.** You wanted a calmer page, as in the Claude app: the copy, take-back, retry and regenerate buttons, the time, the duration and the model under every message made a long conversation busy.
+- **Shown while the pointer is over the message, or focus is within it.** At rest they are out of sight but keep their place, so nothing moves when they fade in; they stay in the tab order, and a key press that reaches one shows it and its row.
+- **The newest answer keeps them in view** (you: "shown always"), so the last answer can be copied or regenerated at once.
+- **A failure stays shown** (you: "keep it always shown"): the failure block and its 重试 are not part of the row.
+- **An earlier answer's state hides with them** (you: "(b) Hide it"): a stopped or incomplete earlier attempt shows only its badge and text at rest, and 已停止 with its actions on hover.
+- **Confirmed.** You passed the look on screenshots on 2026-12-05 ("pass").

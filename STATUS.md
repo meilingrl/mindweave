@@ -43,7 +43,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
-- Message actions and times shown only while the pointer is over a message, as the Claude app does (you, 2026-12-05): the last answer keeps its actions shown, and a failed answer's Retry stays in its failure block; keyboard focus shows them too. On its own branch after take-back; the look goes to you on screenshots.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
   - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17), and the rest of C3-5, one pass and one hit test (0.7.18);
@@ -111,7 +110,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 77cdd48 (0.7.25, before its merge) | 2026-12-05 | Core 962, Architecture 47, Infrastructure 1811 + 35 skipped, Desktop 2 shards 1174 + 157 skipped, the format check; 0 failed. The real Keychain tests were not run |
+| macOS full run | e63c09a (0.7.26, before its merge) | 2026-12-05 | Core 962, Architecture 47, Infrastructure 1811 + 35 skipped, Desktop 2 shards 1176 + 157 skipped, the format check; 0 failed. The real Keychain tests were not run |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

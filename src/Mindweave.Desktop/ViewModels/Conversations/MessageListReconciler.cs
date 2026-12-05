@@ -47,6 +47,7 @@ internal static class MessageListReconciler
         var places = branches.ToLookup(b => PlaceOf(content.Messages, b));
         var superseded = content.Messages.Where(m => m.Supersedes is not null).Select(m => m.Supersedes!.Value).ToHashSet();
         var takenBack = ConversationRules.TakenBackTurns(content.Messages);
+        var newest = ConversationRules.Standing(content.Messages).LastOrDefault(m => m.Role == MessageRole.Assistant)?.Id;
         var turns = items.Select(i => i.TakenBack).OfType<TakenBackTurn>().DistinctBy(t => t.Question).ToDictionary(t => t.Question);
         TakenBackTurn? turn = null;
         var stored = content.Messages.Select(m => m.Id).ToHashSet();
@@ -98,6 +99,7 @@ internal static class MessageListReconciler
             item.IsArchived = isArchived;
             item.CanRetry = !isArchived && !isReceived && last?.Id == message.Id && message.IsFinished;
             item.CanTakeBack = !isArchived && !isReceived && message.Role == MessageRole.User && ConversationRules.CanTakeBack(content.Messages, message.Id);
+            item.KeepsActionsShown = message.Id == newest;
             var entries = places[message.Id]
                 .Select(b => new BranchEntry(
                     b.Child,

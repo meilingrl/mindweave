@@ -16,6 +16,14 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- A message's actions fade in and out with the pointer. -->
+  <Style Selector="StackPanel.message :is(Control).reveal">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
   <!-- Auto-hiding scroll bars fade in and out with the pointer instead of blinking. -->
   <Style Selector="ScrollViewer.autohide /template/ ScrollBar#PART_VerticalScrollBar">
     <Setter Property="Transitions">
