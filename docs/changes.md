@@ -18,6 +18,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.15 · 2026-12-05
+
+- Changed where the context notes are (requirements §9.6, §10.4.3 v0.51, D-062): that earlier conversation went as a context summary, and how earlier attachments went out, are no longer noted under each answer. The context details behind the context ring say them in their rows: 「上下文摘要 · 完整约 96K」 and 「附件 · 2 个未发原件」, short and muted, with the whole in each row's tooltip
+- Changed the note under an answer: it speaks only of its own question's attachments and quoted pictures, and only when one did not go whole
+- Changed the context ring's colour: it also warns when an earlier attachment went only as a digest or an image was left out
+- Changed 设置 › 引用: each row says a thing once. A permission's ⓘ says only what Mindweave reads or takes and that nothing leaves the Mac; the line under it says what works until it is allowed
+- Documents: requirements v0.51 confirmed; the note in [attachments.md](design/attachments.md) follows
+- Try: `scripts/daily.sh trial`, open a long conversation whose earlier part was compressed or that has a PDF attached earlier, ask a question, then click the context ring and look at the 上下文摘要 and 附件 rows; hover a row for the whole
+- Not verified: a real window and real data (the screenshots are from the headless tests; you passed the look on them, 2026-12-05); Windows, until CI runs on this push. In English, at large sizes such as a million-token model, the details end in "…" by your choice. No migration: the schema stays v26
+
 ## 0.7.14 · 2026-12-05
 
 - Added (collapsing branches, requirements §6.1 v0.49, D-059): a row with branches folds and unfolds from a small chevron right after its title, shown on hover, on the focused row, and always on a folded row. ← and → on the focused row fold and unfold it

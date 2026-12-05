@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
+using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Resources;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Conversations;
@@ -64,27 +67,56 @@ public class MessageListReconcilerTests
     }
 
     [Fact]
-    public void Answers_list_their_branches_with_the_archived_ones_marked_and_compressed_answers_are_flagged()
+    public void Answers_list_their_branches_with_the_archived_ones_marked()
     {
         var question = Message(1, MessageRole.User);
         var answer = Message(2, MessageRole.Assistant);
         var open = Branch(answer.Id, "甲");
         var archived = Branch(answer.Id, "乙");
         var items = new ObservableCollection<MessageItemViewModel>();
-        var content = new ConversationContent(Stored(), [question, answer], new HashSet<MessageId> { answer.Id });
+        var content = new ConversationContent(Stored(), [question, answer]);
 
         MessageListReconciler.Reconcile(items, content, [open, archived], new HashSet<ConversationId> { archived.Child }, false, Create);
 
         Assert.Empty(items[0].Branches);
         Assert.Equal([new BranchEntry(open.Child, "甲"), new BranchEntry(archived.Child, "乙", Archived: true)], items[1].Branches);
-        Assert.False(items[0].WasCompressed);
-        Assert.True(items[1].WasCompressed);
 
         // Unchanged entries are left alone; a branch gone is dropped.
         var entries = items[1].Branches;
         MessageListReconciler.Reconcile(items, content, [open], new HashSet<ConversationId>(), false, Create);
         Assert.Same(entries, items[1].Branches);
         Assert.Equal([new BranchEntry(open.Child, "甲")], items[1].Branches);
+    }
+
+    /// <summary>
+    /// An answer notes only how its own question's attachment went (requirements §10.4.3): the digest an earlier attachment
+    /// goes as later is for the context details, not for every answer after it.
+    /// </summary>
+    [Fact]
+    public void An_answer_notes_only_its_own_questions_attachments()
+    {
+        var long_ = ResourceId.New();
+        var first = Message(1, MessageRole.User) with
+        {
+            Blocks = [.. ContentBlocks.FromText("问"), new AttachmentBlock(long_, "长文.txt", "text/plain", 90_000, "…")],
+        };
+        var firstAnswer = Message(2, MessageRole.Assistant);
+        var second = Message(3, MessageRole.User);
+        var secondAnswer = Message(4, MessageRole.Assistant);
+        var parts = new ResourceInput(long_, "长文.txt", ResourceForm.Parts, [0, 3], 12);
+        var digest = parts with { Form = ResourceForm.Summary, Chunks = [] };
+        var content = new ConversationContent(
+            Stored(),
+            [first, firstAnswer, second, secondAnswer],
+            new Dictionary<MessageId, IReadOnlyList<ResourceInput>> { [firstAnswer.Id] = [parts], [secondAnswer.Id] = [digest] });
+        var items = new ObservableCollection<MessageItemViewModel>();
+
+        MessageListReconciler.Reconcile(items, content, [], new HashSet<ConversationId>(), false, Create);
+
+        Assert.Equal([parts], items[1].AttachmentInputs);
+        Assert.Equal("附件较长，只发送了与问题相关的部分", items[1].AttachmentNote);
+        Assert.Null(items[3].AttachmentInputs);
+        Assert.False(items[3].HasAttachmentNote);
     }
 
     private static MessageItemViewModel Create(Message message) => new(message, null, new InlineDispatcher());

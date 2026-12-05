@@ -75,7 +75,8 @@ public static partial class UiText
         : mediaType is MediaTypes.PlainText ? T("Text", "文本")
         : T("Code", "代码");
 
-    // The note under an answer whose request sent only parts or a summary of an attachment (§10.4.3, item 3 of 发送什么).
+    // The note under an answer whose request sent only parts of its question's own attachment, or its image as text (§10.4.3,
+    // item 3 of 发送什么). How earlier attachments go is in the context details (ContextAttachmentsDetail).
     public static string AttachmentReducedNote => T("The attachment is long; only the parts relevant to the question were sent", "附件较长，只发送了与问题相关的部分");
     /// <summary>
     /// Images went as text because the current model cannot see them (requirements §10.11.2, item 8): earlier ones, or a picture
@@ -84,15 +85,12 @@ public static partial class UiText
     public static string AttachmentImagesAsTextNote => T(
         "Images were sent as text descriptions: the current model can’t view images",
         "图片以文字说明代替发送：当前模型不能查看图片");
-    public static string AttachmentSummaryNote => T("Only digests of earlier attachments were sent", "较早的附件只发送了摘要");
     public static string AttachmentReducedDetails => T("What was sent", "发送了哪些");
 
     public static string AttachmentNoteOf(IReadOnlyList<ResourceInput> inputs)
     {
         ArgumentNullException.ThrowIfNull(inputs);
-        return inputs.Any(i => i.Form == ResourceForm.Parts) ? AttachmentReducedNote
-            : inputs.Any(i => i.Form is ResourceForm.Summary or ResourceForm.ImageOmitted) ? AttachmentSummaryNote
-            : AttachmentImagesAsTextNote;
+        return inputs.Any(i => i.Form == ResourceForm.Parts) ? AttachmentReducedNote : AttachmentImagesAsTextNote;
     }
 
     /// <summary>One line per attachment: what of it went out.</summary>
@@ -111,8 +109,8 @@ public static partial class UiText
             ResourceForm.Whole => T($"“{input.Name}”: full text", $"《{input.Name}》：全文"),
             ResourceForm.Image => T($"“{input.Name}”: image", $"《{input.Name}》：图片"),
             ResourceForm.ImageOmitted => T($"“{input.Name}”: earlier image, not sent again", $"《{input.Name}》：较早的图片，未再发送"),
-            ResourceForm.ImageUnsupported => T($"“{input.Name}”: image; the current model can’t view images, so a text description was sent instead", $"《{input.Name}》：图片，当前模型不能查看，以文字说明代替"),
-            _ => T($"“{input.Name}”: original missing; a text description was sent instead", $"《{input.Name}》：原件缺失，以文字说明代替"),
+            ResourceForm.ImageUnsupported => T($"“{input.Name}”: image, as a text description: the current model can’t view images", $"《{input.Name}》：图片，当前模型不能查看，以文字说明代替"),
+            _ => T($"“{input.Name}”: original missing, as a text description", $"《{input.Name}》：原件缺失，以文字说明代替"),
         };
     }
 
