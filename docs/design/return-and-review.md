@@ -102,8 +102,7 @@ From the owner's trial of 2026-12-04: it was hard to find which dot had a recap,
   - *quoted*: each question sent in another conversation that quotes a passage of it (1 each).
 - **When it is enough.** A conversation is due when its count is 2 or more: a summary alone, or two of the others. Among due conversations the limits take the highest count first, then the most questions (the weight of §7.3), then the most recently active.
 - **Checked on numbers first.** Before the rule is switched on, it is run on a copy of the owner's data, and the number of due conversations, with their counts, goes to the owner beside the number the weight rule chose. The threshold and the 12 hours are changed on those numbers, not on feel. On a copy of the owner's data of 2026-12-05 the rule chose 15 conversations where the weight rule chose 12, 9 of them due at once, and the two long unsummarized ones dropped out; the owner kept 12 hours and a count of 2 over the alternatives shown (due at 3; 6 or 24 hours) (owner, 2026-12-05: "12 h, due at 2").
-- **The reason is stored with the recap** as the counts of the four actions when it was written, or as "asked for", in a new column of `recap` (a migration, tried on a copy of the owner's data first). It is put into words when shown, in the interface language, the parts in a fixed order and joined by “ · ”. Proposed wording, judged by the owner from pictures before it is built in: “为什么写：已总结 · 分出 2 个探索 · 隔段时间回来 3 次 · 在别处引用 1 次”; “为什么写：你要求写的”; for a recap written before the change, “为什么写：提问较多”. English: "Why: summarized · 2 branches · came back 3 times · quoted once"; "Why: you asked for it"; "Why: many questions".
-- **The reason line shows** under the key points in the network's details and at the branch entry. The list of questions left open on the new exploration page shows questions, not recaps, and has no reason line.
+- **No reason is kept or shown** (owner, 2026-12-05, after the pictures of a reason line under the key points: "Not good. Just leave this note out entirely."; requirements v0.53). The four counts are read at each check to choose and order conversations, and are not stored, so no migration is needed.
 - **The filter** is a toggle beside the network's search, “有回顾 (n)”, shown while any dot has a recap. While it is on, dots without a recap and their lines fade as they do outside a search; with a search too, a dot must match both. Nothing moves, and it is off each time the page opens.
 - **Write a recap on request.** “写回顾” in a dot's details and in the conversation's menu in the list. It queues at the priority of a summary, is outside the limits per check and per day, and works with the Settings switch off. A conversation whose recap covers its last answer does not offer it, and the details say the recap is up to date. While it runs, the details show a busy line; a failure shows its reason with “重试” (retry), through the shared helper of C3-6.
 
@@ -245,7 +244,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 
 ## Acceptance scenarios
 
-1. **A rested conversation the user acted on gets a recap.** Given a workspace with ten conversations, one of them summarized and one with two branches, both with no activity for 36 hours, and one with eight questions and no action, when the check runs with a model connected, then the first two have recaps with one or two key points and at most two open questions, each with a reason line naming its actions, and the third has none. (Changed 2026-12-05, D-060.)
+1. **A rested conversation the user acted on gets a recap.** Given a workspace with ten conversations, one of them summarized and one with two branches, both with no activity for 36 hours, and one with eight questions and no action, when the check runs with a model connected, then the first two have recaps with one or two key points and at most two open questions, and the third has none. (Changed 2026-12-05, D-060.)
 2. **No second recap without new messages.** Given a conversation with a recap, when days pass with no new answer, then no further request is made for it.
 3. **A new recap after new answers and rest.** Given a recap and two later answers, when 36 hours pass without activity, then one request, containing the earlier recap and only the later messages, replaces the recap.
 4. **The cap holds.** Given 200 old conversations that are all due, when the app runs for a day, then at most 10 recaps are written, the highest count of actions first.
@@ -258,7 +257,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 11. **A summary with branches.** Given a root with three branches, when it is summarized with its branches, then the root's dot gets the summary and its ring, the summary states the covered range, and a new answer in any covered branch marks it “有后续” (later content).
 12. **Nothing without a model.** With no model connected, every page looks and works as in 0.6.11.
 13. **The filter.** Given a network where three dots have recaps, when “有回顾 (3)” is turned on, then the other dots fade, nothing moves, and turning it off brings them back.
-14. **On request.** Given a conversation with one question and no recap, when “写回顾” is chosen in its menu, then it gets a recap whose reason line says the user asked for it, also with “自动写回顾” off; once its recap covers its last answer, the action is not offered.
+14. **On request.** Given a conversation with one question and no recap, when “写回顾” is chosen in its menu, then it gets a recap, also with “自动写回顾” off; once its recap covers its last answer, the action is not offered.
 
 ## Increments (agreed 2026-11-26)
 
@@ -268,6 +267,6 @@ Writer's calls (agreed with the draft, 2026-11-26):
 4. **Extend (R7).**
 5. **A summary with branches (R8).** It depends on recaps only for explorations too large for the context.
 
-Added 2026-12-05: **R2 by actions, with reasons** (D-060), built in 0.7.x before increments 4 and 5: the rule checked on the owner's data, the reason (a migration), the reason line, the filter and “写回顾”. The owner judges the reason line, the filter and the action from pictures.
+Added 2026-12-05: **R2 by actions** (D-060), built in 0.7.x before increments 4 and 5: the rule checked on the owner's data, the filter and “写回顾”. The owner judges the filter and the action from pictures. The reason line was dropped after its pictures (owner, 2026-12-05; requirements v0.53).
 
 Each increment is merged on its own. The requirements and architecture text is in requirements v0.33 (§10.10, with pointers in §4, §4.2, §6.3, §7.1, §10.2 and §10.3.2) and in the architecture's glossary, entity rows and §11.
