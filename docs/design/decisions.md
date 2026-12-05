@@ -404,6 +404,8 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Taking back** (requirements v0.50, §6.2). On the last question whose answer did not complete (stopped, failed, interrupted, or canceled while queued), “撤回并编辑” (Take back and edit) returns its text, attachments and quotes to the input box, to be edited and sent as a new question. The question taken back and its attempts are not rewritten or deleted (MW-C01 stands): they fold into one line “已撤回的提问”, stay readable with their branch entries, and are no longer sent as history or summarized.
 - **Only when the answer did not complete** (you: "Only if not completed"). A completed answer keeps “重新生成” (Regenerate); it does not get taking back.
 - **Confirmed.** You answered "Confirm" to the wording through the decisions desk on 2026-12-05, and "Confirm" to the architecture: the glossary row for take back, the Message row and the attempts rule of §5.
+- **Icon only, after copy.** The first look did not pass: you asked for no words, just the icon, and the order copy then edit. The question's row reads time · copy · ✎, and the pencil's tooltip gives the name and what it does.
+- **A copy elsewhere keeps the question.** Taking back after the conversation was shared or copied by a manual backup does not reach that copy; you accepted this "for now" (sharing-backup.md §10).
 - **Migration 27 may reach the real data** once `scripts/daily.sh trial` opens a copy of your data after the upgrade with nothing wrong (you: "Yes, if the trial opens"), as for migrations 24 and 26. The number goes by merge order.
 
 ## D-062 What holds for every later question is said in the context details (you, 2026-12-05)

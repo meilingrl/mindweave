@@ -228,6 +228,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
 
 - A workspace exists once per device it was created on. Two devices that were each used before have their own first workspaces; a copy brings the other one beside this one, and the two are not joined.
 - After V2's joining, the numbers of that conversation's messages differ from those in a share made earlier from one side. A recipient who imported that share and later imports a newer one may find that conversation skipped as not fitting (sharing-import.md §2).
+- A question taken back (D-061) after its conversation was shared or copied stays as it was in that copy: importing only adds messages, so the mark does not reach a message the other side already has. The owner accepted this for now on 2026-12-05.
 
 ## 11. Text that changed with this note
 
