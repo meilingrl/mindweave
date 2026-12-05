@@ -5,7 +5,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 ## In progress
 
 - The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
-  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058). Step 3 is next: the screen rectangle and text recognition, for when nothing is selected. Then the Settings section for quoting (the shortcut, start at login, the permission's state).
+  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058); step 3, pictures of the screen with recognized text when nothing is selected, is in (0.7.10, migration v26). The Settings section for quoting (the shortcut, start at login, the permissions) is on `task/quoting-settings`: you passed its look, confirmed its glossary rows and used it in a trial (2026-12-05); it merges next. Then, for 0.8.0, how to go on with Windows and Linux ([docs/ideas](docs/ideas/ask-anywhere-windows-linux.md)) is yours to decide.
   - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057); increment 2, the recap at the branch entry and the questions left open on the new exploration page (R3, R4), is in (0.7.9). Increment 3, answers that build on recaps (R6), is next.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 and 2 are built (0.7.7 with migration v25, 0.7.9). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
@@ -35,6 +35,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - Collapsing branches in the sidebar (roadmap stage 2), with C3-2: quoting step 1 and recap increment 1 have merged (0.7.5, 0.7.7); it starts once the questions in [evolution D1](docs/evolution.md) are settled with you on screenshots.
 - C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It no longer waits for the page refactor (0.7.2), so it can be done at any time; it touches only the connection form.
 - The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming". They passed on rerun; worth a look of their own.
+- A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -96,7 +97,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Quoting step 1 (0.7.5): the hand test sent through the decisions desk, if not done yet. The trial on a copy of your data opened after the upgrade to v24 with nothing wrong (2026-12-04, in step 2's trial), so v24 may reach your data. The recaps trial upgraded a copy to v25 and opened too (0.7.7, 2026-12-04), so a daily build with schema v25 may be published | A hand test is yours | Nothing |
+| Publishing a daily build with schema v26: the quoting trial upgraded a copy of your data from v23 to v26 and opened with nothing wrong (2026-12-05), so a publish may bring v24 to v26 to your data. The publish backs up the v23 data first | Upgrading your real data is yours to start | Quoting and recaps in the daily build |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
@@ -113,7 +114,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | ae34970 (0.7.9, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1770 + 33 skipped, Desktop 2 shards 1280 of 1281 + 156 skipped, the format check. The one failure, OutsideQuoteUiTests' offer label, is a race in that test, fixed on `task/quoting`; it passed 5 reruns of its class |
+| macOS full run | a419086 (0.7.10, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1778 + 33 skipped, Desktop 2 shards 1130 + 156 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

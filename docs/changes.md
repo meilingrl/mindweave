@@ -18,6 +18,19 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.10 · 2026-12-05
+
+- Added (quoting step 3, requirements §10.11.1, architecture §18.2, D-058): on macOS, when the shortcut finds no selected text, macOS's own screenshot selection takes over: drag a rectangle, or press Space to take a whole window (without its shadow); Esc cancels. The picture's text is recognized on the Mac with Vision. The box shows the picture, its text and a note field; Return keeps it. A blank picture is not kept
+- Added the Screen Recording explanation: the first time, the box explains the Screen Recording permission before macOS asks for it. Once Accessibility was asked for, the shortcut goes straight to the rectangle when nothing is selected. The panel also takes a pasted screenshot
+- Added thumbnails: picture quotes show them in the panel and the composer. A sent question shows the picture as a file chip (屏幕图片 [1] with its size) above its recognized text; the chip opens the picture in the viewer. A model that sees images gets the picture; otherwise it gets the text, and with no text the send is refused, saying why
+- Added pictures as resources: a kept picture is a resource of the workspace in use, so it survives a restart while it waits; sent to another workspace or a second conversation, it is copied. Its recognized text is the quote's own text and is not cut into chunks a second time. Migration v26 (empty) records the new stored names
+- Added picture quotes to backups and shares: backups carry picture quotes with their pictures, and shared files carry their text. Both now also carry where a quote from outside came from, which step 2 left out
+- Changed (scripts): a trial build runs on one fixed data copy (~/Library/Caches/Mindweave Trial/data), written into the trial bundle, so it stays on the copy when macOS reopens it after Screen Recording is turned on. The next trial replaces the copy
+- Fixed a race in the composer's quote-offer test, which read the label before both quotes were counted
+- Documents: requirements v0.48 (a picture quote's recognized text is searched as part of its question); architecture §18.2, confirmed by you (2026-12-04); your answers on step 3 and step 1 in [ask-anywhere.md](design/ask-anywhere.md) §5 and D-058; a first estimate of ask from anywhere on Windows and Linux in [docs/ideas](ideas/ask-anywhere-windows-linux.md). You passed the look of step 3 (2026-12-04) and used it in a trial without problems (2026-12-05). That trial upgraded a copy of your data from v23 to v26 and opened with nothing wrong, so v24 to v26 may reach your data
+- Try: `scripts/daily.sh trial`, then in any application with nothing selected press ⌃⌥Q, allow Mindweave Trial under Screen Recording, press it again and drag a rectangle over some text. Keep it, then ask about it from the menu-bar item's panel
+- Not verified: the steps of the written hand test, which you did not see (Space for a whole window, Esc, a second screen, a picture with no text); recognition of Chinese text in daily use; Windows and Linux, which have no quoting from outside; Windows, until CI runs on this push
+
 ## 0.7.9 · 2026-12-05
 
 - Added (return-and-review increment 2, R4): 新会话 shows 未解决的问题 above 推荐问题: up to 3 questions left open by the newest recaps in the workspace, each with a line naming its conversation. Clicking one opens that conversation with the question in the input box, unsent; once a question is sent from there, changed or not, it counts as asked and leaves every list. Its × ends it, as 不感兴趣 does in the network
