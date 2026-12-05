@@ -212,6 +212,7 @@ public class UnexpectedFailureTests
     public async Task A_throwing_conversation_subscriber_does_not_stop_the_title()
     {
         await using var h = await ChatHarness.StartAsync();
+        h.AllowsSubscriberFailures = true;
         var held = h.Client.Hold("答");
         var sent = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
