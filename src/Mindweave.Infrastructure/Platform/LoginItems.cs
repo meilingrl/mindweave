@@ -27,11 +27,17 @@ public static class LoginItems
 /// </summary>
 internal sealed partial class MacLoginItem(ILogger logger) : ILoginItem
 {
-    public LoginItemState State => MacNative.LoginItemStatus() switch
+    public LoginItemState State => StateOf(MacNative.LoginItemStatus());
+
+    /// <summary>
+    /// The state for the system's status of the main application. Never registered is "not found" to macOS, not "not
+    /// registered", so both are off; only a build that is not an application bundle is not available.
+    /// </summary>
+    internal static LoginItemState StateOf(nint status) => status switch
     {
         MacNative.LoginItemEnabled => LoginItemState.On,
         MacNative.LoginItemRequiresApproval => LoginItemState.NeedsApproval,
-        MacNative.LoginItemNotRegistered => LoginItemState.Off,
+        MacNative.LoginItemNotRegistered or MacNative.LoginItemNotFound => LoginItemState.Off,
         _ => LoginItemState.NotAvailable,
     };
 
