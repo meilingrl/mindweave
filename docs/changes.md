@@ -18,6 +18,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.17 · 2026-12-05
+
+- Added to the tests: an answer wait that runs out says whether storage was paused, how many tasks were unfinished and the run's steps, for the run-path timeouts seen on Windows runners
+- Fixed starting a local MCP server that exits before the handshake: on macOS it could be reported as a command that cannot run ("Broken pipe"), as the cause of a broken pipe looked like a failed start. It is now reported as a server that did not finish starting and the handshake
+- Fixed a flaky test: ArchiveFlowTests archived before the title of the first completed answer was asked for
+- Try: nothing to try by hand; the change is in a failure message and in tests
+- Not verified: the Windows run-path timeouts are not fixed; their cause was not found from the logs, and the next one will say where the run stood. Windows, until CI runs on this push
+
 ## 0.7.16 · 2026-12-05
 
 - Changed (refactor C3-7): everything typed in the model form is one record, so "unchanged since read", the input carried over a language switch and a reset cannot miss a field
