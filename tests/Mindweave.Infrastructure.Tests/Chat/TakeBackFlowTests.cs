@@ -42,6 +42,36 @@ public class TakeBackFlowTests
         Assert.Equal(["火车是怎么发明的？", first.Text, "第一台蒸汽机车是谁造的？"], dialogue);
     }
 
+    /// <summary>
+    /// In the list, a failed answer taken back no longer asks for attention, and a conversation without a title is named by a
+    /// question that stands; by the one taken back only while there is none.
+    /// </summary>
+    [Fact]
+    public async Task The_list_reads_past_a_turn_taken_back()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 20);
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var started = await h.Conversations.StartAsync(h.Workspace, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(started.Answer!.Value);
+        var conversation = started.Conversation;
+        Assert.Equal(MessageState.Failed, (await RowAsync(h, conversation)).LastAnswerState);
+
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[0];
+        await h.Store.TakeBackAsync(conversation, question.Id, DateTimeOffset.UtcNow, Ct);
+        var taken = await RowAsync(h, conversation);
+        Assert.Null(taken.LastAnswerState);
+        Assert.Equal("蒸汽机车谁造的？", taken.FirstQuestion);
+
+        await h.AskAsync(conversation, "第一台蒸汽机车是谁造的？");
+        var resent = await RowAsync(h, conversation);
+        Assert.Equal(MessageState.Complete, resent.LastAnswerState);
+        Assert.Equal("第一台蒸汽机车是谁造的？", resent.FirstQuestion);
+    }
+
+    private static async Task<ConversationSummary> RowAsync(ChatHarness h, ConversationId conversation) =>
+        (await h.Store.ListAsync(h.Workspace, Ct)).Single(r => r.Conversation.Id == conversation);
+
     [Fact]
     public async Task A_completed_answer_s_question_cannot_be_taken_back()
     {

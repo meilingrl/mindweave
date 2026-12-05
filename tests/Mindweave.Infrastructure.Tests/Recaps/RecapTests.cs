@@ -80,6 +80,15 @@ public class RecapTests
         Assert.DoesNotContain(input.Turns, t => t.Text is "旧问" or "失败了" or "问五");
         Assert.All(input.Turns, t => Assert.True(t.Text.Length <= RecapPrompt.MessageChars));
         Assert.Null(RecapPrompt.SelectInput("蒸汽机车", messages[..2], earlier, []));
+
+        // A question taken back and its attempts are left out (D-061).
+        Message[] withTakenBack =
+        [
+            M(0, MessageRole.User, "问一"), M(1, MessageRole.Assistant, "答一"),
+            M(2, MessageRole.User, "撤回的问") with { TakenBackAt = at }, M(3, MessageRole.Assistant, "半句", MessageState.Stopped),
+            M(4, MessageRole.User, "问二"), M(5, MessageRole.Assistant, "答二"),
+        ];
+        Assert.Equal(["问一", "答一", "问二", "答二"], RecapPrompt.SelectInput("蒸汽机车", withTakenBack, null, [])!.Turns.Select(t => t.Text));
     }
 
     [Fact]

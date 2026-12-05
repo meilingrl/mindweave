@@ -58,13 +58,15 @@ public static partial class RecapPrompt
 
     /// <summary>
     /// The input for a recap of <paramref name="messages"/> (the whole conversation, in order), after
-    /// <paramref name="earlier"/>; null when there is no complete answer after it.
+    /// <paramref name="earlier"/>; null when there is no complete answer after it. A question taken back and its attempts
+    /// are left out (D-061).
     /// </summary>
     public static RecapInput? SelectInput(string name, IReadOnlyList<Message> messages, ConversationRecap? earlier, IEnumerable<string> avoid)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(avoid);
+        messages = ConversationRules.Standing(messages);
         var after = earlier?.CoversSeq ?? -1;
         var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete } && m.Seq > after).Select(m => (int?)m.Seq).Max();
         if (covers is not { } last)
