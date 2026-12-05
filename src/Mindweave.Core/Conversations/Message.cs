@@ -78,4 +78,12 @@ public sealed record Message(
 
     /// <summary>A finished answer that did not complete: stopped, failed or interrupted, its text ends where it stopped.</summary>
     public bool IsCutOff => Role == MessageRole.Assistant && IsFinished && State != MessageState.Complete;
+
+    /// <summary>
+    /// When the user took this question back to edit and send it again (requirements v0.50 §6.2, D-061); null for any
+    /// other message. The question and its attempts stay, folded, and leave the history (<see cref="ConversationRules.Standing"/>).
+    /// </summary>
+    public DateTimeOffset? TakenBackAt { get; init; }
+
+    public bool IsTakenBack => TakenBackAt is not null;
 }
