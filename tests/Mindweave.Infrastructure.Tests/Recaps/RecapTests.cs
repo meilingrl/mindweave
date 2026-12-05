@@ -200,13 +200,17 @@ public class RecapTests
     // ── The check ─────────────────────────
 
     [Fact]
-    public async Task A_rested_heavier_conversation_gets_a_recap_from_its_own_messages_and_one_with_a_single_question_none()
+    public async Task A_rested_conversation_the_user_acted_on_gets_a_recap_from_its_own_messages_and_one_with_a_single_question_none()
     {
         await using var h = await ChatHarness.StartAsync();
         var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         await h.AskAsync(heavy, "谁发明的");
         var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
         var (single, _) = await h.RootWithAnswerAsync("火车多快");
+        await BranchTwiceAsync(h, single);
+        var (untouched, _) = await h.RootWithAnswerAsync("铁轨多宽");
+        await h.AskAsync(untouched, "为什么这么宽");
         var clock = new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1));
         var service = Service(h, clock);
 
@@ -217,6 +221,7 @@ public class RecapTests
         Assert.Equal(["为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"], recap.Questions.Select(q => q.Text));
         Assert.Equal(last.Seq, recap.CoversSeq);
         Assert.Null(await service.GetAsync(single, Ct));
+        Assert.Null(await service.GetAsync(untouched, Ct)); // Two questions, but nothing done with it.
         var request = Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
         Assert.Contains("[用户] 谁发明的", request.Turns[^1].Content, StringComparison.Ordinal);
         Assert.DoesNotContain("之前的回顾", request.Turns[^1].Content, StringComparison.Ordinal);
@@ -236,6 +241,7 @@ public class RecapTests
         var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         await h.AskAsync(heavy, "谁发明的");
         var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
         var clock = new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1));
         var service = Service(h, clock);
         Assert.Equal(1, await service.CheckAsync(Ct));
@@ -265,6 +271,7 @@ public class RecapTests
         var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         await h.AskAsync(heavy, "谁发明的");
         var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
         var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
 
         await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
@@ -285,6 +292,13 @@ public class RecapTests
         h.Create<RecapService>(clock, new RecapOptions { CheckAtStart = false, Time = h.PreparationTime });
 
     private static RecapDraft Draft(string point, params string[] questions) => new([point], questions);
+
+    /// <summary>Two branches continue the conversation: enough, under the rule of actions (D-060), for it to be due once it rests.</summary>
+    private static async Task BranchTwiceAsync(ChatHarness h, ConversationId conversation)
+    {
+        Assert.True((await h.Conversations.ContinueInBranchAsync(conversation, Ct)).Accepted);
+        Assert.True((await h.Conversations.ContinueInBranchAsync(conversation, Ct)).Accepted);
+    }
 
     private sealed class MovingClock(DateTimeOffset now) : IClock
     {

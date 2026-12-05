@@ -274,7 +274,7 @@ public class RecapNetworkUiTests
             conversation, new RecapDraft(keyPoints, questions), covers, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
     }
 
-    /// <summary>Three questions in all: enough, in a workspace this small, for the conversation to be due once it rests.</summary>
+    /// <summary>Three questions in all: with its summary (it counts 2, D-060), the conversation is due once it rests.</summary>
     private static async Task AskTwoMoreAsync(DesktopHarness app, ConversationId conversation)
     {
         var conversations = app.Services.GetRequiredService<ConversationService>();

@@ -18,6 +18,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.20 · 2026-12-05
+
+- Changed how a conversation is chosen for a recap (return and review R2, requirements v0.52 and v0.53, D-060): by what you did with it instead of its weight against the workspace average. A summary counts 2; each branch (archived ones too), each question asked 12 hours or more after the message before it, and each quote of it in another conversation count 1. It is due at 2, with more than one question, after 36 hours of rest and with new messages; the highest count goes first, then the most questions, then the most recent. A recap does not say why it was written (you, after the pictures)
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave a day and a half after you summarized, branched from or came back to a conversation: it gets a recap, and one you only asked a few questions in does not. Recaps already written stay
+- Not verified: the new choice on a real model with your data; the counts were checked on a copy of it (15 chosen, where the weight rule chose 12). Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.19 · 2026-12-05
 
 - Added to the tests: an answer wait that runs out says whether storage was paused, how many tasks were unfinished and the run's steps, for the run-path timeouts seen on Windows runners
