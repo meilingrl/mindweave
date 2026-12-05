@@ -19,9 +19,10 @@ public class ContextUiTests
     private static readonly string LongAnswer = new('史', 1_000);
 
     [AvaloniaFact]
-    public async Task An_answer_sent_with_a_summary_carries_a_light_note()
+    public async Task Earlier_conversation_sent_as_a_summary_is_said_in_the_context_details_not_under_the_answer()
     {
         await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车");
         await SmallModelAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
@@ -41,14 +42,18 @@ public class ContextUiTests
         page.Composer.Text = "最后的问题" + new string('补', 800);
         await page.Composer.SendCommand.ExecuteAsync(null);
 
-        await UiWait.UntilAsync(() => page.Messages.Count == 14 && page.Messages[^1].State == MessageState.Complete && page.Messages[^1].WasCompressed);
-        Assert.False(page.Messages[1].WasCompressed);
+        await UiWait.UntilAsync(() => page.Messages.Count == 14 && page.Messages[^1].State == MessageState.Complete);
         Assert.Equal(1, app.Client.Requests.Count(FakeChatClient.IsSummary));
 
-        // The context line says the earlier part now goes as a summary, and how large it all is.
+        // The context line and its details say the earlier part now goes as a summary, and how large it all is; no answer
+        // repeats it (requirements §9.6).
         await UiWait.UntilAsync(() => page.ContextUsage is { Compressed: true });
         Assert.True(page.ContextIsTight);
         Assert.Contains("以摘要发送", page.ContextUsageText, StringComparison.Ordinal);
+        Assert.StartsWith("较早的对话以摘要发送", new ContextUsageDetails(page.ContextUsage!).Note, StringComparison.Ordinal);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "context-compressed-answers");
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>(), t => t.IsEffectivelyVisible && t.Text?.Contains("已压缩为摘要", StringComparison.Ordinal) == true);
 
         // A larger capacity in settings updates the open page.
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(

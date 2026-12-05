@@ -32,6 +32,16 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <TextBlock Name="ContextUsageNote" Classes="caption" TextWrapping="Wrap" Text="{Binding Note, FallbackValue=''}" IsVisible="{Binding HasNote, FallbackValue=False}" />
+    <StackPanel Name="ContextUsageAttachments" Spacing="3" IsVisible="{Binding HasAttachments, FallbackValue=False}">
+      <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.ContextAttachmentsTitle}" />
+      <ItemsControl ItemsSource="{Binding Attachments, FallbackValue={x:Null}}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
     <TextBlock Classes="timestamp" Text="{x:Static t:UiText.ContextUsageEstimate}" />
   </StackPanel>
 </UserControl>

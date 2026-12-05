@@ -54,13 +54,14 @@ public sealed record SendOutcome(SendRejection? Rejection, ConversationId Conver
     internal static SendOutcome Reject(SendRejection rejection, ConversationId conversation = default) => new(rejection, conversation, null);
 }
 
-/// <param name="CompressedAnswers">Answers whose request sent older context as a summary (shown with a light note).</param>
-/// <param name="ReducedAttachments">Answers whose request sent some attachment as only its summary or parts, and how (requirements §10.4.3).</param>
+/// <param name="ReducedAttachments">
+/// Answers whose request sent some attachment not as it is, and how (requirements §10.4.3). An answer shows only its own
+/// question's; how earlier attachments go is in the context details (<see cref="ContextUsage.Attachments"/>).
+/// </param>
 /// <param name="Runs">Answers that were runs (requirements §10.4.4): their steps and the limit reached, for the activity line.</param>
 public sealed record ConversationContent(
     Conversation Conversation,
     IReadOnlyList<Message> Messages,
-    IReadOnlySet<MessageId>? CompressedAnswers = null,
     IReadOnlyDictionary<MessageId, IReadOnlyList<ResourceInput>>? ReducedAttachments = null,
     IReadOnlyDictionary<MessageId, RunRecord>? Runs = null);
 
@@ -218,10 +219,9 @@ public sealed partial class ConversationService : IConversations
         }
 
         var messages = await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false);
-        var compressed = await _summaries.CompressedAnswersAsync(id, cancellationToken).ConfigureAwait(false);
         var reduced = await _resourceStore.ReducedInputsAsync(id, cancellationToken).ConfigureAwait(false);
         var runs = await _runs.RunsAsync(id, cancellationToken).ConfigureAwait(false);
-        return new ConversationContent(conversation, messages, compressed, reduced, runs);
+        return new ConversationContent(conversation, messages, reduced, runs);
     }
 
     public LiveAnswer? Observe(MessageId answer) => _generation.Observe(answer);
@@ -294,9 +294,10 @@ public sealed partial class ConversationService : IConversations
         var sentRaw = plan.RawItems.Sum(i => TokenEstimator.Message(i.Text));
         var estimate = plan.EstimatedTokens - TokenEstimator.PerRequest + instructions + tools;
         var sent = budget.Predict(estimate);
-        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed || plan.IsResourceReduced, false)
+        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed, false)
         {
             Parts = ContextUsage.Share(PartsOf([.. plan.RawItems], [(ContextUsageKind.ContextSummaries, summaries)], plan.EstimatedTokens - TokenEstimator.PerRequest - sentRaw - summaries), sent),
+            Attachments = [.. ResourceContext.InputsOf(plan).Where(r => r.Form is not (ResourceForm.Whole or ResourceForm.Image))],
         };
 
         List<(ContextUsageKind Kind, int Estimate)> PartsOf(IReadOnlyList<ContextItem> sentItems, IReadOnlyList<(ContextUsageKind Kind, int Estimate)> others, int attached) =>

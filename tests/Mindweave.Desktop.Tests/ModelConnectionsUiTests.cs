@@ -214,7 +214,7 @@ public class ModelConnectionsUiTests
 
     /// <summary>Scenario 8: a model without image input in a conversation that has an image.</summary>
     [AvaloniaFact]
-    public async Task Switching_to_a_model_without_images_greys_out_the_option_and_the_next_answer_says_the_image_went_as_text()
+    public async Task Switching_to_a_model_without_images_greys_out_the_option_and_the_context_details_say_the_image_goes_as_text()
     {
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
@@ -236,10 +236,13 @@ public class ModelConnectionsUiTests
         Assert.Equal(UiText.ImagesUnavailable, page.Composer.ImageUnavailableReason);
         page.Composer.Text = "它是哪年造的？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].State == MessageState.Complete && page.Messages[3].HasAttachmentNote);
-        var input = Assert.Single(page.Messages[3].AttachmentInputs!);
-        Assert.Equal(ResourceForm.ImageUnsupported, input.Form);
-        Assert.Equal(UiText.AttachmentImagesAsTextNote, page.Messages[3].AttachmentNote);
+        await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].State == MessageState.Complete);
+
+        // The earlier image goes as text with every later question, so the context details say it, not each answer (§10.4.3).
+        Assert.False(page.Messages[3].HasAttachmentNote);
+        await UiWait.UntilAsync(() => page.ContextUsage is { Attachments.Count: 1 });
+        Assert.Equal(ResourceForm.ImageUnsupported, page.ContextUsage!.Attachments[0].Form);
+        Assert.Equal(["《机车.png》：图片，当前模型不能查看，以文字说明代替"], new ContextUsageDetails(page.ContextUsage).Attachments);
         await UiWait.UntilAsync(() => page.Messages[3].AnsweredByText == "text-only");
         var last = app.Client.Requests.Last(Testing.FakeChatClient.IsAnswer);
         Assert.Equal("text-only", last.Model.Model);

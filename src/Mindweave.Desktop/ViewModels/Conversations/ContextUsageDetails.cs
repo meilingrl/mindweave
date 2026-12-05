@@ -27,6 +27,14 @@ public sealed class ContextUsageDetails(ContextUsage usage)
 
     public string? Note => UiText.ContextUsageNote(Usage);
 
+    /// <summary>
+    /// How the attachments that do not go as they are go with the next question: earlier ones as digests, an image left out
+    /// or as text. Here rather than under each answer, since it holds for every later question (requirements §10.4.3).
+    /// </summary>
+    public IReadOnlyList<string> Attachments { get; } = [.. usage.Attachments.Select(UiText.AttachmentInputLine)];
+
+    public bool HasAttachments => Attachments.Count > 0;
+
     public bool HasNote => Note is not null;
 
     private static int Order(ContextUsageKind kind) => kind switch

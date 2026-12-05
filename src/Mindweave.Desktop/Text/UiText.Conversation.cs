@@ -95,7 +95,6 @@ public static partial class UiText
     public static string ReasoningTitle => T("Thinking", "思考过程");
     public static string ReasoningExpand => T("Show thinking", "展开思考过程");
     public static string ReasoningCollapse => T("Hide thinking", "收起思考过程");
-    public static string ContextCompressedNote => T("Earlier conversation was sent as a context summary; the full record is kept.", "较早的对话已压缩为摘要发送，原记录完整保留");
 
     /// <summary>
     /// The name shown for a conversation (<see cref="ConversationNames.Of"/>): its title, else (for a branch) the quoted
@@ -190,6 +189,9 @@ public static partial class UiText
                     ? T("Near the limit: earlier conversation will be compressed into a context summary.", "接近上限，之后较早的对话会先压缩成摘要。")
                     : null;
     }
+
+    /// <summary>Above the attachments that do not go as they are with the next question (requirements §10.4.3).</summary>
+    public static string ContextAttachmentsTitle => T("Attachments sent with the next question", "下次提问时附件的发送方式");
 
     public static string ContextUsageEstimate => T("Estimated for the next question", "按下一次提问估算");
 
