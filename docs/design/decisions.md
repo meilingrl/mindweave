@@ -390,3 +390,9 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Mindweave stays in the Dock while its window is closed**, against my suggestion to leave the Dock. Clicking the Dock icon opens the window again.
 - **The architecture wording is confirmed** (you, 2026-12-04): you answered "Confirm" through the decisions desk to architecture §18.2 (its first two points) and the glossary row for quote, as changed for the first point above. For quoting step 3 you answered "Confirm" again (2026-12-04) to the change of when a picture becomes a resource and to not chunking its recognized text a second time.
 
+## D-060 A recap is chosen by what the user did, and says why (you, 2026-12-05)
+
+- **By actions** (you: "By actions, with reasons", after your trial of 2026-12-04 found a recap on a conversation that did not matter). A conversation is due for a recap when the user summarized it, branched from it, came back to it after a rest or quoted it, counted as in [return-and-review.md](return-and-review.md) R2. The number of questions only breaks ties. The rest of 36 hours, the limits, and no new recap without new messages stay.
+- **With reasons.** Every recap keeps why it was written, and a reason line shows it wherever its key points show.
+- **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
+- Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; both wait for your confirmation. Reconsider if the counts on your data choose too many or too few conversations.
