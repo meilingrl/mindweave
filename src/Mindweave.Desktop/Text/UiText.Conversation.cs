@@ -194,7 +194,16 @@ public static partial class UiText
     public static string ContextSummariesDetail(ContextUsage usage)
     {
         ArgumentNullException.ThrowIfNull(usage);
-        return T($"~{CompactTokens(usage.FullTokens)} in full", $"较早对话，完整约 {CompactTokens(usage.FullTokens)}");
+        return T($"{CompactTokens(usage.FullTokens)} in full", $"完整约 {CompactTokens(usage.FullTokens)}");
+    }
+
+    /// <summary>The context summaries' row's tooltip: the whole of what its detail says.</summary>
+    public static string ContextSummariesTip(ContextUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+        return T(
+            $"Earlier conversation is sent as context summaries; in full it would be about {CompactTokens(usage.FullTokens)} tokens.",
+            $"较早的对话以摘要发送，完整发送约 {CompactTokens(usage.FullTokens)} tokens。");
     }
 
     /// <summary>After the attachments' row: how many do not go as they are; the row's tooltip says how each goes (§10.4.3).</summary>

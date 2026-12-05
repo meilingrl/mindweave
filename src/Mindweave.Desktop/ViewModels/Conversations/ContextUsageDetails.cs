@@ -39,7 +39,7 @@ public sealed class ContextUsageDetails
 
         Rows = [.. parts.OrderBy(p => Order(p.Kind)).Select(p => p.Kind switch
         {
-            ContextUsageKind.ContextSummaries => new ContextUsageRow(p.Kind, p.Tokens, UiText.ContextSummariesDetail(usage)),
+            ContextUsageKind.ContextSummaries => new ContextUsageRow(p.Kind, p.Tokens, UiText.ContextSummariesDetail(usage), UiText.ContextSummariesTip(usage)),
             ContextUsageKind.Attachments when attachments.Count > 0 =>
                 new ContextUsageRow(p.Kind, p.Tokens, UiText.ContextAttachmentsDetail(attachments.Count), string.Join("\n", attachments)),
             _ => new ContextUsageRow(p.Kind, p.Tokens),
