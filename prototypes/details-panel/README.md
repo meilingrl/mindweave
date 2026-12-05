@@ -38,4 +38,4 @@ Where the recaps line's pieces go: the reason line is the footnote under the key
 
 ## Chosen
 
-2026-12-05: the owner chose A, with a default width of 280 px.
+2026-12-05: the owner chose A, with a default width of 280 px. The same day the owner dropped R2's reason line (requirements v0.53), so the built panel has no 为什么写 footnote; 写回顾 (piece B) sits at the right of the 回顾 heading.

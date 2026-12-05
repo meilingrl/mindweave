@@ -52,6 +52,32 @@ public static partial class UiText
     public static string DetailQuestion => T("Question", "问题");
     public static string ShowWholeQuestion => T("Show the whole question", "展开");
     public static string HideWholeQuestion => T("Show less", "收起");
+    public static string DetailSourceHeading => T("Source", "来源");
+    public static string DetailOpenQuestionsHeading => T("Questions left open", "未解决的问题");
+    /// <summary>The short label of 回到来源会话继续 beside 打开总结; its accessible name stays the long one.</summary>
+    public static string ReturnToConversationShort => T("Continue", "回到会话");
+
+    /// <summary>
+    /// The details' one line under the title: when the conversation started and, for a branch, where it came from
+    /// ("12月5日 18:49 · 来自「火车历史」"). <paramref name="today"/> defaults to the local day.
+    /// </summary>
+    public static string DetailMeta(DateTimeOffset started, string? from, bool archived = false, DateOnly? today = null)
+    {
+        var local = started.ToLocalTime();
+        var when = DayLabel(DateOnly.FromDateTime(local.DateTime), today ?? DateOnly.FromDateTime(DateTime.Now)) + " " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var parts = new List<string> { when };
+        if (from is not null)
+        {
+            parts.Add(T("from “" + from + "”", "来自「" + from + "」"));
+        }
+
+        if (archived)
+        {
+            parts.Add(SourceArchived);
+        }
+
+        return string.Join(" · ", parts);
+    }
     /// <summary>
     /// When a conversation started, in local time, dated as <see cref="DayLabel"/> dates a day: the year only when it is
     /// not this year ("Started Nov 22 01:07", "Started Nov 22, 2025 01:07"). <paramref name="today"/> defaults to the local day.
