@@ -18,6 +18,11 @@ public static partial class UiText
 
     // The details of a selected dot (requirements v0.33 §10.10.4) and the legend.
     public static string RecapHeading => T("Recap", "回顾");
+
+    // The summary network's filter (requirements §10.10.4): how many dots it keeps.
+    public static string RecapFilter(int count) => T($"With recaps ({count})", $"有回顾 ({count})");
+
+    public static string RecapFilterTip => T("Fade the dots without a recap", "淡化没有回顾的点");
     public static string RecapCaption => T("Written by AI from this conversation: a hint, not a summary.", "AI 根据这段会话写的提示，不是总结。");
     public static string RecapOlder => T("Written before the latest answers.", "写于最近的回答之前。");
     public static string RecapOpenQuestions(int count) => T($"Questions left open ({count})", $"未解决的问题（{count}）");

@@ -243,6 +243,12 @@ public sealed class SummaryNetworkCanvas : Control
 
         public HashSet<ConversationId> Focus { get; } = canvas.LinkFocus();
 
+        /// <summary>The dots the 有回顾 filter keeps while it is on (requirements §10.10.4); null while it is off.</summary>
+        public IReadOnlySet<ConversationId>? Kept { get; } = page.Kept;
+
+        /// <summary>The filter fades this dot: it is on and the dot has no recap.</summary>
+        public bool FilteredOut(ConversationId node) => Kept is { } kept && !kept.Contains(node);
+
         /// <summary>Each dot's hit box at its drawn place: what words on a line keep clear of.</summary>
         public IReadOnlyList<Rect> DotBoxes => _dotBoxes ??= [.. page.Nodes.Select(n => canvas.HitBoxOf(n, Drawn[n.Id], Zoom))];
     }
@@ -415,7 +421,7 @@ public sealed class SummaryNetworkCanvas : Control
                 SummaryRing = node.HasSummary,
                 OpenRing = node.HasOpenRing,
                 OpenBadge = node.OpenMark == OpenQuestionMark.SmallCircle,
-                Dimmed = focus.Count > 0 && !focus.Contains(node.Id) && !linkEnds.Contains(node.Id),
+                Dimmed = (focus.Count > 0 && !focus.Contains(node.Id) && !linkEnds.Contains(node.Id)) || pass.FilteredOut(node.Id),
             };
         })];
     }
@@ -472,7 +478,7 @@ public sealed class SummaryNetworkCanvas : Control
                     : 0,
                 Curved = edge.Curved,
                 Timeline = timeline,
-                Dimmed = focus.Count > 0 && !(focus.Contains(edge.From) && focus.Contains(edge.To)),
+                Dimmed = (focus.Count > 0 && !(focus.Contains(edge.From) && focus.Contains(edge.To))) || pass.FilteredOut(edge.From) || pass.FilteredOut(edge.To),
             };
         })];
     }
@@ -518,7 +524,7 @@ public sealed class SummaryNetworkCanvas : Control
                 }
             }
 
-            return new LinkPaint(link, from, to, active) { Note = note, Label = label, NoteBounds = bounds, Dimmed = focused && !touchesSelected && link.Id != HoveredLink };
+            return new LinkPaint(link, from, to, active) { Note = note, Label = label, NoteBounds = bounds, Dimmed = (focused && !touchesSelected && link.Id != HoveredLink) || pass.FilteredOut(link.A) || pass.FilteredOut(link.B) };
         })];
     }
 
@@ -796,15 +802,17 @@ public sealed class SummaryNetworkCanvas : Control
             Faded(link.Dimmed, () => context.DrawLine(palette.LinkPen(link.Active), link.From, link.To));
         }
 
-        // While a dot with links is selected, suggestions, recommended nodes and dates fade too, unless they involve it.
+        // While a dot with links is selected, suggestions, recommended nodes and dates fade too, unless they involve it. While
+        // the 有回顾 filter is on they fade too: none of them is a dot with a recap.
         var focusSet = pass.Focus;
-        var fading = focusSet.Count > 0;
+        var filtering = pass.Kept is not null;
+        var fading = focusSet.Count > 0 || filtering;
         var selectedNow = _page.Session.Selected;
 
         // Pending link suggestions: light and dash-dotted beside the links; their words come last with the notes.
         foreach (var suggestion in suggestions)
         {
-            Faded(fading && suggestion.Suggestion.A != selectedNow && suggestion.Suggestion.B != selectedNow,
+            Faded(filtering || (fading && suggestion.Suggestion.A != selectedNow && suggestion.Suggestion.B != selectedNow),
                 () => context.DrawLine(palette.LinkSuggestionPen(suggestion.Active), suggestion.From, suggestion.To));
         }
 
@@ -868,7 +876,7 @@ public sealed class SummaryNetworkCanvas : Control
 
         foreach (var caption in captions)
         {
-            Faded(fading && caption.Caption.Members.Count > 0 && !focusSet.Contains(caption.Caption.Members[0]), () => context.DrawText(caption.Text, caption.Origin));
+            Faded(caption.Caption.Members.Count > 0 && ((focusSet.Count > 0 && !focusSet.Contains(caption.Caption.Members[0])) || pass.FilteredOut(caption.Caption.Members[0])), () => context.DrawText(caption.Text, caption.Origin));
         }
 
         foreach (var link in links.Where(l => l.Note is not null))
@@ -882,7 +890,7 @@ public sealed class SummaryNetworkCanvas : Control
             });
         }
 
-        foreach (var suggestion in suggestions.Where(s => s.Text is not null && !(fading && s.Suggestion.A != selectedNow && s.Suggestion.B != selectedNow)))
+        foreach (var suggestion in suggestions.Where(s => s.Text is not null && !filtering && !(fading && s.Suggestion.A != selectedNow && s.Suggestion.B != selectedNow)))
         {
             // "建议 · note" in a dashed frame (a link's note has a solid one), so the two never read alike.
             context.DrawRectangle(palette.Background, null, suggestion.LabelBounds, 4, 4);

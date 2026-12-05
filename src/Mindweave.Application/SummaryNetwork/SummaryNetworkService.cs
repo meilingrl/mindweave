@@ -49,6 +49,9 @@ public sealed record SummaryNetworkNode(
     public int OpenQuestions { get; init; }
 
     public bool HasOpenQuestions => OpenQuestions > 0;
+
+    /// <summary>Its conversation has a recap, with questions left open or not: what the 有回顾 filter keeps (requirements §10.10.4).</summary>
+    public bool HasRecap { get; init; }
 }
 
 public enum SummaryNetworkEdgeKind
@@ -103,6 +106,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
                     OtherTitles = [ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion), entry.Current.Title],
                     Import = marks.GetValueOrDefault(id),
                     OpenQuestions = recapMarks.GetValueOrDefault(id).OpenQuestions,
+                    HasRecap = recapMarks.ContainsKey(id),
                 });
                 continue;
             }
@@ -120,6 +124,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
                 IsUnexplored = item.IsUnexplored,
                 Import = marks.GetValueOrDefault(id),
                 OpenQuestions = recapMarks.GetValueOrDefault(id).OpenQuestions,
+                HasRecap = recapMarks.ContainsKey(id),
             });
         }
 

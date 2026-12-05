@@ -31,7 +31,7 @@ This directory records the choices that the handoff document lets implementers r
 | Document | Content |
 | --- | --- |
 | [Summary network: every conversation a dot, and the timeline](session-network.md) | Conversations as dots, the spatial view and the timeline, quiet links, exploration places; what the owner decided |
-| [Return and review](return-and-review.md) | Approved 2026-11-26 (D-044), increments 1 to 3 built (0.7.7, 0.7.9, 0.7.13) and R2 by actions (0.7.20, D-060): a recap for a rested conversation the user acted on (key points and questions left open), where it shows on coming back (the branch entry, new exploration, the network's details and a dashed ring), Extend on a chosen dot, a summary of a conversation with its branches, failure cases, acceptance scenarios and five increments |
+| [Return and review](return-and-review.md) | Approved 2026-11-26 (D-044), increments 1 to 3 built (0.7.7, 0.7.9, 0.7.13) R2 by actions (0.7.20, D-060) and its filter (0.7.21): a recap for a rested conversation the user acted on (key points and questions left open), where it shows on coming back (the branch entry, new exploration, the network's details and a dashed ring), Extend on a chosen dot, a summary of a conversation with its branches, failure cases, acceptance scenarios and five increments |
 
 ## Sharing
 

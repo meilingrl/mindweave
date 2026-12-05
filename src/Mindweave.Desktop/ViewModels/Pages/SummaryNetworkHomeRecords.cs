@@ -43,6 +43,9 @@ public sealed record NodeView(ConversationId Id, string ShortTitle, string Displ
     /// <summary>Its recap left questions open (requirements v0.46 §10.10.4), marked or not.</summary>
     public bool HasOpenQuestions { get; init; }
 
+    /// <summary>Its conversation has a recap: the 有回顾 filter keeps it (requirements §10.10.4).</summary>
+    public bool HasRecap { get; init; }
+
     /// <summary>The mark drawn for its questions left open: the one the user chose (D-056), or none when it has none.</summary>
     public OpenQuestionMark OpenMark { get; init; } = OpenQuestionMark.None;
 
