@@ -287,6 +287,15 @@ public sealed partial class Composer : ViewModels.Quotes.IQuotePictureSource
         }
     }
 
+    /// <summary>Removes every attachment from the draft, as its × would, before the input box is filled anew.</summary>
+    public void ClearAttachments()
+    {
+        foreach (var chip in Attachments.ToList())
+        {
+            RemoveChip(chip);
+        }
+    }
+
     private void RemoveChip(AttachmentChip chip)
     {
         Attachments.Remove(chip);

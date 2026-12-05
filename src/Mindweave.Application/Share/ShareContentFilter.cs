@@ -40,10 +40,13 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
 
     /// <summary>
     /// Each question with the answer that stands: its latest attempt that ended with any text. While an answer is being
-    /// generated the share goes up to the last finished one, so a question not answered yet is left out (§9).
+    /// generated the share goes up to the last finished one, so a question not answered yet is left out (§9). A question
+    /// taken back and its attempts are left out too (D-061); a shared branch that left from one of them starts after the
+    /// message before, as from an attempt replaced.
     /// </summary>
     private IEnumerable<ExchangeMessage> Messages(IReadOnlyList<Message> ordered)
     {
+        ordered = ConversationRules.Standing(ordered);
         var end = ConversationRules.HasUnfinishedAnswer(ordered)
             ? ordered.LastOrDefault(m => m.Role == MessageRole.Assistant && m.IsFinished)?.Seq ?? -1
             : int.MaxValue;

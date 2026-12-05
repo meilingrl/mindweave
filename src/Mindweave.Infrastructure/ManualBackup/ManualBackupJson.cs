@@ -21,6 +21,11 @@ internal static class ManualBackupJson
         }
 
         SharePage.WriteIfAny(json, "supersedes", message.Supersedes?.ToString());
+        if (message.TakenBackAt is { } takenBack)
+        {
+            json.WriteString("taken_back_at", SharePage.Instant(takenBack));
+        }
+
         SharePage.WriteIfAny(json, "error", message.Error is { } error ? SharePage.Name(error) : null);
         SharePage.WriteIfAny(json, "model", message.Model);
         json.WriteStartArray("blocks");

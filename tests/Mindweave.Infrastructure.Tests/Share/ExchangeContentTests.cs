@@ -62,6 +62,23 @@ public sealed class ExchangeContentTests
 
     private static IReadOnlyList<ExchangeMessage> Shared(ExchangeDocument document) => document.Conversations.Single(c => c.Id == RootId).Content!.Messages;
 
+    /// <summary>A question taken back (D-061) and its attempts are left out; a branch that left from one starts after the message before.</summary>
+    [Fact]
+    public void A_question_taken_back_is_left_out_with_its_attempts()
+    {
+        var question = Question("Q1");
+        var answer = Answer("A1");
+        var takenBack = Question("Taken back") with { TakenBackAt = Day };
+        var stopped = Answer("Half", MessageState.Stopped);
+        var again = Question("Q2");
+        var second = Answer("A2");
+
+        var document = Build([question, answer, takenBack, stopped, again, second], From(stopped, "Half"));
+
+        Assert.Equal([question.Id, answer.Id, again.Id, second.Id], Shared(document).Select(m => m.Id));
+        Assert.Equal(answer.Id, document.Conversations.Single(c => c.Id == BranchId).Content!.Source!.Message);
+    }
+
     [Fact]
     public void It_is_of_kind_content_and_its_names_are_the_apps()
     {

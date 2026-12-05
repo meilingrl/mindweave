@@ -406,6 +406,16 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
 - Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; you confirmed them. You confirmed requirements v0.53, which drops the reason line, on 2026-12-05 ("Confirm"). The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
 
+## D-061 A question whose answer did not complete can be taken back and sent again (you, 2026-12-05)
+
+- **Taking back** (requirements v0.50, §6.2). On the last question whose answer did not complete (stopped, failed, interrupted, or canceled while queued), “撤回并编辑” (Take back and edit) returns its text, attachments and quotes to the input box, to be edited and sent as a new question. The question taken back and its attempts are not rewritten or deleted (MW-C01 stands): they fold into one line “已撤回的提问”, stay readable with their branch entries, and are no longer sent as history or summarized.
+- **Only when the answer did not complete** (you: "Only if not completed"). A completed answer keeps “重新生成” (Regenerate); it does not get taking back.
+- **Confirmed.** You answered "Confirm" to the wording through the decisions desk on 2026-12-05, and "Confirm" to the architecture: the glossary row for take back, the Message row and the attempts rule of §5.
+- **Icon only, after copy.** The first look did not pass: you asked for no words, just the icon, and the order copy then edit. The question's row reads time · copy · ✎, and the pencil's tooltip gives the name and what it does. You passed this look on 2026-12-05 ("This is ok").
+- **A copy elsewhere keeps the question.** Taking back after the conversation was shared or copied by a manual backup does not reach that copy; you accepted this "for now" (sharing-backup.md §10).
+- **Migration 27 may reach the real data** once `scripts/daily.sh trial` opens a copy of your data after the upgrade with nothing wrong (you: "Yes, if the trial opens"), as for migrations 24 and 26. The number goes by merge order.
+- **Hand test and trial passed.** You passed the hand test, all steps ("pass"), on the trial of 4f3a4ee on 2026-12-05; the trial upgraded a copy of your data to migration 27 and opened it with no storage or upgrade errors.
+
 ## D-062 What holds for every later question is said in the context details (you, 2026-12-05)
 
 - **Moved off the answers** (requirements v0.51, §9.6, §10.4.3, §10.11.2). That earlier conversation goes as a context summary, and how earlier attachments go out, hold for every later question, so they are said once, in the context details behind the context ring, not under each answer. An answer's note covers only its own question's attachments and quoted pictures.

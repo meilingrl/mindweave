@@ -906,5 +906,10 @@ internal static class SchemaMigrations
             -- no table changes; the version rises because a build before it cannot read the two names (D-042).
             SELECT 1;
             """),
+        Migration.Sql(27, "questions taken back", """
+            -- Taking a question back (requirements v0.50 §6.2, architecture §5, D-061): the last question whose answer did not
+            -- complete returns to the input box. It is marked, never edited: when it was taken back. Only a question can be.
+            ALTER TABLE message ADD COLUMN taken_back_at INTEGER CHECK (taken_back_at IS NULL OR role = 'user');
+            """),
     ];
 }

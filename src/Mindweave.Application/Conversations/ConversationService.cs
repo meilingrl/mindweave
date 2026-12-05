@@ -492,6 +492,35 @@ public sealed partial class ConversationService : IConversations
     }
 
     /// <summary>
+    /// Takes the last question back to edit and send again (requirements v0.50 §6.2, D-061): it is marked, never edited, and
+    /// with its attempts it leaves what later questions send. Its attachments return to <paramref name="draft"/>, the
+    /// conversation's input box, in the same write; its text and quotes are the caller's to put back, from the question
+    /// returned. Null when it may not be taken back (any more): not the last question, an answer that completed or is still
+    /// running, or a conversation hidden by an archive or deleted. A received conversation never offers it.
+    /// </summary>
+    public async Task<Message?> TakeBackAsync(ConversationId id, MessageId question, DraftSlot? draft, CancellationToken cancellationToken)
+    {
+        _health.ThrowIfBlocked();
+        Message marked;
+        try
+        {
+            marked = await _store.TakeBackAsync(id, question, _clock.UtcNow, draft, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is AnswerInProgressException or ConversationArchivedException or ConversationMissingException)
+        {
+            return null;
+        }
+        catch (StorageWriteException ex)
+        {
+            _health.Report(ex);
+            throw;
+        }
+
+        Notify.All(ConversationChanged, this, id, _logger);
+        return marked;
+    }
+
+    /// <summary>
     /// What an accepted question sends, decided before anything is stored: the answer's task with the frozen model, the context
     /// plan and budget (with room for a run), the inputs and the run plan.
     /// </summary>

@@ -123,6 +123,7 @@ public static class ManualBackupDocument
             {
                 CompletedAt = message.CompletedAt?.ToUniversalTime(),
                 Supersedes = message.Supersedes,
+                TakenBackAt = message.TakenBackAt?.ToUniversalTime(),
                 Error = message.ErrorKind,
                 Model = stored.Models.GetValueOrDefault(message.Id),
                 Run = stored.Runs.TryGetValue(message.Id, out var run) ? Run(run) : null,

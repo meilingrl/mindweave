@@ -19,6 +19,52 @@ public static partial class ConversationRules
     private static readonly char[] TitleTrailing = ['。', '.', '！', '!', '？', '?', '：', ':', '；', ';', '，', ','];
 
     /// <summary>
+    /// The messages that stand: all but the questions taken back and their attempts (requirements v0.50 §6.2). They stay
+    /// readable, folded, but nothing that reads the conversation as history takes them: the context, summaries, recaps,
+    /// shares.
+    /// </summary>
+    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        return ordered.Any(m => m.IsTakenBack) ? [.. ordered.Where(m => !TakenBackTurns(ordered).Contains(m.Id))] : ordered;
+    }
+
+    /// <summary>Every message of a turn taken back: the question and the answers after it, until the next question.</summary>
+    public static IReadOnlySet<MessageId> TakenBackTurns(IReadOnlyList<Message> ordered)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        var result = new HashSet<MessageId>();
+        var inTurn = false;
+        foreach (var message in ordered)
+        {
+            if (message.Role == MessageRole.User)
+            {
+                inTurn = message.IsTakenBack;
+            }
+
+            if (inTurn)
+            {
+                result.Add(message.Id);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The question may be taken back (requirements v0.50 §6.2, D-061): it is the last question, not taken back already, and
+    /// its last answer finished without completing (stopped, failed, interrupted, or cancelled while queued). A completed
+    /// answer is regenerated instead.
+    /// </summary>
+    public static bool CanTakeBack(IReadOnlyList<Message> ordered, MessageId question)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        var last = ordered.LastOrDefault(m => m.Role == MessageRole.User);
+        return last is { IsTakenBack: false } && last.Id == question
+            && ordered[^1] is { Role: MessageRole.Assistant, IsFinished: true } answer && answer.State != MessageState.Complete;
+    }
+
+    /// <summary>
     /// Messages sent as history: every user question, followed by the latest attempt at answering it that has text,
     /// however it ended (decision D-051: the model gets the text the user sees). An attempt with no text leaves the one
     /// before it in place, as a share shows it; two attempts at one question are never both sent.
@@ -28,7 +74,7 @@ public static partial class ConversationRules
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new List<Message>(ordered.Count);
         Message? latestAnswer = null;
-        foreach (var message in ordered)
+        foreach (var message in Standing(ordered))
         {
             if (message.Role == MessageRole.User)
             {
@@ -55,11 +101,14 @@ public static partial class ConversationRules
         }
     }
 
-    /// <summary>The newest answer, which is the only one that may be retried or regenerated (U4).</summary>
+    /// <summary>
+    /// The newest answer, which is the only one that may be retried or regenerated (U4); none when the last question was
+    /// taken back, since a new one is on its way.
+    /// </summary>
     public static Message? LastAnswer(IReadOnlyList<Message> ordered)
     {
         ArgumentNullException.ThrowIfNull(ordered);
-        return ordered.Count > 0 && ordered[^1].Role == MessageRole.Assistant ? ordered[^1] : null;
+        return ordered.Count > 0 && ordered[^1].Role == MessageRole.Assistant && !TakenBackTurns(ordered).Contains(ordered[^1].Id) ? ordered[^1] : null;
     }
 
     public static bool CanRetry(IReadOnlyList<Message> ordered, MessageId answer) =>

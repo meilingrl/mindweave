@@ -18,6 +18,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.25 · 2026-12-05
+
+- Added taking a question back (requirements v0.50 §6.2, D-061): on the last question whose answer did not complete (stopped, failed, interrupted or canceled while queued), a pencil after copy, “撤回并编辑” in its tooltip, puts its text, attachments and quotes back in the input box to edit and send again. A draft already there is replaced only after you confirm. The question and its attempts fold into one quiet line 「已撤回的提问」 that opens to show them dimmed; they are no longer sent as history, summarized, recapped or shared. Sent messages are still never rewritten. You passed the look and the hand test
+- Changed the data: migration v27 marks a question taken back. Manual backups and shares carry the mark; a question taken back after its conversation was shared or copied stays as it was in that copy (a known limit you accepted for now)
+- Try: `scripts/daily.sh trial`, then stop an answer while it is writing and click the pencil under its question
+- Not verified: Windows, until CI runs on this push. Migration v27 opened a copy of your data cleanly in the trial of 4f3a4ee; it reaches your real data at the next `scripts/daily.sh publish --accept-upgrade`
+
 ## 0.7.24 · 2026-12-05
 
 - Changed the details of a dot in the summary network (D-063; direction A of three, chosen from the pictures). The title is bold; under it the marks and one line, 开始于 … · 来自「…」; the first question is a two-line quote with 展开; 打开总结 and 回到会话 sit side by side before anything else. Below, sections with real headings split by a hairline: 回顾 (写回顾 or 回顾已是最新 at the right of the heading), 未解决的问题 with its count, 来源 on one line, 关联; 关联到… and 分享… come together at the end. One type scale for the panel: headings in the text colour, body text with room between lines, footnotes small and muted. You passed the pictures
