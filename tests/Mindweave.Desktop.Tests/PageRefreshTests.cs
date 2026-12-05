@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
+using Mindweave.Core.Models;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
@@ -76,6 +77,61 @@ public class PageRefreshTests
         await settings.Model.Loaded;
         Assert.Equal("我正在改的", settings.Model.Model);
         window.Close();
+    }
+
+    /// <summary>
+    /// Health check 0.7, C3-7: the cache lifetime and the protocol are part of what is being edited. A choice made in either
+    /// alone is not put back by the read when Settings is shown again.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_changed_cache_lifetime_is_kept_when_the_settings_page_is_shown_again()
+    {
+        var model = await ShownAgainAsync(ChatProtocol.Messages, form =>
+        {
+            form.IsAdvancedOpen = true;
+            form.CacheLifetime = CacheLifetime.FiveMinutes;
+        });
+
+        Assert.Equal(CacheLifetime.FiveMinutes, model.CacheLifetime);
+    }
+
+    /// <inheritdoc cref="A_changed_cache_lifetime_is_kept_when_the_settings_page_is_shown_again" />
+    [AvaloniaFact]
+    public async Task A_changed_protocol_is_kept_when_the_settings_page_is_shown_again()
+    {
+        var model = await ShownAgainAsync(ChatProtocol.ChatCompletions, form => form.Protocol = ChatProtocol.Messages);
+
+        Assert.Equal(ChatProtocol.Messages, model.Protocol);
+    }
+
+    /// <summary>
+    /// A saved model with declared capabilities (so a protocol change keeps the two switches as shown), Settings shown,
+    /// <paramref name="change"/> made, then Explore and Settings again: the form as it is after the read.
+    /// </summary>
+    private static async Task<ModelSettingsViewModel> ShownAgainAsync(ChatProtocol protocol, Action<ModelSettingsViewModel> change)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await app.StartWithWorkspaceAsync("火车");
+        var capabilities = ModelCapabilities.DefaultsFor(protocol) with { ToolCalls = true };
+        await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
+            new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities) { Protocol = protocol },
+            CancellationToken.None);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        window.UpdateLayout();
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        await settings.Model.Loaded;
+
+        change(settings.Model);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Explore);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        window.UpdateLayout();
+        await settings.Model.Loaded;
+
+        Assert.Same(settings, app.Workbench.CurrentPage);
+        window.Close();
+        return settings.Model;
     }
 
     /// <summary>Health check 2026-11-12, gap-schema-2: settings pointing at a key no longer stored say so instead of "saved".</summary>
