@@ -28,6 +28,7 @@ public sealed partial class AppStartup : IDisposable
     private readonly LanguageSwitch _language;
     private readonly SummaryNetwork.SummaryNetworkDetails _summaryNetworkDetails;
     private readonly Application.Recaps.IRecapChecks _recaps;
+    private readonly Application.MeaningSearch.IMeaningIndex _meaningIndex;
     private readonly TextWidth _textWidth;
     private readonly Application.AppEnvironment _environment;
     private readonly DiagnosticPackageViewModel _diagnostics;
@@ -53,6 +54,7 @@ public sealed partial class AppStartup : IDisposable
         LanguageSwitch language,
         SummaryNetwork.SummaryNetworkDetails summaryNetworkDetails,
         Application.Recaps.IRecapChecks recaps,
+        Application.MeaningSearch.IMeaningIndex meaningIndex,
         TextWidth textWidth,
         Application.AppEnvironment environment,
         DiagnosticPackageViewModel diagnostics,
@@ -63,6 +65,7 @@ public sealed partial class AppStartup : IDisposable
         _language = language;
         _summaryNetworkDetails = summaryNetworkDetails;
         _recaps = recaps;
+        _meaningIndex = meaningIndex;
         _textWidth = textWidth;
         _onboarding = onboarding;
         _models = models;
@@ -317,6 +320,7 @@ public sealed partial class AppStartup : IDisposable
             case StartupOutcome.NeedsFirstWorkspace:
                 _root.Show(Onboarding(await ReadOnboardingAsync()));
                 _recaps.Start();
+                _meaningIndex.Start();
                 break;
             case StartupOutcome.ReadyToWork ready:
                 _workbench.Initialize(ready.Workspaces, ready.LastLocation);
@@ -324,6 +328,9 @@ public sealed partial class AppStartup : IDisposable
 
                 // Recaps are checked now and once an hour (requirements v0.33 §10.10.1); the check reads stored times only.
                 _recaps.Start();
+
+                // The index for search by meaning is brought up to date in idle slots (requirements §10.11.3, item 4).
+                _meaningIndex.Start();
 
                 // A workspace exists, so the guide is behind the user (or predates it): never shown again, even once
                 // the last workspace is deleted. Written in the background: a slow store never holds up the workbench.

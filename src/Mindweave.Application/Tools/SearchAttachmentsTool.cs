@@ -13,9 +13,11 @@ namespace Mindweave.Application.Tools;
 /// <summary>
 /// 检索附件 (requirements §10.4.4, architecture §15.6 <c>search_attachments</c>): keyword search over the chunks of the
 /// resources in scope (attachments and earlier tool results of the conversation's frozen chain), or reading one part of one
-/// of them. A search returns short excerpts with each part's handle; reading returns that part's whole text.
+/// of them. A search returns short excerpts with each part's handle; reading returns that part's whole text. With a model for
+/// search by meaning (requirements §10.11.3, item 7) the chunks are also searched by meaning, and the two rankings are merged
+/// by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
-public sealed partial class SearchAttachmentsTool(IResourceStore resources) : ITool
+public sealed partial class SearchAttachmentsTool(IResourceStore resources, MeaningSearch.MeaningSearchService? meaning = null) : ITool
 {
     public const string ToolName = "search_attachments";
 
@@ -144,29 +146,39 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources) : IT
     {
         var fts = SearchTerms.Query(query);
         var inScope = scope.Resources;
-        if (fts is null || inScope.Count == 0)
+        if (inScope.Count == 0)
         {
-            return Nothing(query);
+            return Nothing(query, MeaningSearch.MeaningOutcome.NotUsed);
         }
 
-        var ranked = await resources.SearchChunksAsync(inScope, fts, cancellationToken).ConfigureAwait(false);
-        if (ranked.Count == 0)
+        var byMeaning = meaning is null
+            ? MeaningSearch.MeaningResult.NotUsed
+            : await meaning.ChunksAsync(scope.Workspace, inScope, query, MaxHits * 2, cancellationToken).ConfigureAwait(false);
+        var ranked = fts is null ? new Dictionary<ResourceId, IReadOnlyList<int>>() : await resources.SearchChunksAsync(inScope, fts, cancellationToken).ConfigureAwait(false);
+        if (ranked.Count == 0 && byMeaning.Hits.Count == 0)
         {
-            return Nothing(query);
+            return Nothing(query, byMeaning.Outcome);
         }
 
         // Best match of each resource first, then the second of each, and so on: one long attachment does not crowd out the rest.
-        var picks = new List<(ResourceId Resource, int Ordinal)>();
-        for (var round = 0; picks.Count < MaxHits && ranked.Values.Any(r => r.Count > round); round++)
+        var byKeyword = new List<(ResourceId Resource, int Ordinal)>();
+        for (var round = 0; byKeyword.Count < MaxHits * 2 && ranked.Values.Any(r => r.Count > round); round++)
         {
             foreach (var (resource, ordinals) in ranked.OrderBy(r => r.Key.ToString(), StringComparer.Ordinal))
             {
-                if (ordinals.Count > round && picks.Count < MaxHits)
+                if (ordinals.Count > round && byKeyword.Count < MaxHits * 2)
                 {
-                    picks.Add((resource, ordinals[round]));
+                    byKeyword.Add((resource, ordinals[round]));
                 }
             }
         }
+
+        // Merged by rank with the chunks closest in meaning (requirements §10.11.3, item 5).
+        List<(ResourceId Resource, int Ordinal)> byVector = [.. byMeaning.Hits
+            .Select(h => ResourceId.TryParse(h.Owner, out var id) ? (id, h.Part) : (default(ResourceId?), h.Part))
+            .Where(h => h.Item1 is not null)
+            .Select(h => (h.Item1!.Value, h.Part))];
+        var picks = MeaningSearch.RankFusion.Merge(byKeyword, byVector).Take(MaxHits).ToList();
 
         var ids = picks.Select(p => p.Resource).Distinct().ToList();
         var chunks = await resources.GetChunksAsync(ids, cancellationToken).ConfigureAwait(false);
@@ -208,7 +220,7 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources) : IT
             }
         }
 
-        return new ToolOutput(body.ToString().TrimEnd(), T("Found " + Plural(n, "excerpt", "excerpts"), $"找到 {n} 段"), provenance, findings) { Numbers = numbers };
+        return new ToolOutput(body.ToString().TrimEnd(), T("Found " + Plural(n, "excerpt", "excerpts"), $"找到 {n} 段") + SearchSummariesTool.MeaningNote(byMeaning.Outcome), provenance, findings) { Numbers = numbers };
     }
 
     /// <summary>
@@ -243,8 +255,8 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources) : IT
     [System.Text.RegularExpressions.GeneratedRegex(@"(?m)^\[\d+\] ", System.Text.RegularExpressions.RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial System.Text.RegularExpressions.Regex EarlierNumber();
 
-    private static ToolOutput Nothing(string query) => new(
-        T($"Searching for \"{query}\" found no relevant passages.", $"检索“{query}”没有找到相关的段落。"), T("Nothing found", "没有找到"), ResourceProvenance.User, []);
+    private static ToolOutput Nothing(string query, MeaningSearch.MeaningOutcome outcome) => new(
+        T($"Searching for \"{query}\" found no relevant passages.", $"检索“{query}”没有找到相关的段落。"), T("Nothing found", "没有找到") + SearchSummariesTool.MeaningNote(outcome), ResourceProvenance.User, []);
 
     private static string NameOf(Resource resource) => resource.Origin == ResourceOrigin.Tool
         ? resource.Name ?? ToolResult

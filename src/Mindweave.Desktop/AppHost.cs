@@ -307,6 +307,7 @@ public sealed class AppSession : IInAppRestore, IInAppReset, IViewSession
             // R3, health check architecture-5).
             await root.GetRequiredService<Mindweave.Application.Storage.StorageHealth>().StopAsync().ConfigureAwait(false);
             await root.GetRequiredService<Mindweave.Application.Recaps.RecapService>().StopAsync().ConfigureAwait(false);
+            await root.GetRequiredService<Mindweave.Application.MeaningSearch.MeaningIndex>().StopAsync().ConfigureAwait(false);
             await root.GetRequiredService<Mindweave.Application.Storage.ISaveBeforeClose>().SaveAsync().ConfigureAwait(false);
         }
         finally

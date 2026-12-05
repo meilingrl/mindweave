@@ -94,6 +94,16 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// <summary>The page reader (phase 3): a table of pages, no network.</summary>
     public FakePageFetcher Pages { get; } = new();
 
+    /// <summary>The embedding service of search by meaning (requirements §10.11.3): vectors by meaning groups, no network.</summary>
+    public FakeEmbeddingClient Embeddings { get; } = new();
+
+    /// <summary>The index for search by meaning; built by hand with <see cref="Application.MeaningSearch.MeaningIndex.BuildAsync"/>.</summary>
+    public Application.MeaningSearch.MeaningIndex MeaningIndex => _services.GetRequiredService<Application.MeaningSearch.MeaningIndex>();
+
+    public Application.MeaningSearch.MeaningSearchService MeaningSearch => _services.GetRequiredService<Application.MeaningSearch.MeaningSearchService>();
+
+    public IEmbeddingStore EmbeddingStore => _services.GetRequiredService<IEmbeddingStore>();
+
     /// <summary>设置 › 工具 › 网络搜索.</summary>
     public Application.Preferences.IWebSearchSettings WebSearch => _services.GetRequiredService<Application.Preferences.IWebSearchSettings>();
 
@@ -462,6 +472,16 @@ internal sealed class ChatHarness : IAsyncDisposable
         services.AddSingleton(global::Mindweave.Infrastructure.Credentials.CredentialStores.Limited(credentials, CredentialWait, TimeProvider.System));
         services.AddSingleton<Application.Tools.ISearchProvider>(Search);
         services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
+        services.AddSingleton<Application.Ai.IEmbeddingClient>(Embeddings);
+        // Built by hand; a failed pass waits a moment, not minutes.
+        services.AddSingleton(new Application.MeaningSearch.MeaningIndexOptions
+        {
+            BuildAtStart = false,
+            FirstPause = TimeSpan.FromMilliseconds(50),
+            LongestPause = TimeSpan.FromMilliseconds(200),
+            FirstRateWait = TimeSpan.FromMilliseconds(20),
+            LongestRateWait = TimeSpan.FromMilliseconds(80),
+        });
         services.AddSingleton<Application.Share.IShareMarkdown>(new PlainMarkdown()); // The app's own is in Desktop.
         services.AddSingleton(new StorageHealthOptions { RetryInterval = storageRetry ?? TimeSpan.FromMilliseconds(50) });
         services.AddSingleton(TestMcpOptions);

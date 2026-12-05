@@ -391,6 +391,7 @@ public static partial class UiText
         UsagePurpose.LinkSuggestion => T("Link suggestions", "关联建议"),
         UsagePurpose.Recap => T("Recaps", "回顾"),
         UsagePurpose.AttachmentSummary => T("Attachment digests", "附件摘要"),
+        UsagePurpose.MeaningSearch => T("Search by meaning", "语义检索"),
         _ => T("Other", "其他"),
     };
 
@@ -405,6 +406,7 @@ public static partial class UiText
         UsagePurpose.LinkSuggestion => T("AI link suggestions, requested only when you click “Suggest links”", "AI 建议关联，只在点“建议关联”时请求"),
         UsagePurpose.Recap => T("Recaps of conversations that have rested, written in the background", "为放置了一段时间的会话在后台写回顾"),
         UsagePurpose.AttachmentSummary => T("Digests of longer attachments, generated once per attachment", "较长附件的摘要，每个附件只生成一次"),
+        UsagePurpose.MeaningSearch => T("Embedding requests: building the index once, then new content and the words of each search", "向量请求：建立一次索引，之后是新内容和每次检索的词"),
         _ => T("Other purposes recorded by a newer version", "新版本记录的其他用途"),
     };
 

@@ -1,0 +1,200 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Models;
+using Mindweave.Application.Storage;
+using Mindweave.Core.Models;
+using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.ViewModels.Conversations;
+using Mindweave.Desktop.ViewModels.Pages;
+using Mindweave.Desktop.Views.Pages;
+using static Mindweave.Desktop.Tests.UiTree;
+
+namespace Mindweave.Desktop.Tests;
+
+/// <summary>
+/// The model for search by meaning in 设置 › 模型连接 (requirements §10.11.3, items 1 and 2; design ask-anywhere.md §7): an
+/// embedding model is added with its kind, chosen under 语义检索, and one elsewhere is turned on only after the user has seen
+/// what will be sent.
+/// </summary>
+[Collection(Text.LanguageTests.Name)]
+public class MeaningSearchUiTests
+{
+    private const string Local = "http://localhost:11434/v1";
+
+    private static ModelSettingsService Models(DesktopHarness app) => app.Services.GetRequiredService<ModelSettingsService>();
+
+    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
+    {
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        await settings.Model.Loaded;
+        await settings.Connections!.Loaded;
+        return settings;
+    }
+
+    private static Task<ModelSettings> AddEmbeddingAsync(DesktopHarness app, string url, string? key) =>
+        Models(app).SaveAsync(new ModelSettingsInput("Embed", url, "bge-m3", key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+
+    [AvaloniaFact]
+    public async Task An_embedding_model_added_in_the_form_is_listed_as_one_and_never_offered_for_answers()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = await OpenSettingsAsync(app);
+        var form = settings.Model;
+        await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
+        Assert.True(form.CanChooseKind);
+
+        form.BaseUrl = Local;
+        form.Model = "bge-m3";
+        form.IsEmbeddingKind = true;
+        Assert.False(form.ShowsChatFields);
+        await form.TestCommand.ExecuteAsync(null);
+        Assert.Equal(UiText.TestSucceeded, form.Status);
+        Assert.Equal(["OK"], Assert.Single(app.Embeddings.Requests).Texts);
+        await form.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(UiText.EmbeddingModelSaved, form.Status);
+        Assert.False(form.CanChooseKind);
+        var saved = (await Models(app).ListAsync(CancellationToken.None)).Single(m => m.Model == "bge-m3");
+        Assert.Equal(ModelKind.Embedding, saved.Kind);
+        Assert.Equal("fake-model", (await Models(app).GetAsync(CancellationToken.None))!.Model);
+        await UiWait.UntilAsync(() => settings.Connections.Connections.Count == 2);
+        var listed = settings.Connections.Connections.SelectMany(c => c.Models).Single(m => m.Settings.Model == "bge-m3");
+        Assert.Equal((UiText.EmbeddingModelSummary, false), (listed.Summary, listed.CanUse));
+        Assert.DoesNotContain(settings.Connections.BackgroundChoices, c => c.ModelConfigId == saved.ModelConfigId);
+        Assert.Contains(settings.Connections.EmbeddingChoices, c => c.ModelConfigId == saved.ModelConfigId);
+
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
+        await draft.Composer.ModelPicker!.Loaded;
+        Assert.DoesNotContain(draft.Composer.ModelPicker.Entries, e => e.Text == "bge-m3");
+    }
+
+    [AvaloniaFact]
+    public async Task A_model_on_this_computer_is_chosen_at_once_and_the_index_state_is_shown()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var embedding = await AddEmbeddingAsync(app, Local, null);
+        var settings = await OpenSettingsAsync(app);
+        var connections = settings.Connections!;
+        Assert.Null(connections.Embedding!.ModelConfigId);
+
+        connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
+        await connections.EmbeddingSaved;
+
+        Assert.Null(connections.MeaningConsent);
+        Assert.Equal(embedding.ModelConfigId, (await Models(app).GetEmbeddingAsync(CancellationToken.None))!.ModelConfigId);
+        await UiWait.UntilAsync(() => connections.MeaningIndexStatus is not null);
+    }
+
+    [AvaloniaFact]
+    public async Task A_model_elsewhere_is_turned_on_only_after_what_is_sent_was_shown()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var embedding = await AddEmbeddingAsync(app, "https://embed.example/v1", "sk-embed");
+        var settings = await OpenSettingsAsync(app);
+        var connections = settings.Connections!;
+        var choice = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
+
+        connections.Embedding = choice;
+        await connections.EmbeddingSaved;
+        Assert.Equal(UiText.MeaningSearchConsent("Embed", "embed.example", 0), connections.MeaningConsent);
+        Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
+
+        connections.CancelMeaningSearchCommand.Execute(null);
+        Assert.Null(connections.MeaningConsent);
+        Assert.Null(connections.Embedding!.ModelConfigId);
+        Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
+        Assert.Empty(app.Embeddings.Requests);
+
+        connections.Embedding = choice;
+        await connections.EmbeddingSaved;
+        await connections.ConfirmMeaningSearchCommand.ExecuteAsync(null);
+
+        Assert.Null(connections.MeaningConsent);
+        Assert.Equal(embedding.ModelConfigId, (await Models(app).GetEmbeddingAsync(CancellationToken.None))!.ModelConfigId);
+
+        connections.Embedding = connections.EmbeddingChoices[0];
+        await connections.EmbeddingSaved;
+        Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
+    }
+
+    /// <summary>
+    /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~MeaningSearchUiTests.Gallery</c>):
+    /// meaning-1-setting (chosen, index ready), meaning-2-consent (a model elsewhere, before it is turned on) and
+    /// meaning-3-form (adding an embedding model), in each theme and language.
+    /// </summary>
+    [AvaloniaTheory]
+    [Trait("Category", "Gallery")]
+    [InlineData("Light", UiLanguage.English)]
+    [InlineData("Dark", UiLanguage.English)]
+    [InlineData("Light", UiLanguage.Chinese)]
+    [InlineData("Dark", UiLanguage.Chinese)]
+    public async Task Gallery(string theme, UiLanguage language)
+    {
+        Assert.SkipWhen(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")), "Screenshots only.");
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = app.ShowWindow(1100, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+            var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
+            var workspace = await app.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
+            var pasted = await app.Services.GetRequiredService<Application.Resources.ResourceService>().AttachPasteAsync(
+                DraftSlot.NewExploration(workspace.Id), string.Join("\n\n", Enumerable.Repeat("第一段讲铁路的修建，第二段讲蒸汽机的发明。", 600)), CancellationToken.None);
+            Assert.True(pasted.IsCreated);
+            await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000), CancellationToken.None);
+            var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+            var remote = await Models(app).SaveAsync(new ModelSettingsInput("OpenAI", "https://api.openai.com/v1", "text-embedding-3-small", "sk-test") { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+            var settings = await OpenSettingsAsync(app);
+            var connections = settings.Connections!;
+            var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
+            var scroller = Find<ScrollViewer>(view, "Scroller");
+
+            void ShowAt(string name, double above)
+            {
+                window.UpdateLayout();
+                var target = Find<Control>(view, name);
+                scroller.Offset = new Vector(0, Math.Max(0, scroller.Offset.Y + target.TranslatePoint(default, scroller)!.Value.Y - above));
+                window.UpdateLayout();
+            }
+
+            connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == local.ModelConfigId);
+            await connections.EmbeddingSaved;
+            await UiWait.UntilAsync(() => connections.MeaningIndexStatus is not null);
+            ShowAt("MeaningSearchRow", 300);
+            Screenshots.Capture(window, $"meaning-1-setting-{look}");
+
+            connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == remote.ModelConfigId);
+            await connections.EmbeddingSaved;
+            ShowAt("MeaningSearchRow", 300);
+            Screenshots.Capture(window, $"meaning-2-consent-{look}");
+            connections.CancelMeaningSearchCommand.Execute(null);
+
+            await connections.AddConnectionCommand.ExecuteAsync(null);
+            settings.Model.SelectedProvider = ProviderPresets.Ollama;
+            settings.Model.Model = "bge-m3";
+            settings.Model.IsEmbeddingKind = true;
+            ShowAt("ModelFormHeading", 40);
+            Screenshots.Capture(window, $"meaning-3-form-{look}");
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+}
