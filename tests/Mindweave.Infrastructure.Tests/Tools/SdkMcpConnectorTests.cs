@@ -33,6 +33,22 @@ public class SdkMcpConnectorTests
             }
         });
 
+    /// <summary>
+    /// A server that exits at start can end the start in a write to its closed input: on macOS that is a broken pipe caused by a
+    /// <see cref="System.Net.Sockets.SocketException"/>, a <see cref="System.ComponentModel.Win32Exception"/> too. It is a
+    /// handshake that did not finish, not a command that could not run (McpRunFlowTests failed once on it, 2026-12-05).
+    /// </summary>
+    [Fact]
+    public void A_broken_pipe_to_a_server_that_exited_is_not_a_command_that_could_not_run()
+    {
+        var brokenPipe = new IOException("Broken pipe", new System.Net.Sockets.SocketException(32));
+        Assert.Null(SdkMcpConnector.CouldNotRun(new ModelContextProtocol.McpException("Failed to connect transport", brokenPipe)));
+        Assert.Null(SdkMcpConnector.CouldNotRun(brokenPipe));
+
+        var notFound = new System.ComponentModel.Win32Exception(2, "No such file or directory");
+        Assert.Same(notFound, SdkMcpConnector.CouldNotRun(new ModelContextProtocol.McpException("Failed to connect transport", notFound)));
+    }
+
     [Fact]
     public async Task A_local_server_lists_its_tools_and_answers_calls_in_its_own_folder()
     {
