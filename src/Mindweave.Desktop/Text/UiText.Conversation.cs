@@ -214,8 +214,8 @@ public static partial class UiText
     public static string TakeBack => T("Take back and edit", "撤回并编辑");
 
     public static string TakeBackTip => T(
-        "Puts this question back in the input box to edit and send again; it stays here, folded, and is no longer sent as history",
-        "把这条提问放回输入框，修改后重新发送；原提问折叠保留，不再作为历史发送");
+        "Take back and edit: puts this question back in the input box to edit and send again; it stays here, folded, and is no longer sent as history",
+        "撤回并编辑：把这条提问放回输入框，修改后重新发送；原提问折叠保留，不再作为历史发送");
 
     public static string TakeBackReplaceConfirm => T(
         "The input box already has a draft. Replace it with the question taken back?",

@@ -447,8 +447,6 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool CanTakeBack { get; set; }
 
-    public static string TakeBackLabel => UiText.TakeBack;
-
     /// <summary>This item draws the turn's folded line: it is the question taken back.</summary>
     public bool IsTakenBackLine => TakenBack is not null && IsUser;
 

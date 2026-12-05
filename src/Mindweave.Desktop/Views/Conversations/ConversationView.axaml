@@ -279,17 +279,16 @@
                 </Border>
                 <StackPanel Name="QuestionMeta" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" Margin="0,-3,2,0"
                             IsVisible="{Binding IsUser}">
-                  <!-- The last question whose answer did not complete goes back into the input box (requirements v0.50 §6.2, D-061). -->
-                  <Button Name="TakeBackButton" Classes="quiet small" IsVisible="{Binding CanTakeBack}" Margin="0,0,4,0"
-                          ToolTip.Tip="{x:Static t:UiText.TakeBackTip}" AutomationProperties.HelpText="{x:Static t:UiText.TakeBackTip}"
-                          Command="{Binding $parent[ItemsControl].((vm:ConversationViewModel)DataContext).TakeBackCommand}" CommandParameter="{Binding}">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                      <PathIcon Data="{StaticResource IconEdit}" />
-                      <TextBlock Text="{x:Static vm:MessageItemViewModel.TakeBackLabel}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
                   <TextBlock Name="QuestionTime" Classes="timestamp" Text="{Binding TimestampText}" VerticalAlignment="Center" Margin="0,0,4,0" />
                   <v:CopyButton Name="QuestionCopy" Classes="quiet small icon" Text="{Binding Body}" IsEnabled="{Binding CanCopy}" />
+                  <!-- The last question whose answer did not complete goes back into the input box (requirements v0.50 §6.2, D-061):
+                       an icon after copy, its name and what it does in the tip. -->
+                  <Button Name="TakeBackButton" Classes="quiet small icon" IsVisible="{Binding CanTakeBack}"
+                          ToolTip.Tip="{x:Static t:UiText.TakeBackTip}" AutomationProperties.Name="{x:Static t:UiText.TakeBack}"
+                          AutomationProperties.HelpText="{x:Static t:UiText.TakeBackTip}"
+                          Command="{Binding $parent[ItemsControl].((vm:ConversationViewModel)DataContext).TakeBackCommand}" CommandParameter="{Binding}">
+                    <PathIcon Data="{StaticResource IconEdit}" />
+                  </Button>
                 </StackPanel>
                 <!-- Answer: Markdown on the page; selecting text in a finished answer offers a branch. -->
                 <StackPanel IsVisible="{Binding IsAnswer}" Spacing="6" Opacity="{Binding IsSuperseded, Converter={x:Static d:Converters.SupersededOpacity}}">

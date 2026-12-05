@@ -39,6 +39,15 @@ public sealed class TakeBackUiTests
             Assert.Same(page.Messages[2], button.DataContext);
             Screenshots.Capture(window, "take-back-offered" + en);
 
+            // An icon after copy, named in its tip; a completed question has copy alone.
+            var meta = QuestionMeta(window, page.Messages[2]);
+            Assert.Equal(["QuestionTime", "QuestionCopy", "TakeBackButton"], meta.Children.Where(c => c.IsVisible).Select(c => c.Name));
+            Assert.IsType<PathIcon>(button.Content);
+            Assert.StartsWith(UiText.TakeBack, (string?)ToolTip.GetTip(button));
+            Assert.Equal(["QuestionTime", "QuestionCopy"], QuestionMeta(window, page.Messages[0]).Children.Where(c => c.IsVisible).Select(c => c.Name));
+            Screenshots.Capture(window, (Control)meta.Parent!, "take-back-row" + en);
+            Screenshots.Capture(window, (Control)QuestionMeta(window, page.Messages[0]).Parent!, "take-back-row-completed" + en);
+
             UiInput.Click(window, button);
             await UiWait.UntilAsync(() => page.Messages[2].IsTakenBack);
 
@@ -130,6 +139,9 @@ public sealed class TakeBackUiTests
     private static T Visible<T>(Window window, string name)
         where T : Control =>
         CurrentView(window).GetVisualDescendants().OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+
+    private static StackPanel QuestionMeta(Window window, MessageItemViewModel question) =>
+        CurrentView(window).GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "QuestionMeta" && p.DataContext == question);
 
     private static List<string?> Bubbles(Window window) =>
         [.. CurrentView(window).GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.IsEffectivelyVisible && t.Parent is Border { Classes: var c } && c.Contains("question")).Select(t => t.Text)];
