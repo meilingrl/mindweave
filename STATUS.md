@@ -108,7 +108,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | e63c09a (0.7.26, before its merge) | 2026-12-05 | Core 962, Architecture 47, Infrastructure 1811 + 35 skipped, Desktop 2 shards 1176 + 157 skipped, the format check; 0 failed. The real Keychain tests were not run |
+| macOS full run | e108b36 (0.8.0, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1813 + 33 skipped, Desktop 2 shards 1333 with 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
