@@ -139,6 +139,7 @@ public static class ApplicationServices
         services.AddSingleton<IErasure>(sp => sp.GetRequiredService<ErasureService>());
         services.AddSingleton<IAppearance>(sp => sp.GetRequiredService<AppearanceService>());
         services.AddSingleton<ISidebarLayout>(sp => sp.GetRequiredService<SidebarLayoutService>());
+        services.AddSingleton<ISidebarFolds, SidebarFoldsService>();
         services.AddSingleton<ITextWidth>(sp => sp.GetRequiredService<TextWidthService>());
         services.AddSingleton<ISummaryNetworkDetailsLayout>(sp => sp.GetRequiredService<SummaryNetworkDetailsLayoutService>());
         services.AddSingleton<INewsAlerts>(sp => sp.GetRequiredService<NewsAlertsService>());

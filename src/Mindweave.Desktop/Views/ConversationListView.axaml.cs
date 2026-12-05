@@ -68,11 +68,20 @@ public sealed partial class ConversationListView : UserControl
     private void OnRowMenuClosed(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => MenuRow(sender)?.Classes.Set("menu-open", false);
 
     /// <summary>
-    /// Shift+F10 asks for the focused row's menu, as on Windows and Linux; the platform's own gesture (the menu key) is
-    /// handled by Avalonia. Only Shift+F10 is added here, so a platform that has both does not open the menu twice.
+    /// On the focused row: → unfolds and ← folds its branches (D-059). Shift+F10 asks for the row's menu, as on Windows
+    /// and Linux; the platform's own gesture (the menu key) is handled by Avalonia. Only Shift+F10 is added here, so a
+    /// platform that has both does not open the menu twice.
     /// </summary>
     private void OnRowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (!e.Handled && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Left or Key.Right && _list is { } list
+            && e.Source is Button { ContextMenu: not null, DataContext: ConversationItemViewModel { HasBranches: true } item })
+        {
+            list.Fold(item, e.Key == Key.Left);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Handled || e.Key != Key.F10 || e.KeyModifiers != KeyModifiers.Shift || e.Source is not Button { ContextMenu: not null } row
             || row.DataContext is not ConversationItemViewModel)
         {
@@ -94,7 +103,7 @@ public sealed partial class ConversationListView : UserControl
     /// </summary>
     private void OnRowDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_list?.OffersRowMenu != true || e.KeyModifiers != KeyModifiers.None
+        if (_list?.OffersRowMenu != true || e.KeyModifiers != KeyModifiers.None || IsOnFoldToggle(e.Source)
             || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not { } row || !row.Classes.Contains("nav")
             || row.DataContext is not ConversationItemViewModel { IsRenaming: false } item)
         {
@@ -176,6 +185,20 @@ public sealed partial class ConversationListView : UserControl
     private Button? RowButton(ConversationItemViewModel item) =>
         ConversationList.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("nav") && ReferenceEquals(b.DataContext, item));
 
+    /// <summary>Whether the pointer is on a row's fold chevron (anything inside it, up to the row's button).</summary>
+    private static bool IsOnFoldToggle(object? source)
+    {
+        for (var visual = source as Visual; visual is not null and not Button; visual = visual.GetVisualParent())
+        {
+            if (visual is Border { Name: "FoldToggle" })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The modifier that adds a row to the selection: Cmd on macOS (where Ctrl click is a right click), Ctrl elsewhere.</summary>
     internal static KeyModifiers ToggleModifier => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
@@ -185,6 +208,15 @@ public sealed partial class ConversationListView : UserControl
             || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             || (e.Source as StyledElement)?.DataContext is not ConversationItemViewModel item)
         {
+            return;
+        }
+
+        // The chevron after the title folds or unfolds, and the row does not open (D-059). Taken here, before the row's
+        // button sees the press; a second press of a double click folds back and does not rename.
+        if (IsOnFoldToggle(e.Source))
+        {
+            list.Fold(item, !item.IsFolded);
+            e.Handled = true;
             return;
         }
 

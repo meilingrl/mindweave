@@ -74,7 +74,8 @@
       <ItemsControl Name="ConversationList" ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="cv:ConversationItemViewModel">
-            <Panel>
+            <!-- A row a fold above it hides is not drawn (requirements §6.1 folding). -->
+            <Panel IsVisible="{Binding !IsHiddenByFold}">
             <Button Classes="nav" Classes.selected="{Binding IsSelected}" Classes.checked="{Binding IsChecked}" Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" Padding="10,5" HorizontalContentAlignment="Stretch"
                     AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.HelpText="{Binding HelpText}" IsVisible="{Binding !IsRenaming}"
                     ToolTip.Tip="{Binding UnexploredHint}"
@@ -139,15 +140,27 @@
                 </Border>
                 <!-- Light markers (§6.1), one at a time: running as a small accent spinner, needs attention as a small
                      round "!", a new answer as an accent dot. The column keeps its width without one, so titles never shift. -->
+                <!-- A folded row draws the most urgent mark of itself and what it hides (D-059). -->
                 <Panel Name="RowMarker" Classes="row-marker" DockPanel.Dock="Right" Background="Transparent"
-                       ToolTip.Tip="{Binding MarkerHint}" AutomationProperties.Name="{Binding MarkerHint}">
-                  <v:ActivitySpinner Classes="row-spinner" IsVisible="{Binding IsGenerating}" />
-                  <Border Classes="attention-badge" IsVisible="{Binding NeedsAttention}">
+                       ToolTip.Tip="{Binding ShownMarkerHint}" AutomationProperties.Name="{Binding ShownMarkerHint}">
+                  <v:ActivitySpinner Classes="row-spinner" IsVisible="{Binding ShowsSpinner}" />
+                  <Border Classes="attention-badge" IsVisible="{Binding ShowsAttention}">
                     <TextBlock Text="!" />
                   </Border>
-                  <Ellipse Classes="unread-dot" IsVisible="{Binding IsUnread}" />
+                  <Ellipse Classes="unread-dot" IsVisible="{Binding ShowsUnreadDot}" />
                 </Panel>
-                <TextBlock Name="RowTitle" Classes="row-title" Classes.unexplored="{Binding IsUnexplored}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <!-- The title, then right after it the fold chevron (D-059): › always on a folded row, ⌄ on an unfolded row
+                     only while the pointer is on the row. Left-aligned, so the chevron follows the title's own width and a
+                     long title trims before it. -->
+                <DockPanel HorizontalAlignment="Left">
+                  <!-- Not a second button inside the row's: the list takes a press on it before the row does (see the
+                       code-behind), and the keyboard folds with → and ← on the focused row. -->
+                  <Border Name="FoldToggle" Classes="fold-toggle" Classes.folded="{Binding IsFolded}" DockPanel.Dock="Right"
+                          IsVisible="{Binding HasBranches}" ToolTip.Tip="{Binding FoldHint}" AutomationProperties.Name="{Binding FoldHint}">
+                    <PathIcon Data="{StaticResource IconChevron}" />
+                  </Border>
+                  <TextBlock Name="RowTitle" Classes="row-title" Classes.unexplored="{Binding IsUnexplored}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
               </DockPanel>
             </Button>
             <!-- 改名 from the menu, or a double click on the row, edits the title where it is, as file lists do: Enter or leaving the box saves, Esc cancels. -->

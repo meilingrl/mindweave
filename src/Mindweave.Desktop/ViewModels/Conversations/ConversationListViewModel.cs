@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Conversations;
@@ -29,10 +30,22 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     private readonly IStorageStatus _storage;
     private readonly ShareRequests _share;
     private readonly IUiDispatcher _dispatcher;
+    private readonly ISidebarFolds _folds;
     private WorkspaceId? _shown;
 
     /// <summary>The tree of the last load: the rows are its projection, and every question about the tree asks it.</summary>
     private ConversationTree _tree = ConversationTree.Empty;
+
+    /// <summary>Every conversation of the workspace the last load listed, archived ones too: the folds keep only these.</summary>
+    private HashSet<ConversationId> _known = [];
+
+    /// <summary>The folded conversations of <see cref="_foldsOf"/>, as the user left them.</summary>
+    private HashSet<ConversationId> _folded = [];
+
+    private WorkspaceId? _foldsOf;
+
+    /// <summary>A conversation opened in the listed workspace whose rows above it still have to unfold (it may not be listed yet).</summary>
+    private ConversationId? _reveal;
 
     /// <summary>Where a Shift click's range starts: the last row toggled, or the conversation shown.</summary>
     private ConversationId? _anchor;
@@ -45,12 +58,14 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         ConversationDeletionRequests deletion,
         ISummaries summaries,
         IStorageStatus storage,
-        ShareRequests share)
+        ShareRequests share,
+        ISidebarFolds folds)
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(deletion);
         ArgumentNullException.ThrowIfNull(storage);
         _share = share;
+        _folds = folds;
         _conversations = conversations;
         _summaries = summaries;
         _storage = storage;
@@ -192,8 +207,8 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     }
 
     /// <summary>
-    /// Shift click: selects the rows from the anchor (the last row toggled, else the conversation shown, else this one)
-    /// to this one, in the order they are listed, in place of what was selected.
+    /// Shift click: selects the visible rows from the anchor (the last row toggled, else the conversation shown, else
+    /// this one) to this one, in the order they are listed, in place of what was selected.
     /// </summary>
     public void SelectRange(ConversationItemViewModel item)
     {
@@ -210,7 +225,8 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         var (low, high) = from <= to ? (from, to) : (to, from);
         for (var i = 0; i < Items.Count; i++)
         {
-            Items[i].IsChecked = i >= low && i <= high;
+            // Only the rows the user can see: a folded row stands for the rows it hides.
+            Items[i].IsChecked = i >= low && i <= high && !Items[i].IsHiddenByFold;
         }
 
         SelectionChanged();
@@ -514,6 +530,15 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         {
             // Seen as soon as it is on screen: the row loses its dot now, not at the next reload.
             _marks.SetViewing(Shown());
+
+            // Opened within the workspace whose rows are listed. Not the page a start or a switch of workspace restores:
+            // folds are kept as the user left them there.
+            if (_workbench.CurrentWorkspace?.Id == _foldsOf)
+            {
+                _reveal = Shown();
+            }
+
+            RevealOpened();
             UpdateSelection();
             UpdateMarks();
         }
@@ -528,10 +553,15 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
 
         _shown = workspace.Id;
         var summaries = await _conversations.ListAsync(workspace.Id, CancellationToken.None);
+        var folded = _foldsOf == workspace.Id ? _folded : await StoredFoldsAsync(workspace.Id);
         if (_shown != workspace.Id)
         {
             return;
         }
+
+        _foldsOf = workspace.Id;
+        _folded = folded;
+        _known = [.. summaries.Select(s => s.Conversation.Id)];
 
         // Update in place so selection and scroll position in the list are not disturbed.
         ArchivedCount = summaries.Count(s => s.IsArchived);
@@ -573,6 +603,13 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         // Rows that went (deleted, archived, another workspace) leave the selection with them.
         SelectionChanged();
 
+        // A conversation that no longer exists drops out of the folds (an archived one keeps its fold for its return).
+        if (_folded.RemoveWhere(id => !_known.Contains(id)) > 0)
+        {
+            SaveFolds();
+        }
+
+        RevealOpened();
         UpdateMarks();
         UpdateSelection();
     }
@@ -585,12 +622,31 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
             item.Mark = MarkOf(item);
         }
 
-        // What archiving or deleting a row would take along: the listed rows below it (archived ones are not listed and run nothing).
-        var busy = Items.Where(i => i.IsGenerating).Select(i => i.Id).ToList();
-        var below = busy.SelectMany(_tree.Ancestors).ToHashSet();
+        // What each row has below it: how many, what among them runs, failed or is new, and the most urgent of those.
+        var below = Items.ToDictionary(i => i.Id, _ => new Below());
         foreach (var item in Items)
         {
-            item.IsBusyBelow = below.Contains(item.Id);
+            foreach (var ancestor in _tree.Ancestors(item.Id))
+            {
+                below.GetValueOrDefault(ancestor)?.Add(item.Mark);
+            }
+        }
+
+        foreach (var item in Items)
+        {
+            var counts = below[item.Id];
+            item.MarkBelow = counts.Most;
+            item.FoldHint = !item.HasBranches ? null
+                : item.IsFolded ? UiText.UnfoldBranches(counts.Count, counts.Answering, counts.Summarizing, counts.Attention, counts.Unread)
+                : UiText.FoldBranches;
+        }
+
+        // What archiving or deleting a row would take along: the listed rows below it (archived ones are not listed and run nothing).
+        var busy = Items.Where(i => i.IsGenerating).Select(i => i.Id).ToList();
+        var busyBelow = busy.SelectMany(_tree.Ancestors).ToHashSet();
+        foreach (var item in Items)
+        {
+            item.IsBusyBelow = busyBelow.Contains(item.Id);
         }
 
         HasAttention = Items.Any(i => i.NeedsAttention);
@@ -619,12 +675,166 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
 
     private ConversationId? Shown() => (_workbench.CurrentPage?.Route as ConversationRoute)?.Id;
 
+    /// <summary>
+    /// The row with the "current" look: the conversation shown, or, while the user has folded a row above it, the
+    /// outermost folded row that hides it, so the sidebar still says where the user is.
+    /// </summary>
     private void UpdateSelection()
     {
         var current = Shown();
+        var holder = current is { } shown ? _tree.Ancestors(shown).LastOrDefault(_folded.Contains) : default;
+        var look = holder != default ? holder : current;
         foreach (var item in Items)
         {
-            item.IsSelected = item.Id == current;
+            item.IsSelected = item.Id == look;
+        }
+    }
+
+    // ── Folding branches (requirements §6.1 folding, D-059) ──────────────────────────────────────────────────────
+
+    /// <summary>The last save of the folds; tests await it.</summary>
+    internal Task FoldsSaving { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Folds or unfolds a row with branches (→ and ← on the focused row, or its chevron). Folding unticks the ticked rows
+    /// it hides, so the selection never counts rows the user cannot see.
+    /// </summary>
+    public void Fold(ConversationItemViewModel item, bool folded)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!item.HasBranches || item.IsFolded == folded)
+        {
+            return;
+        }
+
+        if (folded)
+        {
+            _folded.Add(item.Id);
+        }
+        else
+        {
+            _folded.Remove(item.Id);
+        }
+
+        ApplyFolds();
+        if (folded)
+        {
+            foreach (var hidden in Items.Where(i => i.IsChecked && i.IsHiddenByFold))
+            {
+                hidden.IsChecked = false;
+            }
+
+            SelectionChanged();
+        }
+
+        UpdateMarks();
+        UpdateSelection();
+        SaveFolds();
+    }
+
+    /// <summary>Which rows can fold, which are folded and which a fold above them hides.</summary>
+    private void ApplyFolds()
+    {
+        var parents = Items.Select(i => _tree.ParentOf(i.Id)).OfType<ConversationId>().ToHashSet();
+        foreach (var item in Items)
+        {
+            item.HasBranches = parents.Contains(item.Id);
+            item.IsFolded = item.HasBranches && _folded.Contains(item.Id);
+            item.IsHiddenByFold = _tree.Ancestors(item.Id).Any(_folded.Contains);
+        }
+    }
+
+    /// <summary>
+    /// A conversation opened from elsewhere (the summary network, a branch entry, 返回来源, a notice, a new branch) shows
+    /// its row: the rows above it unfold and stay unfolded. Waits for the conversation to be listed.
+    /// </summary>
+    private void RevealOpened()
+    {
+        if (_reveal is not { } opened || !Items.Any(i => i.Id == opened))
+        {
+            ApplyFolds();
+            return;
+        }
+
+        _reveal = null;
+        var changed = false;
+        foreach (var ancestor in _tree.Ancestors(opened))
+        {
+            changed |= _folded.Remove(ancestor);
+        }
+
+        ApplyFolds();
+        if (changed)
+        {
+            SaveFolds();
+        }
+    }
+
+    private async Task<HashSet<ConversationId>> StoredFoldsAsync(WorkspaceId workspace)
+    {
+        try
+        {
+            return [.. await _folds.GetAsync(workspace, CancellationToken.None)];
+        }
+#pragma warning disable CA1031 // Folds are a view preference: unreadable means nothing is folded, as for the sidebar's layout.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            return [];
+        }
+    }
+
+    private void SaveFolds()
+    {
+        if (_foldsOf is not { } workspace)
+        {
+            return;
+        }
+
+        var folded = _folded.ToList();
+        var previous = FoldsSaving;
+        FoldsSaving = SaveAsync();
+
+        async Task SaveAsync()
+        {
+            await previous;
+            try
+            {
+                await _folds.SetAsync(workspace, folded, CancellationToken.None);
+            }
+#pragma warning disable CA1031 // A lost fold is not worth an error: the sidebar stays as it is for this run.
+            catch (Exception swallowed)
+#pragma warning restore CA1031
+            {
+                DesktopLog.Swallowed(swallowed);
+            }
+        }
+    }
+
+    /// <summary>What a row has below it, counted for its chevron's tooltip.</summary>
+    private sealed class Below
+    {
+        public int Count { get; private set; }
+
+        public int Answering { get; private set; }
+
+        public int Summarizing { get; private set; }
+
+        public int Attention { get; private set; }
+
+        public int Unread { get; private set; }
+
+        public ConversationMark Most { get; private set; }
+
+        public void Add(ConversationMark mark)
+        {
+            Count++;
+            Answering += mark == ConversationMark.Answering ? 1 : 0;
+            Summarizing += mark == ConversationMark.Summarizing ? 1 : 0;
+            Attention += mark == ConversationMark.NeedsAttention ? 1 : 0;
+            Unread += mark == ConversationMark.Unread ? 1 : 0;
+            Most = ConversationItemViewModel.MostUrgent(Most, mark);
         }
     }
 }

@@ -87,6 +87,37 @@
     <Setter Property="Height" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <!-- Folding branches (D-059): the small round chevron right after a row's title. Unfolded it points down and shows
+       only while the pointer is on the row (or the row has the keyboard focus); folded it points right and always shows. -->
+  <Style Selector="Border.fold-toggle">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Border.fold-toggle PathIcon">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Foreground" Value="{DynamicResource NavIcon}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
+  <Style Selector="Border.fold-toggle.folded PathIcon">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+  <Style Selector="Button.nav:pointerover Border.fold-toggle, Button.nav:focus-visible Border.fold-toggle, Button.nav.menu-open Border.fold-toggle, Border.fold-toggle.folded">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.fold-toggle:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+  </Style>
+  <Style Selector="Button.nav.selected Border.fold-toggle:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverRow}" />
+  </Style>
   <Style Selector="Ellipse.unread-dot">
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="8" />
