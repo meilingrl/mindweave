@@ -253,14 +253,14 @@
                     AutomationProperties.Name="{x:Static t:UiText.StartAtLogin}" AutomationProperties.HelpText="{x:Static t:UiText.StartAtLoginInfo}" />
         </StackPanel>
       </p:SettingRow>
-      <p:SettingRow Label="{x:Static t:UiText.PermissionReading}" Info="{x:Static t:UiText.AccessBody}" Caption="{Binding ReadingCaption}">
+      <p:SettingRow Label="{x:Static t:UiText.PermissionReading}" Info="{x:Static t:UiText.PermissionReadingInfo}" Caption="{Binding ReadingCaption}">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Button Name="AllowReadingButton" Classes="secondary small" VerticalAlignment="Center" Content="{x:Static t:UiText.AccessOpenSettings}"
                   Command="{Binding AllowReadingCommand}" IsVisible="{Binding !ReadingAllowed}" />
           <TextBlock Name="ReadingStateText" Classes="permission-state" Classes.allowed="{Binding ReadingAllowed}" VerticalAlignment="Center" Text="{Binding ReadingState}" />
         </StackPanel>
       </p:SettingRow>
-      <p:SettingRow Label="{x:Static t:UiText.PermissionScreen}" Info="{x:Static t:UiText.ScreenAccessBody}" Caption="{Binding ScreenCaption}">
+      <p:SettingRow Label="{x:Static t:UiText.PermissionScreen}" Info="{x:Static t:UiText.PermissionScreenInfo}" Caption="{Binding ScreenCaption}">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Button Name="AllowScreenButton" Classes="secondary small" VerticalAlignment="Center" Content="{x:Static t:UiText.AccessOpenSettings}"
                   Command="{Binding AllowScreenCommand}" IsVisible="{Binding !ScreenAllowed}" />

@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Quotes;
 using Mindweave.Desktop.Navigation;
@@ -20,6 +21,7 @@ namespace Mindweave.Desktop.Tests;
 /// a shortcut another application holds is refused and the one in use stays; starting at login and the two permissions say
 /// what the system holds and how to change it.
 /// </summary>
+[Collection(Text.LanguageTests.Name)] // One test switches the language.
 public class QuotingSettingsUiTests
 {
     private static readonly RawInputModifiers ControlOption = RawInputModifiers.Control | RawInputModifiers.Alt;
@@ -104,6 +106,43 @@ public class QuotingSettingsUiTests
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Assert.False(panel.IsRecording);
         Assert.Equal(Shortcut.Default, shortcut.Registered);
+    }
+
+    /// <summary>
+    /// Each row says a thing once: its ⓘ what the permission is for, the line under it where to allow it and what works
+    /// until then; the button next to it opens System Settings, so the line does not name them again.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_permission_not_allowed_says_where_to_allow_it_once()
+    {
+        try
+        {
+            await using var app = DesktopHarness.Create(Fakes(out _, out _, out var reader, out var capture));
+            reader.IsAllowed = false;
+            capture.IsAllowed = false;
+            var (window, quoting) = await OpenAsync(app);
+            using var owned = quoting;
+            await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
+            var settings = await OpenSettingsAsync(app, window);
+            var panel = settings.Quoting;
+
+            Assert.Equal("Allow it under Accessibility. Until then, the shortcut takes a rectangle of the screen instead.", panel.ReadingCaption);
+            Assert.Equal(
+                "Allow it under Screen & System Audio Recording, then open Mindweave again. Until then, you can still quote text or paste a screenshot.",
+                panel.ScreenCaption);
+            foreach (var info in (string[])[UiText.PermissionReadingInfo, UiText.PermissionScreenInfo, UiText.StartAtLoginInfo])
+            {
+                Assert.DoesNotContain("System Settings", info, StringComparison.Ordinal);
+                Assert.DoesNotContain("Without it", info, StringComparison.Ordinal);
+            }
+
+            ShowSection(window);
+            Screenshots.Capture(window, "settings-quoting-not-allowed-en");
+        }
+        finally
+        {
+            CurrentLanguage.Set(UiLanguage.Chinese);
+        }
     }
 
     [AvaloniaFact]
