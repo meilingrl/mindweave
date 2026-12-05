@@ -18,6 +18,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.26 · 2026-12-05
+
+- Changed a message's actions and time to show only while the pointer is over the message or focus is within it, so a long conversation reads calmly (D-064). The newest answer keeps them in view; a failure and its 重试 stay shown; an earlier stopped or incomplete answer's 已停止 hides with them, by your choice "(b) Hide it". Hidden, they keep their place and stay in the tab order. You passed the look on screenshots
+- Try: `scripts/daily.sh trial`, then open a conversation with several answers and move the pointer over them, or press Tab through the page
+- Not verified: a hand test in the real app (how the fade and hover feel with a mouse and a trackpad, and Tab through a long conversation); Windows, until CI runs on this push. No migration: the schema stays v27
+
 ## 0.7.25 · 2026-12-05
 
 - Added taking a question back (requirements v0.50 §6.2, D-061): on the last question whose answer did not complete (stopped, failed, interrupted or canceled while queued), a pencil after copy, “撤回并编辑” in its tooltip, puts its text, attachments and quotes back in the input box to edit and send again. A draft already there is replaced only after you confirm. The question and its attempts fold into one quiet line 「已撤回的提问」 that opens to show them dimmed; they are no longer sent as history, summarized, recapped or shared. Sent messages are still never rewritten. You passed the look and the hand test
