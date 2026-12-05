@@ -219,6 +219,12 @@ internal static partial class MacNative
     /// <summary><c>SMAppServiceStatusRequiresApproval</c>: registered, waiting for the user in System Settings.</summary>
     internal const nint LoginItemRequiresApproval = 2;
 
+    /// <summary>
+    /// <c>SMAppServiceStatusNotFound</c>: what macOS answers for an application that was never registered, so it means off
+    /// for the main application; registering it works.
+    /// </summary>
+    internal const nint LoginItemNotFound = 3;
+
     /// <summary>Not one of the system's answers: ServiceManagement is missing, or this is not an application bundle.</summary>
     internal const nint LoginItemNotAvailable = -1;
 
