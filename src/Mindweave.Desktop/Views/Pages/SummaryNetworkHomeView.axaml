@@ -13,7 +13,8 @@
     <!-- "关联到…" waiting for a click: Esc leaves it (only while it waits). -->
     <KeyBinding Gesture="Escape" Command="{Binding CancelPickCommand}" />
   </UserControl.KeyBindings>
-  <DockPanel>
+  <!-- On a narrow page (a small window) the details stay as narrow as they once opened, so the canvas keeps its room. -->
+  <DockPanel Classes="network-page" views:Narrow.Below="640">
     <!-- Toolbar: one quiet style throughout (S7): the 空间 | 时间线 switch, find, show all, zoom. Nothing to arrange or save
          (layouts are computed). -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" IsVisible="{Binding !IsEmpty}">
@@ -221,7 +222,7 @@
             </StackPanel.IsVisible>
             <Rectangle Classes="details-rule" />
             <DockPanel>
-              <Button Name="WriteRecapButton" DockPanel.Dock="Right" Classes="quiet small" Margin="0,-4,-8,-4" Command="{Binding WriteRecapCommand}"
+              <Button Name="WriteRecapButton" DockPanel.Dock="Right" Classes="quiet small" Margin="0,-3,0,-3" Command="{Binding WriteRecapCommand}"
                       IsVisible="{Binding CanWriteRecap}" ToolTip.Tip="{x:Static t:UiText.WriteRecapTip}"
                       AutomationProperties.Name="{x:Static t:UiText.WriteRecap}" AutomationProperties.HelpText="{x:Static t:UiText.WriteRecapTip}">
                 <StackPanel Orientation="Horizontal" Spacing="5">
@@ -306,10 +307,11 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PathStep">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="details-foot" Text="›" Margin="5,0" IsVisible="{Binding !IsFirst}" />
-                  <TextBlock FontSize="12.5" LineHeight="19" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="220" Classes.muted="{Binding !Summarized}" />
-                </StackPanel>
+                <!-- A dock, not a stack, so a long step wraps inside the panel instead of running past its edge. -->
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="details-foot" Text="›" Margin="5,0" IsVisible="{Binding !IsFirst}" />
+                  <TextBlock FontSize="12.5" LineHeight="19" Text="{Binding Text}" TextWrapping="Wrap" Classes.muted="{Binding !Summarized}" />
+                </DockPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -321,7 +323,7 @@
             <v:SummaryLinksView Name="DetailLinks" Margin="0,6,0,0" DataContext="{Binding Links}" />
           </StackPanel>
           <!-- The quiet actions together at the end: 关联到… (only for a summary) and 分享…. -->
-          <WrapPanel Name="DetailMoreActions" Margin="-8,12,0,0" ItemSpacing="2">
+          <WrapPanel Name="DetailMoreActions" Margin="0,12,0,0" ItemSpacing="2">
             <Button Name="LinkToButton" Classes="quiet small" Command="{Binding BeginLinkCommand}" IsVisible="{Binding ShowsLinksSection}"
                     views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
                     ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">

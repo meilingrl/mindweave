@@ -153,6 +153,11 @@
   <!-- The summary network's details (the owner chose direction A, 2026-12-05; prototypes/details-panel): one type scale
        for the panel. A bold title; headings in the text colour, so a heading reads apart from a footnote; body text with
        room between wrapped lines; footnotes small and muted. Sections are split by a hairline. -->
+  <!-- A narrow page keeps the details at their old default width, whatever width is stored, so the canvas and its lines
+       (the link-picking line above all) keep their room. -->
+  <Style Selector="DockPanel.network-page.narrow > Grid#DetailsArea">
+    <Setter Property="MaxWidth" Value="232" />
+  </Style>
   <Style Selector="TextBlock.details-title">
     <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -210,11 +215,10 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="1,9,9,0" />
   </Style>
-  <!-- A question left open is one row: its text asks it, and lines up with the headings (the padding is taken back); a faint
-       × at the right ends it, stronger on hover or focus. -->
+  <!-- A question left open is one row: its text asks it and lines up with the headings (no padding at the left, and no
+       negative margin, which the panel's edge would cut); a faint × at the right ends it, stronger on hover or focus. -->
   <Style Selector="Button.entry.details-question">
-    <Setter Property="Padding" Value="6,5,4,5" />
-    <Setter Property="Margin" Value="-6,0,-4,0" />
+    <Setter Property="Padding" Value="0,5,4,5" />
   </Style>
   <Style Selector="Button.details-dismiss">
     <Setter Property="Opacity" Value="0.55" />

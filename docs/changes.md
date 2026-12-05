@@ -18,6 +18,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.23 · 2026-12-05
+
+- Changed the details of a dot in the summary network (D-063; direction A of three, chosen from the pictures). The title is bold; under it the marks and one line, 开始于 … · 来自「…」; the first question is a two-line quote with 展开; 打开总结 and 回到会话 sit side by side before anything else. Below, sections with real headings split by a hairline: 回顾 (写回顾 or 回顾已是最新 at the right of the heading), 未解决的问题 with its count, 来源 on one line, 关联; 关联到… and 分享… come together at the end. One type scale for the panel: headings in the text colour, body text with room between lines, footnotes small and muted. You passed the pictures
+- Changed a question left open to one row: its text asks it, a faint × at the right is 不感兴趣 (it was a line of its own under each question)
+- Changed the details' default width from 232 to 280 px. A width you dragged is kept. In a small window (a page under 640 px) the details stay at most 232 px, so the canvas keeps its room
+- Try: `scripts/daily.sh trial task/details-polish` before the merge, or `scripts/daily.sh trial` after it, then 探索 › Mindweave: select a dot with a recap, one without, and one without a summary
+- Not verified: Windows, where Microsoft YaHei has other line metrics, until CI runs on this push; English in a real window. No migration: the schema stays v26
+
 ## 0.7.22 · 2026-12-05
 
 - Added “写回顾” (Write a recap) on request (return and review R2, requirements §10.10.8): in a dot's details in the summary network, and in a conversation's menu in the sidebar. It writes that conversation's recap now, with 自动写回顾 on or off, outside the limits per check and per day, and queues at a summary's priority. The details show a busy line, then the recap and that it is up to date, or why nothing was written, with 重试 or the way to 设置. The sidebar's notice says it is being written, then written, up to date, or why not. You passed the pictures

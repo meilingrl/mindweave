@@ -24,7 +24,6 @@ public static partial class UiText
 
     // Summary network page and markers (S7)
     public static string MarkerRead => T("Read", "已读");
-    public static string SourcePathHeading => T("Branch path", "来源路径");
     public static string SummaryNetworkLegend => T("Legend", "图例");
     public static string SummaryNetworkLegendHelp => T("Shows what the dots and lines mean; press to keep it open, Esc to close it.", "说明圆点和线的含义；按下保持打开，按 Esc 关闭。");
     public static string SummaryNetworkDetailsWidth => T("Width of the details", "详情栏宽度");
@@ -49,7 +48,6 @@ public static partial class UiText
         "来源会话：" + conversationTitle + (archived ? "（" + SourceArchived + "）" : string.Empty));
 
     // The details of a dot.
-    public static string DetailQuestion => T("Question", "问题");
     public static string ShowWholeQuestion => T("Show the whole question", "展开");
     public static string HideWholeQuestion => T("Show less", "收起");
     public static string DetailSourceHeading => T("Source", "来源");
