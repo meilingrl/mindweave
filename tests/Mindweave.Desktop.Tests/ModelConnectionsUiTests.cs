@@ -242,7 +242,9 @@ public class ModelConnectionsUiTests
         Assert.False(page.Messages[3].HasAttachmentNote);
         await UiWait.UntilAsync(() => page.ContextUsage is { Attachments.Count: 1 });
         Assert.Equal(ResourceForm.ImageUnsupported, page.ContextUsage!.Attachments[0].Form);
-        Assert.Equal(["《机车.png》：图片，当前模型不能查看，以文字说明代替"], new ContextUsageDetails(page.ContextUsage).Attachments);
+        var row = Assert.Single(new ContextUsageDetails(page.ContextUsage).Rows, r => r.Kind == Mindweave.Application.Conversations.ContextUsageKind.Attachments);
+        Assert.Equal("· 1 个未发原件", row.DetailText);
+        Assert.Equal("《机车.png》：图片，当前模型不能查看，以文字说明代替", row.Tip);
         await UiWait.UntilAsync(() => page.Messages[3].AnsweredByText == "text-only");
         var last = app.Client.Requests.Last(Testing.FakeChatClient.IsAnswer);
         Assert.Equal("text-only", last.Model.Model);

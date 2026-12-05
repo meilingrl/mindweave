@@ -184,14 +184,22 @@ public static partial class UiText
         return usage.TooLong
             ? T("It no longer fits. Branch from the answer you need, or use a model with a larger context window.", "已放不下。可以从需要的回答处创建分支，或换用容量更大的模型。")
             : usage.Compressed
-                ? T($"Earlier conversation is sent as a context summary (about {CompactTokens(usage.FullTokens)} in full).", $"较早的对话以摘要发送（完整约 {CompactTokens(usage.FullTokens)}）。")
+                ? null // The context summaries' row says it (ContextSummariesDetail).
                 : usage.Fraction >= 0.8
                     ? T("Near the limit: earlier conversation will be compressed into a context summary.", "接近上限，之后较早的对话会先压缩成摘要。")
                     : null;
     }
 
-    /// <summary>Above the attachments that do not go as they are with the next question (requirements §10.4.3).</summary>
-    public static string ContextAttachmentsTitle => T("Attachments sent with the next question", "下次提问时附件的发送方式");
+    /// <summary>After the context summaries' row: they stand in for earlier conversation of this size (requirements §9.6).</summary>
+    public static string ContextSummariesDetail(ContextUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+        return T($"~{CompactTokens(usage.FullTokens)} in full", $"较早对话，完整约 {CompactTokens(usage.FullTokens)}");
+    }
+
+    /// <summary>After the attachments' row: how many do not go as they are; the row's tooltip says how each goes (§10.4.3).</summary>
+    public static string ContextAttachmentsDetail(int count) =>
+        T($"{count} not sent in full", $"{count} 个未发原件");
 
     public static string ContextUsageEstimate => T("Estimated for the next question", "按下一次提问估算");
 

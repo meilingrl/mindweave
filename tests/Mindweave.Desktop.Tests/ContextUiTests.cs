@@ -50,7 +50,8 @@ public class ContextUiTests
         await UiWait.UntilAsync(() => page.ContextUsage is { Compressed: true });
         Assert.True(page.ContextIsTight);
         Assert.Contains("以摘要发送", page.ContextUsageText, StringComparison.Ordinal);
-        Assert.StartsWith("较早的对话以摘要发送", new ContextUsageDetails(page.ContextUsage!).Note, StringComparison.Ordinal);
+        var summaries = Assert.Single(new ContextUsageDetails(page.ContextUsage!).Rows, r => r.Kind == ContextUsageKind.ContextSummaries);
+        Assert.StartsWith("· 较早对话，完整约", summaries.DetailText, StringComparison.Ordinal);
         window.UpdateLayout();
         Screenshots.Capture(window, "context-compressed-answers");
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>(), t => t.IsEffectivelyVisible && t.Text?.Contains("已压缩为摘要", StringComparison.Ordinal) == true);

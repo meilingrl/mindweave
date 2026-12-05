@@ -76,7 +76,7 @@ public static partial class UiText
         : T("Code", "代码");
 
     // The note under an answer whose request sent only parts of its question's own attachment, or its image as text (§10.4.3,
-    // item 3 of 发送什么). How earlier attachments go is in the context details (ContextAttachmentsTitle).
+    // item 3 of 发送什么). How earlier attachments go is in the context details (ContextAttachmentsDetail).
     public static string AttachmentReducedNote => T("The attachment is long; only the parts relevant to the question were sent", "附件较长，只发送了与问题相关的部分");
     /// <summary>
     /// Images went as text because the current model cannot see them (requirements §10.11.2, item 8): earlier ones, or a picture
