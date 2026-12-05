@@ -106,7 +106,7 @@ internal sealed class SqliteResourceStore(SqliteDatabase database) : IResourceSt
                     return ResourceDeleteStatus.Missing;
                 }
 
-                if (connection.Scalar<long>(transaction, "SELECT EXISTS (SELECT 1 FROM message_block WHERE resource_id = $id);", rid) != 0)
+                if (connection.Scalar<long>(transaction, "SELECT EXISTS (SELECT 1 FROM message_block WHERE resource_id = $id) OR EXISTS (SELECT 1 FROM pending_quote WHERE resource_id = $id);", rid) != 0)
                 {
                     return ResourceDeleteStatus.Attached;
                 }
@@ -288,7 +288,8 @@ internal sealed class SqliteResourceStore(SqliteDatabase database) : IResourceSt
             (connection, transaction) => connection.Execute(transaction, """
                 DELETE FROM resource
                 WHERE NOT EXISTS (SELECT 1 FROM message_block b WHERE b.resource_id = resource.id)
-                  AND NOT EXISTS (SELECT 1 FROM draft_attachment a WHERE a.resource_id = resource.id);
+                  AND NOT EXISTS (SELECT 1 FROM draft_attachment a WHERE a.resource_id = resource.id)
+                  AND NOT EXISTS (SELECT 1 FROM pending_quote q WHERE q.resource_id = resource.id);
                 """),
             cancellationToken);
 

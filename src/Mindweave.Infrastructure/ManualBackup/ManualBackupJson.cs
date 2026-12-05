@@ -203,7 +203,7 @@ internal static class ManualBackupJson
                 break;
             case QuoteBlock quote:
                 json.WriteString("type", "quote");
-                Import.ExchangeJson.WriteQuote(json, quote);
+                Import.ExchangeJson.WriteQuote(json, quote, withPicture: true);
                 break;
             default:
                 throw new InvalidOperationException("A manual backup has no form for a " + block.GetType().Name + " yet.");

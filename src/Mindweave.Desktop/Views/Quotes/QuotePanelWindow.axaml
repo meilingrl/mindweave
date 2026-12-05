@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:q="using:Mindweave.Desktop.Views.Quotes"
         xmlns:vm="using:Mindweave.Desktop.ViewModels.Quotes"
         xmlns:cvm="using:Mindweave.Desktop.ViewModels.Conversations"
         xmlns:t="using:Mindweave.Desktop.Text"
@@ -46,6 +47,9 @@
                     <PathIcon Data="{StaticResource IconClose}" />
                   </Button>
                   <StackPanel>
+                    <Border Classes="quote-picture" IsVisible="{Binding IsPicture}">
+                      <q:QuotePictureImage DataContext="{Binding Picture}" />
+                    </Border>
                     <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
                     <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
                     <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"

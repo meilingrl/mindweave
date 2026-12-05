@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Mindweave.Desktop.ViewModels.Quotes"
         xmlns:t="using:Mindweave.Desktop.Text"
+        xmlns:conv="using:Mindweave.Desktop.Views.Conversations"
         x:Class="Mindweave.Desktop.Views.Quotes.QuoteBoxWindow"
         x:DataType="vm:QuoteBoxViewModel"
         Title="{x:Static t:UiText.QuoteBoxName}"
@@ -21,25 +22,48 @@
             <TextBlock Name="QuoteBoxSource" Classes="quote-source" Text="{Binding SourceLine}" />
           </StackPanel>
         </Border>
+      </StackPanel>
+
+      <!-- A picture of the screen, its recognized text, where it came from, and the note -->
+      <StackPanel Spacing="8" IsVisible="{Binding IsPicture}">
+        <Border Classes="quote-item">
+          <StackPanel Spacing="6">
+            <Border CornerRadius="{StaticResource RadiusControl}" ClipToBounds="True" HorizontalAlignment="Left">
+              <Image Name="QuoteBoxPicture" Source="{Binding Picture, Converter={x:Static conv:AttachmentImages.Full}}"
+                     MaxHeight="160" MaxWidth="350" Stretch="Uniform" HorizontalAlignment="Left" />
+            </Border>
+            <TextBlock Name="QuoteBoxRecognized" Classes="quote-text" Text="{Binding RecognizedLine}" MaxLines="4" />
+            <TextBlock Name="QuoteBoxPictureSource" Classes="quote-source" Text="{Binding SourceLine}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding Keeps}">
         <TextBox Name="QuoteBoxNote" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
                  AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" TextWrapping="Wrap" MaxHeight="96" />
         <TextBlock Classes="caption" Foreground="{DynamicResource MutedText}" FontSize="11" Text="{x:Static t:UiText.QuoteBoxHint}" />
       </StackPanel>
 
-      <!-- Why the permission is needed, before the system asks -->
+      <!-- Why a permission is needed, before the system asks -->
       <StackPanel Spacing="8" IsVisible="{Binding NeedsAccess}">
         <TextBlock FontWeight="SemiBold" FontSize="14" Text="{x:Static t:UiText.AccessTitle}" />
         <TextBlock Name="QuoteBoxAccessBody" TextWrapping="Wrap" FontSize="13" Text="{x:Static t:UiText.AccessBody}" />
       </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding NeedsScreenAccess}">
+        <TextBlock FontWeight="SemiBold" FontSize="14" Text="{x:Static t:UiText.ScreenAccessTitle}" />
+        <TextBlock Name="QuoteBoxScreenAccessBody" TextWrapping="Wrap" FontSize="13" Text="{x:Static t:UiText.ScreenAccessBody}" />
+      </StackPanel>
 
       <TextBlock Name="QuoteBoxMessage" TextWrapping="Wrap" FontSize="13" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
 
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !IsQuote}">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !Keeps}">
         <Button Name="QuoteBoxSettings" Classes="quiet" Content="{x:Static t:UiText.AccessOpenSettings}"
                 Command="{Binding OpenSystemSettingsCommand}" IsVisible="{Binding AskedForAccess}" />
+        <Button Name="QuoteBoxRectangle" Classes="quiet" Content="{x:Static t:UiText.TakeRectangle}"
+                Command="{Binding TakeRectangleCommand}" IsVisible="{Binding NeedsAccess}" />
         <Button Name="QuoteBoxClose" Classes="secondary" Content="{x:Static t:UiText.Cancel}" Command="{Binding DiscardCommand}" />
         <Button Name="QuoteBoxAllow" Classes="primary" Content="{x:Static t:UiText.AccessAllow}" Command="{Binding AllowCommand}"
-                IsVisible="{Binding NeedsAccess}" />
+                IsVisible="{Binding ExplainsPermission}" />
       </StackPanel>
     </StackPanel>
   </Border>

@@ -36,9 +36,12 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         LanguageSwitch language,
         TextWidth textWidth,
         PersonalNotePanel note,
-        ModelConnectionsViewModel connections)
+        ModelConnectionsViewModel connections,
+        QuotingSettingsPanel quoting)
         : base(SettingsHomeRoute.Instance)
     {
+        ArgumentNullException.ThrowIfNull(quoting);
+        Quoting = quoting;
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(tools);
@@ -139,6 +142,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     /// </summary>
     public void Refresh()
     {
+        Quoting.Refresh();
         if (!_shown)
         {
             _shown = true;
@@ -153,6 +157,9 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     /// <summary>设置 › 通知与建议: its switches.</summary>
     public HintsPanel Hints { get; }
+
+    /// <summary>设置 › 引用: the shortcut, starting at login and the permissions (macOS only).</summary>
+    public QuotingSettingsPanel Quoting { get; }
 
     /// <summary>The theme (D-022); a choice applies at once.</summary>
     public SettingChoice<Appearance> Theme { get; }
@@ -377,6 +384,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         // 设置 › 工具 › MCP 服务器 listens to the servers' state and settings (phase 4).
         Tools.Mcp.Dispose();
         Connections.Dispose();
+        Quoting.Dispose();
         _language.Changed -= OnLanguageSwitchChanged;
     }
 

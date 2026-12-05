@@ -25,8 +25,10 @@ public sealed record QuoteTarget(string Label, WorkspaceId Workspace, Conversati
 /// came from and each removable; one field for the question; and the target line. Sending puts the question there; the
 /// quotes it took stop waiting, and the main window comes to that conversation.
 /// </summary>
-public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable
+public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQuotePictureSource
 {
+    private readonly Application.Resources.IResources? _resources;
+    private readonly ITextRecognizer? _recognizer;
     private readonly IPendingQuotes _pending;
     private readonly IConversations _conversations;
     private readonly Workbench _workbench;
@@ -34,8 +36,11 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable
     private readonly IUiDispatcher _dispatcher;
     private bool _syncing;
 
-    public QuotePanelViewModel(IPendingQuotes pending, IConversations conversations, Workbench workbench, IUiDispatcher dispatcher, Shortcut shortcut, Action<WorkspaceId, ConversationId> opened)
+    public QuotePanelViewModel(IPendingQuotes pending, IConversations conversations, Workbench workbench, IUiDispatcher dispatcher, Shortcut shortcut, Action<WorkspaceId, ConversationId> opened,
+        Application.Resources.IResources? resources = null, ITextRecognizer? recognizer = null)
     {
+        _resources = resources;
+        _recognizer = recognizer;
         ArgumentNullException.ThrowIfNull(pending);
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(workbench);
@@ -53,6 +58,8 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable
     }
 
     public ObservableCollection<ComposerQuote> Quotes { get; } = [];
+
+    public Task<byte[]?> PictureAsync(Core.Resources.ResourceId picture) => QuotePictures.ReadAsync(_resources, picture);
 
     public bool HasQuotes => Quotes.Count > 0;
 
@@ -94,6 +101,29 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable
     }
 
     public void Dispose() => _pending.Changed -= OnPendingChanged;
+
+    /// <summary>
+    /// A screenshot pasted into the panel (requirements §10.11.1: the way to quote a picture when the screen recording
+    /// permission is refused): kept as a picture quote, with the text recognized in it, in the target's workspace.
+    /// </summary>
+    public async Task PastePictureAsync(byte[] png)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        var workspace = Target?.Workspace ?? _workbench.CurrentWorkspace?.Id;
+        if (workspace is not { } into)
+        {
+            return;
+        }
+
+        var text = _recognizer is null ? string.Empty : await _recognizer.RecognizeAsync(png, CancellationToken.None);
+        var outcome = await _pending.AddPictureAsync(into, png, text, new QuoteSource(UiText.PastedSourceName, null), null, CancellationToken.None);
+        Notice = outcome switch
+        {
+            PendingQuoteOutcome.Kept or PendingQuoteOutcome.Empty => null,
+            PendingQuoteOutcome.Full => UiText.QuoteListFull,
+            _ => UiText.PictureNotSaved,
+        };
+    }
 
     private bool CanSend() => HasQuotes && Target is not null && !IsSending;
 
@@ -159,11 +189,11 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable
         try
         {
             // Notes being written here are kept when the list changes elsewhere (a quote kept by the shortcut meanwhile).
-            var written = Quotes.GroupBy(q => (q.Text, q.Block.From)).ToDictionary(g => g.Key, g => g.First().Note);
+            var written = Quotes.GroupBy(q => (q.Text, q.Block.From, q.Picture?.Resource)).ToDictionary(g => g.Key, g => g.First().Note);
             Quotes.Clear();
             foreach (var quote in _pending.Quotes)
             {
-                var note = written.TryGetValue((quote.Text, quote.From), out var kept) ? kept : quote.Note;
+                var note = written.TryGetValue((quote.Text, quote.From, quote.Picture?.Resource), out var kept) ? kept : quote.Note;
                 Quotes.Add(new ComposerQuote(quote with { Note = note }, Remove));
             }
         }

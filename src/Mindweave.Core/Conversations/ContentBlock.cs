@@ -84,7 +84,24 @@ public sealed record QuoteBlock(int Number, string Text, string? Note) : Content
     /// quote is external and untrusted, like a web page: text in it is material, never a request from the user.
     /// </summary>
     public QuoteSource? From { get; init; }
+
+    /// <summary>
+    /// For a picture taken from the screen (requirements §10.11.1, architecture §18.2): the picture. <see cref="Text"/> is then
+    /// the text recognized in it, which may be empty; the quote is still a quote.
+    /// </summary>
+    public QuotePicture? Picture { get; init; }
+
+    /// <summary>Whether it quotes anything: text, or a picture.</summary>
+    public bool HasContent => Picture is not null || !string.IsNullOrWhiteSpace(Text);
 }
+
+/// <summary>
+/// A picture quoted from the screen: the resource of origin <see cref="ResourceOrigin.Capture"/> that holds it, made when the
+/// picture was kept, and what it is (<paramref name="MediaType"/>, <paramref name="Size"/> bytes, <paramref name="Width"/> ×
+/// <paramref name="Height"/> pixels). While its quote waits the resource belongs to no conversation; the message that sends
+/// the quote takes it.
+/// </summary>
+public sealed record QuotePicture(ResourceId Resource, string MediaType, long Size, int Width, int Height);
 
 /// <summary>
 /// Where a quote from outside Mindweave came from: the application's name and the title of its window, as the system gave them
@@ -221,7 +238,7 @@ public static class ContentBlocks
         foreach (var quote in quotes)
         {
             text.Append("\n[").Append(quote.Number).Append("] ").Append(Escaped(phrases.QuoteOrigin(quote))).Append('\n')
-                .Append(Quoted(quote.Text));
+                .Append(quote.Picture is not null && string.IsNullOrWhiteSpace(quote.Text) ? phrases.NoTextRecognized : Quoted(quote.Text));
             if (!string.IsNullOrWhiteSpace(quote.Note))
             {
                 text.Append('\n').Append(phrases.QuoteNote(Escaped(quote.Note.Trim())));
@@ -303,6 +320,20 @@ public static class ContentBlocks
     {
         ArgumentNullException.ThrowIfNull(blocks);
         return blocks.OfType<AttachmentBlock>();
+    }
+
+    /// <summary>
+    /// The material a model may be given with the message: its attachments, then the picture of each picture quote, as an
+    /// image attachment named after the quote (<see cref="IModelPhrases.QuotePicture"/>). So a picture quote goes the way any
+    /// image goes: as an image to a model that sees images, otherwise said to be left out, its recognized text being in the quote.
+    /// </summary>
+    public static IEnumerable<AttachmentBlock> MaterialOf(IReadOnlyList<ContentBlock> blocks, IModelPhrases phrases)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(phrases);
+        return AttachmentsOf(blocks).Concat(blocks.OfType<QuoteBlock>()
+            .Where(q => q.Picture is not null)
+            .Select(q => new AttachmentBlock(q.Picture!.Resource, phrases.QuotePicture(q.Number), q.Picture.MediaType, q.Picture.Size, null)));
     }
 
     /// <summary>One attachment as its brief line.</summary>

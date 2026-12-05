@@ -24,4 +24,10 @@ public interface IImageProcessor
     /// (a PNG or JPEG already within the size), or when it does not decode.
     /// </summary>
     EncodedImage? ScaleForSending(byte[] bytes, int maxLongSide);
+
+    /// <summary>
+    /// Whether the picture is one colour throughout (within a small tolerance): what the screen gives for protected content, or
+    /// for windows the system did not let it record. False when the bytes do not decode.
+    /// </summary>
+    bool IsBlank(byte[] bytes);
 }
