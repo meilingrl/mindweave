@@ -46,6 +46,9 @@ internal static class MessageListReconciler
         var last = ConversationRules.LastAnswer(content.Messages);
         var places = branches.ToLookup(b => PlaceOf(content.Messages, b));
         var superseded = content.Messages.Where(m => m.Supersedes is not null).Select(m => m.Supersedes!.Value).ToHashSet();
+        var takenBack = ConversationRules.TakenBackTurns(content.Messages);
+        var turns = items.Select(i => i.TakenBack).OfType<TakenBackTurn>().DistinctBy(t => t.Question).ToDictionary(t => t.Question);
+        TakenBackTurn? turn = null;
         var stored = content.Messages.Select(m => m.Id).ToHashSet();
         for (var i = items.Count - 1; i >= 0; i--)
         {
@@ -66,6 +69,7 @@ internal static class MessageListReconciler
                 var numbers = ContentBlocks.QuotesOf(message.Blocks).Select(q => q.Number).ToHashSet();
                 quoted = numbers.Count == 0 ? null : (message.Id, numbers);
                 own = OwnMaterial(message.Blocks);
+                turn = takenBack.Contains(message.Id) ? turns.GetValueOrDefault(message.Id) ?? new TakenBackTurn(message.Id) : null;
             }
 
             var item = i < items.Count && items[i].Id == message.Id ? items[i] : null;
@@ -83,6 +87,7 @@ internal static class MessageListReconciler
             }
 
             item.IsSuperseded = superseded.Contains(message.Id);
+            item.TakenBack = takenBack.Contains(message.Id) ? turn : null;
             item.AttachmentInputs = OwnInputs(content.ReducedAttachments?.GetValueOrDefault(message.Id), own);
             item.Run = content.Runs?.GetValueOrDefault(message.Id);
             if (message.Role == MessageRole.Assistant && !Equals(item.QuestionQuotes?.Question, quoted?.Question))

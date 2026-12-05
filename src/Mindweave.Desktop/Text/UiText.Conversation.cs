@@ -210,6 +210,13 @@ public static partial class UiText
     public static string ContextAttachmentsDetail(int count) =>
         T($"{count} not sent in full", $"{count} 个未发原件");
 
+    /// <summary>The folded line of a question taken back and its attempts (requirements v0.50 §6.2).</summary>
+    public static string TakenBackQuestion => T("Question taken back", "已撤回的提问");
+
+    public static string TakenBackShow => T("Show the question taken back", "展开已撤回的提问");
+
+    public static string TakenBackHide => T("Hide the question taken back", "收起已撤回的提问");
+
     public static string ContextUsageEstimate => T("Estimated for the next question", "按下一次提问估算");
 
     /// <summary>The context ring's name for a screen reader when there is no figure yet.</summary>
