@@ -17,7 +17,7 @@ Agreed with you on 2026-11-30. Each stage ends when you call the next version ([
 2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
    - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. Windows and Linux are put off for now (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. They do not block 0.8.0.
    - Return and review, increments 1 to 3 ([return-and-review.md](docs/design/return-and-review.md)): recaps in the summary network (a migration), recaps at the branch entry and on the new exploration page, answers that build on recaps.
-   - Collapsing branches in the sidebar. The questions in [evolution D1](docs/evolution.md) are settled with you on screenshots first.
+   - Collapsing branches in the sidebar: in (0.7.14, requirements v0.49, D-059).
 3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)).
    - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
@@ -33,10 +33,9 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
 - Done within 0.7.x, before 0.8.0 (you, 2026-12-05): C3-7; the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 and the `Notify.All` conversion; the two detail to-dos of 2026-12-03. The lines below say who does which.
-- Collapsing branches in the sidebar (roadmap stage 2), with C3-2: quoting step 1 and recap increment 1 have merged (0.7.5, 0.7.7); it starts once the questions in [evolution D1](docs/evolution.md) are settled with you on screenshots.
-- C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It no longer waits for the page refactor (0.7.2), so it can be done at any time; it touches only the connection form.
+- C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It touches only the connection form. Next, by the collapsing-branches session, then the two flaky-test items below.
 - The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun; worth a look of their own.
-- A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts.
+- A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts. ArchiveFlowTests' test of deleting a branch with retries and regenerations failed the same way once (2026-12-05, on `task/collapsing-branches`: fewer than 9 rows before the delete).
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -46,13 +45,11 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
-- Detail to-dos from you (2026-12-03), nothing is designed or started yet; both are done within 0.7.x (you, 2026-12-05):
-  - The notes that earlier conversation was sent as a context summary and that only digests of earlier attachments were sent should not show on every question. They belong in the context details (the page behind the context ring).
+- Detail to-dos from you (2026-12-03), done within 0.7.x (you, 2026-12-05). The context notes are in the context details (0.7.15, requirements v0.51, D-062). Left:
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
   - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Left: the rest of C3-5 (one pass, one hit test); converting `ConversationService` and `LiveAnswer` to `Notify.All`, free to do now that quoting step 1 has merged;
-  - with collapsing branches: C3-2;
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
 
@@ -88,6 +85,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
+- The context notes in the context details (0.7.15): a real window and real data; Windows.
 - Reply quality step 1 and the stable start (0.6.37): providers other than DeepSeek; how answers read in daily use.
 - Failures you can read (0.6.36): on Windows; in a real window; a real service's error responses.
 - Removing keys and the drawing guard (0.6.35): on Windows; in a real window; a real locked keychain; a real model's malformed output.
@@ -116,12 +114,12 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 5057d94 (0.7.13, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1789 + 33 skipped, Desktop 2 shards 1141 + 156 skipped, the format check; 0 failed |
+| macOS full run | b17e45a (0.7.15, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1801 + 33 skipped, Desktop 2 shards 1156 + 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
-| Daily build | 6bb490d (0.7.11, schema v26) | 2026-12-05 | published by you after the quoting trial on a copy; your data went from v23 to v26 on its first start. The backup from before it is `mindweave-v23-20261205T061724Z-before-publish-6bb490d.db` |
+| Daily build | 25b291e (0.7.12, schema v26) | 2026-12-05 | published by you; the step before it, 6bb490d (0.7.11), took your data from v23 to v26 after the quoting trial on a copy. The backup from before that is `mindweave-v23-20261205T061724Z-before-publish-6bb490d.db` |
 
 First command: `scripts/test.sh full`.

@@ -251,7 +251,7 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
         // The roots of this tree are the archived conversations whose parent is visible; a branch archived separately
         // below an archived one is shown in place, marked.
         Items.Clear();
-        foreach (var (row, depth) in ConversationListViewModel.AsTree([.. all.Where(r => r.IsHidden)]))
+        foreach (var (row, depth, _) in ConversationTree.Of([.. all.Where(r => r.IsHidden)]).Rows)
         {
             Items.Add(new ArchivedItemViewModel(row.Conversation.Id, TitleOf(row.Conversation.Id), depth, row.IsArchived)
             {
