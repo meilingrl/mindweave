@@ -1,0 +1,352 @@
+        <!-- PROTOTYPE (prototypes/details-panel): three directions for the details, swapped in for screenshots only. -->
+        <Panel Name="DetailVariants">
+          <Panel.Styles>
+            <Style Selector="TextBlock.v-title">
+              <Setter Property="FontSize" Value="17" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="LineHeight" Value="24" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+              <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+            <Style Selector="TextBlock.v-head">
+              <Setter Property="FontSize" Value="13" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="TextBlock.v-count">
+              <Setter Property="FontSize" Value="12" />
+              <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+              <Setter Property="Margin" Value="6,0,0,0" />
+            </Style>
+            <Style Selector="TextBlock.v-body">
+              <Setter Property="FontSize" Value="13.5" />
+              <Setter Property="LineHeight" Value="21" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+              <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+            </Style>
+            <Style Selector="TextBlock.v-foot">
+              <Setter Property="FontSize" Value="12" />
+              <Setter Property="LineHeight" Value="17" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+              <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            </Style>
+            <Style Selector="TextBlock.v-quote">
+              <Setter Property="FontSize" Value="12.5" />
+              <Setter Property="LineHeight" Value="19" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+              <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+            </Style>
+            <Style Selector="Rectangle.v-rule">
+              <Setter Property="Height" Value="1" />
+              <Setter Property="Fill" Value="{DynamicResource DividerBrush}" />
+            </Style>
+            <Style Selector="Border.v-card">
+              <Setter Property="Background" Value="{DynamicResource DialogBackground}" />
+              <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+              <Setter Property="Padding" Value="12,11" />
+            </Style>
+            <!-- An open question as a row: the text asks it, a faint × on the right ends it (不感兴趣 as its tooltip). -->
+            <Style Selector="Button.v-question">
+              <Setter Property="Padding" Value="6,5,4,5" />
+              <Setter Property="Margin" Value="-6,0,-4,0" />
+            </Style>
+            <Style Selector="Button.v-dismiss">
+              <Setter Property="Opacity" Value="0.55" />
+            </Style>
+          </Panel.Styles>
+
+          <!-- A · Actions first, clear sections -->
+          <ScrollViewer Classes="autohide" Name="VariantA" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+            <StackPanel Margin="0,0,6,0">
+              <TextBlock Classes="v-title" Margin="0,0,26,0" Text="{Binding Selected.DisplayName, FallbackValue=''}" />
+              <WrapPanel Margin="0,6,0,0" ItemSpacing="6" LineSpacing="4">
+                <Border Classes="badge accent" IsVisible="{Binding Selected.ShowsUnread, FallbackValue=False}">
+                  <TextBlock Text="未读" />
+                </Border>
+                <TextBlock Classes="v-foot" VerticalAlignment="Center" Text="12月5日 18:49 · 来自「火车历史」" />
+              </WrapPanel>
+              <Border Margin="0,10,0,0" BorderBrush="{DynamicResource QuoteBar}" BorderThickness="2,0,0,0" Padding="8,0,0,0"
+                      IsVisible="{Binding Selected.HasQuestion, FallbackValue=False}">
+                <TextBlock Classes="v-quote" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding Selected.Question, FallbackValue=''}" />
+              </Border>
+              <Grid ColumnDefinitions="*,8,*" Margin="0,14,0,0">
+                <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="打开总结" />
+                <Button Grid.Column="2" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="回到会话" />
+              </Grid>
+
+              <Rectangle Classes="v-rule" Margin="0,16,0,14" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="quiet small" Content="写回顾" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNull}}" />
+                <TextBlock Classes="v-head" Text="回顾" />
+              </DockPanel>
+              <TextBlock Classes="v-foot" Margin="0,6,0,0" Text="这段会话还没有回顾。" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNull}}" />
+              <StackPanel IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <DockPanel Margin="0,0,0,6">
+                        <Ellipse DockPanel.Dock="Left" Width="4" Height="4" Fill="{DynamicResource MutedText}" VerticalAlignment="Top" Margin="1,9,9,0" />
+                        <TextBlock Classes="v-body" Text="{Binding}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="v-foot" Margin="0,2,0,0" Text="为什么写：已总结 · 分出 2 个探索 · AI 写的提示，不是总结" />
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}">
+                <Rectangle Classes="v-rule" Margin="0,16,0,14" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="v-head" Text="未解决的问题" />
+                  <TextBlock Classes="v-count" Text="{Binding Recap.Questions.Count, FallbackValue=''}" />
+                </StackPanel>
+                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecapQuestionItem">
+                      <Button Classes="entry v-question" ToolTip.Tip="在原会话里问这个问题">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Classes="quiet small icon v-dismiss" VerticalAlignment="Top" Margin="6,0,0,0" ToolTip.Tip="不感兴趣">
+                            <PathIcon Width="10" Height="10" Data="{StaticResource IconClose}" />
+                          </Button>
+                          <TextBlock Classes="v-body" Text="{Binding Text}" />
+                        </DockPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <Rectangle Classes="v-rule" Margin="0,16,0,14" />
+              <TextBlock Classes="v-head" Text="来源" />
+              <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Selected.Steps, FallbackValue={x:Null}}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PathStep">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Classes="v-foot" Text="›" Margin="5,0,5,0" IsVisible="{Binding !IsFirst}" />
+                      <TextBlock FontSize="12.5" LineHeight="19" Text="{Binding Name}" Classes.muted="{Binding !Summarized}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel IsVisible="{Binding Links.HasItems, FallbackValue=False}">
+                <Rectangle Classes="v-rule" Margin="0,16,0,14" />
+                <TextBlock Classes="v-head" Text="关联" />
+                <v:SummaryLinksView Margin="0,6,0,0" DataContext="{Binding Links}" />
+              </StackPanel>
+              <WrapPanel Margin="-8,12,0,0" ItemSpacing="2">
+                <Button Classes="quiet small">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <PathIcon Width="12" Height="12" Data="{StaticResource IconLink}" />
+                    <TextBlock Text="关联到…" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="quiet small">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <PathIcon Width="12" Height="12" Data="{StaticResource IconShare}" />
+                    <TextBlock Text="分享…" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- B · The recap leads; the rest folds into 详情 -->
+          <ScrollViewer Classes="autohide" Name="VariantB" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+            <StackPanel Margin="0,0,6,0">
+              <TextBlock Classes="v-title" Margin="0,0,26,0" Text="{Binding Selected.DisplayName, FallbackValue=''}" />
+              <StackPanel Margin="0,12,0,0" Spacing="8">
+                <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="打开总结" />
+                <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="回到来源会话继续" />
+              </StackPanel>
+
+              <!-- The recap on its own tinted ground: the one thing to read here. -->
+              <Border Margin="0,18,0,0" Background="{DynamicResource DialogBackground}" CornerRadius="{StaticResource RadiusCard}" Padding="12,11"
+                      IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel>
+                  <TextBlock Classes="v-head" Text="回顾" />
+                  <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <DockPanel Margin="0,0,0,7">
+                          <Ellipse DockPanel.Dock="Left" Width="4" Height="4" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="1,9,9,0" />
+                          <TextBlock Classes="v-body" Text="{Binding}" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="v-foot" Text="为什么写：已总结 · 分出 2 个探索" />
+                </StackPanel>
+              </Border>
+              <DockPanel Margin="0,18,0,0" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNull}}">
+                <Button DockPanel.Dock="Right" Classes="quiet small" Content="写回顾" />
+                <TextBlock Classes="v-foot" VerticalAlignment="Center" Text="还没有回顾" />
+              </DockPanel>
+
+              <StackPanel Margin="0,18,0,0" IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="v-head" Text="未解决的问题" />
+                  <TextBlock Classes="v-count" Text="{Binding Recap.Questions.Count, FallbackValue=''}" />
+                </StackPanel>
+                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecapQuestionItem">
+                      <Button Classes="entry v-question" ToolTip.Tip="在原会话里问这个问题">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Classes="quiet small icon v-dismiss" VerticalAlignment="Top" Margin="6,0,0,0" ToolTip.Tip="不感兴趣">
+                            <PathIcon Width="10" Height="10" Data="{StaticResource IconClose}" />
+                          </Button>
+                          <TextBlock Classes="v-body" Text="{Binding Text}" />
+                        </DockPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <Rectangle Classes="v-rule" Margin="0,16,0,6" />
+              <ToggleButton Name="VariantBMore" Classes="quiet small" Margin="-8,0,0,0" IsChecked="False">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <PathIcon Width="11" Height="11" Data="{StaticResource IconChevronDown}" Foreground="{DynamicResource MutedText}" />
+                  <TextBlock Text="详情：问题、来源、关联 1" />
+                </StackPanel>
+              </ToggleButton>
+              <StackPanel Spacing="12" Margin="0,8,0,0" IsVisible="{Binding #VariantBMore.IsChecked}">
+                <StackPanel Spacing="3">
+                  <TextBlock Classes="v-foot" Text="问题" />
+                  <TextBlock Classes="v-body" FontSize="13" Text="{Binding Selected.Question, FallbackValue=''}" />
+                </StackPanel>
+                <StackPanel Spacing="3">
+                  <TextBlock Classes="v-foot" Text="来源路径" />
+                  <ItemsControl ItemsSource="{Binding Selected.Steps, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PathStep">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Classes="v-foot" Text="›" Margin="5,0,5,0" IsVisible="{Binding !IsFirst}" />
+                          <TextBlock FontSize="13" Text="{Binding Name}" Classes.muted="{Binding !Summarized}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="v-foot" Text="开始于 12月5日 18:49" />
+                </StackPanel>
+                <StackPanel Spacing="3" IsVisible="{Binding Links.HasItems, FallbackValue=False}">
+                  <TextBlock Classes="v-foot" Text="关联" />
+                  <v:SummaryLinksView DataContext="{Binding Links}" />
+                </StackPanel>
+                <WrapPanel Margin="-8,0,0,0" ItemSpacing="2">
+                  <Button Classes="quiet small" Content="关联到…" />
+                  <Button Classes="quiet small" Content="分享…" />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- C · Grouped cards -->
+          <ScrollViewer Classes="autohide" Name="VariantC" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+            <StackPanel Margin="0,0,6,0" Spacing="10">
+              <Border Classes="v-card">
+                <StackPanel>
+                  <TextBlock Classes="v-title" Margin="0,0,22,0" Text="{Binding Selected.DisplayName, FallbackValue=''}" />
+                  <WrapPanel Margin="0,6,0,0" ItemSpacing="6" LineSpacing="4">
+                    <Border Classes="badge accent" IsVisible="{Binding Selected.ShowsUnread, FallbackValue=False}">
+                      <TextBlock Text="未读" />
+                    </Border>
+                    <TextBlock Classes="v-foot" VerticalAlignment="Center" Text="12月5日 · 来自「火车历史」" />
+                  </WrapPanel>
+                  <TextBlock Classes="v-quote" Margin="0,8,0,0" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding Selected.Question, FallbackValue=''}" />
+                  <StackPanel Margin="0,12,0,0" Spacing="6">
+                    <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="打开总结" />
+                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="回到来源会话继续" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="v-card">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="quiet small" Margin="0,-4,-6,-4" Content="写回顾" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <TextBlock Classes="v-head" Text="回顾" />
+                  </DockPanel>
+                  <TextBlock Classes="v-foot" Margin="0,6,0,0" Text="这段会话还没有回顾。" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNull}}" />
+                  <StackPanel IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <DockPanel Margin="0,0,0,6">
+                            <Ellipse DockPanel.Dock="Left" Width="4" Height="4" Fill="{DynamicResource MutedText}" VerticalAlignment="Top" Margin="1,9,9,0" />
+                            <TextBlock Classes="v-body" Text="{Binding}" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="v-foot" Text="为什么写：已总结 · 分出 2 个探索" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="v-card" IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Classes="v-head" Text="未解决的问题" />
+                    <TextBlock Classes="v-count" Text="{Binding Recap.Questions.Count, FallbackValue=''}" />
+                  </StackPanel>
+                  <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RecapQuestionItem">
+                        <StackPanel>
+                          <Button Classes="entry v-question" ToolTip.Tip="在原会话里问这个问题">
+                            <DockPanel>
+                              <Button DockPanel.Dock="Right" Classes="quiet small icon v-dismiss" VerticalAlignment="Top" Margin="6,0,0,0" ToolTip.Tip="不感兴趣">
+                                <PathIcon Width="10" Height="10" Data="{StaticResource IconClose}" />
+                              </Button>
+                              <TextBlock Classes="v-body" Text="{Binding Text}" />
+                            </DockPanel>
+                          </Button>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+              <Border Classes="v-card">
+                <StackPanel>
+                  <TextBlock Classes="v-head" Text="来源" />
+                  <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Selected.Steps, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PathStep">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Classes="v-foot" Text="›" Margin="5,0,5,0" IsVisible="{Binding !IsFirst}" />
+                          <TextBlock FontSize="12.5" LineHeight="19" Text="{Binding Name}" Classes.muted="{Binding !Summarized}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel IsVisible="{Binding Links.HasItems, FallbackValue=False}">
+                    <Rectangle Classes="v-rule" Margin="0,10,0,10" />
+                    <TextBlock Classes="v-head" Text="关联" />
+                    <v:SummaryLinksView Margin="0,6,0,0" DataContext="{Binding Links}" />
+                  </StackPanel>
+                  <WrapPanel Margin="-8,8,0,-4" ItemSpacing="2">
+                    <Button Classes="quiet small" Content="关联到…" />
+                    <Button Classes="quiet small" Content="分享…" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
