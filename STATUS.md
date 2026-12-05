@@ -97,7 +97,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Publishing a daily build with schema v26: the quoting trial upgraded a copy of your data from v23 to v26 and opened with nothing wrong (2026-12-05), so a publish may bring v24 to v26 to your data. The publish backs up the v23 data first | Upgrading your real data is yours to start | Quoting and recaps in the daily build |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
@@ -114,12 +113,12 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 8697d0d (0.7.11, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1778 + 33 skipped, Desktop 2 shards 1141 + 156 skipped, the format check; 0 failed. The change-log check was run again after the version was raised |
+| macOS full run | 2f0f0aa (0.7.12, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1785 + 33 skipped, Desktop 2 shards 1141 + 156 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
-| Daily build | b9ea5fd (0.6.71, schema v23) | 2026-12-03 | published by you after a trial on a copy. Your data went from v20 to v23 with the publish of b93b7b3 (0.6.68) earlier that day; the backup from before it is `mindweave-v20-20261203T112249Z-before-publish-b93b7b3.db` |
+| Daily build | 6bb490d (0.7.11, schema v26) | 2026-12-05 | published by you after the quoting trial on a copy; your data went from v23 to v26 on its first start. The backup from before it is `mindweave-v23-20261205T061724Z-before-publish-6bb490d.db` |
 
 First command: `scripts/test.sh full`.

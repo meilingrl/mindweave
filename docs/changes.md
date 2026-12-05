@@ -18,6 +18,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.12 · 2026-12-05
+
+- Fixed 登录时启动 Mindweave, which could not be ticked in the daily build: macOS reports an app that was never a login item as "not found", and Mindweave read that as a build that cannot start at login. It now counts as off, so the switch can be ticked
+- Try: publish the daily build, then 设置 › 引用 › tick 登录时启动 Mindweave, and look in System Settings › 通用 › 登录项
+- Not verified: ticking it in a real installed app (macOS's answer was reproduced with a small test app, and the mapping is covered by tests); Windows, until CI runs on this push
+
 ## 0.7.11 · 2026-12-05
 
 - Added (quoting, requirements §10.11.1, architecture §18.3): on macOS, 设置 has a section 引用 after 工具, with the shortcut, starting at login and the two permissions quoting from outside needs. It is not shown where quoting from outside does not exist
