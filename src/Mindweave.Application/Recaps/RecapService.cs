@@ -54,7 +54,7 @@ public sealed class RecapOptions
 
 /// <summary>
 /// Writes recaps (requirements v0.33 §10.10; return-and-review.md R1, R2). A check at start and once an hour reads stored
-/// times and weights only (<see cref="RecapSchedule"/>); each due conversation then gets one request through the
+/// times, weights and the user's actions only (<see cref="RecapSchedule"/>); each due conversation then gets one request through the
 /// generation coordinator at idle priority, recorded as <c>recap</c>, one after another. A request that is refused or
 /// fails saves nothing and ends the check: the rest wait for the next. Nothing is re-sent after a restart.
 /// </summary>
@@ -185,6 +185,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
             var questions = await _network.QuestionCountsAsync(workspace.Id, stop).ConfigureAwait(false);
             var times = (await _store.TimesAsync(workspace.Id, stop).ConfigureAwait(false)).ToDictionary(t => t.Conversation);
             var weights = ConversationWeights.Of(conversations.ToDictionary(c => c.Conversation.Id, c => c.Parent), questions);
+            var actions = await _store.ActionsAsync(workspace.Id, RecapSchedule.ComeBackGap, stop).ConfigureAwait(false);
             foreach (var item in conversations)
             {
                 var id = item.Conversation.Id;
@@ -192,16 +193,16 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
                 var time = times.GetValueOrDefault(id);
                 candidates.Add(new RecapCandidate(
                     id, workspace.Id, questions.GetValueOrDefault(id), weights[id], item.IsArchived || item.IsHidden,
-                    time?.LastAnswerAt, time?.LastReadAt, time?.LastCompleteSeq, time?.RecapCoversSeq));
+                    time?.LastAnswerAt, time?.LastReadAt, time?.LastCompleteSeq, time?.RecapCoversSeq, actions.GetValueOrDefault(id) ?? RecapReason.None));
             }
         }
 
         var today = await _store.CountWrittenSinceAsync(now - TimeSpan.FromDays(1), stop).ConfigureAwait(false);
         var written = 0;
-        foreach (var conversation in RecapSchedule.Due(candidates, now, today))
+        foreach (var due in RecapSchedule.Due(candidates, now, today))
         {
-            var (workspace, item) = listed[conversation];
-            var outcome = await WriteAsync(workspace, item, stop).ConfigureAwait(false);
+            var (workspace, item) = listed[due.Conversation];
+            var outcome = await WriteAsync(workspace, item, due.Actions, stop).ConfigureAwait(false);
             if (outcome == Written.Stop)
             {
                 break;
@@ -218,7 +219,8 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 
     private bool CanSend => !_work.IsStopped && !_generation.IsClosed && !_health.IsBlocked;
 
-    private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, CancellationToken stop)
+    /// <summary>Writes one recap, stored with <paramref name="reason"/>: the actions that chose it.</summary>
+    private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, RecapReason reason, CancellationToken stop)
     {
         // Each request asks again: the choice may have been turned off, or the model removed, while an earlier one ran.
         if (!CanSend || !await _settings.GetAutoAsync(stop).ConfigureAwait(false)
@@ -256,7 +258,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 
         try
         {
-            if (!await _store.SaveAsync(id, draft, input.CoversSeq, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
+            if (!await _store.SaveAsync(id, draft, reason, input.CoversSeq, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
             {
                 return Written.Skipped;
             }

@@ -24,18 +24,19 @@ public sealed record BranchEntry(ConversationId Child, string Text, bool Archive
 
 /// <summary>
 /// A branch's recap as its entry in the parent shows it (requirements §10.10, return-and-review.md R3): the key points one
-/// per line, then the questions left open in one line. Plain text, so an entry compares by value and a reload that
-/// finds the same recap keeps the row.
+/// per line, why it was written (D-060), then the questions left open in one line. Plain text, so an entry compares by
+/// value and a reload that finds the same recap keeps the row.
 /// </summary>
-public sealed record BranchRecap(string KeyPoints, string? Questions)
+public sealed record BranchRecap(string KeyPoints, string Why, string? Questions)
 {
     public bool HasQuestions => Questions is not null;
 
-    public string Spoken => Questions is null ? KeyPoints.Replace('\n', ' ') : KeyPoints.Replace('\n', ' ') + " " + Questions;
+    public string Spoken => KeyPoints.Replace('\n', ' ') + " " + Why + (Questions is null ? string.Empty : " " + Questions);
 
     public static BranchRecap? Of(Application.Recaps.ConversationRecap? recap) =>
         recap is null || recap.KeyPoints.Count == 0 && recap.Questions.Count == 0 ? null : new BranchRecap(
             string.Join('\n', recap.KeyPoints.Select(UiText.RecapPoint)),
+            UiText.RecapWhy(recap.Reason),
             recap.Questions.Count == 0 ? null : UiText.BranchOpenQuestions(recap.Questions.Select(q => q.Text)));
 }
 

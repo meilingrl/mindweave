@@ -906,5 +906,11 @@ internal static class SchemaMigrations
             -- no table changes; the version rises because a build before it cannot read the two names (D-042).
             SELECT 1;
             """),
+        Migration.Sql(27, "why each recap was written", """
+            -- Recaps chosen by actions (requirements §10.10.1, D-060): each recap keeps why it was written, as a JSON object of the
+            -- counts of the user's actions when it was written (summarized, branches, came_back, quoted), or with asked = true for
+            -- one the user asked for. A recap written before has none (NULL), and reads as "many questions".
+            ALTER TABLE recap ADD COLUMN reason TEXT CHECK (reason IS NULL OR (json_valid(reason) AND json_type(reason) = 'object'));
+            """),
     ];
 }

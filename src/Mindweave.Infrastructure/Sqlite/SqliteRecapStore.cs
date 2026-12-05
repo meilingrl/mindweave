@@ -8,9 +8,64 @@ using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Infrastructure.Sqlite;
 
-/// <summary>Recaps and their questions left open (migration v25); cascades remove them with their conversation.</summary>
+/// <summary>
+/// Recaps and their questions left open (migration v25), each with why it was written (v27); cascades remove them with their
+/// conversation.
+/// </summary>
 internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
 {
+    private static readonly JsonSerializerOptions ReasonJson = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    public Task<IReadOnlyDictionary<ConversationId, RecapReason>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapReason>>(
+            connection =>
+            {
+                var ws = ("$ws", (object?)workspace.ToString());
+                var reasons = new Dictionary<ConversationId, RecapReason>();
+                void Add(string sql, Func<SqliteDataReader, RecapReason, RecapReason> apply, params (string, object?)[] parameters)
+                {
+                    using var command = connection.Command(null, sql, parameters);
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        var id = ConversationId.Parse(reader.GetString(0));
+                        reasons[id] = apply(reader, reasons.GetValueOrDefault(id) ?? RecapReason.None);
+                    }
+                }
+
+                Add("SELECT conversation_id FROM summary_node WHERE workspace_id = $ws;", (_, r) => r with { Summarized = true }, ws);
+
+                // Every branch, archived ones too: branching from it was done either way.
+                Add("""
+                    SELECT b.parent_id, count(*) FROM branch_source b JOIN conversation c ON c.id = b.parent_id
+                    WHERE c.workspace_id = $ws GROUP BY b.parent_id;
+                    """, (row, r) => r with { Branches = row.GetInt32(1) }, ws);
+
+                // A question asked long after the message before it (that message's last moment: its end, if it has one).
+                Add("""
+                    SELECT conversation_id, count(*) FROM (
+                        SELECT m.conversation_id, m.role, m.created_at,
+                               LAG(max(m.created_at, coalesce(m.completed_at, m.created_at))) OVER (PARTITION BY m.conversation_id ORDER BY m.seq) AS previous
+                        FROM message m JOIN conversation c ON c.id = m.conversation_id
+                        WHERE c.workspace_id = $ws)
+                    WHERE role = 'user' AND previous IS NOT NULL AND created_at - previous >= $gap
+                    GROUP BY conversation_id;
+                    """, (row, r) => r with { CameBack = row.GetInt32(1) }, ws, ("$gap", (long)comeBackGap.TotalMilliseconds));
+
+                // A question elsewhere that quotes a passage of it: a 'quote' block whose passage is one of its messages.
+                Add("""
+                    SELECT source.conversation_id, count(DISTINCT b.message_id)
+                    FROM message_block b
+                    JOIN message asked ON asked.id = b.message_id
+                    JOIN message source ON source.id = json_extract(b.data, '$.passage.message')
+                    JOIN conversation c ON c.id = source.conversation_id
+                    WHERE b.kind = 'quote' AND json_valid(b.data) AND c.workspace_id = $ws AND asked.conversation_id <> source.conversation_id
+                    GROUP BY source.conversation_id;
+                    """, (row, r) => r with { Quoted = row.GetInt32(1) }, ws);
+
+                return reasons;
+            },
+            cancellationToken);
     public Task<IReadOnlyList<RecapTimes>> TimesAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<RecapTimes>>(
             connection =>
@@ -99,7 +154,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
     {
         var id = ("$c", (object?)conversation.ToString());
         using var command = connection.Command(null, """
-            SELECT key_points, covers_seq, generation_id, generated_at FROM recap WHERE conversation_id = $c;
+            SELECT key_points, covers_seq, generation_id, generated_at, reason FROM recap WHERE conversation_id = $c;
             """, id);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
@@ -111,6 +166,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         var coversSeq = reader.GetInt32(1);
         var generation = Guid.ParseExact(reader.GetString(2), "D");
         var at = reader.Time(3);
+        var reason = reader.IsDBNull(4) ? null : JsonSerializer.Deserialize<ReasonData>(reader.GetString(4), ReasonJson)?.ToReason();
 
         using var questions = connection.Command(null, """
             SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
@@ -125,7 +181,15 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         var later = connection.Scalar<long>(null, """
             SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
             """, id, ("$covers", coversSeq)) > 0;
-        return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
+        return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later, Reason = reason };
+    }
+
+    /// <summary>A recap's reason as stored: the counts of the four actions, or that it was asked for.</summary>
+    private sealed record ReasonData(bool Summarized, int Branches, int CameBack, int Quoted, bool Asked)
+    {
+        public static ReasonData Of(RecapReason r) => new(r.Summarized, r.Branches, r.CameBack, r.Quoted, r.Asked);
+
+        public RecapReason ToReason() => new(Summarized, Branches, CameBack, Quoted, Asked);
     }
 
     public Task<IReadOnlyList<RecapPoints>> KeyPointsAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
@@ -192,9 +256,10 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             },
             cancellationToken);
 
-    public Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken)
+    public Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, RecapReason reason, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(reason);
         ArgumentOutOfRangeException.ThrowIfNegative(coversSeq);
         if (draft.KeyPoints.Count == 0)
         {
@@ -234,12 +299,13 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                 var generation = ("$gen", (object?)generationId.ToString("D"));
                 var time = ("$at", (object?)at.Ms());
                 connection.Execute(transaction, """
-                    INSERT INTO recap (conversation_id, key_points, covers_seq, generation_id, generated_at)
-                    VALUES ($c, $points, $covers, $gen, $at)
+                    INSERT INTO recap (conversation_id, key_points, covers_seq, generation_id, generated_at, reason)
+                    VALUES ($c, $points, $covers, $gen, $at, $reason)
                     ON CONFLICT (conversation_id) DO UPDATE SET
                         key_points = excluded.key_points, covers_seq = excluded.covers_seq,
-                        generation_id = excluded.generation_id, generated_at = excluded.generated_at;
-                    """, c, ("$points", JsonSerializer.Serialize(draft.KeyPoints)), covers, generation, time);
+                        generation_id = excluded.generation_id, generated_at = excluded.generated_at, reason = excluded.reason;
+                    """, c, ("$points", JsonSerializer.Serialize(draft.KeyPoints)), covers, generation, time,
+                    ("$reason", JsonSerializer.Serialize(ReasonData.Of(reason), ReasonJson)));
 
                 var seq = 0;
                 foreach (var question in draft.Questions)

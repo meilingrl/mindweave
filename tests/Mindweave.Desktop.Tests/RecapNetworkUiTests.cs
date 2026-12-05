@@ -72,6 +72,12 @@ public class RecapNetworkUiTests
         Assert.Equal(["为什么铁轨是钢的？", "早期火车有多快？"], recap.Questions.Select(q => q.Text));
         Assert.False(recap.IsOlder);
         Assert.True(Find<StackPanel>(window, "RecapSection").IsEffectivelyVisible);
+
+        // Why it was written, under the key points (D-060).
+        Assert.Equal(UiText.RecapWhy(Chosen), recap.Why);
+        Assert.Equal(UiText.RecapWhy(Chosen), Find<TextBlock>(window, "RecapWhy").Text);
+        Assert.True(Find<TextBlock>(window, "RecapWhy").IsEffectivelyVisible);
+        Assert.Contains(UiText.RecapWhy(Chosen), AutomationProperties.GetName(Find<StackPanel>(window, "RecapSection")), StringComparison.Ordinal);
         Assert.Equal(UiText.RecapOpenQuestions(2), Find<TextBlock>(window, "RecapQuestionsHeading").Text);
         Assert.True(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
         Assert.False(Find<TextBlock>(window, "RecapOlder").IsEffectivelyVisible);
@@ -265,16 +271,19 @@ public class RecapNetworkUiTests
         return network;
     }
 
+    /// <summary>Why the stored recaps were written: a summary and two branches.</summary>
+    internal static readonly RecapReason Chosen = new(Summarized: true, Branches: 2, CameBack: 0, Quoted: 0);
+
     /// <summary>Stores a recap of everything the conversation has said so far, as the background check would.</summary>
     private static async Task SaveAsync(DesktopHarness app, ConversationId conversation, string[] keyPoints, string[] questions)
     {
         var messages = (await app.Services.GetRequiredService<ConversationService>().LoadAsync(conversation, CancellationToken.None))!.Messages;
         var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete }).Max(m => m.Seq);
         Assert.True(await app.Services.GetRequiredService<IRecapStore>().SaveAsync(
-            conversation, new RecapDraft(keyPoints, questions), covers, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
+            conversation, new RecapDraft(keyPoints, questions), Chosen, covers, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
     }
 
-    /// <summary>Three questions in all: enough, in a workspace this small, for the conversation to be due once it rests.</summary>
+    /// <summary>Three questions in all: with its summary (it counts 2, D-060), the conversation is due once it rests.</summary>
     private static async Task AskTwoMoreAsync(DesktopHarness app, ConversationId conversation)
     {
         var conversations = app.Services.GetRequiredService<ConversationService>();

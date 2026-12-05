@@ -21,10 +21,10 @@ public sealed record RecapQuestionItem(OpenQuestionId Id, ConversationId Convers
 
 /// <summary>
 /// A selected dot's recap in the details (requirements v0.46 §10.10.4): its key points, and its questions left open said in
-/// words, so the mark on the network, whichever the user chose, is never the only sign. <paramref name="IsOlder"/>: the
-/// conversation went on after it.
+/// words, so the mark on the network, whichever the user chose, is never the only sign. <paramref name="Why"/>: why it was
+/// written (D-060), under the key points. <paramref name="IsOlder"/>: the conversation went on after it.
 /// </summary>
-public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<string> KeyPoints, IReadOnlyList<RecapQuestionItem> Questions, bool IsOlder)
+public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<string> KeyPoints, string Why, IReadOnlyList<RecapQuestionItem> Questions, bool IsOlder)
 {
     public bool HasQuestions => Questions.Count > 0;
 
@@ -35,13 +35,13 @@ public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<stri
     /// buttons are not replaced under the pointer (a second “不感兴趣” pressed just as the page reloaded did nothing).
     /// </summary>
     public bool SameAs(RecapDetail other) =>
-        other is not null && Conversation == other.Conversation && IsOlder == other.IsOlder
+        other is not null && Conversation == other.Conversation && IsOlder == other.IsOlder && Why == other.Why
         && KeyPoints.SequenceEqual(other.KeyPoints, StringComparer.Ordinal) && Questions.SequenceEqual(other.Questions);
 
     /// <summary>Everything in one line for a screen reader.</summary>
     public string Spoken => string.Join(" ", HasQuestions
-        ? [UiText.RecapHeading, .. KeyPoints, QuestionsHeading, .. Questions.Select(q => q.Text)]
-        : (string[])[UiText.RecapHeading, .. KeyPoints]);
+        ? [UiText.RecapHeading, .. KeyPoints, Why, QuestionsHeading, .. Questions.Select(q => q.Text)]
+        : (string[])[UiText.RecapHeading, .. KeyPoints, Why]);
 }
 
 // Recaps (requirements v0.46 §10.10.4): the selected dot's recap in the details, and the marks of questions left open,
@@ -135,6 +135,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         var next = recap is null ? null : new RecapDetail(
             conversation,
             recap.KeyPoints,
+            UiText.RecapWhy(recap.Reason),
             [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, conversation, q.Text))],
             recap.IsOlder);
         if (next is null || Recap is not { } shown || !shown.SameAs(next))

@@ -2,6 +2,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Prompts;
+using Mindweave.Application.Recaps;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools;
@@ -244,7 +245,7 @@ public class MatchingSummariesTests
         var (recapped, answer) = await h.RootWithAnswerAsync("无砟轨道是什么？");
         await h.SettleAsync(recapped);
         string[] points = ["无砟轨道把钢轨固定在混凝土轨道板上", "平顺性好，维护少"];
-        Assert.True(await h.Get<IRecapStore>().SaveAsync(recapped, new RecapDraft(points, []), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await h.Get<IRecapStore>().SaveAsync(recapped, new RecapDraft(points, []), RecapReason.None, answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
 
         // Acceptance 9: the conversation's title and its key points go with the question.
         var (other, _) = await h.RootWithAnswerAsync("无砟轨道的轨道板怎么铺？");

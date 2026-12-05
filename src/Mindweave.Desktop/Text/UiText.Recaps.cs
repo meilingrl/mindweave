@@ -1,4 +1,5 @@
 using Mindweave.Application.Preferences;
+using Mindweave.Application.Recaps;
 using static Mindweave.Application.Languages.Bilingual;
 
 namespace Mindweave.Desktop.Text;
@@ -21,6 +22,46 @@ public static partial class UiText
     public static string RecapCaption => T("Written by AI from this conversation: a hint, not a summary.", "AI 根据这段会话写的提示，不是总结。");
     public static string RecapOlder => T("Written before the latest answers.", "写于最近的回答之前。");
     public static string RecapOpenQuestions(int count) => T($"Questions left open ({count})", $"未解决的问题（{count}）");
+
+    // Why a recap was written (requirements §10.10.1, D-060), under its key points: the user's actions in a fixed order, or
+    // that the user asked for it; a recap written before reasons were kept says "many questions".
+    public static string RecapWhy(RecapReason? reason)
+    {
+        if (reason is { Asked: true })
+        {
+            return T("Why: you asked for it", "为什么写：你要求写的");
+        }
+
+        if (reason is null || reason.Count == 0)
+        {
+            return T("Why: many questions", "为什么写：提问较多");
+        }
+
+        var parts = new List<string>();
+        if (reason.Summarized)
+        {
+            parts.Add(T("summarized", "已总结"));
+        }
+
+        if (reason.Branches > 0)
+        {
+            parts.Add(T(reason.Branches == 1 ? "1 branch" : $"{reason.Branches} branches", $"分出 {reason.Branches} 个探索"));
+        }
+
+        if (reason.CameBack > 0)
+        {
+            parts.Add(T("came back " + Times(reason.CameBack), $"隔段时间回来 {reason.CameBack} 次"));
+        }
+
+        if (reason.Quoted > 0)
+        {
+            parts.Add(T("quoted " + Times(reason.Quoted), $"在别处引用 {reason.Quoted} 次"));
+        }
+
+        return T("Why: ", "为什么写：") + string.Join(" · ", parts);
+
+        static string Times(int n) => n switch { 1 => "once", 2 => "twice", _ => $"{n} times" };
+    }
 
     // A question left open is asked in its own conversation (requirements §10.10.3): a click opens it with the question in the input.
     public static string AskOpenQuestionTip => T("Opens its conversation with this question in the input. Nothing is sent.", "打开所在会话，把这个问题放进输入框，不会发送。");
