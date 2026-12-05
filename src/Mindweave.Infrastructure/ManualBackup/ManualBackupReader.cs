@@ -336,6 +336,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         {
             CompletedAt = message.TryGetProperty("completed_at", out var completed) ? Instant(completed) : null,
             Supersedes = message.TryGetProperty("supersedes", out var supersedes) ? new MessageId(Uuid(supersedes)) : null,
+            TakenBackAt = role == MessageRole.User && message.TryGetProperty("taken_back_at", out var takenBack) ? Instant(takenBack) : null,
             Error = message.TryGetProperty("error", out var error) ? Parse<GenerationErrorKind>(error) : null,
             Model = message.TryGetProperty("model", out var model) ? Name(model) : null,
             Run = message.TryGetProperty("run", out var run) ? Run(run) : null,
@@ -418,7 +419,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             },
             Target = Optional(block, "target"),
         },
-        "quote" => Quote(block),
+        "quote" => Quote(block, material),
         _ => throw new FormatException("A block of a kind this version does not know."),
     };
 

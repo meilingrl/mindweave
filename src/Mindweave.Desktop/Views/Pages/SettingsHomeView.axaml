@@ -36,6 +36,7 @@
       <RadioButton Name="CategoryModel" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.ModelSection}" />
       <RadioButton Name="CategoryNote" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.PersonalNoteSection}" />
       <RadioButton Name="CategoryTools" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.SettingsTools}" />
+      <RadioButton Name="CategoryQuoting" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.QuotingSection}" IsVisible="{Binding Quoting.IsShown}" />
       <RadioButton Name="CategoryData" Classes="settings-category" GroupName="SettingsCategory" Content="{x:Static t:UiText.DataAndWorkspaceSection}" />
     </StackPanel>
   </StackPanel>
@@ -228,6 +229,44 @@
       </StackPanel>
       </StackPanel>
     </StackPanel>
+    </StackPanel>
+
+    <!-- 引用 (requirements §10.11.1, macOS only): the shortcut, starting at login, and the two permissions quoting from outside
+         needs, each with what happens without it and how to grant it. The permissions are the system's and are read again
+         when the window comes forward. -->
+    <StackPanel Name="QuotingSection" Classes="settings-section" DataContext="{Binding Quoting}" IsVisible="{Binding IsShown}">
+      <TextBlock Classes="section-heading" Text="{x:Static t:UiText.QuotingSection}" />
+      <p:SettingRow Label="{x:Static t:UiText.ShortcutLabel}" Info="{x:Static t:UiText.ShortcutInfo}" Status="{Binding ShortcutStatus}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="ShortcutResetButton" Classes="quiet small" VerticalAlignment="Center" Content="{x:Static vm:QuotingSettingsPanel.ResetText}"
+                  Command="{Binding ResetCommand}" IsVisible="{Binding CanReset}" />
+          <Button Name="ShortcutBox" Classes="secondary shortcut-box" Classes.recording="{Binding IsRecording}" Content="{Binding ShortcutText}"
+                  Command="{Binding RecordCommand}" AutomationProperties.Name="{x:Static t:UiText.ShortcutName}"
+                  AutomationProperties.HelpText="{x:Static t:UiText.ShortcutInfo}" />
+        </StackPanel>
+      </p:SettingRow>
+      <p:SettingRow Label="{x:Static t:UiText.StartAtLogin}" Info="{x:Static t:UiText.StartAtLoginInfo}" Caption="{Binding LoginCaption}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="LoginItemsButton" Classes="secondary small" VerticalAlignment="Center" Content="{x:Static t:UiText.AccessOpenSettings}"
+                  Command="{Binding OpenLoginItemsCommand}" IsVisible="{Binding LoginNeedsApproval}" />
+          <CheckBox Name="StartAtLoginToggle" IsChecked="{Binding StartsAtLogin}" IsEnabled="{Binding CanStartAtLogin}"
+                    AutomationProperties.Name="{x:Static t:UiText.StartAtLogin}" AutomationProperties.HelpText="{x:Static t:UiText.StartAtLoginInfo}" />
+        </StackPanel>
+      </p:SettingRow>
+      <p:SettingRow Label="{x:Static t:UiText.PermissionReading}" Info="{x:Static t:UiText.PermissionReadingInfo}" Caption="{Binding ReadingCaption}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Name="AllowReadingButton" Classes="secondary small" VerticalAlignment="Center" Content="{x:Static t:UiText.AccessOpenSettings}"
+                  Command="{Binding AllowReadingCommand}" IsVisible="{Binding !ReadingAllowed}" />
+          <TextBlock Name="ReadingStateText" Classes="permission-state" Classes.allowed="{Binding ReadingAllowed}" VerticalAlignment="Center" Text="{Binding ReadingState}" />
+        </StackPanel>
+      </p:SettingRow>
+      <p:SettingRow Label="{x:Static t:UiText.PermissionScreen}" Info="{x:Static t:UiText.PermissionScreenInfo}" Caption="{Binding ScreenCaption}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Name="AllowScreenButton" Classes="secondary small" VerticalAlignment="Center" Content="{x:Static t:UiText.AccessOpenSettings}"
+                  Command="{Binding AllowScreenCommand}" IsVisible="{Binding !ScreenAllowed}" />
+          <TextBlock Name="ScreenStateText" Classes="permission-state" Classes.allowed="{Binding ScreenAllowed}" VerticalAlignment="Center" Text="{Binding ScreenState}" />
+        </StackPanel>
+      </p:SettingRow>
     </StackPanel>
 
     <!-- 数据与工作区: pages of their own, with back navigation; the workspaces' entry says how many there are. -->

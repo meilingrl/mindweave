@@ -219,7 +219,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     public string? ContextUsageText => ContextUsage is { } usage ? UiText.ContextUsage(usage) : null;
 
     /// <summary>Near the limit, compressed, or over it: shown with emphasis rather than as a quiet note.</summary>
-    public bool ContextIsTight => ContextUsage is { } usage && (usage.TooLong || usage.Compressed || usage.Fraction >= 0.8);
+    public bool ContextIsTight => ContextUsage is { } usage
+        && (usage.TooLong || usage.Compressed || usage.Fraction >= 0.8 || usage.Attachments.Any(a => a.Form is Core.Context.ResourceForm.Summary or Core.Context.ResourceForm.ImageOmitted));
 
     /// <summary>
     /// Core storage is failing (requirements §9.3): asking, retrying, branching and summarizing are disabled with the
@@ -409,6 +410,53 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     {
         var outcome = await _conversations.RetryAsync(Id, answer.Id, Composer.Options, CancellationToken.None);
         Composer.Show(outcome.Rejection);
+    }
+
+    /// <summary>
+    /// 撤回并编辑 (requirements v0.50 §6.2, D-061): the question goes back into the input box, its text, attachments and
+    /// quotes, and folds with its attempts. A draft already in the input box is replaced only after the user confirms.
+    /// </summary>
+    [RelayCommand]
+    private Task TakeBackAsync(MessageItemViewModel question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        if (!string.IsNullOrWhiteSpace(Composer.Text) || Composer.HasAttachments || Composer.HasQuotes)
+        {
+            Lifecycle.Ask(new PendingConfirmation(UiText.TakeBackReplaceConfirm, () => TakeBackNowAsync(question.Id, replace: true)));
+            return Task.CompletedTask;
+        }
+
+        return TakeBackNowAsync(question.Id, replace: false);
+    }
+
+    private async Task TakeBackNowAsync(MessageId question, bool replace)
+    {
+        if (replace)
+        {
+            Composer.ClearAttachments();
+        }
+
+        var draft = _workspace == default ? null : new DraftSlot(_workspace, Id, _slot.Value);
+        Message? taken;
+        try
+        {
+            taken = await _conversations.TakeBackAsync(Id, question, draft, CancellationToken.None);
+        }
+        catch (StorageWriteException)
+        {
+            Composer.Show(SendRejection.StorageUnavailable);
+            return;
+        }
+
+        if (taken is null || _disposed)
+        {
+            return;
+        }
+
+        Composer.LoadQuotes(ContentBlocks.QuotesOf(taken.Blocks));
+        _reading.SetDraftQuotes(Id, _slot, Composer.QuoteBlocks);
+        Composer.Fill(ContentBlocks.TypedTextOf(taken.Blocks));
+        await Composer.LoadDraftAttachmentsAsync();
     }
 
     /// <summary>Back to the passage this branch was created from; follows the branch relation, not the back history.</summary>
@@ -833,7 +881,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         var last = Messages.LastOrDefault();
         if (last is { IsAnswer: true })
         {
-            last.CanRetry = !last.IsInProgress && !IsArchived && !IsReceived;
+            last.CanRetry = !last.IsInProgress && !last.IsTakenBack && !IsArchived && !IsReceived;
         }
 
         UpdateTicking();

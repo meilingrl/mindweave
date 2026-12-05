@@ -11,6 +11,56 @@ namespace Mindweave.Infrastructure.Sqlite;
 /// <summary>Recaps and their questions left open (migration v25); cascades remove them with their conversation.</summary>
 internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
 {
+    public Task<IReadOnlyDictionary<ConversationId, RecapActions>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapActions>>(
+            connection =>
+            {
+                var ws = ("$ws", (object?)workspace.ToString());
+                var actions = new Dictionary<ConversationId, RecapActions>();
+                void Add(string sql, Func<SqliteDataReader, RecapActions, RecapActions> apply, params (string, object?)[] parameters)
+                {
+                    using var command = connection.Command(null, sql, parameters);
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        var id = ConversationId.Parse(reader.GetString(0));
+                        actions[id] = apply(reader, actions.GetValueOrDefault(id) ?? RecapActions.None);
+                    }
+                }
+
+                Add("SELECT conversation_id FROM summary_node WHERE workspace_id = $ws;", (_, r) => r with { Summarized = true }, ws);
+
+                // Every branch, archived ones too: branching from it was done either way.
+                Add("""
+                    SELECT b.parent_id, count(*) FROM branch_source b JOIN conversation c ON c.id = b.parent_id
+                    WHERE c.workspace_id = $ws GROUP BY b.parent_id;
+                    """, (row, r) => r with { Branches = row.GetInt32(1) }, ws);
+
+                // A question asked long after the message before it (that message's last moment: its end, if it has one).
+                Add("""
+                    SELECT conversation_id, count(*) FROM (
+                        SELECT m.conversation_id, m.role, m.created_at,
+                               LAG(max(m.created_at, coalesce(m.completed_at, m.created_at))) OVER (PARTITION BY m.conversation_id ORDER BY m.seq) AS previous
+                        FROM message m JOIN conversation c ON c.id = m.conversation_id
+                        WHERE c.workspace_id = $ws)
+                    WHERE role = 'user' AND previous IS NOT NULL AND created_at - previous >= $gap
+                    GROUP BY conversation_id;
+                    """, (row, r) => r with { CameBack = row.GetInt32(1) }, ws, ("$gap", (long)comeBackGap.TotalMilliseconds));
+
+                // A question elsewhere that quotes a passage of it: a 'quote' block whose passage is one of its messages.
+                Add("""
+                    SELECT source.conversation_id, count(DISTINCT b.message_id)
+                    FROM message_block b
+                    JOIN message asked ON asked.id = b.message_id
+                    JOIN message source ON source.id = json_extract(b.data, '$.passage.message')
+                    JOIN conversation c ON c.id = source.conversation_id
+                    WHERE b.kind = 'quote' AND json_valid(b.data) AND c.workspace_id = $ws AND asked.conversation_id <> source.conversation_id
+                    GROUP BY source.conversation_id;
+                    """, (row, r) => r with { Quoted = row.GetInt32(1) }, ws);
+
+                return actions;
+            },
+            cancellationToken);
     public Task<IReadOnlyList<RecapTimes>> TimesAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<RecapTimes>>(
             connection =>

@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
@@ -72,7 +73,8 @@ public class RecapNetworkUiTests
         Assert.Equal(["为什么铁轨是钢的？", "早期火车有多快？"], recap.Questions.Select(q => q.Text));
         Assert.False(recap.IsOlder);
         Assert.True(Find<StackPanel>(window, "RecapSection").IsEffectivelyVisible);
-        Assert.Equal(UiText.RecapOpenQuestions(2), Find<TextBlock>(window, "RecapQuestionsHeading").Text);
+        Assert.Equal(UiText.DetailOpenQuestionsHeading, Find<TextBlock>(window, "RecapQuestionsHeading").Text);
+        Assert.Equal("2", Find<TextBlock>(window, "RecapQuestionsCount").Text);
         Assert.True(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
         Assert.False(Find<TextBlock>(window, "RecapOlder").IsEffectivelyVisible);
         Assert.Contains("为什么铁轨是钢的？", AutomationProperties.GetName(Find<StackPanel>(window, "RecapSection")), StringComparison.Ordinal);
@@ -129,6 +131,116 @@ public class RecapNetworkUiTests
         // Kept: stored under its own key, so the next start reads it back.
         Assert.Equal(OpenQuestionMark.None, await app.Services.GetRequiredService<IRecapSettings>().GetMarkAsync(CancellationToken.None));
         Assert.Equal("none", await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(RecapSettingsService.MarkKey, CancellationToken.None));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task The_recap_filter_fades_the_dots_without_one_and_moves_nothing(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？"]);
+        await SaveAsync(app, plain, ["入门先学曝光三要素"], []);
+        var network = await OpenAsync(app, window);
+        Assert.Equal(2, network.RecapCount);
+        var toggle = Find<ToggleButton>(window, "RecapFilterToggle");
+        Assert.True(toggle.IsVisible);
+        Assert.Equal(UiText.RecapFilter(2), toggle.Content);
+        Assert.Equal(UiText.RecapFilter(2), AutomationProperties.GetName(toggle));
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        var places = network.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y));
+        var viewport = CanvasOf(window).Current;
+
+        // On: the dot without a recap and its line fade; the others stay, and nothing moves.
+        UiInput.Click(window, toggle);
+        Assert.True(network.IsRecapFilterOn);
+        window.UpdateLayout();
+        var paint = CanvasOf(window).PaintNodes();
+        Assert.True(paint.Single(n => n.Node.Id == branch).Dimmed);
+        Assert.False(paint.Single(n => n.Node.Id == summarized).Dimmed);
+        Assert.False(paint.Single(n => n.Node.Id == plain).Dimmed);
+        Assert.All(CanvasOf(window).PaintEdges(), e => Assert.Equal(e.Edge.From == branch || e.Edge.To == branch, e.Dimmed));
+        Assert.Equal(places, network.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y)));
+        Assert.Equal(viewport, CanvasOf(window).Current);
+        Screenshots.Capture(window, $"recap-filter-{theme.ToLowerInvariant()}");
+
+        // With a search too, a dot must match both: every conversation here is about trains, but the branch is filtered out.
+        network.SearchText = "火车";
+        Assert.Equal(new HashSet<ConversationId> { summarized, plain }, network.Matches.ToHashSet());
+
+        // Off: everything comes back, and the search finds the branch again.
+        UiInput.Click(window, toggle);
+        window.UpdateLayout();
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        Assert.Contains(branch, network.Matches);
+        network.SearchText = string.Empty;
+
+        // Left on and opened again, from another section, the filter is off.
+        UiInput.Click(window, toggle);
+        Assert.True(network.IsRecapFilterOn);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Explore);
+        window.UpdateLayout();
+        var again = await OpenAsync(app, window);
+        Assert.False(again.IsRecapFilterOn);
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task Write_recap_in_the_details_says_why_it_failed_with_retry_then_writes_one_and_says_it_is_up_to_date(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (_, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var network = await OpenAsync(app, window);
+
+        // A dot without a recap, one question, not rested: “写回顾” is offered (requirements §10.10.8).
+        network.Select(branch);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+        Assert.Null(network.Recap);
+        Assert.True(Find<StackPanel>(window, "RecapRequest").IsEffectivelyVisible);
+        Assert.True(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.False(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-offered-{theme.ToLowerInvariant()}");
+
+        // A failure says why through the shared request lines (C3-6), with 重试 in place of the action.
+        app.Client.Recaps.FailNext(GenerationErrorKind.Network);
+        UiInput.Click(window, Find<Button>(window, "WriteRecapButton"));
+        await network.RecapRequested;
+        window.UpdateLayout();
+        var hints = Find<HintRequestView>(window, "RecapHints");
+        Assert.True(hints.IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapNotWritten(RecapRequestOutcome.Refused(RecapRequestProblem.Failed, GenerationErrorKind.Network)), network.RecapHints.Note);
+        Assert.True(network.RecapHints.CanRetry);
+        Assert.False(network.RecapHints.NeedsSettings);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-failed-{theme.ToLowerInvariant()}");
+
+        // 重试: while it is written the busy line says so; then the recap shows and the place says it is up to date.
+        var gate = app.Client.Recaps.Hold();
+        app.Client.Recaps.Replies.Enqueue("要点：第一台机车由特里维西克制造\n未解决：它比马车快多少？");
+        UiInput.Click(window, hints.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HintRetryButton"));
+        window.UpdateLayout();
+        Assert.True(network.RecapHints.ShowsBusy);
+        Assert.Equal(UiText.RecapWriting, network.RecapHints.BusyText);
+        Assert.True(hints.IsEffectivelyVisible);
+        Assert.Null(network.RecapHints.Note);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-running-{theme.ToLowerInvariant()}");
+        gate.SetResult();
+        await network.RecapRequested;
+        await UiWait.UntilAsync(() => network.Recap is not null);
+        window.UpdateLayout();
+        Assert.Equal(["第一台机车由特里维西克制造"], network.Recap!.KeyPoints);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapUpToDate, Find<TextBlock>(window, "RecapRequestStatus").Text);
+        Assert.True(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Assert.False(hints.IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-done-{theme.ToLowerInvariant()}");
         window.Close();
     }
 
@@ -204,6 +316,7 @@ public class RecapNetworkUiTests
         await network.RecapLoaded;
         Assert.Null(network.Recap);
         Assert.False(network.ShowsOpenQuestionsLegend);
+        Assert.False(Find<ToggleButton>(window, "RecapFilterToggle").IsVisible); // No recap yet: no filter.
 
         // The background check writes it: the service raises the change, the page reads again.
         app.Client.Recaps.Replies.Enqueue("要点：火车起源于矿山运输\n未解决：为什么铁轨是钢的？");
@@ -211,6 +324,8 @@ public class RecapNetworkUiTests
         Assert.Equal(1, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
         await UiWait.UntilAsync(() => network.Recap is { HasQuestions: true } && network.ShowsOpenQuestionsLegend);
         window.UpdateLayout();
+        Assert.Equal(1, network.RecapCount);
+        Assert.True(Find<ToggleButton>(window, "RecapFilterToggle").IsVisible);
         Assert.True(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
         window.Close();
     }
@@ -274,7 +389,7 @@ public class RecapNetworkUiTests
             conversation, new RecapDraft(keyPoints, questions), covers, Guid.CreateVersion7(), DateTimeOffset.UtcNow, CancellationToken.None));
     }
 
-    /// <summary>Three questions in all: enough, in a workspace this small, for the conversation to be due once it rests.</summary>
+    /// <summary>Three questions in all: with its summary (it counts 2, D-060), the conversation is due once it rests.</summary>
     private static async Task AskTwoMoreAsync(DesktopHarness app, ConversationId conversation)
     {
         var conversations = app.Services.GetRequiredService<ConversationService>();

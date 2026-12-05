@@ -1,6 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Quotes;
 
 namespace Mindweave.Desktop.Views.Quotes;
@@ -41,6 +44,45 @@ public sealed partial class QuotePanelWindow : Window
         {
             Close();
             e.Handled = true;
+        }
+        else if (Avalonia.Application.Current?.PlatformSettings?.HotkeyConfiguration.Paste.Any(g => g.Matches(e)) == true)
+        {
+            OnPaste();
+        }
+    }
+
+    /// <summary>
+    /// A paste with a picture and no text on the clipboard keeps the picture as a quote; any other paste goes on as usual. Decided
+    /// before the clipboard is read only for a picture, so a text paste into the question is never held up.
+    /// </summary>
+    private async void OnPaste()
+    {
+        if (DataContext is not QuotePanelViewModel panel || Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        try
+        {
+            // Text pastes as usual into the question; only a clipboard with a picture and no text becomes a quote.
+            if (!string.IsNullOrEmpty(await clipboard.TryGetTextAsync()))
+            {
+                return;
+            }
+
+            using var bitmap = await clipboard.TryGetBitmapAsync();
+            if (bitmap is not null)
+            {
+                using var stream = new MemoryStream();
+                bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+                await panel.PastePictureAsync(stream.ToArray());
+            }
+        }
+#pragma warning disable CA1031 // A clipboard that cannot be read pastes nothing here.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(ex);
         }
     }
 

@@ -299,7 +299,10 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
                 SqliteConversationStore.InsertStored(connection, transaction, new Message(
                     message.Id, conversation, plan.Line!.Seqs[message.Id], message.Role, stored.Blocks, message.State, 0,
                     message.Role == MessageRole.Assistant ? supersedes : null, message.Role == MessageRole.Assistant ? stored.Error : null, null,
-                    stored.CreatedAt, stored.CompletedAt));
+                    stored.CreatedAt, stored.CompletedAt)
+                {
+                    TakenBackAt = message.Role == MessageRole.User ? stored.TakenBackAt : null,
+                });
                 if (message.Role == MessageRole.Assistant && (stored.Model is not null || stored.Run is not null))
                 {
                     Task(conversation, message, stored);

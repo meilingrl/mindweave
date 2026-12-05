@@ -117,6 +117,7 @@ The user chooses when sharing whether the share carries the conversation content
 | Retried answers | Only the answer that stands; earlier attempts are left out |
 | Stopped answers | Kept, marked incomplete |
 | Failed answers with no text | Left out |
+| A question taken back (D-061) | Left out with its attempts; a branch that left from one of them starts after the message before |
 | Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out |
 
 A device copy always carries everything; this choice applies to shares.

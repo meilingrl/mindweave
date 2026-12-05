@@ -21,6 +21,11 @@ internal static class ManualBackupJson
         }
 
         SharePage.WriteIfAny(json, "supersedes", message.Supersedes?.ToString());
+        if (message.TakenBackAt is { } takenBack)
+        {
+            json.WriteString("taken_back_at", SharePage.Instant(takenBack));
+        }
+
         SharePage.WriteIfAny(json, "error", message.Error is { } error ? SharePage.Name(error) : null);
         SharePage.WriteIfAny(json, "model", message.Model);
         json.WriteStartArray("blocks");
@@ -203,7 +208,7 @@ internal static class ManualBackupJson
                 break;
             case QuoteBlock quote:
                 json.WriteString("type", "quote");
-                Import.ExchangeJson.WriteQuote(json, quote);
+                Import.ExchangeJson.WriteQuote(json, quote, withPicture: true);
                 break;
             default:
                 throw new InvalidOperationException("A manual backup has no form for a " + block.GetType().Name + " yet.");

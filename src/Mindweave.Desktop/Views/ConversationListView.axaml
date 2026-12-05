@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cv="using:Mindweave.Desktop.ViewModels.Conversations"
+             xmlns:d="using:Mindweave.Desktop"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:v="using:Mindweave.Desktop.Views"
+             x:Class="Mindweave.Desktop.Views.ConversationListView"
+             x:DataType="cv:ConversationListViewModel">
+  <!-- The sidebar's conversations (C3-2): the 会话 caption with the 选择 entry, the branch tree with each row's marker,
+       menu and rename box, the selection bar, a row's notice and the entry to the archived conversations. -->
+  <DockPanel>
+    <!-- The 会话 caption carries the 选择 entry (multi-select for touch and discoverability; Ctrl/Cmd and Shift click work without it). -->
+    <DockPanel DockPanel.Dock="Top" Margin="10,16,0,2" IsVisible="{Binding Items.Count, Converter={x:Static d:Converters.IsPositive}}">
+      <ToggleButton Name="SelectConversationsButton" DockPanel.Dock="Right" Classes="quiet select-toggle"
+                    IsChecked="{Binding IsSelecting, Mode=OneWay}" Command="{Binding ToggleSelectionModeCommand}"
+                    ToolTip.Tip="{x:Static t:UiText.SelectConversations}" AutomationProperties.Name="{x:Static t:UiText.SelectConversations}">
+        <PathIcon Data="{StaticResource IconSelect}" />
+      </ToggleButton>
+      <TextBlock Classes="caption" Text="{x:Static t:UiText.ConversationsHeading}" VerticalAlignment="Center" />
+    </DockPanel>
+    <!-- Archived conversations are out of the tree; this quieter entry at its bottom leads to them (S6). -->
+    <Button Name="ArchivedEntry" DockPanel.Dock="Bottom" Classes="nav subtle" Command="{Binding OpenArchivedCommand}"
+            IsVisible="{Binding HasArchived}" AutomationProperties.Name="{Binding ArchivedLabel}">
+      <StackPanel Orientation="Horizontal" Spacing="9">
+        <PathIcon Width="12" Height="12" Foreground="{DynamicResource MutedText}" Data="{StaticResource IconArchive}" />
+        <TextBlock Text="{Binding ArchivedLabel}" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <!-- Why an action from a row's menu did not happen (or how 写回顾 went), until closed or the next one. -->
+    <Border Name="RowNoticePanel" DockPanel.Dock="Bottom" Classes="row-notice" Margin="0,4,0,4"
+            IsVisible="{Binding RowNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <DockPanel>
+        <Button Name="CloseRowNoticeButton" DockPanel.Dock="Right" VerticalAlignment="Top" Classes="quiet bar-icon" Command="{Binding CloseRowNoticeCommand}"
+                ToolTip.Tip="{x:Static t:UiText.CloseRowNotice}" AutomationProperties.Name="{x:Static t:UiText.CloseRowNotice}">
+          <PathIcon Data="{StaticResource IconClose}" />
+        </Button>
+        <TextBlock Name="RowNotice" Classes.error="{Binding RowNoticeIsProblem}" Text="{Binding RowNotice}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+    </Border>
+    <!-- While rows are selected (or in the 选择 mode): the count, then archive and delete, and a way out. -->
+    <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,4,0,4" IsVisible="{Binding ShowsSelectionBar}" v:Motion.Appear="Rise">
+      <TextBlock Name="SelectionNotice" Classes="error" Text="{Binding SelectionNotice}" TextWrapping="Wrap" Margin="4,0"
+                 IsVisible="{Binding SelectionNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Border Name="SelectionBar" Classes="selection-bar">
+        <!-- The count beside the actions while it fits whole; otherwise on its own line above them. -->
+        <v:ReflowRow>
+          <TextBlock Name="SelectionCount" Classes="selection-count" Text="{Binding SelectionLabel}" />
+          <StackPanel Orientation="Horizontal">
+            <Button Name="ArchiveSelectedButton" Classes="quiet small" Command="{Binding ArchiveSelectedCommand}"
+                    AutomationProperties.Name="{x:Static t:UiText.Archive}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconArchive}" />
+                <TextBlock Text="{x:Static t:UiText.Archive}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Name="DeleteSelectedButton" Classes="quiet small danger" Command="{Binding DeleteSelectedCommand}"
+                    AutomationProperties.Name="{x:Static t:UiText.Delete}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconDelete}" />
+                <TextBlock Text="{x:Static t:UiText.Delete}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Border Classes="bar-divider" />
+            <Button Name="ClearSelectionButton" Classes="quiet bar-icon" Command="{Binding ClearSelectionCommand}"
+                    ToolTip.Tip="{x:Static t:UiText.ClearSelection}" AutomationProperties.Name="{x:Static t:UiText.ClearSelection}">
+              <PathIcon Data="{StaticResource IconClose}" />
+            </Button>
+          </StackPanel>
+        </v:ReflowRow>
+      </Border>
+    </StackPanel>
+    <ScrollViewer Classes="autohide" Margin="0,0,0,4" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="ConversationList" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="cv:ConversationItemViewModel">
+            <!-- A row a fold above it hides is not drawn (requirements §6.1 folding). -->
+            <Panel IsVisible="{Binding !IsHiddenByFold}">
+            <Button Classes="nav" Classes.selected="{Binding IsSelected}" Classes.checked="{Binding IsChecked}" Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" Padding="10,5" HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.HelpText="{Binding HelpText}" IsVisible="{Binding !IsRenaming}"
+                    ToolTip.Tip="{Binding UnexploredHint}"
+                    Command="{Binding $parent[ItemsControl].((cv:ConversationListViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+              <!-- The page toolbar's actions on this row (2026-11-10); right click, or Shift+F10 / the menu key on the focused row.
+                   An entry is disabled when the page would refuse it now, and says why. Not offered while rows are selected (the bar acts then). -->
+              <Button.ContextMenu>
+                <ContextMenu Name="RowMenu" v:Motion.Appear="Popup" Opening="OnRowMenuOpening" Opened="OnRowMenuOpened" Closed="OnRowMenuClosed">
+                  <MenuItem Name="RowMenuOpen" Header="{x:Static t:UiText.RowOpen}" FontWeight="SemiBold" Command="{Binding Owner.OpenCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconExplore}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator />
+                  <MenuItem Name="RowMenuRename" Header="{x:Static t:UiText.Rename}" Command="{Binding Owner.BeginRenameRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanRename}" ToolTip.Tip="{Binding RenameBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconRename}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuSummarize" Header="{x:Static t:UiText.Summarize}" Command="{Binding Owner.SummarizeRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanSummarize}" ToolTip.Tip="{Binding SummarizeBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuWriteRecap" Header="{x:Static t:UiText.WriteRecap}" Command="{Binding Owner.WriteRecapRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanWriteRecap}" ToolTip.Tip="{Binding WriteRecapBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuContinue" Header="{x:Static t:UiText.ContinueInBranch}" Command="{Binding Owner.ContinueInBranchRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanContinue}" ToolTip.Tip="{Binding ContinueBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconBranch}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuShare" Header="{x:Static t:UiText.ShareEntry}" Command="{Binding Owner.ShareRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconShare}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Name="RowMenuArchive" Header="{x:Static t:UiText.Archive}" Command="{Binding Owner.ArchiveRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanArchive}" ToolTip.Tip="{Binding ArchiveBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconArchive}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator />
+                  <MenuItem Name="RowMenuDelete" Classes="danger" Header="{x:Static t:UiText.RowDelete}" Command="{Binding Owner.DeleteRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanDelete}" ToolTip.Tip="{Binding DeleteBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                </ContextMenu>
+              </Button.ContextMenu>
+              <DockPanel>
+                <!-- A branch: a small corner glyph from its parent's column, so the hierarchy reads at a glance. -->
+                <PathIcon Width="11" Height="11" Margin="-5,0,4,2" Foreground="{DynamicResource TreeGuide}" Data="{StaticResource IconTreeBranch}"
+                          IsVisible="{Binding IsBranch}" VerticalAlignment="Center" />
+                <!-- Only in the 选择 mode: a drawn box at the right edge, so the boxes of every depth line up in one column
+                     (the row itself takes the click, so it holds no second button). -->
+                <Border Name="RowCheck" Classes="row-check" Classes.checked="{Binding IsChecked}" DockPanel.Dock="Right"
+                        IsVisible="{Binding $parent[ItemsControl].((cv:ConversationListViewModel)DataContext).IsSelecting}">
+                  <PathIcon Data="{StaticResource IconCheck}" IsVisible="{Binding IsChecked}" />
+                </Border>
+                <!-- Light markers (§6.1), one at a time: running as a small accent spinner, needs attention as a small
+                     round "!", a new answer as an accent dot. The column keeps its width without one, so titles never shift. -->
+                <!-- A folded row draws the most urgent mark of itself and what it hides (D-059). -->
+                <Panel Name="RowMarker" Classes="row-marker" DockPanel.Dock="Right" Background="Transparent"
+                       ToolTip.Tip="{Binding ShownMarkerHint}" AutomationProperties.Name="{Binding ShownMarkerHint}">
+                  <v:ActivitySpinner Classes="row-spinner" IsVisible="{Binding ShowsSpinner}" />
+                  <Border Classes="attention-badge" IsVisible="{Binding ShowsAttention}">
+                    <TextBlock Text="!" />
+                  </Border>
+                  <Ellipse Classes="unread-dot" IsVisible="{Binding ShowsUnreadDot}" />
+                </Panel>
+                <!-- The title, then right after it the fold chevron (D-059): › always on a folded row, ⌄ on an unfolded row
+                     only while the pointer is on the row. Left-aligned, so the chevron follows the title's own width and a
+                     long title trims before it. -->
+                <DockPanel HorizontalAlignment="Left">
+                  <!-- Not a second button inside the row's: the list takes a press on it before the row does (see the
+                       code-behind), and the keyboard folds with → and ← on the focused row. -->
+                  <Border Name="FoldToggle" Classes="fold-toggle" Classes.folded="{Binding IsFolded}" DockPanel.Dock="Right"
+                          IsVisible="{Binding HasBranches}" ToolTip.Tip="{Binding FoldHint}" AutomationProperties.Name="{Binding FoldHint}">
+                    <PathIcon Data="{StaticResource IconChevron}" />
+                  </Border>
+                  <TextBlock Name="RowTitle" Classes="row-title" Classes.unexplored="{Binding IsUnexplored}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </DockPanel>
+            </Button>
+            <!-- 改名 from the menu, or a double click on the row, edits the title where it is, as file lists do: Enter or leaving the box saves, Esc cancels. -->
+            <TextBox Name="RowRenameBox" Classes="row-rename" Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" IsVisible="{Binding IsRenaming}"
+                     Text="{Binding RenameText}" AutomationProperties.Name="{x:Static t:UiText.RowRenameBox}"
+                     KeyDown="OnRenameBoxKeyDown" LostFocus="OnRenameBoxLostFocus" />
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

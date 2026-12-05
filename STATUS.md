@@ -4,20 +4,19 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
-  - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058). Step 3 is next: the screen rectangle and text recognition, for when nothing is selected. Then the Settings section for quoting (the shortcut, start at login, the permission's state).
-  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057); increment 2, the recap at the branch entry and the questions left open on the new exploration page (R3, R4), is in (0.7.9). Increment 3, answers that build on recaps (R6), is next.
-- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 and 2 are built (0.7.7 with migration v25, 0.7.9). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
+- Nothing is in progress: 0.8.0 was called by you on 2026-12-06, and 0.8.x gets a fresh dispatcher session. The handover from the 0.7.x dispatcher:
+  - Open from 0.7.x: the architecture §15.5 wording on `proposal/recaps-architecture` (Needs you); the Windows CI timeouts (Next steps); the not-verified lines of 0.7.13 to 0.7.26 below.
+  - The tags up to v0.8.0 are on GitHub (pushed on your say, 2026-12-06).
+  - Left to clean up: the worktrees `infallible-chandrasekhar-65ae55`, `recaps-f4f015` and `quoting-3fb6ee` under `.claude/worktrees` are clean and merged, and belong to finished sessions; `claude/xenodochial-boyd-41d843` (2026-11-25) is not merged and nobody on the 0.7.x line knows what it holds, so ask you before deleting it.
+  - What 0.7.x taught about running in parallel: a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
+- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 to 3 are built (0.7.7 with migration v25, 0.7.9, 0.7.13), R2 by actions (0.7.20) with its filter and 写回顾 (0.7.21, 0.7.22). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
-2. **0.7.x, then 0.8.0: ask from anywhere.** Three lines, each in its own worktree:
-   - Ask from anywhere: quoting steps 1 to 3 ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), macOS first. How hard Windows and Linux are is judged from the macOS work; they do not block 0.8.0, and they are put off if clearly hard.
-   - Return and review, increments 1 to 3 ([return-and-review.md](docs/design/return-and-review.md)): recaps in the summary network (a migration), recaps at the branch entry and on the new exploration page, answers that build on recaps.
-   - Collapsing branches in the sidebar. The questions in [evolution D1](docs/evolution.md) are settled with you on screenshots first.
+2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migration v27 reaches your data at the next publish.
 3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)).
    - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
@@ -27,14 +26,12 @@ Agreed with you on 2026-11-30. Each stage ends when you call the next version ([
    - What 0.9.0 requires is written down and agreed with you before it is called.
 4. **Then 1.0.0, the first build given to other people.**
 
-Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Windows and Linux for ask from anywhere, if put off; two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
+Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Windows and Linux for ask from anywhere, put off for now (2026-12-05); two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
 
 ## Next steps
 
-- The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
-- Collapsing branches in the sidebar (roadmap stage 2), with C3-2: quoting step 1 and recap increment 1 have merged (0.7.5, 0.7.7); it starts once the questions in [evolution D1](docs/evolution.md) are settled with you on screenshots.
-- C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It no longer waits for the page refactor (0.7.2), so it can be done at any time; it touches only the connection form.
-- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming". They passed on rerun; worth a look of their own.
+- What 0.8.x takes first from stage 3 of the roadmap is yours to choose. Everything else in this section is lower priority, and a task for it says which files it changes so it does not cross a line's files.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -44,13 +41,9 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a Release build trial on the Windows hardware;
   - the six minor issues in §13 of [bilingual-ui.md](docs/design/bilingual-ui.md);
   - the [low / info-level to-dos](docs/reviews/claude-auto-health-20261112/low-triage.md) still open.
-- Detail to-dos from you (2026-12-03), recorded only; nothing is designed or started, and when each is done is yours to say:
-  - The notes that earlier conversation was sent as a context summary and that only digests of earlier attachments were sent should not show on every question. They belong in the context details (the page behind the context ring).
-  - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
-  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Left: the rest of C3-5 (one pass, one hit test); converting `ConversationService` and `LiveAnswer` to `Notify.All`, free to do now that quoting step 1 has merged;
-  - with collapsing branches: C3-2;
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17), and the rest of C3-5, one pass and one hit test (0.7.18);
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
 
@@ -85,6 +78,9 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - The diagnostics page (0.6.40): on Windows; a real window and save panel; a real log of 14 days.
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
+- Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
+- The context notes in the context details (0.7.15): a real window and real data; Windows.
+- The details of a dot in the summary network (0.7.24, D-063): on Windows, where Microsoft YaHei has other line metrics; English in a real window; the hand test, which you passed over after approving the look.
 - Reply quality step 1 and the stable start (0.6.37): providers other than DeepSeek; how answers read in daily use.
 - Failures you can read (0.6.36): on Windows; in a real window; a real service's error responses.
 - Removing keys and the drawing guard (0.6.35): on Windows; in a real window; a real locked keychain; a real model's malformed output.
@@ -96,7 +92,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Quoting step 1 (0.7.5): the hand test sent through the decisions desk, if not done yet. The trial on a copy of your data opened after the upgrade to v24 with nothing wrong (2026-12-04, in step 2's trial), so v24 may reach your data. The recaps trial upgraded a copy to v25 and opened too (0.7.7, 2026-12-04), so a daily build with schema v25 may be published | A hand test is yours | Nothing |
+| Confirming the architecture §15.5 wording for answers that build on recaps (0.7.13): the answer instructions name the matching recaps with their key points, three matches in all, a conversation with a summary searched by its summary only. On `proposal/recaps-architecture` (6ac404f); it changes wording, not behaviour | Architecture changes merge only after you confirm | Nothing |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
@@ -107,18 +103,17 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Open decisions
 
 - The contrast of the “输出” (Output) colour in the statistics chart is below 3:1: deferred, not blocking (you, 2026-11-16).
-- How a conversation is chosen for a recap: in your trial it was hard to find which dot had one and why that one (2026-12-04). Options to discuss: write it when you come back to a rested conversation and show it there; judge importance by what you did (summarized, branched, reopened); keep the rule and add a filter and a reason line; only on request. Nothing changes until it is settled ([return-and-review.md](docs/design/return-and-review.md) R2).
 
 ## Last verified
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | ae34970 (0.7.9, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1770 + 33 skipped, Desktop 2 shards 1280 of 1281 + 156 skipped, the format check. The one failure, OutsideQuoteUiTests' offer label, is a race in that test, fixed on `task/quoting`; it passed 5 reruns of its class |
+| macOS full run | e108b36 (0.8.0, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1813 + 33 skipped, Desktop 2 shards 1333 with 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
-| Daily build | b9ea5fd (0.6.71, schema v23) | 2026-12-03 | published by you after a trial on a copy. Your data went from v20 to v23 with the publish of b93b7b3 (0.6.68) earlier that day; the backup from before it is `mindweave-v20-20261203T112249Z-before-publish-b93b7b3.db` |
+| Daily build | 25b291e (0.7.12, schema v26) | 2026-12-05 | published by you; the step before it, 6bb490d (0.7.11), took your data from v23 to v26 after the quoting trial on a copy. The backup from before that is `mindweave-v23-20261205T061724Z-before-publish-6bb490d.db` |
 
 First command: `scripts/test.sh full`.

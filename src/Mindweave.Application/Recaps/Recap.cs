@@ -36,9 +36,26 @@ public sealed record WaitingQuestion(OpenQuestion Question, string? Conversation
 public sealed record RecapPoints(ConversationId Conversation, string? ConversationTitle, IReadOnlyList<string> KeyPoints, DateTimeOffset GeneratedAt);
 
 /// <summary>
+/// What the user did with a conversation (requirements §10.10.1, D-060), read afresh at each recap check to choose and order
+/// the conversations due; it is not kept with the recap (requirements v0.53).
+/// </summary>
+/// <param name="Summarized">The conversation has a summary (it counts 2).</param>
+/// <param name="Branches">Conversations branched from it, archived ones included (1 each).</param>
+/// <param name="CameBack">Questions asked in it at least <see cref="RecapSchedule.ComeBackGap"/> after its previous message (1 each).</param>
+/// <param name="Quoted">Questions sent in another conversation that quote a passage of it (1 each).</param>
+public sealed record RecapActions(bool Summarized, int Branches, int CameBack, int Quoted)
+{
+    /// <summary>No action at all: counts 0.</summary>
+    public static readonly RecapActions None = new(false, 0, 0, 0);
+
+    /// <summary>What the schedule compares with <see cref="RecapSchedule.DueAt"/>: a summary 2, every other action 1.</summary>
+    public int Count => (Summarized ? 2 : 0) + Branches + CameBack + Quoted;
+}
+
+/// <summary>
 /// A conversation's recap (回顾, requirements v0.33 §10.10; architecture "ConversationRecap"): one or two key points and the
-/// questions it left open, written by the model for a conversation that rested and carries weight. At most one per
-/// conversation, replaced as a whole by a newer one. It is not a summary: no versions, no read state, no ring of its own.
+/// questions it left open, written by the model for a conversation that rested and that the user acted on (D-060). At most one per conversation, replaced as a whole by a newer one. It is not a summary: no versions, no read state, no
+/// ring of its own.
 /// </summary>
 /// <param name="KeyPoints">One or two key points, each one line.</param>
 /// <param name="Questions">Its questions still open, in the order written; asked and dismissed ones are not listed.</param>

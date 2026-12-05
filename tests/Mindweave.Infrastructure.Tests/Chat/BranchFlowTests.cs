@@ -43,8 +43,9 @@ public class BranchFlowTests
 
         Assert.Equal(2, statements.Count(s => s.Contains("FROM message_block b JOIN message m", StringComparison.Ordinal)));
         var read = (await h.Conversations.GetContextUsageAsync(grandchild, Ct))!;
-        Assert.Equal(read with { Parts = usage.Parts }, usage);
+        Assert.Equal(read with { Parts = usage.Parts, Attachments = usage.Attachments }, usage);
         Assert.Equal(read.Parts, usage.Parts);
+        Assert.Equal(read.Attachments, usage.Attachments);
     }
 
     [Fact]

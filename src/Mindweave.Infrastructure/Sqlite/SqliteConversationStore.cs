@@ -12,7 +12,7 @@ namespace Mindweave.Infrastructure.Sqlite;
 internal sealed class SqliteConversationStore(SqliteDatabase database) : IConversationStore
 {
     private const string MessageColumns =
-        "id, conversation_id, seq, role, state, revision, supersedes_id, error_kind, error_detail, created_at, completed_at";
+        "id, conversation_id, seq, role, state, revision, supersedes_id, error_kind, error_detail, created_at, completed_at, taken_back_at";
 
     public Task<IReadOnlyList<ConversationSummary>> ListAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ConversationSummary>>(
@@ -21,8 +21,11 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                 using var command = connection.Command(null, $"""
                     SELECT c.id, c.workspace_id, c.title, c.title_source, c.created_at, c.updated_at,
                            (SELECT b.text FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
-                            WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.seq LIMIT 1),
-                           (SELECT state FROM message WHERE conversation_id = c.id AND role = 'assistant' ORDER BY seq DESC LIMIT 1),
+                            WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1),
+                           (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant'
+                              AND (SELECT q.taken_back_at FROM message q
+                                   WHERE q.conversation_id = c.id AND q.role = 'user' AND q.seq < a.seq ORDER BY q.seq DESC LIMIT 1) IS NULL
+                            ORDER BY a.seq DESC LIMIT 1),
                            s.parent_id, s.quote,
                            EXISTS (SELECT 1 FROM conversation_archive a WHERE a.conversation_id = c.id),
                            {SqliteArchive.HiddenCondition("c.id")},
@@ -187,6 +190,50 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             },
             cancellationToken);
     }
+
+    public Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, DraftSlot? draft, CancellationToken cancellationToken) =>
+        database.WriteAsync(
+            (connection, transaction) =>
+            {
+                // Re-checked inside the transaction: only the last question, whose answer finished without completing.
+                SqliteArchive.RequireOpenForWork(connection, transaction, conversation);
+                RequireOwn(connection, transaction, conversation);
+                var messages = GetMessages(connection, transaction, conversation);
+                if (!ConversationRules.CanTakeBack(messages, question))
+                {
+                    throw new AnswerInProgressException("Only the last question whose answer did not complete can be taken back.");
+                }
+
+                using var command = connection.Command(
+                    transaction,
+                    "UPDATE message SET taken_back_at = $at WHERE id = $id AND conversation_id = $conv AND taken_back_at IS NULL;",
+                    ("$at", at.ToUnixTimeMilliseconds()),
+                    ("$id", question.ToString()),
+                    ("$conv", conversation.ToString()));
+                command.ExecuteNonQuery();
+                if (draft is not null)
+                {
+                    // Its attachments, in their order, after what the draft holds; one already in a draft stays where it is.
+                    connection.Execute(transaction, $"""
+                        INSERT OR IGNORE INTO draft_attachment (resource_id, workspace_id, conversation_id, slot_key, ordinal, created_at)
+                        SELECT b.resource_id, c.workspace_id, c.id, $slot,
+                               (SELECT ifnull(max(a.ordinal) + 1, 0) FROM draft_attachment a
+                                WHERE a.workspace_id = c.workspace_id AND a.conversation_id = c.id AND a.slot_key = $slot) + b.ordinal,
+                               $at
+                        FROM message_block b, conversation c
+                        WHERE b.message_id = $id AND c.id = $conv AND b.kind = '{SqlNames.AttachmentBlockKind}' AND b.resource_id IS NOT NULL
+                        ORDER BY b.ordinal;
+                        """,
+                        ("$slot", draft.SlotKey),
+                        ("$at", at.ToUnixTimeMilliseconds()),
+                        ("$id", question.ToString()),
+                        ("$conv", conversation.ToString()));
+                }
+
+                Touch(connection, transaction, conversation, at);
+                return messages.Single(m => m.Id == question) with { TakenBackAt = at };
+            },
+            cancellationToken);
 
     public Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken)
     {
@@ -408,7 +455,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     {
         connection.Execute(transaction, $"""
             INSERT INTO message ({MessageColumns})
-            VALUES ($id, $conv, $seq, $role, $state, $rev, $sup, $kind, $detail, $created, $completed);
+            VALUES ($id, $conv, $seq, $role, $state, $rev, $sup, $kind, $detail, $created, $completed, $taken);
             """,
             ("$id", m.Id.ToString()),
             ("$conv", m.ConversationId.ToString()),
@@ -420,7 +467,8 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             ("$kind", m.ErrorKind is { } k ? SqlNames.Of(k) : null),
             ("$detail", m.ErrorDetail),
             ("$created", m.CreatedAt.Ms()),
-            ("$completed", m.CompletedAt?.Ms()));
+            ("$completed", m.CompletedAt?.Ms()),
+            ("$taken", m.TakenBackAt?.Ms()));
         ReplaceBlocks(connection, transaction, m.Id, m.Blocks);
     }
 
@@ -483,7 +531,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
-            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, QuoteJson.Write(quote), null),
+            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, QuoteJson.Write(quote), AdoptPicture(connection, transaction, message, quote)),
             _ => throw new NotSupportedException($"No storage mapping for {block.GetType().Name}."),
         };
         connection.Execute(transaction, sql,
@@ -494,12 +542,24 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     /// The reference is what counts; type, size and text are read from the resource (docs/design/resources.md). The block's
     /// text is the resource's display name, so a reader of block text alone (the sidebar excerpt) sees a name.
     /// </summary>
-    private static string AdoptAttachment(SqliteConnection connection, SqliteTransaction transaction, MessageId message, AttachmentBlock a)
+    private static string AdoptAttachment(SqliteConnection connection, SqliteTransaction transaction, MessageId message, AttachmentBlock a) =>
+        SqliteResourceStore.Adopt(connection, transaction, ConversationOf(connection, transaction, message), a.Resource);
+
+    /// <summary>A picture quote's resource joins the message's conversation as an attachment's does; its row refers to it.</summary>
+    private static string? AdoptPicture(SqliteConnection connection, SqliteTransaction transaction, MessageId message, QuoteBlock quote)
     {
-        var conversation = connection.Scalar<string>(transaction, "SELECT conversation_id FROM message WHERE id = $id;", ("$id", message.ToString()))
-            ?? throw new InvalidOperationException($"Message {message} must be stored before its blocks.");
-        return SqliteResourceStore.Adopt(connection, transaction, ConversationId.Parse(conversation), a.Resource);
+        if (quote.Picture is not { } picture)
+        {
+            return null;
+        }
+
+        _ = SqliteResourceStore.Adopt(connection, transaction, ConversationOf(connection, transaction, message), picture.Resource);
+        return QuoteJson.ResourceOf(quote);
     }
+
+    private static ConversationId ConversationOf(SqliteConnection connection, SqliteTransaction transaction, MessageId message) =>
+        ConversationId.Parse(connection.Scalar<string>(transaction, "SELECT conversation_id FROM message WHERE id = $id;", ("$id", message.ToString()))
+            ?? throw new InvalidOperationException($"Message {message} must be stored before its blocks."));
 
     /// <summary>
     /// One block row as read by <see cref="GetMessages"/>: an attachment carries its resource's columns and text, read by the
@@ -523,7 +583,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             SqlNames.ToolCallBlockKind => ReadToolCall(reader.GetString(2), reader.NullableString(8)),
             SqlNames.ToolResultBlockKind => ReadToolResult(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             SqlNames.CitationBlockKind => ReadCitation(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
-            SqlNames.QuoteBlockKind => QuoteJson.Read(reader.GetString(2), reader.NullableString(8)),
+            SqlNames.QuoteBlockKind => QuoteJson.Read(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             _ => throw new InvalidDataException($"Unknown message block kind '{kind}'."),
         };
     }
@@ -678,7 +738,10 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                 kind is null ? null : SqlNames.ParseErrorKind(kind),
                 row.NullableString(8),
                 row.Time(9),
-                completed is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null));
+                completed is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null)
+            {
+                TakenBackAt = row.NullableInt64(11) is { } back ? DateTimeOffset.FromUnixTimeMilliseconds(back) : null,
+            });
         }
 
         return result;

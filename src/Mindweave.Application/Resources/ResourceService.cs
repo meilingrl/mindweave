@@ -92,6 +92,9 @@ public sealed partial class ResourceService(
     ILogger<ResourceService> logger,
     IImageProcessor images) : IResources
 {
+    /// <summary>The producer of a picture's recognized text (the system's text recognition, on the machine).</summary>
+    public const string OcrProducer = "system-ocr/1";
+
     /// <summary>The producer of a scaled image derivative.</summary>
     public const string ScaledImageProducer = "image-scale/1";
 
@@ -362,6 +365,72 @@ public sealed partial class ResourceService(
         return await StoreAsync(workspace, conversation, bytes, actual, ResourceOrigin.Image, NameWithType(name, actual), null, draft, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Keeps a picture taken from the screen as a resource of <paramref name="workspace"/> that no conversation has yet, with the
+    /// text recognized in it as its derived text; null when it is not an image Mindweave accepts. The resource stays while a
+    /// waiting quote or a composer refers to it and goes with the next clean-up after that (<see cref="CleanUpAsync"/>).
+    /// </summary>
+    public async Task<QuotePicture?> KeepAsync(WorkspaceId workspace, byte[] png, string recognizedText, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        ArgumentNullException.ThrowIfNull(recognizedText);
+        if (png.Length == 0 || png.LongLength > ResourceLimits.MaxImageBytes || images.Probe(png) is not { } info || info.Pixels > ResourceLimits.MaxImagePixels)
+        {
+            return null;
+        }
+
+        return await CaptureAsync(workspace, png, info, recognizedText, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The picture as a question in <paramref name="conversation"/> of <paramref name="workspace"/> may keep it: the same one when
+    /// it is that workspace's and no other conversation's, otherwise a copy (a resource belongs to one conversation). Null when
+    /// it is gone.
+    /// </summary>
+    public async Task<QuotePicture?> ForSendingAsync(QuotePicture picture, WorkspaceId workspace, ConversationId conversation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        if (await store.GetAsync(picture.Resource, cancellationToken).ConfigureAwait(false) is not { } stored)
+        {
+            return null;
+        }
+
+        var resource = stored.Resource;
+        if (resource.WorkspaceId == workspace && (resource.ConversationId is null || resource.ConversationId == conversation))
+        {
+            return picture;
+        }
+
+        // Another workspace's, or already sent in another conversation: a resource belongs to one, so this one gets a copy.
+        var bytes = await ReadAllAsync(OpenOriginal(resource), cancellationToken).ConfigureAwait(false);
+        if (bytes is null || images.Probe(bytes) is not { } info)
+        {
+            return null;
+        }
+
+        var text = (await store.GetDerivativesAsync([resource.Id], DerivativeKind.Ocr, null, cancellationToken).ConfigureAwait(false))
+            .TryGetValue(resource.Id, out var ocr) ? ocr.Derivative.Text : string.Empty;
+        return await CaptureAsync(workspace, bytes, info, text, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes the picture of a quote that was not kept, unless something refers to it after all.</summary>
+    public async Task ReleaseAsync(QuotePicture picture, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        _ = await DeleteUnattachedAsync(picture.Resource, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<QuotePicture> CaptureAsync(WorkspaceId workspace, byte[] png, ImageInfo info, string recognizedText, CancellationToken cancellationToken)
+    {
+        var text = recognizedText.Trim();
+        var derived = text.Length == 0 ? null : new ResourceDerivative(DerivativeKind.Ocr, text, OcrProducer);
+        var created = await StoreAsync(
+            workspace, null, png, info.MediaType, ResourceOrigin.Capture, NameWithType(T("Screen picture", "屏幕图片"), info.MediaType), derived, null, cancellationToken,
+            ResourceProvenance.External).ConfigureAwait(false);
+        var resource = created.Resource!.Resource;
+        return new QuotePicture(resource.Id, resource.MediaType, resource.Size, info.Width, info.Height);
+    }
+
     private static string NameWithType(string name, string mediaType) =>
         Path.HasExtension(name) ? name : name + mediaType switch
         {
@@ -389,10 +458,12 @@ public sealed partial class ResourceService(
         string? fileName,
         ResourceDerivative? derived,
         DraftSlot? draft,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ResourceProvenance provenance = ResourceProvenance.User)
     {
         health.ThrowIfBlocked();
-        var chunks = derived is null ? [] : ResourceChunker.Split(derived.Text);
+        // Only a text form is cut into chunks: a picture's recognized text is not searched as an attachment's is.
+        var chunks = derived is not { Kind: DerivativeKind.Text } ? [] : ResourceChunker.Split(derived.Text);
         if (derived is not null)
         {
             derived = derived with { EstimatedTokens = Core.Context.TokenEstimator.Estimate(derived.Text) };
@@ -403,9 +474,11 @@ public sealed partial class ResourceService(
             // The original first, then the row, while the hash is pinned so a sweep cannot take the file in between.
             using var blob = await blobs.WriteAsync(original, cancellationToken).ConfigureAwait(false);
             var resource = new Resource(
-                ResourceId.New(), workspace, conversation, blob.Hash, mediaType, blob.Size, origin, fileName, null, ResourceProvenance.User, StoredTime(clock.UtcNow));
+                ResourceId.New(), workspace, conversation, blob.Hash, mediaType, blob.Size, origin, fileName, null, provenance, StoredTime(clock.UtcNow));
             await store.InsertAsync(resource, derived is null ? [] : [derived], chunks, draft, cancellationToken).ConfigureAwait(false);
-            return new ResourceCreateResult(ResourceCreateStatus.Created, new StoredResource(resource, derived?.Text, derived?.Truncated ?? false));
+            return new ResourceCreateResult(ResourceCreateStatus.Created, derived is { Kind: DerivativeKind.Text } text
+                ? new StoredResource(resource, text.Text, text.Truncated)
+                : new StoredResource(resource, null, false));
         }
         catch (StorageWriteException ex)
         {

@@ -198,3 +198,9 @@ internal sealed record RecommendationPaint(RecommendedNodeView Node, Point Cente
         }
     }
 }
+
+/// <summary>
+/// What is under a point of the canvas: at most one of a dot (with its label), a suggestion's words, a recommended node or
+/// a link's line, in that order of precedence (<see cref="SummaryNetworkCanvas.Hit"/>). All null over empty canvas.
+/// </summary>
+internal readonly record struct CanvasHit(NodeView? Node, SuggestionEdgeView? Suggestion, RecommendedNodeView? Recommended, LinkEdgeView? Link);

@@ -119,6 +119,52 @@ public class ConversationRulesTests
         Assert.Equal(ConversationRules.FallbackTitleLength + 1, title.Length);
     }
 
+    /// <summary>
+    /// A question taken back (requirements v0.50 §6.2, D-061) and its attempts leave the history and retry; the new question
+    /// after them is history as usual.
+    /// </summary>
+    [Fact]
+    public void A_question_taken_back_and_its_attempts_leave_the_history()
+    {
+        var first = User(1, "一");
+        var firstAnswer = Answer(2, "答一", MessageState.Complete);
+        var back = User(3, "二") with { TakenBackAt = DateTimeOffset.UnixEpoch };
+        var stopped = Answer(4, "答二，停", MessageState.Stopped);
+        var retried = Answer(5, "答二，又停", MessageState.Stopped, stopped.Id);
+        List<Message> ordered = [first, firstAnswer, back, stopped, retried];
+
+        Assert.Equal([first, firstAnswer], ConversationRules.SelectContext(ordered));
+        Assert.Equal([first, firstAnswer], ConversationRules.Standing(ordered));
+        Assert.Equal(new HashSet<MessageId> { back.Id, stopped.Id, retried.Id }, ConversationRules.TakenBackTurns(ordered));
+        Assert.Null(ConversationRules.LastAnswer(ordered));
+        Assert.False(ConversationRules.CanRetry(ordered, retried.Id));
+        Assert.False(ConversationRules.CanTakeBack(ordered, back.Id));
+
+        var again = User(6, "二，改过");
+        var answer = Answer(7, "答", MessageState.Complete);
+        Assert.Equal([first, firstAnswer, again, answer], ConversationRules.SelectContext([.. ordered, again, answer]));
+        Assert.Equal(answer, ConversationRules.LastAnswer([.. ordered, again, answer]));
+    }
+
+    [Theory]
+    [InlineData(MessageState.Stopped, true)]
+    [InlineData(MessageState.Failed, true)]
+    [InlineData(MessageState.Interrupted, true)]
+    [InlineData(MessageState.Cancelled, true)]
+    [InlineData(MessageState.Complete, false)]
+    [InlineData(MessageState.Streaming, false)]
+    [InlineData(MessageState.Pending, false)]
+    public void Only_the_last_question_whose_answer_did_not_complete_can_be_taken_back(MessageState state, bool can)
+    {
+        var first = User(1, "一");
+        var firstAnswer = Answer(2, "答一", MessageState.Stopped);
+        var last = User(3, "二");
+        List<Message> ordered = [first, firstAnswer, last, Answer(4, "答二", state)];
+
+        Assert.Equal(can, ConversationRules.CanTakeBack(ordered, last.Id));
+        Assert.False(ConversationRules.CanTakeBack(ordered, first.Id));
+    }
+
     private static Message User(int seq, string body) =>
         new(MessageId.New(), Conversation, seq, MessageRole.User, ContentBlocks.FromText(body), MessageState.Complete, 0, null, null, null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
 

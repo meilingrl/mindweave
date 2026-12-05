@@ -14,9 +14,14 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// </summary>
 public sealed record ComposerAttachmentServices(IResources Resources, IModelSettings Models, Func<DraftSlot?> Draft);
 
-/// <summary>The composer's attachments (requirements §10.4.3): "+", drop, paste, long paste, chips, viewer.</summary>
-public sealed partial class Composer
+/// <summary>
+/// The composer's attachments (requirements §10.4.3): "+", drop, paste, long paste, chips, viewer; and the pictures of its
+/// picture quotes (§10.11.1), read through the same resources.
+/// </summary>
+public sealed partial class Composer : ViewModels.Quotes.IQuotePictureSource
 {
+    public Task<byte[]?> PictureAsync(Core.Resources.ResourceId picture) => ViewModels.Quotes.QuotePictures.ReadAsync(_attachments?.Resources, picture);
+
     private readonly ComposerAttachmentServices? _attachments;
     private AttachmentChip? _lastConversion;
     private string? _textAtConversion;
@@ -279,6 +284,15 @@ public sealed partial class Composer
                 await stream.CopyToAsync(buffer);
                 chip.Thumbnail = buffer.ToArray();
             }
+        }
+    }
+
+    /// <summary>Removes every attachment from the draft, as its × would, before the input box is filled anew.</summary>
+    public void ClearAttachments()
+    {
+        foreach (var chip in Attachments.ToList())
+        {
+            RemoveChip(chip);
         }
     }
 

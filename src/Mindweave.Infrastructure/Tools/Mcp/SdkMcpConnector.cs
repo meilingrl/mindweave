@@ -202,7 +202,7 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
         }
         catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException or JsonException)
         {
-            if (Inner<Win32Exception>(ex) is { } cannot)
+            if (CouldNotRun(ex) is { } cannot)
             {
                 // The SDK wraps a process that could not start ("Failed to connect transport").
                 throw new McpServerException(McpFailureKind.StartFailed, launch.Scrub(CannotRun(server.Command, cannot.Message)), ex);
@@ -239,6 +239,15 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
             string.Format(CultureInfo.InvariantCulture, "服务器返回了 {0}：{1}", (int)code, ex.Message)),
         null => new("Can’t connect to the server: " + ex.Message, "无法连接服务器：" + ex.Message),
     };
+
+    /// <summary>
+    /// The reason the process could not be started, when that is why <paramref name="ex"/> ended the start: a
+    /// <see cref="Win32Exception"/> from starting it. On Unix a write to a server that has already exited fails with a broken
+    /// pipe whose cause is a <see cref="System.Net.Sockets.SocketException"/>, itself a <see cref="Win32Exception"/>: that
+    /// server did start, and it ended before the handshake.
+    /// </summary>
+    internal static Win32Exception? CouldNotRun(Exception ex) =>
+        Inner<Win32Exception>(ex) is { } cannot and not System.Net.Sockets.SocketException ? cannot : null;
 
     private static T? Inner<T>(Exception ex)
         where T : Exception

@@ -123,6 +123,7 @@ public static class ManualBackupDocument
             {
                 CompletedAt = message.CompletedAt?.ToUniversalTime(),
                 Supersedes = message.Supersedes,
+                TakenBackAt = message.TakenBackAt?.ToUniversalTime(),
                 Error = message.ErrorKind,
                 Model = stored.Models.GetValueOrDefault(message.Id),
                 Run = stored.Runs.TryGetValue(message.Id, out var run) ? Run(run) : null,
@@ -189,6 +190,7 @@ public static class ManualBackupDocument
                 AttachmentBlock a => a.Resource,
                 ToolResultBlock { Resource: { } result } => result,
                 CitationBlock { Resource: { } cited } => cited,
+                QuoteBlock { Picture: { } picture } => picture.Resource,
                 _ => (ResourceId?)null,
             } is { } id)
             {

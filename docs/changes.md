@@ -8,6 +8,7 @@ The second number rises when a capability is finished and on by default, and the
 
 | Version | Dates | What the phase delivered | Where to read |
 | --- | --- | --- | --- |
+| 0.8.0 | 2026-12-03 to 12-06 | Ask from anywhere on macOS: quotes in the input box, quoting from other applications with ⌃⌥Q, pictures of the screen with recognized text; return and review increments 1 to 3 and recaps for the conversations you acted on; collapsing branches in the sidebar; taking a question back; the details of a dot; message actions on hover | The sections below |
 | 0.7.0 | 2026-11-23 to 12-03 | Sharing a thinking path: shares with structure only or with content, importing them, the manual backup that joins two folders by time; security, diagnostics and upkeep; reply quality; several connections and prompt caching; the health check before 0.7.0 | The sections below |
 | 0.6.0 | 2026-11-22 to 11-23 | The network of every conversation: every conversation a dot, the spatial view and the timeline, places kept | The sections below and the dated entries |
 | 0.5.0 | 2026-11-20 to 11-22 | The bilingual product: English interface, prompts in the interface language, the reasoning fold, answer typography, living documents in English | The dated entries below |
@@ -17,6 +18,152 @@ The second number rises when a capability is finished and on by default, and the
 | 0.1.0 | 2026-10-25 to 10-28 | The core product, stages S0–S6: storage, real chat, branching and return, context budget and compression, summaries and versions, the summary network | [Stage reports](history/design/stage-reports.md) |
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
+
+## 0.8.1 · 2026-12-06
+
+- Documents: STATUS.md says the tags v0.7.1 to v0.8.0 are pushed, as you asked
+- Try: nothing on screen changed
+- Not verified: nothing beyond the above; this changes documents only
+
+## 0.8.0 · 2026-12-06
+
+Ask from anywhere is finished on macOS and on by default: quotes in the input box, quoting from other applications with the menu-bar item and ⌃⌥Q, and pictures of the screen with recognized text. Return and review came with it (recaps in the summary network, at the branch entry and on the exploration page, answers that build on recaps, recaps for the conversations you acted on), and so did collapsing branches in the sidebar, taking a question back, the redesigned details of a dot and message actions on hover.
+
+- Documents: the version is 0.8.0, called by you; STATUS.md's roadmap moves to its third stage, 0.8.x towards 0.9.0, the first stable, complete and optimized version
+- Try: Settings shows 0.8.0
+- Not verified: Windows and Linux for ask from anywhere, put off by you on 2026-12-05; the hand tests of 0.7.24 and 0.7.26 in the real app; the Windows hardware since 0.6.68 (CI on Windows passed on 0.7.26). Your daily build is 0.7.12 at schema v26; migration v27 (0.7.25) reaches your data at the next `scripts/daily.sh publish --accept-upgrade`
+
+## 0.7.26 · 2026-12-05
+
+- Changed a message's actions and time to show only while the pointer is over the message or focus is within it, so a long conversation reads calmly (D-064). The newest answer keeps them in view; a failure and its 重试 stay shown; an earlier stopped or incomplete answer's 已停止 hides with them, by your choice "(b) Hide it". Hidden, they keep their place and stay in the tab order. You passed the look on screenshots
+- Try: `scripts/daily.sh trial`, then open a conversation with several answers and move the pointer over them, or press Tab through the page
+- Not verified: a hand test in the real app (how the fade and hover feel with a mouse and a trackpad, and Tab through a long conversation); Windows, until CI runs on this push. No migration: the schema stays v27
+
+## 0.7.25 · 2026-12-05
+
+- Added taking a question back (requirements v0.50 §6.2, D-061): on the last question whose answer did not complete (stopped, failed, interrupted or canceled while queued), a pencil after copy, “撤回并编辑” in its tooltip, puts its text, attachments and quotes back in the input box to edit and send again. A draft already there is replaced only after you confirm. The question and its attempts fold into one quiet line 「已撤回的提问」 that opens to show them dimmed; they are no longer sent as history, summarized, recapped or shared. Sent messages are still never rewritten. You passed the look and the hand test
+- Changed the data: migration v27 marks a question taken back. Manual backups and shares carry the mark; a question taken back after its conversation was shared or copied stays as it was in that copy (a known limit you accepted for now)
+- Try: `scripts/daily.sh trial`, then stop an answer while it is writing and click the pencil under its question
+- Not verified: Windows, until CI runs on this push. Migration v27 opened a copy of your data cleanly in the trial of 4f3a4ee; it reaches your real data at the next `scripts/daily.sh publish --accept-upgrade`
+
+## 0.7.24 · 2026-12-05
+
+- Changed the details of a dot in the summary network (D-063; direction A of three, chosen from the pictures). The title is bold; under it the marks and one line, 开始于 … · 来自「…」; the first question is a two-line quote with 展开; 打开总结 and 回到会话 sit side by side before anything else. Below, sections with real headings split by a hairline: 回顾 (写回顾 or 回顾已是最新 at the right of the heading), 未解决的问题 with its count, 来源 on one line, 关联; 关联到… and 分享… come together at the end. One type scale for the panel: headings in the text colour, body text with room between lines, footnotes small and muted. You passed the pictures
+- Changed a question left open to one row: its text asks it, a faint × at the right is 不感兴趣 (it was a line of its own under each question)
+- Changed the details' default width from 232 to 280 px. A width you dragged is kept. In a small window (a page under 640 px) the details stay at most 232 px, so the canvas keeps its room
+- Try: `scripts/daily.sh trial task/details-polish` before the merge, or `scripts/daily.sh trial` after it, then 探索 › Mindweave: select a dot with a recap, one without, and one without a summary
+- Not verified: Windows, where Microsoft YaHei has other line metrics, until CI runs on this push; English in a real window; the hand test, which you passed over after the look was approved. No migration: the schema stays v26
+
+## 0.7.23 · 2026-12-05
+
+- Fixed a session that ends while the window stays (a restore's hand-over, and tests) disposing its view's services on a background thread while the UI thread still ran work posted to it. On CI the hints for other workspaces crashed with "Collection was modified" as a stopped answer added one. The view is now disposed on the UI thread whenever its loop runs; the exit, after the loop has ended, is unchanged
+- Try: nothing to try by hand; restoring a backup or erasing all data ends the old session as before
+- Not verified: the original failure was intermittent (one CI run in many); a test checks the thread the view is disposed on. Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.22 · 2026-12-05
+
+- Added “写回顾” (Write a recap) on request (return and review R2, requirements §10.10.8): in a dot's details in the summary network, and in a conversation's menu in the sidebar. It writes that conversation's recap now, with 自动写回顾 on or off, outside the limits per check and per day, and queues at a summary's priority. The details show a busy line, then the recap and that it is up to date, or why nothing was written, with 重试 or the way to 设置. The sidebar's notice says it is being written, then written, up to date, or why not. You passed the pictures
+- Changed the sidebar's notice under the conversation list: it shows in the error colour only when something went wrong
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave: select a dot without a recap and click 写回顾; or right-click a conversation in the sidebar and choose 写回顾
+- Not verified: a recap on request with a real model. Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.21 · 2026-12-05
+
+- Added the 有回顾 filter to the summary network (return and review R2, requirements §10.10.4): “有回顾 (n)” in the canvas's bottom bar beside the legend ⓘ, shown while any dot has a recap, in the spatial view and the timeline. While it is on, the dots without a recap fade with their lines, suggestions and recommendations, as they do outside a search; nothing moves, and with a search a dot must match both. It is off each time the page opens. You chose the bottom bar over the toolbar from the pictures
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave in a workspace with recaps: turn on 有回顾 at the bottom of the canvas, in both views, with and without a search
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.20 · 2026-12-05
+
+- Changed how a conversation is chosen for a recap (return and review R2, requirements v0.52 and v0.53, D-060): by what you did with it instead of its weight against the workspace average. A summary counts 2; each branch (archived ones too), each question asked 12 hours or more after the message before it, and each quote of it in another conversation count 1. It is due at 2, with more than one question, after 36 hours of rest and with new messages; the highest count goes first, then the most questions, then the most recent. A recap does not say why it was written (you, after the pictures)
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave a day and a half after you summarized, branched from or came back to a conversation: it gets a recap, and one you only asked a few questions in does not. Recaps already written stay
+- Not verified: the new choice on a real model with your data; the counts were checked on a copy of it (15 chosen, where the weight rule chose 12). Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.19 · 2026-12-05
+
+- Added to the tests: an answer wait that runs out says whether storage was paused, how many tasks were unfinished and the run's steps, for the run-path timeouts seen on Windows runners
+- Fixed starting a local MCP server that exits before the handshake: on macOS it could be reported as a command that cannot run ("Broken pipe"), as the cause of a broken pipe looked like a failed start. It is now reported as a server that did not finish starting and the handshake
+- Fixed a flaky test: ArchiveFlowTests archived before the title of the first completed answer was asked for
+- Try: nothing to try by hand; the change is in a failure message and in tests
+- Not verified: the Windows run-path timeouts are not fixed; their cause was not found from the logs, and the next one will say where the run stood. Windows, until CI runs on this push
+
+## 0.7.18 · 2026-12-05
+
+- Changed (refactor, health check C3-5): the summary network's canvas builds what it draws once per frame, in one order, and keeps nothing between frames; what is under the pointer is found by one hit test that hover and click both read; link notes and suggestion words place their words through one helper
+- Removed `SpatialDateOrigin` and the spatial view's path for a dot without a placed label, after a test that every spatial dot has one
+- Try: nothing on screen should change; `scripts/daily.sh trial`, open 探索 in both views, hover and click dots, links and suggestions
+- Not verified: Windows, until CI runs on this push. The pictures were compared on 111 headless shots, with no change from the canvas. No migration: the schema stays v26
+
+## 0.7.17 · 2026-12-05
+
+- Changed (refactor, health check C1-1): every event of `ConversationService` and `LiveAnswer` is raised through `Notify.All`, so a subscriber that throws is logged and neither silences the others nor reaches the answer, send or save that raised it. `CatchPolicyTests` no longer allows a raise by hand anywhere ([failure-handling.md](design/failure-handling.md) rule 9)
+- Try: nothing on screen changed; `scripts/daily.sh trial`, ask a question and branch from the answer: the answer streams and the sidebar follows as before
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.16 · 2026-12-05
+
+- Changed (refactor C3-7): everything typed in the model form is one record, so "unchanged since read", the input carried over a language switch and a reset cannot miss a field
+- Fixed (health check C3-7): in 设置, a changed cache lifetime, or a changed protocol on a saved model whose capabilities were declared, was put back without a word when Settings was shown again, and a language switch dropped a protocol chosen alone. Both now count as an edit and stay until saved or reset
+- Try: `scripts/daily.sh trial`, then 设置 › 模型连接, choose another 协议 without saving, go to 探索 and back to 设置: the choice is still there
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.15 · 2026-12-05
+
+- Changed where the context notes are (requirements §9.6, §10.4.3 v0.51, D-062): that earlier conversation went as a context summary, and how earlier attachments went out, are no longer noted under each answer. The context details behind the context ring say them in their rows: 「上下文摘要 · 完整约 96K」 and 「附件 · 2 个未发原件」, short and muted, with the whole in each row's tooltip
+- Changed the note under an answer: it speaks only of its own question's attachments and quoted pictures, and only when one did not go whole
+- Changed the context ring's colour: it also warns when an earlier attachment went only as a digest or an image was left out
+- Changed 设置 › 引用: each row says a thing once. A permission's ⓘ says only what Mindweave reads or takes and that nothing leaves the Mac; the line under it says what works until it is allowed
+- Documents: requirements v0.51 confirmed; the note in [attachments.md](design/attachments.md) follows
+- Try: `scripts/daily.sh trial`, open a long conversation whose earlier part was compressed or that has a PDF attached earlier, ask a question, then click the context ring and look at the 上下文摘要 and 附件 rows; hover a row for the whole
+- Not verified: a real window and real data (the screenshots are from the headless tests; you passed the look on them, 2026-12-05); Windows, until CI runs on this push. In English, at large sizes such as a million-token model, the details end in "…" by your choice. No migration: the schema stays v26
+
+## 0.7.14 · 2026-12-05
+
+- Added (collapsing branches, requirements §6.1 v0.49, D-059): a row with branches folds and unfolds from a small chevron right after its title, shown on hover, on the focused row, and always on a folded row. ← and → on the focused row fold and unfold it
+- Added the folded row's mark: it shows the most urgent mark of itself and what it hides (answering, summarizing, answer incomplete, new answer), and the chevron's tooltip says how many branches it hides and what among them needs you
+- Added unfolding on open: opening a conversation from elsewhere (the summary network, a branch entry, 返回来源) unfolds the rows above it; a fold over the open conversation gives the folded row the open look. Nothing folds by itself, and a restart or a workspace switch unfolds nothing
+- Added multi-select on visible rows only: folding unticks the rows it hides, and ⇧-click skips them
+- Added keeping the folds per workspace across restarts, in the preference `sidebar.folded` (no migration); a deleted conversation drops out of them
+- Changed (refactor C3-2): the sidebar keeps its branch tree (`ConversationTree`), and its list has a view of its own (`ConversationListView`)
+- Try: `scripts/daily.sh trial`, then hover a row with branches in the sidebar and click the chevron after its title; quit and open the trial again from `~/Applications/Mindweave Trial.app` to see the folds kept
+- Not verified: Windows, until CI runs on this push; the keyboard check of the hand test (optional, not run). You passed the look and the hand test on macOS (2026-12-05). No migration: the schema stays v26
+
+## 0.7.13 · 2026-12-05
+
+- Added (return-and-review increment 3, R6, requirements §10.10.7): before an answer, the search for summaries that match the question also searches the key points of recaps, three matches in all. A matching recap goes with the question as its conversation's title and its key points, marked as written by the app and not checked by you. A conversation with a summary is searched by its summary only, and a conversation's own recap never goes with its own questions
+- Changed the answer instructions to version 3, with the new part "answer-recaps"; evaluation reports name the version
+- Documents: the writer's calls in [return-and-review.md](design/return-and-review.md) R6 and one line in [reply-quality.md](design/reply-quality.md) Q4. You chose to merge without the hand test (2026-12-05). The matching wording for architecture §15.5 waits for your confirmation on `proposal/recaps-architecture`
+- Try: `scripts/daily.sh trial`, open a dot in Mindweave (the network) whose details show 回顾 and that has no summary ring, then in 新会话 of the same workspace ask one step further on its topic, using words from its title: the answer builds on its key points
+- Not verified: the hand test; how a real model uses the key points (no paid run); Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.12 · 2026-12-05
+
+- Fixed 登录时启动 Mindweave, which could not be ticked in the daily build: macOS reports an app that was never a login item as "not found", and Mindweave read that as a build that cannot start at login. It now counts as off, so the switch can be ticked
+- Try: publish the daily build, then 设置 › 引用 › tick 登录时启动 Mindweave, and look in System Settings › 通用 › 登录项
+- Not verified: ticking it in a real installed app (macOS's answer was reproduced with a small test app, and the mapping is covered by tests); Windows, until CI runs on this push
+
+## 0.7.11 · 2026-12-05
+
+- Added (quoting, requirements §10.11.1, architecture §18.3): on macOS, 设置 has a section 引用 after 工具, with the shortcut, starting at login and the two permissions quoting from outside needs. It is not shown where quoting from outside does not exist
+- Added the shortcut setting: click the key cap (⌃⌥Q) and press a new combination with ⌃, ⌥ or ⌘. A key alone, or one that cannot be global, says why and keeps waiting; Esc or clicking elsewhere keeps the shortcut in use. A combination another application holds is refused and the one before stays. 恢复为 ⌃⌥Q appears once another shortcut is in use. The choice is kept across restarts, and the menu-bar item shows the shortcut in use
+- Added starting at login: 登录时启动 Mindweave, off by default, uses macOS's own login items. The row says when macOS waits for your approval, with a button to System Settings, and why a build that is not an installed app cannot start at login
+- Added the permissions' state: 读取选中的文字 (Accessibility) and 截取屏幕区域 (Screen Recording) each say 已允许 or 未允许. When not allowed, a line says where to allow it and a button opens System Settings. Both are read again when the window comes forward; Mindweave keeps no copy of them
+- Documents: architecture glossary rows for shortcut (快捷键) and start at login (登录时启动), and the §18.3 rule that the login item and the permissions are read from the system, confirmed by you (2026-12-05). You passed the section's look and used it in a trial without problems (2026-12-05)
+- Try: `scripts/daily.sh trial`, then 设置 › 引用: click ⌃⌥Q and press ⌃⌥W; select a sentence in Safari and press ⌃⌥W. Tick 登录时启动 Mindweave and look in System Settings › 通用 › 登录项
+- Not verified: the steps of the written hand test, which you did not see (a shortcut another application holds, start at login in System Settings and after a login, turning a permission off and on); start at login in the daily app, which is a separate app from the trial and needs it ticked once after the publish; shortcuts with ⌘ that Mindweave's own menus use, which run the menu command instead; Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.10 · 2026-12-05
+
+- Added (quoting step 3, requirements §10.11.1, architecture §18.2, D-058): on macOS, when the shortcut finds no selected text, macOS's own screenshot selection takes over: drag a rectangle, or press Space to take a whole window (without its shadow); Esc cancels. The picture's text is recognized on the Mac with Vision. The box shows the picture, its text and a note field; Return keeps it. A blank picture is not kept
+- Added the Screen Recording explanation: the first time, the box explains the Screen Recording permission before macOS asks for it. Once Accessibility was asked for, the shortcut goes straight to the rectangle when nothing is selected. The panel also takes a pasted screenshot
+- Added thumbnails: picture quotes show them in the panel and the composer. A sent question shows the picture as a file chip (屏幕图片 [1] with its size) above its recognized text; the chip opens the picture in the viewer. A model that sees images gets the picture; otherwise it gets the text, and with no text the send is refused, saying why
+- Added pictures as resources: a kept picture is a resource of the workspace in use, so it survives a restart while it waits; sent to another workspace or a second conversation, it is copied. Its recognized text is the quote's own text and is not cut into chunks a second time. Migration v26 (empty) records the new stored names
+- Added picture quotes to backups and shares: backups carry picture quotes with their pictures, and shared files carry their text. Both now also carry where a quote from outside came from, which step 2 left out
+- Changed (scripts): a trial build runs on one fixed data copy (~/Library/Caches/Mindweave Trial/data), written into the trial bundle, so it stays on the copy when macOS reopens it after Screen Recording is turned on. The next trial replaces the copy
+- Fixed a race in the composer's quote-offer test, which read the label before both quotes were counted
+- Documents: requirements v0.48 (a picture quote's recognized text is searched as part of its question); architecture §18.2, confirmed by you (2026-12-04); your answers on step 3 and step 1 in [ask-anywhere.md](design/ask-anywhere.md) §5 and D-058; a first estimate of ask from anywhere on Windows and Linux in [docs/ideas](ideas/ask-anywhere-windows-linux.md). You passed the look of step 3 (2026-12-04) and used it in a trial without problems (2026-12-05). That trial upgraded a copy of your data from v23 to v26 and opened with nothing wrong, so v24 to v26 may reach your data
+- Try: `scripts/daily.sh trial`, then in any application with nothing selected press ⌃⌥Q, allow Mindweave Trial under Screen Recording, press it again and drag a rectangle over some text. Keep it, then ask about it from the menu-bar item's panel
+- Not verified: the steps of the written hand test, which you did not see (Space for a whole window, Esc, a second screen, a picture with no text); recognition of Chinese text in daily use; Windows and Linux, which have no quoting from outside; Windows, until CI runs on this push
 
 ## 0.7.9 · 2026-12-05
 

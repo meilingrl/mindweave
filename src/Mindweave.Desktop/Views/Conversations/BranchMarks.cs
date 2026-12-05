@@ -262,12 +262,13 @@ internal sealed class BranchMarks : Canvas
     }
 
     /// <summary>
-    /// The answer's branch list: a direct part of the message template (its root panel, then the answer's panel), so it
-    /// is found without walking through the answer's rendered text.
+    /// The answer's branch list: a direct part of the message template (its root panel, the message's content, then the
+    /// answer's panel), so it is found without walking through the answer's rendered text.
     /// </summary>
     private Border? Section(MessageItemViewModel answer) =>
         _list?.ContainerFromItem(answer) is Avalonia.Controls.Presenters.ContentPresenter { Child: Panel root }
-            ? root.Children.OfType<Panel>().SelectMany(p => p.Children).OfType<Border>().FirstOrDefault(b => b.Name == "BranchSection" && b.IsVisible)
+            && root.Children.OfType<Panel>().FirstOrDefault(p => p.Name == "MessageContent") is { } content
+            ? content.Children.OfType<Panel>().SelectMany(p => p.Children).OfType<Border>().FirstOrDefault(b => b.Name == "BranchSection" && b.IsVisible)
             : null;
 
     /// <summary>A control's top measured from the top of the whole scrollable content.</summary>

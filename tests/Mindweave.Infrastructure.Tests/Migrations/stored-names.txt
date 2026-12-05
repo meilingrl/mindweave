@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 25
+schema 27
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -124,6 +124,7 @@ column message.role TEXT
 column message.seq INTEGER
 column message.state TEXT
 column message.supersedes_id TEXT
+column message.taken_back_at INTEGER
 column message_block.data TEXT
 column message_block.kind TEXT
 column message_block.message_id TEXT
@@ -375,10 +376,15 @@ json PassageData.block
 json PassageData.format_version
 json PassageData.message
 json PassageData.render_profile
+json PictureData.height
+json PictureData.media_type
+json PictureData.size
+json PictureData.width
 json QuoteData.from
 json QuoteData.note
 json QuoteData.number
 json QuoteData.passage
+json QuoteData.picture
 json SourceData.application
 json SourceData.window
 json ToolCallData.arguments
@@ -401,6 +407,8 @@ key news.in-workspace
 key news.sound
 key onboarding.step
 key personal-note
+key quotes.access-asked
+key quotes.shortcut
 key recap.auto
 key recap.open-mark
 key recommend.auto-prepare
@@ -411,6 +419,7 @@ key recommend.questions
 key retired_credential_refs
 key seen_credential_refs
 key sidebar.collapsed
+key sidebar.folded
 key sidebar.width
 key summary-network.details.collapsed
 key summary-network.details.width
@@ -488,6 +497,7 @@ value ChatProtocol messages
 value ChatProtocol responses
 value CitationBlockKind citation
 value DerivativeKind image_scaled
+value DerivativeKind ocr
 value DerivativeKind summary
 value DerivativeKind text
 value GenerationErrorKind compression_failed
@@ -540,6 +550,7 @@ value ResourceForm image_unsupported
 value ResourceForm parts
 value ResourceForm summary
 value ResourceForm whole
+value ResourceOrigin capture
 value ResourceOrigin file
 value ResourceOrigin image
 value ResourceOrigin mcp

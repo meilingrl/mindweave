@@ -19,6 +19,13 @@ public interface IPendingQuotes
     /// <summary>Keeps a quote taken from another application, after the others.</summary>
     Task<PendingQuoteOutcome> AddAsync(string text, QuoteSource from, string? note, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Keeps a picture taken from the screen (PNG bytes) with the text recognized in it, after the others. Its resource is
+    /// kept in <paramref name="workspace"/>, the one a question about it most likely goes to.
+    /// </summary>
+    Task<PendingQuoteOutcome> AddPictureAsync(
+        Core.Workspaces.WorkspaceId workspace, byte[] png, string recognizedText, QuoteSource from, string? note, CancellationToken cancellationToken);
+
     /// <summary>Changes the waiting quotes from the list as it is when this change's turn comes; false when not saved.</summary>
     Task<bool> ChangeAsync(Func<IReadOnlyList<QuoteBlock>, IReadOnlyList<QuoteBlock>> change, CancellationToken cancellationToken);
 }

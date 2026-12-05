@@ -81,6 +81,13 @@ public interface IConversations
     Task<SendOutcome> RetryAsync(ConversationId id, MessageId answerToReplace, SendOptions? options, CancellationToken cancellationToken) =>
         RetryAsync(id, answerToReplace, cancellationToken);
 
+    /// <summary>
+    /// Takes the last question back to edit and send again (requirements v0.50 §6.2, D-061); its attachments return to
+    /// <paramref name="draft"/>. The question as marked, or null when it may not be taken back.
+    /// </summary>
+    Task<Message?> TakeBackAsync(ConversationId id, MessageId question, Storage.DraftSlot? draft, CancellationToken cancellationToken) =>
+        Task.FromResult<Message?>(null);
+
     /// <summary>Allows or refuses the call an answer's approval card waits for (Q10). False when it no longer waits.</summary>
     bool DecideApproval(MessageId answer, string callId, bool allow) => false;
 

@@ -261,7 +261,7 @@ internal sealed class ChatHarness : IAsyncDisposable
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'");
+                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'; {await WhereItStoodAsync(message)}");
             }
 
             await Task.Delay(20);
@@ -315,6 +315,22 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// <summary>Deletes the scope of <paramref name="selected"/> as it is now, the way the confirmation does: inspect, then delete that.</summary>
     public async Task<ConversationDeleteOutcome> DeleteAsync(params ConversationId[] selected) =>
         await ConversationDeletion.DeleteAsync(await ConversationDeletion.InspectAsync(selected, CancellationToken.None), CancellationToken.None);
+
+    /// <summary>
+    /// What a wait that ran out reports beside the answer (the run-path timeouts seen on Windows runners, 2026-12-04): whether
+    /// storage was paused, how many tasks were unfinished, and the run's steps, so one failure says where the run stood.
+    /// </summary>
+    private async Task<string> WhereItStoodAsync(Message? message)
+    {
+        var steps = "no run";
+        if (message is not null
+            && (await Runs.RunsAsync(message.ConversationId, CancellationToken.None)).TryGetValue(message.Id, out var run))
+        {
+            steps = string.Join(", ", run.Steps.Select(s => $"{s.Kind} {s.State}")) + (run.LimitReached is { } limit ? $", limit {limit}" : string.Empty);
+        }
+
+        return $"storage {(Health.IsBlocked ? "paused" : "taking writes")}, {Generation.UnfinishedCount} unfinished, steps: {steps}";
+    }
 
     public async Task<Message?> GetMessageAsync(MessageId id)
     {

@@ -185,7 +185,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
    - a conversation: `title_by_user`, `archived`, `received` (the share's title and when it came). Its `name` is the stored title, absent when it has none; a share's `name` is the name the app shows;
    - a branch source: always its stored anchor, `block` also without an offset, and `at`;
    - a conversation's content: `summary_history` (node, name, name_source, base_title, current, created_at, and every saved version with seq, title, short_title, body, to_seq, origin, baseline, model, at and `read`). `summary` still holds the current version;
-   - a message: `created_at`, `completed_at`, `supersedes`, `error`, `model`, `blocks` and `run` (limit_reached, and each step's ordinal, kind, state, times, call id, tool, risk, input, result, error and approval);
+   - a message: `created_at`, `completed_at`, `supersedes`, `taken_back_at` (a question taken back, D-061), `error`, `model`, `blocks` and `run` (limit_reached, and each step's ordinal, kind, state, times, call id, tool, risk, input, result, error and approval);
    - each block by its `type`: `text`, `attachment` (the resource), `absent_attachment`, `tool_call`, `tool_result` (with its findings), `activity`, `citation` (with fetched_at, resource, start, end, target). A new kind of block has no form until one is added on purpose (a test lists the kinds);
    - a resource: id, conversation, hash, media_type, size, origin, name, source_url, provenance, created_at, `text`, `text_truncated`, `text_producer`, and `original`: `present`, `missing` or `damaged`;
    - a summary link: `id`, `origin`, `at`.
@@ -228,6 +228,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
 
 - A workspace exists once per device it was created on. Two devices that were each used before have their own first workspaces; a copy brings the other one beside this one, and the two are not joined.
 - After V2's joining, the numbers of that conversation's messages differ from those in a share made earlier from one side. A recipient who imported that share and later imports a newer one may find that conversation skipped as not fitting (sharing-import.md §2).
+- A question taken back (D-061) after its conversation was shared or copied stays as it was in that copy: importing only adds messages, so the mark does not reach a message the other side already has. The owner accepted this for now on 2026-12-05.
 
 ## 11. Text that changed with this note
 

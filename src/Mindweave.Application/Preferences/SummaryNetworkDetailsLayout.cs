@@ -10,7 +10,7 @@ public sealed record SummaryNetworkDetailsLayout(double Width, bool IsCollapsed)
 
     public const double MaxWidth = 480;
 
-    public const double DefaultWidth = 232;
+    public const double DefaultWidth = 280;
 
     public static SummaryNetworkDetailsLayout Default { get; } = new(DefaultWidth, IsCollapsed: false);
 

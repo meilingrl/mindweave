@@ -11,7 +11,7 @@ namespace Mindweave.Desktop.Views.Pages;
 
 public sealed partial class SummaryNetworkHomeView : UserControl
 {
-    private const int QuestionLines = 4;
+    private const int QuestionLines = 2;
     private const double ExpandedShare = 0.6;
     private object? _node;
     private string? _question;
@@ -127,6 +127,14 @@ public sealed partial class SummaryNetworkHomeView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CloseLegend();
+
+        // The 有回顾 filter is off each time the page opens (requirements §10.10.4): the page is kept while another section
+        // shows, so it goes off as the page is left.
+        if (DataContext is SummaryNetworkHomeViewModel page)
+        {
+            page.IsRecapFilterOn = false;
+        }
+
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -138,8 +146,8 @@ public sealed partial class SummaryNetworkHomeView : UserControl
     }
 
     /// <summary>
-    /// Keeps the question to four lines until 展开; expanded, it scrolls in a box of at most 60% of the details' height that leaves room for the buttons.
-    /// The toggle shows only when the whole question needs more lines than four. The measuring runs only when the
+    /// Keeps the question to two lines until 展开; expanded, it scrolls in a box of at most 60% of the details' height that leaves room for the buttons.
+    /// The toggle shows only when the whole question needs more lines than two. The measuring runs only when the
     /// question or its width changes; another selected node starts collapsed again.
     /// </summary>
     private void RefreshQuestion()
@@ -164,7 +172,7 @@ public sealed partial class SummaryNetworkHomeView : UserControl
             _needsToggle = false;
             if (!string.IsNullOrEmpty(text) && width > 0)
             {
-                var whole = new TextBlock { Text = text, TextWrapping = DetailQuestion.TextWrapping, FontSize = DetailQuestion.FontSize, FontFamily = DetailQuestion.FontFamily };
+                var whole = new TextBlock { Text = text, TextWrapping = DetailQuestion.TextWrapping, FontSize = DetailQuestion.FontSize, LineHeight = DetailQuestion.LineHeight, FontFamily = DetailQuestion.FontFamily };
                 whole.Measure(new Size(width, double.PositiveInfinity));
                 _needsToggle = whole.TextLayout.TextLines.Count > QuestionLines;
             }

@@ -95,7 +95,6 @@ public static partial class UiText
     public static string ReasoningTitle => T("Thinking", "思考过程");
     public static string ReasoningExpand => T("Show thinking", "展开思考过程");
     public static string ReasoningCollapse => T("Hide thinking", "收起思考过程");
-    public static string ContextCompressedNote => T("Earlier conversation was sent as a context summary; the full record is kept.", "较早的对话已压缩为摘要发送，原记录完整保留");
 
     /// <summary>
     /// The name shown for a conversation (<see cref="ConversationNames.Of"/>): its title, else (for a branch) the quoted
@@ -185,11 +184,49 @@ public static partial class UiText
         return usage.TooLong
             ? T("It no longer fits. Branch from the answer you need, or use a model with a larger context window.", "已放不下。可以从需要的回答处创建分支，或换用容量更大的模型。")
             : usage.Compressed
-                ? T($"Earlier conversation is sent as a context summary (about {CompactTokens(usage.FullTokens)} in full).", $"较早的对话以摘要发送（完整约 {CompactTokens(usage.FullTokens)}）。")
+                ? null // The context summaries' row says it (ContextSummariesDetail).
                 : usage.Fraction >= 0.8
                     ? T("Near the limit: earlier conversation will be compressed into a context summary.", "接近上限，之后较早的对话会先压缩成摘要。")
                     : null;
     }
+
+    /// <summary>After the context summaries' row: they stand in for earlier conversation of this size (requirements §9.6).</summary>
+    public static string ContextSummariesDetail(ContextUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+        return T($"{CompactTokens(usage.FullTokens)} in full", $"完整约 {CompactTokens(usage.FullTokens)}");
+    }
+
+    /// <summary>The context summaries' row's tooltip: the whole of what its detail says.</summary>
+    public static string ContextSummariesTip(ContextUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+        return T(
+            $"Earlier conversation is sent as context summaries; in full it would be about {CompactTokens(usage.FullTokens)} tokens.",
+            $"较早的对话以摘要发送，完整发送约 {CompactTokens(usage.FullTokens)} tokens。");
+    }
+
+    /// <summary>After the attachments' row: how many do not go as they are; the row's tooltip says how each goes (§10.4.3).</summary>
+    public static string ContextAttachmentsDetail(int count) =>
+        T($"{count} not sent in full", $"{count} 个未发原件");
+
+    /// <summary>On the last question whose answer did not complete (requirements v0.50 §6.2).</summary>
+    public static string TakeBack => T("Take back and edit", "撤回并编辑");
+
+    public static string TakeBackTip => T(
+        "Take back and edit: puts this question back in the input box to edit and send again; it stays here, folded, and is no longer sent as history",
+        "撤回并编辑：把这条提问放回输入框，修改后重新发送；原提问折叠保留，不再作为历史发送");
+
+    public static string TakeBackReplaceConfirm => T(
+        "The input box already has a draft. Replace it with the question taken back?",
+        "输入框里已有草稿。要用撤回的提问替换它吗？");
+
+    /// <summary>The folded line of a question taken back and its attempts (requirements v0.50 §6.2).</summary>
+    public static string TakenBackQuestion => T("Question taken back", "已撤回的提问");
+
+    public static string TakenBackShow => T("Show the question taken back", "展开已撤回的提问");
+
+    public static string TakenBackHide => T("Hide the question taken back", "收起已撤回的提问");
 
     public static string ContextUsageEstimate => T("Estimated for the next question", "按下一次提问估算");
 
@@ -261,8 +298,8 @@ public static partial class UiText
         SendRejection.ConversationArchived => T("This conversation is archived. Restore it first.", "这个会话已归档，请先恢复。"),
         SendRejection.ConversationMissing => ConversationDeleted,
         SendRejection.TooManyAttachments => T("A question can have at most 10 attachments.", "一条提问最多带 10 个附件。"),
-        SendRejection.ImagesNotSupported => T("The current model can’t view images. Remove the image attachments, or declare image support in Settings › Model connection › Advanced settings.", "当前模型不能查看图片，请移除图片附件，或在设置 › 模型连接 › 高级设置中声明。"),
-        SendRejection.AttachmentMissing => T("An attachment is no longer there. Attach it again.", "有附件已不在，请重新附加。"),
+        SendRejection.ImagesNotSupported => T("The current model can’t view images. Remove the image attachments and the screen pictures with no recognized text, or declare image support in Settings › Model connection › Advanced settings.", "当前模型不能查看图片，请移除图片附件和没有识别出文字的屏幕图片，或在设置 › 模型连接 › 高级设置中声明。"),
+        SendRejection.AttachmentMissing => T("An attachment or a quoted screen picture is no longer there. Remove it, or attach it again.", "有附件或引用的屏幕图片已不在，请移除，或重新附加。"),
         SendRejection.TooManyQuotes => T(
             "A question can have at most 20 quotes, each up to 20,000 characters with a note up to 2,000. Remove or shorten some.",
             "一条提问最多带 20 条引用，每条不超过 20,000 字，批注不超过 2,000 字。请移除或缩短一些。"),

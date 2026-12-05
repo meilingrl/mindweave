@@ -383,9 +383,60 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 
 ## D-058 Quoting from outside: storage, shortcut, signing and the Dock (you, 2026-12-04)
 
-- **A text quote from outside is kept in the quote** ([ask-anywhere.md](ask-anywhere.md) §5, architecture §18.2). Its text and where it came from (application, window title) stay in the quote block, marked external, both while it waits and once sent. It does not become a resource, so it needs no migration beyond the quotes table of D-054. A picture taken from the screen (quoting step 3) becomes a resource with origin `capture` when its question is sent. Reconsider if quotes from outside should be searched by meaning like attachments.
+- **A text quote from outside is kept in the quote** ([ask-anywhere.md](ask-anywhere.md) §5, architecture §18.2). Its text and where it came from (application, window title) stay in the quote block, marked external, both while it waits and once sent. It does not become a resource, so it needs no migration beyond the quotes table of D-054. A picture taken from the screen (quoting step 3) becomes a resource with origin `capture` when it is kept, and waits as one; its recognized text is also the quote's text, so it is not cut into chunks for the attachment search. Reconsider if quotes from outside should be searched by meaning like attachments.
 - **The shortcut is ⌃⌥Q.** It can be changed once Settings has its quoting section. When another application holds it, the menu-bar item says so.
 - **The daily build is signed with one local certificate.** macOS ties the Accessibility permission to the signature. A build that is not signed with a stable certificate counts as a new application after each publish, and the permission would be asked again. `scripts/daily.sh signing` creates a self-signed code-signing certificate "Mindweave Local Signing" in your login keychain once; `publish`, `app`, `rollback` and `trial` then sign with it. Nothing is notarized and nothing leaves the machine. Reconsider if Mindweave is distributed to others: that needs an Apple Developer ID.
+- **The rectangle is macOS's own screenshot selection** (you: "A: macOS's own", quoting step 3). The crosshair and dimming of ⇧⌘4, Space for a whole window, Esc to cancel; then Mindweave's usual box with the picture, its recognized text and the note. Reconsider on Windows, which has its own tool.
 - **Mindweave stays in the Dock while its window is closed**, against my suggestion to leave the Dock. Clicking the Dock icon opens the window again.
-- **The architecture wording is confirmed** (you, 2026-12-04): you answered "Confirm" through the decisions desk to architecture §18.2 (its first two points) and the glossary row for quote, as changed for the first point above.
+- **The architecture wording is confirmed** (you, 2026-12-04): you answered "Confirm" through the decisions desk to architecture §18.2 (its first two points) and the glossary row for quote, as changed for the first point above. For quoting step 3 you answered "Confirm" again (2026-12-04) to the change of when a picture becomes a resource and to not chunking its recognized text a second time.
 
+## D-059 Collapsing branches in the sidebar (you, 2026-12-05)
+
+- **The chevron sits right after the title** (requirements v0.49 §6.1, points 6 and 7). This is candidate D, the pattern of the Claude desktop app's own sidebar, which you sent as the reference. You chose it over three others: A, a chevron column that moves every title right; B, a chevron hanging where a branch's corner line is; and C, as B but shown on hover. A folded row always shows ›; an unfolded one shows ⌄ only on hover. Its cost, chevrons that do not line up in a column, was accepted. You: "D passes".
+- **The count is in the tooltip, not on the row.** The › already says the row is folded. The tooltip counts what it hides and what they hold (「展开 3 个分支，1 个回答未完成」); on an unfolded row it says 「收起分支」.
+- **A folded row carries the most urgent mark from below**, in the order of any row's mark, so nothing running, failed or newly answered disappears behind a fold.
+- **Opening a conversation from elsewhere unfolds its parents**, and they stay unfolded. A restart or a switch of workspace unfolds nothing, so the folds are as you left them; a fold you make over the open conversation gives the folded row its look (added while building, 2026-12-05; part of point 3). → unfolds and ← folds the focused row. A Shift click selects only visible rows, a selected folded row stands for everything below it, and folding unticks the rows it hides. Nothing folds by itself. You: "Accept all three".
+- **The folds are kept per workspace across restarts**, as the preference `sidebar.folded`, so no migration is needed. You consented to the stored name. You: "Yes, key sidebar.folded".
+- **Confirmed.** You confirmed requirements v0.49 points 1–5, then points 6 and 7 (the chevron and the folded row), on 2026-12-05 through the decisions desk. You confirmed the sentences added to point 3 while building the same day, and the look ("Passes").
+
+## D-060 A recap is chosen by what the user did (you, 2026-12-05)
+
+- **By actions** (you: "By actions, with reasons", after your trial of 2026-12-04 found a recap on a conversation that did not matter). A conversation is due for a recap when the user summarized it, branched from it, came back to it after a rest or quoted it, counted as in [return-and-review.md](return-and-review.md) R2. The number of questions only breaks ties. The rest of 36 hours, the limits, and no new recap without new messages stay.
+- **No reason line** (you, 2026-12-05, after the pictures of it: "Not good. Just leave this note out entirely."). This reverses "with reasons": a recap neither keeps nor shows why it was written, and the actions are counted only to choose and order conversations at each check. Nothing new is stored, so the migration for the reason is dropped (requirements v0.53).
+- **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
+- Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; you confirmed them. You confirmed requirements v0.53, which drops the reason line, on 2026-12-05 ("Confirm"). The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
+
+## D-061 A question whose answer did not complete can be taken back and sent again (you, 2026-12-05)
+
+- **Taking back** (requirements v0.50, §6.2). On the last question whose answer did not complete (stopped, failed, interrupted, or canceled while queued), “撤回并编辑” (Take back and edit) returns its text, attachments and quotes to the input box, to be edited and sent as a new question. The question taken back and its attempts are not rewritten or deleted (MW-C01 stands): they fold into one line “已撤回的提问”, stay readable with their branch entries, and are no longer sent as history or summarized.
+- **Only when the answer did not complete** (you: "Only if not completed"). A completed answer keeps “重新生成” (Regenerate); it does not get taking back.
+- **Confirmed.** You answered "Confirm" to the wording through the decisions desk on 2026-12-05, and "Confirm" to the architecture: the glossary row for take back, the Message row and the attempts rule of §5.
+- **Icon only, after copy.** The first look did not pass: you asked for no words, just the icon, and the order copy then edit. The question's row reads time · copy · ✎, and the pencil's tooltip gives the name and what it does. You passed this look on 2026-12-05 ("This is ok").
+- **A copy elsewhere keeps the question.** Taking back after the conversation was shared or copied by a manual backup does not reach that copy; you accepted this "for now" (sharing-backup.md §10).
+- **Migration 27 may reach the real data** once `scripts/daily.sh trial` opens a copy of your data after the upgrade with nothing wrong (you: "Yes, if the trial opens"), as for migrations 24 and 26. The number goes by merge order.
+- **Hand test and trial passed.** You passed the hand test, all steps ("pass"), on the trial of 4f3a4ee on 2026-12-05; the trial upgraded a copy of your data to migration 27 and opened it with no storage or upgrade errors.
+
+## D-062 What holds for every later question is said in the context details (you, 2026-12-05)
+
+- **Moved off the answers** (requirements v0.51, §9.6, §10.4.3, §10.11.2). That earlier conversation goes as a context summary, and how earlier attachments go out, hold for every later question, so they are said once, in the context details behind the context ring, not under each answer. An answer's note covers only its own question's attachments and quoted pictures.
+- **Folded into the rows.** The first design, a separate block in the card, did not pass. You chose "Fold into the rows": the context summaries' row says how large the earlier conversation is in full (「· 完整约 96K」, "· 96K in full"), and the attachments' row how many earlier attachments do not go whole (「· 2 个未发原件」), each short and muted, with the whole in the row's tooltip.
+- **A clear gap before the amount.** "Passes, fix the gap": the amount keeps 16 px before it, and the Chinese detail was shortened. At large sizes, such as a million-token model, the English details do not fit the 260 px card; you chose "Keep the …": they end in an ellipsis and the tooltip has them whole.
+- **Confirmed.** You confirmed requirements v0.51 and the look on 2026-12-05 through the decisions desk.
+
+## D-063 The details of a dot read in order of use (you, 2026-12-05)
+
+- **Why.** You found the details on the right of the summary network cluttered, with no point to grab and the type not done well. The picture of the old panel showed why: every heading and footnote in the same small grey type, the two buttons last and below the fold, each open question taking two rows, flat spacing, and a 232 px column that wrapped a title into four lines. The pictures of the three directions are drawn by [prototypes/details-panel](../../prototypes/details-panel/README.md).
+- **Direction A, actions first.** You chose it over B (the recap on a block of its own, the rest folded behind 详情) and C (the same order on separate cards). The title is the panel's one bold line; under it the marks and 开始于 … · 来自「…」 (开始于 was added while building so the date does not read as the summary's; you passed it); the first question is a two-line quote with 展开; then 打开总结 beside 回到会话. The sections follow, split by a hairline: 回顾, 未解决的问题, 来源, 关联.
+- **A question left open is one row**, with a faint × at the right for 不感兴趣. This replaces your choice of 2026-12-04 to put 不感兴趣 on its own line under each question.
+- **写回顾 sits at the right of the 回顾 heading**, or 回顾已是最新 in its place; the lines while it runs and why none was written go under the heading.
+- **The default width is 280 px** (you: "Default 280"). A stored width stays, so no migration is needed. On a page under 640 px wide the details stay at most 232 px, so the canvas and its link-picking line keep their room (added while building, from the cut-off check).
+- **Confirmed.** You passed the built panel on screenshots on 2026-12-05 ("Approved").
+
+## D-064 A message's actions and time show on hover (you, 2026-12-05)
+
+- **Why.** You wanted a calmer page, as in the Claude app: the copy, take-back, retry and regenerate buttons, the time, the duration and the model under every message made a long conversation busy.
+- **Shown while the pointer is over the message, or focus is within it.** At rest they are out of sight but keep their place, so nothing moves when they fade in; they stay in the tab order, and a key press that reaches one shows it and its row.
+- **The newest answer keeps them in view** (you: "shown always"), so the last answer can be copied or regenerated at once.
+- **A failure stays shown** (you: "keep it always shown"): the failure block and its 重试 are not part of the row.
+- **An earlier answer's state hides with them** (you: "(b) Hide it"): a stopped or incomplete earlier attempt shows only its badge and text at rest, and 已停止 with its actions on hover.
+- **Confirmed.** You passed the look on screenshots on 2026-12-05 ("pass").

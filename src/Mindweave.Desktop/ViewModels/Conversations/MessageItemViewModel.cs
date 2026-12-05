@@ -71,6 +71,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     private readonly UiThrottle? _throttle;
     private readonly TimeProvider _time;
     private readonly Action<Core.Resources.ResourceId, string>? _openToolResult;
+    private readonly Action<AttachmentChip>? _openAttachment;
     private readonly Action<Core.Summaries.SummaryNodeId>? _openSummary;
     private readonly Action<CitationBlock>? _openCitation;
     private readonly Func<MessageId, string, bool, bool>? _decide;
@@ -90,6 +91,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         Func<MessageId, string, bool, bool>? decide = null)
     {
         _openCitation = openCitation;
+        _openAttachment = openAttachment;
         _decide = decide;
         CitationBlocks = ContentBlocks.CitationsOf(message.Blocks);
         _openToolResult = openToolResult;
@@ -143,7 +145,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     public bool IsRetryAttempt { get; }
 
     /// <summary>A question's quotes, numbered, shown above its words and its attachments (requirements §10.11.1); empty for an answer.</summary>
-    public IReadOnlyList<SentQuote> Quotes => _quotes ??= [.. _quoteBlocks.Select(q => new SentQuote(q, OpenPassage))];
+    public IReadOnlyList<SentQuote> Quotes => _quotes ??= [.. _quoteBlocks.Select(q => new SentQuote(q, OpenPassage, _openAttachment))];
 
     public bool HasQuotes => _quoteBlocks.Count > 0;
 
@@ -431,14 +433,58 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IsSuperseded { get; set; }
 
+    /// <summary>
+    /// The turn taken back that this question or answer belongs to (D-061), or null. Folded, only the question shows the
+    /// line 「已撤回的提问」; opened, the turn shows dimmed under it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTakenBack), nameof(IsTakenBackLine), nameof(ShowsContent), nameof(CanBranch))]
+    public partial TakenBackTurn? TakenBack { get; set; }
+
+    public bool IsTakenBack => TakenBack is not null;
+
+    /// <summary>The last question, whose answer did not complete, may be taken back to edit and send again (D-061).</summary>
+    [ObservableProperty]
+    public partial bool CanTakeBack { get; set; }
+
+    /// <summary>
+    /// The newest answer still standing keeps its actions and time in view; every other message shows them only while
+    /// the pointer is over it or focus is within it (the owner, 2026-12-05).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool KeepsActionsShown { get; set; }
+
+    /// <summary>This item draws the turn's folded line: it is the question taken back.</summary>
+    public bool IsTakenBackLine => TakenBack is not null && IsUser;
+
+    /// <summary>The message itself shows: always, except in a turn taken back that is folded.</summary>
+    public bool ShowsContent => TakenBack is not { IsOpen: false };
+
+    partial void OnTakenBackChanged(TakenBackTurn? oldValue, TakenBackTurn? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnTakenBackOpened;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += OnTakenBackOpened;
+        }
+    }
+
+    private void OnTakenBackOpened(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TakenBackTurn.IsOpen))
+        {
+            OnPropertyChanged(nameof(ShowsContent));
+        }
+    }
+
     public bool HasBody => Body.Length > 0;
 
     /// <summary>Bound to the coordinator's live answer rather than to stored text.</summary>
     internal bool IsLive => _live is not null;
-
-    /// <summary>The request for this answer sent older context as a summary; the original messages are untouched.</summary>
-    [ObservableProperty]
-    public partial bool WasCompressed { get; set; }
 
     /// <summary>Branches made from this answer, oldest first.</summary>
     public ObservableCollection<BranchEntry> Branches { get; } = [];
@@ -447,7 +493,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     /// Only a finished answer whose text is saved can be branched from (§6.2). A live answer reaches a terminal
     /// state in memory slightly before storage; the page reloads from storage on finish, so this item is replaced.
     /// </summary>
-    public bool CanBranch => IsAnswer && !IsArchived && _live is null && !IsInProgress && Body.Trim().Length > 0;
+    public bool CanBranch => IsAnswer && !IsArchived && TakenBack is null && _live is null && !IsInProgress && Body.Trim().Length > 0;
 
     public bool IsInProgress => State is MessageState.Pending or MessageState.Streaming;
 

@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
+using Mindweave.Application.Resources;
 using Mindweave.Application.Quotes;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
@@ -31,11 +33,12 @@ internal sealed class OutsideQuoting : IDisposable
     private TrayIcon? _item;
     private IServiceProvider? _boundView;
     private IPendingQuotes? _quotes;
-    private IGlobalShortcut? _shortcut;
+    private QuotingShortcut? _shortcut;
     private ISelectionReader? _reader;
     private QuoteBoxWindow? _box;
     private QuotePanelWindow? _panel;
     private bool _started;
+    private bool _capturing;
 
     /// <param name="view">The services of the view the window shows now.</param>
     /// <param name="showWindow">Brings the main window forward, shown again if it was closed.</param>
@@ -50,10 +53,10 @@ internal sealed class OutsideQuoting : IDisposable
         _quit.Command = new RelayCommand(Quit);
     }
 
-    /// <summary>The shortcut in use (until Settings can change it, the default).</summary>
-    public Shortcut Shortcut { get; private set; } = Shortcut.Default;
+    /// <summary>The shortcut in use: the one chosen in Settings, or the default.</summary>
+    public Shortcut Shortcut => _shortcut?.Current ?? Shortcut.Default;
 
-    public ShortcutRegistration Registration { get; private set; } = ShortcutRegistration.NotAvailable;
+    public ShortcutRegistration Registration => _shortcut?.Registration ?? ShortcutRegistration.NotAvailable;
 
     /// <summary>The box near the pointer while it is open; for tests.</summary>
     internal QuoteBoxWindow? Box => _box;
@@ -81,7 +84,7 @@ internal sealed class OutsideQuoting : IDisposable
     /// <summary>Puts the item in the menu bar and registers the shortcut, when this platform has both (macOS).</summary>
     public void Start()
     {
-        if (!_view().GetRequiredService<IGlobalShortcut>().IsAvailable)
+        if (!_view().GetRequiredService<QuotingShortcut>().IsAvailable)
         {
             return;
         }
@@ -128,17 +131,19 @@ internal sealed class OutsideQuoting : IDisposable
             _ = quotes.LoadAsync(CancellationToken.None);
         }
 
-        var shortcut = view.GetRequiredService<IGlobalShortcut>();
+        var shortcut = view.GetRequiredService<QuotingShortcut>();
         if (!ReferenceEquals(shortcut, _shortcut))
         {
             if (_shortcut is not null)
             {
                 _shortcut.Pressed -= OnPressed;
+                _shortcut.Changed -= OnShortcutChanged;
             }
 
             _shortcut = shortcut;
             shortcut.Pressed += OnPressed;
-            Registration = shortcut.Register(Shortcut);
+            shortcut.Changed += OnShortcutChanged;
+            _ = shortcut.StartAsync();
         }
 
         var reader = view.GetRequiredService<ISelectionReader>();
@@ -151,14 +156,140 @@ internal sealed class OutsideQuoting : IDisposable
         UpdateItem();
     }
 
-    /// <summary>The shortcut was pressed in another application: read its selection and show the box near the pointer.</summary>
-    internal void OnPressed(object? sender, EventArgs e)
+    /// <summary>
+    /// The shortcut was pressed in another application: read its selection and show the box near the pointer. When no
+    /// selected text can be read, the rectangle takes over (requirements §10.11.1): the user drags it on the screen, and its
+    /// picture, with the text recognized in it, goes in the box. Without the accessibility permission the box explains it the
+    /// first time; once it has been asked for, the shortcut goes straight to the rectangle.
+    /// </summary>
+    internal async void OnPressed(object? sender, EventArgs e)
     {
+        try
+        {
+            await PressedAsync();
+        }
+#pragma warning disable CA1031 // A press that fails shows nothing; the next press starts afresh.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(ex);
+        }
+    }
+
+    /// <summary>The work of one press; done when its box is shown or nothing is to be shown. For tests.</summary>
+    internal async Task PressedAsync()
+    {
+        if (_capturing)
+        {
+            return;
+        }
+
         _box?.Close();
         var view = _view();
         var reader = view.GetRequiredService<ISelectionReader>();
         var reading = reader.Read();
+        var capture = view.GetRequiredService<IScreenCapture>();
+        var toRectangle = capture.IsAvailable && reading.Failure switch
+        {
+            SelectionFailure.NothingGiven => true,
+            SelectionFailure.NotAllowed => await view.GetRequiredService<IQuoteSettings>().GetAccessAskedAsync(CancellationToken.None),
+            _ => false,
+        };
+        if (toRectangle)
+        {
+            await CaptureAsync(reading.From);
+            return;
+        }
+
         var box = new QuoteBoxViewModel(reading, view.GetRequiredService<IPendingQuotes>(), reader);
+        box.RectangleWanted += async (_, _) =>
+        {
+            // The explanation was answered: from now on the shortcut goes straight to the rectangle.
+            _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+            await CaptureQuietlyAsync(reading.From);
+        };
+        ShowBox(box, () =>
+        {
+            if (box.AskedForAccess)
+            {
+                _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
+            }
+
+            // Back to where the text was, unless the system's own permission prompt is up or the rectangle takes over.
+            return reading.Failure != SelectionFailure.NoApplication && !box.AskedForAccess;
+        });
+    }
+
+    /// <summary>
+    /// The rectangle: the system's own selection, then the box with the picture, or why there is none. A second press while
+    /// the rectangle is up does nothing.
+    /// </summary>
+    private async Task CaptureAsync(QuoteSource? from)
+    {
+        var view = _view();
+        var capture = view.GetRequiredService<IScreenCapture>();
+        if (!capture.IsAllowed)
+        {
+            ShowBox(QuoteBoxViewModel.ForScreenAccess(capture), () => false);
+            return;
+        }
+
+        _capturing = true;
+        ScreenCapture taken;
+        try
+        {
+            taken = await capture.CaptureAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _capturing = false;
+        }
+
+        if (taken.Png is not { } png)
+        {
+            switch (taken.Failure)
+            {
+                case CaptureFailure.NotAllowed:
+                    ShowBox(QuoteBoxViewModel.ForScreenAccess(capture), () => false);
+                    break;
+                case CaptureFailure.Failed:
+                    ShowBox(QuoteBoxViewModel.WithMessage(UiText.PictureFailed), () => false);
+                    break;
+            }
+
+            // Left with Esc: the user is back where they were, with nothing to say.
+            return;
+        }
+
+        if (view.GetRequiredService<IImageProcessor>().IsBlank(png))
+        {
+            ShowBox(QuoteBoxViewModel.WithMessage(UiText.PictureBlank), () => false);
+            return;
+        }
+
+        var workspace = view.GetRequiredService<Workbench>().CurrentWorkspace?.Id ?? default;
+        var recognition = view.GetRequiredService<ITextRecognizer>().RecognizeAsync(png, CancellationToken.None);
+        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, from, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
+    }
+
+    private async Task CaptureQuietlyAsync(QuoteSource? from)
+    {
+        try
+        {
+            await CaptureAsync(from);
+        }
+#pragma warning disable CA1031 // As a press that fails: nothing is shown.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(ex);
+        }
+    }
+
+    /// <summary>Shows the box near the pointer; once it closes, <paramref name="returnToSource"/> says whether the application in front before comes back.</summary>
+    private void ShowBox(QuoteBoxViewModel box, Func<bool> returnToSource)
+    {
+        var reader = _view().GetRequiredService<ISelectionReader>();
         var window = new QuoteBoxWindow { DataContext = box };
         window.Closed += (_, _) =>
         {
@@ -167,8 +298,7 @@ internal sealed class OutsideQuoting : IDisposable
                 _box = null;
             }
 
-            // Back to where the text was, unless the system's own permission prompt is up.
-            if (reading.Failure != SelectionFailure.NoApplication && !box.AskedForAccess)
+            if (returnToSource())
             {
                 reader.ReturnToSource();
             }
@@ -193,7 +323,9 @@ internal sealed class OutsideQuoting : IDisposable
             view.GetRequiredService<Workbench>(),
             view.GetRequiredService<IUiDispatcher>(),
             Shortcut,
-            Opened);
+            Opened,
+            view.GetRequiredService<IResources>(),
+            view.GetRequiredService<ITextRecognizer>());
         var window = new QuotePanelWindow { DataContext = panel };
         window.Closed += (_, _) =>
         {
@@ -217,7 +349,8 @@ internal sealed class OutsideQuoting : IDisposable
         if (_shortcut is not null)
         {
             _shortcut.Pressed -= OnPressed;
-            _shortcut.Unregister();
+            _shortcut.Changed -= OnShortcutChanged;
+            _shortcut.Stop();
         }
 
         _box?.Close();
@@ -248,13 +381,15 @@ internal sealed class OutsideQuoting : IDisposable
 
     private void OnQuotesChanged(object? sender, EventArgs e) => _view().GetRequiredService<IUiDispatcher>().Post(UpdateItem);
 
+    private void OnShortcutChanged(object? sender, EventArgs e) => UpdateItem();
+
     private void UpdateItem()
     {
         // Every line is written each time, so the item follows a language switch like the window does.
         var waiting = _quotes?.Count ?? 0;
         _waiting.Header = UiText.MenuQuotesWaiting(waiting);
         _ask.Header = UiText.MenuAsk;
-        _ask.IsEnabled = waiting > 0;
+        // Always open: the panel also takes a pasted screenshot when there is nothing waiting yet.
         _shortcutLine.Header = Registration == ShortcutRegistration.Taken ? UiText.MenuShortcutTaken(Shortcut) : UiText.MenuShortcut(Shortcut);
         _open.Header = UiText.MenuOpen;
         _quit.Header = UiText.MenuQuit;

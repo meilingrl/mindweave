@@ -56,6 +56,168 @@ public sealed partial class SummaryNetworkHomeViewModel
     [ObservableProperty]
     public partial RecapDetail? Recap { get; private set; }
 
+    private HashSet<ConversationId> _withRecap = [];
+
+    /// <summary>
+    /// The 有回顾 filter (requirements §10.10.4, return-and-review.md R2): while it is on, the dots without a recap and their
+    /// lines fade as the rest does around a selected dot with links, and a search finds only dots with a recap. Nothing
+    /// moves. It is off each time the page opens.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRecapFilterOn { get; set; }
+
+    /// <summary>How many dots have a recap: what the filter keeps, said on it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsRecapFilter), nameof(RecapFilterText))]
+    public partial int RecapCount { get; private set; }
+
+    /// <summary>The filter shows while any dot has a recap, beside the search; the list has no dots to fade.</summary>
+    public bool ShowsRecapFilter => RecapCount > 0 && !IsListView;
+
+    public string RecapFilterText => UiText.RecapFilter(RecapCount);
+
+    /// <summary>The dots the filter keeps while it is on; null while it is off.</summary>
+    public IReadOnlySet<ConversationId>? Kept => IsRecapFilterOn ? _withRecap : null;
+
+    partial void OnIsRecapFilterOnChanged(bool value)
+    {
+        Matches = FindMatches();
+        ViewChanged?.Invoke(this, false);
+    }
+
+    /// <summary>After each build: the dots with a recap. When none is left the filter has nothing to keep, and goes off.</summary>
+    private void CountRecaps()
+    {
+        _withRecap = [.. Nodes.Where(n => n.HasRecap).Select(n => n.Id)];
+        RecapCount = _withRecap.Count;
+        if (RecapCount == 0)
+        {
+            IsRecapFilterOn = false;
+        }
+    }
+
+    /// <summary>The dot “写回顾” was last asked on: the request's lines belong to it, and go when another dot is chosen.</summary>
+    private ConversationId? _recapAsked;
+
+    /// <summary>
+    /// “写回顾” as the shared request helper says it (C3-6): a busy line while it runs, then why it wrote nothing, with 重试 or
+    /// the way to 设置.
+    /// </summary>
+    public HintRequest RecapHints { get; }
+
+    private HintRequest CreateRecapHints()
+    {
+        var hints = new HintRequest(
+            new HintTexts(null, UiText.RecapNotWrittenAtAll, UiText.RecapWriting, UiText.RecapWriting, UiText.WriteRecapAgainName),
+            () => WriteRecapAgainAsync(),
+            OpenSettings);
+        hints.PropertyChanged += OnRecapHintsChanged;
+        return hints;
+    }
+
+    /// <summary>“写回顾” (requirements §10.10.8): offered in the details of a dot whose conversation is not archived.</summary>
+    [ObservableProperty]
+    public partial bool ShowsRecapRequest { get; private set; }
+
+    /// <summary>
+    /// The action is offered: no request runs, nothing is said about the dot's last request, and its recap does not cover
+    /// its last answer already.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CanWriteRecap { get; private set; }
+
+    /// <summary>The request's lines show: they are about the selected dot.</summary>
+    [ObservableProperty]
+    public partial bool ShowsRecapHints { get; private set; }
+
+    /// <summary>The line under the action when the dot's recap already covers its last answer: 回顾已是最新.</summary>
+    [ObservableProperty]
+    public partial string? RecapRequestStatus { get; private set; }
+
+    /// <summary>The latest request for a recap (tests).</summary>
+    internal Task RecapRequested { get; private set; } = Task.CompletedTask;
+
+    /// <summary>“写回顾” on the selected dot: written now, at a summary's priority; it shows when it is saved.</summary>
+    [RelayCommand]
+    private Task WriteRecapAsync()
+    {
+        if (_selection.DotOrNull is not { } conversation || !CanWriteRecap)
+        {
+            return Task.CompletedTask;
+        }
+
+        RecapRequested = WriteRecapOfAsync(conversation);
+        return RecapRequested;
+    }
+
+    /// <summary>重试 under a failed request: the same dot asked again.</summary>
+    private Task WriteRecapAgainAsync()
+    {
+        if (_recapAsked is not { } conversation || _selection.DotOrNull != conversation || RecapHints.IsRunning)
+        {
+            return Task.CompletedTask;
+        }
+
+        RecapRequested = WriteRecapOfAsync(conversation);
+        return RecapRequested;
+    }
+
+    private Task WriteRecapOfAsync(ConversationId conversation)
+    {
+        _recapAsked = conversation;
+        return RecapHints.RunAsync(
+            () => _recaps.WriteNowAsync(Workspace.Id, conversation, CancellationToken.None),
+            static () => RecapRequestOutcome.Refused(RecapRequestProblem.Failed),
+            RecapNote,
+            () =>
+            {
+                if (_selection.DotOrNull != conversation)
+                {
+                    return Task.CompletedTask;
+                }
+
+                LoadRecap();
+                return RecapLoaded;
+            },
+            () => _disposed);
+    }
+
+    /// <summary>What the details say when a recap asked for was not written; up to date is said by the line under the action.</summary>
+    private static HintNote? RecapNote(RecapRequestOutcome outcome) => outcome.Problem switch
+    {
+        null or RecapRequestProblem.UpToDate => null,
+        RecapRequestProblem.NothingToRecap => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: false),
+        RecapRequestProblem.NotConfigured => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
+        RecapRequestProblem.Failed when outcome.Error is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured
+            => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
+        _ => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: true, NeedsSettings: false),
+    };
+
+    private void OnRecapHintsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshRecapRequest();
+
+    partial void OnSelectedChanged(NodeDetail? value) => RefreshRecapRequest();
+
+    partial void OnRecapChanged(RecapDetail? value) => RefreshRecapRequest();
+
+    private void RefreshRecapRequest()
+    {
+        var dot = _selection.DotOrNull;
+        var upToDate = Recap is { IsOlder: false } recap && recap.Conversation == dot;
+        if (_recapAsked is { } asked && !RecapHints.IsRunning && (asked != dot || (upToDate && RecapHints.HasNote)))
+        {
+            // Another dot was chosen, or a recap came for this one after all: what was said no longer applies.
+            _recapAsked = null;
+            RecapHints.Clear();
+        }
+
+        var shows = dot is { } id && Selected is { SourceArchived: false } detail && detail.Conversation == id;
+        var mine = shows && _recapAsked == dot && RecapHints.ShowsAny;
+        ShowsRecapRequest = shows;
+        ShowsRecapHints = mine;
+        CanWriteRecap = shows && !upToDate && !RecapHints.IsRunning && !mine;
+        RecapRequestStatus = shows && upToDate && !mine ? UiText.RecapUpToDate : null;
+    }
+
     /// <summary>The latest load of the selected dot's recap (tests).</summary>
     internal Task RecapLoaded { get; private set; } = Task.CompletedTask;
 

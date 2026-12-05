@@ -160,6 +160,15 @@
   <Style Selector=":is(Button).quiet.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>
+  <!-- A message's actions and time wait out of sight until the pointer is over the message or focus is within it, so the
+       page reads calmly; they keep their place, so nothing moves when they appear, and stay in the tab order. The newest
+       answer keeps them in view (the owner, 2026-12-05). -->
+  <Style Selector="StackPanel.message :is(Control).reveal">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.message:pointerover :is(Control).reveal, StackPanel.message:focus-within :is(Control).reveal, StackPanel.message.keeps-actions :is(Control).reveal">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
   <!-- When a message was sent or answered: smaller and fainter than captions, never competing with the text. -->
   <Style Selector="TextBlock.timestamp">
     <Setter Property="FontSize" Value="11.5" />

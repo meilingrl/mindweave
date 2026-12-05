@@ -134,7 +134,11 @@ public class ArchiveFlowTests
         var retried = await h.RetryAsync(child, failed.Id);
         var regenerated = await h.RetryAsync(child, retried.Id);
         Assert.Equal(retried.Id, regenerated.Supersedes);
-        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+
+        // The first answer that completes asks for a title after it reports itself, so no answer left running is not yet
+        // every row: wait for the title too, or the archive below cancels it before its row is written.
+        await ChatHarness.UntilAsync(async () => h.Generation.UnfinishedCount == 0
+            && await h.Store.GetAsync(child, Ct) is { TitleSource: not TitleSource.None });
         h.Reading.SetDraft(child, ViewerSlotKey.Primary, "没发出去的草稿");
         h.Reading.SetPosition(child, ViewerSlotKey.Primary, new ReadingPosition(regenerated.Id, 0, null, 1));
         await h.Reading.FlushAsync();

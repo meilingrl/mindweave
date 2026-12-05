@@ -54,6 +54,9 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
     [ObservableProperty]
     public partial PendingConfirmation? Confirmation { get; private set; }
 
+    /// <summary>Asks <paramref name="confirmation"/> in the page's confirmation bar, for an action of the page's own.</summary>
+    public void Ask(PendingConfirmation confirmation) => Confirmation = confirmation;
+
     /// <summary>Hides the conversation and its branches; refused (and named) while an answer or summary in them runs.</summary>
     [RelayCommand]
     private async Task ArchiveAsync()
