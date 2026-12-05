@@ -32,7 +32,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Next steps
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
-- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 (the `Notify.All` conversion is in, 0.7.17); the two detail to-dos of 2026-12-03. The lines below say who does which.
+- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 and the `Notify.All` conversion are in (0.7.17, 0.7.18); the two detail to-dos of 2026-12-03. The lines below say who does which.
 - The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun; worth a look of their own.
 - A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts. ArchiveFlowTests' test of deleting a branch with retries and regenerations failed the same way once (2026-12-05, on `task/collapsing-branches`: fewer than 9 rows before the delete).
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
@@ -48,7 +48,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
-  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17). Left: the rest of C3-5 (one pass, one hit test);
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17), and the rest of C3-5, one pass and one hit test (0.7.18);
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
 
@@ -113,7 +113,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 47ad1ba (0.7.17, before its merge; the Architecture tests again on 81d37e1) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1801 + 33 skipped, Desktop 2 shards 1159 + 157 skipped, the format check; 0 failed after the changes.md fix of 739fd1b |
+| macOS full run | 90f7639 (0.7.18, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1801 + 33 skipped, Desktop 2 shards 1162 + 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
