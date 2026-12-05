@@ -22,19 +22,13 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMarker), nameof(IsGenerating), nameof(NeedsAttention), nameof(IsUnread), nameof(MarkerHint), nameof(HelpText))]
+    [NotifyPropertyChangedFor(nameof(ShownMark), nameof(ShowsSpinner), nameof(ShowsAttention), nameof(ShowsUnreadDot), nameof(ShownMarkerHint))]
     [NotifyPropertyChangedFor(nameof(SummarizeBlockedReason), nameof(CanSummarize), nameof(ArchiveBlockedReason), nameof(CanArchive), nameof(DeleteBlockedReason), nameof(CanDelete))]
     [NotifyPropertyChangedFor(nameof(ContinueBlockedReason), nameof(CanContinue))]
     public partial ConversationMark Mark { get; set; }
 
-    /// <summary>Tooltip and accessible name of the marker; null without one.</summary>
-    public string? MarkerHint => Mark switch
-    {
-        ConversationMark.Answering => UiText.MarkerGenerating,
-        ConversationMark.Summarizing => UiText.MarkerSummarizing,
-        ConversationMark.NeedsAttention => UiText.MarkerNeedsAttention,
-        ConversationMark.Unread => UiText.MarkerNewAnswer,
-        _ => null,
-    };
+    /// <summary>Tooltip and accessible name of the conversation's own marker; null without one.</summary>
+    public string? MarkerHint => HintOf(Mark);
 
     public bool HasMarker => Mark != ConversationMark.None;
 
@@ -70,11 +64,8 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
     /// <summary>The row's tooltip while it is not explored yet; null otherwise.</summary>
     public string? UnexploredHint => IsUnexplored ? UiText.NotExplored : null;
 
-    /// <summary>Read after the name by a screen reader: the marker, or that it is not explored yet.</summary>
-    public string? HelpText => MarkerHint ?? UnexploredHint;
-
-    /// <summary>The conversation it was branched from, when that one is listed too.</summary>
-    internal ConversationId? ParentId { get; set; }
+    /// <summary>Read after the name by a screen reader: the marker drawn, or that it is not explored yet.</summary>
+    public string? HelpText => ShownMarkerHint ?? UnexploredHint;
 
     /// <summary>Branch level: 0 for a root conversation. The view shows it as indentation (<c>Views.TreeIndent</c>), not as a separate tree control.</summary>
     [ObservableProperty]
@@ -83,6 +74,56 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
 
     /// <summary>A branch, drawn with a small corner glyph so the tree reads as a hierarchy, not only as indentation.</summary>
     public bool IsBranch => Depth > 0;
+
+    // ── Folding branches (requirements §6.1 folding, D-059) ───────────────────────────────────────────────────────
+    // The conversation's own Mark drives its menu; a folded row draws the most urgent mark of itself and what it hides.
+
+    /// <summary>Branches are listed below this row: it can fold, and shows the chevron after its title.</summary>
+    [ObservableProperty]
+    public partial bool HasBranches { get; set; }
+
+    /// <summary>The user folded it: everything below it is hidden and the chevron always shows ›.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownMark), nameof(ShowsSpinner), nameof(ShowsAttention), nameof(ShowsUnreadDot), nameof(ShownMarkerHint), nameof(HelpText))]
+    public partial bool IsFolded { get; set; }
+
+    /// <summary>A row above it is folded: the row is not drawn and takes no part in a Shift click's range.</summary>
+    [ObservableProperty]
+    public partial bool IsHiddenByFold { get; set; }
+
+    /// <summary>The most urgent mark among the rows below it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownMark), nameof(ShowsSpinner), nameof(ShowsAttention), nameof(ShowsUnreadDot), nameof(ShownMarkerHint), nameof(HelpText))]
+    public partial ConversationMark MarkBelow { get; set; }
+
+    /// <summary>The chevron's tooltip and accessible name: what a click does, and on a folded row what it hides.</summary>
+    [ObservableProperty]
+    public partial string? FoldHint { get; set; }
+
+    /// <summary>The mark the row draws: its own, or on a folded row the most urgent of its own and those it hides.</summary>
+    public ConversationMark ShownMark => IsFolded ? MostUrgent(Mark, MarkBelow) : Mark;
+
+    public bool ShowsSpinner => ShownMark is ConversationMark.Answering or ConversationMark.Summarizing;
+
+    public bool ShowsAttention => ShownMark == ConversationMark.NeedsAttention;
+
+    public bool ShowsUnreadDot => ShownMark == ConversationMark.Unread;
+
+    /// <summary>Tooltip and accessible name of the marker drawn; null without one.</summary>
+    public string? ShownMarkerHint => HintOf(ShownMark);
+
+    /// <summary>The more urgent of two marks, in the order every row uses: answering, summarizing, needs attention, new answer.</summary>
+    public static ConversationMark MostUrgent(ConversationMark a, ConversationMark b) =>
+        a == ConversationMark.None ? b : b == ConversationMark.None ? a : (ConversationMark)Math.Min((int)a, (int)b);
+
+    private static string? HintOf(ConversationMark mark) => mark switch
+    {
+        ConversationMark.Answering => UiText.MarkerGenerating,
+        ConversationMark.Summarizing => UiText.MarkerSummarizing,
+        ConversationMark.NeedsAttention => UiText.MarkerNeedsAttention,
+        ConversationMark.Unread => UiText.MarkerNewAnswer,
+        _ => null,
+    };
 
     // ── The row's context menu (2026-11-10) ───────────────────────────────────────────────────────────────────────
     // An entry is disabled, with the refusal as its tooltip, when the same action on the page would be refused now.
