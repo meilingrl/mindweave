@@ -399,12 +399,12 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **The folds are kept per workspace across restarts**, as the preference `sidebar.folded`, so no migration is needed. You consented to the stored name. You: "Yes, key sidebar.folded".
 - **Confirmed.** You confirmed requirements v0.49 points 1–5, then points 6 and 7 (the chevron and the folded row), on 2026-12-05 through the decisions desk. You confirmed the sentences added to point 3 while building the same day, and the look ("Passes").
 
-## D-060 A recap is chosen by what the user did, and says why (you, 2026-12-05)
+## D-060 A recap is chosen by what the user did (you, 2026-12-05)
 
 - **By actions** (you: "By actions, with reasons", after your trial of 2026-12-04 found a recap on a conversation that did not matter). A conversation is due for a recap when the user summarized it, branched from it, came back to it after a rest or quoted it, counted as in [return-and-review.md](return-and-review.md) R2. The number of questions only breaks ties. The rest of 36 hours, the limits, and no new recap without new messages stay.
-- **With reasons.** Every recap keeps why it was written, and a reason line shows it wherever its key points show.
+- **No reason line** (you, 2026-12-05, after the pictures of it: "Not good. Just leave this note out entirely."). This reverses "with reasons": a recap neither keeps nor shows why it was written, and the actions are counted only to choose and order conversations at each check. Nothing new is stored, so the migration for the reason is dropped (requirements v0.53).
 - **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
-- Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; both wait for your confirmation. The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
+- Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; you confirmed them. Requirements v0.53, which drops the reason line, waits for your confirmation. The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
 
 ## D-062 What holds for every later question is said in the context details (you, 2026-12-05)
 
