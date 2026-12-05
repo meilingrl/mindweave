@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
@@ -132,6 +133,60 @@ public class RecapNetworkUiTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task The_recap_filter_fades_the_dots_without_one_and_moves_nothing(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？"]);
+        await SaveAsync(app, plain, ["入门先学曝光三要素"], []);
+        var network = await OpenAsync(app, window);
+        Assert.Equal(2, network.RecapCount);
+        var toggle = Find<ToggleButton>(window, "RecapFilterToggle");
+        Assert.True(toggle.IsVisible);
+        Assert.Equal(UiText.RecapFilter(2), toggle.Content);
+        Assert.Equal(UiText.RecapFilter(2), AutomationProperties.GetName(toggle));
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        var places = network.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y));
+        var viewport = CanvasOf(window).Current;
+
+        // On: the dot without a recap and its line fade; the others stay, and nothing moves.
+        UiInput.Click(window, toggle);
+        Assert.True(network.IsRecapFilterOn);
+        window.UpdateLayout();
+        var paint = CanvasOf(window).PaintNodes();
+        Assert.True(paint.Single(n => n.Node.Id == branch).Dimmed);
+        Assert.False(paint.Single(n => n.Node.Id == summarized).Dimmed);
+        Assert.False(paint.Single(n => n.Node.Id == plain).Dimmed);
+        Assert.All(CanvasOf(window).PaintEdges(), e => Assert.Equal(e.Edge.From == branch || e.Edge.To == branch, e.Dimmed));
+        Assert.Equal(places, network.Nodes.ToDictionary(n => n.Id, n => (n.X, n.Y)));
+        Assert.Equal(viewport, CanvasOf(window).Current);
+        Screenshots.Capture(window, $"recap-filter-{theme.ToLowerInvariant()}");
+
+        // With a search too, a dot must match both: every conversation here is about trains, but the branch is filtered out.
+        network.SearchText = "火车";
+        Assert.Equal(new HashSet<ConversationId> { summarized, plain }, network.Matches.ToHashSet());
+
+        // Off: everything comes back, and the search finds the branch again.
+        UiInput.Click(window, toggle);
+        window.UpdateLayout();
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        Assert.Contains(branch, network.Matches);
+        network.SearchText = string.Empty;
+
+        // Left on and opened again, from another section, the filter is off.
+        UiInput.Click(window, toggle);
+        Assert.True(network.IsRecapFilterOn);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Explore);
+        window.UpdateLayout();
+        var again = await OpenAsync(app, window);
+        Assert.False(again.IsRecapFilterOn);
+        Assert.All(CanvasOf(window).PaintNodes(), n => Assert.False(n.Dimmed));
+        window.Close();
+    }
+
     [Fact]
     public void A_stored_mark_reads_back_and_anything_else_is_the_dashed_ring()
     {
@@ -204,6 +259,7 @@ public class RecapNetworkUiTests
         await network.RecapLoaded;
         Assert.Null(network.Recap);
         Assert.False(network.ShowsOpenQuestionsLegend);
+        Assert.False(Find<ToggleButton>(window, "RecapFilterToggle").IsVisible); // No recap yet: no filter.
 
         // The background check writes it: the service raises the change, the page reads again.
         app.Client.Recaps.Replies.Enqueue("要点：火车起源于矿山运输\n未解决：为什么铁轨是钢的？");
@@ -211,6 +267,8 @@ public class RecapNetworkUiTests
         Assert.Equal(1, await app.Services.GetRequiredService<RecapService>().CheckAsync(CancellationToken.None));
         await UiWait.UntilAsync(() => network.Recap is { HasQuestions: true } && network.ShowsOpenQuestionsLegend);
         window.UpdateLayout();
+        Assert.Equal(1, network.RecapCount);
+        Assert.True(Find<ToggleButton>(window, "RecapFilterToggle").IsVisible);
         Assert.True(CanvasOf(window).PaintNodes().Single(n => n.Node.Id == summarized).OpenRing);
         window.Close();
     }

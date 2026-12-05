@@ -127,6 +127,14 @@ public sealed partial class SummaryNetworkHomeView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CloseLegend();
+
+        // The 有回顾 filter is off each time the page opens (requirements §10.10.4): the page is kept while another section
+        // shows, so it goes off as the page is left.
+        if (DataContext is SummaryNetworkHomeViewModel page)
+        {
+            page.IsRecapFilterOn = false;
+        }
+
         base.OnDetachedFromVisualTree(e);
     }
 

@@ -332,6 +332,12 @@
               AutomationProperties.HelpText="{x:Static t:UiText.SummaryNetworkLegendHelp}">
         <PathIcon Width="15" Height="15" Data="{StaticResource IconInfo}" />
       </Button>
+      <!-- The 有回顾 filter (§10.10.4), beside the legend that explains the recap mark: while any dot has a recap; on, the others
+           fade and nothing moves. The toolbar has no room left at the default window width. -->
+      <ToggleButton Name="RecapFilterToggle" DockPanel.Dock="Left" Classes="quiet small" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"
+                    IsChecked="{Binding IsRecapFilterOn}" IsVisible="{Binding ShowsRecapFilter}"
+                    Content="{Binding RecapFilterText}" ToolTip.Tip="{x:Static t:UiText.RecapFilterTip}"
+                    AutomationProperties.Name="{Binding RecapFilterText}" AutomationProperties.HelpText="{x:Static t:UiText.RecapFilterTip}" />
       <CheckBox IsChecked="{Binding WheelZooms}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="0" AutomationProperties.Name="{x:Static t:UiText.WheelZooms}">
         <TextBlock Text="{x:Static t:UiText.WheelZooms}" TextWrapping="Wrap" />
       </CheckBox>
