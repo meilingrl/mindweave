@@ -1,6 +1,6 @@
 # Return and review
 
-**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Increments 1 to 3 are built (0.7.7, 0.7.9, 0.7.13); increments 4 and 5 are not. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
+**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Increments 1 to 3 are built (0.7.7, 0.7.9, 0.7.13), and R2 by actions (0.7.20) with its filter and “写回顾” (0.7.21, 0.7.22); increments 4 and 5 are not. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
 
 **Related:** [more directions](../ideas/more-directions.md) (direction 6, gentle return), [evolution.md](../evolution.md) D8 ("Relation to other directions from the same discussion"), [session-network.md](session-network.md), [requirements](../requirements.md) §4.2, §6.3–6.5, §7, §10.1–10.3.
 
@@ -75,7 +75,7 @@ What the recap says, after the owner's trial of 2026-12-04 (recaps "can't even e
 The owner's rule: a recap is not written each time a conversation is left. It is written only for a conversation that has rested for a fairly long time and that matters more than most; a conversation with no new messages never gets a second recap.
 
 - **Rest.** A conversation is due when 36 hours have passed since both its last answer finished and it was last read (the reading position's time). 36 hours is the default.
-- **Weight.** It must be above the average weight of the conversations in its workspace. The weight is the one the summary network draws as dot size: the questions asked in the conversation and in its branches (requirements §7.3).
+- **Weight** (replaced on 2026-12-05 by the actions below). It must be above the average weight of the conversations in its workspace. The weight is the one the summary network draws as dot size: the questions asked in the conversation and in its branches (requirements §7.3).
 - **No new messages, no new recap.** A recap records the last message it covers. A conversation is due again only when it has later answers and has rested again.
 
 The writer's details of the weight rule (the owner asked for them; change any):
@@ -87,11 +87,26 @@ The writer's details of the weight rule (the owner asked for them; change any):
 - The request gets the earlier recap and the messages after it, not the whole conversation again. It queues behind questions, titles and summaries (§9.2). A failed recap shows nothing and is tried at the next check.
 - Settings has one switch for recaps, on by default, beside the automatic preparation of recommendations.
 
-What follows: a recap exists only for older, heavier conversations. Right after leaving a branch there is no recap; the places of return must read well without one.
+What follows: a recap exists only for older conversations that matter (heavier ones until 2026-12-05; since then, ones the user acted on). Right after leaving a branch there is no recap; the places of return must read well without one.
 
 Considered: on leaving a conversation (the writer's first recommendation; a request per visit, most of them never read); after every answer; only when a place needs to show it.
 
-Open, from the owner's trial of 2026-12-04 (not changed yet; to be discussed): it was hard to find which dot had a recap, and once found, it was not clear why that conversation was chosen. It was not an important one, and the owner had little memory of it.
+From the owner's trial of 2026-12-04: it was hard to find which dot had a recap, and once found, it was not clear why that conversation was chosen. It was not an important one, and the owner had little memory of it.
+
+**Changed 2026-12-05: by actions, with reasons** (the owner's answer through the decisions desk: "By actions, with reasons"; D-060, requirements v0.52 §10.10.1, §10.10.4 and §10.10.8). The weight against the workspace average goes. The rest, the limits, more than one question, not archived, and no new recap without new messages stay.
+
+- **What counts.** Four actions of the user, each read from what is already stored; nothing new is recorded to count them:
+  - *summarized*: the conversation has a summary node (it counts 2);
+  - *branched*: each conversation whose branch source is in it, archived ones included (1 each);
+  - *came back*: each question asked in it at least 12 hours after its previous message (1 each), read from message times; opening it without asking does not count, since only the last reading time is kept;
+  - *quoted*: each question sent in another conversation that quotes a passage of it (1 each).
+- **When it is enough.** A conversation is due when its count is 2 or more: a summary alone, or two of the others. Among due conversations the limits take the highest count first, then the most questions (the weight of §7.3), then the most recently active.
+- **Checked on numbers first.** Before the rule is switched on, it is run on a copy of the owner's data, and the number of due conversations, with their counts, goes to the owner beside the number the weight rule chose. The threshold and the 12 hours are changed on those numbers, not on feel. On a copy of the owner's data of 2026-12-05 the rule chose 15 conversations where the weight rule chose 12, 9 of them due at once, and the two long unsummarized ones dropped out; the owner kept 12 hours and a count of 2 over the alternatives shown (due at 3; 6 or 24 hours) (owner, 2026-12-05: "12 h, due at 2").
+- **No reason is kept or shown** (owner, 2026-12-05, after the pictures of a reason line under the key points: "Not good. Just leave this note out entirely."; requirements v0.53). The four counts are read at each check to choose and order conversations, and are not stored, so no migration is needed.
+- **The filter** is a toggle in the canvas's bottom bar beside the legend ⓘ, “有回顾 (n)”, shown while any dot has a recap and the list is not showing (the owner's choice of 2026-12-05). While it is on, dots without a recap and their lines fade as they do outside a search; with a search too, a dot must match both. Nothing moves, and it is off each time the page opens.
+- **Write a recap on request.** “写回顾” in a dot's details and in the conversation's menu in the list. It queues at the priority of a summary, is outside the limits per check and per day, and works with the Settings switch off. A conversation whose recap covers its last answer does not offer it, and the details say the recap is up to date. While it runs, the details show a busy line; a failure shows its reason with “重试” (retry), or the way to 设置 when no model or key can be used, through the shared helper of C3-6. In the list, the sidebar's notice says it is being written, then that it is written, up to date, or why not. The look passed (owner, 2026-12-05, "Passes", from pictures of the action offered, running and done in the details, the row menu and the sidebar's notice), and so did the busy line with its spinner and the failure line with 重试 or the way to 设置 (owner, 2026-12-05, "Passes").
+
+Considered: keep the weight rule and only add the filter and a reason line (the reason would still be "many questions", which the trial found unconvincing); only on request (few recaps would ever exist, and the places of return would stay empty); write it when the user comes back to a rested conversation and show it there (a request per visit, the cost R2 first avoided).
 
 ### R3 Returning from a branch (2026-11-25)
 
@@ -181,7 +196,7 @@ One new thing is stored, the recap, and everything else is an existing mechanism
 
 | Piece | What it is | Model request | Storage |
 | --- | --- | --- | --- |
-| Recap (R1, R2) | Key points and open questions of a rested, heavier conversation | One small request per due conversation, capped per check and per day | New table (migration) |
+| Recap (R1, R2) | Key points and open questions of a rested conversation the user acted on, or of one the user asked for | One small request per due conversation, capped per check and per day | New table (migration) |
 | Branch entry (R3) | The recap on the quote chip in the parent | None | None |
 | New exploration page (R4) | Up to 3 open questions above the recommended questions | None | Remembered "not interested" and asked questions |
 | Dashed ring and details (R5) | The mark for open questions in the summary network | None | None |
@@ -218,7 +233,9 @@ Writer's calls (agreed with the draft, 2026-11-26):
 | The conversation gets new answers after its recap | The recap stays, marked in the details as older than the conversation; a new one replaces it after the next rest |
 | A conversation is opened while its recap is being written | The request finishes; the recap is saved only if the conversation still has no newer answer |
 | Recaps are switched off in Settings | No new recap is written; existing ones stay and still show |
-| A long absence, or the first run over old data | At most 3 recaps per check and 10 per day, the most recently active first; the rest follow on later days |
+| A long absence, or the first run over old data | At most 3 recaps per check and 10 per day, the highest count of actions first; the rest follow on later days |
+| A recap on request fails | The details say why, with “重试”; nothing is saved |
+| A recap on request while the conversation has an answer running | The request waits behind it; the recap is saved only if no newer answer came meanwhile |
 | The app quits while a recap is being written | Nothing partial is saved; the conversation is due again at the next start |
 | An open question's conversation is archived or deleted | The question leaves the new exploration page; with deletion the recap goes too |
 | Extend on a dot whose basis is then deleted | Its pending recommended nodes are removed, as today (§10.3.2) |
@@ -227,10 +244,10 @@ Writer's calls (agreed with the draft, 2026-11-26):
 
 ## Acceptance scenarios
 
-1. **A rested, heavier conversation gets a recap.** Given a workspace with ten conversations, one of them with six questions and no activity for 36 hours, when the check runs with a model connected, then that conversation has a recap with one or two key points and at most two open questions, and a conversation with one question has none.
+1. **A rested conversation the user acted on gets a recap.** Given a workspace with ten conversations, one of them summarized and one with two branches, both with no activity for 36 hours, and one with eight questions and no action, when the check runs with a model connected, then the first two have recaps with one or two key points and at most two open questions, and the third has none. (Changed 2026-12-05, D-060.)
 2. **No second recap without new messages.** Given a conversation with a recap, when days pass with no new answer, then no further request is made for it.
 3. **A new recap after new answers and rest.** Given a recap and two later answers, when 36 hours pass without activity, then one request, containing the earlier recap and only the later messages, replaces the recap.
-4. **The cap holds.** Given 200 old conversations that are all due, when the app runs for a day, then at most 10 recaps are written, the most recently active first.
+4. **The cap holds.** Given 200 old conversations that are all due, when the app runs for a day, then at most 10 recaps are written, the highest count of actions first.
 5. **Returning to a parent days later.** Given a parent whose branch has a recap, when the parent is opened, then the branch's entry shows the key points and the open questions; a branch without a recap shows its title only. The immediate “返回来源” (Back to source) is unchanged.
 6. **An open question becomes the next question.** Given open questions in two conversations, when new exploration is opened, then they are listed above the recommended questions, each naming its conversation; a click opens that conversation with the question in the input box and sends nothing; after it is sent, the question is gone from the list.
 7. **Not interested.** When an open question is marked “不感兴趣” (not interested), it disappears from every place and does not come back with the same recap.
@@ -239,6 +256,8 @@ Writer's calls (agreed with the draft, 2026-11-26):
 10. **Extend.** Given a selected dot with a recap and no summary, when “延伸” (Extend) is clicked, then up to 3 recommended nodes appear beside it, each with a question and a reason, and “开始探索” (Start exploring) fills the question into new exploration.
 11. **A summary with branches.** Given a root with three branches, when it is summarized with its branches, then the root's dot gets the summary and its ring, the summary states the covered range, and a new answer in any covered branch marks it “有后续” (later content).
 12. **Nothing without a model.** With no model connected, every page looks and works as in 0.6.11.
+13. **The filter.** Given a network where three dots have recaps, when “有回顾 (3)” is turned on, then the other dots fade, nothing moves, and turning it off brings them back.
+14. **On request.** Given a conversation with one question and no recap, when “写回顾” is chosen in its menu, then it gets a recap, also with “自动写回顾” off; once its recap covers its last answer, the action is not offered.
 
 ## Increments (agreed 2026-11-26)
 
@@ -247,5 +266,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 3. **Answers build on recaps (R6)**, after reply quality's search for matching summaries is built.
 4. **Extend (R7).**
 5. **A summary with branches (R8).** It depends on recaps only for explorations too large for the context.
+
+Added 2026-12-05: **R2 by actions** (D-060), built in 0.7.x before increments 4 and 5: the rule checked on the owner's data, the filter and “写回顾”. The owner judges the filter and the action from pictures. The reason line was dropped after its pictures (owner, 2026-12-05; requirements v0.53).
 
 Each increment is merged on its own. The requirements and architecture text is in requirements v0.33 (§10.10, with pointers in §4, §4.2, §6.3, §7.1, §10.2 and §10.3.2) and in the architecture's glossary, entity rows and §11.

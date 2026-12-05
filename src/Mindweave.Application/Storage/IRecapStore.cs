@@ -28,6 +28,13 @@ public interface IRecapStore
     /// <summary>The times of every conversation of the workspace that has at least one message.</summary>
     Task<IReadOnlyList<RecapTimes>> TimesAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// What the user did with each conversation of the workspace that has done anything (requirements §10.10.1, D-060), read from
+    /// what is stored: its summary, its branches (archived ones included), its questions asked at least
+    /// <paramref name="comeBackGap"/> after the message before them, and questions elsewhere that quote a passage of it.
+    /// </summary>
+    Task<IReadOnlyDictionary<ConversationId, RecapActions>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken);
+
     /// <summary>How many recaps were written at or after <paramref name="since"/> (the limit per day).</summary>
     Task<int> CountWrittenSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 

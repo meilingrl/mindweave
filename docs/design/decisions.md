@@ -399,6 +399,13 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **The folds are kept per workspace across restarts**, as the preference `sidebar.folded`, so no migration is needed. You consented to the stored name. You: "Yes, key sidebar.folded".
 - **Confirmed.** You confirmed requirements v0.49 points 1–5, then points 6 and 7 (the chevron and the folded row), on 2026-12-05 through the decisions desk. You confirmed the sentences added to point 3 while building the same day, and the look ("Passes").
 
+## D-060 A recap is chosen by what the user did (you, 2026-12-05)
+
+- **By actions** (you: "By actions, with reasons", after your trial of 2026-12-04 found a recap on a conversation that did not matter). A conversation is due for a recap when the user summarized it, branched from it, came back to it after a rest or quoted it, counted as in [return-and-review.md](return-and-review.md) R2. The number of questions only breaks ties. The rest of 36 hours, the limits, and no new recap without new messages stay.
+- **No reason line** (you, 2026-12-05, after the pictures of it: "Not good. Just leave this note out entirely."). This reverses "with reasons": a recap neither keeps nor shows why it was written, and the actions are counted only to choose and order conversations at each check. Nothing new is stored, so the migration for the reason is dropped (requirements v0.53).
+- **A filter and an action.** The summary network has a filter for the dots with a recap, and any conversation can be given a recap on request, outside the limits.
+- Requirements v0.52 (§10.10.1, §10.10.4, §10.10.8) and the architecture's recap rows follow; you confirmed them. You confirmed requirements v0.53, which drops the reason line, on 2026-12-05 ("Confirm"). The numbers were checked on a copy of your data: 12 hours for coming back and due at a count of 2, with a summary counting 2 (you: "12 h, due at 2", 2026-12-05). Reconsider if daily use chooses too many or too few conversations.
+
 ## D-061 A question whose answer did not complete can be taken back and sent again (you, 2026-12-05)
 
 - **Taking back** (requirements v0.50, §6.2). On the last question whose answer did not complete (stopped, failed, interrupted, or canceled while queued), “撤回并编辑” (Take back and edit) returns its text, attachments and quotes to the input box, to be edited and sent as a new question. The question taken back and its attempts are not rewritten or deleted (MW-C01 stands): they fold into one line “已撤回的提问”, stay readable with their branch entries, and are no longer sent as history or summarized.
@@ -407,6 +414,7 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Icon only, after copy.** The first look did not pass: you asked for no words, just the icon, and the order copy then edit. The question's row reads time · copy · ✎, and the pencil's tooltip gives the name and what it does. You passed this look on 2026-12-05 ("This is ok").
 - **A copy elsewhere keeps the question.** Taking back after the conversation was shared or copied by a manual backup does not reach that copy; you accepted this "for now" (sharing-backup.md §10).
 - **Migration 27 may reach the real data** once `scripts/daily.sh trial` opens a copy of your data after the upgrade with nothing wrong (you: "Yes, if the trial opens"), as for migrations 24 and 26. The number goes by merge order.
+- **Hand test and trial passed.** You passed the hand test, all steps ("pass"), on the trial of 4f3a4ee on 2026-12-05; the trial upgraded a copy of your data to migration 27 and opened it with no storage or upgrade errors.
 
 ## D-062 What holds for every later question is said in the context details (you, 2026-12-05)
 
@@ -414,3 +422,12 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Folded into the rows.** The first design, a separate block in the card, did not pass. You chose "Fold into the rows": the context summaries' row says how large the earlier conversation is in full (「· 完整约 96K」, "· 96K in full"), and the attachments' row how many earlier attachments do not go whole (「· 2 个未发原件」), each short and muted, with the whole in the row's tooltip.
 - **A clear gap before the amount.** "Passes, fix the gap": the amount keeps 16 px before it, and the Chinese detail was shortened. At large sizes, such as a million-token model, the English details do not fit the 260 px card; you chose "Keep the …": they end in an ellipsis and the tooltip has them whole.
 - **Confirmed.** You confirmed requirements v0.51 and the look on 2026-12-05 through the decisions desk.
+
+## D-063 The details of a dot read in order of use (you, 2026-12-05)
+
+- **Why.** You found the details on the right of the summary network cluttered, with no point to grab and the type not done well. The picture of the old panel showed why: every heading and footnote in the same small grey type, the two buttons last and below the fold, each open question taking two rows, flat spacing, and a 232 px column that wrapped a title into four lines. The pictures of the three directions are drawn by [prototypes/details-panel](../../prototypes/details-panel/README.md).
+- **Direction A, actions first.** You chose it over B (the recap on a block of its own, the rest folded behind 详情) and C (the same order on separate cards). The title is the panel's one bold line; under it the marks and 开始于 … · 来自「…」 (开始于 was added while building so the date does not read as the summary's; you passed it); the first question is a two-line quote with 展开; then 打开总结 beside 回到会话. The sections follow, split by a hairline: 回顾, 未解决的问题, 来源, 关联.
+- **A question left open is one row**, with a faint × at the right for 不感兴趣. This replaces your choice of 2026-12-04 to put 不感兴趣 on its own line under each question.
+- **写回顾 sits at the right of the 回顾 heading**, or 回顾已是最新 in its place; the lines while it runs and why none was written go under the heading.
+- **The default width is 280 px** (you: "Default 280"). A stored width stays, so no migration is needed. On a page under 640 px wide the details stay at most 232 px, so the canvas and its link-picking line keep their room (added while building, from the cut-off check).
+- **Confirmed.** You passed the built panel on screenshots on 2026-12-05 ("Approved").

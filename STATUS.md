@@ -6,8 +6,8 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 - The two main lines of 0.7.x, each in its own session and worktree; small decisions and hand tests reach you through the decisions desk:
   - Ask from anywhere, quoting ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), on `task/quoting`: step 1, the quote list in the input box and quotes from inside a conversation, is in (0.7.5, migration v24, requirements v0.44, D-054); step 2, quoting from other applications with the menu-bar item, the shortcut ⌃⌥Q and the panel, is in on macOS (0.7.8, D-058); step 3, pictures of the screen with recognized text when nothing is selected, is in (0.7.10, migration v26). The Settings section for quoting (the shortcut, start at login, the permissions) is in (0.7.11). Steps 1 to 3 are done on macOS. Then, for 0.8.0, how to go on with Windows and Linux ([docs/ideas](docs/ideas/ask-anywhere-windows-linux.md)) is yours to decide.
-  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057); increment 2, the recap at the branch entry and the questions left open on the new exploration page (R3, R4), is in (0.7.9); increment 3, answers that build on recaps (R6), is in (0.7.13). Increments 1 to 3 are done; the architecture wording for increment 3 waits for you (Needs you).
-- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 to 3 are built (0.7.7 with migration v25, 0.7.9, 0.7.13). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
+  - Return and review ([return-and-review.md](docs/design/return-and-review.md)), on `task/recaps`: increment 1, recaps in the summary network, is in (0.7.7, migration v25, requirements v0.45 to v0.47, D-055 to D-057); increment 2, the recap at the branch entry and the questions left open on the new exploration page (R3, R4), is in (0.7.9); increment 3, answers that build on recaps (R6), is in (0.7.13). Increments 1 to 3 are done; the architecture wording for increment 3 waits for you (Needs you). R2 by actions, recaps for the conversations you acted on, is in (0.7.20, requirements v0.52 and v0.53, D-060), with no reason line by your choice; the 有回顾 filter (0.7.21) and 写回顾 on request (0.7.22) are in, both passed from pictures.
+- Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 to 3 are built (0.7.7 with migration v25, 0.7.9, 0.7.13), R2 by actions (0.7.20) with its filter and 写回顾 (0.7.21, 0.7.22). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
 
@@ -32,9 +32,8 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Next steps
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
-- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 (the `Notify.All` conversion is in, 0.7.17); the two detail to-dos of 2026-12-03. The lines below say who does which.
-- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun; worth a look of their own.
-- A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts. ArchiveFlowTests' test of deleting a branch with retries and regenerations failed the same way once (2026-12-05, on `task/collapsing-branches`: fewer than 9 rows before the delete).
+- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts; the rest of C3-5 and the `Notify.All` conversion are in (0.7.17, 0.7.18); the two detail to-dos of 2026-12-03. The lines below say who does which.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -48,7 +47,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - A question whose answer was stopped cannot be clicked, edited and sent again; the only way now is to send a whole new message. Wanted: something like taking the original back, then editing and resending it.
 - The ranked code findings of the health check, each with the line of work that will need it. The settled shape of each is at the end of its finding in the [report](docs/reviews/health-0.7/README.md). They replace EXC-3 (C1-6, C4-1), EXC-4 (C1-1), the ConversationService extraction (C2-2) and splitting `AnswerRunner.RunAsync` (C2-1):
   - with quoting: the shared reader kernel of C4-3 (what a failed read-back does is settled, D-050), C1-5 when a dialog is added; C2-2's prepare and accept steps and C2-1's composing state are in (0.7.1), and C2-2's `Question` record is in (0.7.5);
-  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17). Left: the rest of C3-5 (one pass, one hit test);
+  - with return and review: C4-1 with C1-6 and C4-4, C1-1, C3-6's selection, C3-3 with C4-5 and C3-5's `Reach` are in (0.7.4), and C3-6's `HintRequest` for the two recommendation hosts (0.7.9). Converting `ConversationService` and `LiveAnswer` to `Notify.All` is in (0.7.17), and the rest of C3-5, one pass and one hit test (0.7.18);
   - with search by meaning: the transport of C2-3;
   - after the measuring of M-1: C3-1;
 
@@ -85,6 +84,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
+- The details of a dot in the summary network (0.7.24, D-063): on Windows, where Microsoft YaHei has other line metrics; English in a real window; the hand test, which you passed over after approving the look.
 - Reply quality step 1 and the stable start (0.6.37): providers other than DeepSeek; how answers read in daily use.
 - Failures you can read (0.6.36): on Windows; in a real window; a real service's error responses.
 - Removing keys and the drawing guard (0.6.35): on Windows; in a real window; a real locked keychain; a real model's malformed output.
@@ -107,13 +107,12 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Open decisions
 
 - The contrast of the “输出” (Output) colour in the statistics chart is below 3:1: deferred, not blocking (you, 2026-11-16).
-- How a conversation is chosen for a recap: in your trial it was hard to find which dot had one and why that one (2026-12-04). Options to discuss: write it when you come back to a rested conversation and show it there; judge importance by what you did (summarized, branched, reopened); keep the rule and add a filter and a reason line; only on request. Nothing changes until it is settled ([return-and-review.md](docs/design/return-and-review.md) R2).
 
 ## Last verified
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 47ad1ba (0.7.17, before its merge; the Architecture tests again on 81d37e1) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1801 + 33 skipped, Desktop 2 shards 1159 + 157 skipped, the format check; 0 failed after the changes.md fix of 739fd1b |
+| macOS full run | 6cbc7cc (0.7.24, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1806 + 33 skipped, Desktop 2 shards 1171 + 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

@@ -18,6 +18,54 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.24 · 2026-12-05
+
+- Changed the details of a dot in the summary network (D-063; direction A of three, chosen from the pictures). The title is bold; under it the marks and one line, 开始于 … · 来自「…」; the first question is a two-line quote with 展开; 打开总结 and 回到会话 sit side by side before anything else. Below, sections with real headings split by a hairline: 回顾 (写回顾 or 回顾已是最新 at the right of the heading), 未解决的问题 with its count, 来源 on one line, 关联; 关联到… and 分享… come together at the end. One type scale for the panel: headings in the text colour, body text with room between lines, footnotes small and muted. You passed the pictures
+- Changed a question left open to one row: its text asks it, a faint × at the right is 不感兴趣 (it was a line of its own under each question)
+- Changed the details' default width from 232 to 280 px. A width you dragged is kept. In a small window (a page under 640 px) the details stay at most 232 px, so the canvas keeps its room
+- Try: `scripts/daily.sh trial task/details-polish` before the merge, or `scripts/daily.sh trial` after it, then 探索 › Mindweave: select a dot with a recap, one without, and one without a summary
+- Not verified: Windows, where Microsoft YaHei has other line metrics, until CI runs on this push; English in a real window; the hand test, which you passed over after the look was approved. No migration: the schema stays v26
+
+## 0.7.23 · 2026-12-05
+
+- Fixed a session that ends while the window stays (a restore's hand-over, and tests) disposing its view's services on a background thread while the UI thread still ran work posted to it. On CI the hints for other workspaces crashed with "Collection was modified" as a stopped answer added one. The view is now disposed on the UI thread whenever its loop runs; the exit, after the loop has ended, is unchanged
+- Try: nothing to try by hand; restoring a backup or erasing all data ends the old session as before
+- Not verified: the original failure was intermittent (one CI run in many); a test checks the thread the view is disposed on. Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.22 · 2026-12-05
+
+- Added “写回顾” (Write a recap) on request (return and review R2, requirements §10.10.8): in a dot's details in the summary network, and in a conversation's menu in the sidebar. It writes that conversation's recap now, with 自动写回顾 on or off, outside the limits per check and per day, and queues at a summary's priority. The details show a busy line, then the recap and that it is up to date, or why nothing was written, with 重试 or the way to 设置. The sidebar's notice says it is being written, then written, up to date, or why not. You passed the pictures
+- Changed the sidebar's notice under the conversation list: it shows in the error colour only when something went wrong
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave: select a dot without a recap and click 写回顾; or right-click a conversation in the sidebar and choose 写回顾
+- Not verified: a recap on request with a real model. Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.21 · 2026-12-05
+
+- Added the 有回顾 filter to the summary network (return and review R2, requirements §10.10.4): “有回顾 (n)” in the canvas's bottom bar beside the legend ⓘ, shown while any dot has a recap, in the spatial view and the timeline. While it is on, the dots without a recap fade with their lines, suggestions and recommendations, as they do outside a search; nothing moves, and with a search a dot must match both. It is off each time the page opens. You chose the bottom bar over the toolbar from the pictures
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave in a workspace with recaps: turn on 有回顾 at the bottom of the canvas, in both views, with and without a search
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.20 · 2026-12-05
+
+- Changed how a conversation is chosen for a recap (return and review R2, requirements v0.52 and v0.53, D-060): by what you did with it instead of its weight against the workspace average. A summary counts 2; each branch (archived ones too), each question asked 12 hours or more after the message before it, and each quote of it in another conversation count 1. It is due at 2, with more than one question, after 36 hours of rest and with new messages; the highest count goes first, then the most questions, then the most recent. A recap does not say why it was written (you, after the pictures)
+- Try: `scripts/daily.sh trial`, then 探索 › Mindweave a day and a half after you summarized, branched from or came back to a conversation: it gets a recap, and one you only asked a few questions in does not. Recaps already written stay
+- Not verified: the new choice on a real model with your data; the counts were checked on a copy of it (15 chosen, where the weight rule chose 12). Windows, until CI runs on this push. No migration: the schema stays v26
+
+## 0.7.19 · 2026-12-05
+
+- Added to the tests: an answer wait that runs out says whether storage was paused, how many tasks were unfinished and the run's steps, for the run-path timeouts seen on Windows runners
+- Fixed starting a local MCP server that exits before the handshake: on macOS it could be reported as a command that cannot run ("Broken pipe"), as the cause of a broken pipe looked like a failed start. It is now reported as a server that did not finish starting and the handshake
+- Fixed a flaky test: ArchiveFlowTests archived before the title of the first completed answer was asked for
+- Try: nothing to try by hand; the change is in a failure message and in tests
+- Not verified: the Windows run-path timeouts are not fixed; their cause was not found from the logs, and the next one will say where the run stood. Windows, until CI runs on this push
+
+## 0.7.18 · 2026-12-05
+
+- Changed (refactor, health check C3-5): the summary network's canvas builds what it draws once per frame, in one order, and keeps nothing between frames; what is under the pointer is found by one hit test that hover and click both read; link notes and suggestion words place their words through one helper
+- Removed `SpatialDateOrigin` and the spatial view's path for a dot without a placed label, after a test that every spatial dot has one
+- Try: nothing on screen should change; `scripts/daily.sh trial`, open 探索 in both views, hover and click dots, links and suggestions
+- Not verified: Windows, until CI runs on this push. The pictures were compared on 111 headless shots, with no change from the canvas. No migration: the schema stays v26
+
 ## 0.7.17 · 2026-12-05
 
 - Changed (refactor, health check C1-1): every event of `ConversationService` and `LiveAnswer` is raised through `Notify.All`, so a subscriber that throws is logged and neither silences the others nor reaches the answer, send or save that raised it. `CatchPolicyTests` no longer allows a raise by hand anywhere ([failure-handling.md](design/failure-handling.md) rule 9)

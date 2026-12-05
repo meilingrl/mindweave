@@ -81,6 +81,23 @@ public class SummaryNetworkSpatialTests
         Assert.Equal((await LoadedAsync(projection)).Positions, session.Positions);
     }
 
+    /// <summary>
+    /// Every spatial dot gets a placed label, so a spatial label and its date have one place: the canvas, its hit boxes and
+    /// what recommended nodes keep clear of need no other (health check C3-5).
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(23)]
+    [InlineData(400)]
+    public async Task Every_spatial_dot_has_a_placed_label(int count)
+    {
+        var session = await LoadedAsync(Conversations(count));
+
+        Assert.False(session.IsTimeline);
+        Assert.Equal(count, session.Positions.Count);
+        Assert.True(session.Positions.Keys.ToHashSet().SetEquals(session.SpatialLabels.Keys), "a spatial dot without a placed label");
+    }
+
     [Fact]
     public async Task What_the_packing_is_given_changes_where_the_dots_go()
     {
