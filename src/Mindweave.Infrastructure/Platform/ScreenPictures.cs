@@ -5,12 +5,19 @@ using Mindweave.Application.Quotes;
 
 namespace Mindweave.Infrastructure.Platform;
 
-/// <summary>The screen capture and text recognition of the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
+/// <summary>
+/// The screen capture and text recognition of the platform Mindweave runs on (requirements §10.11.1: macOS first; Windows on
+/// trial). On Windows the rectangle is Mindweave's own overlay, which the desktop application provides, so here it is not
+/// available.
+/// </summary>
 public static class ScreenPictures
 {
     public static IScreenCapture CaptureForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacScreenCapture(logger) : new NoScreenCapture();
 
-    public static ITextRecognizer RecognizerForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacTextRecognizer(logger) : new NoTextRecognizer();
+    public static ITextRecognizer RecognizerForPlatform(ILogger logger) =>
+        OperatingSystem.IsMacOS() ? new MacTextRecognizer(logger)
+        : OperatingSystem.IsWindows() ? new WindowsTextRecognizer(logger)
+        : new NoTextRecognizer();
 
     private sealed class NoScreenCapture : IScreenCapture
     {

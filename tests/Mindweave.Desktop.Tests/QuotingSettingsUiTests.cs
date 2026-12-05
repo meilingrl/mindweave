@@ -36,7 +36,7 @@ public class QuotingSettingsUiTests
         var panel = settings.Quoting;
         Assert.True(panel.IsShown);
         Assert.True(Find<StackPanel>(window, "QuotingSection").IsEffectivelyVisible);
-        Assert.Equal("⌃⌥Q", Find<Button>(window, "ShortcutBox").Content);
+        Assert.Equal(ShortcutShown.Keys("⌃⌥Q"), Find<Button>(window, "ShortcutBox").Content);
         Assert.False(Find<Button>(window, "ShortcutResetButton").IsVisible);
         Assert.Equal("未允许", Find<TextBlock>(window, "ReadingStateText").Text);
         Assert.Equal("已允许", Find<TextBlock>(window, "ScreenStateText").Text);
@@ -63,9 +63,9 @@ public class QuotingSettingsUiTests
 
         window.KeyPress(Key.W, ControlOption, PhysicalKey.W, null);
         await UiWait.UntilAsync(() => !panel.IsRecording && panel.ShortcutStatus is null);
-        Assert.Equal("⌃⌥W", box.Content);
+        Assert.Equal(ShortcutShown.Keys("⌃⌥W"), box.Content);
         Assert.Equal(new Shortcut(ShortcutModifiers.Control | ShortcutModifiers.Option, "W"), shortcut.Registered);
-        Assert.Equal("引用选中的文字或屏幕区域：⌃⌥W", ShortcutLine(quoting));
+        Assert.Equal($"引用选中的文字或屏幕区域：{ShortcutShown.Keys("⌃⌥W")}", ShortcutLine(quoting));
         // The status clears only once the change was saved.
         Assert.Equal(shortcut.Registered, await QuoteSettings(app).GetShortcutAsync(CancellationToken.None));
 
@@ -73,7 +73,7 @@ public class QuotingSettingsUiTests
         window.UpdateLayout();
         Assert.True(Find<Button>(window, "ShortcutResetButton").IsVisible);
         await panel.ResetCommand.ExecuteAsync(null);
-        Assert.Equal("⌃⌥Q", box.Content);
+        Assert.Equal(ShortcutShown.Keys("⌃⌥Q"), box.Content);
         Assert.Equal(Shortcut.Default, shortcut.Registered);
         Assert.Null(await QuoteSettings(app).GetShortcutAsync(CancellationToken.None));
     }
@@ -93,8 +93,8 @@ public class QuotingSettingsUiTests
 
         window.KeyPress(Key.E, ControlOption, PhysicalKey.E, null);
         await UiWait.UntilAsync(() => !panel.IsRecording);
-        Assert.Equal("⌃⌥E 已被其他应用占用，仍在使用 ⌃⌥Q。", panel.ShortcutStatus);
-        Assert.Equal("⌃⌥Q", box.Content);
+        Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用，仍在使用 {ShortcutShown.Keys("⌃⌥Q")}。", panel.ShortcutStatus);
+        Assert.Equal(ShortcutShown.Keys("⌃⌥Q"), box.Content);
         Assert.Equal(Shortcut.Default, shortcut.Registered);
         Assert.Null(await QuoteSettings(app).GetShortcutAsync(CancellationToken.None));
         ShowSection(window);
@@ -154,10 +154,10 @@ public class QuotingSettingsUiTests
         var (window, quoting) = await OpenAsync(app, before: () => QuoteSettings(app).SetShortcutAsync(chosen, CancellationToken.None));
         using var owned = quoting;
         await UiWait.UntilAsync(() => quoting.Registration == ShortcutRegistration.Taken);
-        Assert.Equal("⌃⌥E 已被其他应用占用", ShortcutLine(quoting));
+        Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用", ShortcutLine(quoting));
 
         var settings = await OpenSettingsAsync(app, window);
-        Assert.Equal("⌃⌥E 已被其他应用占用，现在不起作用，请换一个。", settings.Quoting.ShortcutStatus);
+        Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用，现在不起作用，请换一个。", settings.Quoting.ShortcutStatus);
     }
 
     [AvaloniaFact]
@@ -174,7 +174,7 @@ public class QuotingSettingsUiTests
 
         Find<CheckBox>(window, "StartAtLoginToggle").IsChecked = true;
         Assert.Equal(LoginItemState.NeedsApproval, login.State);
-        Assert.Equal("需要在系统设置 › 通用 › 登录项中允许。", panel.LoginCaption);
+        Assert.Equal(OperatingSystem.IsWindows() ? "它在 Windows 设置 › 应用 › 启动中被关闭了，请在那里打开。" : "需要在系统设置 › 通用 › 登录项中允许。", panel.LoginCaption);
         window.UpdateLayout();
         Assert.True(Find<Button>(window, "LoginItemsButton").IsVisible);
         Assert.Equal("已允许", Find<TextBlock>(window, "ReadingStateText").Text);

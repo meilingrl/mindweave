@@ -3,10 +3,14 @@ using Mindweave.Application.Quotes;
 
 namespace Mindweave.Infrastructure.Platform;
 
-/// <summary>Starting at login on the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
+/// <summary>Starting at login on the platform Mindweave runs on (requirements §10.11.1: macOS first; Windows on trial).</summary>
 public static class LoginItems
 {
-    public static ILoginItem ForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacLoginItem(logger) : new NoLoginItem();
+    /// <param name="channel">The build's channel: on Windows each channel has its own entry.</param>
+    public static ILoginItem ForPlatform(ILogger logger, string channel = "release") =>
+        OperatingSystem.IsMacOS() ? new MacLoginItem(logger)
+        : OperatingSystem.IsWindows() ? new WindowsLoginItem(logger, new WindowsRunKey(), Environment.ProcessPath, channel)
+        : new NoLoginItem();
 
     private sealed class NoLoginItem : ILoginItem
     {

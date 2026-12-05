@@ -8,7 +8,9 @@ namespace Mindweave.Desktop.Services;
 /// <summary>
 /// Where the pointer is on the screen when the shortcut is pressed in another application, which Avalonia does not report.
 /// On macOS AppKit gives it in points from the bottom left of the main screen; Avalonia places windows in pixels from the top
-/// left, so the point is turned over and scaled by the screen it is on. Elsewhere it is unknown (null).
+/// left, so the point is turned over and scaled by the screen it is on. On Windows <c>GetCursorPos</c> gives physical pixels
+/// from the top left of the main screen, which is what Avalonia uses, since it makes the process aware of each monitor's
+/// scale. Elsewhere it is unknown (null).
 /// </summary>
 internal static partial class PointerLocation
 {
@@ -17,6 +19,11 @@ internal static partial class PointerLocation
     public static PixelPoint? Current(Screens screens)
     {
         ArgumentNullException.ThrowIfNull(screens);
+        if (OperatingSystem.IsWindows())
+        {
+            return GetCursorPos(out var cursor) ? new PixelPoint(cursor.X, cursor.Y) : null;
+        }
+
         if (!OperatingSystem.IsMacOS() || screens.Primary is not { } primary)
         {
             return null;
@@ -46,6 +53,13 @@ internal static partial class PointerLocation
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NSPoint(double X, double Y);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct Win32Point(int X, int Y);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out Win32Point point);
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint objc_getClass(string name);
