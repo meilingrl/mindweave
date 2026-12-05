@@ -33,7 +33,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
 - Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts; the rest of C3-5 and the `Notify.All` conversion; the two detail to-dos of 2026-12-03. The lines below say who does which.
-- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.17 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
