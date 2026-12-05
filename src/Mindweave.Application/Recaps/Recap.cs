@@ -30,6 +30,12 @@ public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation
 public sealed record WaitingQuestion(OpenQuestion Question, string? ConversationTitle);
 
 /// <summary>
+/// A recap's key points as the search before an answer reads them (requirements §10.10.7): with the title of its conversation
+/// (null while untitled) and when it was written.
+/// </summary>
+public sealed record RecapPoints(ConversationId Conversation, string? ConversationTitle, IReadOnlyList<string> KeyPoints, DateTimeOffset GeneratedAt);
+
+/// <summary>
 /// A conversation's recap (回顾, requirements v0.33 §10.10; architecture "ConversationRecap"): one or two key points and the
 /// questions it left open, written by the model for a conversation that rested and carries weight. At most one per
 /// conversation, replaced as a whole by a newer one. It is not a summary: no versions, no read state, no ring of its own.

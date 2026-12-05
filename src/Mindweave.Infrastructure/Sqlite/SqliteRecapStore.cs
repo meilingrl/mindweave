@@ -128,6 +128,31 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
     }
 
+    public Task<IReadOnlyList<RecapPoints>> KeyPointsAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<RecapPoints>>(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT p.conversation_id, c.title, p.key_points, p.generated_at
+                    FROM recap p JOIN conversation c ON c.id = p.conversation_id
+                    WHERE c.workspace_id = $ws
+                    ORDER BY p.generated_at DESC, p.conversation_id;
+                    """, ("$ws", workspace.ToString()));
+                using var reader = command.ExecuteReader();
+                var points = new List<RecapPoints>();
+                while (reader.Read())
+                {
+                    points.Add(new RecapPoints(
+                        ConversationId.Parse(reader.GetString(0)),
+                        reader.IsDBNull(1) ? null : reader.GetString(1),
+                        JsonSerializer.Deserialize<string[]>(reader.GetString(2)) ?? [],
+                        reader.Time(3)));
+                }
+
+                return points;
+            },
+            cancellationToken);
+
     public Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapMark>>(
             connection =>

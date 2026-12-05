@@ -1,6 +1,6 @@
 # Return and review
 
-**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Increment 1 is built (0.7.7) and increment 2 (0.7.9); increments 3 to 5 are not. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
+**Status:** approved by the owner on 2026-11-26 (D-044), after the discussion of 2026-11-25: the decisions R1 to R9, the writer's calls, the failure cases, the acceptance scenarios and the order of the increments. Increments 1 to 3 are built (0.7.7, 0.7.9, 0.7.13); increments 4 and 5 are not. The requirement and architecture text (requirements v0.33 §10.10; the glossary, entity rows and §11 of the architecture) was confirmed by the owner on 2026-11-26, with the Chinese wording “回顾” (recap), “未解决的问题” (question left open), “自动写回顾” (the Settings switch) and “延伸” (Extend). Written as a draft in `docs/ideas`; "this draft" below means this note.
 
 **Related:** [more directions](../ideas/more-directions.md) (direction 6, gentle return), [evolution.md](../evolution.md) D8 ("Relation to other directions from the same discussion"), [session-network.md](session-network.md), [requirements](../requirements.md) §4.2, §6.3–6.5, §7, §10.1–10.3.
 
@@ -138,6 +138,11 @@ The reply-quality draft decided (its Q4, owner, 2026-11-25) that before each ans
 - That search also covers recaps: their key points are searched with the summaries, under the same limit of three. A match on a recap sends its conversation's title and its key points.
 - The boundary: this draft says what material exists and can be found; reply quality says how the answer prompt uses it. The reply-quality decision gets one added line when the two branches merge.
 - Accepted cost: more material means more chance of a wrong match, which can make the model skip an explanation the user needed; a recap is written by the model and never confirmed by the user.
+- Writer's calls (2026-12-05, increment 3):
+  - A conversation that has a summary is searched by its summary only, not also by its recap: the summary is the user's own, and one conversation does not take two of the three places.
+  - A recap is searched as its conversation's title, with its key points as the body, by the same rules and ranking as a summary. Its questions left open are not searched.
+  - The prompt lists the matching recaps after the summary titles, each title with its key points under it, and says they were written by the app, are not checked by the user, and may be incomplete, so the model still explains where the question needs it.
+  - As with summaries, the recaps of archived conversations are searched too.
 
 Considered: summaries only, as decided there (little is found where the user rarely summarizes).
 

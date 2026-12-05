@@ -18,6 +18,25 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.14 · 2026-12-05
+
+- Added (collapsing branches, requirements §6.1 v0.49, D-059): a row with branches folds and unfolds from a small chevron right after its title, shown on hover, on the focused row, and always on a folded row. ← and → on the focused row fold and unfold it
+- Added the folded row's mark: it shows the most urgent mark of itself and what it hides (answering, summarizing, answer incomplete, new answer), and the chevron's tooltip says how many branches it hides and what among them needs you
+- Added unfolding on open: opening a conversation from elsewhere (the summary network, a branch entry, 返回来源) unfolds the rows above it; a fold over the open conversation gives the folded row the open look. Nothing folds by itself, and a restart or a workspace switch unfolds nothing
+- Added multi-select on visible rows only: folding unticks the rows it hides, and ⇧-click skips them
+- Added keeping the folds per workspace across restarts, in the preference `sidebar.folded` (no migration); a deleted conversation drops out of them
+- Changed (refactor C3-2): the sidebar keeps its branch tree (`ConversationTree`), and its list has a view of its own (`ConversationListView`)
+- Try: `scripts/daily.sh trial`, then hover a row with branches in the sidebar and click the chevron after its title; quit and open the trial again from `~/Applications/Mindweave Trial.app` to see the folds kept
+- Not verified: Windows, until CI runs on this push; the keyboard check of the hand test (optional, not run). You passed the look and the hand test on macOS (2026-12-05). No migration: the schema stays v26
+
+## 0.7.13 · 2026-12-05
+
+- Added (return-and-review increment 3, R6, requirements §10.10.7): before an answer, the search for summaries that match the question also searches the key points of recaps, three matches in all. A matching recap goes with the question as its conversation's title and its key points, marked as written by the app and not checked by you. A conversation with a summary is searched by its summary only, and a conversation's own recap never goes with its own questions
+- Changed the answer instructions to version 3, with the new part "answer-recaps"; evaluation reports name the version
+- Documents: the writer's calls in [return-and-review.md](design/return-and-review.md) R6 and one line in [reply-quality.md](design/reply-quality.md) Q4. You chose to merge without the hand test (2026-12-05). The matching wording for architecture §15.5 waits for your confirmation on `proposal/recaps-architecture`
+- Try: `scripts/daily.sh trial`, open a dot in Mindweave (the network) whose details show 回顾 and that has no summary ring, then in 新会话 of the same workspace ask one step further on its topic, using words from its title: the answer builds on its key points
+- Not verified: the hand test; how a real model uses the key points (no paid run); Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.12 · 2026-12-05
 
 - Fixed 登录时启动 Mindweave, which could not be ticked in the daily build: macOS reports an app that was never a login item as "not found", and Mindweave read that as a build that cannot start at login. It now counts as off, so the switch can be ticked
