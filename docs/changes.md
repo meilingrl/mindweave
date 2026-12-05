@@ -8,6 +8,7 @@ The second number rises when a capability is finished and on by default, and the
 
 | Version | Dates | What the phase delivered | Where to read |
 | --- | --- | --- | --- |
+| 0.8.0 | 2026-12-03 to 12-06 | Ask from anywhere on macOS: quotes in the input box, quoting from other applications with ⌃⌥Q, pictures of the screen with recognized text; return and review increments 1 to 3 and recaps for the conversations you acted on; collapsing branches in the sidebar; taking a question back; the details of a dot; message actions on hover | The sections below |
 | 0.7.0 | 2026-11-23 to 12-03 | Sharing a thinking path: shares with structure only or with content, importing them, the manual backup that joins two folders by time; security, diagnostics and upkeep; reply quality; several connections and prompt caching; the health check before 0.7.0 | The sections below |
 | 0.6.0 | 2026-11-22 to 11-23 | The network of every conversation: every conversation a dot, the spatial view and the timeline, places kept | The sections below and the dated entries |
 | 0.5.0 | 2026-11-20 to 11-22 | The bilingual product: English interface, prompts in the interface language, the reasoning fold, answer typography, living documents in English | The dated entries below |
@@ -17,6 +18,14 @@ The second number rises when a capability is finished and on by default, and the
 | 0.1.0 | 2026-10-25 to 10-28 | The core product, stages S0–S6: storage, real chat, branching and return, context budget and compression, summaries and versions, the summary network | [Stage reports](history/design/stage-reports.md) |
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
+
+## 0.8.0 · 2026-12-06
+
+Ask from anywhere is finished on macOS and on by default: quotes in the input box, quoting from other applications with the menu-bar item and ⌃⌥Q, and pictures of the screen with recognized text. Return and review came with it (recaps in the summary network, at the branch entry and on the exploration page, answers that build on recaps, recaps for the conversations you acted on), and so did collapsing branches in the sidebar, taking a question back, the redesigned details of a dot and message actions on hover.
+
+- Documents: the version is 0.8.0, called by you; STATUS.md's roadmap moves to its third stage, 0.8.x towards 0.9.0, the first stable, complete and optimized version
+- Try: Settings shows 0.8.0
+- Not verified: Windows and Linux for ask from anywhere, put off by you on 2026-12-05; the hand tests of 0.7.24 and 0.7.26 in the real app; the Windows hardware since 0.6.68 (CI on Windows passed on 0.7.26). Your daily build is 0.7.12 at schema v26; migration v27 (0.7.25) reaches your data at the next `scripts/daily.sh publish --accept-upgrade`
 
 ## 0.7.26 · 2026-12-05
 
