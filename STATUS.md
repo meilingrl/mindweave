@@ -32,9 +32,8 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Next steps
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
-- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 and the `Notify.All` conversion are in (0.7.17, 0.7.18); the two detail to-dos of 2026-12-03. The lines below say who does which.
-- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun; worth a look of their own.
-- A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts. ArchiveFlowTests' test of deleting a branch with retries and regenerations failed the same way once (2026-12-05, on `task/collapsing-branches`: fewer than 9 rows before the delete).
+- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts; the rest of C3-5 and the `Notify.All` conversion are in (0.7.17, 0.7.18); the two detail to-dos of 2026-12-03. The lines below say who does which.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
