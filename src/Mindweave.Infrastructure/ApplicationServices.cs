@@ -75,6 +75,7 @@ public static class ApplicationServices
         services.AddSingleton<SummaryNetworkDetailsLayoutService>();
         services.AddSingleton<TextWidthService>();
         services.AddSingleton<NewsAlertsService>();
+        services.AddSingleton<QuoteSettings>();
         services.AddSingleton<OnboardingProgressService>();
         services.AddSingleton<WorkspaceNameSuggester>();
         services.AddSingleton<WorkspaceNameCache>();

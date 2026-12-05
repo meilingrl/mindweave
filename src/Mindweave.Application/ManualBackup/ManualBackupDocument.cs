@@ -189,6 +189,7 @@ public static class ManualBackupDocument
                 AttachmentBlock a => a.Resource,
                 ToolResultBlock { Resource: { } result } => result,
                 CitationBlock { Resource: { } cited } => cited,
+                QuoteBlock { Picture: { } picture } => picture.Resource,
                 _ => (ResourceId?)null,
             } is { } id)
             {

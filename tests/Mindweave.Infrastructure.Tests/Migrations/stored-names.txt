@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 25
+schema 26
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -375,10 +375,15 @@ json PassageData.block
 json PassageData.format_version
 json PassageData.message
 json PassageData.render_profile
+json PictureData.height
+json PictureData.media_type
+json PictureData.size
+json PictureData.width
 json QuoteData.from
 json QuoteData.note
 json QuoteData.number
 json QuoteData.passage
+json QuoteData.picture
 json SourceData.application
 json SourceData.window
 json ToolCallData.arguments
@@ -401,6 +406,7 @@ key news.in-workspace
 key news.sound
 key onboarding.step
 key personal-note
+key quotes.access-asked
 key recap.auto
 key recap.open-mark
 key recommend.auto-prepare
@@ -488,6 +494,7 @@ value ChatProtocol messages
 value ChatProtocol responses
 value CitationBlockKind citation
 value DerivativeKind image_scaled
+value DerivativeKind ocr
 value DerivativeKind summary
 value DerivativeKind text
 value GenerationErrorKind compression_failed
@@ -540,6 +547,7 @@ value ResourceForm image_unsupported
 value ResourceForm parts
 value ResourceForm summary
 value ResourceForm whole
+value ResourceOrigin capture
 value ResourceOrigin file
 value ResourceOrigin image
 value ResourceOrigin mcp

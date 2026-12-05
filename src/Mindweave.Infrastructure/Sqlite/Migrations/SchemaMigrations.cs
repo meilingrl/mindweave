@@ -900,5 +900,11 @@ internal static class SchemaMigrations
             ) STRICT;
             CREATE INDEX recap_question_by_conversation ON recap_question (conversation_id, state);
             """),
+        Migration.Sql(26, "pictures quoted from the screen", """
+            -- Quoting step 3 (requirements §10.11.1, architecture §18.2): a picture taken from the screen is a resource of origin
+            -- 'capture', and the text recognized in it is its derivative of kind 'ocr'. Both are checked by the application, so
+            -- no table changes; the version rises because a build before it cannot read the two names (D-042).
+            SELECT 1;
+            """),
     ];
 }

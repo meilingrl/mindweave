@@ -350,6 +350,7 @@ internal static class SqlNames
         ResourceOrigin.Tool => "tool",
         ResourceOrigin.Web => "web",
         ResourceOrigin.Mcp => "mcp",
+        ResourceOrigin.Capture => "capture",
         _ => throw new ArgumentOutOfRangeException(nameof(origin)),
     };
 
@@ -361,6 +362,7 @@ internal static class SqlNames
         "tool" => ResourceOrigin.Tool,
         "web" => ResourceOrigin.Web,
         "mcp" => ResourceOrigin.Mcp,
+        "capture" => ResourceOrigin.Capture,
         _ => throw new InvalidDataException($"Unknown resource origin '{value}'."),
     };
 
@@ -409,6 +411,7 @@ internal static class SqlNames
         DerivativeKind.Text => "text",
         DerivativeKind.Summary => "summary",
         DerivativeKind.ImageScaled => "image_scaled",
+        DerivativeKind.Ocr => "ocr",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -417,6 +420,7 @@ internal static class SqlNames
         "text" => DerivativeKind.Text,
         "summary" => DerivativeKind.Summary,
         "image_scaled" => DerivativeKind.ImageScaled,
+        "ocr" => DerivativeKind.Ocr,
         _ => throw new InvalidDataException($"Unknown derivative kind '{value}'."),
     };
 

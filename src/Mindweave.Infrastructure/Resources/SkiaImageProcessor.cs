@@ -37,6 +37,56 @@ internal sealed class SkiaImageProcessor : IImageProcessor
         }
     }
 
+    /// <summary>How far a channel may differ from the first pixel's in a blank picture (compression and dithering).</summary>
+    internal const int BlankTolerance = 6;
+
+    /// <summary>The points looked at along each side: enough to find any text or edge, few enough to be quick.</summary>
+    private const int BlankSamples = 96;
+
+    public bool IsBlank(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        try
+        {
+            using var data = Data(bytes);
+            using var codec = data is null ? null : SKCodec.Create(data);
+            if (codec is null || (long)codec.Info.Width * codec.Info.Height > ResourceLimits.MaxImagePixels)
+            {
+                return false;
+            }
+
+            using var bitmap = Decode(codec, 1);
+            if (bitmap is null)
+            {
+                return false;
+            }
+
+            var first = bitmap.GetPixel(0, 0);
+            var stepX = Math.Max(1, bitmap.Width / BlankSamples);
+            var stepY = Math.Max(1, bitmap.Height / BlankSamples);
+            for (var y = 0; y < bitmap.Height; y += stepY)
+            {
+                for (var x = 0; x < bitmap.Width; x += stepX)
+                {
+                    var pixel = bitmap.GetPixel(x, y);
+                    if (Math.Abs(pixel.Red - first.Red) > BlankTolerance || Math.Abs(pixel.Green - first.Green) > BlankTolerance
+                        || Math.Abs(pixel.Blue - first.Blue) > BlankTolerance)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+#pragma warning disable CA1031 // Bad bytes can fail anywhere in the native codec; they are not a blank picture.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return false;
+        }
+    }
+
     public EncodedImage? ScaleForSending(byte[] bytes, int maxLongSide)
     {
         ArgumentNullException.ThrowIfNull(bytes);

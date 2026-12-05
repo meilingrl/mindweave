@@ -24,7 +24,7 @@ namespace Mindweave.Desktop.Tests;
 /// window that closes into the menu bar. The system's shortcut and the other application's selection are faked; the hand
 /// test covers the real ones.
 /// </summary>
-public class OutsideQuoteUiTests
+public partial class OutsideQuoteUiTests
 {
     private static readonly QuoteSource Safari = new("Safari", "Rail history – Wikipedia");
     private static readonly QuoteSource Notes = new("Notes", null);
@@ -74,7 +74,9 @@ public class OutsideQuoteUiTests
         Assert.Null(quoting.Box);
         Assert.Empty(app.Services.GetRequiredService<PendingQuotes>().Quotes);
         Assert.Equal(1, reader.Returned);
-        Assert.False(AskItem(quoting).IsEnabled);
+
+        // The panel opens with nothing waiting too: it takes a pasted screenshot.
+        Assert.True(AskItem(quoting).IsEnabled);
     }
 
     [AvaloniaFact]
@@ -86,6 +88,7 @@ public class OutsideQuoteUiTests
 
         reader.Next = SelectionReading.Failed(SelectionFailure.NotAllowed, Notes);
         shortcut.Press();
+        await UiWait.UntilAsync(() => quoting.Box is not null);
         var box = quoting.Box!;
         var model = Assert.IsType<QuoteBoxViewModel>(box.DataContext);
         Assert.True(model.NeedsAccess);
@@ -288,7 +291,7 @@ public class OutsideQuoteUiTests
             quoting.Ready();
 
             Assert.Equal(
-                ["1 quote waiting", "Ask about the quotes…", "Quote selected text: ⌃⌥Q", "Open Mindweave", "Quit"],
+                ["1 quote waiting", "Ask about the quotes…", "Quote selected text or the screen: ⌃⌥Q", "Open Mindweave", "Quit"],
                 quoting.Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header));
             Assert.Null(quoting.Panel);
             await UiWait.UntilAsync(() => app.Services.GetRequiredService<PendingQuotes>().Quotes[0].Note == "为什么？");
@@ -334,7 +337,7 @@ public class OutsideQuoteUiTests
             Assert.NotNull(attached);
             Assert.Equal("Mindweave", attached.Value.Tip);
             Assert.True(attached.Value.HasIcon);
-            Assert.Equal(["没有等待中的引用", "就引用提问…", "引用选中的文字：⌃⌥Q", "打开 Mindweave", "退出"], attached.Value.Lines);
+            Assert.Equal(["没有等待中的引用", "就引用提问…", "引用选中的文字或屏幕区域：⌃⌥Q", "打开 Mindweave", "退出"], attached.Value.Lines);
         }
         finally
         {
@@ -350,14 +353,23 @@ public class OutsideQuoteUiTests
         ask(WindowCloseReason.WindowClosing);
     }
 
-    private static Action<IServiceCollection> Fakes(out FakeShortcut shortcut, out FakeReader reader)
+    /// <summary>The shortcut and the selection, faked; no rectangle (as on a platform without one).</summary>
+    private static Action<IServiceCollection> Fakes(out FakeShortcut shortcut, out FakeReader reader) =>
+        Fakes(out shortcut, out reader, out _, out _, withRectangle: false);
+
+    private static Action<IServiceCollection> Fakes(
+        out FakeShortcut shortcut, out FakeReader reader, out FakeCapture capture, out FakeRecognizer recognizer, bool withRectangle = true)
     {
         var s = shortcut = new FakeShortcut();
         var r = reader = new FakeReader();
+        var c = capture = new FakeCapture { IsAvailable = withRectangle };
+        var t = recognizer = new FakeRecognizer();
         return services =>
         {
             services.AddSingleton<IGlobalShortcut>(s);
             services.AddSingleton<ISelectionReader>(r);
+            services.AddSingleton<IScreenCapture>(c);
+            services.AddSingleton<ITextRecognizer>(t);
         };
     }
 

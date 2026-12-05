@@ -177,6 +177,7 @@ public sealed partial class ManualBackupService(
         AttachmentBlock a => a.Resource,
         ToolResultBlock { Resource: { } result } => result,
         CitationBlock { Resource: { } cited } => cited,
+        QuoteBlock { Picture: { } picture } => picture.Resource,
         _ => (ResourceId?)null,
     }).OfType<ResourceId>();
 

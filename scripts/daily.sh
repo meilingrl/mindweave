@@ -34,6 +34,7 @@
 # MINDWEAVE_DAILY_BACKUP_DIR (database copies and attachment originals; default ~/Documents/Mindweave-daily-backups; best on another drive),
 # MINDWEAVE_DAILY_DATA (daily data directory; for testing this script only),
 # MINDWEAVE_TRIAL_APP (where a trial build is installed; default ~/Applications/Mindweave Trial.app),
+# MINDWEAVE_TRIAL_DATA (the data copy a trial build runs on; default ~/Library/Caches/Mindweave Trial/data),
 # MINDWEAVE_SIGNING_KEYCHAIN (the keychain holding the signing certificate; default the login keychain; for testing only).
 #
 # Signing (D-057): macOS ties permissions such as Accessibility to an application's signature. publish, app, rollback
@@ -47,8 +48,11 @@ TRIAL_CHANNEL="daily-trial"
 # The bundle id of a trial build: its permissions (Accessibility) are its own, never the daily app's.
 TRIAL_BUNDLE_ID="local.mindweave.trial"
 # Where a trial build is installed: one fixed place, so System Settings lists it and its permissions stay with one entry.
-# The trial's data copy stays in a temporary folder.
 TRIAL_APP="${MINDWEAVE_TRIAL_APP:-$HOME/Applications/Mindweave Trial.app}"
+# The data copy a trial build runs on: one fixed place, written into the bundle (LSEnvironment), so the trial runs on the copy
+# however it is opened. macOS reopens an application itself after some permissions (Screen Recording: "Quit & Reopen"),
+# without the environment this script passes; without this it would open the daily data.
+TRIAL_DATA="${MINDWEAVE_TRIAL_DATA:-$HOME/Library/Caches/Mindweave Trial/data}"
 MAINLINE="main"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 APP_HOME="${MINDWEAVE_DAILY_HOME:-$HOME/Applications/Mindweave-daily}"
@@ -158,6 +162,9 @@ build_release() {
 }
 
 # The Info.plist of a launcher bundle: bundle id, name shown, version, build version, commit, icon key (or empty).
+# A value as XML text: &, < and > escaped.
+xml_text() { local v="${1//&/&amp;}"; v="${v//</&lt;}"; printf '%s' "${v//>/&gt;}"; }
+
 info_plist() {
   cat <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -306,6 +313,7 @@ TEXT
 trial_is() {
   local release="$TRIAL_APP/Contents/MacOS" signer
   [[ "$(release_field "$release" commit)" == "$1" && "$(release_field "$release" channel)" == "$2" ]] || return 1
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment:MINDWEAVE_DATA_DIR' "$TRIAL_APP/Contents/Info.plist" 2>/dev/null)" == "$TRIAL_DATA" ]] || return 1
   codesign --verify --deep --strict "$TRIAL_APP" >/dev/null 2>&1 || return 1
   signer="$(codesign -dvv "$TRIAL_APP" 2>&1 | sed -n 's/^Authority=//p' | sed -n 1p)"
   if has_signing; then [[ "$signer" == "$SIGNING_NAME" ]]; else [[ -z "$signer" ]]; fi
@@ -376,7 +384,7 @@ cmd_publish() {
 }
 
 cmd_trial() {
-  local ref="$MAINLINE" with_backups="" rebuild="" channel="$CHANNEL" app sha trial
+  local ref="$MAINLINE" with_backups="" rebuild="" channel="$CHANNEL" app sha trial data
   for arg in "$@"; do
     case "$arg" in
       --with-backups) with_backups=1 ;;
@@ -403,7 +411,8 @@ cmd_trial() {
     else
       build_release "$sha" "$staged/Contents/MacOS" "$channel"
       version="$(git -C "$ROOT" show "$sha:Directory.Build.props" 2>/dev/null | sed -nE 's:.*<Version>([^<]+)</Version>.*:\1:p' | sed -n 1p || true)"
-      info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" "" >"$staged/Contents/Info.plist"
+      info_plist "$TRIAL_BUNDLE_ID" "Mindweave Trial" "${version:-0.0.0}" "trial" "$sha" \
+        "<key>LSEnvironment</key><dict><key>MINDWEAVE_DATA_DIR</key><string>$(xml_text "$TRIAL_DATA")</string></dict>" >"$staged/Contents/Info.plist"
       plutil -lint -s "$staged/Contents/Info.plist" || die "generated Info.plist is invalid"
       sign_bundle "$staged"
       if trial_running; then die "a trial was opened while this one was building; quit it and run this again"; fi
@@ -413,42 +422,54 @@ cmd_trial() {
       [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -f "$TRIAL_APP" >/dev/null 2>&1 || true
     fi
   fi
-  mkdir -p "$trial/data"
+  # The daily build of `current` runs from this script with the copy in the temporary folder; a trial build always on its own.
+  if [[ "$ref" == "current" ]]; then
+    data="$trial/data"
+  else
+    data="$TRIAL_DATA"
+    [[ -n "$data" && "$data" != "$DATA" && "$data" != "$(dirname "$DATA")" ]] || die "the trial data folder must be one of its own: $data"
+    rm -rf "$data"
+  fi
+  mkdir -p "$data"
   if [[ -f "$DB" ]]; then
-    sqlite3 "$DB" ".backup '$trial/data/mindweave.db'"
+    sqlite3 "$DB" ".backup '$data/mindweave.db'"
   fi
   # The attachments' originals (an APFS clone where possible) and the interface language, which are beside the database.
   if [[ -d "$DATA/resources" ]]; then
-    mkdir "$trial/data/resources"
-    cp -cR "$DATA/resources/." "$trial/data/resources/" 2>/dev/null || cp -R "$DATA/resources/." "$trial/data/resources/" \
+    mkdir "$data/resources"
+    cp -cR "$DATA/resources/." "$data/resources/" 2>/dev/null || cp -R "$DATA/resources/." "$data/resources/" \
       || note "not every attachment could be copied (the daily app may be writing one)"
   fi
-  if [[ -f "$DATA/language" ]]; then cp "$DATA/language" "$trial/data/language"; fi
+  if [[ -f "$DATA/language" ]]; then cp "$DATA/language" "$data/language"; fi
   # The app's own backups (with the attachment copies beside them) and the databases a restore replaced, for trying what
   # works on them, such as erasing deleted content (D2). APFS clones where possible, so they take no extra space.
   if [[ -n "$with_backups" ]]; then
     if [[ -d "$DATA/backups" ]]; then
-      mkdir "$trial/data/backups"
-      cp -cR "$DATA/backups/." "$trial/data/backups/" 2>/dev/null || cp -R "$DATA/backups/." "$trial/data/backups/" \
+      mkdir "$data/backups"
+      cp -cR "$DATA/backups/." "$data/backups/" 2>/dev/null || cp -R "$DATA/backups/." "$data/backups/" \
         || note "not every backup could be copied"
     fi
     for replaced in "$DATA"/mindweave.db.replaced-*; do
       [[ -e "$replaced" ]] || continue
-      cp -c "$replaced" "$trial/data/" 2>/dev/null || cp "$replaced" "$trial/data/" || note "could not copy $(basename "$replaced")"
+      cp -c "$replaced" "$data/" 2>/dev/null || cp "$replaced" "$data/" || note "could not copy $(basename "$replaced")"
     done
   fi
-  note "trial data (a copy; delete when done): $trial/data"
+  if [[ "$ref" == "current" ]]; then
+    note "trial data (a copy; delete when done): $data"
+  else
+    note "trial data (a copy, replaced by the next trial; opened again by macOS, the trial still uses it): $data"
+  fi
   if [[ "$channel" == "$CHANNEL" ]]; then
     note "the trial build uses the daily keychain entries, so your saved API keys work in it"
   else
     note "the trial build has a channel of its own ($channel): it cannot reach the daily keychain entries, and saved API keys do not work in it"
   fi
   if [[ "$ref" == "current" ]]; then
-    MINDWEAVE_DATA_DIR="$trial/data" exec "$app/Mindweave"
+    MINDWEAVE_DATA_DIR="$data" exec "$app/Mindweave"
   fi
   note "the trial runs as \"Mindweave Trial\": $TRIAL_APP"
   note "its output is in $trial/output.log; this waits until it quits"
-  open -n -W --env "MINDWEAVE_DATA_DIR=$trial/data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$TRIAL_APP"
+  open -n -W --env "MINDWEAVE_DATA_DIR=$data" --stdout "$trial/output.log" --stderr "$trial/output.log" "$TRIAL_APP"
 }
 
 cmd_run() {

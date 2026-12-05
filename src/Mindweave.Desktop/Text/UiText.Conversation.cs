@@ -261,8 +261,8 @@ public static partial class UiText
         SendRejection.ConversationArchived => T("This conversation is archived. Restore it first.", "这个会话已归档，请先恢复。"),
         SendRejection.ConversationMissing => ConversationDeleted,
         SendRejection.TooManyAttachments => T("A question can have at most 10 attachments.", "一条提问最多带 10 个附件。"),
-        SendRejection.ImagesNotSupported => T("The current model can’t view images. Remove the image attachments, or declare image support in Settings › Model connection › Advanced settings.", "当前模型不能查看图片，请移除图片附件，或在设置 › 模型连接 › 高级设置中声明。"),
-        SendRejection.AttachmentMissing => T("An attachment is no longer there. Attach it again.", "有附件已不在，请重新附加。"),
+        SendRejection.ImagesNotSupported => T("The current model can’t view images. Remove the image attachments and the screen pictures with no recognized text, or declare image support in Settings › Model connection › Advanced settings.", "当前模型不能查看图片，请移除图片附件和没有识别出文字的屏幕图片，或在设置 › 模型连接 › 高级设置中声明。"),
+        SendRejection.AttachmentMissing => T("An attachment or a quoted screen picture is no longer there. Remove it, or attach it again.", "有附件或引用的屏幕图片已不在，请移除，或重新附加。"),
         SendRejection.TooManyQuotes => T(
             "A question can have at most 20 quotes, each up to 20,000 characters with a note up to 2,000. Remove or shorten some.",
             "一条提问最多带 20 条引用，每条不超过 20,000 字，批注不超过 2,000 字。请移除或缩短一些。"),

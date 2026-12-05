@@ -58,13 +58,13 @@ public sealed partial class QuoteBoxWindow : Window
 
     private void FocusFirst()
     {
-        if (DataContext is QuoteBoxViewModel { IsQuote: true })
+        if (DataContext is QuoteBoxViewModel { Keeps: true })
         {
             QuoteBoxNote.Focus();
         }
         else
         {
-            (DataContext is QuoteBoxViewModel { NeedsAccess: true } ? QuoteBoxAllow : QuoteBoxClose).Focus();
+            (DataContext is QuoteBoxViewModel { ExplainsPermission: true } ? QuoteBoxAllow : QuoteBoxClose).Focus();
         }
     }
 
@@ -80,7 +80,7 @@ public sealed partial class QuoteBoxWindow : Window
             box.DiscardCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key is Key.Enter or Key.Return && e.KeyModifiers == KeyModifiers.None && box.IsQuote)
+        else if (e.Key is Key.Enter or Key.Return && e.KeyModifiers == KeyModifiers.None && box.Keeps)
         {
             if (box.KeepCommand.CanExecute(null))
             {

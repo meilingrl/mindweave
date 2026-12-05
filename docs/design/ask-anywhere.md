@@ -91,6 +91,11 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | 2026-12-04 | The daily build is signed with one local certificate (owner: "Local certificate"), so one Accessibility grant lasts across daily builds. `scripts/daily.sh signing` creates it once in the owner's login keychain, saying what it creates and how to remove it; the owner runs it before the next publish (D-058). |
 | 2026-12-04 | Mindweave stays in the Dock while its window is closed (owner: "Always in the Dock", against Claude's suggestion of leaving the Dock). Clicking the Dock icon opens the window again; the menu-bar item stays as well. |
 | 2026-12-04 | Quoting step 2, quotes from outside: look approved (owner: "Passes"), judged from the screenshots of the permission explanation, the box near the pointer, the panel, the sent question and the composer's offer. It merges after the owner's hand test, which also serves as the trial of migration 24. |
+| 2026-12-04 | The rectangle is macOS's own screenshot selection (owner: "A: macOS's own"): the crosshair and dimming of ⇧⌘4, Space for a whole window, Esc to cancel. Then Mindweave's usual box shows the picture, its recognized text and the note field. |
+| 2026-12-04 | Quoting step 1: the hand test is accepted without a separate run (owner: "Yes, accepted"). |
+| 2026-12-04 | Quoting step 3, screen pictures: look approved (owner: "Passes"), judged from the screenshots of the box with a picture, the screen-access explanation, the blank picture, the panel, the composer and the sent question. A sent picture shows as a file chip (屏幕图片 [1] with its size), not a thumbnail; the owner kept it. It merges after the owner's hand test. |
+| 2026-12-04 | A picture from the screen becomes a resource when it is kept, not when its question is sent, and its recognized text is not cut into chunks a second time, since it is the quote's own text (owner: "Confirm"; architecture §18.2, D-058). |
+| 2026-12-04 | Migration 26 may reach the real data once `scripts/daily.sh trial` opens a copy of the owner's data after the upgrade with nothing wrong (owner: "Yes, if the trial opens"), as for migration 24. |
 
 ## 6. Set aside
 
@@ -141,7 +146,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 
 **Staying running.** Closing the main window no longer quits. Mindweave stays in the menu bar, where the item has the kept quotes, "Open Mindweave" and "Quit". Answers keep running after the window closes. The warning about running answers moves to quitting. Starting at login is a setting, off by default. The hotkey can be changed in settings.
 
-**Storage.** A text quote from outside keeps its text and where it came from in the quote itself, marked external (§5, 2026-12-04). A picture from the screen becomes a resource with external provenance when its question is sent; the recognized text is a derived form of the picture. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
+**Storage.** A text quote from outside keeps its text and where it came from in the quote itself, marked external (§5, 2026-12-04). A picture from the screen becomes a resource with external provenance when it is kept, and waits as one; the recognized text is a derived form of the picture and is also the quote's text. A quote in a message is a new kind of content block. Whether this needs a migration is settled in the design note. `Quote` (引用) gets a glossary row before any code.
 
 #### What it needs, and what leaves the machine
 
@@ -293,7 +298,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 
 **The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on any saved connection; a model entry says whether it is a chat model or an embedding model. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
 
-**The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment, including the recognized text of a picture quote. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
+**The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment. The recognized text of a picture quote is part of its question. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
 
 **Building and keeping current.** After the setting is turned on, the index is built in the background, with progress shown in settings; it can be interrupted and continues later. New content is added after it is saved: a finished answer, an adopted summary version, an extracted attachment. Choosing a different model builds the index again, because vectors of two models cannot be compared.
 
