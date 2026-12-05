@@ -222,8 +222,9 @@
                        IsVisible="{Binding Recap.IsOlder, FallbackValue=False}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapCaption}" />
           </StackPanel>
-          <!-- 写回顾 on request (§10.10.8), a block of its own: the action, then one line while it runs, why it wrote nothing,
-               or that the recap already covers the last answer. Not for an archived conversation. -->
+          <!-- 写回顾 on request (§10.10.8), a block of its own: the action, or the shared request lines (C3-6) while it runs and
+               when it wrote nothing (why, with 重试 or the way to 设置), or that the recap already covers the last answer.
+               Not for an archived conversation. -->
           <StackPanel Name="RecapRequest" Spacing="2" IsVisible="{Binding ShowsRecapRequest}">
             <Button Name="WriteRecapButton" Classes="quiet small" HorizontalAlignment="Left" Command="{Binding WriteRecapCommand}"
                     IsVisible="{Binding CanWriteRecap}" ToolTip.Tip="{x:Static t:UiText.WriteRecapTip}"
@@ -233,6 +234,9 @@
                 <TextBlock Text="{x:Static t:UiText.WriteRecap}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Panel IsVisible="{Binding ShowsRecapHints}">
+              <views:HintRequestView Name="RecapHints" DataContext="{Binding RecapHints}" />
+            </Panel>
             <TextBlock Name="RecapRequestStatus" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding RecapRequestStatus}"
                        IsVisible="{Binding RecapRequestStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>

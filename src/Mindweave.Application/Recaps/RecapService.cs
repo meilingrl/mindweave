@@ -336,10 +336,11 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
             return RecapRequestOutcome.Refused(earlier is not null ? RecapRequestProblem.UpToDate : RecapRequestProblem.NothingToRecap);
         }
 
+        // Asked for, it queues at the priority of a summary (return-and-review.md R2, “写回顾”): with the user's own work.
         var result = await _generation.TryRequestTransientAsync(
             RecapPrompt.Request(model, input),
             stop,
-            GenerationPriority.Background,
+            GenerationPriority.User,
             new RequestAttribution(workspace, RequestAttribution.Recap)).ConfigureAwait(false);
         switch (result)
         {
