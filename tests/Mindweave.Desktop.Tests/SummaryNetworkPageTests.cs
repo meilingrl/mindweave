@@ -286,11 +286,12 @@ public class SummaryNetworkPageTests
 
         var heading = Find<TextBlock>(view, "DetailTitle");
         Assert.Equal("摄影入门", heading.Text);
-        Assert.Equal(Avalonia.Media.FontWeight.Normal, heading.FontWeight);
+        // The title is the panel's one bold line (direction A, the owner, 2026-12-05); the question is a quiet quote under it.
+        Assert.Equal(Avalonia.Media.FontWeight.SemiBold, heading.FontWeight);
         var block = Find<StackPanel>(view, "DetailQuestionBlock");
         Assert.True(block.IsEffectivelyVisible);
         Assert.Equal("摄影怎么入门？", Find<TextBlock>(view, "DetailQuestion").Text);
-        Assert.Contains(block.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == UiText.DetailQuestion);
+        Assert.Contains("details-quote", Find<TextBlock>(view, "DetailQuestion").Classes);
         Assert.False(Find<Button>(view, "ToggleQuestionButton").IsEffectivelyVisible);
         Screenshots.Capture(window, $"network-details-title-{theme.ToLowerInvariant()}");
         window.Close();
@@ -318,11 +319,11 @@ public class SummaryNetworkPageTests
         var toggle = Find<Button>(view, "ToggleQuestionButton");
         var panel = Find<ScrollViewer>(view, "DetailScroller");
         Assert.Equal(question, text.Text);
-        Assert.Equal(4, text.MaxLines);
+        Assert.Equal(2, text.MaxLines);
         Assert.True(toggle.IsEffectivelyVisible);
         Assert.Equal(UiText.ShowWholeQuestion, toggle.Content);
-        Assert.True(text.TextLayout.TextLines.Count <= 4, $"{text.TextLayout.TextLines.Count} lines collapsed");
-        Assert.True(text.Bounds.Height < 4 * text.FontSize * 2, "collapsed question is bounded");
+        Assert.True(text.TextLayout.TextLines.Count <= 2, $"{text.TextLayout.TextLines.Count} lines collapsed");
+        Assert.True(text.Bounds.Height < 2 * text.LineHeight + 1, "collapsed question is bounded");
         AssertInside(Find<Button>(view, "ReturnSelectedButton"), panel);
         AssertInside(toggle, panel);
         Screenshots.Capture(window, $"network-details-long-collapsed-{theme.ToLowerInvariant()}");
@@ -332,7 +333,7 @@ public class SummaryNetworkPageTests
         window.UpdateLayout();
         Assert.Equal(0, text.MaxLines);
         Assert.Equal(UiText.HideWholeQuestion, toggle.Content);
-        Assert.True(text.TextLayout.TextLines.Count > 4);
+        Assert.True(text.TextLayout.TextLines.Count > 2);
 
         // Expanded, the question scrolls in its own box of at most 60% of the panel: the buttons stay in view without scrolling the panel.
         var box = Find<ScrollViewer>(view, "QuestionScroller");
@@ -345,7 +346,7 @@ public class SummaryNetworkPageTests
 
         UiInput.Click(window, toggle);
         window.UpdateLayout();
-        Assert.Equal(4, text.MaxLines);
+        Assert.Equal(2, text.MaxLines);
         Assert.Equal(UiText.ShowWholeQuestion, toggle.Content);
 
         // Another session's details start collapsed again, with no toggle for a short question.
@@ -416,7 +417,8 @@ public class SummaryNetworkPageTests
 
         var back = Find<Button>(view, "ReturnSelectedButton");
         Assert.True(back.IsEffectivelyVisible);
-        Assert.Equal(UiText.ReturnToConversation, Assert.IsType<TextBlock>(back.Content).Text);
+        Assert.Equal(UiText.ReturnToConversationShort, Assert.IsType<TextBlock>(back.Content).Text);
+        Assert.Equal(UiText.ReturnToConversation, Avalonia.Automation.AutomationProperties.GetName(back));
         Assert.Contains("primary", back.Classes);
         Assert.DoesNotContain("secondary", back.Classes);
         window.Close();

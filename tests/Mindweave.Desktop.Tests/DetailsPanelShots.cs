@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Avalonia.Styling;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.SummaryLinks;
@@ -15,7 +16,7 @@ using Mindweave.Desktop.ViewModels.Pages;
 namespace Mindweave.Desktop.Tests;
 
 /// <summary>
-/// Trial helper for the details polish: the network's details with real-looking content (a long title and question, a
+/// Trial helper for the details (direction A, the owner, 2026-12-05): the network's details with real-looking content (a long title and question, a
 /// recap with key points and four questions left open, a three-step source path, a content link), light and dark.
 /// Returns at once unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set.
 /// </summary>
@@ -93,94 +94,25 @@ public class DetailsPanelShots
         await network.LinksReloaded;
         await network.Links!.Loaded;
         var tag = theme.ToLowerInvariant();
-        var variants = window.GetVisualDescendants().OfType<Control>().Where(c => c.Name is "VariantA" or "VariantB" or "VariantC").ToList();
-        var now = UiTree.Find<Control>(window, "DetailScroller");
-        var area = UiTree.Find<Control>(window, "DetailsArea");
-        foreach (var width in new[] { 232.0, 300.0 })
+        foreach (var width in new[] { SummaryNetworkDetailsLayout.DefaultWidth, 232.0 })
         {
             network.Details.Width = width;
-            var sheet = new List<(string Label, Avalonia.Media.Imaging.Bitmap Frame, Avalonia.Rect Crop)>();
-            foreach (var name in new[] { "now", "VariantA", "VariantB", "VariantC" })
-            {
-                now.Opacity = name == "now" ? 1 : 0;
-                now.MaxHeight = name == "now" ? double.PositiveInfinity : 0;
-                foreach (var variant in variants)
-                {
-                    variant.IsVisible = variant.Name == name;
-                }
-
-                var label = name == "now" ? "now" : name[^1..].ToLowerInvariant();
-                network.Select(leaf);
-                await network.RecapLoaded;
-                window.Height = 820;
-                Settle(window);
-                Screenshots.Capture(window, $"details-{label}-{width:0}-{tag}");
-                window.Height = 1500;
-                Settle(window);
-                Screenshots.Capture(window, $"details-{label}-{width:0}-tall-{tag}");
-                if (window.CaptureRenderedFrame() is { } frame)
-                {
-                    var origin = area.TranslatePoint(default, window)!.Value;
-                    var card = UiTree.Find<Control>(window, "DetailsCard");
-                    sheet.Add((label == "now" ? "现在" : label.ToUpperInvariant(), frame, new Avalonia.Rect(origin, new Avalonia.Size(area.Bounds.Width, card.Bounds.Height))));
-                }
-
-                if (variants.Count > 0 && name == "VariantB")
-                {
-                    var more = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(b => b.Name == "VariantBMore");
-                    more.IsChecked = true;
-                    Settle(window);
-                    Screenshots.Capture(window, $"details-{label}-{width:0}-tall-open-{tag}");
-                    more.IsChecked = false;
-                }
-
-                window.Height = 820;
-                network.Select(root);
-                await network.RecapLoaded;
-                Settle(window);
-                Screenshots.Capture(window, $"details-{label}-{width:0}-norecap-{tag}");
-                if (variants.Count == 0)
-                {
-                    break;
-                }
-            }
-
-            Compose(sheet, $"sheet-{width:0}-{tag}", theme == "Dark");
+            network.Select(leaf);
+            await network.RecapLoaded;
+            window.Height = 820;
+            Settle(window);
+            Screenshots.Capture(window, $"details-{width:0}-{tag}");
+            window.Height = 1300;
+            Settle(window);
+            Screenshots.Capture(window, $"details-{width:0}-tall-{tag}");
+            window.Height = 820;
+            network.Select(root);
+            await network.RecapLoaded;
+            Settle(window);
+            Screenshots.Capture(window, $"details-{width:0}-norecap-{tag}");
         }
 
         window.Close();
-    }
-
-    /// <summary>The panels side by side under their labels, cropped from the tall shots.</summary>
-    private static void Compose(List<(string Label, Avalonia.Media.Imaging.Bitmap Frame, Avalonia.Rect Crop)> sheet, string name, bool dark)
-    {
-        if (sheet.Count == 0)
-        {
-            return;
-        }
-
-        const double gap = 24, top = 36;
-        var width = sheet.Sum(s => s.Crop.Width) + (gap * (sheet.Count + 1));
-        var height = sheet.Max(s => s.Crop.Height) + top + gap;
-        using var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize((int)width, (int)height));
-        using (var context = target.CreateDrawingContext())
-        {
-            var ground = dark ? Avalonia.Media.Color.Parse("#141518") : Avalonia.Media.Colors.White;
-            var ink = dark ? Avalonia.Media.Colors.White : Avalonia.Media.Color.Parse("#1C1917");
-            context.FillRectangle(new Avalonia.Media.SolidColorBrush(ground), new Avalonia.Rect(0, 0, width, height));
-            var x = gap;
-            foreach (var (label, frame, crop) in sheet)
-            {
-                var text = new Avalonia.Media.FormattedText(label, System.Globalization.CultureInfo.InvariantCulture, Avalonia.Media.FlowDirection.LeftToRight,
-                    new Avalonia.Media.Typeface("PingFang SC", weight: Avalonia.Media.FontWeight.SemiBold), 15, new Avalonia.Media.SolidColorBrush(ink));
-                context.DrawText(text, new Avalonia.Point(x, 10));
-                context.DrawImage(frame, crop, new Avalonia.Rect(x, top, crop.Width, crop.Height));
-                x += crop.Width + gap;
-            }
-        }
-
-        var folder = Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")!;
-        target.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }
 
     private static void Settle(Window window)

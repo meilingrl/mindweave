@@ -58,25 +58,13 @@ public static partial class UiText
     public static string ReturnToConversationShort => T("Continue", "回到会话");
 
     /// <summary>
-    /// The details' one line under the title: when the conversation started and, for a branch, where it came from
-    /// ("12月5日 18:49 · 来自「火车历史」"). <paramref name="today"/> defaults to the local day.
+    /// The details' one line under the title: when the conversation started and, for a summary, the conversation it came
+    /// from ("开始于 12月5日 18:49 · 来自「火车历史」"). <paramref name="today"/> defaults to the local day.
     /// </summary>
-    public static string DetailMeta(DateTimeOffset started, string? from, bool archived = false, DateOnly? today = null)
+    public static string DetailMeta(DateTimeOffset started, string? from, DateOnly? today = null)
     {
-        var local = started.ToLocalTime();
-        var when = DayLabel(DateOnly.FromDateTime(local.DateTime), today ?? DateOnly.FromDateTime(DateTime.Now)) + " " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
-        var parts = new List<string> { when };
-        if (from is not null)
-        {
-            parts.Add(T("from “" + from + "”", "来自「" + from + "」"));
-        }
-
-        if (archived)
-        {
-            parts.Add(SourceArchived);
-        }
-
-        return string.Join(" · ", parts);
+        var when = ConversationStarted(started, today);
+        return from is null ? when : when + " · " + T("from “" + from + "”", "来自「" + from + "」");
     }
     /// <summary>
     /// When a conversation started, in local time, dated as <see cref="DayLabel"/> dates a day: the year only when it is
