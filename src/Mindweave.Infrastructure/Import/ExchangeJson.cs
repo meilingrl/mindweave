@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
+using Mindweave.Application.Exchange;
 using Mindweave.Application.Import;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Resources;
 
 namespace Mindweave.Infrastructure.Import;
 
@@ -46,20 +48,38 @@ internal static class ExchangeJson
     public static string Text(JsonElement value) => value.GetString()?.Replace('\0', '�') ?? throw new FormatException("A text is missing.");
 
     /// <summary>
-    /// A quote (requirements §10.11.1): its number from 1, its text and note within their limits, and a passage's place in the
-    /// form a branch source's anchor has.
+    /// A quote (requirements §10.11.1): its number from 1, its text and note within their limits, a passage's place in the
+    /// form a branch source's anchor has, and where a quote from outside came from. A picture quote's picture is read only
+    /// with the <paramref name="material"/> it names (a manual backup); its text may then be empty.
     /// </summary>
-    public static QuoteBlock Quote(JsonElement quote)
+    public static QuoteBlock Quote(JsonElement quote) => Quote(quote, null);
+
+    public static QuoteBlock Quote(JsonElement quote, IReadOnlyDictionary<ResourceId, ExchangeResource>? material)
     {
         var text = Text(quote.GetProperty("text"));
         var note = quote.TryGetProperty("note", out var noted) ? Text(noted) : null;
+        var picture = material is not null && quote.TryGetProperty("picture", out var pictured) ? Picture(pictured, material) : null;
         return new QuoteBlock(
             Number(quote.GetProperty("number")) is > 0 and var number ? number : throw new FormatException("A quote's number is from 1."),
-            string.IsNullOrWhiteSpace(text) || text.Length > QuoteBlock.MaxText ? throw new FormatException("A quote is empty or too long.") : text,
+            (string.IsNullOrWhiteSpace(text) && picture is null) || text.Length > QuoteBlock.MaxText ? throw new FormatException("A quote is empty or too long.") : text,
             note is { Length: > QuoteBlock.MaxNote } ? throw new FormatException("A quote's note is too long.") : note)
         {
             Passage = quote.TryGetProperty("passage", out var passage) ? Passage(passage) : null,
+            From = quote.TryGetProperty("from", out var from)
+                ? QuoteSource.Of(Name(from.GetProperty("application")), from.TryGetProperty("window", out var window) ? Name(window) : null)
+                    ?? throw new FormatException("A quote's application has no name.")
+                : null,
+            Picture = picture,
         };
+    }
+
+    /// <summary>A picture quote's picture: an image the material describes, at the size it gives.</summary>
+    private static QuotePicture Picture(JsonElement picture, IReadOnlyDictionary<ResourceId, ExchangeResource> material)
+    {
+        var id = new ResourceId(Uuid(picture.GetProperty("resource")));
+        return material.TryGetValue(id, out var resource) && resource.MediaType.StartsWith("image/", StringComparison.Ordinal)
+            ? new QuotePicture(id, resource.MediaType, resource.Size, Number(picture.GetProperty("width")), Number(picture.GetProperty("height")))
+            : throw new FormatException("A picture quote names material that is not an image described here.");
     }
 
     private static QuotedPassage Passage(JsonElement passage)
@@ -74,16 +94,41 @@ internal static class ExchangeJson
             Name(anchor.GetProperty("profile")));
     }
 
-    /// <summary>Writes a quote's fields into the object being written, in the form <see cref="Quote"/> reads.</summary>
-    public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote)
+    /// <summary>
+    /// Writes a quote's fields into the object being written, in the form <see cref="Quote(JsonElement)"/> reads. A picture quote
+    /// names its picture only <paramref name="withPicture"/> (a manual backup, which carries the material); elsewhere (a shared
+    /// file) it is its recognized text, or a line that says a picture was left out.
+    /// </summary>
+    public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote, bool withPicture = false)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(quote);
         json.WriteNumber("number", quote.Number);
-        json.WriteString("text", quote.Text);
+        json.WriteString("text", quote.Picture is not null && !withPicture && string.IsNullOrWhiteSpace(quote.Text) ? PictureLeftOut : quote.Text);
         if (!string.IsNullOrEmpty(quote.Note))
         {
             json.WriteString("note", quote.Note);
+        }
+
+        if (quote.From is { } from)
+        {
+            json.WriteStartObject("from");
+            json.WriteString("application", from.Application);
+            if (from.Window is { } window)
+            {
+                json.WriteString("window", window);
+            }
+
+            json.WriteEndObject();
+        }
+
+        if (withPicture && quote.Picture is { } picture)
+        {
+            json.WriteStartObject("picture");
+            json.WriteString("resource", picture.Resource.ToString());
+            json.WriteNumber("width", picture.Width);
+            json.WriteNumber("height", picture.Height);
+            json.WriteEndObject();
         }
 
         if (quote.Passage is { } passage)
@@ -106,6 +151,10 @@ internal static class ExchangeJson
     /// </summary>
     public static IReadOnlyList<QuoteBlock> Within(IReadOnlyList<QuoteBlock> quotes, IReadOnlySet<MessageId> messages) =>
         [.. quotes.Select(q => q.Passage is { } p && !messages.Contains(p.Message) ? q with { Passage = null } : q)];
+
+    /// <summary>What a shared file says for a picture quote with no recognized text: the picture itself does not travel.</summary>
+    internal static string PictureLeftOut => Application.Languages.Bilingual.T(
+        "(A picture of the screen, not included here.)", "（一张屏幕图片，未包含在此。）");
 
     public static DateTimeOffset Instant(JsonElement value)
     {

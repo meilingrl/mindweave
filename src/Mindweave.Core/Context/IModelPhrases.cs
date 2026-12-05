@@ -75,4 +75,10 @@ public interface IModelPhrases
 
     /// <summary>The user's note on a quote.</summary>
     string QuoteNote(string note);
+
+    /// <summary>The name a picture quote's image goes by, so the model can tell it belongs to quote [<paramref name="number"/>].</summary>
+    string QuotePicture(int number);
+
+    /// <summary>Stands in a picture quote for its recognized text when none was found.</summary>
+    string NoTextRecognized { get; }
 }

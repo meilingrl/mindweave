@@ -108,6 +108,7 @@ public sealed partial class ConversationService : IConversations
     private readonly Preferences.IWebSearchSettings _webSearch;
     private readonly Preferences.IPersonalNote _personalNote;
     private readonly Summaries.MatchingSummaries _matching;
+    private readonly Resources.ResourceService _quotePictures;
 
     public ConversationService(
         IConversationStore store,
@@ -127,8 +128,10 @@ public sealed partial class ConversationService : IConversations
         IRunStore runs,
         Preferences.IWebSearchSettings webSearch,
         Preferences.IPersonalNote personalNote,
-        Summaries.MatchingSummaries matching)
+        Summaries.MatchingSummaries matching,
+        Resources.ResourceService quotePictures)
     {
+        _quotePictures = quotePictures ?? throw new ArgumentNullException(nameof(quotePictures));
         ArgumentNullException.ThrowIfNull(personalNote);
         ArgumentNullException.ThrowIfNull(matching);
         _personalNote = personalNote;
@@ -350,6 +353,12 @@ public sealed partial class ConversationService : IConversations
             return SendOutcome.Reject(attachmentRejection, id);
         }
 
+        (question, refused) = await WithPicturesAsync(question, workspace, id, model, cancellationToken).ConfigureAwait(false);
+        if (refused is { } pictureRejection)
+        {
+            return SendOutcome.Reject(pictureRejection, id);
+        }
+
         // What the received conversation holds now is what the question was asked about, whatever a file adds meanwhile.
         var chain = parent is { } left ? await ContinuedAsync(left, cancellationToken).ConfigureAwait(false) : [];
 
@@ -434,6 +443,12 @@ public sealed partial class ConversationService : IConversations
         if (refused is { } attachmentRejection)
         {
             return SendOutcome.Reject(attachmentRejection, id);
+        }
+
+        (question, refused) = await WithPicturesAsync(question, conversation.WorkspaceId, id, model, cancellationToken).ConfigureAwait(false);
+        if (refused is { } pictureRejection)
+        {
+            return SendOutcome.Reject(pictureRejection, id);
         }
 
         var now = _clock.UtcNow;
@@ -787,7 +802,7 @@ public sealed partial class ConversationService : IConversations
         var quotes = question.Quotes ?? [];
 
         // A question may be its attachments or quotes alone (requirements §10.4.3, §10.11.1).
-        if (trimmed.Length == 0 && attachments.Count == 0 && !quotes.Any(q => !string.IsNullOrWhiteSpace(q.Text)))
+        if (trimmed.Length == 0 && attachments.Count == 0 && !quotes.Any(q => q.HasContent))
         {
             return SendOutcome.Reject(SendRejection.EmptyQuestion, id);
         }
@@ -995,13 +1010,55 @@ public sealed partial class ConversationService : IConversations
     }
 
     /// <summary>
+    /// The question with each picture quoted from the screen (requirements §10.11.1) made one it can keep: the same picture when it
+    /// waits in <paramref name="workspace"/> or is already this conversation's, otherwise a copy in that workspace. A picture
+    /// that is gone cannot be sent; nor can one with no recognized text to a model that cannot see images (one with text goes
+    /// as that text, with a note that the picture could not be shown).
+    /// </summary>
+    private async Task<(Question Question, SendRejection? Rejection)> WithPicturesAsync(
+        Question question, WorkspaceId workspace, ConversationId conversation, ModelSnapshot model, CancellationToken cancellationToken)
+    {
+        var quotes = question.Quotes ?? [];
+        if (!quotes.Any(q => q.Picture is not null))
+        {
+            return (question, null);
+        }
+
+        var seesImages = model.Capabilities.Has(ModelCapability.ImageInput);
+        var kept = new List<QuoteBlock>(quotes.Count);
+        foreach (var quote in quotes)
+        {
+            if (quote.Picture is not { } picture)
+            {
+                kept.Add(quote);
+                continue;
+            }
+
+            if (!seesImages && string.IsNullOrWhiteSpace(quote.Text))
+            {
+                return (question, SendRejection.ImagesNotSupported);
+            }
+
+            var sent = await _quotePictures.ForSendingAsync(picture, workspace, conversation, cancellationToken).ConfigureAwait(false);
+            if (sent is null)
+            {
+                return (question, SendRejection.AttachmentMissing);
+            }
+
+            kept.Add(quote with { Picture = sent });
+        }
+
+        return (question with { Quotes = kept }, null);
+    }
+
+    /// <summary>
     /// A question: its quotes first, numbered [1]…[k] in the composer's order (requirements §10.11.1), then its attachments (both
     /// shown above its text), then the text the user typed, if any.
     /// </summary>
     private static Message QuestionMessage(ConversationId conversation, Question question, IReadOnlyList<ContentBlock> attachments, DateTimeOffset at)
     {
         var text = (question.Text ?? string.Empty).Trim();
-        var quotes = (question.Quotes ?? []).Where(q => !string.IsNullOrWhiteSpace(q.Text))
+        var quotes = (question.Quotes ?? []).Where(q => q.HasContent)
             .Select((q, i) => q with { Number = i + 1, Text = q.Text.Trim(), Note = string.IsNullOrWhiteSpace(q.Note) ? null : q.Note.Trim() });
         IReadOnlyList<ContentBlock> blocks = [.. quotes, .. attachments, .. text.Length == 0 ? Array.Empty<ContentBlock>() : [new TextBlock(text)]];
         return new(MessageId.New(), conversation, 0, MessageRole.User, blocks, MessageState.Complete, 0, null, null, null, at, at);

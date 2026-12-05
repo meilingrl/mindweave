@@ -61,6 +61,10 @@ internal static class TestPhrases
         public string QuoteOrigin(QuoteBlock quote) => "本对话中的一段内容：";
 
         public string QuoteNote(string note) => $"用户的批注：{note}";
+
+        public string QuotePicture(int number) => $"引用 [{number}] 的图片";
+
+        public string NoTextRecognized => "（图片中没有识别出文字）";
     }
 
     private sealed class EnglishSet : IModelPhrases
@@ -110,5 +114,9 @@ internal static class TestPhrases
         public string QuoteOrigin(QuoteBlock quote) => "A passage of this conversation:";
 
         public string QuoteNote(string note) => $"The user's note: {note}";
+
+        public string QuotePicture(int number) => $"picture of quote [{number}]";
+
+        public string NoTextRecognized => "(no text was recognized in the picture)";
     }
 }

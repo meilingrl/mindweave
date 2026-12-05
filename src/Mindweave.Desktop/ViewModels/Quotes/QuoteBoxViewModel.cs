@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Quotes;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Desktop.ViewModels.Quotes;
 
@@ -10,33 +12,49 @@ public enum QuoteBoxKind
     /// <summary>The selected text, where it came from and a note field: Return keeps it, Esc discards it.</summary>
     Quote,
 
+    /// <summary>A picture of the screen, the text recognized in it and a note field: Return keeps it, Esc discards it.</summary>
+    Picture,
+
     /// <summary>Mindweave may not read other applications yet: why it needs to, before the system asks.</summary>
     NeedsAccess,
 
-    /// <summary>No selected text could be read.</summary>
+    /// <summary>Mindweave may not record the screen yet: why it needs to, before the system asks.</summary>
+    NeedsScreenAccess,
+
+    /// <summary>Nothing could be quoted: no selected text, or a picture that could not be taken or kept.</summary>
     NothingSelected,
 }
 
 /// <summary>
-/// The small box that appears near the pointer after the shortcut (requirements §10.11.1): the quote and a note field. Return
-/// keeps the quote, with or without a note, and Esc discards it; the box then goes away. When the quote cannot be kept it
-/// stays and says why. Without the permission it explains first and lets the system ask only on the user's word.
+/// The small box that appears near the pointer after the shortcut (requirements §10.11.1): the quote, or the picture taken
+/// from the screen with its recognized text, and a note field. Return keeps the quote, with or without a note, and Esc
+/// discards it; the box then goes away. When the quote cannot be kept it stays and says why. Without a permission it explains
+/// first and lets the system ask only on the user's word.
 /// </summary>
 public sealed partial class QuoteBoxViewModel : ViewModelBase
 {
     /// <summary>How much of a long selection the box shows; the whole of it is kept.</summary>
     public const int ShownLength = 600;
 
-    private readonly SelectionReading _reading;
-    private readonly IPendingQuotes _quotes;
-    private readonly ISelectionReader _reader;
+    private readonly string? _text;
+    private readonly QuoteSource? _from;
+    private readonly IPendingQuotes? _quotes;
+    private readonly Action? _askToAllow;
+    private readonly Action? _openSystemSettings;
+    private readonly byte[]? _picture;
+    private readonly Task<string>? _recognition;
+    private readonly WorkspaceId _workspace;
 
+    /// <summary>The box for what reading the selection found: the text, or why there is none.</summary>
     public QuoteBoxViewModel(SelectionReading reading, IPendingQuotes quotes, ISelectionReader reader)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        _reading = reading;
+        ArgumentNullException.ThrowIfNull(reader);
+        _text = reading.Text;
+        _from = reading.From;
         _quotes = quotes;
-        _reader = reader;
+        _askToAllow = reader.AskToAllow;
+        _openSystemSettings = reader.OpenSystemSettings;
         Kind = reading.Text is not null ? QuoteBoxKind.Quote
             : reading.Failure == SelectionFailure.NotAllowed ? QuoteBoxKind.NeedsAccess
             : QuoteBoxKind.NothingSelected;
@@ -45,24 +63,89 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
             : null;
     }
 
+    private QuoteBoxViewModel(QuoteBoxKind kind, string? message, QuoteSource? from)
+    {
+        Kind = kind;
+        Message = message;
+        _from = from;
+    }
+
+    private QuoteBoxViewModel(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
+        : this(QuoteBoxKind.Picture, null, from)
+    {
+        _picture = picture;
+        _recognition = recognition;
+        _workspace = workspace;
+        _quotes = quotes;
+        IsRecognizing = !recognition.IsCompleted;
+        _ = ShowRecognizedAsync();
+    }
+
+    private QuoteBoxViewModel(IScreenCapture capture)
+        : this(QuoteBoxKind.NeedsScreenAccess, null, null)
+    {
+        _askToAllow = capture.AskToAllow;
+        _openSystemSettings = capture.OpenSystemSettings;
+    }
+
+    /// <summary>
+    /// The box for a picture taken from the screen: shown at once, with its text once recognized. Return keeps it in
+    /// <paramref name="workspace"/> (the one in use), after the recognition has finished.
+    /// </summary>
+    public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentNullException.ThrowIfNull(recognition);
+        ArgumentNullException.ThrowIfNull(quotes);
+        return new(picture, recognition, from, workspace, quotes);
+    }
+
+    /// <summary>Why a picture needs the screen recording permission, before the system asks.</summary>
+    public static QuoteBoxViewModel ForScreenAccess(IScreenCapture capture)
+    {
+        ArgumentNullException.ThrowIfNull(capture);
+        return new(capture);
+    }
+
+    /// <summary>Only a message: the picture came back blank, or could not be taken.</summary>
+    public static QuoteBoxViewModel WithMessage(string message) => new(QuoteBoxKind.NothingSelected, message, null);
+
     public QuoteBoxKind Kind { get; }
 
     public bool IsQuote => Kind == QuoteBoxKind.Quote;
 
+    public bool IsPicture => Kind == QuoteBoxKind.Picture;
+
+    /// <summary>The box keeps something: a text quote or a picture, with a note.</summary>
+    public bool Keeps => IsQuote || IsPicture;
+
     public bool NeedsAccess => Kind == QuoteBoxKind.NeedsAccess;
 
-    /// <summary>The selection on a few lines, cut at <see cref="ShownLength"/>.</summary>
-    public string Excerpt
-    {
-        get
-        {
-            var text = _reading.Text ?? string.Empty;
-            var flat = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            return flat.Length <= ShownLength ? flat : string.Concat(flat.AsSpan(0, ShownLength).TrimEnd(), "…");
-        }
-    }
+    public bool NeedsScreenAccess => Kind == QuoteBoxKind.NeedsScreenAccess;
 
-    public string? SourceLine => _reading.From is { } from ? UiText.QuoteSourceLine(from) : null;
+    /// <summary>A permission is explained, with the button that lets the system ask.</summary>
+    public bool ExplainsPermission => NeedsAccess || NeedsScreenAccess;
+
+    /// <summary>The selection on a few lines, cut at <see cref="ShownLength"/>.</summary>
+    public string Excerpt => Flat(_text);
+
+    /// <summary>The picture's bytes, for its thumbnail; null for a text quote.</summary>
+    public byte[]? Picture => _picture;
+
+    /// <summary>The text recognized in the picture, on a few lines; while recognizing, or when there is none, what the box says instead.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecognizedLine))]
+    public partial string RecognizedText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecognizedLine))]
+    public partial bool IsRecognizing { get; private set; }
+
+    public string RecognizedLine => IsRecognizing ? UiText.PictureRecognizing
+        : RecognizedText.Length == 0 ? UiText.PictureNoText
+        : Flat(RecognizedText);
+
+    public string? SourceLine => _from is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;
 
     [ObservableProperty]
     public partial string Note { get; set; } = string.Empty;
@@ -81,17 +164,22 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     /// <summary>The box is done: true when a quote was kept.</summary>
     public event EventHandler<bool>? Closed;
 
+    /// <summary>"Take a rectangle instead", in the accessibility explanation: the box goes and the rectangle takes over.</summary>
+    public event EventHandler? RectangleWanted;
+
     /// <summary>Return: keeps the quote, then closes; anything else simply closes.</summary>
     [RelayCommand]
     private async Task KeepAsync()
     {
-        if (!IsQuote)
+        if (!Keeps)
         {
             Closed?.Invoke(this, false);
             return;
         }
 
-        var outcome = await _quotes.AddAsync(_reading.Text!, _reading.From!, Note, CancellationToken.None);
+        var outcome = IsPicture
+            ? await _quotes!.AddPictureAsync(_workspace, _picture!, await RecognizedAsync(), _from ?? Unnamed, Note, CancellationToken.None)
+            : await _quotes!.AddAsync(_text!, _from!, Note, CancellationToken.None);
         switch (outcome)
         {
             case PendingQuoteOutcome.Kept:
@@ -102,7 +190,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
                 Message = UiText.QuoteListFull;
                 break;
             default:
-                Message = UiText.QuoteNotSaved;
+                Message = IsPicture ? UiText.PictureNotSaved : UiText.QuoteNotSaved;
                 break;
         }
     }
@@ -115,11 +203,49 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     [RelayCommand]
     private void Allow()
     {
-        _reader.AskToAllow();
+        _askToAllow?.Invoke();
         AskedForAccess = true;
-        Message = UiText.AccessWaiting;
+        Message = NeedsScreenAccess ? UiText.ScreenAccessWaiting : UiText.AccessWaiting;
     }
 
     [RelayCommand]
-    private void OpenSystemSettings() => _reader.OpenSystemSettings();
+    private void OpenSystemSettings() => _openSystemSettings?.Invoke();
+
+    [RelayCommand]
+    private void TakeRectangle()
+    {
+        RectangleWanted?.Invoke(this, EventArgs.Empty);
+        Closed?.Invoke(this, false);
+    }
+
+    /// <summary>A picture from an application with no name (the desktop, a system overlay) still says it is from the screen.</summary>
+    private static QuoteSource Unnamed => new(UiText.ScreenSourceName, null);
+
+    /// <summary>The recognized text; empty when recognition was stopped or failed (the picture is kept without text).</summary>
+    private async Task<string> RecognizedAsync()
+    {
+        try
+        {
+            return await _recognition!;
+        }
+#pragma warning disable CA1031 // Recognition is a help: without it the picture is kept with no text, as for a picture of none.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(ex);
+            return string.Empty;
+        }
+    }
+
+    private async Task ShowRecognizedAsync()
+    {
+        RecognizedText = (await RecognizedAsync()).Trim();
+        IsRecognizing = false;
+    }
+
+    private static string Flat(string? text)
+    {
+        var flat = string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return flat.Length <= ShownLength ? flat : string.Concat(flat.AsSpan(0, ShownLength).TrimEnd(), "…");
+    }
 }

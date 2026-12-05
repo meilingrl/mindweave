@@ -39,15 +39,15 @@ public sealed partial class ResourceContext(IResourceStore store, ResourceServic
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(model);
+        var phrases = ModelPhrases.Current;
         var attached = items
-            .SelectMany(i => ContentBlocks.AttachmentsOf(i.Message.Blocks).Select(a => (Item: i, Attachment: a)))
+            .SelectMany(i => ContentBlocks.MaterialOf(i.Message.Blocks, phrases).Select(a => (Item: i, Attachment: a)))
             .ToList();
         if (attached.Count == 0)
         {
             return [];
         }
 
-        var phrases = ModelPhrases.Current;
         var current = items[^1].Message.Id;
         var texts = attached.Where(a => a.Attachment.Text is not null).Select(a => a.Attachment.Resource).Distinct().ToList();
         var summaries = await store.GetDerivativesAsync(texts, DerivativeKind.Summary, SummaryPromptVersion, cancellationToken).ConfigureAwait(false);

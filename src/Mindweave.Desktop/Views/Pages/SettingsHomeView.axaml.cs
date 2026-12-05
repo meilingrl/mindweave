@@ -13,6 +13,8 @@ namespace Mindweave.Desktop.Views.Pages;
 /// </summary>
 public sealed partial class SettingsHomeView : UserControl
 {
+    private WindowBase? _window;
+
     public SettingsHomeView()
     {
         InitializeComponent();
@@ -20,7 +22,59 @@ public sealed partial class SettingsHomeView : UserControl
         SegmentKeys.Attach(LanguagePicker);
         Scroller.ScrollChanged += OnScrollChanged;
         AttachFinding();
+        ShortcutBox.AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel);
+        ShortcutBox.LostFocus += (_, _) => (DataContext as SettingsHomeViewModel)?.Quoting.StopRecording();
     }
+
+    /// <summary>
+    /// While 设置 › 引用 waits for a new shortcut, the keys pressed on its box are the shortcut, not the button's own (Space
+    /// and Return would click it).
+    /// </summary>
+    private async void OnShortcutKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not SettingsHomeViewModel { Quoting: { IsRecording: true } quoting })
+        {
+            return;
+        }
+
+        if (e.Key == Key.Tab)
+        {
+            return; // Moving on: leaving the box stops waiting.
+        }
+
+        // Marked before any await, while the event is still being routed.
+        e.Handled = true;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            quoting.StopRecording();
+            return;
+        }
+
+        if (ShortcutKeys.IsModifier(e.Key))
+        {
+            return;
+        }
+
+        if (ShortcutKeys.Of(e.Key, e.KeyModifiers) is not { } pressed)
+        {
+            quoting.RecordUnusableKey();
+            return;
+        }
+
+        try
+        {
+            await quoting.RecordAsync(pressed);
+        }
+#pragma warning disable CA1031 // A key handler must not let an exception into the event loop; the shortcut in use stays.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(ex);
+        }
+    }
+
+    /// <summary>The permissions and the login item change in System Settings: read them again when the window comes back.</summary>
+    private void OnWindowActivated(object? sender, EventArgs e) => (DataContext as SettingsHomeViewModel)?.Quoting.Refresh();
 
     /// <summary>
     /// The page keeps how far it is scrolled, so a language switch can carry it over; a carried position is applied as
@@ -60,9 +114,27 @@ public sealed partial class SettingsHomeView : UserControl
         }
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_window is not null)
+        {
+            _window.Activated -= OnWindowActivated;
+            _window = null;
+        }
+
+        (DataContext as SettingsHomeViewModel)?.Quoting.StopRecording();
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (TopLevel.GetTopLevel(this) is WindowBase window)
+        {
+            _window = window;
+            window.Activated += OnWindowActivated;
+        }
+
         if (DataContext is SettingsHomeViewModel page)
         {
             page.Refresh();

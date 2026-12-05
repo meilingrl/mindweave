@@ -13,7 +13,8 @@ public static class AttachmentImages
     /// <summary>The viewer's picture, at most as wide as the viewer shows it.</summary>
     public static FuncValueConverter<byte[]?, Bitmap?> Full { get; } = new(bytes => Decode(bytes, 1_400));
 
-    private static Bitmap? Decode(byte[]? bytes, int width)
+    /// <summary>The picture decoded at <paramref name="width"/>; null when there is none or it does not decode.</summary>
+    public static Bitmap? Decode(byte[]? bytes, int width)
     {
         if (bytes is null || bytes.Length == 0)
         {

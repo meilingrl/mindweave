@@ -483,7 +483,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
-            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, QuoteJson.Write(quote), null),
+            QuoteBlock quote => (SqlNames.QuoteBlockKind, quote.Text, QuoteJson.Write(quote), AdoptPicture(connection, transaction, message, quote)),
             _ => throw new NotSupportedException($"No storage mapping for {block.GetType().Name}."),
         };
         connection.Execute(transaction, sql,
@@ -494,12 +494,24 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     /// The reference is what counts; type, size and text are read from the resource (docs/design/resources.md). The block's
     /// text is the resource's display name, so a reader of block text alone (the sidebar excerpt) sees a name.
     /// </summary>
-    private static string AdoptAttachment(SqliteConnection connection, SqliteTransaction transaction, MessageId message, AttachmentBlock a)
+    private static string AdoptAttachment(SqliteConnection connection, SqliteTransaction transaction, MessageId message, AttachmentBlock a) =>
+        SqliteResourceStore.Adopt(connection, transaction, ConversationOf(connection, transaction, message), a.Resource);
+
+    /// <summary>A picture quote's resource joins the message's conversation as an attachment's does; its row refers to it.</summary>
+    private static string? AdoptPicture(SqliteConnection connection, SqliteTransaction transaction, MessageId message, QuoteBlock quote)
     {
-        var conversation = connection.Scalar<string>(transaction, "SELECT conversation_id FROM message WHERE id = $id;", ("$id", message.ToString()))
-            ?? throw new InvalidOperationException($"Message {message} must be stored before its blocks.");
-        return SqliteResourceStore.Adopt(connection, transaction, ConversationId.Parse(conversation), a.Resource);
+        if (quote.Picture is not { } picture)
+        {
+            return null;
+        }
+
+        _ = SqliteResourceStore.Adopt(connection, transaction, ConversationOf(connection, transaction, message), picture.Resource);
+        return QuoteJson.ResourceOf(quote);
     }
+
+    private static ConversationId ConversationOf(SqliteConnection connection, SqliteTransaction transaction, MessageId message) =>
+        ConversationId.Parse(connection.Scalar<string>(transaction, "SELECT conversation_id FROM message WHERE id = $id;", ("$id", message.ToString()))
+            ?? throw new InvalidOperationException($"Message {message} must be stored before its blocks."));
 
     /// <summary>
     /// One block row as read by <see cref="GetMessages"/>: an attachment carries its resource's columns and text, read by the
@@ -523,7 +535,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             SqlNames.ToolCallBlockKind => ReadToolCall(reader.GetString(2), reader.NullableString(8)),
             SqlNames.ToolResultBlockKind => ReadToolResult(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             SqlNames.CitationBlockKind => ReadCitation(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
-            SqlNames.QuoteBlockKind => QuoteJson.Read(reader.GetString(2), reader.NullableString(8)),
+            SqlNames.QuoteBlockKind => QuoteJson.Read(reader.GetString(2), reader.NullableString(8), reader.NullableString(3)),
             _ => throw new InvalidDataException($"Unknown message block kind '{kind}'."),
         };
     }

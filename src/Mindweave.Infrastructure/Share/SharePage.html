@@ -128,6 +128,7 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 26px 0 8px;
 .quote { border-left: 2px solid var(--divider); padding: 2px 0 2px 10px; margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .quote .num { color: var(--muted); font-size: 12px; margin-right: 6px; }
 .quote .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.quote .source { color: var(--muted); font-size: 11px; margin-top: 2px; }
 .att { display: inline-block; margin: 6px 0 0 6px; max-width: 100%; font-size: 12px; color: var(--muted); border: 1px solid var(--card-border);
   border-radius: 6px; padding: 1px 8px; overflow-wrap: anywhere; text-align: left; }
 .activity { color: var(--muted); font-size: 12px; margin: 10px 0 6px; }
@@ -272,6 +273,8 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "attachment": "Attachment: {name}",
     "pasted": "Pasted text",
     "quote_note": "Note: {note}",
+    "quote_from": "From {app}",
+    "quote_from_window": "From {app}, “{window}”",
     "citations": ["{n} citation", "{n} citations"],
     "to_citation": "Citation {n}",
     "cite_attachment": "An attachment",
@@ -326,6 +329,8 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "attachment": "附件：{name}",
     "pasted": "粘贴的文字",
     "quote_note": "批注：{note}",
+    "quote_from": "来自 {app}",
+    "quote_from_window": "来自 {app}，“{window}”",
     "citations": ["{n} 条出处", "{n} 条出处"],
     "to_citation": "出处 {n}",
     "cite_attachment": "一个附件",
@@ -723,7 +728,9 @@ function asked(m) {
   const { t } = words, names = m.attachments ?? [], quotes = m.quotes ?? [];
   return [
     quotes.length ? $("div", { class: "quotes" }, quotes.map(q => $("div", { class: "quote", "data-quote": q.number },
-      $("span", { class: "num" }, `[${q.number}]`), q.text, ...(q.note ? [$("div", { class: "note" }, say(t.quote_note, { note: q.note }))] : [])))) : null,
+      $("span", { class: "num" }, `[${q.number}]`), q.text,
+      ...(q.from ? [$("div", { class: "source" }, say(q.from.window ? t.quote_from_window : t.quote_from, { app: q.from.application, window: q.from.window }))] : []),
+      ...(q.note ? [$("div", { class: "note" }, say(t.quote_note, { note: q.note }))] : [])))) : null,
     m.text ? $("div", { class: "q", title: words.time(new Date(m.at)) }, m.text) : null,
     names.length ? $("div", { class: "attrow" }, names.map(n => $("span", { class: "att" }, n === null ? t.pasted : say(t.attachment, { name: n })))) : null,
   ];
