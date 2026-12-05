@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.49  
+**Version:** v0.52  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -70,7 +70,7 @@ Existing products cover parts of this, such as branching, returning, summarizati
 | Context summary | Internal material the system generates to compress earlier background for continuing a chat. It is not a summary node, does not enter the summary network, and produces no candidates or read state |
 | Recommended question (after the first release) | A question shown in new exploration that the user may be interested in; it is only filled into the input box and is not sent automatically; see §10.3.1 |
 | Recommended node (after the first release; short for recommended exploration node) | A potential exploration direction whose full content has not been generated. It includes a question, the reason for the recommendation and the existing summary it extends from (the basis summary). It does not pose as a saved summary; see §10.3.2 |
-| Recap (回顾) (after the first release, v0.33) | A short text the system writes for a conversation that has rested and carries weight: one or two key points, and at most two questions left open. It is what the app shows when the user comes back. It is not a summary node: it has no versions, no read state and no ring, and the user does not manage it; see §10.10 |
+| Recap (回顾) (after the first release, v0.33) | A short text the system writes for a conversation that has rested and that the user's own actions mark as one that matters, or for any conversation on request: one or two key points, and at most two questions left open. It is what the app shows when the user comes back. It is not a summary node: it has no versions, no read state and no ring, and the user does not manage it; see §10.10 |
 | Quote (引用) (after the first release, v0.34) | A piece of content the user points at, with an optional note, sent with a question as numbered material: a passage of an answer in the conversation, text selected in another application, or a rectangle of the screen. A quote is not a branch source and creates no branch; see §10.11.1 |
 | Spatial view, timeline view (v0.25) | The two views of the summary network (§7.3): the spatial view arranges each exploration as a group by its structure; the timeline view lines explorations up in the order they started |
 | Time thread (v0.25) | The quiet arrow in the spatial view from each exploration's root to the next exploration's root in time |
@@ -807,7 +807,7 @@ The user decided on 2026-11-25 and 2026-11-26 what the app does between two sess
 - A recap is a hint written by the AI, not existing knowledge. It does not count as a summary, has no read state, and does not rewrite conversations, lineage or summary text.
 - Nothing new opens when the user comes back. The app starts where the user was, and no recap page or panel is shown at start.
 - When no model is connected or the credential is invalid, no recap is written, nothing is shown about it, and every page works as it does without recaps.
-- Settings can turn recaps off (“自动写回顾” (Write recaps automatically), on by default). When it is off, no new recap is written; recaps already written stay and still show.
+- Settings can turn recaps off (“自动写回顾” (Write recaps automatically), on by default). When it is off, no recap is written automatically; recaps already written stay and still show, and a recap can still be written on request (§10.10.8).
 - Requests follow §9.2: they count toward the global limit of two AI requests, with lower priority than user questions, automatic titles and summaries. They are not resent automatically after a restart. If the product records AI usage, these requests count too and can be told apart.
 - Only the conversation's own messages and its earlier recap are given to the AI for a recap. Settings say what recaps are and that writing them incurs small call costs (§9.4).
 - A recap is written in the language of its conversation, the language the model reads; the interface language does not decide it (D-055). A recap already written stays as it is.
@@ -816,15 +816,17 @@ The user decided on 2026-11-25 and 2026-11-26 what the app does between two sess
 
 #### 10.10.1 When a recap is written
 
-A recap is not written each time a conversation is left. It is written only when all of the following hold:
+A recap is not written each time a conversation is left. It is written for a conversation that the user's own actions mark as one that matters (v0.52, D-060; the user's answer of 2026-12-05: "By actions, with reasons"). The number of questions decides only between conversations that are otherwise equal. A recap is written automatically only when all of the following hold:
 
 - **Rest.** 36 hours have passed since both the conversation's last answer finished and the conversation was last read.
-- **Weight.** The conversation's weight (§7.3: the questions asked in it and in its branches) is above the average weight of the conversations in its workspace. In a workspace with fewer than 5 conversations, the conversation instead needs 3 questions of its own or a weight of 3.
-- **More than one question.** A conversation in which only one question was asked never gets a recap.
+- **Actions.** The user did at least one of these with the conversation: summarized it; started a branch from it; came back to it after a rest, that is, asked a question in it at least 12 hours after its previous message; quoted a passage of it in a question sent elsewhere. Which actions are enough, and how they are counted, is [for detailed design].
+- **More than one question.** A conversation in which only one question was asked never gets a recap automatically.
 - **Not archived.** An archived conversation gets no new recap.
 - **New content.** A recap records the last message it covers. A conversation that has a recap is due again only when it has finished answers after that message and has rested again. With no new messages, no second recap is ever written.
 
-The check itself makes no AI request. It runs when the app starts and once an hour while it runs. At most 3 recaps are written per check and 10 per day, the most recently active conversations first; the others wait for a later check. The request contains the conversation's earlier recap and the messages after it, not the whole conversation again; a first recap is made from the conversation's own messages. The hours, the limits and the excerpt lengths are [for detailed design].
+The check itself makes no AI request. It runs when the app starts and once an hour while it runs. At most 3 recaps are written per check and 10 per day; the conversations with the most actions go first, then those with more questions (the weight of §7.3), then the most recently active; the others wait for a later check. The request contains the conversation's earlier recap and the messages after it, not the whole conversation again; a first recap is made from the conversation's own messages. The hours, the limits and the excerpt lengths are [for detailed design].
+
+**Why it was written.** Every recap keeps the reason it was written: the actions that made it due, as they stood when it was written (for example “你从这里分出了 2 个探索” (you started 2 branches from it)), or that the user asked for it (§10.10.8). Wherever the recap's key points show, a reason line shows with them. A recap written before v0.52 says that it was written because many questions were asked. The Chinese wording is set with the interface, which the user judges before it is built.
 
 When a request fails or returns nothing usable, nothing is saved and the conversation is tried again at a later check. A recap is saved only if the conversation still has no answer newer than the ones the request covered. When the AI finds nothing left open, the recap has key points only.
 
@@ -833,7 +835,7 @@ A conversation that has finished answers after its recap keeps the recap; the de
 #### 10.10.2 The recap at a branch entry
 
 - Using “返回来源” (Back to source) right after reading a branch stays as in §6.3; nothing is added to it.
-- Once a branch conversation has a recap, its entry in the parent conversation shows the recap: the key points, then the questions left open. An entry whose branch has no recap shows the branch as before.
+- Once a branch conversation has a recap, its entry in the parent conversation shows the recap: the key points, the questions left open, then the reason line (§10.10.1). An entry whose branch has no recap shows the branch as before.
 
 #### 10.10.3 Questions left open, in new exploration
 
@@ -845,7 +847,8 @@ A conversation that has finished answers after its recap keeps the recap; the de
 
 #### 10.10.4 Recaps in the summary network
 
-- The details of a selected dot show its conversation's recap and list its questions left open; clicking a question behaves as in §10.10.3.
+- The details of a selected dot show its conversation's recap with its reason line (§10.10.1) and list its questions left open; clicking a question behaves as in §10.10.3. They also offer “写回顾” (write a recap, §10.10.8).
+- The summary network has a filter for the dots whose conversation has a recap, in both views. While it is on, the other dots and their lines fade as they do outside a search, nothing moves, and the filter says how many dots it keeps. It is off each time the page opens.
 - A conversation whose recap has at least one question left open is marked on its dot, in both views, with the mark the user chooses: a dashed ring round the dot (the default), a small open circle low beside the dot on the side away from its label, or no mark. There is one mark however many questions there are, and it goes when the last one has ended. The dashed ring takes room round the dot as the summary ring does; the small open circle takes none.
 - The choice is made in the summary network's legend, on the line that explains the mark, and is kept across restarts. That line is in the legend while any dot has questions left open, whatever is chosen, so a choice of no mark can be undone there.
 - The mark is never the only sign: the details say in words that the conversation has questions left open, whichever mark is chosen. Each mark can be told apart from the summary ring, which the same dot may also wear, from the unread mark and from a recommended node, without relying on color alone.
@@ -871,6 +874,13 @@ A conversation that has finished answers after its recap keeps the recap; the de
 #### 10.10.7 Answers that build on recaps
 
 Where an answer's prompt is given the titles of the user's own summaries that match the question, the same search also looks through the key points of recaps in the workspace, under the same limit. A match on a recap gives the conversation's title and its key points. How the prompt uses the matches is not set here.
+
+#### 10.10.8 Writing a recap on request
+
+- Any conversation that is not archived and has a finished answer offers “写回顾” (write a recap), in the summary network's details for its dot and in its menu in the conversation list. It is for conversations the rule of §10.10.1 misses; rest, actions and the number of questions do not apply.
+- The request is a request the user made, as a summary is (§9.2): it is not counted in the limits per check and per day, and it is made even when “自动写回顾” is off. It follows the rest of §10.10.1: it contains the earlier recap and the messages after it, and its result is saved only if the conversation still has no newer answer.
+- A conversation whose recap already covers its last finished answer does not offer the action; the place where it would be says that the recap is up to date. With no new messages there is no new recap, on request or not.
+- The recap's reason line says that the user asked for it. While the request runs, the place where it was asked says so; when it fails, it says why, and nothing is saved.
 
 ### 10.11 Quoting, model connections, search by meaning and prompt caching (v0.34)
 
@@ -1235,5 +1245,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.47 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-057): Settings say what a feature that uses the AI does and that it may cost a little, not which content it reads or when it runs (§9.4); §10.3, §10.9 and §10.10 follow. Where content goes to another connection, Settings still say so first (§10.11).
 - **v0.48 · 2026-12-04:** Following the user's confirmation of architecture §18.2 for quoting step 3 (D-058): §10.11.3 item 3 says that the recognized text of a picture quote is searched as part of its question, not as an attachment. What is searched does not change.
 - **v0.49 · 2026-12-05:** Following the user's decisions of 2026-12-05 on collapsing branches (questions Q1–Q7): a conversation with branches can be folded in the sidebar; nothing folds by itself; opening a conversation from elsewhere unfolds the rows above it; multi-select works on visible rows; the folds are kept per workspace; the fold control is a chevron after the title, a folded row shows the most urgent mark below it and counts what it hides in its tooltip (§6.1, D-059). Does not change the first-release scope and acceptance; no migration (the folds are a preference).
+- **v0.52 · 2026-12-05:** Following the user's answer of 2026-12-05 on how a conversation is chosen for a recap (D-060: "By actions, with reasons"): §10.10.1 chooses by what the user did (summarized, branched, came back after a rest, quoted it) instead of weight against the workspace average, and the number of questions only breaks ties; every recap keeps and shows the reason it was written; the summary network gets a filter for dots with a recap (§10.10.4); any conversation can be given a recap on request (§10.10.8). The rest, the limits and no recap without new messages stay. §4 follows. Needs a migration (the reason).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
