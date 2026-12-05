@@ -119,7 +119,7 @@ public class RecapTests
         await h.AskAsync(conversation, "谁发明的");
         var store = h.Get<IRecapStore>();
 
-        Assert.False(await store.SaveAsync(conversation, Draft("旧的要点"), RecapReason.None, first.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.False(await store.SaveAsync(conversation, Draft("旧的要点"), first.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
         Assert.Null(await store.GetAsync(conversation, Ct));
     }
 
@@ -130,7 +130,7 @@ public class RecapTests
         var (conversation, answer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         var store = h.Get<IRecapStore>();
         var recaps = h.Get<IRecaps>();
-        Assert.True(await store.SaveAsync(conversation, Draft("要点一", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), RecapReason.None, answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(conversation, Draft("要点一", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
         var questions = (await store.GetAsync(conversation, Ct))!.Questions;
         var changed = new List<RecapChange>();
         recaps.Changed += (_, change) => changed.Add(change);
@@ -140,7 +140,7 @@ public class RecapTests
         Assert.Equal([new RecapChange(h.Workspace, conversation)], changed);
         Assert.Equal(new RecapMark(1), (await store.MarksAsync(h.Workspace, Ct))[conversation]);
 
-        Assert.True(await store.SaveAsync(conversation, Draft("要点二", "为什么铁轨 是钢的", "铁路何时出现？"), RecapReason.None, answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(conversation, Draft("要点二", "为什么铁轨 是钢的", "铁路何时出现？"), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
 
         var recap = (await store.GetAsync(conversation, Ct))!;
         Assert.Equal(["要点二"], recap.KeyPoints);
@@ -155,8 +155,8 @@ public class RecapTests
         var (kept, keptAnswer) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         var (deleted, deletedAnswer) = await h.RootWithAnswerAsync("火车多快");
         var store = h.Get<IRecapStore>();
-        Assert.True(await store.SaveAsync(kept, Draft("要点", "为什么铁轨是钢的？"), RecapReason.None, keptAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
-        Assert.True(await store.SaveAsync(deleted, Draft("要点", "为什么铁轨是钢的？"), RecapReason.None, deletedAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(kept, Draft("要点", "为什么铁轨是钢的？"), keptAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+        Assert.True(await store.SaveAsync(deleted, Draft("要点", "为什么铁轨是钢的？"), deletedAnswer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
 
         Assert.True((await h.Conversations.ArchiveAsync(kept, Ct)).Archived);
         await h.DeleteAsync(deleted);
@@ -176,9 +176,9 @@ public class RecapTests
         var store = h.Get<IRecapStore>();
         var recaps = h.Get<IRecaps>();
         var at = DateTimeOffset.UtcNow;
-        Assert.True(await store.SaveAsync(older, Draft("要点", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), RecapReason.None, olderAnswer.Seq, Guid.NewGuid(), at, Ct));
-        Assert.True(await store.SaveAsync(newer, Draft("要点", "高铁为什么快？", "磁悬浮能多快？"), RecapReason.None, newerAnswer.Seq, Guid.NewGuid(), at.AddMinutes(1), Ct));
-        Assert.True(await store.SaveAsync(archived, Draft("要点", "第一条铁路在哪？"), RecapReason.None, archivedAnswer.Seq, Guid.NewGuid(), at.AddMinutes(2), Ct));
+        Assert.True(await store.SaveAsync(older, Draft("要点", "为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"), olderAnswer.Seq, Guid.NewGuid(), at, Ct));
+        Assert.True(await store.SaveAsync(newer, Draft("要点", "高铁为什么快？", "磁悬浮能多快？"), newerAnswer.Seq, Guid.NewGuid(), at.AddMinutes(1), Ct));
+        Assert.True(await store.SaveAsync(archived, Draft("要点", "第一条铁路在哪？"), archivedAnswer.Seq, Guid.NewGuid(), at.AddMinutes(2), Ct));
         Assert.True((await h.Conversations.ArchiveAsync(archived, Ct)).Archived);
         var first = (await store.GetAsync(newer, Ct))!.Questions[0];
         Assert.True(await recaps.EndQuestionAsync(h.Workspace, first.Id, OpenQuestionState.Asked, Ct));
@@ -200,7 +200,7 @@ public class RecapTests
     // ── The check ─────────────────────────
 
     [Fact]
-    public async Task A_rested_conversation_the_user_acted_on_gets_a_recap_from_its_own_messages_with_why_and_one_with_a_single_question_none()
+    public async Task A_rested_conversation_the_user_acted_on_gets_a_recap_from_its_own_messages_and_one_with_a_single_question_none()
     {
         await using var h = await ChatHarness.StartAsync();
         var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
@@ -220,7 +220,6 @@ public class RecapTests
         Assert.Equal(["蒸汽机车靠蒸汽推动活塞", "铁路让运输变快"], recap.KeyPoints);
         Assert.Equal(["为什么铁轨是钢的？", "蒸汽机车为什么被淘汰？"], recap.Questions.Select(q => q.Text));
         Assert.Equal(last.Seq, recap.CoversSeq);
-        Assert.Equal(new RecapReason(false, Branches: 2, 0, 0), recap.Reason);
         Assert.Null(await service.GetAsync(single, Ct));
         Assert.Null(await service.GetAsync(untouched, Ct)); // Two questions, but nothing done with it.
         var request = Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);

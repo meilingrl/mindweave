@@ -193,7 +193,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
                 var time = times.GetValueOrDefault(id);
                 candidates.Add(new RecapCandidate(
                     id, workspace.Id, questions.GetValueOrDefault(id), weights[id], item.IsArchived || item.IsHidden,
-                    time?.LastAnswerAt, time?.LastReadAt, time?.LastCompleteSeq, time?.RecapCoversSeq, actions.GetValueOrDefault(id) ?? RecapReason.None));
+                    time?.LastAnswerAt, time?.LastReadAt, time?.LastCompleteSeq, time?.RecapCoversSeq, actions.GetValueOrDefault(id) ?? RecapActions.None));
             }
         }
 
@@ -202,7 +202,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
         foreach (var due in RecapSchedule.Due(candidates, now, today))
         {
             var (workspace, item) = listed[due.Conversation];
-            var outcome = await WriteAsync(workspace, item, due.Actions, stop).ConfigureAwait(false);
+            var outcome = await WriteAsync(workspace, item, stop).ConfigureAwait(false);
             if (outcome == Written.Stop)
             {
                 break;
@@ -219,8 +219,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 
     private bool CanSend => !_work.IsStopped && !_generation.IsClosed && !_health.IsBlocked;
 
-    /// <summary>Writes one recap, stored with <paramref name="reason"/>: the actions that chose it.</summary>
-    private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, RecapReason reason, CancellationToken stop)
+    private async Task<Written> WriteAsync(WorkspaceId workspace, ConversationSummary item, CancellationToken stop)
     {
         // Each request asks again: the choice may have been turned off, or the model removed, while an earlier one ran.
         if (!CanSend || !await _settings.GetAutoAsync(stop).ConfigureAwait(false)
@@ -258,7 +257,7 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
 
         try
         {
-            if (!await _store.SaveAsync(id, draft, reason, input.CoversSeq, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
+            if (!await _store.SaveAsync(id, draft, input.CoversSeq, Guid.CreateVersion7(), _clock.UtcNow, CancellationToken.None).ConfigureAwait(false))
             {
                 return Written.Skipped;
             }

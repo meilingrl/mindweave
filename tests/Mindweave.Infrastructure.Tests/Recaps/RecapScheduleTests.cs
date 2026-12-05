@@ -13,17 +13,17 @@ public class RecapScheduleTests
     private static readonly DateTimeOffset Now = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
     private static readonly WorkspaceId Space = WorkspaceId.New();
 
-    private static readonly RecapReason SummaryAlone = new(Summarized: true, 0, 0, 0);
+    private static readonly RecapActions SummaryAlone = new(Summarized: true, 0, 0, 0);
 
     [Fact]
     public void A_summary_alone_or_two_other_actions_make_a_conversation_due_one_action_does_not()
     {
         var summarized = Candidate(questions: 2, SummaryAlone);
-        var branchedTwice = Candidate(questions: 2, new RecapReason(false, Branches: 2, 0, 0));
-        var branchedAndBack = Candidate(questions: 2, new RecapReason(false, Branches: 1, CameBack: 1, 0));
-        var quotedTwice = Candidate(questions: 2, new RecapReason(false, 0, 0, Quoted: 2));
-        var once = Candidate(questions: 2, new RecapReason(false, 0, CameBack: 1, 0));
-        var nothing = Candidate(questions: 40, RecapReason.None);
+        var branchedTwice = Candidate(questions: 2, new RecapActions(false, Branches: 2, 0, 0));
+        var branchedAndBack = Candidate(questions: 2, new RecapActions(false, Branches: 1, CameBack: 1, 0));
+        var quotedTwice = Candidate(questions: 2, new RecapActions(false, 0, 0, Quoted: 2));
+        var once = Candidate(questions: 2, new RecapActions(false, 0, CameBack: 1, 0));
+        var nothing = Candidate(questions: 40, RecapActions.None);
 
         var due = RecapSchedule.Due([summarized, branchedTwice, branchedAndBack, once, nothing], Now, writtenToday: 0);
 
@@ -36,7 +36,7 @@ public class RecapScheduleTests
     [Fact]
     public void A_conversation_with_one_question_never_gets_a_recap_whatever_was_done_with_it()
     {
-        var single = Candidate(questions: 1, new RecapReason(true, Branches: 4, 0, 0));
+        var single = Candidate(questions: 1, new RecapActions(true, Branches: 4, 0, 0));
 
         Assert.Empty(RecapSchedule.Due([single], Now, writtenToday: 0));
     }
@@ -77,7 +77,7 @@ public class RecapScheduleTests
     [Fact]
     public void The_highest_count_goes_first_then_the_most_questions_then_the_most_recently_active()
     {
-        var most = Candidate(questions: 2, new RecapReason(true, Branches: 3, 0, 0), answeredAgo: TimeSpan.FromHours(90));
+        var most = Candidate(questions: 2, new RecapActions(true, Branches: 3, 0, 0), answeredAgo: TimeSpan.FromHours(90));
         var heavier = Candidate(questions: 20, SummaryAlone, answeredAgo: TimeSpan.FromHours(80));
         var lighterRecent = Candidate(questions: 3, SummaryAlone, answeredAgo: TimeSpan.FromHours(40));
         var lighterOlder = Candidate(questions: 3, SummaryAlone, answeredAgo: TimeSpan.FromHours(50));
@@ -103,13 +103,12 @@ public class RecapScheduleTests
     [Fact]
     public void A_count_reads_a_summary_as_two_and_every_other_action_as_one()
     {
-        Assert.Equal(0, RecapReason.None.Count);
+        Assert.Equal(0, RecapActions.None.Count);
         Assert.Equal(2, SummaryAlone.Count);
-        Assert.Equal(2 + 3 + 4 + 5, new RecapReason(true, 3, 4, 5).Count);
-        Assert.Equal(0, RecapReason.AskedFor.Count);
+        Assert.Equal(2 + 3 + 4 + 5, new RecapActions(true, 3, 4, 5).Count);
     }
 
-    private static RecapCandidate Candidate(int questions, RecapReason actions, TimeSpan? answeredAgo = null, TimeSpan? readAgo = null) =>
+    private static RecapCandidate Candidate(int questions, RecapActions actions, TimeSpan? answeredAgo = null, TimeSpan? readAgo = null) =>
         new(
             ConversationId.New(),
             Space,

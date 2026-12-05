@@ -33,7 +33,7 @@ public interface IRecapStore
     /// what is stored: its summary, its branches (archived ones included), its questions asked at least
     /// <paramref name="comeBackGap"/> after the message before them, and questions elsewhere that quote a passage of it.
     /// </summary>
-    Task<IReadOnlyDictionary<ConversationId, RecapReason>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<ConversationId, RecapActions>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken);
 
     /// <summary>How many recaps were written at or after <paramref name="since"/> (the limit per day).</summary>
     Task<int> CountWrittenSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
@@ -63,14 +63,13 @@ public interface IRecapStore
     Task<IReadOnlyList<string>> DismissedAsync(ConversationId conversation, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stores <paramref name="draft"/> as the conversation's recap, written for <paramref name="reason"/> and covering up to
-    /// <paramref name="coversSeq"/>, in place of
+    /// Stores <paramref name="draft"/> as the conversation's recap, covering up to <paramref name="coversSeq"/>, in place of
     /// any earlier one: its open and asked questions go, dismissed ones are remembered, and a new question equal to a
     /// dismissed one (by <see cref="Recommendations.RecommendationText.Normalize"/>) is left out. Nothing is stored, and
     /// false is returned, when the conversation is gone or has a complete answer after <paramref name="coversSeq"/> (it
     /// moved on while the request ran).
     /// </summary>
-    Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, RecapReason reason, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<bool> SaveAsync(ConversationId conversation, RecapDraft draft, int coversSeq, Guid generationId, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <summary>An open question becomes asked or dismissed. Returns its conversation, or null when it was not open (or is gone).</summary>
     Task<ConversationId?> EndQuestionAsync(OpenQuestionId question, OpenQuestionState state, DateTimeOffset at, CancellationToken cancellationToken);

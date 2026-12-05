@@ -499,12 +499,10 @@
                               <Border Classes="badge" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding Archived}">
                                 <TextBlock Text="{x:Static t:UiText.ArchivedMarker}" />
                               </Border>
-                              <!-- With a recap (R3): its key points, why it was written (D-060), then its questions left open, under the sentence it left from. -->
+                              <!-- With a recap (R3): its key points, then its questions left open, under the sentence it left from. -->
                               <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Name="BranchRecapPoints" Classes="caption" Text="{Binding Recap.KeyPoints, FallbackValue=''}" TextWrapping="Wrap"
-                                           IsVisible="{Binding HasRecap}" />
-                                <TextBlock Name="BranchRecapWhy" Classes="caption" Text="{Binding Recap.Why, FallbackValue=''}" TextWrapping="Wrap"
                                            IsVisible="{Binding HasRecap}" />
                                 <TextBlock Name="BranchRecapQuestions" Classes="caption" Text="{Binding Recap.Questions, FallbackValue=''}" TextWrapping="Wrap"
                                            IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}" />

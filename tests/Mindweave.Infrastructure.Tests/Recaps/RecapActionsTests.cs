@@ -7,8 +7,8 @@ using Mindweave.Infrastructure.Sqlite;
 namespace Mindweave.Infrastructure.Tests.Recaps;
 
 /// <summary>
-/// What the user did with a conversation, as the recap check reads it from what is stored (requirements §10.10.1, D-060), and
-/// the reason a recap keeps (migration v27). Seeded by hand, so message times are exact.
+/// What the user did with a conversation, as the recap check reads it from what is stored (requirements §10.10.1, D-060). Seeded
+/// by hand, so message times are exact.
 /// </summary>
 public sealed class RecapActionsTests : IDisposable
 {
@@ -36,7 +36,7 @@ public sealed class RecapActionsTests : IDisposable
 
         // The root: summarized, two branches (one archived), one question 13 hours after the answer before it (the one an
         // hour later does not count), and one question in its branch quoting it; its own quote of itself does not count.
-        Assert.Equal(new RecapReason(Summarized: true, Branches: 2, CameBack: 1, Quoted: 1), actions[Root]);
+        Assert.Equal(new RecapActions(Summarized: true, Branches: 2, CameBack: 1, Quoted: 1), actions[Root]);
         Assert.Equal(2 + 2 + 1 + 1, actions[Root].Count);
 
         // Nothing was done with the branches; a conversation of another workspace is not read.
@@ -46,27 +46,6 @@ public sealed class RecapActionsTests : IDisposable
 
         // A shorter gap counts the hour too.
         Assert.Equal(2, (await new SqliteRecapStore(database).ActionsAsync(Space, TimeSpan.FromMinutes(30), Ct))[Root].CameBack);
-    }
-
-    [Fact]
-    public async Task A_recap_keeps_why_it_was_written_and_one_from_before_has_no_reason()
-    {
-        await using var database = await SeededAsync();
-        var store = new SqliteRecapStore(database);
-        var chosen = new RecapReason(Summarized: true, Branches: 2, CameBack: 1, Quoted: 0);
-
-        Assert.True(await store.SaveAsync(Root, new RecapDraft(["要点"], []), chosen, 9, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
-        Assert.Equal(chosen, (await store.GetAsync(Root, Ct))!.Reason);
-
-        Assert.True(await store.SaveAsync(Root, new RecapDraft(["要点二"], []), RecapReason.AskedFor, 9, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
-        Assert.Equal(RecapReason.AskedFor, (await store.GetAsync(Root, Ct))!.Reason);
-
-        using (var raw = _dir.Raw())
-        {
-            SqliteConnections.Execute(raw, "UPDATE recap SET reason = NULL;");
-        }
-
-        Assert.Null((await store.GetAsync(Root, Ct))!.Reason);
     }
 
     private async Task<SqliteDatabase> SeededAsync()

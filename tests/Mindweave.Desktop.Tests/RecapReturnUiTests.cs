@@ -143,9 +143,7 @@ public class RecapReturnUiTests
         var entry = Assert.Single(page.Messages.SelectMany(m => m.Branches));
         Assert.Equal("· 第一台机车由特里维西克制造\n· 它跑在矿山的铁轨上", entry.Recap!.KeyPoints);
         Assert.Equal(UiText.BranchOpenQuestions(["它比马车快多少？"]), entry.Recap.Questions);
-        Assert.Equal(UiText.RecapWhy(RecapNetworkUiTests.Chosen), entry.Recap.Why);
         Assert.True(Find<TextBlock>(window, "BranchRecapPoints").IsEffectivelyVisible);
-        Assert.True(Find<TextBlock>(window, "BranchRecapWhy").IsEffectivelyVisible);
         Assert.True(Find<TextBlock>(window, "BranchRecapQuestions").IsEffectivelyVisible);
         Find<TextBlock>(window, "BranchRecapPoints").BringIntoView();
         window.UpdateLayout();
@@ -175,8 +173,6 @@ public class RecapReturnUiTests
         var shown = Assert.IsType<BranchRecap>(BranchRecap.Of(recap));
         Assert.Equal("· 铁轨先是木头\n· 后来是钢", shown.KeyPoints);
         Assert.Equal(UiText.BranchOpenQuestions(["为什么是钢？", "间距怎么定？"]), shown.Questions);
-        Assert.Equal(UiText.RecapWhy(null), shown.Why); // Written before reasons were kept.
-        Assert.Equal(UiText.RecapWhy(RecapReason.AskedFor), BranchRecap.Of(recap with { Reason = RecapReason.AskedFor })!.Why);
         Assert.Null(BranchRecap.Of(recap with { Questions = [] })!.Questions);
         Assert.Null(BranchRecap.Of(null));
 
@@ -198,6 +194,6 @@ public class RecapReturnUiTests
         var messages = (await app.Services.GetRequiredService<ConversationService>().LoadAsync(conversation, CancellationToken.None))!.Messages;
         var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete }).Max(m => m.Seq);
         Assert.True(await app.Services.GetRequiredService<IRecapStore>().SaveAsync(
-            conversation, new RecapDraft(keyPoints, questions), RecapNetworkUiTests.Chosen, covers, Guid.CreateVersion7(), at, CancellationToken.None));
+            conversation, new RecapDraft(keyPoints, questions), covers, Guid.CreateVersion7(), at, CancellationToken.None));
     }
 }

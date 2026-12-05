@@ -197,7 +197,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Name="RecapWhy" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Recap.Why, FallbackValue=''}" />
             <TextBlock Name="RecapQuestionsHeading" Classes="muted" FontSize="12" Margin="0,4,0,0" Text="{Binding Recap.QuestionsHeading, FallbackValue=''}"
                        IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}" />
             <ItemsControl Name="RecapQuestions" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">

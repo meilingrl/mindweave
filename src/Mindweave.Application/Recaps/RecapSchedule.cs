@@ -13,7 +13,7 @@ namespace Mindweave.Application.Recaps;
 /// <param name="LastReadAt">When its reading position last moved; null when it was never read.</param>
 /// <param name="LastCompleteSeq">The sequence number of its last complete answer; null when there is none.</param>
 /// <param name="RecapCoversSeq">The last message its recap covers; null when it has no recap.</param>
-/// <param name="Actions">What the user did with it (D-060); it is also the reason stored with the recap.</param>
+/// <param name="Actions">What the user did with it (D-060): what makes it due and orders it.</param>
 public sealed record RecapCandidate(
     ConversationId Conversation,
     WorkspaceId Workspace,
@@ -24,7 +24,7 @@ public sealed record RecapCandidate(
     DateTimeOffset? LastReadAt,
     int? LastCompleteSeq,
     int? RecapCoversSeq,
-    RecapReason Actions)
+    RecapActions Actions)
 {
     /// <summary>The later of the last answer and the last read: what "most recently active" orders by.</summary>
     public DateTimeOffset? ActiveAt => LastReadAt is { } read && (LastAnswerAt is not { } answer || read > answer) ? read : LastAnswerAt;
@@ -42,7 +42,7 @@ public static class RecapSchedule
     /// <summary>A question asked at least this long after the message before it counts as coming back to the conversation.</summary>
     public static readonly TimeSpan ComeBackGap = TimeSpan.FromHours(12);
 
-    /// <summary>The count of actions (<see cref="RecapReason.Count"/>) that makes a conversation one that matters: a summary alone, or two of the others.</summary>
+    /// <summary>The count of actions (<see cref="RecapActions.Count"/>) that makes a conversation one that matters: a summary alone, or two of the others.</summary>
     public const int DueAt = 2;
 
     /// <summary>Recaps written by one check at most.</summary>
