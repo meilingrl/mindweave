@@ -390,3 +390,8 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Mindweave stays in the Dock while its window is closed**, against my suggestion to leave the Dock. Clicking the Dock icon opens the window again.
 - **The architecture wording is confirmed** (you, 2026-12-04): you answered "Confirm" through the decisions desk to architecture §18.2 (its first two points) and the glossary row for quote, as changed for the first point above. For quoting step 3 you answered "Confirm" again (2026-12-04) to the change of when a picture becomes a resource and to not chunking its recognized text a second time.
 
+## D-061 A question whose answer did not complete can be taken back and sent again (you, 2026-12-05)
+
+- **Taking back** (requirements v0.50, §6.2). On the last question whose answer did not complete (stopped, failed, interrupted, or canceled while queued), “撤回并编辑” (Take back and edit) returns its text, attachments and quotes to the input box, to be edited and sent as a new question. The question taken back and its attempts are not rewritten or deleted (MW-C01 stands): they fold into one line “已撤回的提问”, stay readable with their branch entries, and are no longer sent as history or summarized.
+- **Only when the answer did not complete** (you: "Only if not completed"). A completed answer keeps “重新生成” (Regenerate); it does not get taking back.
+- **Confirmed.** You answered "Confirm" to the wording through the decisions desk on 2026-12-05.
