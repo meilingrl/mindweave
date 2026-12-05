@@ -4,11 +4,11 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- Nothing is in progress: 0.8.0 was called by you on 2026-12-06, and 0.8.x gets a fresh dispatcher session. The handover from the 0.7.x dispatcher:
-  - Open from 0.7.x: the architecture §15.5 wording on `proposal/recaps-architecture` (Needs you); the Windows CI timeouts (Next steps); the not-verified lines of 0.7.13 to 0.7.26 below.
-  - The tags up to v0.8.0 are on GitHub (pushed on your say, 2026-12-06).
-  - Left to clean up: the worktrees `infallible-chandrasekhar-65ae55`, `recaps-f4f015` and `quoting-3fb6ee` under `.claude/worktrees` are clean and merged, and belong to finished sessions; `claude/xenodochial-boyd-41d843` (2026-11-25) is not merged and nobody on the 0.7.x line knows what it holds, so ask you before deleting it.
-  - What 0.7.x taught about running in parallel: a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). You chose three lines to run at once (2026-12-06), each in its own task worktree (`git worktree list`):
+  - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2), from step 1;
+  - zoom, font size and other UI details, the requirements change first, for you to confirm;
+  - ask from anywhere on Windows, a trial branch: it may fail, and it is not merged without you.
+- How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 to 3 are built (0.7.7 with migration v25, 0.7.9, 0.7.13), R2 by actions (0.7.20) with its filter and 写回顾 (0.7.21, 0.7.22). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
 ## Roadmap
@@ -26,12 +26,12 @@ Agreed with you on 2026-11-30. Each stage ends when you call the next version ([
    - What 0.9.0 requires is written down and agreed with you before it is called.
 4. **Then 1.0.0, the first build given to other people.**
 
-Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Windows and Linux for ask from anywhere, put off for now (2026-12-05); two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
+Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Linux for ask from anywhere, put off for now (2026-12-05); Windows has a trial branch (In progress); two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
 
 ## Next steps
 
-- What 0.8.x takes first from stage 3 of the roadmap is yours to choose. Everything else in this section is lower priority, and a task for it says which files it changes so it does not cross a line's files.
-- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps, so look again when one fails.
+- The rest of stage 3 waits for your choice of what runs beside the three lines in progress. Everything else in this section is lower priority, and a task for it says which files it changes so it does not cross a line's files.
+- The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun. No cause was found from their logs; since 0.7.19 such a timeout says whether storage was paused, how many tasks were unfinished and the run's steps. When one fails again with enough to pin the cause, fix it (you, 2026-12-06).
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -48,6 +48,8 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - after the measuring of M-1: C3-1;
 
 ## Not verified yet
+
+None of these blocks anything (you, 2026-12-06); you look for problems in daily use.
 
 - On Windows:
   - attachments (phase 1);
@@ -92,7 +94,6 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
-| Confirming the architecture §15.5 wording for answers that build on recaps (0.7.13): the answer instructions name the matching recaps with their key points, three matches in all, a conversation with a summary searched by its summary only. On `proposal/recaps-architecture` (6ac404f); it changes wording, not behaviour | Architecture changes merge only after you confirm | Nothing |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
 | The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |

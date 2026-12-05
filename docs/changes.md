@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.2 · 2026-12-06
+
+- Documents: architecture §15.5, the answer instructions carry the matching recaps with their key points, three matches in all, confirmed by you; STATUS.md names the three lines you chose for 0.8.x and says the Windows CI timeouts are fixed when one shows its cause
+- Try: nothing on screen changed
+- Not verified: nothing beyond the above; this changes documents only
+
 ## 0.8.1 · 2026-12-06
 
 - Documents: STATUS.md says the tags v0.7.1 to v0.8.0 are pushed, as you asked
