@@ -152,10 +152,14 @@ internal sealed unsafe partial class WindowsHotKeyWindow : IHotKeyWindow
 {
     private const string User32 = "user32.dll";
     private const uint WmHotKey = 0x0312;
+    private const uint WmClose = 0x0010;
+    private const uint WmDestroy = 0x0002;
+    private const uint SendAbortIfHung = 0x0002;
     private const nint HwndMessage = -3;
     private static readonly string ClassName = "Mindweave.HotKey." + Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
     private static readonly Dictionary<nint, WindowsHotKeyWindow> Windows = [];
     private static bool _classRegistered;
+    private readonly uint _thread = GetCurrentThreadId();
     private nint _handle;
 
     public WindowsHotKeyWindow()
@@ -187,7 +191,10 @@ internal sealed unsafe partial class WindowsHotKeyWindow : IHotKeyWindow
             throw new InvalidOperationException($"Windows refused the hot key window (error {Marshal.GetLastPInvokeError()}).");
         }
 
-        Windows[_handle] = this;
+        lock (Windows)
+        {
+            Windows[_handle] = this;
+        }
     }
 
     public event EventHandler<int>? HotKey;
@@ -197,20 +204,55 @@ internal sealed unsafe partial class WindowsHotKeyWindow : IHotKeyWindow
 
     public void Unregister(int id) => _ = UnregisterHotKey(_handle, id);
 
+    /// <remarks>
+    /// Only the thread that made the window may destroy it, and destroying it is what frees its hot key. A restore or "erase
+    /// all" disposes the old session from a pool thread while the UI thread waits without blocking, so the window is asked
+    /// to close itself on its own thread, and the next session can then register the same shortcut.
+    /// </remarks>
     public void Dispose()
     {
-        if (_handle != 0)
+        if (_handle == 0)
+        {
+            return;
+        }
+
+        if (GetCurrentThreadId() == _thread)
+        {
+            _ = DestroyWindow(_handle);
+        }
+        else
+        {
+            _ = SendMessageTimeoutW(_handle, WmClose, 0, 0, SendAbortIfHung, 2000, out _);
+        }
+
+        lock (Windows)
         {
             _ = Windows.Remove(_handle);
-            _ = DestroyWindow(_handle);
-            _handle = 0;
         }
+
+        _handle = 0;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint Procedure(nint window, uint message, nint wParam, nint lParam)
     {
-        if (message == WmHotKey && Windows.TryGetValue(window, out var target))
+        WindowsHotKeyWindow? target = null;
+        if (message is WmHotKey or WmDestroy)
+        {
+            lock (Windows)
+            {
+                if (message == WmDestroy)
+                {
+                    _ = Windows.Remove(window);
+                }
+                else
+                {
+                    _ = Windows.TryGetValue(window, out target);
+                }
+            }
+        }
+
+        if (target is not null)
         {
             // The shortcut's own handler catches what fails in it; nothing else here can throw.
             target.HotKey?.Invoke(target, (int)wParam);
@@ -249,6 +291,12 @@ internal sealed unsafe partial class WindowsHotKeyWindow : IHotKeyWindow
     [LibraryImport(User32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DestroyWindow(nint window);
+
+    [LibraryImport(User32)]
+    private static partial nint SendMessageTimeoutW(nint window, uint message, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
 
     [LibraryImport(User32)]
     private static partial nint DefWindowProcW(nint window, uint message, nint wParam, nint lParam);

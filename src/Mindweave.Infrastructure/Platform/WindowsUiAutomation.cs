@@ -116,7 +116,9 @@ internal sealed partial class WindowsUiAutomationText : ISelectedText
         }
         finally
         {
-            // Released now, on this thread, rather than whenever the finalizer runs.
+            // The automation object and the pattern were wrapped as unique instances, so they are released now, on this thread.
+            // The rest came through the generated marshallers, which share wrappers: FinalRelease leaves those to the finalizer.
+            // UI Automation's client objects are free-threaded, so the later release does no harm.
             held.Add(automation);
             if (walker is not null)
             {

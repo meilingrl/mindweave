@@ -30,6 +30,11 @@ internal sealed class RectangleOverlayWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Position = screen.Position;
+
+        // Small at first, so all of it lies on its screen: full screen goes to the screen holding most of the window, and a
+        // default-sized window at the corner of a small screen beside a large one would mostly lie on the large one.
+        Width = 100;
+        Height = 100;
         Background = Brushes.Black;
         Cursor = new Cursor(StandardCursorType.Cross);
         Content = new Panel
