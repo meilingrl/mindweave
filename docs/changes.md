@@ -20,8 +20,8 @@ The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in
 
 ## 0.7.16 · 2026-12-05
 
-- Fixed (health check C3-7): in 设置, a changed cache lifetime, or a changed protocol on a saved model whose capabilities were declared, was put back without a word when Settings was shown again, and a language switch dropped a protocol chosen alone. Both now count as an edit and stay until saved or reset
 - Changed (refactor C3-7): everything typed in the model form is one record, so "unchanged since read", the input carried over a language switch and a reset cannot miss a field
+- Fixed (health check C3-7): in 设置, a changed cache lifetime, or a changed protocol on a saved model whose capabilities were declared, was put back without a word when Settings was shown again, and a language switch dropped a protocol chosen alone. Both now count as an edit and stay until saved or reset
 - Try: `scripts/daily.sh trial`, then 设置 › 模型连接, choose another 协议 without saving, go to 探索 and back to 设置: the choice is still there
 - Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
 
