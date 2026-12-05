@@ -54,13 +54,14 @@ public sealed record SendOutcome(SendRejection? Rejection, ConversationId Conver
     internal static SendOutcome Reject(SendRejection rejection, ConversationId conversation = default) => new(rejection, conversation, null);
 }
 
-/// <param name="CompressedAnswers">Answers whose request sent older context as a summary (shown with a light note).</param>
-/// <param name="ReducedAttachments">Answers whose request sent some attachment as only its summary or parts, and how (requirements §10.4.3).</param>
+/// <param name="ReducedAttachments">
+/// Answers whose request sent some attachment not as it is, and how (requirements §10.4.3). An answer shows only its own
+/// question's; how earlier attachments go is in the context details (<see cref="ContextUsage.Attachments"/>).
+/// </param>
 /// <param name="Runs">Answers that were runs (requirements §10.4.4): their steps and the limit reached, for the activity line.</param>
 public sealed record ConversationContent(
     Conversation Conversation,
     IReadOnlyList<Message> Messages,
-    IReadOnlySet<MessageId>? CompressedAnswers = null,
     IReadOnlyDictionary<MessageId, IReadOnlyList<ResourceInput>>? ReducedAttachments = null,
     IReadOnlyDictionary<MessageId, RunRecord>? Runs = null);
 
@@ -218,10 +219,9 @@ public sealed partial class ConversationService : IConversations
         }
 
         var messages = await _store.GetMessagesAsync(id, cancellationToken).ConfigureAwait(false);
-        var compressed = await _summaries.CompressedAnswersAsync(id, cancellationToken).ConfigureAwait(false);
         var reduced = await _resourceStore.ReducedInputsAsync(id, cancellationToken).ConfigureAwait(false);
         var runs = await _runs.RunsAsync(id, cancellationToken).ConfigureAwait(false);
-        return new ConversationContent(conversation, messages, compressed, reduced, runs);
+        return new ConversationContent(conversation, messages, reduced, runs);
     }
 
     public LiveAnswer? Observe(MessageId answer) => _generation.Observe(answer);
@@ -294,9 +294,10 @@ public sealed partial class ConversationService : IConversations
         var sentRaw = plan.RawItems.Sum(i => TokenEstimator.Message(i.Text));
         var estimate = plan.EstimatedTokens - TokenEstimator.PerRequest + instructions + tools;
         var sent = budget.Predict(estimate);
-        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed || plan.IsResourceReduced, false)
+        return new ContextUsage(sent, full, budget.AvailableTokens, plan.IsCompressed, false)
         {
             Parts = ContextUsage.Share(PartsOf([.. plan.RawItems], [(ContextUsageKind.ContextSummaries, summaries)], plan.EstimatedTokens - TokenEstimator.PerRequest - sentRaw - summaries), sent),
+            Attachments = [.. ResourceContext.InputsOf(plan).Where(r => r.Form is not (ResourceForm.Whole or ResourceForm.Image))],
         };
 
         List<(ContextUsageKind Kind, int Estimate)> PartsOf(IReadOnlyList<ContextItem> sentItems, IReadOnlyList<(ContextUsageKind Kind, int Estimate)> others, int attached) =>
@@ -888,19 +889,19 @@ public sealed partial class ConversationService : IConversations
         var question = own.LastOrDefault(m => m.Role == MessageRole.User) is { } last ? ContentBlocks.TypedTextOf(last.Blocks) : string.Empty;
         var candidates = await _resources.CandidatesAsync(BranchContext.Assemble(ancestors, segment, phrases), question, model, cancellationToken).ConfigureAwait(false);
         // The answer instructions open every answer request and count in its budget (architecture §15.5), with the personal
-        // note; a branch from a selected passage gets its own part, and the titles of matching summaries go with the
-        // question (requirements §10.9).
+        // note; a branch from a selected passage gets its own part, and the titles of matching summaries and the key points
+        // of matching recaps go with the question (requirements §10.9, §10.10.7).
         var branch = !string.IsNullOrWhiteSpace(segment.Quote);
-        var titles = forQuestion ? await MatchingTitlesAsync(conversation, ancestors, segment, question, cancellationToken).ConfigureAwait(false) : [];
+        var matches = forQuestion ? await MatchingAsync(conversation, ancestors, segment, question, cancellationToken).ConfigureAwait(false) : [];
         var inputs = new ContextInputs(ancestors, segment, candidates)
         {
             Instructions = AnswerPrompt.Opening(await PersonalNoteAsync(cancellationToken).ConfigureAwait(false)),
-            Note = AnswerPrompt.RequestPart(branch, titles),
+            Note = AnswerPrompt.RequestPart(branch, matches),
         };
         var outcome = Plan(inputs);
 
-        // Short of room, the titles are left out before anything is compressed or cut (requirements §10.9, §9.6).
-        if (titles.Count > 0 && (outcome.Plan is not { } full || full.IsCompressed || full.IsResourceReduced))
+        // Short of room, the matches are left out before anything is compressed or cut (requirements §10.9, §9.6).
+        if (matches.Count > 0 && (outcome.Plan is not { } full || full.IsCompressed || full.IsResourceReduced))
         {
             var without = inputs with { Note = AnswerPrompt.BranchPart(branch) };
             if (Plan(without) is { Plan: not null } fits)
@@ -929,11 +930,11 @@ public sealed partial class ConversationService : IConversations
     }
 
     /// <summary>
-    /// The titles of the workspace's summaries that match the question (requirements §10.9), searched by the follow-up rule
-    /// (L9, <see cref="Tools.WebRun.SummaryQuery"/>). The summaries of this conversation and its ancestors are left out: their
-    /// text is in the request already. A search that fails leaves the titles out, with no error shown.
+    /// The workspace's summaries and recaps that match the question (requirements §10.9, §10.10.7), searched by the
+    /// follow-up rule (L9, <see cref="Tools.WebRun.SummaryQuery"/>). Those of this conversation and its ancestors are left
+    /// out: their text is in the request already. A search that fails leaves the matches out, with no error shown.
     /// </summary>
-    private async Task<IReadOnlyList<string>> MatchingTitlesAsync(
+    private async Task<IReadOnlyList<Summaries.KnownMatch>> MatchingAsync(
         Conversation conversation, IReadOnlyList<ContextSegment> ancestors, ContextSegment own, string question, CancellationToken cancellationToken)
     {
         try
@@ -941,7 +942,7 @@ public sealed partial class ConversationService : IConversations
             var questions = own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
             var previous = questions.Count > 1 ? questions[^2] : null;
             var query = Tools.WebRun.SummaryQuery(question, conversation.Title, own.Quote, previous);
-            return await _matching.TitlesAsync(conversation.WorkspaceId, query, [.. ancestors.Select(a => a.Conversation), conversation.Id], cancellationToken).ConfigureAwait(false);
+            return await _matching.MatchesAsync(conversation.WorkspaceId, query, [.. ancestors.Select(a => a.Conversation), conversation.Id], cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -953,7 +954,7 @@ public sealed partial class ConversationService : IConversations
     [LoggerMessage(Level = LogLevel.Warning, Message = "The personal note could not be read; the request goes without it")]
     private static partial void LogPersonalNoteUnread(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The search for matching summaries failed for conversation {ConversationId}; the answer goes without their titles")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The search for matching summaries and recaps failed for conversation {ConversationId}; the answer goes without them")]
     private static partial void LogSummarySearchFailed(ILogger logger, Exception exception, ConversationId conversationId);
 
     /// <summary>Share of the input space a run's context plan leaves for tool results and later rounds (L8).</summary>

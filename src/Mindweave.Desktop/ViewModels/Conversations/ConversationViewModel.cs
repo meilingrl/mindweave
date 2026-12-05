@@ -219,7 +219,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     public string? ContextUsageText => ContextUsage is { } usage ? UiText.ContextUsage(usage) : null;
 
     /// <summary>Near the limit, compressed, or over it: shown with emphasis rather than as a quiet note.</summary>
-    public bool ContextIsTight => ContextUsage is { } usage && (usage.TooLong || usage.Compressed || usage.Fraction >= 0.8);
+    public bool ContextIsTight => ContextUsage is { } usage
+        && (usage.TooLong || usage.Compressed || usage.Fraction >= 0.8 || usage.Attachments.Any(a => a.Form is Core.Context.ResourceForm.Summary or Core.Context.ResourceForm.ImageOmitted));
 
     /// <summary>
     /// Core storage is failing (requirements §9.3): asking, retrying, branching and summarizing are disabled with the

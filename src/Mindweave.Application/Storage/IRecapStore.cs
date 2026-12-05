@@ -43,6 +43,12 @@ public interface IRecapStore
     /// </summary>
     Task<IReadOnlyList<WaitingQuestion>> OpenQuestionsAsync(WorkspaceId workspace, int limit, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The key points of every recap of the workspace, with its conversation's title, for the search before an answer
+    /// (requirements §10.10.7). As with summaries, those of archived conversations are included.
+    /// </summary>
+    Task<IReadOnlyList<RecapPoints>> KeyPointsAsync(WorkspaceId workspace, CancellationToken cancellationToken);
+
     /// <summary>For each conversation of the workspace that has a recap, how many of its questions are open.</summary>
     Task<IReadOnlyDictionary<ConversationId, RecapMark>> MarksAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 
