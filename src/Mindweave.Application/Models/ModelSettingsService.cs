@@ -154,12 +154,12 @@ public sealed partial class ModelSettingsService(
     IModelSettingsStore store,
     ICredentialStore credentials,
     IChatClient client,
+    IEmbeddingClient embeddings,
     IClock clock,
     RetiredCredentials retired,
     Conversations.GenerationCoordinator generation,
     Diagnostics.KnownSecrets secrets,
-    ILogger<ModelSettingsService> logger,
-    IEmbeddingClient? embeddings = null) : IModelSettings
+    ILogger<ModelSettingsService> logger) : IModelSettings
 {
     public event EventHandler? Changed;
 
@@ -629,11 +629,6 @@ public sealed partial class ModelSettingsService(
         string? requestId = null;
         try
         {
-            if (embeddings is null)
-            {
-                throw new ChatClientException(Core.Conversations.GenerationErrorKind.InvalidResponse, "This build cannot send embedding requests.");
-            }
-
             var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
             secrets.Add(key);
             var snapshot = new ModelSnapshot("connection-test", normalized, protocol, name, "connection-test", null, ModelCapabilities.DefaultsFor(protocol));

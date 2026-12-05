@@ -17,7 +17,7 @@ namespace Mindweave.Application.Tools;
 /// search by meaning (requirements §10.11.3, item 7) the chunks are also searched by meaning, and the two rankings are merged
 /// by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
-public sealed partial class SearchAttachmentsTool(IResourceStore resources, MeaningSearch.MeaningSearchService? meaning = null) : ITool
+public sealed partial class SearchAttachmentsTool(IResourceStore resources, MeaningSearch.MeaningSearchService meaning) : ITool
 {
     public const string ToolName = "search_attachments";
 
@@ -151,9 +151,7 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
             return Nothing(query, MeaningSearch.MeaningOutcome.NotUsed);
         }
 
-        var byMeaning = meaning is null
-            ? MeaningSearch.MeaningResult.NotUsed
-            : await meaning.ChunksAsync(scope.Workspace, inScope, query, MaxHits * 2, cancellationToken).ConfigureAwait(false);
+        var byMeaning = await meaning.ChunksAsync(scope.Workspace, inScope, query, MaxHits * 2, cancellationToken).ConfigureAwait(false);
         var ranked = fts is null ? new Dictionary<ResourceId, IReadOnlyList<int>>() : await resources.SearchChunksAsync(inScope, fts, cancellationToken).ConfigureAwait(false);
         if (ranked.Count == 0 && byMeaning.Hits.Count == 0)
         {

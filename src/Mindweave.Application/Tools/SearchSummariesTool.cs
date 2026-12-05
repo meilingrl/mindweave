@@ -16,7 +16,7 @@ namespace Mindweave.Application.Tools;
 /// With a model for search by meaning (requirements §10.11.3, item 7) the same words are also searched by meaning, and the two
 /// rankings are merged by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
-public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.MeaningSearchService? meaning = null) : ITool
+public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.MeaningSearchService meaning) : ITool
 {
     public const string ToolName = "search_summaries";
 
@@ -76,9 +76,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
         var terms = ToolArguments.Terms(query);
-        var byMeaning = meaning is null
-            ? MeaningSearch.MeaningResult.NotUsed
-            : await meaning.SummariesAsync(scope.Workspace, query, MaxHits * 4, cancellationToken).ConfigureAwait(false);
+        var byMeaning = await meaning.SummariesAsync(scope.Workspace, query, MaxHits * 4, cancellationToken).ConfigureAwait(false);
         if (terms.Count == 0 && byMeaning.Hits.Count == 0)
         {
             return Nothing(query, byMeaning.Outcome);

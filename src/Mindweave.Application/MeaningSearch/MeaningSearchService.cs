@@ -51,7 +51,7 @@ public sealed partial class MeaningSearchService(
     EmbeddingRequests requests,
     MeaningSearchOptions options,
     ILogger<MeaningSearchService> logger,
-    MeaningIndex? index = null)
+    MeaningIndex index)
 {
     /// <summary>The parts of the workspace's current summaries closest to <paramref name="query"/> (owner: the summary version).</summary>
     public Task<MeaningResult> SummariesAsync(WorkspaceId workspace, string query, int limit, CancellationToken cancellationToken) =>
@@ -120,7 +120,7 @@ public sealed partial class MeaningSearchService(
         {
             LogUnfit(logger, unfit.Count);
             await store.DeleteAsync(unfit, cancellationToken).ConfigureAwait(false);
-            index?.Notice();
+            index.Notice();
         }
 
         return new MeaningResult(MeaningOutcome.Used, [.. hits.Where(h => !unfit.Contains((h.Kind, h.Owner))).OrderByDescending(h => h.Score).Take(limit)]);
