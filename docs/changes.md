@@ -18,6 +18,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.7.16 · 2026-12-05
+
+- Fixed (health check C3-7): in 设置, a changed cache lifetime, or a changed protocol on a saved model whose capabilities were declared, was put back without a word when Settings was shown again, and a language switch dropped a protocol chosen alone. Both now count as an edit and stay until saved or reset
+- Changed (refactor C3-7): everything typed in the model form is one record, so "unchanged since read", the input carried over a language switch and a reset cannot miss a field
+- Try: `scripts/daily.sh trial`, then 设置 › 模型连接, choose another 协议 without saving, go to 探索 and back to 设置: the choice is still there
+- Not verified: Windows, until CI runs on this push. No migration: the schema stays v26
+
 ## 0.7.15 · 2026-12-05
 
 - Changed where the context notes are (requirements §9.6, §10.4.3 v0.51, D-062): that earlier conversation went as a context summary, and how earlier attachments went out, are no longer noted under each answer. The context details behind the context ring say them in their rows: 「上下文摘要 · 完整约 96K」 and 「附件 · 2 个未发原件」, short and muted, with the whole in each row's tooltip

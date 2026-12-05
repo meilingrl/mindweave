@@ -32,8 +32,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 ## Next steps
 
 - The two main lines above come first. Everything else in this section is lower priority: it is done while a line waits or between merges, never ahead of a line, and a task for it says which files it changes so it does not cross a line's files.
-- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): C3-7; the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 and the `Notify.All` conversion; the two detail to-dos of 2026-12-03. The lines below say who does which.
-- C3-7, the model form's snapshot record; it also fixes a changed protocol or cache lifetime being lost when Settings is shown again. It touches only the connection form. Next, by the collapsing-branches session, then the two flaky-test items below.
+- Done within 0.7.x, before 0.8.0 (you, 2026-12-05): the Windows CI timeouts and the McpRunFlowTests flake; the rest of C3-5 and the `Notify.All` conversion; the two detail to-dos of 2026-12-03. The lines below say who does which.
 - The Windows CI timeouts seen on 5f7cc1f, in the run path: WebRunFlowTests (two tests), RunEndingTests and "Answer … is Streaming"; VeryLongConversationTests on 6b81329. They passed on rerun; worth a look of their own.
 - A flaky test on macOS: McpRunFlowTests' test of a server that cannot start failed once with "Broken pipe" before the handshake (2026-12-05, on `task/quoting`) and passed on rerun; worth a look with the Windows timeouts. ArchiveFlowTests' test of deleting a branch with retries and regenerations failed the same way once (2026-12-05, on `task/collapsing-branches`: fewer than 9 rows before the delete).
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
