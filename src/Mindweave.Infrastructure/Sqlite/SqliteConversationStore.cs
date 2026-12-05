@@ -12,7 +12,7 @@ namespace Mindweave.Infrastructure.Sqlite;
 internal sealed class SqliteConversationStore(SqliteDatabase database) : IConversationStore
 {
     private const string MessageColumns =
-        "id, conversation_id, seq, role, state, revision, supersedes_id, error_kind, error_detail, created_at, completed_at";
+        "id, conversation_id, seq, role, state, revision, supersedes_id, error_kind, error_detail, created_at, completed_at, taken_back_at";
 
     public Task<IReadOnlyList<ConversationSummary>> ListAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ConversationSummary>>(
@@ -433,7 +433,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     {
         connection.Execute(transaction, $"""
             INSERT INTO message ({MessageColumns})
-            VALUES ($id, $conv, $seq, $role, $state, $rev, $sup, $kind, $detail, $created, $completed);
+            VALUES ($id, $conv, $seq, $role, $state, $rev, $sup, $kind, $detail, $created, $completed, $taken);
             """,
             ("$id", m.Id.ToString()),
             ("$conv", m.ConversationId.ToString()),
@@ -445,7 +445,8 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             ("$kind", m.ErrorKind is { } k ? SqlNames.Of(k) : null),
             ("$detail", m.ErrorDetail),
             ("$created", m.CreatedAt.Ms()),
-            ("$completed", m.CompletedAt?.Ms()));
+            ("$completed", m.CompletedAt?.Ms()),
+            ("$taken", m.TakenBackAt?.Ms()));
         ReplaceBlocks(connection, transaction, m.Id, m.Blocks);
     }
 
@@ -694,7 +695,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             }
         }
 
-        using var messages = connection.Command(transaction, $"SELECT {MessageColumns}, taken_back_at FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
+        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
         using var row = messages.ExecuteReader();
         var result = new List<Message>();
         while (row.Read())

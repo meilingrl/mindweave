@@ -113,6 +113,29 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await b.WaitForAnswerAsync(asked.Answer!.Value);
     }
 
+    /// <summary>A question taken back (D-061) travels with its mark, and its time; saved again, the document is as it was.</summary>
+    [Fact]
+    public async Task A_question_taken_back_arrives_still_taken_back()
+    {
+        await using var a = await ChatHarness.StartAsync(model: ToolModel);
+        var (conversation, _) = await a.RootWithAnswerAsync("The question that stands?");
+        a.Client.Fail(GenerationErrorKind.Network, "connection reset", ["Half"]);
+        var failed = await a.Conversations.AskAsync(conversation, "The question taken back?", Ct);
+        await a.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await a.Store.GetMessagesAsync(conversation, Ct))[^2];
+        var at = DateTimeOffset.FromUnixTimeMilliseconds(1_765_000_000_000);
+        await a.Store.TakeBackAsync(conversation, question.Id, at, Ct);
+        var first = await SaveAsync(a, "a");
+        Assert.Contains("\"taken_back_at\"", Document(first, a.Workspace), StringComparison.Ordinal);
+
+        await using var b = await ChatHarness.StartAsync(model: ToolModel);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, first), Ct)).Status);
+
+        var arrived = await b.Store.GetMessagesAsync(conversation, Ct);
+        Assert.Equal([null, null, at, null], arrived.Select(m => m.TakenBackAt));
+        Assert.Equal(Document(first, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
+    }
+
     /// <summary>Scenario 5: the same package again adds nothing and changes nothing.</summary>
     [Fact]
     public async Task The_same_backup_again_changes_nothing()

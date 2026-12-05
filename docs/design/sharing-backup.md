@@ -185,7 +185,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
    - a conversation: `title_by_user`, `archived`, `received` (the share's title and when it came). Its `name` is the stored title, absent when it has none; a share's `name` is the name the app shows;
    - a branch source: always its stored anchor, `block` also without an offset, and `at`;
    - a conversation's content: `summary_history` (node, name, name_source, base_title, current, created_at, and every saved version with seq, title, short_title, body, to_seq, origin, baseline, model, at and `read`). `summary` still holds the current version;
-   - a message: `created_at`, `completed_at`, `supersedes`, `error`, `model`, `blocks` and `run` (limit_reached, and each step's ordinal, kind, state, times, call id, tool, risk, input, result, error and approval);
+   - a message: `created_at`, `completed_at`, `supersedes`, `taken_back_at` (a question taken back, D-061), `error`, `model`, `blocks` and `run` (limit_reached, and each step's ordinal, kind, state, times, call id, tool, risk, input, result, error and approval);
    - each block by its `type`: `text`, `attachment` (the resource), `absent_attachment`, `tool_call`, `tool_result` (with its findings), `activity`, `citation` (with fetched_at, resource, start, end, target). A new kind of block has no form until one is added on purpose (a test lists the kinds);
    - a resource: id, conversation, hash, media_type, size, origin, name, source_url, provenance, created_at, `text`, `text_truncated`, `text_producer`, and `original`: `present`, `missing` or `damaged`;
    - a summary link: `id`, `origin`, `at`.

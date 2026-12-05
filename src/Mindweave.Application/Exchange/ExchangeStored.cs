@@ -27,6 +27,9 @@ public sealed record ExchangeStoredMessage(IReadOnlyList<ContentBlock> Blocks, D
     /// <summary>The answer this attempt replaced, as stored.</summary>
     public MessageId? Supersedes { get; init; }
 
+    /// <summary>When a question was taken back (requirements v0.50 §6.2, D-061); never on an answer.</summary>
+    public DateTimeOffset? TakenBackAt { get; init; }
+
     /// <summary>Why an answer failed; its detail stays home, since it can name a connection's address.</summary>
     public GenerationErrorKind? Error { get; init; }
 
