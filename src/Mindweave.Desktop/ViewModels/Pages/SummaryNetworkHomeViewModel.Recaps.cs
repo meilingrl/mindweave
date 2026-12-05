@@ -56,6 +56,46 @@ public sealed partial class SummaryNetworkHomeViewModel
     [ObservableProperty]
     public partial RecapDetail? Recap { get; private set; }
 
+    private HashSet<ConversationId> _withRecap = [];
+
+    /// <summary>
+    /// The 有回顾 filter (requirements §10.10.4, return-and-review.md R2): while it is on, the dots without a recap and their
+    /// lines fade as the rest does around a selected dot with links, and a search finds only dots with a recap. Nothing
+    /// moves. It is off each time the page opens.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRecapFilterOn { get; set; }
+
+    /// <summary>How many dots have a recap: what the filter keeps, said on it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsRecapFilter), nameof(RecapFilterText))]
+    public partial int RecapCount { get; private set; }
+
+    /// <summary>The filter shows while any dot has a recap, beside the search; the list has no dots to fade.</summary>
+    public bool ShowsRecapFilter => RecapCount > 0 && !IsListView;
+
+    public string RecapFilterText => UiText.RecapFilter(RecapCount);
+
+    /// <summary>The dots the filter keeps while it is on; null while it is off.</summary>
+    public IReadOnlySet<ConversationId>? Kept => IsRecapFilterOn ? _withRecap : null;
+
+    partial void OnIsRecapFilterOnChanged(bool value)
+    {
+        Matches = FindMatches();
+        ViewChanged?.Invoke(this, false);
+    }
+
+    /// <summary>After each build: the dots with a recap. When none is left the filter has nothing to keep, and goes off.</summary>
+    private void CountRecaps()
+    {
+        _withRecap = [.. Nodes.Where(n => n.HasRecap).Select(n => n.Id)];
+        RecapCount = _withRecap.Count;
+        if (RecapCount == 0)
+        {
+            IsRecapFilterOn = false;
+        }
+    }
+
     /// <summary>The latest load of the selected dot's recap (tests).</summary>
     internal Task RecapLoaded { get; private set; } = Task.CompletedTask;
 

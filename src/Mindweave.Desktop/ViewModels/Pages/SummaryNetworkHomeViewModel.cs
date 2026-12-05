@@ -754,6 +754,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         }
 
         OnPropertyChanged(nameof(ShowsRecommendationLegend));
+        OnPropertyChanged(nameof(ShowsRecapFilter));
         OnPropertyChanged(nameof(ShowsLinkLegend));
         OnPropertyChanged(nameof(ShowsSuggestionLegend));
         OnPropertyChanged(nameof(ShowsSuggestionsInDetails));
@@ -773,7 +774,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private HashSet<ConversationId> FindMatches()
     {
         var text = SearchText.Trim();
-        return text.Length == 0 ? [] : [.. Session.Projection.Nodes.Where(n => Session.Positions.ContainsKey(n.Conversation) && IsMatch(n, text)).Select(n => n.Conversation)];
+        var kept = Kept;
+        return text.Length == 0 ? [] : [.. Session.Projection.Nodes
+            .Where(n => Session.Positions.ContainsKey(n.Conversation) && IsMatch(n, text) && (kept is null || kept.Contains(n.Conversation)))
+            .Select(n => n.Conversation)];
     }
 
     /// <summary>The selected dot and its sources, following each dot's parent edge to the top.</summary>
@@ -1140,9 +1144,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         Nodes = [.. Session.Projection.Nodes.Where(n => positions.ContainsKey(n.Conversation)).Select(n => new NodeView(
             n.Conversation, n.ShortTitle, n.DisplayName, positions[n.Conversation].X, positions[n.Conversation].Y, n.Markers.Unread, n.Markers.HasCandidate, SummaryNetworkLayout.LabelWidth(SummaryNetworkLayout.Label(n.ShortTitle, n.Markers.HasCandidate)),
             n.HasSummary, parents.TryGetValue(n.Conversation, out var parent) && positions.ContainsKey(parent) ? parent : null, n.Conversation == n.Root, n.Weight, n.CreatedAt,
-            placed.GetValueOrDefault(n.Conversation), dated.Contains(n.Conversation)) { Unexplored = n.IsUnexplored, HasOpenQuestions = n.HasOpenQuestions, OpenMark = n.HasOpenQuestions ? Session.OpenMark : OpenQuestionMark.None })];
+            placed.GetValueOrDefault(n.Conversation), dated.Contains(n.Conversation)) { Unexplored = n.IsUnexplored, HasOpenQuestions = n.HasOpenQuestions, HasRecap = n.HasRecap, OpenMark = n.HasOpenQuestions ? Session.OpenMark : OpenQuestionMark.None })];
         ShowsUnexploredLegend = Nodes.Any(n => n.Unexplored);
         ShowsOpenQuestionsLegend = Nodes.Any(n => n.HasOpenQuestions);
+        CountRecaps();
         OpenMark = Session.OpenMark;
         Edges = [.. Session.Projection.Edges.Where(e => positions.ContainsKey(e.From) && positions.ContainsKey(e.To)).Select(e => new EdgeView(
             e.From, e.To, positions[e.From].X, positions[e.From].Y, positions[e.To].X, positions[e.To].Y, e.Kind,
