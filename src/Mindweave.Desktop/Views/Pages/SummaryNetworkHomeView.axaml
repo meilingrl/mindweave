@@ -222,6 +222,24 @@
                        IsVisible="{Binding Recap.IsOlder, FallbackValue=False}" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapCaption}" />
           </StackPanel>
+          <!-- 写回顾 on request (§10.10.8), a block of its own: the action, or the shared request lines (C3-6) while it runs and
+               when it wrote nothing (why, with 重试 or the way to 设置), or that the recap already covers the last answer.
+               Not for an archived conversation. -->
+          <StackPanel Name="RecapRequest" Spacing="2" IsVisible="{Binding ShowsRecapRequest}">
+            <Button Name="WriteRecapButton" Classes="quiet small" HorizontalAlignment="Left" Command="{Binding WriteRecapCommand}"
+                    IsVisible="{Binding CanWriteRecap}" ToolTip.Tip="{x:Static t:UiText.WriteRecapTip}"
+                    AutomationProperties.Name="{x:Static t:UiText.WriteRecap}" AutomationProperties.HelpText="{x:Static t:UiText.WriteRecapTip}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
+                <TextBlock Text="{x:Static t:UiText.WriteRecap}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Panel IsVisible="{Binding ShowsRecapHints}">
+              <views:HintRequestView Name="RecapHints" DataContext="{Binding RecapHints}" />
+            </Panel>
+            <TextBlock Name="RecapRequestStatus" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding RecapRequestStatus}"
+                       IsVisible="{Binding RecapRequestStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
           <StackPanel Spacing="3">
             <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.SourcePathHeading}" />
             <!-- Root first; unsummarized conversations are muted and say so, never passing for summaries (§11). -->

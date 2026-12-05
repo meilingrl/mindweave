@@ -6,19 +6,26 @@ using Mindweave.Desktop.Services;
 
 namespace Mindweave.Desktop.ViewModels;
 
-/// <summary>What a page says about one kind of hint: its problem text, the quiet line for a background failure, the two busy lines and the retry button's name.</summary>
+/// <summary>
+/// What a page says about one kind of hint: its problem text, the quiet line for a background failure, the two busy lines
+/// and the retry button's name. <paramref name="Problem"/> is for recommendations; a request with an outcome of its own
+/// (写回顾) says it through <see cref="HintRequest.RunAsync{TOutcome}"/> and leaves it null.
+/// </summary>
 public sealed record HintTexts(
-    Func<RecommendationProblem, GenerationErrorKind?, string> Problem,
+    Func<RecommendationProblem, GenerationErrorKind?, string>? Problem,
     string QuietFailure,
     string Running,
     string Preparing,
     string RetryName);
 
+/// <summary>Why a request brought nothing new, and whether 重试 or the way to 设置 follows it.</summary>
+public sealed record HintNote(string Text, bool CanRetry, bool NeedsSettings);
+
 /// <summary>
 /// A request for hints asked of the model, as a page shows it (requirements §10.3 common rules; health review C3-6): a
 /// line while it runs or while the background prepares and nothing is shown yet, then, when nothing new came, why, with
 /// 重试 or the way to 设置. A background failure is said quietly, and only while the user's own request said nothing.
-/// The new exploration page and the network's recommended nodes each hold one; <see cref="Views.HintRequestView"/> draws it.
+/// The new exploration page, the network's recommended nodes and its 写回顾 each hold one; <see cref="Views.HintRequestView"/> draws it.
 /// </summary>
 public sealed partial class HintRequest : ViewModelBase
 {
@@ -74,24 +81,34 @@ public sealed partial class HintRequest : ViewModelBase
     /// <paramref name="gone"/>, <paramref name="reload"/> shows what came before the running line goes, so the old hints
     /// never show alone in between, and a problem is said.
     /// </summary>
-    public async Task RunAsync(Func<Task<RecommendationOutcome>> ask, Func<Task> reload, Func<bool> gone)
+    public Task RunAsync(Func<Task<RecommendationOutcome>> ask, Func<Task> reload, Func<bool> gone) =>
+        RunAsync(ask, static () => RecommendationOutcome.Refused(RecommendationProblem.Failed), NoteOf, reload, gone);
+
+    /// <summary>
+    /// As the recommendations' request, for a request with an outcome of its own: <paramref name="failed"/> stands for a
+    /// request that threw, and <paramref name="note"/> says an outcome, or null when there is nothing to say.
+    /// </summary>
+    public async Task RunAsync<TOutcome>(
+        Func<Task<TOutcome>> ask, Func<TOutcome> failed, Func<TOutcome, HintNote?> note, Func<Task> reload, Func<bool> gone)
     {
         ArgumentNullException.ThrowIfNull(ask);
+        ArgumentNullException.ThrowIfNull(failed);
+        ArgumentNullException.ThrowIfNull(note);
         ArgumentNullException.ThrowIfNull(reload);
         ArgumentNullException.ThrowIfNull(gone);
         IsRunning = true;
         Clear();
-        RecommendationOutcome outcome;
+        TOutcome outcome;
         try
         {
             outcome = await ask();
         }
-#pragma warning disable CA1031 // A recommendation is a hint: any failure is said beside it and can be retried.
+#pragma warning disable CA1031 // A hint: any failure is said beside it and can be retried.
         catch (Exception swallowed)
 #pragma warning restore CA1031
         {
             DesktopLog.Swallowed(swallowed);
-            outcome = RecommendationOutcome.Refused(RecommendationProblem.Failed);
+            outcome = failed();
         }
 
         if (gone())
@@ -102,12 +119,26 @@ public sealed partial class HintRequest : ViewModelBase
 
         await reload();
         IsRunning = false;
-        if (outcome.Problem is { } problem and not RecommendationProblem.Cancelled and not RecommendationProblem.Disabled)
+        if (note(outcome) is { } said)
         {
-            Note = _texts.Problem(problem, outcome.Error);
-            CanRetry = problem is RecommendationProblem.Failed or RecommendationProblem.Empty or RecommendationProblem.StoragePaused;
-            NeedsSettings = problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials;
+            Note = said.Text;
+            CanRetry = said.CanRetry;
+            NeedsSettings = said.NeedsSettings;
         }
+    }
+
+    private HintNote? NoteOf(RecommendationOutcome outcome)
+    {
+        if (outcome.Problem is not { } problem || problem is RecommendationProblem.Cancelled or RecommendationProblem.Disabled)
+        {
+            return null;
+        }
+
+        var text = _texts.Problem ?? throw new InvalidOperationException("A recommendation request needs its problem text.");
+        return new HintNote(
+            text(problem, outcome.Error),
+            CanRetry: problem is RecommendationProblem.Failed or RecommendationProblem.Empty or RecommendationProblem.StoragePaused,
+            NeedsSettings: problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials);
     }
 
     /// <summary>
