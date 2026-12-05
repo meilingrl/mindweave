@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.47  
+**Version:** v0.49  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -142,6 +142,14 @@ The first release has no 3D, and does not introduce 3D fields, camera configurat
 4. Automatic titles can be changed, and a failure to generate content should not cause an existing conversation to be lost.
 
 Root conversations and branch conversations use the same chat interface. The sidebar and the overall style take Codex as a reference: they use titles, hierarchy and light status marks, not a permanent “生成中／已完成” (Generating / Done) text label on each row. Failures and necessary actions should still be clearly visible.
+
+Folding branches in the sidebar (v0.49) [user confirmed · 2026-12-05]:
+
+1. A conversation that has branches can be folded from its row in the sidebar. Everything below it, branches of branches included, is then hidden under its row until it is unfolded. Folding changes only what the sidebar shows; nothing is moved, archived or deleted. On the focused row, → unfolds and ← folds.
+2. Nothing folds by itself. New conversations and new branches start unfolded, and only the user folds.
+3. The open conversation's row is always visible. Opening a conversation from elsewhere (the summary network, a branch entry, “返回来源” (Back to source), a notice, or a new branch made in a folded conversation) unfolds the rows above it, and they stay unfolded.
+4. Multi-select works on the rows that can be seen. A Shift click selects only visible rows. A selected folded row stands for everything below it, as a selected parent already does when archiving or deleting. Folding a row unticks the ticked rows it hides, so the selection never counts rows the user cannot see.
+5. The folds are kept per workspace, across restarts. A conversation that no longer exists drops out of them.
 
 ### 6.2 Creating a branch from the original text
 
@@ -1223,5 +1231,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.45 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-055): a recap is written in the language of its conversation, not in the interface language (§10.10).
 - **v0.46 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-056): the user chooses how a conversation with questions left open is marked in the summary network, a dashed ring (the default), a small open circle or no mark, in the network's legend; the choice is kept (§10.10.4, and the note on node marks in §7.1).
 - **v0.47 · 2026-12-04:** Following the user's decision of 2026-12-04 (D-057): Settings say what a feature that uses the AI does and that it may cost a little, not which content it reads or when it runs (§9.4); §10.3, §10.9 and §10.10 follow. Where content goes to another connection, Settings still say so first (§10.11).
+- **v0.49 · 2026-12-05:** Following the user's decisions of 2026-12-05 on collapsing branches (questions Q4–Q7): a conversation with branches can be folded in the sidebar; nothing folds by itself; opening a conversation from elsewhere unfolds the rows above it; multi-select works on visible rows; the folds are kept per workspace (§6.1). Does not change the first-release scope and acceptance; no migration (the folds are a preference).
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
