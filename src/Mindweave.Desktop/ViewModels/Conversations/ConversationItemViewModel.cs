@@ -23,7 +23,7 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMarker), nameof(IsGenerating), nameof(NeedsAttention), nameof(IsUnread), nameof(MarkerHint), nameof(HelpText))]
     [NotifyPropertyChangedFor(nameof(ShownMark), nameof(ShowsSpinner), nameof(ShowsAttention), nameof(ShowsUnreadDot), nameof(ShownMarkerHint))]
-    [NotifyPropertyChangedFor(nameof(SummarizeBlockedReason), nameof(CanSummarize), nameof(ArchiveBlockedReason), nameof(CanArchive), nameof(DeleteBlockedReason), nameof(CanDelete))]
+    [NotifyPropertyChangedFor(nameof(SummarizeBlockedReason), nameof(CanSummarize), nameof(WriteRecapBlockedReason), nameof(CanWriteRecap), nameof(ArchiveBlockedReason), nameof(CanArchive), nameof(DeleteBlockedReason), nameof(CanDelete))]
     [NotifyPropertyChangedFor(nameof(ContinueBlockedReason), nameof(CanContinue))]
     public partial ConversationMark Mark { get; set; }
 
@@ -130,7 +130,7 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
 
     /// <summary>Storage takes no writes (requirements §9.3): every entry that writes is disabled.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RenameBlockedReason), nameof(CanRename), nameof(SummarizeBlockedReason), nameof(CanSummarize))]
+    [NotifyPropertyChangedFor(nameof(RenameBlockedReason), nameof(CanRename), nameof(SummarizeBlockedReason), nameof(CanSummarize), nameof(WriteRecapBlockedReason), nameof(CanWriteRecap))]
     [NotifyPropertyChangedFor(nameof(ArchiveBlockedReason), nameof(CanArchive), nameof(DeleteBlockedReason), nameof(CanDelete))]
     [NotifyPropertyChangedFor(nameof(ContinueBlockedReason), nameof(CanContinue))]
     public partial bool IsStoragePaused { get; set; }
@@ -152,6 +152,14 @@ public sealed partial class ConversationItemViewModel(ConversationId id, Convers
         : null;
 
     public bool CanSummarize => SummarizeBlockedReason is null;
+
+    /// <summary>写回顾 waits while an answer of it is still growing: the recap covers finished answers only (§10.10.8).</summary>
+    public string? WriteRecapBlockedReason =>
+        IsStoragePaused ? UiText.RowStoragePaused
+        : Mark == ConversationMark.Answering ? UiText.RecapAnswerRunning
+        : null;
+
+    public bool CanWriteRecap => WriteRecapBlockedReason is null;
 
     /// <summary>As a branch that continues the conversation refuses: it takes all of it, so no answer of it may still be growing.</summary>
     public string? ContinueBlockedReason =>

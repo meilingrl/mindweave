@@ -187,6 +187,45 @@ public class RecapNetworkUiTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [MemberData(nameof(Themes))]
+    public async Task Write_recap_in_the_details_writes_one_now_and_then_says_it_is_up_to_date(string theme)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+        var (_, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var network = await OpenAsync(app, window);
+
+        // A dot without a recap, one question, not rested: “写回顾” is offered (requirements §10.10.8).
+        network.Select(branch);
+        await network.RecapLoaded;
+        window.UpdateLayout();
+        Assert.Null(network.Recap);
+        Assert.True(Find<StackPanel>(window, "RecapRequest").IsEffectivelyVisible);
+        Assert.True(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.False(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-offered-{theme.ToLowerInvariant()}");
+
+        // While it is written the place says so; then the recap shows and the place says it is up to date.
+        var gate = app.Client.Recaps.Hold();
+        app.Client.Recaps.Replies.Enqueue("要点：第一台机车由特里维西克制造\n未解决：它比马车快多少？");
+        UiInput.Click(window, Find<Button>(window, "WriteRecapButton"));
+        window.UpdateLayout();
+        Assert.Equal(UiText.RecapWriting, network.RecapRequestStatus);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-running-{theme.ToLowerInvariant()}");
+        gate.SetResult();
+        await network.RecapRequested;
+        await UiWait.UntilAsync(() => network.Recap is not null);
+        window.UpdateLayout();
+        Assert.Equal(["第一台机车由特里维西克制造"], network.Recap!.KeyPoints);
+        Assert.False(Find<Button>(window, "WriteRecapButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.RecapUpToDate, Find<TextBlock>(window, "RecapRequestStatus").Text);
+        Assert.True(Find<TextBlock>(window, "RecapRequestStatus").IsEffectivelyVisible);
+        Screenshots.Capture(window, $"recap-write-done-{theme.ToLowerInvariant()}");
+        window.Close();
+    }
+
     [Fact]
     public void A_stored_mark_reads_back_and_anything_else_is_the_dashed_ring()
     {

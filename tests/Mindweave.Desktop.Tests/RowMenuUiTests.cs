@@ -50,8 +50,8 @@ public class RowMenuUiTests
 
         // The page's entries in the page's words and icons, the default first and bold, the destructive one last in the danger colour.
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["RowMenuOpen", "RowMenuRename", "RowMenuSummarize", "RowMenuContinue", "RowMenuShare", "RowMenuArchive", "RowMenuDelete"], items.Select(i => i.Name));
-        Assert.Equal([UiText.RowOpen, UiText.Rename, UiText.Summarize, UiText.ContinueInBranch, UiText.ShareEntry, UiText.Archive, UiText.RowDelete], items.Select(i => i.Header));
+        Assert.Equal(["RowMenuOpen", "RowMenuRename", "RowMenuSummarize", "RowMenuWriteRecap", "RowMenuContinue", "RowMenuShare", "RowMenuArchive", "RowMenuDelete"], items.Select(i => i.Name));
+        Assert.Equal([UiText.RowOpen, UiText.Rename, UiText.Summarize, UiText.WriteRecap, UiText.ContinueInBranch, UiText.ShareEntry, UiText.Archive, UiText.RowDelete], items.Select(i => i.Header));
         Assert.All(items, i => Assert.IsType<PathIcon>(i.Icon));
         Assert.All(items, i => Assert.True(i.IsEffectivelyEnabled, i.Name));
         Assert.Equal(Avalonia.Media.FontWeight.SemiBold, items[0].FontWeight);
@@ -298,6 +298,7 @@ public class RowMenuUiTests
         window.UpdateLayout();
         Assert.Equal(UiText.RowNotice(title, UiText.SummarizeRejected(SummarizeRejection.NothingToSummarize)), list.RowNotice);
         Assert.True(Find<TextBlock>(window, "RowNotice").IsEffectivelyVisible);
+        Assert.Contains("error", Find<TextBlock>(window, "RowNotice").Classes);
         UiInput.Click(window, Find<Button>(window, "CloseRowNoticeButton"));
         Assert.Null(list.RowNotice);
         Assert.False(Find<Control>(window, "RowNoticePanel").IsEffectivelyVisible);
@@ -309,6 +310,39 @@ public class RowMenuUiTests
         await app.ShellPage.NewWorkspace.SubmitCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => app.Workbench.CurrentWorkspace?.Name.Value == "城市交通");
         Assert.Null(list.RowNotice);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Write_recap_writes_the_rows_recap_in_the_background_and_says_so_in_the_sidebar()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var (_, middle, _, sibling) = await SeedAsync(app, window);
+        var list = app.ShellPage.Conversations;
+        var recaps = app.Services.GetRequiredService<Application.Recaps.IRecaps>();
+
+        // Written now for a row whose page is not open (requirements §10.10.8); the open page stays.
+        app.Client.Recaps.Replies.Enqueue("要点：第一台机车由特里维西克制造\n未解决：它比马车快多少？");
+        OpenMenu(window, middle);
+        Assert.True(MenuEntry(window, "RowMenuWriteRecap").IsEffectivelyEnabled);
+        Screenshots.Capture(window, "recap-write-row-menu");
+        await ClickEntryAsync(window, "RowMenuWriteRecap");
+        await list.RowAction;
+        window.UpdateLayout();
+        var title = list.Items.Single(i => i.Id == middle).Title;
+        Assert.Equal(UiText.RowNotice(title, UiText.RecapWritten), list.RowNotice);
+        Assert.DoesNotContain("error", Find<TextBlock>(window, "RowNotice").Classes);
+        Assert.Equal(["第一台机车由特里维西克制造"], (await recaps.GetAsync(middle, CancellationToken.None))!.KeyPoints);
+        Assert.Equal(sibling, Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage).Id);
+        Screenshots.Capture(window, "recap-write-row-notice");
+
+        // Asked again with nothing new: nothing is sent, and the sidebar says the recap is up to date.
+        var sent = app.Client.Requests.Count;
+        await list.WriteRecapRowCommand.ExecuteAsync(list.Items.Single(i => i.Id == middle));
+        Assert.Equal(UiText.RowNotice(title, UiText.RecapUpToDate), list.RowNotice);
+        Assert.False(list.RowNoticeIsProblem);
+        Assert.Equal(sent, app.Client.Requests.Count);
         window.Close();
     }
 
@@ -394,6 +428,7 @@ public class RowMenuUiTests
         Assert.True(MenuEntry(window, "RowMenuOpen").IsEffectivelyEnabled);
         Assert.True(MenuEntry(window, "RowMenuRename").IsEffectivelyEnabled);
         AssertDisabled(window, "RowMenuSummarize", UiText.SummarizeRejected(SummarizeRejection.AnswerInProgress));
+        AssertDisabled(window, "RowMenuWriteRecap", UiText.RecapAnswerRunning);
         AssertDisabled(window, "RowMenuContinue", UiText.BranchRejected(Core.Branches.BranchRejection.AnswerNotFinished));
         AssertDisabled(window, "RowMenuArchive", UiText.RowArchiveBusy);
         AssertDisabled(window, "RowMenuDelete", UiText.RowDeleteBusy);
@@ -450,7 +485,7 @@ public class RowMenuUiTests
         await UiWait.UntilAsync(() => list.IsStoragePaused);
         OpenMenu(window, middle);
         Assert.True(MenuEntry(window, "RowMenuOpen").IsEffectivelyEnabled);
-        foreach (var name in new[] { "RowMenuRename", "RowMenuSummarize", "RowMenuContinue", "RowMenuArchive", "RowMenuDelete" })
+        foreach (var name in new[] { "RowMenuRename", "RowMenuSummarize", "RowMenuWriteRecap", "RowMenuContinue", "RowMenuArchive", "RowMenuDelete" })
         {
             AssertDisabled(window, name, UiText.RowStoragePaused);
         }

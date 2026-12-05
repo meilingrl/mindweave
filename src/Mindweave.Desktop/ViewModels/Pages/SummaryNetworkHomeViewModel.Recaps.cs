@@ -96,6 +96,77 @@ public sealed partial class SummaryNetworkHomeViewModel
         }
     }
 
+    private ConversationId? _writingRecap;
+    private (ConversationId Conversation, string Text)? _recapNotWritten;
+
+    /// <summary>“写回顾” (requirements §10.10.8): offered in the details of a dot whose conversation is not archived.</summary>
+    [ObservableProperty]
+    public partial bool ShowsRecapRequest { get; private set; }
+
+    /// <summary>The action is offered: no request runs for the dot, and its recap does not cover its last answer already.</summary>
+    [ObservableProperty]
+    public partial bool CanWriteRecap { get; private set; }
+
+    /// <summary>One line under the action: the request runs, why it wrote nothing, or that the recap is up to date.</summary>
+    [ObservableProperty]
+    public partial string? RecapRequestStatus { get; private set; }
+
+    /// <summary>The latest request for a recap (tests).</summary>
+    internal Task RecapRequested { get; private set; } = Task.CompletedTask;
+
+    /// <summary>“写回顾” on the selected dot: written now, at a summary's priority; it shows when it is saved.</summary>
+    [RelayCommand]
+    private Task WriteRecapAsync()
+    {
+        if (_selection.DotOrNull is not { } conversation || !CanWriteRecap)
+        {
+            return Task.CompletedTask;
+        }
+
+        RecapRequested = WriteRecapOfAsync(conversation);
+        return RecapRequested;
+    }
+
+    private async Task WriteRecapOfAsync(ConversationId conversation)
+    {
+        _writingRecap = conversation;
+        _recapNotWritten = null;
+        RefreshRecapRequest();
+        var outcome = await _recaps.WriteNowAsync(Workspace.Id, conversation, CancellationToken.None);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _writingRecap = null;
+        _recapNotWritten = outcome.IsWritten ? null : (conversation, UiText.RecapNotWritten(outcome));
+        RefreshRecapRequest();
+    }
+
+    partial void OnSelectedChanged(NodeDetail? value) => RefreshRecapRequest();
+
+    partial void OnRecapChanged(RecapDetail? value) => RefreshRecapRequest();
+
+    private void RefreshRecapRequest()
+    {
+        var dot = _selection.DotOrNull;
+        if (_recapNotWritten is { } said && said.Conversation != dot)
+        {
+            _recapNotWritten = null;
+        }
+
+        var shows = dot is { } id && Selected is { SourceArchived: false } detail && detail.Conversation == id;
+        var upToDate = Recap is { IsOlder: false } recap && recap.Conversation == dot;
+        var writing = dot is not null && _writingRecap == dot;
+        ShowsRecapRequest = shows;
+        CanWriteRecap = shows && !upToDate && !writing;
+        RecapRequestStatus = !shows ? null
+            : writing ? UiText.RecapWriting
+            : _recapNotWritten is { } notWritten ? notWritten.Text
+            : upToDate ? UiText.RecapUpToDate
+            : null;
+    }
+
     /// <summary>The latest load of the selected dot's recap (tests).</summary>
     internal Task RecapLoaded { get; private set; } = Task.CompletedTask;
 

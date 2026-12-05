@@ -27,6 +27,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     private readonly UiThrottle _reload;
     private readonly ConversationDeletionRequests _deletionPrompt;
     private readonly ISummaries _summaries;
+    private readonly Application.Recaps.IRecaps _recaps;
     private readonly IStorageStatus _storage;
     private readonly ShareRequests _share;
     private readonly IUiDispatcher _dispatcher;
@@ -59,7 +60,8 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         ISummaries summaries,
         IStorageStatus storage,
         ShareRequests share,
-        ISidebarFolds folds)
+        ISidebarFolds folds,
+        Application.Recaps.IRecaps recaps)
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(deletion);
@@ -68,6 +70,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         _folds = folds;
         _conversations = conversations;
         _summaries = summaries;
+        _recaps = recaps;
         _storage = storage;
         _dispatcher = dispatcher;
         IsStoragePaused = storage.IsBlocked;
@@ -343,6 +346,15 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     public partial string? RowNotice { get; private set; }
 
     /// <summary>
+    /// Whether <see cref="RowNotice"/> says something went wrong, shown in the error colour. Every new notice is one,
+    /// unless it only reports how 写回顾 went (正在写回顾…, 回顾已写好, 回顾已是最新).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool RowNoticeIsProblem { get; private set; } = true;
+
+    partial void OnRowNoticeChanged(string? value) => RowNoticeIsProblem = true;
+
+    /// <summary>
     /// Whether a row's context menu opens. Not while rows are selected or in the 选择 mode: the bar at the sidebar's foot
     /// acts on the selection, and a menu on one row would leave unclear whether it acts on that row or on the ticked ones.
     /// (A row being renamed shows its box instead, which has the text field's own menu.)
@@ -437,6 +449,32 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         {
             RowNotice = UiText.RowNotice(item.Title, UiText.SummarizeRejected(rejection));
         }
+    }
+
+    /// <summary>
+    /// 写回顾 (requirements §10.10.8): the conversation's recap written now, in the background, without opening it. The row's
+    /// notice says it runs, then that it was written or why not; the recap shows wherever it shows.
+    /// </summary>
+    [RelayCommand]
+    private Task WriteRecapRowAsync(ConversationItemViewModel item)
+    {
+        RowNotice = null;
+        if (!item.CanWriteRecap || _workbench.CurrentWorkspace is not { } workspace)
+        {
+            return Task.CompletedTask;
+        }
+
+        RowAction = WriteRecapAsync(workspace.Id, item);
+        return RowAction;
+    }
+
+    private async Task WriteRecapAsync(Core.Workspaces.WorkspaceId workspace, ConversationItemViewModel item)
+    {
+        RowNotice = UiText.RowNotice(item.Title, UiText.RecapWriting);
+        RowNoticeIsProblem = false;
+        var outcome = await _recaps.WriteNowAsync(workspace, item.Id, CancellationToken.None);
+        RowNotice = UiText.RowNotice(item.Title, outcome.IsWritten ? UiText.RecapWritten : UiText.RecapNotWritten(outcome));
+        RowNoticeIsProblem = !outcome.IsWritten && outcome.Problem != Application.Recaps.RecapRequestProblem.UpToDate;
     }
 
     /// <summary>新建分支: a branch that continues the conversation from its end, as the page's button makes; it opens.</summary>
