@@ -78,4 +78,25 @@ public class SummaryNetworkTextTests
         Assert.Equal("开始于 2025年11月22日 01:07", UiText.ConversationStarted(Local(2025, 11, 22), today));
         Assert.Equal("虚线箭头：时间先后", UiText.LegendTime);
     }
+
+    [Fact]
+    public void The_details_meta_line_joins_the_start_and_the_source_with_a_dot()
+    {
+        static DateTimeOffset Local(int year, int month, int day) => new(new DateTime(year, month, day, 18, 49, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(year, month, day, 18, 49, 0)));
+        var today = new DateOnly(2026, 12, 5);
+        try
+        {
+            CurrentLanguage.Set(UiLanguage.Chinese);
+            Assert.Equal("开始于 12月5日 18:49", UiText.DetailMeta(Local(2026, 12, 5), null, today: today));
+            Assert.Equal("开始于 12月5日 18:49 · 来自「火车历史」", UiText.DetailMeta(Local(2026, 12, 5), "火车历史", today: today));
+            Assert.Equal("开始于 2025年12月5日 18:49 · 来自「火车历史」", UiText.DetailMeta(Local(2025, 12, 5), "火车历史", today: today));
+
+            CurrentLanguage.Set(UiLanguage.English);
+            Assert.Equal("Started Dec 5 18:49 · from “Trains”", UiText.DetailMeta(Local(2026, 12, 5), "Trains", today: today));
+        }
+        finally
+        {
+            CurrentLanguage.Set(UiLanguage.Chinese);
+        }
+    }
 }

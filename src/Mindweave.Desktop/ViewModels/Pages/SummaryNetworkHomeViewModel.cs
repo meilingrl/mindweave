@@ -1198,6 +1198,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             node.Markers.HasLaterContent)
         {
             Unexplored = node.IsUnexplored,
+            Meta = UiText.DetailMeta(node.CreatedAt, node.HasSummary ? _titles.GetValueOrDefault(node.Conversation) ?? UiText.NewConversation : null),
             Received = node.Import is { } import ? UiText.ReceivedFrom(import.Title, import.At) : null,
         };
     }

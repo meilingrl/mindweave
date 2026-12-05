@@ -24,7 +24,6 @@ public static partial class UiText
 
     // Summary network page and markers (S7)
     public static string MarkerRead => T("Read", "已读");
-    public static string SourcePathHeading => T("Branch path", "来源路径");
     public static string SummaryNetworkLegend => T("Legend", "图例");
     public static string SummaryNetworkLegendHelp => T("Shows what the dots and lines mean; press to keep it open, Esc to close it.", "说明圆点和线的含义；按下保持打开，按 Esc 关闭。");
     public static string SummaryNetworkDetailsWidth => T("Width of the details", "详情栏宽度");
@@ -49,9 +48,23 @@ public static partial class UiText
         "来源会话：" + conversationTitle + (archived ? "（" + SourceArchived + "）" : string.Empty));
 
     // The details of a dot.
-    public static string DetailQuestion => T("Question", "问题");
     public static string ShowWholeQuestion => T("Show the whole question", "展开");
     public static string HideWholeQuestion => T("Show less", "收起");
+    public static string DetailSourceHeading => T("Source", "来源");
+    public static string DetailNoRecap => T("No recap yet.", "这段会话还没有回顾。");
+    public static string DetailOpenQuestionsHeading => T("Questions left open", "未解决的问题");
+    /// <summary>The short label of 回到来源会话继续 beside 打开总结; its accessible name stays the long one.</summary>
+    public static string ReturnToConversationShort => T("Continue", "回到会话");
+
+    /// <summary>
+    /// The details' one line under the title: when the conversation started and, for a summary, the conversation it came
+    /// from ("开始于 12月5日 18:49 · 来自「火车历史」"). <paramref name="today"/> defaults to the local day.
+    /// </summary>
+    public static string DetailMeta(DateTimeOffset started, string? from, DateOnly? today = null)
+    {
+        var when = ConversationStarted(started, today);
+        return from is null ? when : when + " · " + T("from “" + from + "”", "来自「" + from + "」");
+    }
     /// <summary>
     /// When a conversation started, in local time, dated as <see cref="DayLabel"/> dates a day: the year only when it is
     /// not this year ("Started Nov 22 01:07", "Started Nov 22, 2025 01:07"). <paramref name="today"/> defaults to the local day.

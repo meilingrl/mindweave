@@ -13,7 +13,8 @@
     <!-- "关联到…" waiting for a click: Esc leaves it (only while it waits). -->
     <KeyBinding Gesture="Escape" Command="{Binding CancelPickCommand}" />
   </UserControl.KeyBindings>
-  <DockPanel>
+  <!-- On a narrow page (a small window) the details stay as narrow as they once opened, so the canvas keeps its room. -->
+  <DockPanel Classes="network-page" views:Narrow.Below="640">
     <!-- Toolbar: one quiet style throughout (S7): the 空间 | 时间线 switch, find, show all, zoom. Nothing to arrange or save
          (layouts are computed). -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" IsVisible="{Binding !IsEmpty}">
@@ -136,7 +137,7 @@
         </Button>
         <ScrollViewer Classes="autohide" Name="OverviewScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasSelection}">
           <StackPanel Spacing="8" Margin="0,0,6,0">
-            <TextBlock FontWeight="SemiBold" FontSize="16" Margin="0,0,24,0" Text="{Binding Title}" />
+            <TextBlock Classes="details-title" Margin="0,0,26,0" Text="{Binding Title}" />
             <TextBlock Name="SelectHint" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.SummaryNetworkSelectHint}" />
             <!-- Pending link suggestions (§10.3.4) while nothing is selected: 接受, 忽略, the note, 全部忽略. -->
             <StackPanel Name="SuggestionsSection" Spacing="6" Margin="0,4,0,0" IsVisible="{Binding ShowsSuggestionsInDetails}">
@@ -149,159 +150,196 @@
         </ScrollViewer>
         <!-- "关联到…" from the keyboard: the searchable list takes the details' place until picked or closed. -->
         <v:SummaryLinkPickerView Name="LinkPicker" DataContext="{Binding Links}" IsVisible="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).ShowsLinkPicker, FallbackValue=False}" />
+        <!-- Direction A (the owner, 2026-12-05; prototypes/details-panel): what to do first, then what it says. The title, one
+             line of state and time, the first question as a quiet quote, then 打开总结 and 回到会话; below, sections with real
+             headings split by a hairline: 回顾, 未解决的问题, 来源, 关联. -->
         <ScrollViewer Classes="autohide" Name="DetailScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowsDetail}">
-        <StackPanel Name="DetailPanel" Spacing="12" Margin="0,0,6,0">
-          <TextBlock Name="DetailTitle" FontSize="16" Margin="0,0,24,0" TextWrapping="Wrap" Text="{Binding Selected.DisplayName, FallbackValue=''}" />
-          <!-- The conversation's first question: four lines at most, whole on 展开 (shown only when it is longer). -->
-          <StackPanel Name="DetailQuestionBlock" Spacing="3" IsVisible="{Binding Selected.HasQuestion, FallbackValue=False}">
-            <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.DetailQuestion}" />
-            <!-- Expanded, the question scrolls in its own box (capped in code-behind) so the buttons below stay in view. -->
-            <ScrollViewer Name="QuestionScroller" Classes="autohide" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-              <TextBlock Name="DetailQuestion" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" Text="{Binding Selected.Question, FallbackValue=''}" />
-            </ScrollViewer>
-            <Button Name="ToggleQuestionButton" Classes="quiet small" HorizontalAlignment="Left" IsVisible="False" Content="{x:Static t:UiText.ShowWholeQuestion}" />
-          </StackPanel>
-          <!-- The same tags as the list and the summary page; words, not only colour (MW-C07). -->
-          <WrapPanel Name="DetailMarkers" Orientation="Horizontal" AutomationProperties.Name="{Binding Selected.Markers, FallbackValue=''}">
-            <Border Name="UnreadBadge" Classes="badge accent" Margin="0,0,6,4" IsVisible="{Binding Selected.ShowsUnread, FallbackValue=False}">
+        <StackPanel Name="DetailPanel" Margin="0,0,6,0">
+          <TextBlock Name="DetailTitle" Classes="details-title" Margin="0,0,26,0" Text="{Binding Selected.DisplayName, FallbackValue=''}" />
+          <!-- The same tags as the list and the summary page, in words, not only colour (MW-C07); then when it started and,
+               for a summary, the conversation it came from. -->
+          <WrapPanel Name="DetailMarkers" Orientation="Horizontal" Margin="0,6,0,0" ItemSpacing="6" LineSpacing="4"
+                     AutomationProperties.Name="{Binding Selected.Markers, FallbackValue=''}">
+            <Border Name="UnreadBadge" Classes="badge accent" IsVisible="{Binding Selected.ShowsUnread, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.MarkerUnread}" />
             </Border>
-            <Border Name="ReadBadge" Classes="badge" Margin="0,0,6,4" IsVisible="{Binding Selected.ShowsRead, FallbackValue=False}">
+            <Border Name="ReadBadge" Classes="badge" IsVisible="{Binding Selected.ShowsRead, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.MarkerRead}" />
             </Border>
-            <Border Classes="badge warning" Margin="0,0,6,4" IsVisible="{Binding Selected.HasCandidate, FallbackValue=False}">
+            <Border Classes="badge warning" IsVisible="{Binding Selected.HasCandidate, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.MarkerCandidate}" />
             </Border>
-            <Border Name="LaterBadge" Classes="badge" Margin="0,0,6,4" IsVisible="{Binding Selected.HasLaterContent, FallbackValue=False}">
+            <Border Name="LaterBadge" Classes="badge" IsVisible="{Binding Selected.HasLaterContent, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.MarkerLater}" />
             </Border>
-            <Border Name="UnexploredBadge" Classes="badge" Margin="0,0,6,4" IsVisible="{Binding Selected.Unexplored, FallbackValue=False}">
+            <Border Name="UnexploredBadge" Classes="badge" IsVisible="{Binding Selected.Unexplored, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.NotExplored}" />
             </Border>
-            <Border Classes="badge" Margin="0,0,6,4" IsVisible="{Binding Selected.SourceArchived, FallbackValue=False}">
+            <Border Classes="badge" IsVisible="{Binding Selected.SourceArchived, FallbackValue=False}">
               <TextBlock Text="{x:Static t:UiText.SourceArchived}" />
             </Border>
+            <TextBlock Name="DetailMeta" Classes="details-foot" VerticalAlignment="Center" Text="{Binding Selected.Meta, FallbackValue=''}" />
           </WrapPanel>
-          <!-- The dot's recap (requirements v0.33 §10.10.4): a hint by the AI, its key points, then its questions left open
-               in words, each with 不感兴趣. Absent while the conversation has none. -->
-          <StackPanel Name="RecapSection" Spacing="4" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}"
-                      AutomationProperties.Name="{Binding Recap.Spoken, FallbackValue=''}">
-            <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.RecapHeading}" />
-            <ItemsControl Name="RecapKeyPoints" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <DockPanel Margin="0,0,0,2">
-                    <TextBlock DockPanel.Dock="Left" Text="·" Margin="0,0,6,0" />
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                  </DockPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Name="RecapQuestionsHeading" Classes="muted" FontSize="12" Margin="0,4,0,0" Text="{Binding Recap.QuestionsHeading, FallbackValue=''}"
-                       IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}" />
-            <ItemsControl Name="RecapQuestions" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:RecapQuestionItem">
-                  <!-- The question has the panel's whole width; 不感兴趣 sits on its own line under it (the owner, 2026-12-04). -->
-                  <StackPanel Margin="0,0,0,4">
-                    <!-- A click asks it in its conversation: opened with the question in the input, nothing sent (§10.10.3). -->
-                    <Button Name="AskQuestionButton" Classes="entry" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,4"
-                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).AskQuestionCommand, FallbackValue={x:Null}}"
-                            CommandParameter="{Binding}" ToolTip.Tip="{x:Static t:UiText.AskOpenQuestionTip}" AutomationProperties.Name="{Binding AskName}">
-                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                    </Button>
-                    <Button Name="DismissQuestionButton" Classes="quiet small" HorizontalAlignment="Left"
-                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).DismissQuestionCommand, FallbackValue={x:Null}}"
-                            CommandParameter="{Binding}"
-                            Content="{x:Static t:UiText.IgnoreRecommendation}" AutomationProperties.Name="{Binding DismissName}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Name="RecapOlder" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapOlder}"
-                       IsVisible="{Binding Recap.IsOlder, FallbackValue=False}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.RecapCaption}" />
+          <TextBlock Name="DetailReceived" Classes="details-foot" Margin="0,2,0,0" Text="{Binding Selected.Received, FallbackValue={x:Null}}"
+                     IsVisible="{Binding Selected.Received, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+          <!-- The conversation's first question: two lines at most, whole on 展开 (shown only when it is longer). -->
+          <StackPanel Name="DetailQuestionBlock" Margin="0,10,0,0" Spacing="2" IsVisible="{Binding Selected.HasQuestion, FallbackValue=False}">
+            <Border Classes="details-quote">
+              <!-- Expanded, the question scrolls in its own box (capped in code-behind) so the buttons below stay in view. -->
+              <ScrollViewer Name="QuestionScroller" Classes="autohide" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <TextBlock Name="DetailQuestion" Classes="details-quote" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"
+                           Text="{Binding Selected.Question, FallbackValue=''}" />
+              </ScrollViewer>
+            </Border>
+            <Button Name="ToggleQuestionButton" Classes="quiet small" HorizontalAlignment="Left" Margin="2,0,0,0" IsVisible="False" Content="{x:Static t:UiText.ShowWholeQuestion}" />
           </StackPanel>
-          <!-- 写回顾 on request (§10.10.8), a block of its own: the action, or the shared request lines (C3-6) while it runs and
-               when it wrote nothing (why, with 重试 or the way to 设置), or that the recap already covers the last answer.
-               Not for an archived conversation. -->
-          <StackPanel Name="RecapRequest" Spacing="2" IsVisible="{Binding ShowsRecapRequest}">
-            <Button Name="WriteRecapButton" Classes="quiet small" HorizontalAlignment="Left" Command="{Binding WriteRecapCommand}"
-                    IsVisible="{Binding CanWriteRecap}" ToolTip.Tip="{x:Static t:UiText.WriteRecapTip}"
-                    AutomationProperties.Name="{x:Static t:UiText.WriteRecap}" AutomationProperties.HelpText="{x:Static t:UiText.WriteRecapTip}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
-                <TextBlock Text="{x:Static t:UiText.WriteRecap}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Panel IsVisible="{Binding ShowsRecapHints}">
-              <views:HintRequestView Name="RecapHints" DataContext="{Binding RecapHints}" />
-            </Panel>
-            <TextBlock Name="RecapRequestStatus" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding RecapRequestStatus}"
-                       IsVisible="{Binding RecapRequestStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
-          <StackPanel Spacing="3">
-            <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.SourcePathHeading}" />
-            <!-- Root first; unsummarized conversations are muted and say so, never passing for summaries (§11). -->
-            <ItemsControl Name="SourcePath" ItemsSource="{Binding Selected.Steps, FallbackValue={x:Null}}"
-                          AutomationProperties.Name="{Binding Selected.Path, FallbackValue=''}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:PathStep">
-                  <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Classes="muted" Text="→" Margin="0,0,4,0" IsVisible="{Binding !IsFirst}" />
-                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="220" Margin="0,0,4,2"
-                               Classes.muted="{Binding !Summarized}" />
-                  </DockPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-          <StackPanel Spacing="2">
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Source, FallbackValue=''}" />
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Created, FallbackValue=''}" />
-            <TextBlock Name="DetailReceived" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Received, FallbackValue={x:Null}}"
-                       IsVisible="{Binding Selected.Received, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
-          </StackPanel>
-          <StackPanel Spacing="8">
-            <!-- A dot without a summary has none to open; it only leads back to its conversation, as the primary. -->
+          <!-- The two ways on, side by side; a dot without a summary has none to open, so 回到会话 is its primary and takes the row. -->
+          <UniformGrid Name="DetailActions" Rows="1" ColumnSpacing="8" Margin="0,14,0,0">
             <Button Name="OpenSelectedButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     IsVisible="{Binding Selected.HasSummary, FallbackValue=True}"
                     Command="{Binding OpenSelectedCommand}"
                     AutomationProperties.Name="{x:Static t:UiText.OpenSummary}">
-              <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static t:UiText.OpenSummary}" />
+              <TextBlock TextTrimming="CharacterEllipsis" TextAlignment="Center" Text="{x:Static t:UiText.OpenSummary}" />
             </Button>
-            <Button Name="ReturnSelectedButton" Classes.primary="{Binding !Selected.HasSummary, FallbackValue=False}" Classes.secondary="{Binding Selected.HasSummary, FallbackValue=True}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Command="{Binding ReturnToConversationCommand}"
+            <Button Name="ReturnSelectedButton" Classes.primary="{Binding !Selected.HasSummary, FallbackValue=False}" Classes.secondary="{Binding Selected.HasSummary, FallbackValue=True}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding ReturnToConversationCommand}" ToolTip.Tip="{x:Static t:UiText.ReturnToConversation}"
                     AutomationProperties.Name="{x:Static t:UiText.ReturnToConversation}">
-              <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static t:UiText.ReturnToConversationButton}" />
+              <TextBlock TextTrimming="CharacterEllipsis" TextAlignment="Center" Text="{x:Static t:UiText.ReturnToConversationShort}" />
             </Button>
-            <Button Name="ShareSelectedButton" Classes="quiet" HorizontalAlignment="Left" Command="{Binding ShareSelectedCommand}"
-                    ToolTip.Tip="{x:Static t:UiText.ShareTip}" AutomationProperties.HelpText="{x:Static t:UiText.ShareTip}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconShare}" />
-                <TextBlock Text="{x:Static t:UiText.ShareEntry}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
+          </UniformGrid>
+
+          <!-- The dot's recap (requirements §10.10.4): the 回顾 heading, with 写回顾 on request (§10.10.8) at its right, or
+               that the recap already covers the last answer; under it, the shared request lines (C3-6) while one is written
+               and when none was (why, with 重试 or the way to 设置); then the key points. Absent when there is neither a recap
+               nor a request to offer (an archived conversation). -->
+          <StackPanel Name="RecapArea">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="Recap" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                <Binding Path="ShowsRecapRequest" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <Rectangle Classes="details-rule" />
+            <DockPanel>
+              <Button Name="WriteRecapButton" DockPanel.Dock="Right" Classes="quiet small" Margin="0,-3,0,-3" Command="{Binding WriteRecapCommand}"
+                      IsVisible="{Binding CanWriteRecap}" ToolTip.Tip="{x:Static t:UiText.WriteRecapTip}"
+                      AutomationProperties.Name="{x:Static t:UiText.WriteRecap}" AutomationProperties.HelpText="{x:Static t:UiText.WriteRecapTip}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <PathIcon Width="12" Height="12" Data="{StaticResource IconSummarize}" />
+                  <TextBlock Text="{x:Static t:UiText.WriteRecap}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <TextBlock Name="RecapRequestStatus" DockPanel.Dock="Right" Classes="details-foot" VerticalAlignment="Center" Margin="8,0,0,0"
+                         Text="{Binding RecapRequestStatus}" IsVisible="{Binding RecapRequestStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock Classes="details-heading" Text="{x:Static t:UiText.RecapHeading}" />
+            </DockPanel>
+            <StackPanel Name="RecapRequest" IsVisible="{Binding ShowsRecapRequest}">
+              <Panel Margin="0,6,0,0" IsVisible="{Binding ShowsRecapHints}">
+                <views:HintRequestView Name="RecapHints" DataContext="{Binding RecapHints}" />
+              </Panel>
+            </StackPanel>
+            <!-- Said once: not while the request lines already speak of the recap being written. -->
+            <TextBlock Name="RecapNone" Classes="details-foot" Margin="0,6,0,0" Text="{x:Static t:UiText.DetailNoRecap}">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="Recap" Converter="{x:Static ObjectConverters.IsNull}" />
+                  <Binding Path="!ShowsRecapHints" />
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
+            <StackPanel Name="RecapSection" IsVisible="{Binding Recap, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        AutomationProperties.Name="{Binding Recap.Spoken, FallbackValue=''}">
+              <ItemsControl Name="RecapKeyPoints" Margin="0,8,0,0" ItemsSource="{Binding Recap.KeyPoints, FallbackValue={x:Null}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <DockPanel Margin="0,0,0,6">
+                      <Ellipse DockPanel.Dock="Left" Classes="details-bullet" />
+                      <TextBlock Classes="details-body" Text="{Binding}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="RecapOlder" Classes="details-foot" Margin="0,0,0,2" Text="{x:Static t:UiText.RecapOlder}"
+                         IsVisible="{Binding Recap.IsOlder, FallbackValue=False}" />
+              <TextBlock Classes="details-foot" Text="{x:Static t:UiText.RecapCaption}" />
+            </StackPanel>
           </StackPanel>
-          <!-- Content links (§10.3.3): each with jump, 改说明 and 删除关联; then 关联到…. Quiet when there are none. -->
-          <StackPanel Name="LinksSection" Spacing="4" IsVisible="{Binding ShowsLinksSection}">
-            <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
-            <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.LinksHeading}" IsVisible="{Binding Links.HasItems, FallbackValue=False}" />
-            <v:SummaryLinksView Name="DetailLinks" DataContext="{Binding Links}" />
-            <Button Name="LinkToButton" Classes="quiet" HorizontalAlignment="Left" Command="{Binding BeginLinkCommand}"
+
+          <!-- Its questions left open, in words: each one row; a click asks it in its conversation (opened with the question in
+               the input, nothing sent, §10.10.3); the faint × at the right is 不感兴趣. -->
+          <StackPanel Name="RecapQuestionsSection" IsVisible="{Binding Recap.HasQuestions, FallbackValue=False}">
+            <Rectangle Classes="details-rule" />
+            <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Binding Recap.QuestionsHeading, FallbackValue=''}">
+              <TextBlock Name="RecapQuestionsHeading" Classes="details-heading" Text="{x:Static t:UiText.DetailOpenQuestionsHeading}" />
+              <TextBlock Name="RecapQuestionsCount" Classes="details-count" Text="{Binding Recap.Questions.Count, FallbackValue=''}" />
+            </StackPanel>
+            <ItemsControl Name="RecapQuestions" Margin="0,6,0,0" ItemsSource="{Binding Recap.Questions, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecapQuestionItem">
+                  <DockPanel>
+                    <Button Name="DismissQuestionButton" DockPanel.Dock="Right" Classes="quiet small icon details-dismiss"
+                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).DismissQuestionCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}" ToolTip.Tip="{x:Static t:UiText.IgnoreRecommendation}" AutomationProperties.Name="{Binding DismissName}">
+                      <PathIcon Width="10" Height="10" Data="{StaticResource IconClose}" />
+                    </Button>
+                    <Button Name="AskQuestionButton" Classes="entry details-question" HorizontalContentAlignment="Left"
+                            Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).AskQuestionCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}" ToolTip.Tip="{x:Static t:UiText.AskOpenQuestionTip}" AutomationProperties.Name="{Binding AskName}">
+                      <TextBlock Classes="details-body" Text="{Binding Text}" />
+                    </Button>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Where it came from, root first, on one line; unsummarized conversations are muted and say so, never passing for
+               summaries (§11). -->
+          <Rectangle Classes="details-rule" />
+          <TextBlock Classes="details-heading" Text="{x:Static t:UiText.DetailSourceHeading}" />
+          <ItemsControl Name="SourcePath" Margin="0,6,0,0" ItemsSource="{Binding Selected.Steps, FallbackValue={x:Null}}"
+                        AutomationProperties.Name="{Binding Selected.Path, FallbackValue=''}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PathStep">
+                <!-- A dock, not a stack, so a long step wraps inside the panel instead of running past its edge. -->
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="details-foot" Text="›" Margin="5,0" IsVisible="{Binding !IsFirst}" />
+                  <TextBlock FontSize="12.5" LineHeight="19" Text="{Binding Text}" TextWrapping="Wrap" Classes.muted="{Binding !Summarized}" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Content links (§10.3.3): each with jump, 改说明 and 删除关联. -->
+          <StackPanel Name="LinksSection" IsVisible="{Binding Links.HasItems, FallbackValue=False}">
+            <Rectangle Classes="details-rule" />
+            <TextBlock Classes="details-heading" Text="{x:Static t:UiText.LinksHeading}" />
+            <v:SummaryLinksView Name="DetailLinks" Margin="0,6,0,0" DataContext="{Binding Links}" />
+          </StackPanel>
+          <!-- The quiet actions together at the end: 关联到… (only for a summary) and 分享…. -->
+          <WrapPanel Name="DetailMoreActions" Margin="0,12,0,0" ItemSpacing="2">
+            <Button Name="LinkToButton" Classes="quiet small" Command="{Binding BeginLinkCommand}" IsVisible="{Binding ShowsLinksSection}"
                     views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
                     ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconLink}" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="12" Height="12" Data="{StaticResource IconLink}" />
                 <TextBlock Text="{x:Static t:UiText.LinkTo}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-          </StackPanel>
+            <Button Name="ShareSelectedButton" Classes="quiet small" Command="{Binding ShareSelectedCommand}"
+                    ToolTip.Tip="{x:Static t:UiText.ShareTip}" AutomationProperties.HelpText="{x:Static t:UiText.ShareTip}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="12" Height="12" Data="{StaticResource IconShare}" />
+                <TextBlock Text="{x:Static t:UiText.ShareEntry}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
         </StackPanel>
         </ScrollViewer>
 
@@ -314,7 +352,7 @@
             </Border>
             <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{x:Static t:UiText.RecommendedNodeHeading}" />
           </WrapPanel>
-          <TextBlock Name="RecommendationQuestion" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" Text="{Binding SelectedRecommendation.Question, FallbackValue=''}"
+          <TextBlock Name="RecommendationQuestion" Classes="details-title" Text="{Binding SelectedRecommendation.Question, FallbackValue=''}"
                      AutomationProperties.Name="{Binding SelectedRecommendation.AutomationName, FallbackValue=''}" />
           <StackPanel Spacing="3" IsVisible="{Binding SelectedRecommendation.HasReason, FallbackValue=False}">
             <TextBlock Classes="muted" FontSize="12" Text="{x:Static t:UiText.RecommendedReasonHeading}" />

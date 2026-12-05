@@ -84,6 +84,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
+- The details of a dot in the summary network (0.7.24, D-063): on Windows, where Microsoft YaHei has other line metrics; English in a real window; the hand test, which you passed over after approving the look.
 - Reply quality step 1 and the stable start (0.6.37): providers other than DeepSeek; how answers read in daily use.
 - Failures you can read (0.6.36): on Windows; in a real window; a real service's error responses.
 - Removing keys and the drawing guard (0.6.35): on Windows; in a real window; a real locked keychain; a real model's malformed output.
@@ -111,7 +112,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | e8cdb51 (0.7.20, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1803 + 33 skipped, Desktop 2 shards 1162 + 157 skipped, the format check; 0 failed |
+| macOS full run | 6cbc7cc (0.7.24, before its merge) | 2026-12-05 | Core 954, Architecture 47, Infrastructure 1806 + 33 skipped, Desktop 2 shards 1171 + 157 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

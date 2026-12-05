@@ -412,3 +412,12 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Folded into the rows.** The first design, a separate block in the card, did not pass. You chose "Fold into the rows": the context summaries' row says how large the earlier conversation is in full (「· 完整约 96K」, "· 96K in full"), and the attachments' row how many earlier attachments do not go whole (「· 2 个未发原件」), each short and muted, with the whole in the row's tooltip.
 - **A clear gap before the amount.** "Passes, fix the gap": the amount keeps 16 px before it, and the Chinese detail was shortened. At large sizes, such as a million-token model, the English details do not fit the 260 px card; you chose "Keep the …": they end in an ellipsis and the tooltip has them whole.
 - **Confirmed.** You confirmed requirements v0.51 and the look on 2026-12-05 through the decisions desk.
+
+## D-063 The details of a dot read in order of use (you, 2026-12-05)
+
+- **Why.** You found the details on the right of the summary network cluttered, with no point to grab and the type not done well. The picture of the old panel showed why: every heading and footnote in the same small grey type, the two buttons last and below the fold, each open question taking two rows, flat spacing, and a 232 px column that wrapped a title into four lines. The pictures of the three directions are drawn by [prototypes/details-panel](../../prototypes/details-panel/README.md).
+- **Direction A, actions first.** You chose it over B (the recap on a block of its own, the rest folded behind 详情) and C (the same order on separate cards). The title is the panel's one bold line; under it the marks and 开始于 … · 来自「…」 (开始于 was added while building so the date does not read as the summary's; you passed it); the first question is a two-line quote with 展开; then 打开总结 beside 回到会话. The sections follow, split by a hairline: 回顾, 未解决的问题, 来源, 关联.
+- **A question left open is one row**, with a faint × at the right for 不感兴趣. This replaces your choice of 2026-12-04 to put 不感兴趣 on its own line under each question.
+- **写回顾 sits at the right of the 回顾 heading**, or 回顾已是最新 in its place; the lines while it runs and why none was written go under the heading.
+- **The default width is 280 px** (you: "Default 280"). A stored width stays, so no migration is needed. On a page under 640 px wide the details stay at most 232 px, so the canvas and its link-picking line keep their room (added while building, from the cut-off check).
+- **Confirmed.** You passed the built panel on screenshots on 2026-12-05 ("Approved").

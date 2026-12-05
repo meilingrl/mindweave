@@ -73,7 +73,8 @@ public class RecapNetworkUiTests
         Assert.Equal(["为什么铁轨是钢的？", "早期火车有多快？"], recap.Questions.Select(q => q.Text));
         Assert.False(recap.IsOlder);
         Assert.True(Find<StackPanel>(window, "RecapSection").IsEffectivelyVisible);
-        Assert.Equal(UiText.RecapOpenQuestions(2), Find<TextBlock>(window, "RecapQuestionsHeading").Text);
+        Assert.Equal(UiText.DetailOpenQuestionsHeading, Find<TextBlock>(window, "RecapQuestionsHeading").Text);
+        Assert.Equal("2", Find<TextBlock>(window, "RecapQuestionsCount").Text);
         Assert.True(Find<TextBlock>(window, "RecapQuestionsHeading").IsEffectivelyVisible);
         Assert.False(Find<TextBlock>(window, "RecapOlder").IsEffectivelyVisible);
         Assert.Contains("为什么铁轨是钢的？", AutomationProperties.GetName(Find<StackPanel>(window, "RecapSection")), StringComparison.Ordinal);

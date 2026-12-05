@@ -105,6 +105,9 @@ public sealed record NodeDetail(ConversationId Conversation, SummaryNodeId? Summ
     /// <summary>It came from a shared file and nothing was said in it.</summary>
     public bool Unexplored { get; init; }
 
+    /// <summary>The details' line under the title: when it started and, for a summary, the conversation it came from.</summary>
+    public string Meta { get; init; } = string.Empty;
+
     /// <summary>Which shared file it came from and when; null for the user's own.</summary>
     public string? Received { get; init; }
 
