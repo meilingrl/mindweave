@@ -224,7 +224,7 @@
                   <PathIcon Data="{StaticResource IconChevronDown}" Classes="run-activity chevron" Classes.expanded="{Binding TakenBack.IsOpen, FallbackValue=False}" />
                 </StackPanel>
               </Button>
-              <StackPanel Spacing="6" IsVisible="{Binding ShowsContent}" Opacity="{Binding IsTakenBack, Converter={x:Static d:Converters.SupersededOpacity}}">
+              <StackPanel Name="MessageContent" Spacing="6" IsVisible="{Binding ShowsContent}" Opacity="{Binding IsTakenBack, Converter={x:Static d:Converters.SupersededOpacity}}">
                 <!-- Question: right-aligned bubble; its time and copy always sit quietly under it. -->
                 <!-- A question's quotes, numbered, above its attachments and words (requirements §10.11.1): never drawn as the
                      user's own text; one of a passage leads back to it. -->
@@ -279,6 +279,15 @@
                 </Border>
                 <StackPanel Name="QuestionMeta" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" Margin="0,-3,2,0"
                             IsVisible="{Binding IsUser}">
+                  <!-- The last question whose answer did not complete goes back into the input box (requirements v0.50 §6.2, D-061). -->
+                  <Button Name="TakeBackButton" Classes="quiet small" IsVisible="{Binding CanTakeBack}" Margin="0,0,4,0"
+                          ToolTip.Tip="{x:Static t:UiText.TakeBackTip}" AutomationProperties.HelpText="{x:Static t:UiText.TakeBackTip}"
+                          Command="{Binding $parent[ItemsControl].((vm:ConversationViewModel)DataContext).TakeBackCommand}" CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Data="{StaticResource IconEdit}" />
+                      <TextBlock Text="{x:Static vm:MessageItemViewModel.TakeBackLabel}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
                   <TextBlock Name="QuestionTime" Classes="timestamp" Text="{Binding TimestampText}" VerticalAlignment="Center" Margin="0,0,4,0" />
                   <v:CopyButton Name="QuestionCopy" Classes="quiet small icon" Text="{Binding Body}" IsEnabled="{Binding CanCopy}" />
                 </StackPanel>

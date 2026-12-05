@@ -97,6 +97,7 @@ internal static class MessageListReconciler
 
             item.IsArchived = isArchived;
             item.CanRetry = !isArchived && !isReceived && last?.Id == message.Id && message.IsFinished;
+            item.CanTakeBack = !isArchived && !isReceived && message.Role == MessageRole.User && ConversationRules.CanTakeBack(content.Messages, message.Id);
             var entries = places[message.Id]
                 .Select(b => new BranchEntry(
                     b.Child,

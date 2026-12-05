@@ -124,7 +124,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await a.WaitForAnswerAsync(failed.Answer!.Value);
         var question = (await a.Store.GetMessagesAsync(conversation, Ct))[^2];
         var at = DateTimeOffset.FromUnixTimeMilliseconds(1_765_000_000_000);
-        await a.Store.TakeBackAsync(conversation, question.Id, at, Ct);
+        await a.Store.TakeBackAsync(conversation, question.Id, at, null, Ct);
         var first = await SaveAsync(a, "a");
         Assert.Contains("\"taken_back_at\"", Document(first, a.Workspace), StringComparison.Ordinal);
 

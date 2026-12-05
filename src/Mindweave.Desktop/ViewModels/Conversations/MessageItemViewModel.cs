@@ -443,6 +443,12 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
 
     public bool IsTakenBack => TakenBack is not null;
 
+    /// <summary>The last question, whose answer did not complete, may be taken back to edit and send again (D-061).</summary>
+    [ObservableProperty]
+    public partial bool CanTakeBack { get; set; }
+
+    public static string TakeBackLabel => UiText.TakeBack;
+
     /// <summary>This item draws the turn's folded line: it is the question taken back.</summary>
     public bool IsTakenBackLine => TakenBack is not null && IsUser;
 

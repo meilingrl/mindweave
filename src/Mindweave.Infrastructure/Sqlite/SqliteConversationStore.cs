@@ -191,7 +191,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             cancellationToken);
     }
 
-    public Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, CancellationToken cancellationToken) =>
+    public Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, DraftSlot? draft, CancellationToken cancellationToken) =>
         database.WriteAsync(
             (connection, transaction) =>
             {
@@ -211,6 +211,25 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     ("$id", question.ToString()),
                     ("$conv", conversation.ToString()));
                 command.ExecuteNonQuery();
+                if (draft is not null)
+                {
+                    // Its attachments, in their order, after what the draft holds; one already in a draft stays where it is.
+                    connection.Execute(transaction, $"""
+                        INSERT OR IGNORE INTO draft_attachment (resource_id, workspace_id, conversation_id, slot_key, ordinal, created_at)
+                        SELECT b.resource_id, c.workspace_id, c.id, $slot,
+                               (SELECT ifnull(max(a.ordinal) + 1, 0) FROM draft_attachment a
+                                WHERE a.workspace_id = c.workspace_id AND a.conversation_id = c.id AND a.slot_key = $slot) + b.ordinal,
+                               $at
+                        FROM message_block b, conversation c
+                        WHERE b.message_id = $id AND c.id = $conv AND b.kind = '{SqlNames.AttachmentBlockKind}' AND b.resource_id IS NOT NULL
+                        ORDER BY b.ordinal;
+                        """,
+                        ("$slot", draft.SlotKey),
+                        ("$at", at.ToUnixTimeMilliseconds()),
+                        ("$id", question.ToString()),
+                        ("$conv", conversation.ToString()));
+                }
+
                 Touch(connection, transaction, conversation, at);
                 return messages.Single(m => m.Id == question) with { TakenBackAt = at };
             },

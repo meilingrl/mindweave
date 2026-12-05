@@ -120,9 +120,11 @@ public interface IConversationStore
     /// <summary>
     /// Marks the question taken back at <paramref name="at"/> (requirements v0.50 §6.2); nothing of it is rewritten. Refuses
     /// (<see cref="AnswerInProgressException"/>) unless it may be taken back (<see cref="ConversationRules.CanTakeBack"/>),
-    /// and when the conversation is hidden by an archive or was deleted. Returns the question as marked.
+    /// and when the conversation is hidden by an archive or was deleted. Returns the question as marked. With
+    /// <paramref name="draft"/>, the question's attachments go back into that draft of the conversation in the same
+    /// transaction, after any it holds, to be sent again with the question edited.
     /// </summary>
-    Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<Message> TakeBackAsync(ConversationId conversation, MessageId question, DateTimeOffset at, DraftSlot? draft, CancellationToken cancellationToken);
 
     /// <summary>
     /// Stores a task row. Throws <see cref="ConversationMissingException"/> if the conversation was deleted, and

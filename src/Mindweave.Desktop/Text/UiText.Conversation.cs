@@ -210,6 +210,17 @@ public static partial class UiText
     public static string ContextAttachmentsDetail(int count) =>
         T($"{count} not sent in full", $"{count} 个未发原件");
 
+    /// <summary>On the last question whose answer did not complete (requirements v0.50 §6.2).</summary>
+    public static string TakeBack => T("Take back and edit", "撤回并编辑");
+
+    public static string TakeBackTip => T(
+        "Puts this question back in the input box to edit and send again; it stays here, folded, and is no longer sent as history",
+        "把这条提问放回输入框，修改后重新发送；原提问折叠保留，不再作为历史发送");
+
+    public static string TakeBackReplaceConfirm => T(
+        "The input box already has a draft. Replace it with the question taken back?",
+        "输入框里已有草稿。要用撤回的提问替换它吗？");
+
     /// <summary>The folded line of a question taken back and its attempts (requirements v0.50 §6.2).</summary>
     public static string TakenBackQuestion => T("Question taken back", "已撤回的提问");
 

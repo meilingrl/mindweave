@@ -412,6 +412,53 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         Composer.Show(outcome.Rejection);
     }
 
+    /// <summary>
+    /// 撤回并编辑 (requirements v0.50 §6.2, D-061): the question goes back into the input box, its text, attachments and
+    /// quotes, and folds with its attempts. A draft already in the input box is replaced only after the user confirms.
+    /// </summary>
+    [RelayCommand]
+    private Task TakeBackAsync(MessageItemViewModel question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        if (!string.IsNullOrWhiteSpace(Composer.Text) || Composer.HasAttachments || Composer.HasQuotes)
+        {
+            Lifecycle.Ask(new PendingConfirmation(UiText.TakeBackReplaceConfirm, () => TakeBackNowAsync(question.Id, replace: true)));
+            return Task.CompletedTask;
+        }
+
+        return TakeBackNowAsync(question.Id, replace: false);
+    }
+
+    private async Task TakeBackNowAsync(MessageId question, bool replace)
+    {
+        if (replace)
+        {
+            Composer.ClearAttachments();
+        }
+
+        var draft = _workspace == default ? null : new DraftSlot(_workspace, Id, _slot.Value);
+        Message? taken;
+        try
+        {
+            taken = await _conversations.TakeBackAsync(Id, question, draft, CancellationToken.None);
+        }
+        catch (StorageWriteException)
+        {
+            Composer.Show(SendRejection.StorageUnavailable);
+            return;
+        }
+
+        if (taken is null || _disposed)
+        {
+            return;
+        }
+
+        Composer.LoadQuotes(ContentBlocks.QuotesOf(taken.Blocks));
+        _reading.SetDraftQuotes(Id, _slot, Composer.QuoteBlocks);
+        Composer.Fill(ContentBlocks.TypedTextOf(taken.Blocks));
+        await Composer.LoadDraftAttachmentsAsync();
+    }
+
     /// <summary>Back to the passage this branch was created from; follows the branch relation, not the back history.</summary>
     [RelayCommand]
     private void ReturnToSource()
@@ -834,7 +881,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         var last = Messages.LastOrDefault();
         if (last is { IsAnswer: true })
         {
-            last.CanRetry = !last.IsInProgress && !IsArchived && !IsReceived;
+            last.CanRetry = !last.IsInProgress && !last.IsTakenBack && !IsArchived && !IsReceived;
         }
 
         UpdateTicking();
