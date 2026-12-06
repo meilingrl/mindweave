@@ -85,8 +85,18 @@ as before; the arrows, Home and End move nothing. One difference remains: Page D
 but the panel lets go of a focused row scrolled out of view, so the focus moves to the nearest row in view instead of
 staying on the row scrolled away.
 
-The 100k answer at a new width (about 200 ms under load 17) is the one moment still past its class, and only under load;
-it is recorded as a case so the quiet number is known, and is not changed here.
+**On a quiet machine** (`scripts/perf.sh record`, 2026-12-07, cases one at a time): start-up with 1,210 rows 108 ms,
+a switch to that workspace 49 ms, a reload 1.2 ms on the UI thread, the summary network page 111 ms; opening 60 turns
+316 ms (the baseline was 730 ms), opening 200 turns 950 ms; search by meaning 52 ms.
+
+Two moments are past their class even when quiet, and are not changed here:
+
+- a 100k answer laid out again at a new width: 127 ms against the 0.1 s of a direct reaction;
+- the render steps after opening 200 turns: 116 ms at the 95th percentile, against 39 ms after 60 turns, so each step
+  grows with the length of the conversation.
+
+Both cases are recorded and compared with the baseline like the others, but report their class rather than fail
+(`AnswerRenderPerformanceTests.Known`), until they are worked on.
 
 ## The open performance rows of the health check
 
@@ -97,7 +107,7 @@ it is recorded as a case so the quiet number is known, and is not changed here.
 | --- | --- | --- | --- |
 | performance-3, the sidebar builds every row | **Fixed** here | 1,210 rows: start-up 5,180 → 376 ms, switch 3,773 → 301 ms, reload on the UI thread 44 → 10.7 ms | The one keyboard difference above (Page Up/Down) is the owner's to accept |
 | performance-4, the list reads whole first questions | **Fixed** on the maintainability branch (`7859412`, not yet in `main`): the list reads the first 1,000 characters | 1,000 conversations opening with 30,000-character questions (87 MB): the list 259 ms and 58 MB allocated per call; the first questions alone 215 ms / 57 MB whole, 124 ms / 2 MB cut | Nothing more: what is left is SQLite reading the long rows' pages, off the UI thread, in an extreme shape; storing the excerpt apart would be a migration for about 0.1 s |
-| performance-5, page reloads read twice; hidden pages reload | **Fixed** before this round, except duplicates in the back history | The page hands its loaded messages to the context estimate (one read per reload), and a page off screen reads nothing until shown again. Reload of a shown 200-turn page after a change: see "Not measured" | Leave the duplicates: going back to A, B, A, B is the history the user made; they hold memory only (at most 50 per section) and no longer read |
+| performance-5, page reloads read twice; hidden pages reload | **Fixed** before this round, except duplicates in the back history | The page hands its loaded messages to the context estimate (one read per reload), and a page off screen reads nothing until shown again. A shown 200-turn page reloads 47 ms after a change (quiet) | Leave the duplicates: going back to A, B, A, B is the history the user made; they hold memory only (at most 50 per section) and no longer read |
 | performance-7, a delete's backup copies the whole database; never pruned | **Not worth changing** | A verified copy of an 87 MB database: 259 ms (73 ms for the storage case's database, quiet); about 3 ms a MB, so about 3 s at 1 GB | Keep: never pruning is a decision (D-005, the round-4 review), and the storage page shows the total. If the owner wants a cap, it is a setting of how many delete backups to keep |
 | performance-9, checkpoints rewrite the whole answer | **Not worth changing** | Checkpoints already write only the blocks that changed. 600 checkpoints of a 100,000-character answer (ten minutes): 772 ms of the writer in all, about 1 ms each at the end, the longest 16 ms; 81 MB through the WAL, which stays at about 4 MB | Leave: append-only text would be a storage change (a migration) to save about 1 ms a second |
 
@@ -151,13 +161,15 @@ Nothing in the message rows or the sidebar rows is drawn differently. The "befor
 | search by meaning: 1,000 long conversations at 1,024 dimensions | Opening |
 
 Each has a smoke run on every test pass that keeps its seed and its measured path working without timing them. Their
-baselines on the development Mac are recorded with `scripts/perf.sh record` on a quiet machine, never under the load
-the numbers above were taken in.
+baselines on the development Mac were recorded on a quiet machine. In that run three existing cases measured slower
+for reasons outside this round, and their baselines were left as they were, so the comparison still flags them:
+`storage: list 1,000 conversations` (33 → 44 ms on two reruns; the list query gained the taken-back conditions, D-061),
+`stream: parse at 100k` (1.6 → 4.0 ms; Markdown parsing changed with the charts) and `network: load 1,000 conversations`
+(229 ms in the record, 96 ms on two reruns: a noisy moment). Other existing cases that measured slower but within 25%
+also kept their earlier times.
 
 ## Not measured
 
-- The reload of a shown 200-turn page after a change (performance-5) is in the performance case but was not run: the
-  machine's full-suite slot was taken.
 - Context assembly for trees deeper than the storage case's chain, and writes (append, finish) on a full database: the
   storage cases cover the deepest branch context and the reads, and the audit found the writes indexed, but no write was
   timed at size.
