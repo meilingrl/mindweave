@@ -102,7 +102,11 @@ case "${1:-}" in
     ;;
   publish)
     sync
-    remote "Set-Location '$SRC'; cmd /c 'dotnet publish src/Mindweave.Desktop -c Release -r win-x64 --self-contained -p:MindweaveChannel=$CHANNEL -o $DIR/$APP 2>&1' | Select-String -Pattern 'error|warn|->'; exit \$LASTEXITCODE"
+    # The synced copy has no .git, so the commit is passed in, as daily.sh does, for the version line in Settings. The
+    # folder is emptied first: a file an earlier build left there would otherwise ship with this one (ci-build-10).
+    commit="$(git -C "$ROOT" rev-parse HEAD)"
+    date="$(git -C "$ROOT" log -1 --format=%cs HEAD)"
+    remote "Set-Location '$SRC'; if (Test-Path '$DIR/$APP') { Remove-Item -Recurse -Force '$DIR/$APP' }; cmd /c 'dotnet publish src/Mindweave.Desktop -c Release -r win-x64 --self-contained -p:MindweaveChannel=$CHANNEL -p:SourceRevisionId=$commit -p:MindweaveCommitDate=$date -o $DIR/$APP 2>&1' | Select-String -Pattern 'error|warn|->'; exit \$LASTEXITCODE"
     echo "run on Windows: $DIR/$APP/Mindweave.exe (channel $CHANNEL)"
     ;;
   exec) shift; remote "Set-Location '$SRC'; $*" ;;
