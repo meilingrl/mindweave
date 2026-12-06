@@ -9,6 +9,8 @@
              x:DataType="vm:RootViewModel">
   <!-- Everything the window shows (bilingual-ui.md §6.7): the root page and the prompts over it. A language switch puts a
        new one in the window, so its text is read again; the window itself keeps its size and position. -->
+  <!-- Everything is laid out at the zoom in effect (requirements §10.12); popups take the same scale. -->
+  <v:ZoomBox Name="ZoomRoot">
   <Panel>
     <!-- The page gets its own overlay layer (floating cards such as 创建分支 go there), so the window-level scrims
          below draw and hit-test above them, as above the rest of the page. -->
@@ -211,5 +213,11 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- The zoom after ⌘+ / ⌘− / ⌘0, for about a second and a half (requirements §10.12 item 4); never takes the focus. -->
+    <Border Name="ZoomPercent" Classes="zoom-percent" IsVisible="False" IsHitTestVisible="False" Focusable="False"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0">
+      <TextBlock Name="ZoomPercentText" />
+    </Border>
   </Panel>
+  </v:ZoomBox>
 </UserControl>

@@ -37,9 +37,12 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         TextWidth textWidth,
         PersonalNotePanel note,
         ModelConnectionsViewModel connections,
-        QuotingSettingsPanel quoting)
+        QuotingSettingsPanel quoting,
+        ViewSizesPanel sizes)
         : base(SettingsHomeRoute.Instance)
     {
+        ArgumentNullException.ThrowIfNull(sizes);
+        Sizes = sizes;
         ArgumentNullException.ThrowIfNull(quoting);
         Quoting = quoting;
         ArgumentNullException.ThrowIfNull(model);
@@ -160,6 +163,9 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     /// <summary>设置 › 引用: the shortcut, starting at login and the permissions (macOS only).</summary>
     public QuotingSettingsPanel Quoting { get; }
+
+    /// <summary>Zoom and text size in 外观 (requirements §10.12).</summary>
+    public ViewSizesPanel Sizes { get; }
 
     /// <summary>The theme (D-022); a choice applies at once.</summary>
     public SettingChoice<Appearance> Theme { get; }
@@ -385,6 +391,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         Tools.Mcp.Dispose();
         Connections.Dispose();
         Quoting.Dispose();
+        Sizes.Dispose();
         _language.Changed -= OnLanguageSwitchChanged;
     }
 

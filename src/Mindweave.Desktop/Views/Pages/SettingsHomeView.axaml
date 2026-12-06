@@ -139,6 +139,36 @@
             </WrapPanel>
           </Border>
         </p:SettingRow>
+        <!-- Zoom (requirements §10.12 item 5): every window as a whole; the same as ⌘+ / ⌘− / ⌘0. -->
+        <p:SettingRow Label="{x:Static t:UiText.ZoomLabel}">
+          <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Sizes}" x:DataType="vm:ViewSizesPanel">
+            <Button Name="ZoomOutButton" Classes="secondary stepper" Command="{Binding ZoomOutCommand}"
+                    ToolTip.Tip="{x:Static t:UiText.ZoomOutTip}" AutomationProperties.Name="{x:Static t:UiText.ZoomOutTip}">
+              <PathIcon Data="{StaticResource IconZoomOut}" />
+            </Button>
+            <TextBlock Name="ZoomValue" Classes="stepper-value" Text="{Binding ZoomText}" />
+            <Button Name="ZoomInButton" Classes="secondary stepper" Command="{Binding ZoomInCommand}"
+                    ToolTip.Tip="{x:Static t:UiText.ZoomInTip}" AutomationProperties.Name="{x:Static t:UiText.ZoomInTip}">
+              <PathIcon Data="{StaticResource IconZoomIn}" />
+            </Button>
+            <Button Name="ZoomResetButton" Classes="quiet small" VerticalAlignment="Center" Content="{x:Static t:UiText.ZoomReset}"
+                    Command="{Binding ResetZoomCommand}" ToolTip.Tip="{x:Static t:UiText.ZoomResetTip}" />
+          </StackPanel>
+        </p:SettingRow>
+        <!-- Text size (requirements §10.12 item 8): questions, answers, summaries and the input box, with a sample line. -->
+        <p:SettingRow Label="{x:Static t:UiText.TextSizeLabel}">
+          <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Sizes}" x:DataType="vm:ViewSizesPanel">
+            <Button Name="TextSmallerButton" Classes="secondary stepper" Command="{Binding TextSmallerCommand}" Content="A−"
+                    ToolTip.Tip="{x:Static t:UiText.TextSizeSmallerTip}" AutomationProperties.Name="{x:Static t:UiText.TextSizeSmallerTip}" />
+            <TextBlock Name="TextSizeValue" Classes="stepper-value" Text="{Binding TextSizeText}" />
+            <Button Name="TextLargerButton" Classes="secondary stepper" Command="{Binding TextLargerCommand}" Content="A+"
+                    ToolTip.Tip="{x:Static t:UiText.TextSizeLargerTip}" AutomationProperties.Name="{x:Static t:UiText.TextSizeLargerTip}" />
+          </StackPanel>
+          <p:SettingRow.Below>
+            <TextBlock Name="TextSizeSample" DataContext="{Binding Sizes}" x:DataType="vm:ViewSizesPanel" Text="{x:Static t:UiText.TextSizeSample}"
+                       FontFamily="{StaticResource AnswerFontFamily}" FontSize="{Binding SampleFontSize}" TextWrapping="Wrap" Margin="0,10,0,0" />
+          </p:SettingRow.Below>
+        </p:SettingRow>
         <!-- How wide the text may be (D-037); any other width is dragged on the page. -->
         <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Caption="{Binding TextWidthHint}">
           <Border Name="TextWidthPicker" Classes="segmented" HorizontalAlignment="Left">

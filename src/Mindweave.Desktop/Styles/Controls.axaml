@@ -1,6 +1,24 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:Mindweave.Desktop.Views">
+  <!-- Menus, drop-downs and flyouts open at the zoom of the window they open from (requirements §10.12, Views/ZoomBox.cs). -->
+  <Style Selector="Popup">
+    <Setter Property="InheritsTransform" Value="True" />
+  </Style>
+  <!-- The zoom shown briefly after ⌘+ / ⌘− / ⌘0 (requirements §10.12 item 4). -->
+  <Style Selector="Border.zoom-percent">
+    <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="BoxShadow" Value="{DynamicResource FloatingShadow}" />
+  </Style>
+  <Style Selector="Border.zoom-percent TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+  </Style>
   <!-- Shared control classes: text levels, links and list names, navigation rows, the three button levels, notices, badges, disabled states, breadcrumbs, auto-hiding scroll bars and destructive menu entries. -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontSize" Value="22" />

@@ -32,6 +32,7 @@ public static class InfrastructureServices
     {
         services.AddSingleton(paths);
         services.TryAddSingleton<ILanguageChoice>(new FileLanguageChoice(paths.DataDirectory));
+        services.TryAddSingleton<Application.Preferences.IViewSizeChoice>(new Hosting.FileViewSizeChoice(paths.DataDirectory));
         services.TryAddSingleton(MigrationCatalog.Default);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IClock, SystemClock>();
