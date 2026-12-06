@@ -53,7 +53,7 @@ Workspace state, the small values kept per workspace (its prepared names, its ne
 | v4 | `branch_source`, `branch_context_range`, `reading_position`, `draft` |
 | v5 | `context_summary` |
 | v6 | `summary_node`, `summary_version`, `summary_read_state`, `summary_edit_draft` |
-| v7 | the short name of a version; `node_layout` (not read or written since 0.6.0) |
+| v7 | the short name of a version; `node_layout` (not read or written since 0.6.0; dropped in v29) |
 | v8 | `conversation_archive` |
 | v9, v10 | estimated tokens of a request; requests without a task |
 | v11 | `recommendation` |

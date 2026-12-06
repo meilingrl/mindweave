@@ -138,7 +138,7 @@ Nothing is arranged, dragged or saved by hand. An unchanged exploration returns 
 
 ### 6.3 Storage
 
-One saved row per exploration (`exploration_place`, migration v18; §16, D-035). The earlier plan, a row per dot, was never merged. `node_layout` is not read or written; it is dropped in a later migration, once the owner has used a daily build of 0.6.0 or later and is satisfied (2026-11-24).
+One saved row per exploration (`exploration_place`, migration v18; §16, D-035). The earlier plan, a row per dot, was never merged. `node_layout`, the table of the earlier summary-only view, was dropped by migration v29 (owner, 2026-12-06; D-038).
 
 ### 6.4 Guards (automatic, on generated workspaces and a copy of the owner's data)
 
