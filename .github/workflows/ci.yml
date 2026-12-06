@@ -148,3 +148,12 @@ jobs:
         run: |
           py="$(command -v python3 || command -v python)"
           "$py" -I scripts/test-timings.py test-results --github || true
+      # The TRX results of a failed run stay a week, to read a failure on a runner after the log has scrolled (ci-build-6).
+      - name: Keep the results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-${{ matrix.os }}-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore
