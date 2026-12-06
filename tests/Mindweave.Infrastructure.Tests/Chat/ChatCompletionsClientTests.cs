@@ -185,6 +185,31 @@ public class ChatCompletionsClientTests
         Assert.StartsWith($"HTTP {(int)status}", error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Low finding ai-client-10: a refusal is the context limit by its code, or by a text that names it.</summary>
+    [Theory]
+    [InlineData("{\"error\":{\"message\":\"Request too large\",\"code\":\"context_length_exceeded\"}}", GenerationErrorKind.ContextTooLong)]
+    [InlineData("{\"error\":{\"message\":\"The input token count (90000) exceeds the maximum number of tokens allowed (65536).\"}}", GenerationErrorKind.ContextTooLong)]
+    [InlineData("{\"error\":{\"message\":\"max_tokens exceeds the maximum allowed value\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"The maximum number of messages is 100\"}}", GenerationErrorKind.InvalidResponse)]
+    public async Task A_refusal_is_the_context_limit_only_when_it_says_so(string body, GenerationErrorKind kind)
+    {
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
+
+        Assert.Equal(kind, error.Kind);
+    }
+
+    /// <summary>Low finding ai-client-10: an error sent after a success status keeps what its code says.</summary>
+    [Theory]
+    [InlineData("data: {\"error\":{\"message\":\"too long\",\"code\":\"context_length_exceeded\"}}\n\n", GenerationErrorKind.ContextTooLong)]
+    [InlineData("data: {\"error\":{\"message\":\"no credit\",\"type\":\"insufficient_quota\"}}\n\n", GenerationErrorKind.QuotaOrRateLimited)]
+    [InlineData("data: {\"error\":{\"message\":\"overloaded\"}}\n\n", GenerationErrorKind.ServerError)]
+    public async Task An_error_inside_a_stream_is_classified_by_its_code(string sse, GenerationErrorKind kind)
+    {
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => Sse(sse))));
+
+        Assert.Equal(kind, error.Kind);
+    }
+
     [Fact]
     public async Task A_rate_limit_carries_the_wait_the_service_asked_for_and_reads_as_transient()
     {
