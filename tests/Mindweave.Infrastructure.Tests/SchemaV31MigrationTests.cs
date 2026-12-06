@@ -4,12 +4,12 @@ using Mindweave.Infrastructure.Sqlite.Migrations;
 namespace Mindweave.Infrastructure.Tests;
 
 /// <summary>
-/// Version 30 (owner, 2026-12-07): nothing changes shape; the version rises so that a failure stored with the error kind
-/// 'model_not_found' is never opened by a build that cannot read it. Version-29 data is kept as it was.
+/// Version 31 (owner, 2026-12-07): nothing changes shape; the version rises so that a failure stored with the error kind
+/// 'model_not_found' is never opened by a build that cannot read it. Version-30 data is kept as it was.
 /// </summary>
-public sealed class SchemaV30MigrationTests : IDisposable
+public sealed class SchemaV31MigrationTests : IDisposable
 {
-    private const int Version = 30;
+    private const int Version = 31;
 
     private readonly TempDataDirectory _dir = new();
 
@@ -18,7 +18,7 @@ public sealed class SchemaV30MigrationTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public async Task Version_29_failures_are_kept_and_one_may_be_a_model_not_found()
+    public async Task Version_30_failures_are_kept_and_one_may_be_a_model_not_found()
     {
         await using (var old = _dir.Database(new MigrationCatalog(MigrationCatalog.Default.Migrations.Where(m => m.Version < Version))))
         {

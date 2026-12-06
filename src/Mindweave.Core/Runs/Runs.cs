@@ -93,6 +93,11 @@ public sealed record RunLimits(int ModelRequests, int ToolCalls, TimeSpan Durati
 public enum ToolFindingKind
 {
     Summary,
+
+    /// <summary>
+    /// A part of a stored resource; from <c>search_conversations</c>, a passage of another conversation, whose
+    /// <see cref="ToolFinding.Id"/> is its <see cref="Conversations.MessagePlace"/> and <see cref="ToolFinding.Part"/> its number.
+    /// </summary>
     ResourcePart,
 
     /// <summary>A web source (phase 3): <see cref="ToolFinding.Id"/> is its address, <see cref="ToolFinding.Part"/> its number.</summary>

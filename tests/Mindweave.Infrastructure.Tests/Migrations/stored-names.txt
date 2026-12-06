@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 30
+schema 31
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -297,6 +297,10 @@ column summary_version.short_title TEXT
 column summary_version.task_id TEXT
 column summary_version.title TEXT
 column summary_version.to_seq INTEGER
+column summary_version_branch.conversation_id TEXT
+column summary_version_branch.shortened INTEGER
+column summary_version_branch.to_seq INTEGER
+column summary_version_branch.version_id TEXT
 column workspace.created_at INTEGER
 column workspace.id TEXT
 column workspace.name TEXT
@@ -346,6 +350,7 @@ index summary_node_by_current on summary_node
 index summary_node_by_pending on summary_node
 index summary_node_by_workspace on summary_node
 index summary_node_by_workspace_id on summary_node
+index summary_version_branch_by_conversation on summary_version_branch
 json AbsentAttachmentData.name
 json ActivityCountData.attachment_searches
 json ActivityCountData.other_calls
@@ -484,6 +489,7 @@ table summary_link
 table summary_node
 table summary_read_state
 table summary_version
+table summary_version_branch
 table workspace
 table workspace_location
 trigger import_conversation_deleted on import_conversation

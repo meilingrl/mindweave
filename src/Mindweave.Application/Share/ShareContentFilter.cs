@@ -105,7 +105,10 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
 
         int Of(string tool) => tools.Count(t => t == tool);
         var (attachments, summaries, searches, pages) = (Of(SearchAttachmentsTool.ToolName), Of(SearchSummariesTool.ToolName), Of(WebSearchTool.ToolName), Of(FetchPageTool.ToolName));
-        return new ExchangeActivity(attachments, summaries, searches, pages, tools.Count - attachments - summaries - searches - pages);
+        return new ExchangeActivity(attachments, summaries, searches, pages, tools.Count - attachments - summaries - searches - pages)
+        {
+            ConversationSearches = Of(SearchConversationsTool.ToolName),
+        };
     }
 
     /// <summary>A received answer's counts, as they arrived.</summary>

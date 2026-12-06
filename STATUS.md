@@ -4,9 +4,9 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038). In progress:
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038); search by meaning's loose ends (0.8.10); return and review increment 5, a summary with branches (0.8.11, migration v30). In progress:
   - the small fixes that need no decision, with the low-priority items set aside earlier (your word, 2026-12-06). Your answers of 2026-12-06 go in with them: a model below about 16,000 tokens of context is refused with the reason shown; a 404 gets its own message; `daily.sh rollback` and the PowerShell mailbox fixes merge, and your first real rollback is yours to run;
-  - return and review increments 4 (延伸, Extend) and 5 (a summary with branches), approved for scheduling by you (2026-12-06), each with its own migration; you passed the look and the architecture wording of both;
+  - return and review increment 4 (延伸, Extend), with its own migration; you passed the look and the architecture wording (2026-12-06);
   - charts: the app draws Mermaid itself, the model never sends images, audio comes later (you, 2026-12-06). The requirements change to §10.4.7 comes to you first.
 - The tags up to v0.8.4 are on GitHub (pushed on your say, 2026-12-06).
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
@@ -17,10 +17,10 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
-2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 to v29 reach your data at the next publish (try `scripts/daily.sh trial` first).
+2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 to v30 reach your data at the next publish (try `scripts/daily.sh trial` first).
 3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)): done (0.8.3, 0.8.6, 0.8.7).
-   - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
+   - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches, done in 0.8.11).
    - Zoom, font size and other UI details: done (0.8.8).
    - Deferred tuning: MCP; the agent, from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`; measured performance (evolution D4); the maintainability items below. Dropping `node_layout` is done (0.8.9).
    - Charts (phase 5, requirements §10.4.7), drawn from Mermaid; audio later.
@@ -82,6 +82,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
+- A summary with branches (0.8.11): migration v30 on your data (`scripts/daily.sh trial`); an open summary page does not refresh when a covered branch gets a new answer; a backup import that joins lines and renumbers branch rows.
 - Dropping `node_layout` (0.8.9): migration v29 on your data (`scripts/daily.sh trial`); Windows, until CI runs on this push.
 - Zoom and text size (0.8.8): on Windows, where Ctrl takes the place of ⌘; a real second screen with another scale; every page at 200 percent in a small window; the ten small UI fixes in daily use.
 - Search by meaning step 3 (0.8.7): a real model choosing 检索会话 and citing it (no budget was set, so the new evaluation scenario was not run with a real model); Windows, until CI runs on this push.
@@ -103,20 +104,17 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 | --- | --- | --- |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
 | In a trial, press Remove all keys or 清除全部数据 only with `--own-keys`: without it a trial copies the data but uses your real keys. The Try line of 0.6.48 in changes.md is wrong about this | A plain trial shares the daily keychain | Nothing |
-| The application icon: the tile colour (black nearly disappears on a dark taskbar), and whether the open state with nodes is used | Look and feel is yours to judge | Nothing |
-| Look at the icon size in a real window (direction A looks smaller than before; making it bigger is one size in the style) | Look and feel is yours to judge | Nothing |
 | Real service checks: DeepSeek images + tools, Kimi K3 base64 images, GPT-6 tool calls, DashScope streaming tools, the evaluation scenario of 0.8.7. You approved the budget (2026-12-06); DashScope has no profile yet: `scripts/real-api.sh configure dashscope` asks for its key | The key is yours to type | The DashScope check |
-| Set the GitHub noreply address for commits (D-025) | The repository is public, and every commit so far has your personal address; it changes only new commits | Nothing |
 
 ## Open decisions
 
-- The contrast of the “输出” (Output) colour in the statistics chart is below 3:1: deferred, not blocking (you, 2026-11-16).
+- None. Settled on 2026-12-07: the application icon stays as it is; the “输出” (Output) colour of the statistics chart stays, after you compared a deep blue; new commits use your GitHub noreply address (D-025).
 
 ## Last verified
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 27e6a58 (0.8.9, before its merge) | 2026-12-06 | Core 968, Architecture 47, Desktop 2 shards 1413 with 164 skipped, the format check; Infrastructure 2 failed, two kill tests still counting `node_layout` rows, fixed test-only in 9983d5f, after which Infrastructure passed 1932 + 39 skipped |
+| macOS full run | 7e64b65 and 00558d6 (0.8.11, before its merge) | 2026-12-07 | Core 969, Architecture 47, Infrastructure 1944 + 37 skipped, the format check; Desktop shard 0 passed 724 on 7e64b65, shard 1 passed 696 on 00558d6 after a test-only fix (a hand rollback to v18 now undoes v30); a render smoke test hung under load (load average about 10) and passed alone |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

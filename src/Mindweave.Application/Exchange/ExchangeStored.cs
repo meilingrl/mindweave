@@ -94,7 +94,11 @@ public sealed record ExchangeSummaryVersion(
     SummaryVersionId? Baseline,
     string? Model,
     DateTimeOffset At,
-    ReadSource? Read);
+    ReadSource? Read)
+{
+    /// <summary>The branches it covers with its conversation and the range in each (requirements §10.10.6); empty for the conversation alone.</summary>
+    public IReadOnlyList<SummaryCoveredBranch> Branches { get; init; } = [];
+}
 
 /// <summary>
 /// Stored material a message of the workspace refers to: an attachment, a saved web page or search result, a tool's full

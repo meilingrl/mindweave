@@ -21,6 +21,9 @@ public interface ISummaries
 
     Task<SummarizeOutcome> SummarizeAsync(ConversationId conversation, CancellationToken cancellationToken);
 
+    /// <summary>“总结” for the conversation alone or with all its branches (requirements §10.10.6).</summary>
+    Task<SummarizeOutcome> SummarizeAsync(ConversationId conversation, SummaryScope scope, CancellationToken cancellationToken);
+
     Task StopAsync(GenerationTaskId task);
 
     Task<AdoptCheck?> CheckAdoptAsync(SummaryNodeId node, CancellationToken cancellationToken);

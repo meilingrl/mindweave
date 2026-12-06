@@ -113,6 +113,31 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await b.WaitForAnswerAsync(asked.Answer!.Value);
     }
 
+    /// <summary>A summary made with branches (requirements §10.10.6) arrives with the branches it covers and their ranges.</summary>
+    [Fact]
+    public async Task A_summary_with_branches_arrives_with_its_branches()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (root, answer) = await a.RootWithAnswerAsync("How did trains begin?");
+        var branch = await a.BranchAsync(root, answer, "trains");
+        await a.AskAsync(branch, "Who built the first?");
+        var outcome = await a.SummaryService.SummarizeAsync(root, Application.Summaries.SummaryScope.WithBranches, Ct);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        await ChatHarness.UntilAsync(async () => await a.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
+        var node = (await a.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        var covered = (await a.SummaryService.GetAsync(node, Ct))!.Current.Branches;
+        var first = await SaveAsync(a, "a");
+
+        await using var b = await ChatHarness.StartAsync();
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, first), Ct)).Status);
+
+        var arrived = (await b.SummaryService.GetAsync(node, Ct))!;
+        Assert.Equal(covered.Select(c => (c.Conversation, c.ToSeq, c.Shortened)), arrived.Current.Branches.Select(c => (c.Conversation, c.ToSeq, c.Shortened)));
+        Assert.Equal(Document(first, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
+        await b.AskAsync(branch, "And then?");
+        Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
+    }
+
     /// <summary>A question taken back (D-061) travels with its mark, and its time; saved again, the document is as it was.</summary>
     [Fact]
     public async Task A_question_taken_back_arrives_still_taken_back()

@@ -430,7 +430,13 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     /// spinner shows it running; its page shows it, its result and a failure as usual; a refusal is named here.
     /// </summary>
     [RelayCommand]
-    private Task SummarizeRowAsync(ConversationItemViewModel item)
+    private Task SummarizeRowAsync(ConversationItemViewModel item) => SummarizeRowAsync(item, SummaryScope.Conversation);
+
+    /// <summary>连同分支一起总结 (requirements §10.10.6): the same, covering the conversation with all its branches.</summary>
+    [RelayCommand]
+    private Task SummarizeWithBranchesRowAsync(ConversationItemViewModel item) => SummarizeRowAsync(item, SummaryScope.WithBranches);
+
+    private Task SummarizeRowAsync(ConversationItemViewModel item, SummaryScope scope)
     {
         RowNotice = null;
         if (!item.CanSummarize)
@@ -438,16 +444,16 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
             return Task.CompletedTask;
         }
 
-        RowAction = SummarizeAsync(item);
+        RowAction = SummarizeAsync(item, scope);
         return RowAction;
     }
 
-    private async Task SummarizeAsync(ConversationItemViewModel item)
+    private async Task SummarizeAsync(ConversationItemViewModel item, SummaryScope scope)
     {
-        var outcome = await _summaries.SummarizeAsync(item.Id, CancellationToken.None);
-        if (outcome.Rejection is { } rejection)
+        var outcome = await _summaries.SummarizeAsync(item.Id, scope, CancellationToken.None);
+        if (outcome.Rejection is not null)
         {
-            RowNotice = UiText.RowNotice(item.Title, UiText.SummarizeRejected(rejection));
+            RowNotice = UiText.RowNotice(item.Title, UiText.SummarizeRejected(outcome));
         }
     }
 

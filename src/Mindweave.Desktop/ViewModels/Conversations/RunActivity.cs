@@ -7,7 +7,7 @@ using Mindweave.Core.Summaries;
 
 namespace Mindweave.Desktop.ViewModels.Conversations;
 
-/// <summary>Something a step found that can be opened: a summary, or (for a tool result) the stored result.</summary>
+/// <summary>Something a step found that can be opened: a summary, a passage of another conversation, or (for a tool result) the stored result.</summary>
 public sealed record RunStepLink(string Label, IRelayCommand Open);
 
 /// <summary>
@@ -28,10 +28,16 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
 
     /// <summary>
     /// The steps of an answer from its blocks (calls paired with their results by call ID) and, when known, its stored
-    /// steps for times and states. <paramref name="openResult"/> opens a stored result; <paramref name="openSummary"/> a summary.
+    /// steps for times and states. <paramref name="openResult"/> opens a stored result; <paramref name="openSummary"/> a summary;
+    /// <paramref name="openPlace"/> a passage of another conversation.
     /// </summary>
     internal static IReadOnlyList<RunStepItem> From(
-        IReadOnlyList<ContentBlock> toolBlocks, RunRecord? run, string? activeTool, Action<ResourceId, string>? openResult, Action<SummaryNodeId>? openSummary)
+        IReadOnlyList<ContentBlock> toolBlocks,
+        RunRecord? run,
+        string? activeTool,
+        Action<ResourceId, string>? openResult,
+        Action<SummaryNodeId>? openSummary,
+        Action<MessagePlace>? openPlace = null)
     {
         var results = toolBlocks.OfType<ToolResultBlock>().GroupBy(r => r.CallId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var steps = run?.Steps.Where(s => s.Kind == RunStepKind.Tool && s.CallId is not null).GroupBy(s => s.CallId!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
@@ -80,6 +86,11 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
                 {
                     // A search result or page: its number and title open the stored result.
                     links.Add(new RunStepLink($"[{finding.Part}] {finding.Title}", new RelayCommand(() => openResult(source, call.Summary))));
+                }
+                else if (finding.Kind == ToolFindingKind.ResourcePart && openPlace is not null && MessagePlace.Parse(finding.Id) is { } place)
+                {
+                    // A passage of another conversation: its number and conversation open it there, highlighted.
+                    links.Add(new RunStepLink($"[{finding.Part}] {finding.Title}", new RelayCommand(() => openPlace(place))));
                 }
             }
 

@@ -4,7 +4,7 @@
 #   scripts/real-api.sh configure [profile]   enter address, model and key once (key goes to the login keychain)
 #   scripts/real-api.sh test [profile] [name] run the opt-in real-service tests against that profile; with a name,
 #                                             only the tests whose full name contains it (e.g. Workspace_names)
-#   scripts/real-api.sh eval [profile] [ids]  run the agent evaluation (docs/design/agent-loop.md §4): 20 scenarios against
+#   scripts/real-api.sh eval [profile] [ids]  run the agent evaluation (docs/design/agent-loop.md §4): 21 scenarios against
 #                                             a fake web, with the prompts as built; optional comma-separated scenario ids;
 #                                             writes a Markdown and a JSON report (MINDWEAVE_RUN_EVAL_REPORT names the file)
 #   scripts/real-api.sh compare [profile] [ids]

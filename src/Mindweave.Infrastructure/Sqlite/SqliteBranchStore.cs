@@ -239,6 +239,42 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
             },
             cancellationToken);
 
+    public Task<IReadOnlyList<DescendantBranch>> ListVisibleDescendantsAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<DescendantBranch>>(
+            connection =>
+            {
+                using var command = connection.Command(null, $"""
+                    SELECT s.child_id, s.parent_id, c.title, s.quote, s.created_at
+                    FROM branch_context_range r
+                    JOIN branch_source s ON s.child_id = r.child_id
+                    JOIN conversation c ON c.id = r.child_id
+                    WHERE r.ancestor_id = $root AND NOT {SqliteArchive.HiddenCondition("r.child_id")}
+                    ORDER BY s.created_at, s.rowid;
+                    """, ("$root", conversation.ToString()));
+                using var reader = command.ExecuteReader();
+                var found = new List<DescendantBranch>();
+                while (reader.Read())
+                {
+                    found.Add(new(ConversationId.Parse(reader.GetString(0)), ConversationId.Parse(reader.GetString(1)), reader.NullableString(2), reader.NullableString(3), reader.Time(4)));
+                }
+
+                // Depth first from the root, so each branch comes after its parent; siblings keep their order of creation.
+                var byParent = found.ToLookup(b => b.Parent);
+                var ordered = new List<DescendantBranch>(found.Count);
+                void Walk(ConversationId parent)
+                {
+                    foreach (var child in byParent[parent])
+                    {
+                        ordered.Add(child);
+                        Walk(child.Id);
+                    }
+                }
+
+                Walk(conversation);
+                return ordered;
+            },
+            cancellationToken);
+
     public Task<IReadOnlyList<ContextSegment>> GetAncestorContextAsync(ConversationId conversation, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ContextSegment>>(
             connection => ReadRanges(connection, null, conversation)
