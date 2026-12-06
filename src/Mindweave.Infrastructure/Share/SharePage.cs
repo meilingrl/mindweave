@@ -324,6 +324,12 @@ public static partial class SharePage
             json.WriteNumber("web_searches", activity.WebSearches);
             json.WriteNumber("pages_read", activity.PagesRead);
             json.WriteNumber("other_calls", activity.OtherCalls);
+            if (activity.ConversationSearches > 0)
+            {
+                // Of the other calls; written only when there are any, so a share without them is as before (E5).
+                json.WriteNumber("conversation_searches", activity.ConversationSearches);
+            }
+
             json.WriteEndObject();
         }
 

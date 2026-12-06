@@ -216,6 +216,17 @@ public sealed class ExchangeContentTests
     }
 
     [Fact]
+    public void Conversation_searches_are_named_among_the_other_calls_so_an_older_reader_still_counts_them()
+    {
+        ToolCallBlock Call(string tool) => new("c", tool, "PLANTEDARGUMENTS", ToolRisk.LocalRead, "PLANTEDSUMMARY");
+        var answer = Answer("A", more: [Call("search_conversations"), Call("search_conversations"), Call("files__echo")]);
+
+        var activity = Shared(Build([Question("Q"), answer]))[1].Activity!;
+
+        Assert.Equal((3, 2), (activity.OtherCalls, activity.ConversationSearches));
+    }
+
+    [Fact]
     public void A_web_citation_keeps_its_number_title_and_address_and_the_users_own_material_only_its_kind()
     {
         CitationBlock Cite(int n, CitationKind kind, string? url = null, string? target = null) =>

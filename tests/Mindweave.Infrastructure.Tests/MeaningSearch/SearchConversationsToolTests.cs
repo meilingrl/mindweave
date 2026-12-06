@@ -5,6 +5,7 @@ using Mindweave.Application.Models;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
 
@@ -67,6 +68,10 @@ public class SearchConversationsToolTests
         var text = (await h.GetMessageAsync(rocket))!.Text;
         Assert.Contains("时速", text[place.Start..place.End], StringComparison.Ordinal);
         Assert.StartsWith("[1]", result[citation.Start..citation.End], StringComparison.Ordinal);
+
+        // The step names the passage too, by its number and conversation, at the same place.
+        var finding = Assert.Single(answer.Blocks.OfType<ToolResultBlock>().Single().Findings!);
+        Assert.Equal(new ToolFinding(ToolFindingKind.ResourcePart, citation.Target!, FakeChatClient.DefaultTitle, 1), finding);
 
         // As stored and read back.
         Assert.Equal(citation, Assert.Single(ContentBlocks.CitationsOf((await h.GetMessageAsync(answer.Id))!.Blocks)));

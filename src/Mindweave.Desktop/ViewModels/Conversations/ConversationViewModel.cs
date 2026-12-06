@@ -561,12 +561,16 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         // A passage found in another conversation opens that conversation at it, highlighted, as from the user's search.
         if (citation.Kind == Core.Conversations.CitationKind.Material && Core.Conversations.MessagePlace.Parse(citation.Target) is { } place)
         {
-            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(place.Conversation, Passage: new PassageFocus(place.Message, place.Start, place.End))));
+            OpenPlace(place);
             return;
         }
 
         _ = Composer.Viewer.OpenCitationAsync(citation);
     }
+
+    /// <summary>A passage of another conversation, from a 出处 or a step: that conversation, at the passage, highlighted.</summary>
+    private void OpenPlace(Core.Conversations.MessagePlace place) =>
+        _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(place.Conversation, Passage: new PassageFocus(place.Message, place.Start, place.End))));
 
     private void OpenSummary(Core.Summaries.SummaryNodeId node) =>
         _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(node)));
@@ -904,7 +908,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
 
     private MessageItemViewModel NewItem(Message message)
     {
-        var item = new MessageItemViewModel(message, _conversations.Observe(message.Id), _dispatcher, _time, Composer.Open, OpenToolResult, OpenSummary, OpenCitation, _conversations.DecideApproval)
+        var item = new MessageItemViewModel(message, _conversations.Observe(message.Id), _dispatcher, _time, Composer.Open, OpenToolResult, OpenSummary, OpenCitation, _conversations.DecideApproval, OpenPlace)
         {
             OpenPassage = passage => RevealRequested?.Invoke(this, new QuoteReveal(message.Id, null, passage)),
             RevealQuote = (question, number) => RevealRequested?.Invoke(this, new QuoteReveal(question, number, null)),

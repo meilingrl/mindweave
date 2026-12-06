@@ -116,7 +116,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 27e6a58 (0.8.9, before its merge) | 2026-12-06 | Core 968, Architecture 47, Desktop 2 shards 1413 with 164 skipped, the format check; Infrastructure 2 failed, two kill tests still counting `node_layout` rows, fixed test-only in 9983d5f, after which Infrastructure passed 1932 + 39 skipped |
+| macOS full run | bd5c65a (0.8.10, before its merge) | 2026-12-06 | Core 968, Architecture 47, Infrastructure 1936 + 37 skipped, Desktop 2 shards 1414 with 164 skipped, the format check; 1 failed, a recap network test's 5 s wait under load (shard 1 took 1897 s), which passed 3 of 3 alone |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
