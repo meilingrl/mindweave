@@ -31,6 +31,10 @@ internal sealed partial class TerminalWrites : IDisposable
     // overlap, or the exit could see an empty queue while a dequeued write is still failing.
     private readonly SemaphoreSlim _flushGate = new(1, 1);
 
+    // Kept writes not saved yet, counted from the moment one is kept until it lands, also while a retry has it out of its
+    // queue.
+    private int _kept;
+
     public TerminalWrites(StorageHealth health, ILogger logger)
     {
         _health = health;
@@ -54,6 +58,7 @@ internal sealed partial class TerminalWrites : IDisposable
         {
             if (retryOnFailure)
             {
+                Interlocked.Increment(ref _kept);
                 _unsaved.Enqueue(new KeptWrite(write, _health.Retain(ex)));
             }
             else
@@ -70,12 +75,16 @@ internal sealed partial class TerminalWrites : IDisposable
             LogWriteDefect(_logger, ex);
             if (retryOnFailure)
             {
+                Interlocked.Increment(ref _kept);
                 _unsavedDefects.Enqueue(new KeptWrite(write, null));
             }
 
             return SaveResult.Failed;
         }
     }
+
+    /// <summary>True while a terminal write that failed is kept and not saved yet.</summary>
+    public bool HoldsUnsaved => Volatile.Read(ref _kept) > 0;
 
     /// <summary>
     /// One pass over the failed terminal writes kept for storage. True when none is left unsaved at the end of this pass.
@@ -112,6 +121,7 @@ internal sealed partial class TerminalWrites : IDisposable
             {
                 await kept.Write().ConfigureAwait(false);
                 kept.Obligation?.Resolve();
+                Interlocked.Decrement(ref _kept);
             }
             catch (StorageWriteException ex)
             {

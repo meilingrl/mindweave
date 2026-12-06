@@ -19,7 +19,7 @@ public class FailureDetailsTests
         h.Client.FailWithStatus(GenerationErrorKind.Unauthorized, 401, detail: "HTTP 401: bad key", requestId: "req_wrong_key");
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await ChatHarness.UntilAsync(() => h.Conversations.Observe(sent.Answer!.Value)?.Snapshot().State == MessageState.Failed);
+        await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.State == MessageState.Failed);
         await h.Generation.SaveUnsavedAsync();
 
         FailureDetailsRead? details = null;
@@ -41,7 +41,7 @@ public class FailureDetailsTests
         await using var h = await ChatHarness.StartAsync();
         h.Client.Fail(GenerationErrorKind.Network, "connection reset");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await ChatHarness.UntilAsync(() => h.Conversations.Observe(sent.Answer!.Value)?.Snapshot().State == MessageState.Failed);
+        await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.State == MessageState.Failed);
         await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM ai_request;"), Ct);
 
         var found = await h.Failures.ForAnswerAsync(sent.Answer!.Value, Ct);
