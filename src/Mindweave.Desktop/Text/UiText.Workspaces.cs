@@ -39,8 +39,8 @@ public static partial class UiText
     public static string ManageWorkspacesName(int count) => T($"{ManageWorkspacesLink}, {WorkspacesCount(count)}", $"{ManageWorkspacesLink}，{WorkspacesCount(count)}");
 
     public static string WorkspacesIntro => T(
-        "Each workspace has its own conversations, summaries and Mindweave page. Renaming one doesn’t change its contents; it is backed up before it is deleted.",
-        "每个工作区有自己的会话、总结和 Mindweave 页。改名不影响其中的内容；删除前会先备份。");
+        "Each workspace keeps its own conversations and summaries, and is backed up before it is deleted.",
+        "每个工作区有自己的会话和总结，删除前会先备份。");
 
     public static string CurrentWorkspaceTag => T("Current", "当前");
 
@@ -107,11 +107,6 @@ public static partial class UiText
 
     public static string StopSuggestingName => T("Stop suggesting names", "停止建议名称");
 
-    /// <summary>Above the candidates: what picking one does, and what it does not.</summary>
-    public static string SuggestionsCaption => T(
-        "Pick one to fill in the name box; you can still edit it. The name changes only when you save.",
-        "选一个填入名称框，仍可修改；保存后才会改名");
-
     /// <summary>The candidates, as a screen reader names the group.</summary>
     public static string SuggestionsListName => T("Suggested names", "建议的名称");
 
@@ -151,9 +146,7 @@ public static partial class UiText
     public static string GhostNameHelpFormat => T("Suggested name: {0}. Press Tab to use it.", "建议名称：{0}，按 Tab 使用");
 
     /// <summary>Under the rename box (in place of the counts) once names are there.</summary>
-    public static string GhostNamesHint => T(
-        "Press Tab to fill in a suggested name, and Tab again for another. The name changes only when you save.",
-        "按 Tab 填入建议的名称，再按 Tab 换一个；保存后才会改名");
+    public static string GhostNamesHint => T("Press Tab to fill in a suggested name, and Tab again for another.", "按 Tab 填入建议的名称，再按 Tab 换一个");
 
     /// <summary>The small toggle after that line: every name as a chip to click.</summary>
     public static string ShowNameChips => T("More suggestions", "更多建议");

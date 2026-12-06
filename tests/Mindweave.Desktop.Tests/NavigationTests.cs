@@ -70,6 +70,45 @@ public class NavigationTests
         Assert.False(app.Workbench.CanGoBack);
     }
 
+    /// <summary>
+    /// Health check ui-vm-5: a link to Settings landed on whatever Settings page was last open, and the Workspaces page's link
+    /// stacked a second Settings home. Links now land on the one home, and a Settings page already open is gone back to.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Links_to_Settings_land_on_its_one_home_and_never_stack_a_page_twice()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("A");
+        var shell = app.ShellPage;
+        shell.ShowSectionCommand.Execute(MainSection.Settings);
+        var home = Assert.IsType<SettingsHomeViewModel>(shell.CurrentPage);
+        app.Workbench.Push(UsageStatisticsRoute.Instance);
+
+        // From a new exploration with no model: its link goes to the home, not to the statistics left open.
+        shell.ShowSectionCommand.Execute(MainSection.Explore);
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        var draft = Assert.IsType<ViewModels.Conversations.NewConversationViewModel>(app.Workbench.CurrentPage);
+        draft.OpenSettingsCommand.Execute(null);
+        Assert.Same(home, app.Workbench.CurrentPage);
+        Assert.False(app.Workbench.CanGoBack);
+
+        // From the Workspaces page: back to the same home, not a second one above it.
+        shell.ManageWorkspacesCommand.Execute(null);
+        var workspaces = Assert.IsType<WorkspacesViewModel>(app.Workbench.CurrentPage);
+        workspaces.OpenModelSettings();
+        Assert.Same(home, app.Workbench.CurrentPage);
+        Assert.False(app.Workbench.CanGoBack);
+
+        // A Settings page already in the history is gone back to: [home, Workspaces, statistics] + Workspaces = [home, Workspaces].
+        shell.ManageWorkspacesCommand.Execute(null);
+        app.Workbench.Push(UsageStatisticsRoute.Instance);
+        shell.ManageWorkspacesCommand.Execute(null);
+        Assert.IsType<WorkspacesViewModel>(app.Workbench.CurrentPage);
+        app.Workbench.GoBack();
+        Assert.Same(home, app.Workbench.CurrentPage);
+        Assert.False(app.Workbench.CanGoBack);
+    }
+
     [AvaloniaFact]
     public async Task Each_workspace_keeps_its_own_section_and_history_while_switching()
     {

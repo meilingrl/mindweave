@@ -18,8 +18,8 @@ public static partial class UiText
     public static string LogSection => T("Log", "日志");
     public static string DiagnosticPackageSection => T("Diagnostic package", "诊断包");
     public static string DiagnosticPackageIntro => T(
-        "A zip of plain files to send to someone helping you: versions, sizes, recent request records, settings that are not secret, and the log. Mindweave sends nothing itself.",
-        "一个由纯文本文件组成的压缩包，可以发给帮你排查问题的人：版本、大小、最近的请求记录、非机密设置和日志。Mindweave 自己不会发送任何内容。");
+        "Plain files you can send to someone helping you. Mindweave sends nothing itself.",
+        "一组纯文本文件，可以发给帮你排查问题的人。Mindweave 自己不会发送任何内容。");
     public static string ExportDiagnosticPackage => T("Export diagnostic package…", "导出诊断包…");
     public static string ShowInRequestList => T("Show in request list", "在请求列表中查看");
 
@@ -93,9 +93,7 @@ public static partial class UiText
     public static string DiagnosticSettingsFile => T("settings.txt: settings that are not secret", "settings.txt：非机密设置");
     public static string DiagnosticModelsAndHosts => T("Model names and service hosts", "模型名称与服务地址");
     public static string DiagnosticModelsAndHostsHint => T("Left out, they read “model 1”, “host 1”.", "不勾选时显示为“model 1”“host 1”。");
-    public static string DiagnosticLogNote => T(
-        "The log can hold error text from services and tools. The package is plain files: you can open and read it before sending.",
-        "日志可能包含服务和工具返回的错误文字。诊断包是纯文本文件，发送前可以打开查看。");
+    public static string DiagnosticLogNote => T("The log can hold error text from services and tools.", "日志可能包含服务和工具返回的错误文字。");
     public static string DiagnosticNeverIn => T(
         "Never in it: conversation text, titles, workspace names, attachments, keys, or an MCP server’s command, arguments, environment or headers.",
         "绝不包含：对话内容、标题、工作区名称、附件、密钥，以及 MCP 服务器的命令、参数、环境变量或请求头。");
