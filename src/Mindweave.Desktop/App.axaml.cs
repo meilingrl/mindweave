@@ -83,11 +83,13 @@ public sealed partial class App : Avalonia.Application
     /// On macOS Mindweave lives until the user quits, not until its window closes (requirements §10.11.1, architecture §18.3):
     /// closing the window hides it, the menu-bar item and the shortcut stay, and answers keep running. The item and the
     /// shortcut start once the session is ready (its database open), and again after a restore. Clicking the Dock icon or
-    /// starting Mindweave again brings the window back. On other platforms closing the window still quits.
+    /// starting Mindweave again brings the window back. Windows, on trial, does the same with the item in the notification
+    /// area: a hidden window has no taskbar button, and the item or a second start brings it back. On other platforms closing
+    /// the window still quits.
     /// </summary>
     private static void StayRunning(IClassicDesktopStyleApplicationLifetime desktop, AppSession session, MainWindow window)
     {
-        if (!OperatingSystem.IsMacOS())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows())
         {
             return;
         }

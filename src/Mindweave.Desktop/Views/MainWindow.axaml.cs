@@ -55,7 +55,7 @@ public sealed partial class MainWindow : Window
 
         if (StaysRunning && e.CloseReason == WindowCloseReason.WindowClosing && !e.IsProgrammatic)
         {
-            // The user closed the window: it goes, Mindweave stays in the menu bar.
+            // The user closed the window: it goes, Mindweave stays in the menu bar or the tray.
             e.Cancel = true;
             Hide();
             base.OnClosing(e);

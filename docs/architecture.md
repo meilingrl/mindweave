@@ -104,8 +104,8 @@ Each concept in requirements §4 has only one name in code: namespaces, folders,
 | generated charts and diagrams (生成的图表与图示) (after the first release) | `Artifact` (`ArtifactBlock`) |
 | Settings › Tools (设置 › 工具) | `Tools` under `Settings` |
 | text width (正文宽度): how wide the text of a conversation or a summary may be | `TextWidth` |
-| zoom (缩放): the scale of every window as a whole (requirements v0.54 §10.12); not the summary network's own zoom, which stays a viewport matter of `SummaryNetwork` | `Zoom` (its steps `ZoomLevel`) |
-| text size (正文字号): the size of the reading text of questions, answers, summaries and the input box (requirements v0.54 §10.12) | `TextSize` |
+| zoom (缩放): the scale of every window as a whole (requirements v0.55 §10.12); not the summary network's own zoom, which stays a viewport matter of `SummaryNetwork` | `Zoom` (its steps `ZoomLevel`) |
+| text size (正文字号): the size of the reading text of questions, answers, summaries and the input box (requirements v0.55 §10.12) | `TextSize` |
 | context usage (上下文用量): how much of the model's context the next question takes, and its parts | `ContextUsage`, `ContextUsagePart` |
 | interface language (界面语言) | `UiLanguage`: `English`, `Chinese` (v0.24, requirements §10.5) |
 | new exploration (新探索) | `NewExploration` (the existing `NewConversation*` and `ExploreHome*` do not have to be renamed) |
@@ -198,7 +198,7 @@ Requirements §10.5; the design is [Interface language](design/bilingual-ui.md).
 - **Text is written once, both languages side by side.** Every member of `UiText` is a property or method that returns the current language, `T(english, chinese)`; there are no `const` strings, so a rebuilt view reads the new language. Long prompts are embedded files, one per language. Tests check that every string and prompt exists in both languages and that English text contains no Chinese.
 - **A switch rebuilds the view layer in place.** Composition has two providers: a root provider (Infrastructure, Application, platform services, the summary network sessions) that lives for the whole run, and a view provider (view models, dialogs, startup and exit coordination) that is disposed and rebuilt on a switch. View-layer singletons unsubscribe from services when disposed. Before the switch the app records where the user is (workspace, section and route stacks, settings subpage, summary edit mode) and replays it into the new view layer; the startup path is not rerun, so running answers, approvals and MCP servers carry on. The window itself is kept.
 
-### 3.6 Zoom and text size (requirements v0.54 §10.12)
+### 3.6 Zoom and text size (requirements v0.55 §10.12)
 
 - **Device preferences, outside the database.** `Zoom` and `TextSize` are kept like the interface language (§3.5): each in a small file of its own in the channel's data folder (`zoom`, `text-size`), read before the first window, written through a temporary file and a move. So a backup restore, an import or erasing all data does not change them. Missing, unreadable or unknown content means the default. They are view matters only: the contract and the file store sit beside `ILanguageChoice` and its file, and nothing below Desktop reads them.
 - **Zoom is one scale at the root of each window.** The root view of the window puts all it shows, the page's overlay layer and the window's prompts included, inside one layout transform bound to a single application resource; popups (menus, tooltips, drop-downs) take the same transform from the control they open on (`Popup.InheritsTransform`). Every size written in the styles stays as written; layout sees the window as its size divided by the zoom, and hit tests follow the transform. A change sets that one resource; nothing is rebuilt. The window's smallest size is its size at 100 percent times the zoom, capped by the screen. The summary network's viewport zoom is inside it and independent of it.
@@ -920,7 +920,8 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 - **Core** holds the quote and its content block.
 - **Application** holds the quote list of a composer, the quotes that wait to be sent, the contracts for reading a selection, taking a rectangle of the screen, recognizing text and registering the shortcut, the index builder and the search by meaning, and the order of a request.
 - **Infrastructure** implements those contracts per platform under `Platform`, stores vectors, and sends embedding requests and cache points through the protocol adapters.
-- **Desktop** holds the note box, the panel, the item in the menu bar or tray, the model picker and the settings.
+- **Desktop** holds the note box, the panel, the item in the menu bar or tray, the model picker and the settings. On Windows it also holds the rectangle: the system has no command that lets the user drag one and hands back a picture, so Desktop takes a picture of all screens first and lets the user drag on it, one window over each screen.
+- **Windows parts in Infrastructure** stay in the cross-platform build: the selection is read through UI Automation by source-generated COM, and text is recognized by `Windows.Media.Ocr` through the WinRT ABI. No Windows-only target or project is added.
 
 ### 18.2 Quotes
 
@@ -936,8 +937,8 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 - The application's lifetime is no longer tied to its last window: it ends when the user quits. The session of services (`AppSession`) lives as long as the application, so generation, MCP servers and the index builder continue while no window is open.
 - The quit path is the one of §12 and requirements §9.2, unchanged; it is reached from the menu, the item in the menu bar or tray, and the system's quit.
 - The single-instance pipe (`SingleInstance`) still serves activation; a second launch opens the main window.
-- On Windows the earlier behavior stays until quoting from outside exists there (requirements §10.11.1).
-- Starting at login is the system's own setting (on macOS, the application registered as a login item): Mindweave reads its state from the system each time and keeps no copy, since the user can also change it in the system's settings. The permissions are read from the system the same way.
+- On Windows the item is the tray icon, drawn light or dark for the taskbar. A left click opens the main window and a right click shows the menu. A closed main window has no taskbar button; the tray icon and the single-instance pipe bring it back (requirements v0.54 §10.11.1).
+- Starting at login is the system's own setting (on macOS, the application registered as a login item; on Windows, a value under the current user's `Run` key, which the system's Startup apps can turn off): Mindweave reads its state from the system each time and keeps no copy, since the user can also change it in the system's settings. The permissions are read from the system the same way.
 
 ### 18.4 Search by meaning
 
