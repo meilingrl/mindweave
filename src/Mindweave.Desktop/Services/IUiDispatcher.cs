@@ -66,6 +66,7 @@ public sealed class SerialRefresh(Func<Task> refresh)
     /// <summary>
     /// A refresh failed (health check 2026-11-12, errors-5): reported here, once for the whole application (logged and
     /// named on the shell), instead of leaving a page blank and silent, or crashing a command that awaited the reload.
+    /// Closed storage is not a failure here: it is how a refresh ends that runs while its session ends.
     /// </summary>
     public static event EventHandler<Exception>? Failed;
 
@@ -80,6 +81,11 @@ public sealed class SerialRefresh(Func<Task> refresh)
                 try
                 {
                     await refresh();
+                }
+                catch (Mindweave.Application.Storage.StorageClosedException)
+                {
+                    // The session is ending (exit, restore, erasing) and closed the database before the page is let go: an
+                    // expected state, not a failed read, so the shell is not told a page could not load.
                 }
 #pragma warning disable CA1031 // Reported centrally; the page keeps what it showed, and a queued request still runs.
                 catch (Exception ex) when (ex is not OperationCanceledException)
