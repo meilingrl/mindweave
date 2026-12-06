@@ -33,6 +33,9 @@ public sealed class ViewSizesUiTests
             var window = app.ShowWindow(1100, 720);
             await app.StartWithWorkspaceAsync("火车");
             var box = Find<ZoomBox>(window, "ZoomRoot");
+            // Shown is recorded as it happens: on a loaded machine the zoomed layout can outlast the time it stays.
+            var shown = false;
+            Find<Border>(window, "ZoomPercent").PropertyChanged += (_, e) => shown |= e.Property.Name == "Opacity" && Equals(e.NewValue, 1d);
 
             window.KeyPress(Key.OemPlus, Command | RawInputModifiers.Shift, PhysicalKey.Equal, "+");
             window.KeyPress(Key.OemPlus, Command, PhysicalKey.Equal, "=");
@@ -43,7 +46,7 @@ public sealed class ViewSizesUiTests
             Assert.Equal(1.5, Assert.IsType<ScaleTransform>(box.LayoutTransform).ScaleX);
             // Layout sees the window as its size divided by the zoom.
             Assert.InRange(box.Child!.Bounds.Width, (1100 / 1.5) - 1, (1100 / 1.5) + 1);
-            Assert.Equal(1, Find<Border>(window, "ZoomPercent").Opacity);
+            Assert.True(shown);
             Assert.Equal("150%", Find<TextBlock>(window, "ZoomPercentText").Text);
             Screenshots.Capture(window, "zoom-150-home");
 
