@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.53  
+**Version:** v0.54  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -970,6 +970,30 @@ After the first release, the limit of §9.4 to one configuration no longer holds
 4. The app sends no request whose only purpose is to keep or fill a cache.
 5. Nothing more is sent than without caching. The provider keeps the start of recent requests for the chosen time (§9.4).
 
+### 10.12 Zoom and text size (v0.54)
+
+By the user's decisions of 2026-12-06. Both make the app readable on different screens and for different eyes. They change only how things are shown, never content. This section does not change the first-release scope in §5 or the first-release acceptance in §11.
+
+**Zoom (缩放).**
+
+1. Zoom scales every window of the app as a whole: text, icons, spacing, menus, dialogs and the summary network together. A window keeps its size, and its content reflows to fit. The summary network's own zoom (§7.3) is separate and does not change.
+2. The steps are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The default is 100.
+3. In the main window, ⌘+ (also ⌘=) zooms in one step, ⌘− zooms out one step, and ⌘0 returns to 100 percent; on Windows and Linux, Ctrl takes the place of ⌘. The keypad's + and − work too. The keys work on every page, also while typing in a text box. At the end of the range a key does nothing.
+4. After a key, the new percentage shows in the window for about a second and a half, then fades. It does not take the focus.
+5. Settings › Appearance has a zoom row: a button to zoom out, the percentage, a button to zoom in, and a button that returns to 100 percent.
+
+**Text size (正文字号).**
+
+6. Text size sets the size of the reading text: questions, answers and summaries, and the text in the input box. Headings, lists, code, tables and formulas in that text grow and shrink with it. The sidebar, buttons, settings and other interface text keep their size; zoom changes those.
+7. The sizes are 12, 13, 14, 15, 16, 17, 18, 20, 22 and 24 px. The default is 14. The line spacing keeps its proportion (24 px lines at 14 px).
+8. It is set in Settings › Appearance, below the text width, with a one-line sample in the chosen size. It has no shortcut.
+9. The text width stays in pixels as the user set it.
+
+**For both.**
+
+10. A change takes effect at once, without a restart. A running answer, an unsent draft and the reading position are kept.
+11. Both are kept across restarts, on this device. They apply from the first screen, before the data opens. A backup restore, an import, a manual backup and a shared file never carry or change them. “清除全部数据” (Erase all data, §10.8) keeps them, as it keeps the interface language.
+
 ## 11. First-release acceptance scenarios
 
 | Scenario | Observable expected result |
@@ -1107,6 +1131,19 @@ Interface language acceptance (v0.24, §10.5; not part of the first-release bar)
 | Switch, then receive a new answer in another workspace | One notice and one sound, not two |
 | Look through every page in English | No Chinese text except user content, model output and the name “简体中文” |
 | Ask in Chinese with the English interface | Titles, summaries and answers are in Chinese |
+
+Zoom and text size acceptance (v0.54, §10.12; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
+| Press ⌘+ three times on a conversation page, then ⌘0 | The whole window grows to 110, 125 and 150 percent, each time showing the percentage briefly; ⌘0 returns it to 100; the page stays at the same place in the conversation |
+| At 200 percent, press ⌘+; at 80 percent, press ⌘− | Nothing changes |
+| Zoom to 150 percent and open a dialog, a right-click menu and the summary network | All three are at 150 percent; the summary network's own zoom is where it was |
+| Type in the input box and press ⌘+ | The window zooms; the typed text is unchanged |
+| Set the text size to 20 px in Settings › Appearance, then open a conversation and a summary | Questions, answers, the summary and the input box are at 20 px; the sidebar and buttons are not; the sample in Settings showed 20 px |
+| Set zoom to 125 percent and the text size to 16 px, then quit and start again | The startup screen and the main window open at 125 percent with 16 px text |
+| Restore a backup, or erase all data | Zoom and text size are unchanged |
+| Look through every page in Chinese and in English at 80 and 200 percent, and with 24 px text | No text is cut off or lies over other text, except where a narrow window already did so at 100 percent |
 
 Sharing, import and manual backup acceptance (v0.29, §10.7; not part of the first-release bar):
 
@@ -1249,5 +1286,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.51 · 2026-12-05:** Following the user's to-do of 2026-12-03 and decision of 2026-12-05 (D-062): what holds for every later question, earlier conversation sent as a context summary and how earlier attachments go out, is shown in the context details behind the context ring instead of below each answer (§9.6, §10.4.3, §10.11.2). A note about the question's own attachment stays below its answer.
 - **v0.52 · 2026-12-05:** Following the user's answer of 2026-12-05 on how a conversation is chosen for a recap (D-060: "By actions, with reasons"): §10.10.1 chooses by what the user did (summarized, branched, came back after a rest, quoted it) instead of weight against the workspace average, and the number of questions only breaks ties; every recap keeps and shows the reason it was written; the summary network gets a filter for dots with a recap (§10.10.4); any conversation can be given a recap on request (§10.10.8). The rest, the limits and no recap without new messages stay. §4 follows. Needs a migration (the reason).
 - **v0.53 · 2026-12-05:** Following the user's look at the reason line on 2026-12-05 ("Not good. Just leave this note out entirely."): a recap no longer keeps or shows why it was written, so §10.10.1 drops “Why it was written”, and §10.10.2, §10.10.4 and §10.10.8 drop the reason line. Choosing by actions, the filter and writing a recap on request stay. No migration is needed any more.
+- **v0.54 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
