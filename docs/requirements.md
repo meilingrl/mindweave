@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.55  
+**Version:** v0.56  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -972,7 +972,7 @@ After the first release, the limit of §9.4 to one configuration no longer holds
 4. The app sends no request whose only purpose is to keep or fill a cache.
 5. Nothing more is sent than without caching. The provider keeps the start of recent requests for the chosen time (§9.4).
 
-### 10.12 Zoom and text size (v0.55)
+### 10.12 Zoom and text size (v0.56)
 
 By the user's decisions of 2026-12-06. Both make the app readable on different screens and for different eyes. They change only how things are shown, never content. This section does not change the first-release scope in §5 or the first-release acceptance in §11.
 
@@ -1134,7 +1134,7 @@ Interface language acceptance (v0.24, §10.5; not part of the first-release bar)
 | Look through every page in English | No Chinese text except user content, model output and the name “简体中文” |
 | Ask in Chinese with the English interface | Titles, summaries and answers are in Chinese |
 
-Zoom and text size acceptance (v0.55, §10.12; not part of the first-release bar):
+Zoom and text size acceptance (v0.56, §10.12; not part of the first-release bar):
 
 | Scenario | Observable expected result |
 | --- | --- |
@@ -1290,6 +1290,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.53 · 2026-12-05:** Following the user's look at the reason line on 2026-12-05 ("Not good. Just leave this note out entirely."): a recap no longer keeps or shows why it was written, so §10.10.1 drops “Why it was written”, and §10.10.2, §10.10.4 and §10.10.8 drop the reason line. Choosing by actions, the filter and writing a recap on request stay. No migration is needed any more.
 - **v0.55 · 2026-12-06:** Following the design agreed on 2026-11-26 (ask-anywhere §7, search by meaning, first increment step 3) and the user's go-ahead of 2026-12-06 ("Carry on and finish search by meaning"): a third local tool, “检索会话” (search conversations), searches the questions and answers of the workspace's other conversations (§10.4.4, §10.11.3 item 7); its passages are numbered and cited like other local material, and a citation opens that conversation at the passage (§10.4.5). Does not change the first-release scope and acceptance.
 - **v0.54 · 2026-12-06:** Following the user's hand test of 2026-12-06 and their decision (D-065: "Yes, merge it"), quoting from outside on Windows (§10.11.1): closing the main window no longer quits on Windows, and the tray icon and a second launch bring the window back; on Windows no permission is asked, and an application running as administrator goes to the rectangle. Does not change the first-release scope and acceptance.
-- **v0.55 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
+- **v0.56 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

@@ -104,8 +104,8 @@ Each concept in requirements §4 has only one name in code: namespaces, folders,
 | generated charts and diagrams (生成的图表与图示) (after the first release) | `Artifact` (`ArtifactBlock`) |
 | Settings › Tools (设置 › 工具) | `Tools` under `Settings` |
 | text width (正文宽度): how wide the text of a conversation or a summary may be | `TextWidth` |
-| zoom (缩放): the scale of every window as a whole (requirements v0.55 §10.12); not the summary network's own zoom, which stays a viewport matter of `SummaryNetwork` | `Zoom` (its steps `ZoomLevel`) |
-| text size (正文字号): the size of the reading text of questions, answers, summaries and the input box (requirements v0.55 §10.12) | `TextSize` |
+| zoom (缩放): the scale of every window as a whole (requirements v0.56 §10.12); not the summary network's own zoom, which stays a viewport matter of `SummaryNetwork` | `Zoom` (its steps `ZoomLevel`) |
+| text size (正文字号): the size of the reading text of questions, answers, summaries and the input box (requirements v0.56 §10.12) | `TextSize` |
 | context usage (上下文用量): how much of the model's context the next question takes, and its parts | `ContextUsage`, `ContextUsagePart` |
 | interface language (界面语言) | `UiLanguage`: `English`, `Chinese` (v0.24, requirements §10.5) |
 | new exploration (新探索) | `NewExploration` (the existing `NewConversation*` and `ExploreHome*` do not have to be renamed) |
@@ -198,7 +198,7 @@ Requirements §10.5; the design is [Interface language](design/bilingual-ui.md).
 - **Text is written once, both languages side by side.** Every member of `UiText` is a property or method that returns the current language, `T(english, chinese)`; there are no `const` strings, so a rebuilt view reads the new language. Long prompts are embedded files, one per language. Tests check that every string and prompt exists in both languages and that English text contains no Chinese.
 - **A switch rebuilds the view layer in place.** Composition has two providers: a root provider (Infrastructure, Application, platform services, the summary network sessions) that lives for the whole run, and a view provider (view models, dialogs, startup and exit coordination) that is disposed and rebuilt on a switch. View-layer singletons unsubscribe from services when disposed. Before the switch the app records where the user is (workspace, section and route stacks, settings subpage, summary edit mode) and replays it into the new view layer; the startup path is not rerun, so running answers, approvals and MCP servers carry on. The window itself is kept.
 
-### 3.6 Zoom and text size (requirements v0.55 §10.12)
+### 3.6 Zoom and text size (requirements v0.56 §10.12)
 
 - **Device preferences, outside the database.** `Zoom` and `TextSize` are kept like the interface language (§3.5): each in a small file of its own in the channel's data folder (`zoom`, `text-size`), read before the first window, written through a temporary file and a move. So a backup restore, an import or erasing all data does not change them. Missing, unreadable or unknown content means the default. They are view matters only: the contract and the file store sit beside `ILanguageChoice` and its file, and nothing below Desktop reads them.
 - **Zoom is one scale at the root of each window.** The root view of the window puts all it shows, the page's overlay layer and the window's prompts included, inside one layout transform bound to a single application resource; popups (menus, tooltips, drop-downs) take the same transform from the control they open on (`Popup.InheritsTransform`). Every size written in the styles stays as written; layout sees the window as its size divided by the zoom, and hit tests follow the transform. A change sets that one resource; nothing is rebuilt. The window's smallest size is its size at 100 percent times the zoom, capped by the screen. The summary network's viewport zoom is inside it and independent of it.
