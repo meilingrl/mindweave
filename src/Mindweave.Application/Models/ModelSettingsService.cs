@@ -52,6 +52,12 @@ public sealed record ModelSettingsInput(
     /// <summary>How long the connection asks its cache to be kept (requirements §10.11.4, item 3); one hour unless chosen.</summary>
     public CacheLifetime CacheLifetime { get; init; } = CacheLifetime.OneHour;
 
+    /// <summary>
+    /// A chat model or an embedding model (requirements §10.11.3, item 1). Read for a new model only: a saved model keeps
+    /// its kind, so no role ever points at a model of the wrong kind.
+    /// </summary>
+    public ModelKind Kind { get; init; } = ModelKind.Chat;
+
     public const int MinContextWindow = 2_000;
     public const int MaxContextWindow = 10_000_000;
 
@@ -148,6 +154,7 @@ public sealed partial class ModelSettingsService(
     IModelSettingsStore store,
     ICredentialStore credentials,
     IChatClient client,
+    IEmbeddingClient embeddings,
     IClock clock,
     RetiredCredentials retired,
     Conversations.GenerationCoordinator generation,
@@ -203,21 +210,32 @@ public sealed partial class ModelSettingsService(
         ModelRole.Background => await store.GetRoleAsync(ModelRole.Background, cancellationToken).ConfigureAwait(false) is { } chosen
             ? SnapshotOf(chosen)
             : await GetActiveSnapshotAsync(cancellationToken).ConfigureAwait(false),
+        ModelRole.Embedding => SnapshotOf(await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false)),
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
     };
 
     /// <summary>The model chosen for background work; null means the current model (the default).</summary>
     public Task<ModelSettings?> GetBackgroundAsync(CancellationToken cancellationToken) => store.GetRoleAsync(ModelRole.Background, cancellationToken);
 
-    /// <summary>Chooses the model for background work, or null for "the same as the current model".</summary>
-    public async Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken)
+    /// <summary>Chooses the model for background work, or null for "the same as the current model". Only a chat model can be it.</summary>
+    public Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken) =>
+        SetRoleAsync(ModelRole.Background, ModelKind.Chat, modelConfigId, cancellationToken);
+
+    /// <summary>The model for search by meaning (requirements §10.11.3); null means none, and search is by keyword only.</summary>
+    public Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken) => store.GetRoleAsync(ModelRole.Embedding, cancellationToken);
+
+    /// <summary>Chooses the model for search by meaning, or none (null). Only an embedding model can be it.</summary>
+    public Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken) =>
+        SetRoleAsync(ModelRole.Embedding, ModelKind.Embedding, modelConfigId, cancellationToken);
+
+    private async Task SetRoleAsync(ModelRole role, ModelKind kind, string? modelConfigId, CancellationToken cancellationToken)
     {
-        if (modelConfigId is not null && (await store.ListAsync(cancellationToken).ConfigureAwait(false)).All(m => m.ModelConfigId != modelConfigId))
+        if (modelConfigId is not null && (await store.ListAsync(cancellationToken).ConfigureAwait(false)).All(m => m.ModelConfigId != modelConfigId || m.Kind != kind))
         {
             throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
         }
 
-        await store.SetRoleAsync(ModelRole.Background, modelConfigId, cancellationToken).ConfigureAwait(false);
+        await store.SetRoleAsync(role, modelConfigId, cancellationToken).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
     }
 
@@ -237,7 +255,7 @@ public sealed partial class ModelSettingsService(
     public async Task SetCurrentAsync(string modelConfigId, CancellationToken cancellationToken)
     {
         var models = await store.ListAsync(cancellationToken).ConfigureAwait(false);
-        if (models.All(m => m.ModelConfigId != modelConfigId))
+        if (models.All(m => m.ModelConfigId != modelConfigId || m.Kind != ModelKind.Chat))
         {
             throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
         }
@@ -346,6 +364,7 @@ public sealed partial class ModelSettingsService(
             { ContextWindowTokens = input.ContextWindowTokens })
         {
             CacheLifetime = input.CacheLifetime,
+            Kind = existing?.Kind ?? input.Kind,
         };
         await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
 
@@ -382,8 +401,9 @@ public sealed partial class ModelSettingsService(
             return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
         }
 
+        // Another chat model can be chosen first; an embedding model cannot answer.
         var current = await store.GetActiveAsync(cancellationToken).ConfigureAwait(false);
-        if (current is not null && current.ConnectionId == connectionId && all.Count > models.Count)
+        if (current is not null && current.ConnectionId == connectionId && all.Any(m => m.ConnectionId != connectionId && m.Kind == ModelKind.Chat))
         {
             return new ConnectionRemoval(ConnectionRemovalOutcome.HoldsCurrentModel);
         }
@@ -583,6 +603,49 @@ public sealed partial class ModelSettingsService(
         }
 
         // Low finding observability-8: a connection test leaves a trace, without the key or the address's path.
+        var host = Host(normalized);
+        var outcome = result.Succeeded ? "succeeded" : $"failed ({result.Error})";
+        var took = (long)(clock.UtcNow - started).TotalMilliseconds;
+        LogTested(logger, host, name, outcome, status, took);
+        return result;
+
+        ConnectionTestResult Failed(Core.Conversations.GenerationErrorKind kind, string detail) =>
+            new(false, kind, detail, new Diagnostics.FailureDetails(started, name, status, requestId, clock.UtcNow - started, Diagnostics.Redaction.Scrub(detail)));
+    }
+
+    /// <summary>
+    /// Explicit test of an embedding model (requirements §10.11.3): one embedding of a single word, which the provider may
+    /// bill. It succeeds when the service returns one vector.
+    /// </summary>
+    public async Task<ConnectionTestResult> TestEmbeddingAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken)
+    {
+        var started = clock.UtcNow;
+        var name = model.Trim();
+        var normalized = NormalizeBaseUrl(baseUrl);
+        var protocol = connectionId is null ? ChatProtocol.ChatCompletions
+            : (await ConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false))?.Protocol ?? ChatProtocol.ChatCompletions;
+        ConnectionTestResult result;
+        int? status = null;
+        string? requestId = null;
+        try
+        {
+            var key = await KeyForAsync(connectionId, normalized, typedKey, cancellationToken).ConfigureAwait(false);
+            secrets.Add(key);
+            var snapshot = new ModelSnapshot("connection-test", normalized, protocol, name, "connection-test", null, ModelCapabilities.DefaultsFor(protocol));
+            var embedded = await embeddings.EmbedAsync(snapshot, ["OK"], key, cancellationToken).ConfigureAwait(false);
+            (status, requestId) = (embedded.HttpStatus, embedded.ProviderRequestId);
+            result = new ConnectionTestResult(true, null, null);
+        }
+        catch (ChatClientException ex)
+        {
+            (status, requestId) = (ex.HttpStatus, ex.ProviderRequestId);
+            result = Failed(ex.Kind, ex.Message);
+        }
+        catch (CredentialUnavailableException ex)
+        {
+            result = Failed(Core.Conversations.GenerationErrorKind.CredentialUnavailable, ex.Message);
+        }
+
         var host = Host(normalized);
         var outcome = result.Succeeded ? "succeeded" : $"failed ({result.Error})";
         var took = (long)(clock.UtcNow - started).TotalMilliseconds;

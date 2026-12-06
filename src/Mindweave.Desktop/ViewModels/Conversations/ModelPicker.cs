@@ -105,7 +105,8 @@ public sealed partial class ModelPicker : ViewModelBase, IDisposable
         ModelSettings? current;
         try
         {
-            all = await _models.ListAsync(CancellationToken.None);
+            // An embedding model never answers (requirements §10.11.3): the picker lists chat models only.
+            all = [.. (await _models.ListAsync(CancellationToken.None)).Where(m => m.Kind == Core.Models.ModelKind.Chat)];
             current = await _models.GetAsync(CancellationToken.None);
         }
 #pragma warning disable CA1031 // A display: when the settings cannot be read, sending says what is wrong.

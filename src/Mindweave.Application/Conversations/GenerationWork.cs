@@ -165,6 +165,9 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
     /// <summary>A conversation's recap (requirements v0.33 §10.10), written in the background for a rested, heavier conversation.</summary>
     public const string Recap = "recap";
 
+    /// <summary>An embedding request for search by meaning (requirements §10.11.3, item 8): building the index, or a search's words.</summary>
+    public const string Embedding = "embedding";
+
     /// <summary>
     /// Background work inside an answer (compression, attachment digests) sent to the model for background work rather than
     /// the answer's own (architecture §7.5): counted for that model as part of answers. The same word as the task kind, so
@@ -176,7 +179,7 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
     public const string ForSummary = "summary";
 
     /// <summary>Every kind a request without a task may be recorded for; storage refuses any other.</summary>
-    public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal) { WorkspaceNames, RecommendQuestions, RecommendNodes, SuggestLinks, Recap, ForAnswer, ForSummary };
+    public static IReadOnlySet<string> Known { get; } = new HashSet<string>(StringComparer.Ordinal) { WorkspaceNames, RecommendQuestions, RecommendNodes, SuggestLinks, Recap, Embedding, ForAnswer, ForSummary };
 }
 
 /// <summary>
@@ -196,6 +199,21 @@ public sealed record TransientWork(ChatRequest Request, GenerationPriority Prior
     public override GenerationTaskId Id { get; } = GenerationTaskId.New();
 
     public TaskCompletionSource<string> Output { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
+/// <summary>
+/// A request that is not a chat completion, done in a slot by its caller's own <paramref name="Send"/>: an embedding request
+/// of the index for search by meaning (architecture §18.4). Like <see cref="TransientWork"/> it has no task row, survives
+/// no restart and is not asked about at exit; idle work of this kind gives its slot up like any other. <see cref="Done"/>
+/// ends when <paramref name="Send"/> does, with its failure, or cancelled when the work was taken off the queue or
+/// preempted (<see cref="GenerationPreemptedException"/>). <see cref="GenerationWork.Request"/> carries only the model.
+/// </summary>
+public sealed record SlotWork(Core.Models.ModelSnapshot Snapshot, GenerationPriority Priority, Func<CancellationToken, Task> Send)
+    : GenerationWork(new ChatRequest(Snapshot, []), Priority)
+{
+    public override GenerationTaskId Id { get; } = GenerationTaskId.New();
+
+    public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
 /// <summary>Why a request without a task row produced no text, though nothing was wrong with it.</summary>

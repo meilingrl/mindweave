@@ -55,7 +55,7 @@ public partial class ToolTextTests
     [Fact]
     public void Tool_definitions_exist_in_both_languages_with_the_same_arguments()
     {
-        ITool[] tools = [new WebSearchTool(null!), new FetchPageTool(null!), new SearchAttachmentsTool(null!), new SearchSummariesTool(null!)];
+        ITool[] tools = [new WebSearchTool(null!), new FetchPageTool(null!), new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!)];
         try
         {
             foreach (var tool in tools)

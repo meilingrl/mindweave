@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 27
+schema 28
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -65,6 +65,16 @@ column draft_attachment.ordinal INTEGER
 column draft_attachment.resource_id TEXT
 column draft_attachment.slot_key TEXT
 column draft_attachment.workspace_id TEXT
+column embedding.created_at INTEGER
+column embedding.end_char INTEGER
+column embedding.message_id TEXT
+column embedding.model TEXT
+column embedding.part INTEGER
+column embedding.resource_id TEXT
+column embedding.start_char INTEGER
+column embedding.summary_version_id TEXT
+column embedding.vector BLOB
+column embedding.workspace_id TEXT
 column exploration_place.angle REAL
 column exploration_place.root_conversation_id TEXT
 column exploration_place.size INTEGER
@@ -135,6 +145,7 @@ column model_config.capabilities TEXT
 column model_config.connection_id TEXT
 column model_config.created_at INTEGER
 column model_config.id TEXT
+column model_config.kind TEXT
 column model_config.max_output_tokens INTEGER
 column model_config.model TEXT
 column model_config.updated_at INTEGER
@@ -307,6 +318,10 @@ index conversation_by_workspace on conversation
 index conversation_by_workspace_id on conversation
 index draft_attachment_by_conversation on draft_attachment
 index draft_attachment_by_owner on draft_attachment
+index embedding_by_message on embedding
+index embedding_by_resource on embedding
+index embedding_by_summary on embedding
+index embedding_by_workspace on embedding
 index exploration_place_by_workspace on exploration_place
 index generation_task_by_conversation on generation_task
 index generation_task_by_model on generation_task
@@ -401,6 +416,7 @@ key background_model_config_id
 key bold-colour
 key conversations.unread
 key draft.new-exploration:
+key embedding_model_config_id
 key last_workspace_id
 key mcp.servers
 key news.in-workspace
@@ -443,6 +459,7 @@ table conversation
 table conversation_archive
 table draft
 table draft_attachment
+table embedding
 table exploration_place
 table generation_task
 table import
@@ -533,6 +550,8 @@ value MessageState interrupted
 value MessageState pending
 value MessageState stopped
 value MessageState streaming
+value ModelKind chat
+value ModelKind embedding
 value NameSource auto
 value NameSource base
 value NameSource manual

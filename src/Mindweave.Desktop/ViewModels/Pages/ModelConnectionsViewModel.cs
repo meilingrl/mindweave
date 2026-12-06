@@ -25,11 +25,12 @@ public sealed partial class ModelConnectionModel : ObservableObject
 
     public string Name => Settings.Model;
 
-    public string Summary => UiText.CapabilitySummary(Settings.Capabilities);
+    public string Summary => Settings.Kind == Core.Models.ModelKind.Embedding ? UiText.EmbeddingModelSummary : UiText.CapabilitySummary(Settings.Capabilities);
 
     public bool IsCurrent { get; }
 
-    public bool CanUse => !IsCurrent;
+    /// <summary>Only a chat model can be the current model: an embedding model never answers.</summary>
+    public bool CanUse => !IsCurrent && Settings.Kind == Core.Models.ModelKind.Chat;
 
     public string UseTip => UiText.UseModelTip(Settings.Model);
 
@@ -75,6 +76,12 @@ public sealed record BackgroundChoice(string? ModelConfigId, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>One choice of the model for search by meaning: off (null) or a saved embedding model.</summary>
+public sealed record EmbeddingChoice(string? ModelConfigId, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// 设置 › 模型连接 as a list (requirements §10.11.2, item 1): the saved connections with their models, which is current, and
 /// the way to add a connection or a model. The form under it (<see cref="ModelSettingsViewModel"/>) edits one of them.
@@ -83,15 +90,20 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 {
     private readonly IModelSettings _settings;
     private readonly IUiDispatcher _dispatcher;
+    private readonly Application.MeaningSearch.IMeaningIndex _index;
+    private IReadOnlyList<ModelSettings> _all = [];
     private bool _disposed;
 
-    public ModelConnectionsViewModel(IModelSettings settings, ModelSettingsViewModel editor, IUiDispatcher dispatcher)
+    public ModelConnectionsViewModel(IModelSettings settings, ModelSettingsViewModel editor, IUiDispatcher dispatcher, Application.MeaningSearch.IMeaningIndex index)
     {
         _settings = settings;
         _dispatcher = dispatcher;
+        _index = index;
         Editor = editor;
         _settings.Changed += OnChanged;
+        _index.Changed += OnIndexChanged;
         Editor.PropertyChanged += OnEditorChanged;
+        MeaningIndexStatus = UiText.MeaningIndexStatus(_index.State);
         Loaded = Refresh();
     }
 
@@ -148,6 +160,131 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
     }
 
+    /// <summary>The choices for the model for search by meaning: off first, then every saved embedding model.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<EmbeddingChoice> EmbeddingChoices { get; private set; } = [];
+
+    /// <summary>
+    /// The model for search by meaning (requirements §10.11.3, item 1). Choosing one on this machine saves it at once; one
+    /// elsewhere first shows what will be sent (<see cref="MeaningConsent"/>, item 2) and is saved only when confirmed.
+    /// </summary>
+    [ObservableProperty]
+    public partial EmbeddingChoice? Embedding { get; set; }
+
+    /// <summary>Why the last choice could not be saved; null after a save that worked.</summary>
+    [ObservableProperty]
+    public partial string? EmbeddingStatus { get; private set; }
+
+    /// <summary>What turning it on would send, while the user decides; null otherwise.</summary>
+    [ObservableProperty]
+    public partial string? MeaningConsent { get; private set; }
+
+    /// <summary>Where the index stands (building, paused, ready); null while search by meaning is off.</summary>
+    [ObservableProperty]
+    public partial string? MeaningIndexStatus { get; private set; }
+
+    private bool _showingEmbedding;
+    private string? _savedEmbedding;
+    private EmbeddingChoice? _awaitingConsent;
+
+    partial void OnEmbeddingChanged(EmbeddingChoice? value)
+    {
+        if (!_showingEmbedding && value is not null)
+        {
+            EmbeddingSaved = ChooseEmbeddingAsync(value);
+        }
+    }
+
+    /// <summary>The latest choice of the model for search by meaning (tests).</summary>
+    internal Task EmbeddingSaved { get; private set; } = Task.CompletedTask;
+
+    private async Task ChooseEmbeddingAsync(EmbeddingChoice choice)
+    {
+        _awaitingConsent = null;
+        MeaningConsent = null;
+        if (choice.ModelConfigId == _savedEmbedding)
+        {
+            return;
+        }
+
+        var model = _all.FirstOrDefault(m => m.ModelConfigId == choice.ModelConfigId);
+        if (model is not null && !ServiceAddress.IsOnThisMachine(model.BaseUrl))
+        {
+            long characters;
+            try
+            {
+                characters = await _index.IndexedCharactersAsync(CancellationToken.None);
+            }
+#pragma warning disable CA1031 // Without the estimate nothing is turned on; the choice goes back.
+            catch (Exception swallowed)
+#pragma warning restore CA1031
+            {
+                DesktopLog.Swallowed(swallowed);
+                EmbeddingStatus = UiText.MeaningSearchSaveFailed;
+                ShowEmbedding(_savedEmbedding);
+                return;
+            }
+
+            _awaitingConsent = choice;
+            MeaningConsent = UiText.MeaningSearchConsent(model.ConnectionName, Conversations.ModelPicker.HostOf(model.BaseUrl), characters);
+            return;
+        }
+
+        await SaveEmbeddingAsync(choice);
+    }
+
+    /// <summary>Turns search by meaning on with the model elsewhere that waits for consent.</summary>
+    [RelayCommand]
+    private async Task ConfirmMeaningSearchAsync()
+    {
+        if (_awaitingConsent is not { } choice)
+        {
+            return;
+        }
+
+        _awaitingConsent = null;
+        MeaningConsent = null;
+        EmbeddingSaved = SaveEmbeddingAsync(choice);
+        await EmbeddingSaved;
+    }
+
+    /// <summary>Leaves the setting as it was: nothing is sent.</summary>
+    [RelayCommand]
+    private void CancelMeaningSearch()
+    {
+        _awaitingConsent = null;
+        MeaningConsent = null;
+        ShowEmbedding(_savedEmbedding);
+    }
+
+    private async Task SaveEmbeddingAsync(EmbeddingChoice choice)
+    {
+        try
+        {
+            await _settings.SetEmbeddingAsync(choice.ModelConfigId, CancellationToken.None);
+            _savedEmbedding = choice.ModelConfigId;
+            EmbeddingStatus = null;
+        }
+#pragma warning disable CA1031 // Said beside the choice; the next read shows what is saved.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            EmbeddingStatus = UiText.MeaningSearchSaveFailed;
+            ShowEmbedding(_savedEmbedding);
+        }
+    }
+
+    private void ShowEmbedding(string? modelConfigId)
+    {
+        _showingEmbedding = true;
+        Embedding = EmbeddingChoices.FirstOrDefault(c => c.ModelConfigId == modelConfigId) ?? (EmbeddingChoices.Count > 0 ? EmbeddingChoices[0] : null);
+        _showingEmbedding = false;
+    }
+
+    private void OnIndexChanged(object? sender, EventArgs e) =>
+        _dispatcher.Post(() => MeaningIndexStatus = UiText.MeaningIndexStatus(_index.State));
+
     /// <summary>
     /// The ready entry for a model server on this machine (requirements §10.11.2, item 5): a new connection with the local
     /// server's address and no key, and its models listed at once (nothing leaves the machine, nothing is billed).
@@ -201,6 +338,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
     {
         _disposed = true;
         _settings.Changed -= OnChanged;
+        _index.Changed -= OnIndexChanged;
         Editor.PropertyChanged -= OnEditorChanged;
     }
 
@@ -261,9 +399,11 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
 
         string? background;
+        string? embedding;
         try
         {
             background = (await _settings.GetBackgroundAsync(CancellationToken.None))?.ModelConfigId;
+            embedding = (await _settings.GetEmbeddingAsync(CancellationToken.None))?.ModelConfigId;
         }
 #pragma warning disable CA1031 // A display: the choice shows the default until the setting can be read.
         catch (Exception swallowed)
@@ -271,6 +411,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         {
             DesktopLog.Swallowed(swallowed);
             background = null;
+            embedding = null;
         }
 
         if (_disposed)
@@ -294,10 +435,18 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
 
         HasConnections = Connections.Count > 0;
+        _all = all;
         _showingBackground = true;
-        BackgroundChoices = [new BackgroundChoice(null, UiText.BackgroundModelSame), .. all.Select(m => new BackgroundChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
+        BackgroundChoices = [new BackgroundChoice(null, UiText.BackgroundModelSame), .. all.Where(m => m.Kind == Core.Models.ModelKind.Chat).Select(m => new BackgroundChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
         Background = BackgroundChoices.FirstOrDefault(c => c.ModelConfigId == background) ?? BackgroundChoices[0];
         _showingBackground = false;
+
+        // A choice waiting for consent stays on screen while the list is read again.
+        _savedEmbedding = embedding;
+        _showingEmbedding = true;
+        EmbeddingChoices = [new EmbeddingChoice(null, UiText.MeaningSearchOff), .. all.Where(m => m.Kind == Core.Models.ModelKind.Embedding).Select(m => new EmbeddingChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
+        Embedding = EmbeddingChoices.FirstOrDefault(c => c.ModelConfigId == (_awaitingConsent?.ModelConfigId ?? embedding)) ?? EmbeddingChoices[0];
+        _showingEmbedding = false;
         Refreshed?.Invoke(this, EventArgs.Empty);
     }
 }

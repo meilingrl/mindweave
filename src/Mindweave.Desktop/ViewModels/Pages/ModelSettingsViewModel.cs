@@ -200,10 +200,11 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         string ContextWindow,
         string OutputLimit,
         bool ToolCalls,
-        bool ImageInput)
+        bool ImageInput,
+        ModelKind Kind)
     {
         public static ModelFormDraft Empty { get; } =
-            new(string.Empty, string.Empty, ChatProtocol.ChatCompletions, CacheLifetime.OneHour, string.Empty, string.Empty, string.Empty, false, false);
+            new(string.Empty, string.Empty, ChatProtocol.ChatCompletions, CacheLifetime.OneHour, string.Empty, string.Empty, string.Empty, false, false, ModelKind.Chat);
     }
 
     /// <summary>What the form was filled with by the last read; a different <see cref="Snapshot"/> means the reader is editing.</summary>
@@ -211,7 +212,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>What the form holds now.</summary>
     private ModelFormDraft Snapshot() =>
-        new(Name, BaseUrl, Protocol, CacheLifetime, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput);
+        new(Name, BaseUrl, Protocol, CacheLifetime, Model, ContextWindow, OutputLimit, DeclaresToolCalls, DeclaresImageInput, Kind);
 
     /// <summary>
     /// Fills the form with <paramref name="draft"/> as it is: a reset or carried input, not an edit, so the capabilities are
@@ -232,7 +233,48 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         OutputLimit = draft.OutputLimit;
         DeclaresToolCalls = draft.ToolCalls;
         DeclaresImageInput = draft.ImageInput;
+        Kind = draft.Kind;
     }
+
+    /// <summary>
+    /// What the model is for (requirements §10.11.3, item 1): answering, or turning text into vectors for search by meaning.
+    /// Chosen when a model is added; a saved model keeps its kind.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChatKind), nameof(IsEmbeddingKind), nameof(ShowsCacheLifetime), nameof(ShowsChatFields))]
+    public partial ModelKind Kind { get; set; } = ModelKind.Chat;
+
+    /// <summary>The radio buttons' side of <see cref="Kind"/>.</summary>
+    public bool IsChatKind
+    {
+        get => Kind == ModelKind.Chat;
+        set
+        {
+            if (value)
+            {
+                Kind = ModelKind.Chat;
+            }
+        }
+    }
+
+    /// <summary>The radio buttons' side of <see cref="Kind"/>.</summary>
+    public bool IsEmbeddingKind
+    {
+        get => Kind == ModelKind.Embedding;
+        set
+        {
+            if (value)
+            {
+                Kind = ModelKind.Embedding;
+            }
+        }
+    }
+
+    /// <summary>The kind is chosen for a model being added; a saved model's kind is shown in the list instead.</summary>
+    public bool CanChooseKind => !EditsSavedModel;
+
+    /// <summary>The answer's settings (context, capabilities, output limit, cache) apply to a chat model only.</summary>
+    public bool ShowsChatFields => Kind == ModelKind.Chat;
 
     [ObservableProperty]
     public partial string Name { get; set; } = string.Empty;
@@ -292,7 +334,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     }
 
     /// <summary>The lifetime is shown under 高级设置 for a Messages connection, the one protocol whose cache is asked for.</summary>
-    public bool ShowsCacheLifetime => IsAdvancedOpen && Protocol == ChatProtocol.Messages;
+    public bool ShowsCacheLifetime => IsAdvancedOpen && Protocol == ChatProtocol.Messages && Kind == ModelKind.Chat;
 
     partial void OnIsAdvancedOpenChanged(bool value) => OnPropertyChanged(nameof(ShowsCacheLifetime));
 
@@ -518,14 +560,14 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
                 ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit))
-            { Protocol = Protocol, CacheLifetime = CacheLifetime },
+            { Protocol = Protocol, CacheLifetime = CacheLifetime, Kind = Kind },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
         ApiKey = string.Empty;
         await LoadAsync();
         var isCurrent = (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == saved.ModelConfigId;
-        Report(isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved, isError: false);
+        Report(saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved : isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved, isError: false);
         Saved?.Invoke(this, EventArgs.Empty);
     });
 
@@ -737,7 +779,9 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task TestAsync() => RunAsync(async () =>
     {
-        var result = await _settings.TestAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, Protocol, CancellationToken.None);
+        var result = Kind == ModelKind.Embedding
+            ? await _settings.TestEmbeddingAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, CancellationToken.None)
+            : await _settings.TestAsync(Target.ConnectionId, BaseUrl, Model, ApiKey, Protocol, CancellationToken.None);
         if (result.Succeeded)
         {
             Report(UiText.TestSucceeded, isError: false);
@@ -765,10 +809,11 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         CanRemoveModel = EditsSavedModel && _connectionModels > 1;
         OnPropertyChanged(nameof(Target));
         OnPropertyChanged(nameof(EditsSavedModel));
+        OnPropertyChanged(nameof(CanChooseKind));
         var saved = Target.ModelConfigId is { } id
             ? connection.FirstOrDefault(m => m.ModelConfigId == id)
             : connection.FirstOrDefault() is { } sibling
-                ? sibling with { ModelConfigId = string.Empty, Model = string.Empty, MaxOutputTokens = null, Capabilities = ModelCapabilities.DefaultsFor(sibling.Protocol) }
+                ? sibling with { ModelConfigId = string.Empty, Model = string.Empty, MaxOutputTokens = null, Capabilities = ModelCapabilities.DefaultsFor(sibling.Protocol), Kind = ModelKind.Chat }
                 : null;
         Heading = saved is null ? UiText.NewConnectionHeading
             : EditsSavedModel ? UiText.EditingHeading(saved.ConnectionName, saved.Model)
@@ -786,6 +831,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
         _saved = saved;
         _loading = true;
+        Kind = saved.Kind;
         Protocol = saved.Protocol;
         CacheLifetime = saved.CacheLifetime;
         Name = saved.ConnectionName;
