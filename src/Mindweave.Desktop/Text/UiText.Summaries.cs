@@ -215,23 +215,21 @@ public static partial class UiText
         ArgumentNullException.ThrowIfNull(branches);
         var shortened = branches.Count(b => b.Shortened);
         var deleted = branches.Count(b => b.Deleted);
-        var english = new List<string>();
-        var chinese = new List<string>();
+        var parts = new List<string>();
         if (shortened > 0)
         {
-            english.Add(string.Format(Culture, "{0} read as its summary or recap", shortened));
-            chinese.Add(string.Format(CultureInfo.CurrentCulture, "{0} 个按总结或回顾读入", shortened));
+            parts.Add(T(string.Format(Culture, "{0} read as its summary or recap", shortened), string.Format(CultureInfo.CurrentCulture, "{0} 个按总结或回顾读入", shortened)));
         }
 
         if (deleted > 0)
         {
-            english.Add(string.Format(Culture, "{0} since deleted", deleted));
-            chinese.Add(string.Format(CultureInfo.CurrentCulture, "{0} 个已删除", deleted));
+            parts.Add(T(string.Format(Culture, "{0} since deleted", deleted), string.Format(CultureInfo.CurrentCulture, "{0} 个已删除", deleted)));
         }
 
+        var detail = parts.Count == 0 ? string.Empty : T(" (" + string.Join(", ", parts) + ")", "（" + string.Join("，", parts) + "）");
         return T(
-            string.Format(Culture, branches.Count == 1 ? "with {0} branch{1}" : "with {0} branches{1}", branches.Count, english.Count > 0 ? " (" + string.Join(", ", english) + ")" : string.Empty),
-            string.Format(CultureInfo.CurrentCulture, "含 {0} 个分支{1}", branches.Count, chinese.Count > 0 ? "（" + string.Join("，", chinese) + "）" : string.Empty));
+            string.Format(Culture, branches.Count == 1 ? "with {0} branch{1}" : "with {0} branches{1}", branches.Count, detail),
+            string.Format(CultureInfo.CurrentCulture, "含 {0} 个分支{1}", branches.Count, detail));
     }
 
     /// <summary>The conversation was too long for the summary request: its earlier part was read as context summaries.</summary>
