@@ -149,7 +149,6 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
                             "rate_limit_exceeded" or "insufficient_quota" => GenerationErrorKind.QuotaOrRateLimited,
                             "server_error" or "server_is_overloaded" => GenerationErrorKind.ServerError,
                             "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
-                            _ when ChatCompletionsClient.IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
                             _ => GenerationErrorKind.InvalidResponse,
                         },
                         $"Stream error: {Str(error?["message"]) ?? data}");

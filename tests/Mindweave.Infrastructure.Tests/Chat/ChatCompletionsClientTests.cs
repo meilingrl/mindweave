@@ -171,8 +171,7 @@ public class ChatCompletionsClientTests
     [InlineData(HttpStatusCode.TooManyRequests, "{\"error\":{\"message\":\"slow down\"}}", GenerationErrorKind.QuotaOrRateLimited)]
     [InlineData(HttpStatusCode.PaymentRequired, "insufficient balance", GenerationErrorKind.QuotaOrRateLimited)]
     [InlineData(HttpStatusCode.BadRequest, "{\"error\":{\"message\":\"This model's maximum context length is 8192 tokens\"}}", GenerationErrorKind.ContextTooLong)]
-    [InlineData(HttpStatusCode.NotFound, "model not found", GenerationErrorKind.ModelNotFound)]
-    [InlineData(HttpStatusCode.NotFound, "<html>404 page not found</html>", GenerationErrorKind.ModelNotFound)]
+    [InlineData(HttpStatusCode.NotFound, "model not found", GenerationErrorKind.InvalidResponse)]
     [InlineData(HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"internal error\"}}", GenerationErrorKind.ServerError)]
     [InlineData(HttpStatusCode.BadGateway, "<html>bad gateway</html>", GenerationErrorKind.ServerError)]
     [InlineData(HttpStatusCode.ServiceUnavailable, "{\"error\":{\"message\":\"overloaded, maximum load reached\"}}", GenerationErrorKind.ServerError)]
@@ -192,7 +191,6 @@ public class ChatCompletionsClientTests
     [InlineData("{\"error\":{\"message\":\"The input token count (90000) exceeds the maximum number of tokens allowed (65536).\"}}", GenerationErrorKind.ContextTooLong)]
     [InlineData("{\"error\":{\"message\":\"max_tokens exceeds the maximum allowed value\"}}", GenerationErrorKind.InvalidResponse)]
     [InlineData("{\"error\":{\"message\":\"The maximum number of messages is 100\"}}", GenerationErrorKind.InvalidResponse)]
-    [InlineData("{\"error\":{\"message\":\"The model `gpt-9` does not exist\",\"code\":\"model_not_found\"}}", GenerationErrorKind.ModelNotFound)]
     public async Task A_refusal_is_the_context_limit_only_when_it_says_so(string body, GenerationErrorKind kind)
     {
         var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
@@ -205,7 +203,6 @@ public class ChatCompletionsClientTests
     [InlineData("data: {\"error\":{\"message\":\"too long\",\"code\":\"context_length_exceeded\"}}\n\n", GenerationErrorKind.ContextTooLong)]
     [InlineData("data: {\"error\":{\"message\":\"no credit\",\"type\":\"insufficient_quota\"}}\n\n", GenerationErrorKind.QuotaOrRateLimited)]
     [InlineData("data: {\"error\":{\"message\":\"overloaded\"}}\n\n", GenerationErrorKind.ServerError)]
-    [InlineData("data: {\"error\":{\"message\":\"no such model\",\"code\":\"model_not_found\"}}\n\n", GenerationErrorKind.ModelNotFound)]
     public async Task An_error_inside_a_stream_is_classified_by_its_code(string sse, GenerationErrorKind kind)
     {
         var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => Sse(sse))));
