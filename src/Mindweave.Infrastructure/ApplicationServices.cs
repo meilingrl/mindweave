@@ -61,6 +61,7 @@ public static class ApplicationServices
         services.AddSingleton<ShareService>();
         services.AddSingleton<IShareContents, ShareContentService>(); // Takes the IShareMarkdown of the Desktop or a test.
         services.AddSingleton<Application.ManualBackup.IManualBackups, Application.ManualBackup.ManualBackupService>();
+        services.TryAddSingleton(new SaveBeforeCloseOptions()); // Tests shorten the file wait.
         services.TryAddSingleton<ISaveBeforeClose, SaveBeforeClose>(); // Tests replace it.
         services.AddSingleton<Application.Import.ImportService>();
         services.AddSingleton<Application.Import.IImports>(sp => sp.GetRequiredService<Application.Import.ImportService>());

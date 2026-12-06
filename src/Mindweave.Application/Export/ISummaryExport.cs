@@ -8,6 +8,9 @@ public interface ISummaryExport
 {
     Task WhenIdleAsync();
 
+    /// <summary>The exit: see <see cref="FileWrites.StopAsync"/>. A write it cancels fails with <see cref="ExportWriteException"/>.</summary>
+    Task<bool> StopForExitAsync(TimeSpan wait);
+
     Task<string> SuggestFileNameAsync(SummaryNodeId node, SummaryVersionId version, CancellationToken cancellationToken);
 
     Task ExportAsync(SummaryNodeId node, SummaryVersionId version, Func<ConversationSummary, string>? sourceName, ExportDestination destination, CancellationToken cancellationToken);

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Exchange;
@@ -23,6 +22,9 @@ public interface IShares
 
     /// <summary>Completes when every share being written now has ended, successfully or not; never faults (architecture §12.3).</summary>
     Task WhenIdleAsync();
+
+    /// <summary>The exit: see <see cref="FileWrites.StopAsync"/>. A write it cancels fails with <see cref="ExportWriteException"/>.</summary>
+    Task<bool> StopForExitAsync(TimeSpan wait);
 }
 
 /// <summary>A share written. <paramref name="NotReadBack"/> is why the app's own reader refuses it, when it does (D-050).</summary>
@@ -54,9 +56,11 @@ public sealed partial class ShareService(
     IExportFileWriter writer,
     ILogger<ShareService> logger) : IShares
 {
-    private readonly ConcurrentDictionary<Task, byte> _running = new();
+    private readonly FileWrites _writes = new();
 
-    public Task WhenIdleAsync() => Task.WhenAll(_running.Keys);
+    public Task WhenIdleAsync() => _writes.WhenIdleAsync();
+
+    public Task<bool> StopForExitAsync(TimeSpan wait) => _writes.StopAsync(wait);
 
     public async Task<ShareSource> ReadAsync(WorkspaceId workspace, CancellationToken cancellationToken)
     {
@@ -94,14 +98,13 @@ public sealed partial class ShareService(
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(destination);
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _running.TryAdd(done.Task, 0);
+        using var write = _writes.Begin(cancellationToken);
         try
         {
             // The bytes read back are the bytes written. A refusal never stops the save: the page is the share's first use.
             var encoded = page.Encode(document);
             var back = page.ReadBack(encoded);
-            var mode = await writer.WriteAsync(destination, encoded, cancellationToken).ConfigureAwait(false);
+            var mode = await writer.WriteAsync(destination, encoded, write.Token).ConfigureAwait(false);
             LogShared(logger, document.Kind, document.Conversations.Count, mode);
             if (back?.Refusal is { } refusal)
             {
@@ -110,10 +113,9 @@ public sealed partial class ShareService(
 
             return new ShareSaved(mode, back?.Refusal);
         }
-        finally
+        catch (OperationCanceledException ex) when (write.StoppedByExit(ex, cancellationToken) is { } stopped)
         {
-            _running.TryRemove(done.Task, out _);
-            done.SetResult();
+            throw stopped;
         }
     }
 
