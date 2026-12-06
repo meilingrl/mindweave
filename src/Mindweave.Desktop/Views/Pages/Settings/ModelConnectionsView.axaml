@@ -73,5 +73,26 @@
       <TextBlock Grid.Row="2" Grid.Column="1" Name="BackgroundModelStatus" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                  Text="{Binding BackgroundStatus}" IsVisible="{Binding BackgroundStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </Grid>
+    <!-- The model for search by meaning (requirements §10.11.3): off unless an embedding model is chosen; one elsewhere asks first. -->
+    <Grid Name="MeaningSearchRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,8,0,0" IsVisible="{Binding HasConnections}">
+      <TextBlock Classes="field-label" VerticalAlignment="Center" Margin="0,0,12,0" Text="{x:Static t:UiText.MeaningSearchLabel}" />
+      <ComboBox Grid.Column="1" Name="MeaningSearchModel" Classes="settings" MinWidth="260" HorizontalAlignment="Left"
+                ItemsSource="{Binding EmbeddingChoices}" SelectedItem="{Binding Embedding}" AutomationProperties.Name="{x:Static t:UiText.MeaningSearchLabel}" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static t:UiText.MeaningSearchHint}" />
+      <Border Grid.Row="2" Grid.Column="1" Name="MeaningSearchConsent" Classes="notice warning" Margin="0,8,0,0"
+              IsVisible="{Binding MeaningConsent, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock TextWrapping="Wrap" Text="{Binding MeaningConsent}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Name="MeaningSearchTurnOn" Classes="primary small" Content="{x:Static t:UiText.MeaningSearchTurnOn}" Command="{Binding ConfirmMeaningSearchCommand}" />
+            <Button Name="MeaningSearchKeepOff" Classes="quiet small" Content="{x:Static t:UiText.MeaningSearchKeepOff}" Command="{Binding CancelMeaningSearchCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock Grid.Row="3" Grid.Column="1" Name="MeaningIndexStatus" Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0"
+                 Text="{Binding MeaningIndexStatus}" IsVisible="{Binding MeaningIndexStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Grid.Row="4" Grid.Column="1" Name="MeaningSearchStatus" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                 Text="{Binding EmbeddingStatus}" IsVisible="{Binding EmbeddingStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Grid>
   </StackPanel>
 </UserControl>

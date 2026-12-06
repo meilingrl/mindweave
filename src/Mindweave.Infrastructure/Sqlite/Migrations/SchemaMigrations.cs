@@ -911,5 +911,34 @@ internal static class SchemaMigrations
             -- complete returns to the input box. It is marked, never edited: when it was taken back. Only a question can be.
             ALTER TABLE message ADD COLUMN taken_back_at INTEGER CHECK (taken_back_at IS NULL OR role = 'user');
             """),
+        Migration.Sql(28, "search by meaning: embedding models and stored vectors", """
+            -- Search by meaning (requirements §10.11.3, architecture §18.4): a saved model is a chat model or an embedding model,
+            -- chosen when it is added. Every existing model is a chat model.
+            ALTER TABLE model_config ADD COLUMN kind TEXT NOT NULL DEFAULT 'chat' CHECK (kind IN ('chat', 'embedding'));
+
+            -- One vector per piece of content: a part of a summary version, a message or a part of one, or a resource chunk
+            -- (part = the chunk's ordinal). Exactly one owner is set, and the row goes with it, or with its workspace. start_char
+            -- and end_char are the piece's characters in the owner's text. model is the identity of the embedding model that
+            -- made the vector (its address and name): vectors of two models cannot be compared, so another model's rows are
+            -- deleted and made again. vector is little-endian float32, normalized to length 1.
+            CREATE TABLE embedding (
+                workspace_id       TEXT    NOT NULL REFERENCES workspace (id) ON DELETE CASCADE,
+                summary_version_id TEXT    REFERENCES summary_version (id) ON DELETE CASCADE,
+                message_id         TEXT    REFERENCES message (id) ON DELETE CASCADE,
+                resource_id        TEXT    REFERENCES resource (id) ON DELETE CASCADE,
+                part               INTEGER NOT NULL CHECK (part >= 0),
+                start_char         INTEGER NOT NULL CHECK (start_char >= 0),
+                end_char           INTEGER NOT NULL,
+                model              TEXT    NOT NULL CHECK (length(model) > 0),
+                vector             BLOB    NOT NULL CHECK (length(vector) > 0),
+                created_at         INTEGER NOT NULL,
+                CHECK ((summary_version_id IS NOT NULL) + (message_id IS NOT NULL) + (resource_id IS NOT NULL) = 1),
+                CHECK (end_char > start_char)
+            ) STRICT;
+            CREATE UNIQUE INDEX embedding_by_summary ON embedding (summary_version_id, part) WHERE summary_version_id IS NOT NULL;
+            CREATE UNIQUE INDEX embedding_by_message ON embedding (message_id, part) WHERE message_id IS NOT NULL;
+            CREATE UNIQUE INDEX embedding_by_resource ON embedding (resource_id, part) WHERE resource_id IS NOT NULL;
+            CREATE INDEX embedding_by_workspace ON embedding (workspace_id, model);
+            """),
     ];
 }

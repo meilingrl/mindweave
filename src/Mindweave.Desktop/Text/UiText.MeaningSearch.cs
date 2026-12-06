@@ -1,0 +1,65 @@
+using System.Globalization;
+using Mindweave.Application.MeaningSearch;
+using static Mindweave.Application.Languages.Bilingual;
+
+namespace Mindweave.Desktop.Text;
+
+// Search by meaning (requirements v0.34 §10.11.3; design ask-anywhere.md §7, D2): the model kind, the setting and the index.
+public static partial class UiText
+{
+    public static string ModelKindLabel => T("Kind", "类型");
+    public static string ChatModelKind => T("Chat model", "对话模型");
+    public static string EmbeddingModelKind => T("Embedding model", "向量模型");
+    public static string ModelKindHint => T(
+        "An embedding model turns text into vectors for search by meaning; it never answers questions. The kind can’t be changed once the model is saved.",
+        "向量模型把文字转成向量，用于语义检索，不回答问题。模型保存后类型不能再改。");
+
+    /// <summary>Under an embedding model's name in the list, in place of its capabilities.</summary>
+    public static string EmbeddingModelSummary => T("embedding model", "向量模型");
+    public static string EmbeddingModelSaved => T(
+        "Saved. To use it, choose it under Search by meaning on this page.",
+        "已保存。要使用它，请在本页的“语义检索”中选择它。");
+
+    public static string MeaningSearchLabel => T("Search by meaning", "语义检索");
+    public static string MeaningSearchOff => T("Off: by keyword only", "关闭：只按关键词");
+    public static string MeaningSearchHint => T(
+        "With an embedding model, searching summaries and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
+        "选了向量模型后，检索总结和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
+    public static string MeaningSearchSaveFailed => T("The model for search by meaning couldn’t be saved.", "语义检索的模型未能保存。");
+
+    /// <summary>What turning it on with a model elsewhere sends, asked before anything is sent (requirements §10.11.3, item 2).</summary>
+    public static string MeaningSearchConsent(string connection, string host, long characters) => T(
+        $"{connection} ({host}) is not on this computer. To build the index, the text of all summaries and attachments in every workspace, about {Characters(characters)}, is sent there once. After that, each new piece of content and the words of each search are sent there.",
+        $"{connection}（{host}）不在这台电脑上。建立索引时，所有工作区的总结和附件的文字（约 {Characters(characters)}）会发送到那里一次；之后发送每段新内容和每次检索的词。");
+    public static string MeaningSearchTurnOn => T("Turn on", "开启");
+    public static string MeaningSearchKeepOff => T("Cancel", "取消");
+
+    /// <summary>The index's state under the setting.</summary>
+    public static string? MeaningIndexStatus(MeaningIndexState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var progress = T(
+            string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} of {state.Total:N0} pieces"),
+            string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} / {state.Total:N0} 段"));
+        return state.Phase switch
+        {
+            MeaningIndexPhase.Building => T($"Building the index: {progress}.", $"正在建立索引：{progress}。"),
+            MeaningIndexPhase.Waiting => T(
+                $"The service asked to slow down; building waits and goes on by itself. {progress}.",
+                $"服务要求放慢，建立索引会等待后自动继续。{progress}。"),
+            MeaningIndexPhase.Paused => T(
+                $"Building paused: {(state.Error is { } e ? ErrorKind(e) : "unknown error")}. It goes on by itself later; until then search uses what is indexed, and keywords for the rest. {progress}.",
+                $"建立索引已暂停：{(state.Error is { } c ? ErrorKind(c) : "未知错误")}。稍后会自动继续；在此之前，检索使用已建立的部分，其余按关键词。{progress}。"),
+            MeaningIndexPhase.Ready => T(
+                string.Create(CultureInfo.InvariantCulture, $"The index is ready: {state.Total:N0} pieces. New content is added once it is saved."),
+                string.Create(CultureInfo.InvariantCulture, $"索引已就绪：共 {state.Total:N0} 段。新内容保存后会加入。")),
+            _ => null,
+        };
+    }
+
+    private static string Characters(long count) => count >= 1_000_000
+        ? T(string.Create(CultureInfo.InvariantCulture, $"{count / 1_000_000.0:0.#} million characters"), string.Create(CultureInfo.InvariantCulture, $"{count / 10_000.0:0} 万字"))
+        : count >= 10_000
+            ? T(string.Create(CultureInfo.InvariantCulture, $"{count:N0} characters"), string.Create(CultureInfo.InvariantCulture, $"{count / 10_000.0:0.#} 万字"))
+            : T(string.Create(CultureInfo.InvariantCulture, $"{count:N0} characters"), string.Create(CultureInfo.InvariantCulture, $"{count:N0} 字"));
+}

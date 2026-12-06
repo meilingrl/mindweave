@@ -277,6 +277,45 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="send"/> in a slot at <paramref name="priority"/> (<see cref="SlotWork"/>), once storage admits
+    /// work. Refused, as for <see cref="TryRequestTransientAsync"/>, when new work is refused or an exit stopped it, when
+    /// storage paused, or when idle work gave its slot up; a failure of <paramref name="send"/> is thrown. Cancelling
+    /// <paramref name="cancellationToken"/> takes it off the queue or stops it, and the returned task is then cancelled.
+    /// </summary>
+    internal async Task<TransientRefusal?> RunInSlotAsync(Core.Models.ModelSnapshot model, GenerationPriority priority, Func<CancellationToken, Task> send, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(send);
+        cancellationToken.ThrowIfCancellationRequested();
+        var work = new SlotWork(model, priority, send);
+        if (!TryEnqueue(work))
+        {
+            return TransientRefusal.Unavailable;
+        }
+
+        try
+        {
+            using (cancellationToken.Register(() => _ = StopTaskAsync(work.Id)))
+            {
+                await work.Done.Task.ConfigureAwait(false);
+                return null;
+            }
+        }
+        catch (GenerationPreemptedException)
+        {
+            return TransientRefusal.Preempted;
+        }
+        catch (StorageAdmissionRefusedException)
+        {
+            return TransientRefusal.StoragePaused;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return TransientRefusal.Unavailable;
+        }
+    }
+
     /// <summary>Stops an answer: a queued one becomes cancelled, a running one stops and keeps what arrived.</summary>
     public async Task StopAsync(MessageId answer)
     {
@@ -502,6 +541,9 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
                 // No row to finish: only its caller is told.
                 transient.Output.TrySetCanceled();
                 break;
+            case SlotWork slot:
+                slot.Done.TrySetCanceled();
+                break;
             case TitleWork title:
                 await _writes.SaveAsync(() => _requests.FinishTaskAsync(title.Task.Id, GenerationTaskState.Cancelled, null, null), retryOnFailure: true).ConfigureAwait(false);
                 Notify.All(TitleAbandoned, this, title.Task.ConversationId, _logger);
@@ -583,6 +625,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         if (yielding is not null)
         {
             (yielding.Work as TransientWork)?.Output.TrySetException(new GenerationPreemptedException());
+            (yielding.Work as SlotWork)?.Done.TrySetException(new GenerationPreemptedException());
             yielding.Cancellation.Cancel();
         }
     }
@@ -672,6 +715,9 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
                 case TransientWork transient:
                     await _tasks.RunTransientAsync(transient, running.Cancellation.Token).ConfigureAwait(false);
                     break;
+                case SlotWork slot:
+                    await RunSlotAsync(slot, running.Cancellation.Token).ConfigureAwait(false);
+                    break;
                 default:
                     throw new InvalidOperationException($"No runner for work of type {running.Work.GetType().Name}.");
             }
@@ -686,6 +732,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         {
             // Never leaves a caller waiting, whatever ended the run (no-op when the runner already answered).
             (running.Work as TransientWork)?.Output.TrySetCanceled();
+            (running.Work as SlotWork)?.Done.TrySetCanceled();
             bool closed;
             lock (_gate)
             {
@@ -703,6 +750,32 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             // The token source is not disposed: a concurrent StopAsync may still cancel it after the run ends.
             Pump();
             RaiseChanged();
+        }
+    }
+
+    /// <summary>Runs a slot's own request, unless storage paused meanwhile; its outcome goes to whoever waits for it.</summary>
+    private async Task RunSlotAsync(SlotWork slot, CancellationToken stop)
+    {
+        if (!_health.TryAdmit())
+        {
+            slot.Done.TrySetException(new StorageAdmissionRefusedException());
+            return;
+        }
+
+        try
+        {
+            await slot.Send(stop).ConfigureAwait(false);
+            slot.Done.TrySetResult();
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            slot.Done.TrySetCanceled(stop);
+        }
+#pragma warning disable CA1031 // Whatever ended the request is the caller's to handle; the slot must be freed either way.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            slot.Done.TrySetException(ex);
         }
     }
 

@@ -1,0 +1,237 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Mindweave.Application.Storage;
+using Mindweave.Core.Resources;
+using Mindweave.Core.Workspaces;
+
+namespace Mindweave.Infrastructure.Sqlite;
+
+/// <summary>The table <c>embedding</c> (architecture §18.4): one model's vectors, beside the content they belong to.</summary>
+internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbeddingStore
+{
+    public async Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken)
+    {
+        // Read first: with nothing to delete (most passes, and always while no model is chosen) nothing is written.
+        var any = await database.ReadAsync(
+                connection => connection.Scalar<long>(null, """
+                    SELECT EXISTS (SELECT 1 FROM embedding WHERE $model IS NULL OR model <> $model)
+                        OR EXISTS (SELECT 1 FROM embedding WHERE summary_version_id IS NOT NULL
+                                   AND summary_version_id NOT IN (SELECT current_version_id FROM summary_node));
+                    """, ("$model", model)),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (any == 0)
+        {
+            return 0;
+        }
+
+        return await database.WriteAsync(
+            (connection, transaction) =>
+            {
+                var deleted = model is null
+                    ? connection.Execute(transaction, "DELETE FROM embedding;")
+                    : connection.Execute(transaction, "DELETE FROM embedding WHERE model <> $model;", ("$model", model));
+
+                // A summary's earlier versions are not searched: their vectors go once another version is current.
+                return deleted + connection.Execute(transaction, """
+                    DELETE FROM embedding
+                    WHERE summary_version_id IS NOT NULL
+                      AND summary_version_id NOT IN (SELECT current_version_id FROM summary_node);
+                    """);
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<PendingContent>>(
+            connection =>
+            {
+                var pending = new List<PendingContent>();
+                using (var summaries = connection.Command(null, """
+                    SELECT n.workspace_id, v.id, v.title, v.body
+                    FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
+                    WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model)
+                    ORDER BY n.workspace_id, n.created_at, n.rowid
+                    LIMIT $limit;
+                    """, ("$model", model), ("$limit", limit)))
+                using (var reader = summaries.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        pending.Add(new PendingContent(WorkspaceId.Parse(reader.GetString(0)), EmbeddedKind.Summary, reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+                    }
+                }
+
+                if (pending.Count >= limit)
+                {
+                    return pending;
+                }
+
+                var chunks = new List<(string Workspace, string Resource, int Ordinal, int Start, int End)>();
+                using (var command = connection.Command(null, """
+                    SELECT r.workspace_id, c.resource_id, c.ordinal, c.start_char, c.end_char
+                    FROM resource_chunk c JOIN resource r ON r.id = c.resource_id
+                    WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model)
+                    ORDER BY r.workspace_id, r.created_at, c.resource_id, c.ordinal
+                    LIMIT $limit;
+                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        chunks.Add((reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4)));
+                    }
+                }
+
+                foreach (var resource in chunks.GroupBy(c => (c.Workspace, c.Resource)))
+                {
+                    var text = connection.Scalar<string>(null, "SELECT text FROM resource_derivative WHERE resource_id = $id AND kind = 'text' LIMIT 1;", ("$id", resource.Key.Resource));
+                    var name = connection.Scalar<string>(null, "SELECT name FROM resource WHERE id = $id;", ("$id", resource.Key.Resource)) ?? string.Empty;
+                    if (text is null)
+                    {
+                        continue;
+                    }
+
+                    foreach (var chunk in resource)
+                    {
+                        // Offsets are UTF-16 positions of the text, as the chunker cut it; one that no longer fits is skipped.
+                        if (chunk.End <= text.Length && chunk.Start < chunk.End)
+                        {
+                            pending.Add(new PendingContent(
+                                WorkspaceId.Parse(resource.Key.Workspace), EmbeddedKind.Chunk, resource.Key.Resource, name, text[chunk.Start..chunk.End], chunk.Ordinal, chunk.Start));
+                        }
+                    }
+                }
+
+                return pending;
+            },
+            cancellationToken);
+
+    public Task SaveAsync(string model, WorkspaceId workspace, IReadOnlyList<EmbeddedPiece> pieces, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+        return database.WriteAsync(
+            (connection, transaction) =>
+            {
+                var written = 0;
+                foreach (var piece in pieces)
+                {
+                    var (column, exists) = Owner(piece.Kind);
+
+                    // The content may have been deleted while its vector was made: nothing is stored for it then.
+                    if (connection.Scalar<long>(transaction, exists, ("$owner", piece.Owner)) == 0)
+                    {
+                        continue;
+                    }
+
+                    connection.Execute(transaction, $"DELETE FROM embedding WHERE {column} = $owner AND part = $part;", ("$owner", piece.Owner), ("$part", piece.Part));
+                    written += connection.Execute(transaction, $"""
+                        INSERT INTO embedding (workspace_id, {column}, part, start_char, end_char, model, vector, created_at)
+                        VALUES ($workspace, $owner, $part, $start, $end, $model, $vector, $at);
+                        """,
+                        ("$workspace", workspace.ToString()), ("$owner", piece.Owner), ("$part", piece.Part), ("$start", piece.Start),
+                        ("$end", piece.End), ("$model", model), ("$vector", Encode(piece.Vector)), ("$at", at.Ms()));
+                }
+
+                return written;
+            },
+            cancellationToken);
+    }
+
+    public Task DeleteAsync(IReadOnlyCollection<(EmbeddedKind Kind, string Owner)> owners, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(owners);
+        return owners.Count == 0
+            ? Task.CompletedTask
+            : database.WriteAsync(
+                (connection, transaction) => owners.Sum(o => connection.Execute(transaction, $"DELETE FROM embedding WHERE {Owner(o.Kind).Column} = $owner;", ("$owner", o.Owner))),
+                cancellationToken);
+    }
+
+    public Task<EmbeddingProgress> ProgressAsync(string model, CancellationToken cancellationToken) =>
+        database.ReadAsync(
+            connection =>
+            {
+                var total = connection.Scalar<long>(null, "SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk);");
+                var done = connection.Scalar<long>(null, """
+                    SELECT (SELECT count(*) FROM summary_node n
+                            WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = n.current_version_id AND e.model = $model))
+                         + (SELECT count(*) FROM resource_chunk c
+                            WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model));
+                    """, ("$model", model));
+                return new EmbeddingProgress((int)done, (int)total);
+            },
+            cancellationToken);
+
+    public Task<long> IndexedCharactersAsync(CancellationToken cancellationToken) =>
+        database.ReadAsync(
+            connection => connection.Scalar<long>(null, """
+                SELECT ifnull((SELECT sum(length(v.title) + length(v.body)) FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id), 0)
+                     + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c), 0);
+                """),
+            cancellationToken);
+
+    public Task<IReadOnlyList<StoredEmbedding>> SummaryVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<StoredEmbedding>>(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT e.summary_version_id, e.part, e.start_char, e.end_char, e.vector
+                    FROM summary_node n JOIN embedding e ON e.summary_version_id = n.current_version_id
+                    WHERE n.workspace_id = $workspace AND e.model = $model;
+                    """, ("$workspace", workspace.ToString()), ("$model", model));
+                return Read(command, EmbeddedKind.Summary);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<StoredEmbedding>> ChunkVectorsAsync(IReadOnlyCollection<ResourceId> resources, string model, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+        return resources.Count == 0
+            ? Task.FromResult<IReadOnlyList<StoredEmbedding>>([])
+            : database.ReadAsync<IReadOnlyList<StoredEmbedding>>(
+                connection =>
+                {
+                    using var command = connection.Command(null, """
+                        SELECT e.resource_id, e.part, e.start_char, e.end_char, e.vector
+                        FROM embedding e
+                        WHERE e.resource_id IN (SELECT value FROM json_each($ids)) AND e.model = $model;
+                        """, ("$ids", JsonSerializer.Serialize(resources.Select(r => r.ToString()))), ("$model", model));
+                    return Read(command, EmbeddedKind.Chunk);
+                },
+                cancellationToken);
+    }
+
+    private static List<StoredEmbedding> Read(SqliteCommand command, EmbeddedKind kind)
+    {
+        using var reader = command.ExecuteReader();
+        var list = new List<StoredEmbedding>();
+        while (reader.Read())
+        {
+            list.Add(new StoredEmbedding(kind, reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), (byte[])reader.GetValue(4)));
+        }
+
+        return list;
+    }
+
+    private static (string Column, string Exists) Owner(EmbeddedKind kind) => kind switch
+    {
+        EmbeddedKind.Summary => ("summary_version_id", "SELECT EXISTS (SELECT 1 FROM summary_version WHERE id = $owner);"),
+        EmbeddedKind.Message => ("message_id", "SELECT EXISTS (SELECT 1 FROM message WHERE id = $owner);"),
+        EmbeddedKind.Chunk => ("resource_id", "SELECT EXISTS (SELECT 1 FROM resource WHERE id = $owner);"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    /// <summary>Little-endian float32, whatever the machine.</summary>
+    internal static byte[] Encode(float[] vector)
+    {
+        var bytes = new byte[vector.Length * sizeof(float)];
+        for (var i = 0; i < vector.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
+        }
+
+        return bytes;
+    }
+}

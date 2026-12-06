@@ -450,6 +450,20 @@ internal static class SqlNames
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
 
+    public static string Of(ModelKind kind) => kind switch
+    {
+        ModelKind.Chat => "chat",
+        ModelKind.Embedding => "embedding",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static ModelKind ParseModelKind(string value) => value switch
+    {
+        "chat" => ModelKind.Chat,
+        "embedding" => ModelKind.Embedding,
+        _ => throw new InvalidDataException($"Unknown model kind '{value}'."),
+    };
+
     private static readonly JsonSerializerOptions CapabilityJson = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     public static string Of(ModelCapabilities capabilities) => JsonSerializer.Serialize(capabilities, CapabilityJson);

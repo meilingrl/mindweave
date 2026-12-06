@@ -27,6 +27,15 @@ public interface IModelSettings
     /// <summary>Chooses the model for background work; null returns it to the current model.</summary>
     Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken);
 
+    /// <summary>The model for search by meaning (requirements §10.11.3); null means none: search by keyword only.</summary>
+    Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken);
+
+    /// <summary>Chooses an embedding model for search by meaning, or none (null).</summary>
+    Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken);
+
+    /// <summary>The explicit test of an embedding model: one short embedding request, which the provider may bill.</summary>
+    Task<ConnectionTestResult> TestEmbeddingAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);
+
     /// <summary>Saves one model and its connection's fields; returns what was saved.</summary>
     Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
 

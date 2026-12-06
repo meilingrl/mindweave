@@ -57,7 +57,7 @@ public class AnswerPromptTests
             foreach (var language in new[] { UiLanguage.English, UiLanguage.Chinese })
             {
                 CurrentLanguage.Set(language);
-                var size = TokenEstimator.Estimate(RunPrompt.For([new SearchAttachmentsTool(null!)]));
+                var size = TokenEstimator.Estimate(RunPrompt.For([new SearchAttachmentsTool(null!, null!)]));
                 Assert.True(size <= limit, $"run ({language}): {size} estimated tokens, limit {limit}");
             }
         }

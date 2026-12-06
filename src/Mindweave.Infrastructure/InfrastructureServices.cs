@@ -51,6 +51,7 @@ public static class InfrastructureServices
         services.AddSingleton<IConversationStore, SqliteConversationStore>();
         services.TryAddSingleton<IModelSettingsStore, SqliteModelSettingsStore>();
         services.AddSingleton<IAiRequestStore, SqliteAiRequestStore>();
+        services.AddSingleton<IEmbeddingStore, SqliteEmbeddingStore>();
         services.AddSingleton<IFailureDetailsSource, SqliteFailureDetailsSource>();
         services.AddSingleton<IRequestList, SqliteRequestList>();
         services.AddSingleton<IDiagnosticFacts, Diagnostics.DiagnosticFacts>();
@@ -92,6 +93,11 @@ public static class InfrastructureServices
             var options = sp.GetRequiredService<ChatClientOptions>();
             return new ProtocolChatClient(new ChatCompletionsClient(http, options), new MessagesClient(http, options), new ResponsesClient(http, options));
         });
+
+        // Embedding requests for search by meaning (architecture §18.4): the same handler rules, no redirects.
+        services.TryAddSingleton<IEmbeddingClient>(sp => new EmbeddingsClient(
+            new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan },
+            sp.GetRequiredService<ChatClientOptions>()));
 
         // Web search and page reading (phase 3, architecture §15.13): each with its own client, per-request limits inside.
         services.TryAddSingleton<ISearchProvider>(_ => new TavilySearchProvider(
