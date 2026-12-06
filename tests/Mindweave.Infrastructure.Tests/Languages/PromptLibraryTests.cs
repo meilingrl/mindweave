@@ -47,6 +47,7 @@ public class PromptLibraryTests
         ["attachment-digest-merge"] = ("In the language of the material", "用材料所用的语言"),
         ["run"] = (null, null),
         ["recommendations"] = ("Use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
+        ["extend"] = ("Use the language of the chosen conversation.", "使用选中会话所用的语言。"),
         ["recap"] = ("Write in the language of the conversation.", "使用对话所用的语言。"),
         ["link-suggestions"] = ("Use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
         ["workspace-names"] = ("use the language most of these titles are written in.", "使用这些标题主要使用的语言。"),
@@ -143,6 +144,9 @@ public class PromptLibraryTests
             Assert.Contains("notes_write, calendar_add: third-party tools", english["run.all"], StringComparison.Ordinal);
             Assert.Contains("Recommend 3 new questions worth exploring next", english["recommendations.question"], StringComparison.Ordinal);
             Assert.Contains("must extend one of the summaries", english["recommendations.node"], StringComparison.Ordinal);
+            Assert.Contains("Recommend 3 new questions worth exploring next: start from that conversation", english["extend"], StringComparison.Ordinal);
+            Assert.Contains("The conversation to extend: 蒸汽机\nIts summary: 蒸汽机的原理\nExcerpt: 瓦特改良了冷凝器", english["extend.user-summary"], StringComparison.Ordinal);
+            Assert.Contains("Its recap:\n- 钢轨固定在混凝土轨道板上\n- 平顺性好，维护少\nQuestions it left open (they continue inside it):\n- 为什么铁轨是钢的？", english["extend.user-recap"], StringComparison.Ordinal);
             Assert.Contains("at most 5 pairs of summaries", english["link-suggestions"], StringComparison.Ordinal);
             Assert.Contains("at most 16 characters", english["link-suggestions"], StringComparison.Ordinal);
             Assert.StartsWith("Current name: 机械\n", english["workspace-names.user"], StringComparison.Ordinal);
@@ -191,6 +195,7 @@ public class PromptLibraryTests
             ["attachment-digest"] = ["at most 350 words"],
             ["attachment-digest-merge"] = ["at most 350 words"],
             ["recommendations"] = ["of at most 15 words", "of at most 10 words"],
+            ["extend"] = ["of at most 15 words", "of at most 10 words"],
             ["link-suggestions"] = ["in at most 20 words"],
             ["workspace-names"] = ["each name 1 to 4 words"],
         };
@@ -276,6 +281,9 @@ public class PromptLibraryTests
             ["recommendations.node"] = RecommendationPrompt.SystemPrompt(new RecommendationAsk(RecommendationKind.Node, 2)),
             ["recommendations.user"] = RecommendationPrompt.UserText(new RecommendationInput(["蒸汽机车", "铁路"], 5, Sources, 4, ["为什么铁轨是钢的？"])),
             ["recommendations.user-empty"] = RecommendationPrompt.UserText(new RecommendationInput([], 0, Sources, 2, [])),
+            ["extend"] = ExtendPrompt.SystemPrompt(),
+            ["extend.user-summary"] = ExtendPrompt.UserText(new RecommendationInput(["蒸汽机车", "铁路"], 5, [], 0, ["为什么铁轨是钢的？"]), new ExtendFocus("蒸汽机", "蒸汽机的原理", "瓦特改良了冷凝器", [], [])),
+            ["extend.user-recap"] = ExtendPrompt.UserText(new RecommendationInput([], 0, [], 0, []), new ExtendFocus("无砟轨道", null, null, ["钢轨固定在混凝土轨道板上", "平顺性好，维护少"], ["为什么铁轨是钢的？"])),
             ["link-suggestions"] = LinkSuggestionPrompt.SystemPrompt(),
             ["link-suggestions.user"] = LinkSuggestionPrompt.UserText(new LinkSuggestionInput(Sources, 7, [("S1", "S2")])),
             ["link-suggestions.user-noavoid"] = LinkSuggestionPrompt.UserText(new LinkSuggestionInput(Sources, 2, [])),

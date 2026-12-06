@@ -27,6 +27,7 @@ public sealed class FakeChatClient : IChatClient
         WorkspaceNames = new RequestScript("workspace names", _ => DefaultWorkspaceNames);
         Recommendations = new RequestScript("recommendations", _ => DefaultRecommendations);
         NodeRecommendations = new RequestScript("node recommendations", _ => DefaultNodeRecommendations);
+        Extensions = new RequestScript("extensions", _ => DefaultExtensions);
         LinkSuggestions = new RequestScript("link suggestions", r => LinkSuggestionAnswer?.Invoke(r) ?? DefaultLinkSuggestions);
         Recaps = new RequestScript("recap", _ => DefaultRecap);
     }
@@ -75,6 +76,18 @@ public sealed class FakeChatClient : IChatClient
         "[{\"question\":\"蒸汽机车的锅炉为什么会爆炸？\",\"reason\":\"从动力往安全延伸\",\"basis\":\"S1\"}," +
         "{\"question\":\"铁路信号灯是怎样发展起来的？\",\"reason\":\"相邻但还没问过\",\"basis\":\"S2\"}," +
         "{\"question\":\"世界上最长的铁路隧道在哪里？\",\"reason\":\"换个角度看铁路\",\"basis\":\"S3\"}]";
+
+    /// <summary>Nodes asked for with “延伸” on a dot (requirements §10.10.5); the default is <see cref="DefaultExtensions"/>.</summary>
+    public RequestScript Extensions { get; }
+
+    /// <summary>Three directions from the chosen dot (a basis label the model adds is ignored).</summary>
+    public const string DefaultExtensions =
+        "[{\"question\":\"蒸汽机车是怎样加水的？\",\"reason\":\"从动力往补给延伸\"}," +
+        "{\"question\":\"早期铁路怎样排时刻表？\",\"reason\":\"相邻但还没问过\",\"basis\":\"S1\"}," +
+        "{\"question\":\"蒸汽机车的司机要做哪些事？\",\"reason\":\"换个角度看机车\"}]";
+
+    /// <summary>A request for nodes asked for with 延伸 on one dot.</summary>
+    public static bool IsExtension(ChatRequest request) => SystemSays(request, "用户选中要延伸", "chose to extend");
 
     /// <summary>Recaps (requirements v0.33 §10.10); the default is <see cref="DefaultRecap"/>.</summary>
     public RequestScript Recaps { get; }
@@ -452,6 +465,7 @@ public sealed class FakeChatClient : IChatClient
         : IsNaming(request) ? Naming
         : IsTitle(request) ? Titles
         : IsWorkspaceNaming(request) ? WorkspaceNames
+        : IsExtension(request) ? Extensions
         : IsNodeRecommendation(request) ? NodeRecommendations
         : IsRecommendation(request) ? Recommendations
         : IsLinkSuggestion(request) ? LinkSuggestions
