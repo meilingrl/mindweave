@@ -170,6 +170,4 @@ Conflicts: `task/session-network` adds strings to `UiText.SummaryNetwork.cs`. Wh
 
 ## 13. Known minor issues (deferred from the merge 3 review)
 
-- English names are joined with a full-width "－".
-- "The service finished without any text." shows in English in both languages.
-- An English resource name loses its own trailing colon.
+None. The six issues deferred from the merge 3 review were all fixed by 2026-12-07: three in b152297 (a name joins its term with an en dash unless either is in CJK, the service details follow the language, a result name keeps its colon) and three in 49db97e, 61f0bb7 and 24dc906 (a run keeps one language, the Chinese-text guard reads character literals, an English follow-up that refers back is recognized).

@@ -8,6 +8,8 @@
 
 修完后另做了一次独立审查，确认的 10 处问题已在同一分支改正并补了测试（编码与 BOM、模型列表限长、请求号限长、Network 页删除后留在原区、只有 `.restoring` 才阻止新建数据库、失败升级保留刚做的备份、保留 ZWNJ、管道权限异常、日志写入器释放、关机时入队的竞态、Linux 打开器回退）。
 
+2026-12-07：快速修复表逐条对照当时的代码，没有“待做”了。还没做的两条：gap-branch-anchor-8 转给性能线，cross-platform-9 会改变界面字体，等你看过再定。
+
 ## 快速修复（限时一天，按影响排序处理）
 
 | 编号 | 问题 | 处理 | 影响 | 状态 |
@@ -24,7 +26,7 @@
 | errors-7 | async-void and worker-thread events unisolated | Same as concurrency-6; loop flag in finally. | crash | 已修 e14cbf8 |
 | errors-8 | Listing backups can throw | TryParse; per-file catch. | crash | 已修 8473cf3 |
 | observability-9 | FileLoggerProvider catches only IOException | Catch access/not-supported; fall back. | crash | 已修 8473cf3 |
-| security-4 | Unbounded response bodies and SSE lines | Bounded error read; SSE line cap. | crash | 部分修复 40a9106：错误正文、整段回答、模型列表都限长；一个事件的多行累计限 8M 字符。没有换行的单行仍在 StreamReader 内部无上限读入，需要换掉按行读取，留作待办。 |
+| security-4 | Unbounded response bodies and SSE lines | Bounded error read; SSE line cap. | crash | 部分修复 40a9106：错误正文、整段回答、模型列表都限长；一个事件的多行累计限 8M 字符。没有换行的单行仍在 StreamReader 内部无上限读入，需要换掉按行读取，留作待办。；单行限长已修 3bdcc05（SseReader 自己按行读，一行超过上限即失败） |
 | maintainability-5 | async void comment wrong; worker-thread throw kills process | Wrap ConversationChanged invoke in try/catch+log. | crash | 已修 e14cbf8 |
 | architecture-1 | Storage page sync unguarded file I/O | TryParse and per-file try/catch in backup listing. | crash | 已修 8473cf3 |
 | cross-platform-10 | Logging catches only IOException | Add UnauthorizedAccess/Security. | crash | 已修 8473cf3 |
@@ -44,9 +46,9 @@
 | concurrency-10 | Single-instance listener can stall | Read timeout; catch-all with back-off. | UX | 已修 5a2fa26 |
 | gap-lifecycle-3 | Exit waits unbounded; queued cancelled first | Cancel running first. | UX | 已修 449f141 |
 | gap-lifecycle-6 | Deleting viewed conversation wipes Explore history | Keep remaining stack. | UX | 已修 512d6c7 |
-| gap-lifecycle-7 | Close before DB open nests shutdown | Return Stage != Releasing after Begin. | UX | 待做 |
+| gap-lifecycle-7 | Close before DB open nests shutdown | Return Stage != Releasing after Begin. | UX | 已修 ace1499 |
 | ai-client-7 | Planner swaps small tails for larger assumed summaries | Skip chunk when summary cost >= raw cost. | UX | 已修 61d6a52 |
-| ai-client-9 | Tiny context windows accepted, every question refused | Cap unset reserve at capacity/4 or raise minimum. | UX | 待做 |
+| ai-client-9 | Tiny context windows accepted, every question refused | Cap unset reserve at capacity/4 or raise minimum. | UX | 已修 57e0ad6、5c6cfaa：上下文窗口小于 4,096 个 token 的聊天模型不能保存（你，2026-12-07） |
 | ai-client-10 | Error classification coarse | Tighten context-limit phrases; map in-stream error codes. | UX | 已修 098aaa1 |
 | gap-unprompted-9 | Generated titles keep control/bidi characters | Drop Cc/Cf chars in shared clean step. | UX | 已修 196bb5f |
 | gap-unprompted-10 | Statistics use cached local time zone | TimeZoneInfo.ClearCachedData() before load. | UX | 已修 dfe09da |
@@ -57,54 +59,54 @@
 | gap-summary-5 | Exported Markdown title/source unescaped | Escape Markdown punctuation in heading/source. | UX | 已修 4e56a8c |
 | gap-summary-6 | Second-step failure reports nothing stored | Name check best-effort after commit. | UX | 已修 bae9c2a |
 | gap-summary-10 | Titles cut by UTF-16 index split surrogates | Cut by text elements. | UX | 已修 196bb5f |
-| gap-branch-anchor-3 | Cannot-locate fallback shows 30 chars, never clears | Fuller quote; dismiss. | UX | 待做 |
-| gap-branch-anchor-4 | Large selections refused despite small quote | Relaxed JSON encoder; omit nulls. | UX | 待做 |
-| gap-branch-anchor-6 | Branch action no feedback; navigates after user moved | Navigate only if page still shown. | UX | 待做 |
-| gap-branch-anchor-7 | Return-to-source highlights but does not select | Correct tooltip/comments. | UX | 待做 |
-| gap-branch-anchor-8 | Question rows build hidden AnswerViews | Split templates. | UX | 待做 |
+| gap-branch-anchor-3 | Cannot-locate fallback shows 30 chars, never clears | Fuller quote; dismiss. | UX | 已修 b265375 |
+| gap-branch-anchor-4 | Large selections refused despite small quote | Relaxed JSON encoder; omit nulls. | UX | 已修 0408087 |
+| gap-branch-anchor-6 | Branch action no feedback; navigates after user moved | Navigate only if page still shown. | UX | 已修 b7e76c0 |
+| gap-branch-anchor-7 | Return-to-source highlights but does not select | Correct tooltip/comments. | UX | 已修 7d4a95d |
+| gap-branch-anchor-8 | Question rows build hidden AnswerViews | Split templates. | UX | 转给性能线（2026-12-07）：只影响速度和内存，跟 C3-1 一起先量再改 |
 | gap-branch-anchor-9 | Branch creation reads all parent messages | Read source message by id. | UX | 已修 e13ec62 |
-| ui-vm-5 | Settings links land on stale sub-page; duplicate home | NavigationRequest has no content at 3 sites. Add "pop to Settings home" navigation; dedupe singleton routes in PushCore. Test: stack shape after link. | UX | 待做 |
+| ui-vm-5 | Settings links land on stale sub-page; duplicate home | NavigationRequest has no content at 3 sites. Add "pop to Settings home" navigation; dedupe singleton routes in PushCore. Test: stack shape after link. | UX | 已修 664d9d0 |
 | ui-vm-6 | NetworkCanvas keeps panning after capture lost | OnPointerCaptureLost clears only _pressed, not _panFrom. Clear _panFrom there. Test: headless capture loss mid-pan. | UX | 已修 512d6c7 |
-| ui-vm-8 | Node moved during LoadAsync is reverted | `_positions = reference` at end of LoadAsync. Compare _revision and merge. Test: Move between awaits. | UX | 待做 |
-| ui-vm-9 | Statistics reload discards open price editor | Models.Clear()+Add rebuilds rows. Reconcile by ModelKey. | UX | 待做 |
-| performance-4 | List query returns full first-question text | substr(b.text,1,N) when title null. | UX | 待做 |
+| ui-vm-8 | Node moved during LoadAsync is reverted | `_positions = reference` at end of LoadAsync. Compare _revision and merge. Test: Move between awaits. | UX | 不再适用：节点已不能拖动（4fc8d17，D-035） |
+| ui-vm-9 | Statistics reload discards open price editor | Models.Clear()+Add rebuilds rows. Reconcile by ModelKey. | UX | 已修 70bccb8 |
+| performance-4 | List query returns full first-question text | substr(b.text,1,N) when title null. | UX | 已修 7859412 |
 | performance-8 | Live answers never released from memory | TryRemove after finish. | UX | 已修 449f141 |
-| maintainability-6 | ArchiveStorageFailed reused; partial archive says nothing changed | Split text; report archived count. | UX | 待做 |
+| maintainability-6 | ArchiveStorageFailed reused; partial archive says nothing changed | Split text; report archived count. | UX | 已修 59abd39 |
 | maintainability-7 | GenerationCoordinator._live never pruned | Same as performance-8. | UX | 已修 449f141 |
-| cross-platform-3 | Relaunch during shutdown acked then exits | Don't ack once releasing. | UX | 待做 |
+| cross-platform-3 | Relaunch during shutdown acked then exits | Don't ack once releasing. | UX | 已修 9460caf |
 | cross-platform-8 | Trailing separator in data-dir override | TrimEndingDirectorySeparator. | UX | 已修 6c43cee |
-| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 待做 |
+| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 待你决定（2026-12-07）：全界面的中文字体都会变，先看截图 |
 | dependencies-6 | RenderProfile hard-codes LiveMarkdown version | Test profile matches assembly version. | UX | 已修 b16b001 |
 | gap-native-interop-7 | Disk probe misclassifies read-only/quota on Unix | Map EROFS/EDQUOT per OS. | UX | 已修 801b65d |
 | concurrency-8 | Debounce timers fire after dispose | Disposed flag in continuations. | dev | 已修 b72bc84 |
 | observability-5 | No session banner in the log | One start line with version, channel, OS, schema. | dev | 已修 97b1968 |
 | observability-6 | Probe failure logs full exception every 5 s | Once per pause, then counts. | dev | 已修 97b1968 |
 | observability-8 | Connection tests leave no trace | Log outcome and status. | dev | 已修 e75d480 |
-| gap-branch-anchor-2 | Anchor round-trip untested beyond formulas | Corpus test (table/code/list/CRLF/emoji). | dev | 待做 |
-| maintainability-8 | Dead members and test-only surface | Delete dead members. | dev | 待做 |
-| ci-build-4 | No .editorconfig; dotnet format unchecked | .editorconfig, reformat, CI format step. | dev | 待做 |
-| ci-build-5 | Credential stores never run in CI | Set MINDWEAVE_CREDENTIAL_TESTS=1 on Windows leg. | dev | 待做 |
-| ci-build-6 | CI only on track branch; no trx/artifacts | trx logger, blame-hang, upload results on failure. | dev | 待做 |
-| ci-build-10 | Publish/package scripts: stale output, no SHA | Clear output, BUILD_INFO, .env pattern. | dev | 待做 |
-| dependencies-7 | Prototypes can't restore under central packages | prototypes/Directory.Build.props opt-out. | dev | 待做 |
-| docs-2 | TRACK.md status lines unreadable | Move history to changelog. | dev | 待做 |
-| docs-3 | Windows checklist row 25 outdated | Rewrite to v0.12 behaviour. | dev | 待做 |
+| gap-branch-anchor-2 | Anchor round-trip untested beyond formulas | Corpus test (table/code/list/CRLF/emoji). | dev | 已修 998fecf |
+| maintainability-8 | Dead members and test-only surface | Delete dead members. | dev | 已修 f6034ba |
+| ci-build-4 | No .editorconfig; dotnet format unchecked | .editorconfig, reformat, CI format step. | dev | 已修 7dcb42f（.editorconfig）、52b3144（CI 检查格式） |
+| ci-build-5 | Credential stores never run in CI | Set MINDWEAVE_CREDENTIAL_TESTS=1 on Windows leg. | dev | 已修 40bf3d7 |
+| ci-build-6 | CI only on track branch; no trx/artifacts | trx logger, blame-hang, upload results on failure. | dev | 已修：CI 跑 main，trx 6a75e5e，blame-hang 40bf3d7，失败时保留结果 45fa21e |
+| ci-build-10 | Publish/package scripts: stale output, no SHA | Clear output, BUILD_INFO, .env pattern. | dev | 已修：daily.sh 先建到新目录并写入提交；windows.sh f2bf348；package-source.sh 8d336c3 |
+| dependencies-7 | Prototypes can't restore under central packages | prototypes/Directory.Build.props opt-out. | dev | 已修 45fa21e |
+| docs-2 | TRACK.md status lines unreadable | Move history to changelog. | dev | 不再适用：TRACK.md 已删（61f43c7），由 STATUS.md 取代 |
+| docs-3 | Windows checklist row 25 outdated | Rewrite to v0.12 behaviour. | dev | 不再适用：清单已移入 docs/history/design（f26c000） |
 | docs-4 | data-model.md deletion rules outdated | As-built rules; migration table. | dev | 已修 a9b8f1e |
-| docs-5 | decisions.md superseded values; stops at D-024 | Superseded notes; new entries. | dev | 待做 |
+| docs-5 | decisions.md superseded values; stops at D-024 | Superseded notes; new entries. | dev | 已修 df65707、e5c680f；决定记录现已到 D-065 |
 | docs-6 | Design index omits half the files | Update docs/design/README.md. | dev | 已修 08633b0 |
 | docs-7 | run-guide.md stale | Update docs map and backup rotation. | dev | 已修 d28caba |
 | docs-10 | No register of open defects | 未解决问题 section in TRACK.md. | dev | 已修 2026-11-15：TRACK.md 新增“未解决问题”一节，指向本表并记下表外的未解决问题。 |
-| repo-scripts-3 | Prototypes don't restore | Duplicate of dependencies-7. | dev | 待做 |
-| repo-scripts-5 | package-source.sh output location, leftovers | artifacts/, temp-then-rename, .env pattern. | dev | 待做 |
+| repo-scripts-3 | Prototypes don't restore | Duplicate of dependencies-7. | dev | 已修 45fa21e（同 dependencies-7） |
+| repo-scripts-5 | package-source.sh output location, leftovers | artifacts/, temp-then-rename, .env pattern. | dev | 已修 b523a6e、fc52508、8d336c3 |
 | repo-scripts-8 | mailbox.sh wait hides unreachable | Capture remote status. | dev | 已修 81bfe34 |
 | tests-3 | FakeChatClient stream shape unrealistic | ResponseStarted first, Usage after Completed. | dev | 已修 c75c537 |
-| tests-4 | Platform credential stores never run in tests | Same as ci-build-5. | dev | 待做 |
+| tests-4 | Platform credential stores never run in tests | Same as ci-build-5. | dev | 已修 40bf3d7（同 ci-build-5） |
 | tests-9 | Gallery scenes share temp dirs across worktrees | Per-run GUID parent. | dev | 已修 07bd123 |
 | concurrency-4 | Terminal write depends on subscribers not throwing | Guard event invocations. | none | 已修 d8f59a7 |
 | gap-lifecycle-5 | Workspace delete skips per-conversation notifications | Notify deleted ids. | none | 已修 673baf8 |
 | gap-unprompted-4 | Title request sends whole first question | Truncate question to a few hundred chars. | none | 已修 196bb5f |
 | gap-unprompted-5 | Failed name preparation retried on every title | Record failed attempt / session backoff. | none | 已修 2026-11-15 |
-| architecture-7 | Per-session logger/HttpClient never disposed | Register via factory lambdas. | none | 待做 |
+| architecture-7 | Per-session logger/HttpClient never disposed | Register via factory lambdas. | none | 已修 f470778 |
 | repo-scripts-7 | windows.sh sync ignores errexit | ` | 已修 208c591 |
 
 ## 需要设计、迁移或你的决定（待办）
