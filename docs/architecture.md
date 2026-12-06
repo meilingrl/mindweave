@@ -505,7 +505,7 @@ No database table is created for the summary network viewport. On restart, on sw
 
 Since requirements v0.25 there is no explicit layout saving: exploration places are written directly (§11.2). A failed write does not disturb the user, does not prompt on leaving, and never affects conversations or summaries; the next load places the explorations again by the same rules. A layout save failure is not the same as a core content save failure, and does not disable AI. If the underlying fault also affects core content, the data protection rules of "Core content saving, migration and recovery" still apply.
 
-The per-node layout table of the earlier summary network (`node_layout`) is no longer read or written; its rows go with their summary or workspace. It is kept for rollback and dropped in a later migration, once the user has used a daily build of 0.6.0 or later and is satisfied (user decisions, 2026-11-20 and 2026-11-24).
+The per-node layout table of the earlier summary network (`node_layout`) was dropped by migration v29, after the user was satisfied with the daily builds since 0.6.0 (user decisions, 2026-11-20, 2026-11-24 and 2026-12-06).
 
 3D was only a feasibility inquiry and is not in the first release; no Z coordinate, camera configuration or 3D dependency is added. Business relationships stay decoupled from 2D rendering. If there is a real need in the future, it will be designed separately.
 
