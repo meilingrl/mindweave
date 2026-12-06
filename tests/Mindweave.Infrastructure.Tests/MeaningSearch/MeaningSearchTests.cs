@@ -65,6 +65,9 @@ public class MeaningSearchTests
             c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE $model IS NULL OR model = $model;", ("$model", model)),
             CancellationToken.None);
 
+    private static Task<long> SummaryRowsAsync(ChatHarness h) =>
+        h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE summary_version_id IS NOT NULL;"), CancellationToken.None);
+
     private static async Task BuiltAsync(ChatHarness h) => Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
 
     [Fact]
@@ -285,10 +288,12 @@ public class MeaningSearchTests
             h.Embeddings.Unreachable();
             index.Start();
             await ChatHarness.UntilAsync(() => index.State.Phase == MeaningIndexPhase.Ready);
+            var before = index.State.Done;
 
-            // A new summary wakes the idle builder (the summary task's end), without the periodic look.
+            // New content wakes the idle builder (the answer's and the summary task's end), without the periodic look.
             await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
-            await ChatHarness.UntilAsync(() => index.State is { Phase: MeaningIndexPhase.Ready, Done: 2 });
+            await ChatHarness.UntilAsync(() => index.State is { Phase: MeaningIndexPhase.Ready } state && state.Done == state.Total && state.Done == before * 2);
+            Assert.Contains(h.Embeddings.Texts, t => t.StartsWith("家里的猫", StringComparison.Ordinal));
         }
         finally
         {
@@ -312,8 +317,10 @@ public class MeaningSearchTests
         await using var again = await ChatHarness.StartAsync(configure: false, directory: dir);
         await BuiltAsync(again);
 
-        var text = Assert.Single(again.Embeddings.Texts);
-        Assert.StartsWith("家里的猫", text, StringComparison.Ordinal);
+        // The second conversation's summary, question and answer; nothing of the first again.
+        Assert.Equal(3, again.Embeddings.Texts.Count());
+        Assert.Contains(again.Embeddings.Texts, t => t.StartsWith("家里的猫", StringComparison.Ordinal));
+        Assert.DoesNotContain(again.Embeddings.Texts, t => t.Contains("列车时刻", StringComparison.Ordinal) || t.Contains("火车的班次", StringComparison.Ordinal));
         Assert.Equal(MeaningIndexPhase.Ready, again.MeaningIndex.State.Phase);
     }
 
@@ -386,15 +393,16 @@ public class MeaningSearchTests
         h.Embeddings.Dimensions = 3;
         var output = await SearchSummariesAsync(h, "列车");
 
+        // The summaries' vectors that were compared go (the conversation's are found unfit when a search compares them).
         Assert.Equal("找到 1 个总结 · 按关键词与语义", output.Detail);
-        Assert.Equal(0, await RowsAsync(h));
+        Assert.Equal(0, await SummaryRowsAsync(h));
         await BuiltAsync(h);
         Assert.Equal(rows, await RowsAsync(h));
 
         // A damaged vector goes the same way.
         await h.Database.WriteAsync((c, t) => c.Execute(t, "UPDATE embedding SET vector = x'0102';"), CancellationToken.None);
         await SearchSummariesAsync(h, "列车");
-        Assert.Equal(0, await RowsAsync(h));
+        Assert.Equal(0, await SummaryRowsAsync(h));
     }
 
     [Fact]

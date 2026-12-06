@@ -51,6 +51,7 @@ public static class InfrastructureServices
         services.TryAddSingleton<IModelSettingsStore, SqliteModelSettingsStore>();
         services.AddSingleton<IAiRequestStore, SqliteAiRequestStore>();
         services.AddSingleton<IEmbeddingStore, SqliteEmbeddingStore>();
+        services.AddSingleton<IPassageStore, SqlitePassageStore>();
         services.AddSingleton<IFailureDetailsSource, SqliteFailureDetailsSource>();
         services.AddSingleton<IRequestList, SqliteRequestList>();
         services.AddSingleton<IDiagnosticFacts, Diagnostics.DiagnosticFacts>();

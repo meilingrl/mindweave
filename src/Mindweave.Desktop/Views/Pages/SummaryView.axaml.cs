@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using LiveMarkdown.Avalonia;
 using Mindweave.Desktop.Markdown;
+using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 
 namespace Mindweave.Desktop.Views.Pages;
@@ -22,6 +23,7 @@ public sealed partial class SummaryView : UserControl
     private readonly DispatcherTimer _report;
     private SummaryViewModel? _page;
     private string? _restoreLocator;
+    private PassageFocus? _passage;
 
     public SummaryView()
     {
@@ -94,6 +96,7 @@ public sealed partial class SummaryView : UserControl
 
         _guard.Show(version.Body, r => r.DocumentUpdate = new MarkdownDocumentUpdate.Full(AnswerMarkdown.Parse(version.Body)));
         _restoreLocator = _page.ShownLocator;
+        _passage = _page.TakePassageFocus();
         Scroller.Offset = default;
 
         // A short body is fully in view at once; report it so the minimum visible time can start counting.
@@ -102,6 +105,19 @@ public sealed partial class SummaryView : UserControl
 
     private void RestoreOnce()
     {
+        // A passage a search found: its paragraphs highlighted and in view, instead of the place last read.
+        if (_passage is { } passage && SourceAnchors.HighlightRange(_renderer, passage.Start, passage.End, HighlightPaint()) is { } first)
+        {
+            _passage = null;
+            _restoreLocator = null;
+            if (SourceAnchors.TopOf(first, Scroller) is { } top)
+            {
+                Scroller.Offset = new Vector(0, Math.Clamp(Scroller.Offset.Y + top - PassageContext, 0, Math.Max(0, Scroller.Extent.Height - Scroller.Viewport.Height)));
+            }
+
+            return;
+        }
+
         if (_restoreLocator is { } locator && Scroller.Extent.Height > Scroller.Viewport.Height &&
             double.TryParse(locator, NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
         {
@@ -109,6 +125,14 @@ public sealed partial class SummaryView : UserControl
             Scroller.Offset = new Vector(0, Math.Min(y, Scroller.Extent.Height - Scroller.Viewport.Height));
         }
     }
+
+    /// <summary>Room left above a passage brought into view, as for a branch's source.</summary>
+    private const double PassageContext = 80;
+
+    private SourceHighlightPaint HighlightPaint() =>
+        new(ThemeBrush("SourceHighlight") ?? Avalonia.Media.Brushes.Transparent, ThemeBrush("SourceHighlightText"), ThemeBrush("SourceHighlightMark"));
+
+    private Avalonia.Media.IBrush? ThemeBrush(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as Avalonia.Media.IBrush : null;
 
     private void Report()
     {

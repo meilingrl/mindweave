@@ -190,6 +190,10 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>
+  <!-- A foot that warns (search by meaning was not available): the warning colour wins over the foot's. -->
+  <Style Selector="TextBlock.details-foot.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+  </Style>
   <!-- The conversation's first question, as a quiet quote under the title. -->
   <Style Selector="Border.details-quote">
     <Setter Property="BorderBrush" Value="{DynamicResource QuoteBar}" />

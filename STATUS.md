@@ -5,7 +5,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 ## In progress
 
 - 0.8.x has a dispatcher session of its own (from 2026-12-06). You chose three lines to run at once (2026-12-06), each in its own task worktree (`git worktree list`); ask from anywhere on Windows, the third, is in (0.8.5, D-065):
-  - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2): step 1 is in (0.8.3, migration v28); step 2, your own search with passages below the titles, is next;
+  - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2): steps 1 and 2 are in (0.8.3 with migration v28, 0.8.6); step 3, the model searching questions and answers too, is next, by your word "finish search by meaning" (2026-12-06);
   - zoom, font size and other UI details, the requirements change first, for you to confirm;
 - The tags up to v0.8.4 are on GitHub (pushed on your say, 2026-12-06).
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
@@ -81,6 +81,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
+- Search by meaning step 2 (0.8.6): a real embedding service; how the passages read on your own workspaces; a very large workspace.
 - Search by meaning step 1 (0.8.3): a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data (`scripts/daily.sh trial`); Windows.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
@@ -111,7 +112,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 01060c8 (0.8.5, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1904 + 37 skipped, Desktop 2 shards 1349 with 162 skipped, the format check; 0 failed |
+| macOS full run | 040ea7a (0.8.6, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1913 + 37 skipped, Desktop 2 shards 1363 with 162 skipped, 1 failed: the view-model list of `ViewTests`, fixed in fcdd78f (test only) and rerun with the search panel's tests; the format check |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
