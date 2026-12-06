@@ -243,9 +243,13 @@ public static partial class UiText
 
     public static string Quoted(string quote) => ConversationNames.Quoted(quote);
 
+    /// <summary>The whole saved passage, so the reader can find it by eye (gap-branch-anchor-3); the notice cuts it at a few lines.</summary>
     public static string SourceNotLocated(string quote) => T(
-        $"Couldn’t find the exact passage (the answer’s layout or content differs from when the branch was created), so you’re back at the source answer. Passage: {Quoted(quote)}",
-        $"无法精确定位原句（回答的排版或内容与创建分支时不同），已回到来源回答。原句：{Quoted(quote)}");
+        $"Couldn’t find the exact passage (the answer’s layout or content differs from when the branch was created), so you’re back at the source answer. Passage: “{quote.Trim()}”",
+        $"无法精确定位原句（回答的排版或内容与创建分支时不同），已回到来源回答。原句：「{quote.Trim()}」");
+
+    /// <summary>The close button of a notice on the conversation page.</summary>
+    public static string CloseNotice => T("Dismiss", "关闭提示");
 
     public static string BranchRejected(BranchRejection rejection) => rejection switch
     {

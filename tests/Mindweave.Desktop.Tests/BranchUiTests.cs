@@ -292,6 +292,17 @@ public class BranchUiTests
         var answer = Answer(window);
         var top = answer.TranslatePoint(default, Scroller(window))!.Value.Y;
         Assert.InRange(top, -answer.Bounds.Height, Scroller(window).Viewport.Height);
+
+        // The whole saved passage, not its first 30 characters; the notice closes (gap-branch-anchor-3).
+        var passage = string.Concat(Enumerable.Repeat("蒸汽机车由斯蒂芬森改良，", 6));
+        Assert.Contains(passage, UiText.SourceNotLocated(passage), StringComparison.Ordinal);
+        window.UpdateLayout();
+        var notice = Find<Avalonia.Controls.TextBlock>(CurrentView(window), "SourceNotice");
+        Assert.True(notice.IsEffectivelyVisible);
+        UiInput.Click(window, Find<Button>(CurrentView(window), "CloseSourceNoticeButton"));
+        Assert.Null(parent.SourceNotice);
+        window.UpdateLayout();
+        Assert.False(notice.IsEffectivelyVisible);
         window.Close();
     }
 

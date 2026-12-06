@@ -191,9 +191,15 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     [ObservableProperty]
     public partial bool IsUnexplored { get; private set; }
 
-    /// <summary>Shown when the source passage could not be located exactly (MW-C13); never replaced by a text search.</summary>
+    /// <summary>
+    /// Shown when the source passage could not be located exactly (MW-C13); never replaced by a text search. It stays until
+    /// the reader closes it (gap-branch-anchor-3).
+    /// </summary>
     [ObservableProperty]
     public partial string? SourceNotice { get; set; }
+
+    [RelayCommand]
+    private void CloseSourceNotice() => SourceNotice = null;
 
     /// <summary>Why creating a branch was refused, if it was.</summary>
     [ObservableProperty]
