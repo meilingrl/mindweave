@@ -94,7 +94,7 @@ public static string Conversations(int n) => T(Plural(n, "conversation", "conver
 
 - **Long prompts** (summary, context compression, title, attachment digest, recommendations, summary link suggestions, workspace name suggestions, run instructions) move to embedded files, one per language: `src/Mindweave.Application/Prompts/en/<name>.md` and `…/zh/<name>.md`. A test fails if a prompt exists in only one language or if their placeholders differ.
 - **Short model-facing text** (tool descriptions, material headers, "[Attachment: name]" markers, citation labels sent to the model) uses `T(en, zh)` in code.
-- The prompt language is the interface language at the moment the request is built. Every prompt keeps the instruction to write in the language of the conversation or material, so a Chinese conversation in an English interface still gets Chinese titles and summaries.
+- The prompt language is the interface language at the moment the request is built; an answer's run keeps the language it started in for all its requests and steps, so a switch while it runs does not mix the two. Every prompt keeps the instruction to write in the language of the conversation or material, so a Chinese conversation in an English interface still gets Chinese titles and summaries.
 - Parsing of model output accepts both languages' markers (the summary parser already accepts "标题：" and "Title:"; short-name and other markers get the same treatment).
 - **Lengths** (user, 2026-11-22: "Yes, use words"): English prompts state length limits in words, sized to carry about what the Chinese limit in characters carries (one English word for about 1.5 to 2 Chinese characters). The link note stays at 16 characters in both languages (requirements §10.3.3). Parsers measure a model's text by its own script, never by the interface language (`TextLimit` in Core): text with any CJK character in characters, exactly as before; other text in words, with a backstop of 12 characters a word.
 - Tool names (`web_search`, `fetch_page`, …) and stored keys do not change.
@@ -170,9 +170,6 @@ Conflicts: `task/session-network` adds strings to `UiText.SummaryNetwork.cs`. Wh
 
 ## 13. Known minor issues (deferred from the merge 3 review)
 
-- A language switch in the middle of a tool run mixes languages, because `RunPrompt.For` is built once per run.
-- The source guard against Chinese text ignores character literals.
 - English names are joined with a full-width "－".
-- `WebRun.PointsBack` recognizes only Chinese words.
 - "The service finished without any text." shows in English in both languages.
 - An English resource name loses its own trailing colon.
