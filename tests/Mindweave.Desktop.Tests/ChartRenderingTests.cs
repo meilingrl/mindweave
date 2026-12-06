@@ -125,6 +125,29 @@ public class ChartRenderingTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task A_larger_text_size_lays_the_chart_out_again_with_larger_text()
+    {
+        await using var app = DesktopHarness.Create();
+        try
+        {
+            var window = await OpenAnswerAsync(app, Fence(ChartSamples.Flowchart));
+            var chart = window.GetVisualDescendants().OfType<ChartView>().Single();
+            var before = chart.Canvas.Scene!.Size;
+
+            Mindweave.Desktop.Services.TextSize.Apply(18);
+            window.UpdateLayout();
+
+            Assert.Equal(18, chart.Canvas.BaseSize);
+            Assert.True(chart.Canvas.Scene!.Size.Width > before.Width, $"{chart.Canvas.Scene.Size} after {before}");
+            window.Close();
+        }
+        finally
+        {
+            Mindweave.Desktop.Services.TextSize.Apply(Mindweave.Application.Preferences.TextSizeLevel.Default);
+        }
+    }
+
     [Fact]
     public void Only_a_complete_mermaid_block_becomes_a_chart()
     {
