@@ -16,8 +16,9 @@ public static class AnswerPrompt
     /// changes, so evaluation reports can be compared by it. Version 0 is the time before they existed. Version 2 (reply
     /// quality increment 2): the personal note and the titles of matching summaries ("answer-note", "answer-summaries").
     /// Version 3 (return and review increment 3, R6): matching recaps with their key points ("answer-recaps").
+    /// Version 4 (charts in answers, requirements §10.4.7): the line that lets the model write a Mermaid block.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>The answer instructions for a conversation that is a branch from a selected passage, or not.</summary>
     public static string For(bool branch) => Join(Fixed, BranchPart(branch));
