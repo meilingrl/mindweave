@@ -19,6 +19,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.15 · 2026-12-07
+
+- Fixed a branch's stored anchor differing between Windows and macOS: Windows lays out a code block's lines and a paragraph's line breaks with "\r\n", so an anchor saved on one platform did not restore on the other; anchors now keep "\n" on every platform, and those a Windows build stored before still restore there
+- Documents: the 44 parked rows of the low-level health check are sorted for 1.0.0, with the questions for you ([decision-rows-for-owner.md](reviews/claude-auto-health-20261112/decision-rows-for-owner.md))
+- Try: on Windows, make a branch from a line inside a code block and reopen the conversation: the same lines are highlighted
+- Not verified: Windows hardware, and a branch made on one platform restored on the other; a reading position saved by an earlier Windows build may land a few lines off once; Windows, until CI runs on this push
+
 ## 0.8.14 · 2026-12-07
 
 - Added return and review increment 4, 延伸 (Extend): a selected dot with a summary or a recap offers “延伸” in the summary network's details; one click asks for up to 3 recommended nodes beside the dot, based on its summary or recap and avoiding its open questions; a second click replaces them (requirements §10.10.5; migration v32 lets a recommendation record its dot)

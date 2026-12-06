@@ -4,8 +4,8 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038); search by meaning's loose ends (0.8.10); return and review increment 5, a summary with branches (0.8.11, migration v30); charts drawn from Mermaid (0.8.12, requirements v0.57); the patch sweeps and the first part of the maintainability tuning (0.8.13, migration v31, requirements v0.58); return and review increment 4, 延伸 (Extend) (0.8.14, migration v32). In progress:
-  - CI on Windows failed on 0.8.13 in two cases of the stored-anchor corpus (a code block, a paragraph with a line break): Avalonia writes Windows line ends into the laid-out text, so an anchor saved on one platform did not match the other. The fix, anchors keep `\n` on every platform, is on `task/anchor-line-breaks` and merges next;
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038); search by meaning's loose ends (0.8.10); return and review increment 5, a summary with branches (0.8.11, migration v30); charts drawn from Mermaid (0.8.12, requirements v0.57); the patch sweeps and the first part of the maintainability tuning (0.8.13, migration v31, requirements v0.58); return and review increment 4, 延伸 (Extend) (0.8.14, migration v32); anchors that keep `\n` on every platform, after CI on Windows failed on 0.8.13 (0.8.15). In progress:
+  - CI on Linux failed on 0.8.14 in one summary network test: a page refresh that met closed storage at session end was reported as a failed read. The fix is on `task/refresh-after-storage-close` and merges with the performance line;
   - tuning, in three lines (your word, 2026-12-07): the agent with real services (done; waits for its full suite and your word on two requirements points); measured performance (done; waits for its baselines on a quiet machine and its full suite); maintainability (its first part is in 0.8.13; the rest waits for your answers).
 - The tags up to v0.8.4 are on GitHub (pushed on your say, 2026-12-06).
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
@@ -81,6 +81,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
+- Anchors (0.8.15): a branch made from a code block, or from a paragraph with a line break, highlights the right range on Windows hardware; a branch made on the Mac restores on Windows and the other way round.
 - Extend (0.8.14): migration v32 on your data (`scripts/daily.sh trial`); 延伸 with a real model.
 - The patch sweeps (0.8.13): migration v31 on your data (`scripts/daily.sh trial`); the PowerShell mailbox fixes and a second launch on Windows hardware; a real `daily.sh rollback`.
 - Charts (0.8.12): a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel.
@@ -110,14 +111,14 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 ## Open decisions
 
-- Eight questions before 1.0.0, each with a recommendation, in the maintainability line's list (it goes into `docs/reviews/claude-auto-health-20261112/` with its next merge) and from the tuning lines: the contrast of four colours; the Chinese font across the whole interface; whether 1.0.0 ships on macOS for other people; splitting the inline dialogs now; the wording of architecture §16; a follow-up opening pages an earlier search found without a card; two minutes for a local MCP command to start; Page Up and Page Down in the virtualized sidebar.
+- Eight questions before 1.0.0, each with a recommendation, in the maintainability line's list ([decision-rows-for-owner.md](docs/reviews/claude-auto-health-20261112/decision-rows-for-owner.md)) and from the tuning lines: the contrast of four colours; the Chinese font across the whole interface; whether 1.0.0 ships on macOS for other people; splitting the inline dialogs now; the wording of architecture §16; a follow-up opening pages an earlier search found without a card; two minutes for a local MCP command to start; Page Up and Page Down in the virtualized sidebar.
 - Settled on 2026-12-07: the application icon stays as it is; the “输出” (Output) colour of the statistics chart stays, after you compared a deep blue; new commits use your GitHub noreply address (D-025).
 
 ## Last verified
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | b0c2fdb (0.8.14, before its merge) | 2026-12-07 | Core 969, Architecture 48, Infrastructure 2011 + 37 skipped, Desktop 2 shards 1512 with 168 skipped, the format check; 0 failed |
+| macOS full run | 14495d7 (0.8.15, before its merge) | 2026-12-07 | Core 969, Architecture 48, Infrastructure 2011 + 37 skipped, Desktop 2 shards 1520 with 168 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

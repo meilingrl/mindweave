@@ -16,7 +16,7 @@ namespace Mindweave.Desktop.Markdown;
 /// <param name="SourceStart">Start of the whole Markdown source block the control renders (inclusive).</param>
 /// <param name="SourceEnd">End of that source block (inclusive).</param>
 /// <param name="Ordinal">Index among visible controls with the same source block.</param>
-/// <param name="LayoutHash">Hash of the control's displayed text.</param>
+/// <param name="LayoutHash">Hash of the control's displayed text, each line break as "\n" (<see cref="PortableLayoutText"/>), as are the offsets and quote.</param>
 /// <param name="Start">Selection start in the displayed text (UTF-16).</param>
 /// <param name="Length">Selection length in the displayed text.</param>
 /// <param name="Quote">The selected displayed text.</param>
@@ -36,9 +36,10 @@ public sealed record AnchorSegment(int SourceStart, int SourceEnd, int Ordinal, 
 public sealed record SelectionAnchor(int Version, int SourceLength, string SourceHash, IReadOnlyList<AnchorSegment> Segments);
 
 /// <summary>
-/// A reading position inside one message: a character of a source block's control and how far the reading line was
-/// below that character's top. <see cref="SourceStart"/> is -1 when the position is the message itself (a question,
-/// or an answer whose text was not under the reading line); <see cref="Within"/> is then measured from the message top.
+/// A reading position inside one message: a character of a source block's control (counted with each line break as one
+/// character, <see cref="PortableLayoutText"/>) and how far the reading line was below that character's top.
+/// <see cref="SourceStart"/> is -1 when the position is the message itself (a question, or an answer whose text was not
+/// under the reading line); <see cref="Within"/> is then measured from the message top.
 /// </summary>
 public sealed record ReadingLocator(int SourceStart, int SourceEnd, int Ordinal, int Character, double Within)
 {
@@ -178,22 +179,10 @@ public static class SourceAnchors
             placeholders[key] = earlier + block.LayoutText.Count(c => c == FormulaPlaceholder);
             var start = Math.Min(block.SelectionStart, block.SelectionEnd);
             var end = Math.Max(block.SelectionStart, block.SelectionEnd);
-            if (start == end)
+            if (start != end && SegmentOf(markdown, span.Start, span.End, ordinal, new PortableLayoutText(block.LayoutText), start, end, earlier) is { } segment)
             {
-                continue;
+                segments.Add(segment);
             }
-
-            if (span.Start < 0 || span.End < span.Start || span.End >= markdown.Length || start < 0 || end > block.LayoutText.Length)
-            {
-                throw new InvalidDataException("The control's source or selection is incomplete; refusing to guess.");
-            }
-
-            var quote = block.LayoutText[start..end];
-            var rawBlock = markdown[span.Start..(span.End + 1)];
-
-            // A raw character offset is only asserted when source and displayed block are identical.
-            int? exact = rawBlock == block.LayoutText ? span.Start + start : null;
-            segments.Add(new(span.Start, span.End, ordinal, Hash(block.LayoutText), start, end - start, quote, exact, Readable(quote, earlier + block.LayoutText[..start].Count(c => c == FormulaPlaceholder), rawBlock)));
         }
 
         if (segments.Count == 0)
@@ -202,6 +191,34 @@ public static class SourceAnchors
         }
 
         return new(FormatVersion, markdown.Length, Hash(markdown), WithFormulaBlocks(markdown, segments));
+    }
+
+    /// <summary>
+    /// One block's share of a selection from <paramref name="start"/> to <paramref name="end"/> (layout offsets), in the
+    /// portable form (<see cref="PortableLayoutText"/>); null when it covers only part of one line break.
+    /// <paramref name="earlierPlaceholders"/> counts the formula placeholders of earlier blocks with the same source span.
+    /// </summary>
+    internal static AnchorSegment? SegmentOf(string markdown, int sourceStart, int sourceEnd, int ordinal, PortableLayoutText text, int start, int end, int earlierPlaceholders)
+    {
+        if (sourceStart < 0 || sourceEnd < sourceStart || sourceEnd >= markdown.Length || start < 0 || end > text.Layout.Length)
+        {
+            throw new InvalidDataException("The control's source or selection is incomplete; refusing to guess.");
+        }
+
+        var shown = text.Text;
+        start = text.ToPortable(start);
+        end = text.ToPortable(end);
+        if (start == end)
+        {
+            return null;
+        }
+
+        var quote = shown[start..end];
+        var rawBlock = markdown[sourceStart..(sourceEnd + 1)];
+
+        // A raw character offset is only asserted when source and displayed block are identical.
+        int? exact = rawBlock == shown ? sourceStart + start : null;
+        return new(sourceStart, sourceEnd, ordinal, Hash(shown), start, end - start, quote, exact, Readable(quote, earlierPlaceholders + shown[..start].Count(c => c == FormulaPlaceholder), rawBlock));
     }
 
     /// <summary>The selected text as the reader saw it, one line per text block and per display formula between them.</summary>
@@ -301,27 +318,51 @@ public static class SourceAnchors
             }
 
             var block = matches[segment.Ordinal];
-            if (Hash(block.LayoutText) != segment.LayoutHash || segment.Start < 0 || segment.Length <= 0 ||
-                segment.Start > block.LayoutText.Length - segment.Length || block.LayoutText.Substring(segment.Start, segment.Length) != segment.Quote)
-            {
-                throw new InvalidDataException("The displayed text or the selected range has changed.");
-            }
-
-            if (segment.ExactRawStart is { } rawStart)
-            {
-                var rawBlock = markdown[segment.SourceStart..(segment.SourceEnd + 1)];
-                if (rawBlock != block.LayoutText || rawStart != segment.SourceStart + segment.Start ||
-                    rawStart < 0 || rawStart > markdown.Length - segment.Length || markdown.Substring(rawStart, segment.Length) != segment.Quote)
-                {
-                    throw new InvalidDataException("The exact source range disagrees with the displayed selection.");
-                }
-            }
-
-            resolved.Add(new(block, segment.Start, segment.Length));
+            var (start, length) = Locate(segment, markdown, new PortableLayoutText(block.LayoutText));
+            resolved.Add(new(block, start, length));
         }
 
         Paint(renderer, resolved, paint);
         return resolved;
+    }
+
+    /// <summary>
+    /// Where a stored segment lies in its block now, in the layout's own coordinates; throws <see cref="InvalidDataException"/>
+    /// when the block's text or the range no longer matches. Anchors are stored in the portable form; Windows builds up to
+    /// 0.8.13 stored the layout form (line breaks as "\r\n"), which still restores on Windows.
+    /// </summary>
+    internal static (int Start, int Length) Locate(AnchorSegment segment, string markdown, PortableLayoutText text)
+    {
+        if (Matches(segment, markdown, text.Text))
+        {
+            var start = text.ToLayout(segment.Start);
+            return (start, text.ToLayout(segment.Start + segment.Length) - start);
+        }
+
+        if (text.Text != text.Layout && Matches(segment, markdown, text.Layout))
+        {
+            return (segment.Start, segment.Length);
+        }
+
+        throw new InvalidDataException("The displayed text, the selected range or the exact source range has changed.");
+    }
+
+    private static bool Matches(AnchorSegment segment, string markdown, string shown)
+    {
+        if (Hash(shown) != segment.LayoutHash || segment.Start < 0 || segment.Length <= 0 ||
+            segment.Start > shown.Length - segment.Length || shown.Substring(segment.Start, segment.Length) != segment.Quote)
+        {
+            return false;
+        }
+
+        if (segment.ExactRawStart is not { } rawStart)
+        {
+            return true;
+        }
+
+        var rawBlock = markdown[segment.SourceStart..(segment.SourceEnd + 1)];
+        return rawBlock == shown && rawStart == segment.SourceStart + segment.Start &&
+            rawStart >= 0 && rawStart <= markdown.Length - segment.Length && markdown.Substring(rawStart, segment.Length) == segment.Quote;
     }
 
     /// <summary>
@@ -425,7 +466,7 @@ public static class SourceAnchors
             var hit = block.TextLayout.HitTestPoint(new Point(0, Math.Max(0, y - origin.Y)));
             var bounds = block.GetTextRangeBoundsInControl(hit.TextPosition, Math.Min(1, block.LayoutText.Length - hit.TextPosition));
             var top = bounds.Count > 0 ? origin.Y + bounds[0].Y : origin.Y;
-            return new ReadingLocator(span.Start, span.End, ordinal, hit.TextPosition, y - top);
+            return new ReadingLocator(span.Start, span.End, ordinal, new PortableLayoutText(block.LayoutText).ToPortable(hit.TextPosition), y - top);
         }
 
         return null;
@@ -445,7 +486,7 @@ public static class SourceAnchors
         }
 
         var block = matches[locator.Ordinal];
-        var character = Math.Clamp(locator.Character, 0, Math.Max(0, block.LayoutText.Length - 1));
+        var character = Math.Clamp(new PortableLayoutText(block.LayoutText).ToLayout(locator.Character), 0, Math.Max(0, block.LayoutText.Length - 1));
         var bounds = block.GetTextRangeBoundsInControl(character, Math.Min(1, block.LayoutText.Length));
         return bounds.Count > 0 && block.TranslatePoint(bounds[0].TopLeft, relativeTo) is { } point ? point.Y + locator.Within : null;
     }

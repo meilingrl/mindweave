@@ -115,6 +115,77 @@ public class SourceAnchorTests
         }
     }
 
+    /// <summary>
+    /// The renderer writes a line break as <see cref="Environment.NewLine"/>, so a code block's lines and a paragraph's soft
+    /// breaks are "\r\n" in a Windows layout and "\n" in a macOS one, and the corpus above failed on Windows only (CI
+    /// 2026-12-06). Anchors sync between the two: each block is laid out here in both forms, and a whole-block selection
+    /// in either must be stored as the corpus anchor and restore onto the whole block.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Corpus))]
+    public void A_stored_anchor_is_captured_the_same_and_restores_whichever_line_breaks_the_platform_lays_out(string kind, string markdown, string stored)
+    {
+        var (window, renderer) = Render(markdown);
+        try
+        {
+            var expected = SourceAnchors.Deserialize(stored).Segments;
+            foreach (var newline in new[] { "\n", "\r\n" })
+            {
+                var captured = new List<AnchorSegment>();
+                var ordinals = new Dictionary<(int, int), int>();
+                foreach (var block in SourceAnchors.Blocks(renderer))
+                {
+                    var span = (block.SourceSpan.Start, block.SourceSpan.End);
+                    var ordinal = ordinals.GetValueOrDefault(span);
+                    ordinals[span] = ordinal + 1;
+                    var layout = block.LayoutText.Replace(Environment.NewLine, "\n", StringComparison.Ordinal).Replace("\n", newline, StringComparison.Ordinal);
+                    var text = new PortableLayoutText(layout, newline);
+                    if (SourceAnchors.SegmentOf(markdown, span.Start, span.End, ordinal, text, 0, layout.Length, 0) is { } segment)
+                    {
+                        captured.Add(segment);
+                        Assert.Equal((0, layout.Length), SourceAnchors.Locate(expected[captured.Count - 1], markdown, text));
+                    }
+                }
+
+                Assert.True(expected.SequenceEqual(captured), $"{kind}, line break {newline.Length}: captured differently");
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public void Offsets_convert_between_a_layout_with_two_character_line_breaks_and_the_stored_form()
+    {
+        var text = new PortableLayoutText("ab\r\ncd\r\n\r\ne", "\r\n");
+
+        Assert.Equal("ab\ncd\n\ne", text.Text);
+        int[] layout = [0, 2, 4, 6, 8, 10, 11];
+        int[] portable = [0, 2, 3, 5, 6, 7, 8];
+        Assert.Equal(portable, layout.Select(text.ToPortable));
+        Assert.Equal(layout, portable.Select(text.ToLayout));
+        Assert.Equal(2, text.ToPortable(3));
+
+        var same = new PortableLayoutText("ab\ncd", "\n");
+        Assert.Equal("ab\ncd", same.Text);
+        Assert.Equal([0, 3, 5], new[] { 0, 3, 5 }.Select(same.ToPortable));
+    }
+
+    /// <summary>Windows builds up to 0.8.13 stored a block's text and offsets with its line breaks as "\r\n"; such an anchor still restores there.</summary>
+    [Fact]
+    public void An_anchor_a_windows_build_stored_with_two_character_line_breaks_still_restores_there()
+    {
+        const string markdown = "第一行\n第二行";
+        var layout = "第一行\r\n第二行";
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(layout)));
+        var old = new AnchorSegment(0, markdown.Length - 1, 0, hash, 2, 4, "行\r\n第");
+
+        Assert.Equal((2, 4), SourceAnchors.Locate(old, markdown, new PortableLayoutText(layout, "\r\n")));
+        Assert.Throws<InvalidDataException>(() => SourceAnchors.Locate(old, markdown, new PortableLayoutText("第一行\n第二行", "\n")));
+    }
+
     /// <summary>Every render profile a build has written anchors under (git history of <see cref="SourceAnchors.RenderProfile"/>).</summary>
     [Fact]
     public void Every_profile_anchors_were_ever_written_under_is_still_tried()
