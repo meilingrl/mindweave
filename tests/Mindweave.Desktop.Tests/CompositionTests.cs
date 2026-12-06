@@ -48,6 +48,37 @@ public class CompositionTests
         }
     }
 
+    /// <summary>
+    /// architecture-7: the file log and the HTTP clients a session makes end with it. Handed to the container as ready
+    /// instances, they outlived every in-app restore (an open log file, a connection pool each).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_end_of_a_session_disposes_its_file_log_and_http_clients()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "mindweave-desktop-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var root = CompositionRoot.BuildRoot(new AppPaths("test", directory), new DesktopHarness.RecordingShell());
+            var log = Assert.Single(root.GetServices<Microsoft.Extensions.Logging.ILoggerProvider>().OfType<Infrastructure.Logging.FileLoggerProvider>());
+            root.GetRequiredService<Application.Ai.IChatClient>();
+            root.GetRequiredService<Application.Tools.IWebPageFetcher>();
+            var clients = root.GetRequiredService<SessionHttpClients>();
+            Assert.Equal(3, clients.Count);
+
+            await root.DisposeAsync();
+
+            Assert.True(log.IsDisposed);
+            Assert.Equal(0, clients.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public async Task Every_registered_service_resolves()
     {

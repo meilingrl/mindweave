@@ -88,24 +88,26 @@ public static class InfrastructureServices
         services.TryAddSingleton<KnownSecrets>(); // The composition gives its own to the file log first.
         services.TryAddSingleton(new ChatClientOptions());
         // One adapter per protocol behind one client (architecture §7.5); each request goes to its model's protocol.
+        services.AddSingleton<SessionHttpClients>(); // Made by the container, so the session's end disposes every client.
         services.TryAddSingleton<IChatClient>(sp =>
         {
-            var http = new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan };
+            var http = sp.GetRequiredService<SessionHttpClients>().Make(ChatCompletionsClient.CreateHandler());
             var options = sp.GetRequiredService<ChatClientOptions>();
             return new ProtocolChatClient(new ChatCompletionsClient(http, options), new MessagesClient(http, options), new ResponsesClient(http, options));
         });
 
         // Embedding requests for search by meaning (architecture §18.4): the same handler rules, no redirects.
         services.TryAddSingleton<IEmbeddingClient>(sp => new EmbeddingsClient(
-            new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan },
+            sp.GetRequiredService<SessionHttpClients>().Make(ChatCompletionsClient.CreateHandler()),
             sp.GetRequiredService<ChatClientOptions>()));
 
         // Web search and page reading (phase 3, architecture §15.13): each with its own client, per-request limits inside.
-        services.TryAddSingleton<ISearchProvider>(_ => new TavilySearchProvider(
-            new HttpClient(TavilySearchProvider.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }));
+        services.TryAddSingleton<ISearchProvider>(sp => new TavilySearchProvider(
+            sp.GetRequiredService<SessionHttpClients>().Make(TavilySearchProvider.CreateHandler())));
         services.TryAddSingleton<IWebPageFetcher>(sp => GuardedPageFetcher.Create(
             sp.GetServices<ITextExtractor>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<SessionHttpClients>().Make));
 
         // Third-party tools (phase 4, architecture §15.14): the MCP library is used only behind this.
         services.TryAddSingleton<Application.Tools.Mcp.IMcpConnector>(_ => new Tools.Mcp.SdkMcpConnector(paths));

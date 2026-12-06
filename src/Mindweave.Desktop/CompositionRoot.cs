@@ -44,8 +44,17 @@ public static class CompositionRoot
         services.AddLogging(builder =>
         {
             builder.SetMinimumLevel(LogLevel.Information);
-            builder.AddProvider(logging ?? new FileLoggerProvider(paths.LogDirectory, TimeProvider.System, secrets));
+            if (logging is not null)
+            {
+                builder.AddProvider(logging); // The caller's: it outlives this session.
+            }
         });
+        if (logging is null)
+        {
+            // Made by the container, so the session's end closes the file (architecture-7); an instance handed in is not.
+            services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogDirectory, TimeProvider.System, secrets));
+        }
+
         AddOverrides(services, overrides, view: false);
         services.AddMindweaveInfrastructure(paths);
         var stamp = BuildStamp.Read(typeof(CompositionRoot).Assembly);
