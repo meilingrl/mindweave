@@ -17,7 +17,7 @@ namespace Mindweave.Desktop.Views.Quotes;
 /// <remarks>
 /// The other way, the Snipping Tool's <c>ms-screenclip:</c> link, puts its picture on the clipboard: Mindweave would have to
 /// watch the clipboard, could not tell Esc from slowness, and would take a picture copied there by chance. The overlay is
-/// the estimate's reliable way (docs/ideas/ask-anywhere-windows-trial.md, decision 2); the owner decides.
+/// the estimate's reliable way (docs/design/ask-anywhere-windows.md, decision 2); the owner decides.
 /// </remarks>
 internal sealed class OverlayScreenCapture(IScreenGrabber grabber) : IScreenCapture
 {

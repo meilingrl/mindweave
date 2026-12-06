@@ -1,8 +1,8 @@
-# Ask from anywhere on Windows: the trial
+# Ask from anywhere on Windows
 
-**Status:** trial, 2026-12-06. Not agreed and not merged. It lives on the branch `claude/windows-ask-anywhere-a2e388` and can be dropped as a whole. It builds what the [estimate](ask-anywhere-windows-linux.md) describes for Windows. The owner could not test on Windows for that day, so everything below was checked by automated tests and a Windows publish on the Mac. Nothing ran on Windows hardware.
+**Status:** built and approved, 2026-12-06 (D-065). Quoting from outside works on Windows as on macOS (requirements v0.54 §10.11.1, architecture §18). This note says how each part is built on Windows, how it was checked, and what is still unchecked. The estimate it started from is in [ideas](../ideas/ask-anywhere-windows-linux.md), which stays open for Linux.
 
-**Related:** the [estimate](ask-anywhere-windows-linux.md); [ask-anywhere.md](../design/ask-anywhere.md) §3; requirements §10.11.1 and architecture §18, with the proposed Windows text in its own commit on the branch.
+**Related:** [ask-anywhere.md](ask-anywhere.md) §3 and §7; [decisions.md](decisions.md) D-065.
 
 ## What is built
 
@@ -26,16 +26,17 @@ Every part runs only behind the existing platform checks (`OperatingSystem.IsWin
 
 ## What was checked, and how
 
-- **Interfaces against Windows metadata.** Before writing the COM and WinRT calls, a scratch project read the real Windows metadata and confirmed every interface id and every method slot used. Tests on the branch pin the same slots, so a shifted method fails a test on any machine.
+- **Interfaces against Windows metadata.** Before writing the COM and WinRT calls, a scratch project read the real Windows metadata and confirmed every interface id and every method slot used. Tests pin the same slots, so a shifted method fails a test on any machine.
 - **Build.** The Mac build is clean with warnings as errors. `dotnet publish src/Mindweave.Desktop -c Release -r win-x64 --self-contained` succeeds.
 - **Tests that run everywhere.** With fakes for the system: the shortcut's keys and modifiers, registration, "taken", replacing a shortcut, presses and dispose; the reader's elevated case, first-read wait, a hanging application, a failure, focus back and the naming rules; OCR line joining and scaling; the login item's states and channels; the overlay (a headless drag cuts exactly the dragged pixels from a faked screen picture; Esc and a click do not); the tray icon's colours and badge; the shortcut as Windows writes it.
 - **Tests that run only on Windows** (skipped on the Mac): registering a real hot key, a real UI Automation call, this process's name and level, a real screen picture, real English OCR.
-- **Suites.** `scripts/test.sh quick`: Core 962, Architecture 47, Infrastructure 1840 passed. The Desktop quoting tests: 53 passed. The full suite was not run (it waits for a slot from the dispatcher).
-- **Independent review** of the interop code by a second agent. It confirmed the interface slots, the WinRT signatures, the DPI handling and the Run key. It found two defects, both fixed: after a restore or "erase all" the shortcut would have stayed held by the old session's window, which only its own thread may destroy; and on a small screen beside a large one, an overlay could have gone full screen on the large one. Neither can be tested off Windows, so hand tests 8 and 12 cover them.
+- **Suites.** The full suite on the Mac at 2781f16: Core 962, Architecture 47, Infrastructure 1870 (37 skipped), Desktop 1342 in two shards; none failed.
+- **On the Windows machine** (2026-12-06, at 2781f16): the Windows-only tests all ran and passed, 61 in Infrastructure and 9 in Desktop, none skipped. The owner passed all 12 hand tests below ("ALL PASS"). Edge, Word, Notepad and an Electron app gave their selection; the Store Settings app gave none and went to the rectangle; Word run as administrator went to the rectangle.
+- **Independent review** of the interop code by a second agent. It confirmed the interface slots, the WinRT signatures, the DPI handling and the Run key. It found two defects, both fixed: after a restore or "erase all" the shortcut would have stayed held by the old session's window, which only its own thread may destroy; and on a small screen beside a large one, an overlay could have gone full screen on the large one. Hand test 12 passed on the Windows machine; the mixed-scale part of hand test 8 needs a second screen.
 
 ## Hand tests on the Windows machine
 
-Each step is normal use. Run a Release build from the branch, with its own data folder.
+Each step is normal use. Run a Release build with its own data folder. They passed on 2026-12-06, except where "Not yet checked" below says otherwise.
 
 1. **Shortcut.** Press Ctrl+Alt+Q in another application: the box opens near the pointer. If the keyboard layout has AltGr (German, Polish), check whether AltGr+Q still types its character.
 2. **Reading a selection.** Select text and press the shortcut in Edge, Chrome, Word, Notepad, an Electron app (VS Code, Slack) and an older Win32 app. Note which give the text and which go to the rectangle. Do the first press in Chrome right after it starts: it should still read.
@@ -50,9 +51,9 @@ Each step is normal use. Run a Release build from the branch, with its own data 
 11. **Start at sign-in.** Turn it on in Settings, sign out and in: Mindweave starts in the tray. Turn it off in Task Manager › Startup apps: Settings say so.
 12. **After a restore.** Restore a backup in Settings, then press the shortcut in another application: the box opens, and Settings do not say the shortcut is taken.
 
-## Decisions taken for the owner
+## Decisions
 
-The estimate left three decisions to the owner. The trial took its suggestions. Each is marked in the code.
+The estimate left three decisions to the owner. The trial took its suggestions, and the owner accepted them on 2026-12-06 (D-065). Each is marked in the code.
 
 1. **The shortcut stays Ctrl+Alt+Q.** On AltGr layouts it takes AltGr+Q away from typing. The user can change it in Settings. Another default (with Shift or Win) is a one-line change.
 2. **The rectangle is Mindweave's own overlay**, not the Snipping Tool link: it knows when the user leaves, and it never reads a picture copied by chance. **No new target framework or project:** OCR is called through the WinRT ABI from the existing `net10.0` build, so the build and publish scripts do not change.
@@ -60,6 +61,8 @@ The estimate left three decisions to the owner. The trial took its suggestions. 
 
 ## Known gaps
 
+- **Not yet checked:** two screens with different scales (the Windows machine has one screen), and AltGr+Q on an AltGr layout (none is installed there).
+
 - The permission rows in Settings show "Allowed" on Windows, since nothing is asked. Hiding them needs a change in the settings page, which another line of work holds now.
 - OCR uses only the languages in the user's profile.
-- The Windows-only tests have not run on CI's `windows-latest`. They may need small changes there.
+- The Windows-only tests ran on the Windows machine, not yet on CI's `windows-latest`.

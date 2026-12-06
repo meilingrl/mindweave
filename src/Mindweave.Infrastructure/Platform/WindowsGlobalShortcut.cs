@@ -15,7 +15,7 @@ namespace Mindweave.Infrastructure.Platform;
 /// <remarks>
 /// The default ⌃⌥Q is Ctrl+Alt+Q here. Windows treats Ctrl+Alt as AltGr, so on a layout where AltGr+Q types a character
 /// (German, Polish) the shortcut takes that character away. US and Chinese layouts are not affected. Kept for the trial;
-/// the owner decides (docs/ideas/ask-anywhere-windows-trial.md, decision 1).
+/// the owner decides (docs/design/ask-anywhere-windows.md, decision 1).
 /// </remarks>
 internal sealed partial class WindowsGlobalShortcut(ILogger logger, Func<IHotKeyWindow> window) : IGlobalShortcut
 {

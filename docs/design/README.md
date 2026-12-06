@@ -53,6 +53,7 @@ This directory records the choices that the handoff document lets implementers r
 | --- | --- |
 | [Free trial](free-trial.md) | Adopted 2026-11-22 (evolution D9), not built: a relay on the owner's VPS, anonymous install tokens with proof-of-work, per-install and global caps, the request flow, starting limits, hosting, the app changes, cost and open decisions |
 | [Ask from anywhere, connections, search and caching](ask-anywhere.md) | Approved 2026-11-27 (D-045), prompt caching steps 1 to 3 and several connections steps 1 to 4 built (0.6.28 to 0.6.52): quoting with notes from a conversation, from another application and from the screen, with the app staying in the menu bar; several connections with one current model, a model for background work, a local server and the Messages and Responses protocols; search by meaning with an embedding model on a saved connection; cached tokens recorded, a stable request order and cache points; what is set aside (browser extension, MCP server, command line, a model inside the app) |
+| [Ask from anywhere on Windows](ask-anywhere-windows.md) | Approved and built 2026-12-06 (D-065): quoting from outside on Windows, part by part (RegisterHotKey, UI Automation, the elevated case, the tray, Mindweave's own rectangle, Windows.Media.Ocr, the Run key); how it was checked, the hand tests and what is not yet checked |
 
 ## Interface
 

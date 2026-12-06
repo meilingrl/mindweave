@@ -16,7 +16,7 @@ namespace Mindweave.Infrastructure.Platform;
 /// </summary>
 /// <remarks>
 /// WinRT is called through its binary interface from the cross-platform build, as Vision is through the Objective-C runtime
-/// on macOS: no second target framework and no Windows-only project (docs/ideas/ask-anywhere-windows-trial.md, decision 2).
+/// on macOS: no second target framework and no Windows-only project (docs/design/ask-anywhere-windows.md, decision 2).
 /// The interface identifiers and slots are those of the Windows SDK projection, checked on 2026-12-06 (see
 /// <see cref="WinRtIds"/>).
 /// </remarks>

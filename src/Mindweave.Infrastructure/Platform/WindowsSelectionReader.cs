@@ -46,7 +46,7 @@ internal sealed class WindowsDesktop : IWindowsDesktop
 /// <remarks>
 /// When nothing can be read, the design's fallback is the rectangle (ask-anywhere.md §7). A simulated Ctrl+C with the
 /// clipboard saved and restored is not used: the design set it aside, and on Windows clipboard history would see the copy.
-/// The owner decides whether to add it (docs/ideas/ask-anywhere-windows-trial.md, decision 3).
+/// The owner decides whether to add it (docs/design/ask-anywhere-windows.md, decision 3).
 /// </remarks>
 internal sealed partial class WindowsSelectionReader(ILogger logger, IWindowsDesktop desktop, ISelectedText selection) : ISelectionReader
 {
