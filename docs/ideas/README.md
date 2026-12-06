@@ -15,10 +15,10 @@ Each file starts with its status and the date of its last discussion.
 | Draft | About | Status |
 | --- | --- | --- |
 | [More platforms](platforms.md) | Linux, Web and HarmonyOS on the current code; no mobile (owner, 2026-11-24) | First draft, 2026-11-22 |
-| [Ask from anywhere on Windows and Linux](ask-anywhere-windows-linux.md) | An estimate of what quoting from outside needs on each platform: Windows not clearly hard, Linux hard on Wayland | First draft, 2026-12-05 |
+| [Ask from anywhere on Windows and Linux](ask-anywhere-windows-linux.md) | An estimate of what quoting from outside needs on each platform: Windows not clearly hard, Linux hard on Wayland | First draft, 2026-12-05; the Windows part built 2026-12-06 ([ask-anywhere-windows.md](../design/ask-anywhere-windows.md), D-065), Linux still open |
 | [More directions](more-directions.md) | Three further directions still open (voice and camera, bringing history in, answers that show), and the technical pieces worth publishing; four directions have moved out | First draft, 2026-11-22; decided parts moved out 2026-11-27 |
 
-Adopted so far: the [free trial](../design/free-trial.md) (2026-11-22, evolution D9); [sharing a thinking path](../design/sharing.md) (2026-11-25, evolution D8), with its notes for [import](../design/sharing-import.md) and the [manual backup](../design/sharing-backup.md); [security, diagnostics and upkeep](../design/diagnostics-and-upkeep.md) (2026-11-27, evolution D2); [reply quality](../design/reply-quality.md) (2026-11-26, D-043); [return and review](../design/return-and-review.md) (2026-11-26, D-044; from the directions of the evolution D8 discussion); [ask from anywhere, connections, search and caching](../design/ask-anywhere.md) (2026-11-27, D-045).
+Adopted so far: the [free trial](../design/free-trial.md) (2026-11-22, evolution D9); [sharing a thinking path](../design/sharing.md) (2026-11-25, evolution D8), with its notes for [import](../design/sharing-import.md) and the [manual backup](../design/sharing-backup.md); [security, diagnostics and upkeep](../design/diagnostics-and-upkeep.md) (2026-11-27, evolution D2); [reply quality](../design/reply-quality.md) (2026-11-26, D-043); [return and review](../design/return-and-review.md) (2026-11-26, D-044; from the directions of the evolution D8 discussion); [ask from anywhere, connections, search and caching](../design/ask-anywhere.md) (2026-11-27, D-045); [ask from anywhere on Windows](../design/ask-anywhere-windows.md) (2026-12-06, D-065).
 
 ## Where these came from
 

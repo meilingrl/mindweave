@@ -35,13 +35,21 @@ public static partial class UiText
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
         "这张图片无法保存，没有保留。");
-    public static string PictureBlank => T(
-        "The picture came out as one colour, so it isn’t kept. The app may protect what it shows (a video, a password field), or the screen recording permission is not in force yet.",
-        "截到的图片是一片纯色，没有保留。该应用可能保护了它显示的内容（视频、密码框），或者屏幕录制权限尚未生效。");
+    public static string PictureBlank => OperatingSystem.IsWindows()
+        ? T(
+            "The picture came out as one colour, so it isn’t kept. The app may protect what it shows (a video, a password field).",
+            "截到的图片是一片纯色，没有保留。该应用可能保护了它显示的内容（视频、密码框）。")
+        : T(
+            "The picture came out as one colour, so it isn’t kept. The app may protect what it shows (a video, a password field), or the screen recording permission is not in force yet.",
+            "截到的图片是一片纯色，没有保留。该应用可能保护了它显示的内容（视频、密码框），或者屏幕录制权限尚未生效。");
     public static string PictureFailed => T(
         "Couldn’t take a picture of the screen.",
         "无法截取屏幕图片。");
     public static string TakeRectangle => T("Take a rectangle instead", "改为截取区域");
+
+    // The rectangle on Windows: Mindweave's own overlay over each screen
+    public static string RectangleOverlayName => T("Take a rectangle of the screen", "截取屏幕区域");
+    public static string RectangleOverlayHint => T("Drag a rectangle to quote it · Esc cancels", "拖出要引用的区域 · Esc 取消");
 
     // The permission (macOS screen recording), explained before the system asks
     public static string ScreenAccessTitle => T("Allow Mindweave to take pictures of the screen", "允许 Mindweave 截取屏幕");
@@ -65,6 +73,9 @@ public static partial class UiText
 
     // The menu-bar item
     public static string MenuBarName => "Mindweave";
+
+    /// <summary>The tray item's tooltip on Windows, which has no room beside the icon for the count.</summary>
+    public static string TrayToolTip(int waiting) => waiting == 0 ? MenuBarName : $"{MenuBarName} · {MenuQuotesWaiting(waiting)}";
     public static string MenuQuotesWaiting(int count) => count == 0
         ? T("No quotes waiting", "没有等待中的引用")
         : T(count == 1 ? "1 quote waiting" : $"{count} quotes waiting", $"{count} 条引用等待提问");
@@ -96,9 +107,13 @@ public static partial class UiText
     public static string AddWaitingQuotes(int count) => T(
         count == 1 ? "Add 1 quote from outside" : $"Add {count} quotes from outside",
         $"加入 {count} 条外部引用");
-    public static string AddWaitingQuotesTip => T(
-        "Quotes taken from other apps wait in the menu bar; add them to this question.",
-        "从其他应用摘取的引用在菜单栏中等待，可加入这次提问。");
+    public static string AddWaitingQuotesTip => OperatingSystem.IsWindows()
+        ? T(
+            "Quotes taken from other apps wait in the notification area of the taskbar; add them to this question.",
+            "从其他应用摘取的引用在任务栏的通知区域中等待，可加入这次提问。")
+        : T(
+            "Quotes taken from other apps wait in the menu bar; add them to this question.",
+            "从其他应用摘取的引用在菜单栏中等待，可加入这次提问。");
 
     // Settings › Quoting
     public static string QuotingSection => T("Quoting", "引用");
@@ -109,9 +124,13 @@ public static partial class UiText
     public static string ShortcutName => T("Shortcut for quoting", "引用的快捷键");
     public static string ShortcutRecording => T("Press the new shortcut…", "按下新的快捷键…");
     public static string ShortcutReset(Shortcut shortcut) => T($"Use {ShortcutText(shortcut)}", $"恢复为 {ShortcutText(shortcut)}");
-    public static string ShortcutNeedsModifier => T(
-        "Hold ⌃, ⌥ or ⌘ with the key; F1–F12 may be used alone. Esc keeps the shortcut in use.",
-        "需要同时按住 ⌃、⌥ 或 ⌘；F1–F12 可以单独使用。按 Esc 保留当前快捷键。");
+    public static string ShortcutNeedsModifier => OperatingSystem.IsWindows()
+        ? T(
+            "Hold Ctrl, Alt or the Windows key with the key; F1–F12 may be used alone. Esc keeps the shortcut in use.",
+            "需要同时按住 Ctrl、Alt 或 Windows 键；F1–F12 可以单独使用。按 Esc 保留当前快捷键。")
+        : T(
+            "Hold ⌃, ⌥ or ⌘ with the key; F1–F12 may be used alone. Esc keeps the shortcut in use.",
+            "需要同时按住 ⌃、⌥ 或 ⌘；F1–F12 可以单独使用。按 Esc 保留当前快捷键。");
     public static string ShortcutKeyNotUsable => T(
         "Use a letter, a digit, F1–F12 or Space. Esc keeps the shortcut in use.",
         "请使用字母、数字、F1–F12 或空格。按 Esc 保留当前快捷键。");
@@ -122,29 +141,47 @@ public static partial class UiText
         $"{ShortcutText(next)} is used by another app; {ShortcutText(current)} stays in use.",
         $"{ShortcutText(next)} 已被其他应用占用，仍在使用 {ShortcutText(current)}。");
     public static string ShortcutNotAccepted(Shortcut next, Shortcut current) => T(
-        $"macOS didn’t accept {ShortcutText(next)}; {ShortcutText(current)} stays in use.",
-        $"macOS 没有接受 {ShortcutText(next)}，仍在使用 {ShortcutText(current)}。");
+        $"{SystemName} didn’t accept {ShortcutText(next)}; {ShortcutText(current)} stays in use.",
+        $"{SystemName} 没有接受 {ShortcutText(next)}，仍在使用 {ShortcutText(current)}。");
     public static string ShortcutNotSaved => T(
         "In use now, but it couldn’t be saved: the next start uses the earlier shortcut.",
         "已在使用，但没能保存：下次启动时仍用之前的快捷键。");
-    public static string StartAtLogin => T("Start Mindweave at login", "登录时启动 Mindweave");
-    public static string StartAtLoginInfo => T(
-        "Mindweave starts when you log in, so the shortcut works without opening it first.",
-        "登录时自动启动 Mindweave，不必先打开它，快捷键即可使用。");
+    public static string StartAtLogin => OperatingSystem.IsWindows()
+        ? T("Start Mindweave at sign-in", "登录时启动 Mindweave")
+        : T("Start Mindweave at login", "登录时启动 Mindweave");
+    public static string StartAtLoginInfo => OperatingSystem.IsWindows()
+        ? T(
+            "Mindweave starts when you sign in to Windows, so the shortcut works without opening it first.",
+            "登录 Windows 时自动启动 Mindweave，不必先打开它，快捷键即可使用。")
+        : T(
+            "Mindweave starts when you log in, so the shortcut works without opening it first.",
+            "登录时自动启动 Mindweave，不必先打开它，快捷键即可使用。");
     public static string StartAtLoginUnavailable => T(
         "Only an installed Mindweave can start at login.",
         "只有安装好的 Mindweave 能在登录时启动。");
-    public static string StartAtLoginNeedsApproval => T(
-        "macOS waits for you to allow it in System Settings › General › Login Items.",
-        "需要在系统设置 › 通用 › 登录项中允许。");
+    public static string StartAtLoginNeedsApproval => OperatingSystem.IsWindows()
+        ? T(
+            "It is turned off in Windows Settings › Apps › Startup. Turn it on there.",
+            "它在 Windows 设置 › 应用 › 启动中被关闭了，请在那里打开。")
+        : T(
+            "macOS waits for you to allow it in System Settings › General › Login Items.",
+            "需要在系统设置 › 通用 › 登录项中允许。");
     public static string PermissionReading => T("Read selected text", "读取选中的文字");
     public static string PermissionScreen => T("Take pictures of the screen", "截取屏幕区域");
-    public static string PermissionReadingInfo => T(
-        "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
-        "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
-    public static string PermissionScreenInfo => T(
-        "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
-        "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
+    public static string PermissionReadingInfo => OperatingSystem.IsWindows()
+        ? T(
+            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your PC until you send a question.",
+            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台电脑。")
+        : T(
+            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
+            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
+    public static string PermissionScreenInfo => OperatingSystem.IsWindows()
+        ? T(
+            "Mindweave takes only the rectangle you drag, and nothing leaves your PC until you send a question.",
+            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台电脑。")
+        : T(
+            "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
+            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
     public static string PermissionAllowed => T("Allowed", "已允许");
     public static string PermissionNotAllowed => T("Not allowed", "未允许");
     public static string ReadingNotAllowedCaption => T(
@@ -154,8 +191,26 @@ public static partial class UiText
         "Allow it under Screen & System Audio Recording, then open Mindweave again. Until then, you can still quote text or paste a screenshot.",
         "在“录屏与系统录音”中允许，然后重新打开 Mindweave。在此之前，仍可引用文字或粘贴截图。");
 
-    /// <summary>A shortcut as macOS writes it: ⌃⌥⇧⌘ then the key.</summary>
-    public static string ShortcutText(Shortcut shortcut) =>
+    /// <summary>The system's own name, where a sentence says what it did.</summary>
+    private static string SystemName => OperatingSystem.IsWindows() ? "Windows" : "macOS";
+
+    /// <summary>
+    /// A shortcut as the system writes it: on macOS ⌃⌥⇧⌘ then the key; on Windows the names joined by "+" (Ctrl+Alt+Q), with
+    /// Option as Alt and Command as the Windows key.
+    /// </summary>
+    public static string ShortcutText(Shortcut shortcut) => OperatingSystem.IsWindows() ? WindowsShortcutText(shortcut) : MacShortcutText(shortcut);
+
+    internal static string WindowsShortcutText(Shortcut shortcut) =>
+        string.Join('+', new[]
+        {
+            shortcut.Modifiers.HasFlag(ShortcutModifiers.Control) ? "Ctrl" : null,
+            shortcut.Modifiers.HasFlag(ShortcutModifiers.Option) ? "Alt" : null,
+            shortcut.Modifiers.HasFlag(ShortcutModifiers.Shift) ? "Shift" : null,
+            shortcut.Modifiers.HasFlag(ShortcutModifiers.Command) ? "Win" : null,
+            shortcut.Key == "Space" ? T("Space", "空格") : shortcut.Key,
+        }.OfType<string>());
+
+    internal static string MacShortcutText(Shortcut shortcut) =>
         string.Concat(
             shortcut.Modifiers.HasFlag(ShortcutModifiers.Control) ? "⌃" : string.Empty,
             shortcut.Modifiers.HasFlag(ShortcutModifiers.Option) ? "⌥" : string.Empty,

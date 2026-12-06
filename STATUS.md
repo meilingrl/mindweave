@@ -4,10 +4,10 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- 0.8.x has a dispatcher session of its own (from 2026-12-06). You chose three lines to run at once (2026-12-06), each in its own task worktree (`git worktree list`):
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). You chose three lines to run at once (2026-12-06), each in its own task worktree (`git worktree list`); ask from anywhere on Windows, the third, is in (0.8.5, D-065):
   - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2): step 1 is in (0.8.3, migration v28); step 2, your own search with passages below the titles, is next;
   - zoom, font size and other UI details, the requirements change first, for you to confirm;
-  - ask from anywhere on Windows, a trial branch: it may fail, and it is not merged without you.
+- The tags up to v0.8.4 are on GitHub (pushed on your say, 2026-12-06).
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
 - Design discussions on task branches: reply quality is adopted (D-043, [reply-quality.md](docs/design/reply-quality.md)); all three steps are built (0.6.37 to 0.6.39); return and review is adopted (D-044, [return-and-review.md](docs/design/return-and-review.md)); increments 1 to 3 are built (0.7.7 with migration v25, 0.7.9, 0.7.13), R2 by actions (0.7.20) with its filter and 写回顾 (0.7.21, 0.7.22). Ask from anywhere, several connections, search by meaning and prompt caching are adopted (D-045, [ask-anywhere.md](docs/design/ask-anywhere.md)); prompt caching step 1, measuring, is built (0.6.28, migration v20), and step 2, a stable start, is built (0.6.37). Several connections steps 1 to 4 are built (0.6.42 with migration v21, 0.6.52 with migration v23), the Messages and Responses adapters among them, and caching step 3, cache points for Messages (0.6.47, migration v22).
 
@@ -26,7 +26,7 @@ Agreed with you on 2026-11-30. Each stage ends when you call the next version ([
    - What 0.9.0 requires is written down and agreed with you before it is called.
 4. **Then 1.0.0, the first build given to other people.**
 
-Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Linux for ask from anywhere, put off for now (2026-12-05); Windows has a trial branch (In progress); two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
+Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial.md), evolution D9); Linux for ask from anywhere, put off for now (2026-12-05; Windows came in 0.8.5); two-pane side-by-side reading (D1); map-based exploration, prototype first (D6).
 
 ## Next steps
 
@@ -80,6 +80,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - The diagnostics page (0.6.40): on Windows; a real window and save panel; a real log of 14 days.
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
+- Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
 - Search by meaning step 1 (0.8.3): a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data (`scripts/daily.sh trial`); Windows.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
@@ -110,10 +111,11 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | f76d52b (0.8.3, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1847 + 33 skipped, Desktop 2 shards 1340 with 161 skipped, the format check; 0 failed |
+| macOS full run | 01060c8 (0.8.5, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1904 + 37 skipped, Desktop 2 shards 1349 with 162 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
+| Windows 11 hardware, quoting from outside | 2781f16 | 2026-12-06 | passed: your 12 hand tests ("ALL PASS") and the Windows-only tests |
 | Windows 11 hardware, full run | b93b7b3 (0.6.68) | 2026-12-03 | passed: Core 954, Architecture 46, Infrastructure 1717 + 35 skipped, Desktop 1084 + 157 skipped, 0 failed; the six Windows checks of the health check passed (backups and restore, erase all three times, a locked file, keys across two data folders, a secret over Credential Manager's limit, Remove all keys stopping an MCP server) |
 | Windows 11 hardware, stress and Release start | 08ead83 | 2026-11-16 | passed |
 | Daily build | 25b291e (0.7.12, schema v26) | 2026-12-05 | published by you; the step before it, 6bb490d (0.7.11), took your data from v23 to v26 after the quoting trial on a copy. The backup from before that is `mindweave-v23-20261205T061724Z-before-publish-6bb490d.db` |

@@ -19,6 +19,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.5 · 2026-12-06
+
+- Windows: Added quoting from outside, as on macOS: Ctrl+Alt+Q quotes the selection of another application, read through UI Automation, into the box near the pointer; the rectangle, Mindweave's own overlay, takes over when nothing can be read or the application runs as administrator; text recognition uses Windows' own ([ask-anywhere-windows.md](design/ask-anywhere-windows.md), D-065, requirements v0.54 §10.11.1, architecture §18)
+- Windows: Added the tray icon, light or dark with the taskbar, with the waiting count; closing the window keeps Mindweave running, and the tray icon or a second launch brings it back
+- Windows: Added starting at sign-in, one entry per channel; when it was turned off in Task Manager, Settings say so
+- Windows: Changed the texts that named macOS, the menu bar or ⌃⌥ to their Windows wording; the macOS texts are unchanged
+- Try: on Windows, start a build of this commit, select text in Edge or Notepad and press Ctrl+Alt+Q
+- Not verified: two screens with different scales; an AltGr keyboard layout; how many applications give their selection in daily use. You passed the 12 hand tests on the Windows machine at 2781f16
+
 ## 0.8.4 · 2026-12-06
 
 - Documents: the three Added lines of 0.8.3 in this file put a colon after "Added", which the change-log check refuses (CI failed on 0b4c851); each now starts with the verb, with the same content

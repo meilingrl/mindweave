@@ -37,6 +37,7 @@ internal sealed class OutsideQuoting : IDisposable
     private ISelectionReader? _reader;
     private QuoteBoxWindow? _box;
     private QuotePanelWindow? _panel;
+    private Avalonia.Platform.IPlatformSettings? _platformSettings;
     private bool _started;
     private bool _capturing;
 
@@ -81,7 +82,11 @@ internal sealed class OutsideQuoting : IDisposable
         }
     }
 
-    /// <summary>Puts the item in the menu bar and registers the shortcut, when this platform has both (macOS).</summary>
+    /// <summary>
+    /// Puts the item in the menu bar (macOS) or the notification area (Windows) and registers the shortcut, when this platform
+    /// has both. On Windows a left click opens the main window and a right click shows the menu, as Windows users expect; the
+    /// icon is drawn again when the taskbar turns light or dark.
+    /// </summary>
     public void Start()
     {
         if (!_view().GetRequiredService<QuotingShortcut>().IsAvailable)
@@ -94,6 +99,15 @@ internal sealed class OutsideQuoting : IDisposable
             Menu = [_waiting, _ask, new NativeMenuItemSeparator(), _shortcutLine, new NativeMenuItemSeparator(), _open, _quit],
         };
         MacOSProperties.SetIsTemplateIcon(_item, true);
+        if (OperatingSystem.IsWindows())
+        {
+            _item.Clicked += OnItemClicked;
+            if (Avalonia.Application.Current?.PlatformSettings is { } settings)
+            {
+                _platformSettings = settings;
+                settings.ColorValuesChanged += OnColoursChanged;
+            }
+        }
 
         // Texts and icon first: the native item takes them when it is attached, and refuses an empty tooltip.
         Rebind();
@@ -353,10 +367,19 @@ internal sealed class OutsideQuoting : IDisposable
             _shortcut.Stop();
         }
 
+        if (_platformSettings is not null)
+        {
+            _platformSettings.ColorValuesChanged -= OnColoursChanged;
+        }
+
         _box?.Close();
         _panel?.Close();
         _item?.Dispose();
     }
+
+    private void OnItemClicked(object? sender, EventArgs e) => _showWindow();
+
+    private void OnColoursChanged(object? sender, Avalonia.Platform.PlatformColorValues e) => _view().GetRequiredService<IUiDispatcher>().Post(UpdateItem);
 
     /// <summary>The panel's question was accepted: the main window comes to its conversation.</summary>
     private void Opened(WorkspaceId workspace, ConversationId conversation)
@@ -395,7 +418,7 @@ internal sealed class OutsideQuoting : IDisposable
         _quit.Header = UiText.MenuQuit;
         if (_item is not null)
         {
-            _item.ToolTipText = UiText.MenuBarName;
+            _item.ToolTipText = OperatingSystem.IsWindows() ? UiText.TrayToolTip(waiting) : UiText.MenuBarName;
             _item.Icon = MenuBarIcon.For(waiting);
         }
     }

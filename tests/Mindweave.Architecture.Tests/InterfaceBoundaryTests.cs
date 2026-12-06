@@ -24,6 +24,13 @@ public class InterfaceBoundaryTests
         ["Mindweave.Desktop.Services.IUiDispatcher"] = "The UI thread; tests run work at once.",
         ["Mindweave.Desktop.Navigation.IPageFactory"] = "Making pages; a test puts in a factory that fails.",
 
+        // The Windows system calls of quoting from outside (Windows trial): tests on any machine fake them.
+        ["Mindweave.Desktop.Services.IScreenGrabber"] = "The picture of every screen (GDI); tests give a picture of their own.",
+        ["Mindweave.Infrastructure.Platform.IHotKeyWindow"] = "The message-only window that receives the hot key; tests press it.",
+        ["Mindweave.Infrastructure.Platform.IRunKey"] = "The current user's Run key in the registry; tests keep it in memory.",
+        ["Mindweave.Infrastructure.Platform.ISelectedText"] = "UI Automation reading another application's selection; tests answer for it.",
+        ["Mindweave.Infrastructure.Platform.IWindowsDesktop"] = "The window in front, its process and its level; tests fake them.",
+
         // Navigation, named as a boundary in architecture §2: narrow views of the workbench and the root.
         ["Mindweave.Desktop.Navigation.IContentNavigator"] = "Navigation (architecture §2): what a page may ask of the workbench.",
         ["Mindweave.Desktop.Navigation.IMenuNavigator"] = "Navigation (architecture §2): what the menus may ask of the workbench.",

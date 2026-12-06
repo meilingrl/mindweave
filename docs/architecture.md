@@ -911,7 +911,8 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 - **Core** holds the quote and its content block.
 - **Application** holds the quote list of a composer, the quotes that wait to be sent, the contracts for reading a selection, taking a rectangle of the screen, recognizing text and registering the shortcut, the index builder and the search by meaning, and the order of a request.
 - **Infrastructure** implements those contracts per platform under `Platform`, stores vectors, and sends embedding requests and cache points through the protocol adapters.
-- **Desktop** holds the note box, the panel, the item in the menu bar or tray, the model picker and the settings.
+- **Desktop** holds the note box, the panel, the item in the menu bar or tray, the model picker and the settings. On Windows it also holds the rectangle: the system has no command that lets the user drag one and hands back a picture, so Desktop takes a picture of all screens first and lets the user drag on it, one window over each screen.
+- **Windows parts in Infrastructure** stay in the cross-platform build: the selection is read through UI Automation by source-generated COM, and text is recognized by `Windows.Media.Ocr` through the WinRT ABI. No Windows-only target or project is added.
 
 ### 18.2 Quotes
 
@@ -927,8 +928,8 @@ Product basis: requirements §10.11 (v0.34). Reasons, failure cases and the incr
 - The application's lifetime is no longer tied to its last window: it ends when the user quits. The session of services (`AppSession`) lives as long as the application, so generation, MCP servers and the index builder continue while no window is open.
 - The quit path is the one of §12 and requirements §9.2, unchanged; it is reached from the menu, the item in the menu bar or tray, and the system's quit.
 - The single-instance pipe (`SingleInstance`) still serves activation; a second launch opens the main window.
-- On Windows the earlier behavior stays until quoting from outside exists there (requirements §10.11.1).
-- Starting at login is the system's own setting (on macOS, the application registered as a login item): Mindweave reads its state from the system each time and keeps no copy, since the user can also change it in the system's settings. The permissions are read from the system the same way.
+- On Windows the item is the tray icon, drawn light or dark for the taskbar. A left click opens the main window and a right click shows the menu. A closed main window has no taskbar button; the tray icon and the single-instance pipe bring it back (requirements v0.54 §10.11.1).
+- Starting at login is the system's own setting (on macOS, the application registered as a login item; on Windows, a value under the current user's `Run` key, which the system's Startup apps can turn off): Mindweave reads its state from the system each time and keeps no copy, since the user can also change it in the system's settings. The permissions are read from the system the same way.
 
 ### 18.4 Search by meaning
 
