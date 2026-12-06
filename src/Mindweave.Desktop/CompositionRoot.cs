@@ -133,6 +133,24 @@ public static class CompositionRoot
     }
 
     /// <summary>What a view provider registers itself (for tests that look at every view service).</summary>
+    /// <summary>
+    /// The dialogs over the window, each also registered as an <see cref="IWindowDialog"/> (health check C1-5). A dialog the
+    /// root holds and this list misses fails <c>CompositionTests</c>.
+    /// </summary>
+    internal static readonly IReadOnlyList<Type> WindowDialogs =
+    [
+        typeof(WorkspaceDeletionViewModel),
+        typeof(ConversationDeletionViewModel),
+        typeof(BackupRestoreViewModel),
+        typeof(BackupDeletionViewModel),
+        typeof(EraseViewModel),
+        typeof(EraseAllViewModel),
+        typeof(ShareViewModel),
+        typeof(ImportViewModel),
+        typeof(ManualBackupViewModel),
+        typeof(DiagnosticPackageViewModel),
+    ];
+
     internal static IReadOnlyList<ServiceDescriptor> ViewRegistrations()
     {
         var services = new ServiceCollection();
@@ -158,6 +176,11 @@ public static class CompositionRoot
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ManualBackupViewModel>();
         services.AddSingleton<DiagnosticPackageViewModel>();
+        foreach (var dialog in WindowDialogs)
+        {
+            services.AddSingleton(typeof(IWindowDialog), sp => sp.GetRequiredService(dialog));
+        }
+
         services.AddSingleton<ConversationListViewModel>();
         services.AddSingleton<RootViewModel>();
         services.AddSingleton<IRootNavigator>(sp => sp.GetRequiredService<RootViewModel>());

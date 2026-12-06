@@ -150,6 +150,26 @@ public class CompositionTests
     }
 
     /// <summary>
+    /// Every dialog of the window is in the one list the language switch asks before it rebuilds the view (health check
+    /// C1-5): a dialog the root holds implements <see cref="IWindowDialog"/> and is registered as one, so a new dialog
+    /// cannot be left out of the busy check by a missed name, as the diagnostic package was.
+    /// </summary>
+    [Fact]
+    public void Every_dialog_the_root_holds_is_a_window_dialog_in_the_list()
+    {
+        var held = typeof(RootViewModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(p => p.PropertyType)
+            .Where(t => t.GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Instance)?.PropertyType == typeof(bool))
+            .ToList();
+        var listed = CompositionRoot.ViewRegistrations().Count(d => d.ServiceType == typeof(IWindowDialog));
+
+        Assert.Equal(10, held.Count);
+        Assert.All(held, t => Assert.True(typeof(IWindowDialog).IsAssignableFrom(t), $"{t.Name} is not an IWindowDialog"));
+        Assert.Equal(held.ToHashSet(), CompositionRoot.WindowDialogs.ToHashSet());
+        Assert.Equal(held.Count, listed);
+    }
+
+    /// <summary>
     /// One public constructor, so the container never falls back to a shorter one when a registration is missing, and no
     /// optional parameter, which it would fill with the default.
     /// </summary>

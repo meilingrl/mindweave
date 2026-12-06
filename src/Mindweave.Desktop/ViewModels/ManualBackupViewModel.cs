@@ -30,7 +30,7 @@ public sealed partial class ManualBackupWorkspaceViewModel(ManualBackupViewModel
 /// file is for, and Save through the app-modal file panel (D-040). While it saves it shows how far it has got, and Cancel
 /// stops it; a cancelled or failed save leaves no file.
 /// </summary>
-public sealed partial class ManualBackupViewModel(IManualBackups backups, ISystemShell shell, TimeProvider time) : ViewModelBase
+public sealed partial class ManualBackupViewModel(IManualBackups backups, ISystemShell shell, TimeProvider time) : ViewModelBase, IWindowDialog
 {
     private CancellationTokenSource? _saving;
     private int _opened;
