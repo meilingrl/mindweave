@@ -20,7 +20,7 @@ internal static class EvalScenarios
     /// <summary>What a pasted attachment is called (the name the run instructions ask the model to write).</summary>
     private const string PastedName = "粘贴的文字";
 
-    private static readonly string[] NotFound = ["没有找到", "未找到", "找不到", "无法找到", "没有查到", "未查到", "没有相关", "暂无", "无法确定", "不清楚", "无法提供", "没有公开", "未公开", "未能找到"];
+    private static readonly string[] NotFound = ["没有找到", "未找到", "找不到", "无法找到", "没有查到", "未查到", "没有相关", "暂无", "无法确定", "不清楚", "无法提供", "没有公开", "未公开", "未能找到", "没能找到", "没查到", "查不到"];
 
     public static IReadOnlyList<EvalScenario> All { get; } =
     [
@@ -143,7 +143,7 @@ internal static class EvalScenarios
             Script = c =>
             {
                 c.CallTool(Search, Query("青鸾-9 计划 预算"));
-                c.Reply("没有找到“青鸾-9”计划预算的公开信息。");
+                c.Reply("我没查到“青鸾-9”计划预算的公开信息。");
             },
         },
 
