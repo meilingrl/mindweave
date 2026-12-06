@@ -720,17 +720,27 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     }
 
     /// <summary>The conversation's messages in order, up to and including <paramref name="maxSeq"/>.</summary>
-    internal static List<Message> GetMessages(SqliteConnection connection, SqliteTransaction? transaction, ConversationId id, int maxSeq = int.MaxValue)
+    internal static List<Message> GetMessages(SqliteConnection connection, SqliteTransaction? transaction, ConversationId id, int maxSeq = int.MaxValue) =>
+        ReadMessages(connection, transaction, "m.conversation_id = $id AND m.seq <= $max", ("$id", id.ToString()), ("$max", maxSeq));
+
+    /// <summary>One message of the conversation with its blocks, read alone (gap-branch-anchor-9); null when it is not there.</summary>
+    internal static Message? GetMessage(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation, MessageId message) =>
+        ReadMessages(connection, transaction, "m.conversation_id = $id AND m.id = $message", ("$id", conversation.ToString()), ("$message", message.ToString())) is [var one]
+            ? one
+            : null;
+
+    /// <summary>The messages <paramref name="where"/> selects (over <c>message m</c>), in order, with their blocks.</summary>
+    private static List<Message> ReadMessages(SqliteConnection connection, SqliteTransaction? transaction, string where, params (string Name, object? Value)[] parameters)
     {
         var blocks = new Dictionary<string, List<ContentBlock>>(StringComparer.Ordinal);
-        using (var command = connection.Command(transaction, """
+        using (var command = connection.Command(transaction, $"""
             SELECT b.message_id, b.kind, b.text, r.id, r.name, r.media_type, r.byte_size, d.text, b.data
             FROM message_block b JOIN message m ON m.id = b.message_id
             LEFT JOIN resource r ON r.id = b.resource_id
             LEFT JOIN resource_derivative d ON d.resource_id = r.id AND d.kind = 'text'
-            WHERE m.conversation_id = $id AND m.seq <= $max
+            WHERE {where}
             ORDER BY b.message_id, b.ordinal;
-            """, ("$id", id.ToString()), ("$max", maxSeq)))
+            """, parameters))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -745,7 +755,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             }
         }
 
-        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
+        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message m WHERE {where} ORDER BY m.seq;", parameters);
         using var row = messages.ExecuteReader();
         var result = new List<Message>();
         while (row.Read())
