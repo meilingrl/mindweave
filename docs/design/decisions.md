@@ -440,3 +440,13 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **A failure stays shown** (you: "keep it always shown"): the failure block and its 重试 are not part of the row.
 - **An earlier answer's state hides with them** (you: "(b) Hide it"): a stopped or incomplete earlier attempt shows only its badge and text at rest, and 已停止 with its actions on hover.
 - **Confirmed.** You passed the look on screenshots on 2026-12-05 ("pass").
+
+## D-065 Quoting from outside on Windows (you, 2026-12-06)
+
+- **Built as the estimate suggested** ([ask-anywhere-windows.md](ask-anywhere-windows.md)). The shortcut, reading the selection, the tray, running without a window, the rectangle, text recognition and starting at sign-in work on Windows as on macOS. No permission is asked. An application running as administrator goes to the rectangle.
+- **The three choices the estimate left to you**, taken by the trial and accepted by you:
+  1. The default shortcut stays Ctrl+Alt+Q, though on an AltGr layout it takes AltGr+Q from typing. It can be changed in Settings.
+  2. The rectangle is Mindweave's own overlay, not the Snipping Tool link. Text recognition is called from the cross-platform build, with no Windows-only target or project.
+  3. No Ctrl+C fallback when an application does not give its selection: the rectangle takes over, as on macOS. Reconsider if daily use finds too many applications that do not answer.
+- **Hand test passed.** You passed all 12 hand tests on the Windows machine at 2781f16 on 2026-12-06 ("ALL PASS"); the Windows-only tests passed there too. Two screens with different scales and an AltGr layout were not available, so those stay unchecked.
+- **Confirmed.** You accepted requirements v0.54 (§10.11.1) and architecture §18.1 and §18.3 with "Yes, merge it" on 2026-12-06.

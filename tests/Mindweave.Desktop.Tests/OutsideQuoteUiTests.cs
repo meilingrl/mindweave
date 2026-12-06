@@ -291,7 +291,7 @@ public partial class OutsideQuoteUiTests
             quoting.Ready();
 
             Assert.Equal(
-                ["1 quote waiting", "Ask about the quotes…", "Quote selected text or the screen: ⌃⌥Q", "Open Mindweave", "Quit"],
+                ["1 quote waiting", "Ask about the quotes…", $"Quote selected text or the screen: {ShortcutShown.Keys("⌃⌥Q")}", "Open Mindweave", "Quit"],
                 quoting.Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header));
             Assert.Null(quoting.Panel);
             await UiWait.UntilAsync(() => app.Services.GetRequiredService<PendingQuotes>().Quotes[0].Note == "为什么？");
@@ -337,7 +337,7 @@ public partial class OutsideQuoteUiTests
             Assert.NotNull(attached);
             Assert.Equal("Mindweave", attached.Value.Tip);
             Assert.True(attached.Value.HasIcon);
-            Assert.Equal(["没有等待中的引用", "就引用提问…", "引用选中的文字或屏幕区域：⌃⌥Q", "打开 Mindweave", "退出"], attached.Value.Lines);
+            Assert.Equal(["没有等待中的引用", "就引用提问…", $"引用选中的文字或屏幕区域：{ShortcutShown.Keys("⌃⌥Q")}", "打开 Mindweave", "退出"], attached.Value.Lines);
         }
         finally
         {

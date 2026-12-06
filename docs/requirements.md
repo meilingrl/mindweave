@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.53  
+**Version:** v0.54  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -918,7 +918,7 @@ A quote (§4) is a piece of content the user points at, with an optional note. S
 1. Closing the main window does not quit Mindweave. It stays in the menu bar or the tray, where the item has the kept quotes, an action that opens the main window, and “退出” (Quit).
 2. Answers and other requests keep running after the window is closed. What §9.2 says about quitting applies when the user quits.
 3. Starting at login is a setting, off by default. The shortcut can be changed in Settings; when another application holds it, Settings say that it could not be registered.
-4. Quoting from outside is built for macOS first. On Windows, until it is available there, closing the main window quits as before.
+4. Quoting from outside works on macOS and Windows (v0.54). On Windows the main window, once closed, has no taskbar button; the tray icon and launching Mindweave again bring it back.
 
 **Permissions and failures.**
 
@@ -927,6 +927,7 @@ A quote (§4) is a piece of content the user points at, with an optional note. S
 3. A rectangle over protected content that comes back blank is not kept, and the box says so.
 4. When saving fails, the quote is not kept and the box says so.
 5. When the target conversation was deleted or archived meanwhile, the target returns to a new exploration. When no model is configured, quotes are kept and sending is off, with the reason.
+6. On Windows nothing is asked (v0.54). An application running as administrator does not give its selection to Mindweave, which runs as the user; the shortcut then goes to the rectangle, as when nothing is selected.
 
 **Not included.** An answer in a small window. A box or highlights that stay inside another application's page. A branch started from several quotes, and revising a summary with quotes. A rectangle over two screens. A browser extension.
 
@@ -1249,5 +1250,6 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.51 · 2026-12-05:** Following the user's to-do of 2026-12-03 and decision of 2026-12-05 (D-062): what holds for every later question, earlier conversation sent as a context summary and how earlier attachments go out, is shown in the context details behind the context ring instead of below each answer (§9.6, §10.4.3, §10.11.2). A note about the question's own attachment stays below its answer.
 - **v0.52 · 2026-12-05:** Following the user's answer of 2026-12-05 on how a conversation is chosen for a recap (D-060: "By actions, with reasons"): §10.10.1 chooses by what the user did (summarized, branched, came back after a rest, quoted it) instead of weight against the workspace average, and the number of questions only breaks ties; every recap keeps and shows the reason it was written; the summary network gets a filter for dots with a recap (§10.10.4); any conversation can be given a recap on request (§10.10.8). The rest, the limits and no recap without new messages stay. §4 follows. Needs a migration (the reason).
 - **v0.53 · 2026-12-05:** Following the user's look at the reason line on 2026-12-05 ("Not good. Just leave this note out entirely."): a recap no longer keeps or shows why it was written, so §10.10.1 drops “Why it was written”, and §10.10.2, §10.10.4 and §10.10.8 drop the reason line. Choosing by actions, the filter and writing a recap on request stay. No migration is needed any more.
+- **v0.54 · 2026-12-06:** Following the user's hand test of 2026-12-06 and their decision (D-065: "Yes, merge it"), quoting from outside on Windows (§10.11.1): closing the main window no longer quits on Windows, and the tray icon and a second launch bring the window back; on Windows no permission is asked, and an application running as administrator goes to the rectangle. Does not change the first-release scope and acceptance.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

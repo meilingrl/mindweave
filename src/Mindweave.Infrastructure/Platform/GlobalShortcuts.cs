@@ -5,11 +5,14 @@ using Mindweave.Application.Quotes;
 
 namespace Mindweave.Infrastructure.Platform;
 
-/// <summary>The global shortcut of the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
+/// <summary>The global shortcut of the platform Mindweave runs on (requirements §10.11.1: macOS first; Windows on trial).</summary>
 public static class GlobalShortcuts
 {
     /// <param name="logger">Where a press that failed in Mindweave is written, since it cannot go back to the system.</param>
-    public static IGlobalShortcut ForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacGlobalShortcut(logger) : new NoGlobalShortcut();
+    public static IGlobalShortcut ForPlatform(ILogger logger) =>
+        OperatingSystem.IsMacOS() ? new MacGlobalShortcut(logger)
+        : OperatingSystem.IsWindows() ? WindowsGlobalShortcut.Create(logger)
+        : new NoGlobalShortcut();
 
     private sealed class NoGlobalShortcut : IGlobalShortcut
     {

@@ -5,10 +5,13 @@ using Mindweave.Core.Conversations;
 
 namespace Mindweave.Infrastructure.Platform;
 
-/// <summary>The selection reader of the platform Mindweave runs on (requirements §10.11.1: macOS first).</summary>
+/// <summary>The selection reader of the platform Mindweave runs on (requirements §10.11.1: macOS first; Windows on trial).</summary>
 public static class SelectionReaders
 {
-    public static ISelectionReader ForPlatform(ILogger logger) => OperatingSystem.IsMacOS() ? new MacSelectionReader(logger) : new NoSelectionReader();
+    public static ISelectionReader ForPlatform(ILogger logger) =>
+        OperatingSystem.IsMacOS() ? new MacSelectionReader(logger)
+        : OperatingSystem.IsWindows() ? new WindowsSelectionReader(logger, new WindowsDesktop(), new WindowsUiAutomationText())
+        : new NoSelectionReader();
 
     private sealed class NoSelectionReader : ISelectionReader
     {

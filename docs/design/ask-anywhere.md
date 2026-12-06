@@ -37,7 +37,7 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | Topic | macOS | Windows | Leaves the machine |
 | --- | --- | --- | --- |
 | A1 quick-ask window | A system hotkey registration (no permission prompt). Mindweave must be running: a menu-bar item, optionally start at login | `RegisterHotKey` (no permission). A tray icon, optionally start at sign-in | Nothing new |
-| A2 selected text | Two ways. A Services menu entry: no permission, the user assigns its shortcut in System Settings. Or reading the selection on the hotkey: needs the Accessibility permission, granted once in System Settings | Reading the selection through UI Automation, with a copy-and-restore of the clipboard as fallback. No permission; some applications do not answer | Nothing new. The selection goes to the model only when the user sends the question |
+| A2 selected text | Two ways. A Services menu entry: no permission, the user assigns its shortcut in System Settings. Or reading the selection on the hotkey: needs the Accessibility permission, granted once in System Settings | Reading the selection through UI Automation, with no clipboard fallback (D-065): an application that does not answer goes to the rectangle. No permission; some applications do not answer | Nothing new. The selection goes to the model only when the user sends the question |
 | A3 browser extension | One extension for Chrome, Edge and Firefox, talking to the running app on this machine. Safari needs its own packaging and an Apple developer account | The same extension; no Safari | The selection and the page address go to Mindweave on this machine, then to the model like any question. Publishing in the browser stores is an outward-facing act |
 | B1 MCP server | A small program the other agent starts, which asks the running app (or reads the data read-only). Needs the MCP server package | The same | Whatever a tool returns goes to the other agent, and from there to that agent's model provider. This is the one topic where the user's stored content leaves through a door other than the model connection |
 | B2 command line | A command inside the app bundle, linked into `PATH` | A separate console program beside the windowed one | Nothing new |
@@ -151,7 +151,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 #### What it needs, and what leaves the machine
 
 - **macOS:** the Accessibility permission for reading a selection, asked at the first text quote; the Screen Recording permission, asked at the first rectangle. Mindweave explains each before the system asks.
-- **Windows:** no permissions. It follows the macOS increment, when the owner gives time on the hardware. Until then, closing the window still quits there.
+- **Windows:** no permissions. Built and approved on 2026-12-06 (D-065); how each part is built is in [ask-anywhere-windows.md](ask-anywhere-windows.md).
 - **Leaves the machine:** nothing until Send. Then the quotes, notes, where they came from and the prompt go to the configured model. A picture goes only to a model that declares image input; otherwise its recognized text goes.
 
 #### Out of scope
