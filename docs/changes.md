@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.11 · 2026-12-07
+
+- Added return and review increment 5, a summary with branches: on a conversation with branches, “总结” (Summarize) offers this conversation only or with all its branches, and a sidebar row offers “连同分支一起总结”; branches with a summary or recap are shortened when the whole does not fit, and a refusal says why (requirements §10.10.6, R8; migration v30 records the branches each version covers)
+- Changed a summary version's coverage line to name the branches it covers, and its later-content note to say newer content may be in a branch
+- Documents: architecture §4.2 says a summary's covered branches are outside the invariant (confirmed by you)
+- Try: `scripts/daily.sh trial`, then on a conversation with branches click “总结” and choose the scope with branches
+- Not verified: migration v30 on your data, until your trial; an open summary page does not refresh when a covered branch gets a new answer (it shows the note once reopened); Windows, until CI runs on this push
+
 ## 0.8.10 · 2026-12-06
 
 - Added links from a 检索会话 (search conversations) step to each passage it found, as its citations have; an older version shows the step without links
