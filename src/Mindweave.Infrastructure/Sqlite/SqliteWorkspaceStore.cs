@@ -110,7 +110,6 @@ internal sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspace
                 // workspace state (names, hidden choices, the unsent first question) goes here too, whatever its owner.
                 const string InWorkspace = "(SELECT id FROM conversation WHERE workspace_id = $ws)";
                 const string NodesInWorkspace = "(SELECT id FROM summary_node WHERE workspace_id = $ws)";
-                connection.Execute(transaction, "DELETE FROM node_layout WHERE workspace_id = $ws;", ws);
                 connection.Execute(transaction, $"DELETE FROM summary_edit_draft WHERE node_id IN {NodesInWorkspace};", ws);
                 connection.Execute(transaction, $"DELETE FROM summary_version WHERE node_id IN {NodesInWorkspace};", ws);
                 connection.Execute(transaction, "DELETE FROM summary_node WHERE workspace_id = $ws;", ws);

@@ -116,7 +116,7 @@ internal sealed class SqliteArchiveStore(SqliteDatabase database) : IConversatio
                 }
 
                 // Every RESTRICT reference cleared before its target, step by step over the whole scope (a member may be
-                // another member's parent or ancestor until both are gone). Summary nodes first: layout rows, edit drafts
+                // another member's parent or ancestor until both are gone). Summary nodes first: edit drafts
                 // (their baselines restrict versions), versions (read states cascade), nodes; node and version keys are
                 // deferred and checked at COMMIT. Then task rows (request traces cascade), branch sources and ranges of
                 // the members, retry links, messages (blocks and reading positions cascade), last pages pointing at a
@@ -126,7 +126,6 @@ internal sealed class SqliteArchiveStore(SqliteDatabase database) : IConversatio
                 foreach (var node in scope.Summaries)
                 {
                     var n = ("$n", (object?)node.ToString());
-                    connection.Execute(transaction, "DELETE FROM node_layout WHERE node_id = $n;", n);
                     connection.Execute(transaction, "DELETE FROM summary_edit_draft WHERE node_id = $n;", n);
                     connection.Execute(transaction, "DELETE FROM summary_version WHERE node_id = $n;", n);
                     connection.Execute(transaction, "DELETE FROM summary_node WHERE id = $n;", n);

@@ -322,28 +322,6 @@ public class SummaryNetworkProjectionTests
         Assert.Equal(1, counts[branch]);
     }
 
-    /// <summary>
-    /// The positions of the earlier summary-only view stay in storage for one release (requirements v0.25, D-035) and still go
-    /// with their summary.
-    /// </summary>
-    [Fact]
-    public async Task Deleting_a_summary_removes_its_position_of_the_earlier_view()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var conversation = await ConversationAsync(h, "火车？");
-        var node = await h.SummarizeAsync(conversation);
-        await h.KeepOldPositionAsync(h.Workspace, node);
-        Assert.Equal(1, await OldPositionsAsync(h));
-
-        var detail = (await h.SummaryService.GetAsync(node, Ct))!;
-        await h.SummaryService.DeleteVersionsAsync(node, detail.Versions.Select(v => v.Id).ToHashSet(), Ct);
-
-        Assert.Equal(0, await OldPositionsAsync(h));
-    }
-
-    private static Task<long> OldPositionsAsync(ChatHarness h) =>
-        h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM node_layout;"), Ct);
-
     private static async Task<ConversationId> ConversationAsync(ChatHarness h, string question)
     {
         var sent = await h.Conversations.StartAsync(h.Workspace, question, Ct);

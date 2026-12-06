@@ -42,7 +42,7 @@ public sealed class SchemaV6MigrationTests : IDisposable
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Version_6_summaries_upgrade_to_7_without_short_titles_and_with_an_empty_layout()
+    public async System.Threading.Tasks.Task Version_6_summaries_upgrade_to_7_without_short_titles()
     {
         await SeedVersion5Async();
         await using (var v6 = _dir.Database(new MigrationCatalog(MigrationCatalog.Default.Migrations.Where(m => m.Version <= 6))))
@@ -67,7 +67,6 @@ public sealed class SchemaV6MigrationTests : IDisposable
         var detail = (await new SqliteSummaryStore(database).GetAsync(Core.Summaries.SummaryNodeId.Parse(Node), Ct))!;
         Assert.Null(detail.Current.ShortTitle);
         Assert.Equal("早期蒸汽机车在铁…", Core.Summaries.SummaryRules.ShortTitleOf(detail.Current));
-        Assert.Equal(0, await database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM node_layout;"), Ct));
     }
 
     [Fact]
