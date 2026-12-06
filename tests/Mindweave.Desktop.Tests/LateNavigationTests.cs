@@ -157,7 +157,9 @@ public class LateNavigationTests
         if (second is not null)
         {
             var other = await app.Services.GetRequiredService<Application.Workspaces.WorkspaceService>().CreateAsync(WorkspaceName.FromStored(second), CancellationToken.None);
-            app.Workbench.AddWorkspace(other);
+            // As creating one in the app does: listed, then opened.
+            app.Workbench.Workspaces.Add(other);
+            app.Workbench.SwitchWorkspace(other.Id);
             app.Workbench.SwitchWorkspace(workspace.Id);
         }
 

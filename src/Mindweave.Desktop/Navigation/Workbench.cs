@@ -82,18 +82,6 @@ public sealed class Workbench : ObservableObject, IWorkbenchNavigator, IWorkspac
         }
     }
 
-    public void AddWorkspace(Workspace workspace)
-    {
-        ArgumentNullException.ThrowIfNull(workspace);
-        if (_released)
-        {
-            return;
-        }
-
-        Workspaces.Add(workspace);
-        Activate(workspace.Id, MainSection.Explore);
-    }
-
     /// <summary>Switches workspace and restores where that workspace was left in this session.</summary>
     public void SwitchWorkspace(WorkspaceId id)
     {
