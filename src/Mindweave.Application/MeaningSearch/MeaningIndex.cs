@@ -1,0 +1,391 @@
+using Microsoft.Extensions.Logging;
+using Mindweave.Application.Ai;
+using Mindweave.Application.Conversations;
+using Mindweave.Application.Models;
+using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Models;
+using Mindweave.Core.Resources;
+using Mindweave.Core.Workspaces;
+
+namespace Mindweave.Application.MeaningSearch;
+
+/// <summary>Where the index for search by meaning stands, as Settings show it.</summary>
+public enum MeaningIndexPhase
+{
+    /// <summary>No model for search by meaning is chosen: search is by keyword, as before.</summary>
+    Off,
+
+    /// <summary>Vectors are being made.</summary>
+    Building,
+
+    /// <summary>The provider asked to slow down; building waits and goes on by itself (it does not fail).</summary>
+    Waiting,
+
+    /// <summary>The model could not be used (<see cref="MeaningIndexState.Error"/>); building continues later by itself.</summary>
+    Paused,
+
+    /// <summary>Everything there is has a vector; new content is added once it is saved.</summary>
+    Ready,
+}
+
+/// <summary>
+/// The index's state: how many summaries and chunks have vectors of <paramref name="Model"/> out of how many there are, and,
+/// when paused, why (<paramref name="Error"/> and the service's <paramref name="Detail"/>).
+/// </summary>
+public sealed record MeaningIndexState(MeaningIndexPhase Phase, int Done, int Total, string? Model = null, GenerationErrorKind? Error = null, string? Detail = null)
+{
+    public static MeaningIndexState Off { get; } = new(MeaningIndexPhase.Off, 0, 0);
+}
+
+/// <summary>The index for search by meaning as Settings use it (requirements §10.11.3, items 2 and 4).</summary>
+public interface IMeaningIndex
+{
+    /// <summary>The state changed. Raised on worker threads.</summary>
+    event EventHandler? Changed;
+
+    MeaningIndexState State { get; }
+
+    /// <summary>Starts building once the data is open (the application's start; tests build by hand).</summary>
+    void Start();
+
+    /// <summary>About how many characters building the index sends, in all workspaces (what Settings state before a model elsewhere is chosen).</summary>
+    Task<long> IndexedCharactersAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Timings of the index builder; tests shorten them.</summary>
+public sealed class MeaningIndexOptions
+{
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>While ready, a look for content that came in without a signal (an attachment's text, an import).</summary>
+    public TimeSpan IdleCheck { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>The first wait after the provider failed or could not be reached; it doubles up to <see cref="LongestPause"/>.</summary>
+    public TimeSpan FirstPause { get; init; } = TimeSpan.FromMinutes(1);
+
+    public TimeSpan LongestPause { get; init; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>The first wait after a 429 that named none; it doubles up to <see cref="LongestRateWait"/>.</summary>
+    public TimeSpan FirstRateWait { get; init; } = TimeSpan.FromSeconds(5);
+
+    public TimeSpan LongestRateWait { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Texts per embedding request: some services take no more than ten.</summary>
+    public int TextsPerRequest { get; init; } = 10;
+
+    /// <summary>Pieces of content read per round.</summary>
+    public int PiecesPerRound { get; init; } = 10;
+
+    /// <summary>Start building once <see cref="MeaningIndex.Start"/> is called; tests build by hand with <see cref="MeaningIndex.BuildAsync"/>.</summary>
+    public bool BuildAtStart { get; init; } = true;
+}
+
+/// <summary>
+/// Builds and keeps the index for search by meaning (requirements §10.11.3, item 4; architecture §18.4). A background loop of
+/// the lowest priority: each embedding request takes a slot of the generation coordinator at idle priority, so it starts only
+/// when no other work waits and gives its slot up as soon as some does. It works in rounds of a few pieces, writes each
+/// round's vectors at once, and so continues after a restart where it stopped. Another model's vectors are deleted first;
+/// with no model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
+/// makes it wait; either way it goes on by itself, and at once when the setting changes. New content is added when work
+/// ends (an answer, a summary) and in a periodic look.
+/// </summary>
+public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
+{
+    private readonly IEmbeddingStore _store;
+    private readonly ModelSettingsService _models;
+    private readonly GenerationCoordinator _generation;
+    private readonly EmbeddingRequests _requests;
+    private readonly MeaningIndexOptions _options;
+    private readonly IClock _clock;
+    private readonly ILogger<MeaningIndex> _logger;
+    private readonly BackgroundTasks _work;
+    private readonly SemaphoreSlim _building = new(1, 1);
+    private TaskCompletionSource _contentSignal = NewSignal();
+    private TaskCompletionSource _settingsSignal = NewSignal();
+    private MeaningIndexState _state = MeaningIndexState.Off;
+    private int _started;
+
+    public MeaningIndex(
+        IEmbeddingStore store,
+        ModelSettingsService models,
+        GenerationCoordinator generation,
+        EmbeddingRequests requests,
+        MeaningIndexOptions options,
+        IClock clock,
+        ILogger<MeaningIndex> logger)
+    {
+        _store = store;
+        _models = models;
+        _generation = generation;
+        _requests = requests;
+        _options = options;
+        _clock = clock;
+        _logger = logger;
+        _work = new BackgroundTasks(ex => LogCrashed(_logger, ex));
+        _models.Changed += OnSettingsChanged;
+        _generation.AnswerFinished += OnContentSaved;
+        _generation.SummaryTaskFinished += OnContentSaved;
+    }
+
+    public event EventHandler? Changed;
+
+    public MeaningIndexState State => Volatile.Read(ref _state);
+
+    public Task<long> IndexedCharactersAsync(CancellationToken cancellationToken) => _store.IndexedCharactersAsync(cancellationToken);
+
+    /// <summary>Starts building, once, as soon as the data is open (the application's start).</summary>
+    public void Start()
+    {
+        if (_options.BuildAtStart && Interlocked.Exchange(ref _started, 1) == 0)
+        {
+            _work.Track(LoopAsync());
+        }
+    }
+
+    /// <summary>Stops building (the session ends) and completes once no request is in flight, before the database closes.</summary>
+    public Task StopAsync()
+    {
+        _work.Stop();
+        return _work.SettledAsync();
+    }
+
+    /// <summary>Something was saved that may have new content: an idle builder looks at once.</summary>
+    public void Notice() => Volatile.Read(ref _contentSignal).TrySetResult();
+
+    /// <summary>
+    /// One pass: brings the stored vectors in line with the chosen model and indexes everything pending, round by round.
+    /// Returns how long to wait before the next pass when it had to stop (a failure or the provider's limit), or null when it
+    /// is done. Tests call it by hand.
+    /// </summary>
+    public async Task<TimeSpan?> BuildAsync(CancellationToken cancellationToken)
+    {
+        await _building.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await PassAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _building.Release();
+        }
+    }
+
+    private TimeSpan _pause = TimeSpan.Zero;
+    private TimeSpan _rateWait = TimeSpan.Zero;
+
+    private async Task<TimeSpan?> PassAsync(CancellationToken stop)
+    {
+        var chosen = await _models.GetEmbeddingAsync(stop).ConfigureAwait(false);
+        var model = await _models.GetSnapshotAsync(ModelRole.Embedding, stop).ConfigureAwait(false);
+        if (chosen is null)
+        {
+            // The setting is empty (or its connection was removed): no vectors are kept, search is by keyword.
+            if (await _store.DeleteOthersAsync(null, stop).ConfigureAwait(false) > 0)
+            {
+                LogCleared(_logger);
+            }
+
+            SetState(MeaningIndexState.Off);
+            return null;
+        }
+
+        var identity = EmbeddingRequests.IdentityOf(model ?? new ModelSnapshot(chosen.ModelConfigId, chosen.BaseUrl, chosen.Protocol, chosen.Model, chosen.CredentialRef, null, chosen.Capabilities));
+        await _store.DeleteOthersAsync(identity, stop).ConfigureAwait(false);
+        var progress = await _store.ProgressAsync(identity, stop).ConfigureAwait(false);
+        if (model is null)
+        {
+            // Chosen, but its key was removed: nothing can be sent until the connection has one again.
+            SetState(new MeaningIndexState(MeaningIndexPhase.Paused, progress.Done, progress.Total, chosen.Model, GenerationErrorKind.NotConfigured, null));
+            return null;
+        }
+
+        while (true)
+        {
+            stop.ThrowIfCancellationRequested();
+            var pending = await _store.PendingAsync(identity, _options.PiecesPerRound, stop).ConfigureAwait(false);
+            if (pending.Count == 0)
+            {
+                _pause = TimeSpan.Zero;
+                SetState(new MeaningIndexState(MeaningIndexPhase.Ready, progress.Done, progress.Total, model.Model));
+                return null;
+            }
+
+            if (State.Phase is not MeaningIndexPhase.Paused and not MeaningIndexPhase.Waiting || progress.Done != State.Done)
+            {
+                SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model));
+            }
+
+            foreach (var workspace in pending.GroupBy(p => p.Workspace))
+            {
+                var pieces = workspace.SelectMany(Cut).ToList();
+                var vectors = new List<float[]>(pieces.Count);
+                foreach (var batch in pieces.Chunk(Math.Max(1, _options.TextsPerRequest)))
+                {
+                    var (embedded, wait) = await EmbedAsync(model, workspace.Key, [.. batch.Select(p => p.Text)], progress, stop).ConfigureAwait(false);
+                    if (embedded is null)
+                    {
+                        return wait;
+                    }
+
+                    vectors.AddRange(embedded);
+                }
+
+                await _store.SaveAsync(
+                        identity,
+                        workspace.Key,
+                        [.. pieces.Select((p, i) => new EmbeddedPiece(p.Kind, p.Owner, p.Part, p.Start, p.End, vectors[i]))],
+                        _clock.UtcNow,
+                        stop)
+                    .ConfigureAwait(false);
+            }
+
+            progress = await _store.ProgressAsync(identity, stop).ConfigureAwait(false);
+            SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model));
+        }
+    }
+
+    /// <summary>
+    /// One request in an idle slot. Returns the vectors, or null with how long to wait: the provider's limit makes building wait
+    /// (and say so); a failure pauses it with the reason, longer each time. A slot given up to other work is asked for again.
+    /// </summary>
+    private async Task<(float[][]? Vectors, TimeSpan? Wait)> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, EmbeddingProgress progress, CancellationToken stop)
+    {
+        while (true)
+        {
+            float[][]? vectors = null;
+            try
+            {
+                var refusal = await _generation.RunInSlotAsync(
+                        model,
+                        GenerationPriority.Idle,
+                        async slot => vectors = await _requests.EmbedAsync(model, workspace, texts, slot).ConfigureAwait(false),
+                        stop)
+                    .ConfigureAwait(false);
+                switch (refusal)
+                {
+                    case null:
+                        _rateWait = TimeSpan.Zero;
+                        return (vectors, null);
+                    case TransientRefusal.Preempted:
+                        continue;
+                    default:
+                        // An exit closed the coordinator, or storage paused: try again later, quietly.
+                        return (null, _options.FirstPause);
+                }
+            }
+            catch (ChatClientException ex) when (ex.Kind == GenerationErrorKind.QuotaOrRateLimited && ex.HttpStatus == 429)
+            {
+                _rateWait = ex.RetryAfter ?? Next(_rateWait, _options.FirstRateWait, _options.LongestRateWait);
+                SetState(new MeaningIndexState(MeaningIndexPhase.Waiting, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message));
+                return (null, _rateWait);
+            }
+            catch (ChatClientException ex)
+            {
+                _pause = Next(_pause, _options.FirstPause, _options.LongestPause);
+                LogPaused(_logger, ex.Kind, (int)_pause.TotalSeconds);
+                SetState(new MeaningIndexState(MeaningIndexPhase.Paused, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message));
+                return (null, _pause);
+            }
+        }
+    }
+
+    private static TimeSpan Next(TimeSpan last, TimeSpan first, TimeSpan longest) =>
+        last <= TimeSpan.Zero ? first : TimeSpan.FromTicks(Math.Min(longest.Ticks, last.Ticks * 2));
+
+    /// <summary>A piece to embed: its owner, part and characters in the owner's text, and the text sent for it.</summary>
+    private sealed record Piece(EmbeddedKind Kind, string Owner, int Part, int Start, int End, string Text);
+
+    /// <summary>
+    /// The pieces of one content: a summary in parts of about a chunk each (architecture §15.2's chunker), each sent with the
+    /// summary's title; a chunk as it is, with its resource's name. The title helps a short part find its meaning.
+    /// </summary>
+    private static IEnumerable<Piece> Cut(PendingContent content) => content.Kind switch
+    {
+        EmbeddedKind.Chunk => [new Piece(content.Kind, content.Owner, content.Part, content.Start, content.Start + content.Text.Length, WithTitle(content.Title, content.Text))],
+        _ => ResourceChunker.Split(content.Text).Select(c => new Piece(content.Kind, content.Owner, c.Ordinal, c.Start, c.End, WithTitle(content.Title, content.Text[c.Start..c.End]))),
+    };
+
+    private static string WithTitle(string title, string text) => title.Length == 0 ? text : $"{title}\n\n{text}";
+
+    private async Task LoopAsync()
+    {
+        var stop = _work.Token;
+        while (!stop.IsCancellationRequested)
+        {
+            // Fresh signals before each pass: anything saved or chosen meanwhile brings the next pass at once.
+            Interlocked.Exchange(ref _contentSignal, NewSignal());
+            Interlocked.Exchange(ref _settingsSignal, NewSignal());
+            TimeSpan? wait;
+            try
+            {
+                wait = await BuildAsync(stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return;
+            }
+#pragma warning disable CA1031 // A pass that fails (storage, a closing database) writes nothing more; the next one tries again.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogPassFailed(_logger, ex);
+                wait = _options.FirstPause;
+            }
+
+            try
+            {
+                // Done: any saved content wakes it, or the periodic look. Stopped by a failure or a limit: only the time,
+                // or a change of the setting, so a provider that is down is not asked again on every answer.
+                var woken = wait is null
+                    ? new[] { Volatile.Read(ref _contentSignal).Task, Volatile.Read(ref _settingsSignal).Task }
+                    : [Volatile.Read(ref _settingsSignal).Task];
+                await Task.WhenAny([.. woken, Task.Delay(wait ?? _options.IdleCheck, _options.Time, stop)]).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        _pause = TimeSpan.Zero;
+        _rateWait = TimeSpan.Zero;
+        Volatile.Read(ref _settingsSignal).TrySetResult();
+    }
+
+    private void OnContentSaved(object? sender, object? e) => Notice();
+
+    private void SetState(MeaningIndexState state)
+    {
+        if (Interlocked.Exchange(ref _state, state) != state)
+        {
+            Notify.All(Changed, this, _logger);
+        }
+    }
+
+    public void Dispose()
+    {
+        _models.Changed -= OnSettingsChanged;
+        _generation.AnswerFinished -= OnContentSaved;
+        _generation.SummaryTaskFinished -= OnContentSaved;
+        _work.Stop();
+        _building.Dispose();
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The vectors of search by meaning were deleted: no model is chosen")]
+    private static partial void LogCleared(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Building the index for search by meaning paused ({Error}); it continues in {Seconds} s")]
+    private static partial void LogPaused(ILogger logger, GenerationErrorKind error, int seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pass of the index for search by meaning failed")]
+    private static partial void LogPassFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The index builder for search by meaning crashed")]
+    private static partial void LogCrashed(ILogger logger, Exception exception);
+}

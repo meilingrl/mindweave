@@ -68,7 +68,7 @@ public class RunLoopTests
     {
         var all = new ITool[]
         {
-            new SearchAttachmentsTool(null!), new SearchSummariesTool(null!), new WebSearchTool(null!), new FetchPageTool(null!), new NamedTool("notes_write"),
+            new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!), new WebSearchTool(null!), new FetchPageTool(null!), new NamedTool("notes_write"),
         };
 
         var text = RunPrompt.For(all);
@@ -82,7 +82,7 @@ public class RunLoopTests
         // Version 4 added the stop, refine, search-term, source and attachment lines (reply quality Q6, about 70 tokens
         // accepted); what the app is moved to the answer instructions.
         Assert.InRange(TokenEstimator.Estimate(text), 1, 720);
-        Assert.InRange(TokenEstimator.Estimate(RunPrompt.For([new SearchAttachmentsTool(null!)])), 1, 480);
+        Assert.InRange(TokenEstimator.Estimate(RunPrompt.For([new SearchAttachmentsTool(null!, null!)])), 1, 480);
 
         // The fake provider tells internal requests apart by their system turn; the instructions must read as an answer's.
         var request = new ChatRequest(ModelSnapshot(), [new ChatTurn(ChatRole.System, text), new ChatTurn(ChatRole.User, "问")]);

@@ -17,6 +17,9 @@ public sealed record ModelSettings(
 {
     /// <summary>How long a Messages connection asks its cache to be kept (requirements §10.11.4, item 3); shared by its models.</summary>
     public CacheLifetime CacheLifetime { get; init; } = CacheLifetime.OneHour;
+
+    /// <summary>A chat model or an embedding model (requirements §10.11.3, item 1); chosen when the model is added.</summary>
+    public ModelKind Kind { get; init; } = ModelKind.Chat;
 }
 
 /// <summary>
@@ -44,7 +47,8 @@ public interface IModelSettingsStore
     Task<IReadOnlyList<string>> ConnectionCredentialRefsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves connection and model config. The current model stays as it is, unless none is chosen: then this model becomes it.
+    /// Saves connection and model config. The current model stays as it is, unless none is chosen: then this model becomes it,
+    /// when it is a chat model.
     /// </summary>
     Task SaveAsync(ModelSettings settings, DateTimeOffset at, CancellationToken cancellationToken);
 

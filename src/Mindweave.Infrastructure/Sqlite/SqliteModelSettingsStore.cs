@@ -14,17 +14,21 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
     /// <summary>The model for background work (requirements §10.11.2, item 3); no row means the current model.</summary>
     private const string BackgroundKey = "background_model_config_id";
 
+    /// <summary>The model for search by meaning (requirements §10.11.3, item 1); no row means none: search by keyword only.</summary>
+    private const string EmbeddingKey = "embedding_model_config_id";
+
     /// <summary>The keys of <c>app_state</c> that name a model by its ID: each is unset when that model goes.</summary>
-    private static readonly string[] RoleKeys = [ActiveKey, BackgroundKey];
+    private static readonly string[] RoleKeys = [ActiveKey, BackgroundKey, EmbeddingKey];
 
     private static string KeyOf(Application.Models.ModelRole role) => role switch
     {
         Application.Models.ModelRole.Current => ActiveKey,
         Application.Models.ModelRole.Background => BackgroundKey,
+        Application.Models.ModelRole.Embedding => EmbeddingKey,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Not stored yet."),
     };
 
-    private const string Columns = "c.id, c.name, c.base_url, c.protocol, c.credential_ref, m.id, m.model, m.max_output_tokens, m.capabilities, c.cache_lifetime";
+    private const string Columns = "c.id, c.name, c.base_url, c.protocol, c.credential_ref, m.id, m.model, m.max_output_tokens, m.capabilities, c.cache_lifetime, m.kind";
 
     public Task<ModelSettings?> GetActiveAsync(CancellationToken cancellationToken) => GetRoleAsync(Application.Models.ModelRole.Current, cancellationToken);
 
@@ -80,6 +84,7 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
             SqlNames.ParseCapabilities(reader.NullableString(8), protocol))
         {
             CacheLifetime = SqlNames.ParseCacheLifetime(reader.NullableString(9)),
+            Kind = SqlNames.ParseModelKind(reader.GetString(10)),
         };
     }
 
@@ -106,15 +111,20 @@ internal sealed class SqliteModelSettingsStore(SqliteDatabase database) : IModel
                     ("$id", settings.ConnectionId), ("$name", settings.ConnectionName), ("$url", settings.BaseUrl),
                     ("$protocol", SqlNames.Of(settings.Protocol)), ("$cred", settings.CredentialRef), ("$at", at.Ms()));
                 connection.Execute(transaction, """
-                    INSERT INTO model_config (id, connection_id, model, max_output_tokens, capabilities, created_at, updated_at)
-                    VALUES ($id, $conn, $model, $max, $caps, $at, $at)
+                    INSERT INTO model_config (id, connection_id, model, max_output_tokens, capabilities, created_at, updated_at, kind)
+                    VALUES ($id, $conn, $model, $max, $caps, $at, $at, $kind)
                     ON CONFLICT (id) DO UPDATE SET connection_id = excluded.connection_id, model = excluded.model,
-                        max_output_tokens = excluded.max_output_tokens, capabilities = excluded.capabilities, updated_at = excluded.updated_at;
+                        max_output_tokens = excluded.max_output_tokens, capabilities = excluded.capabilities, updated_at = excluded.updated_at,
+                        kind = excluded.kind;
                     """,
                     ("$id", settings.ModelConfigId), ("$conn", settings.ConnectionId), ("$model", settings.Model),
-                    ("$max", settings.MaxOutputTokens), ("$caps", SqlNames.Of(settings.Capabilities)), ("$at", at.Ms()));
+                    ("$max", settings.MaxOutputTokens), ("$caps", SqlNames.Of(settings.Capabilities)), ("$at", at.Ms()),
+                    ("$kind", SqlNames.Of(settings.Kind)));
+
+                // An embedding model never answers: it does not become the current model on its own.
                 return current
                     ? SetActive(connection, transaction, settings.ModelConfigId)
+                    : settings.Kind != Core.Models.ModelKind.Chat ? 0
                     : connection.Execute(transaction, """
                         INSERT INTO app_state (key, value) VALUES ($key, $value)
                         ON CONFLICT (key) DO UPDATE SET value = excluded.value

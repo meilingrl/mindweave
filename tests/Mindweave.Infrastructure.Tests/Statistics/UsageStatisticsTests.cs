@@ -151,6 +151,7 @@ public class UsageStatisticsTests
                 (UsagePurpose.LinkSuggestion, new TokenCounts(900, 120, 1, 0)),
                 (UsagePurpose.Recap, new TokenCounts(0, 0, 0, 0)),
                 (UsagePurpose.AttachmentSummary, new TokenCounts(600, 90, 1, 0)),
+                (UsagePurpose.MeaningSearch, new TokenCounts(0, 0, 0, 0)),
             ],
             report.ByPurpose.Select(p => (p.Purpose, p.Counts)));
     }

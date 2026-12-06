@@ -31,6 +31,9 @@ public enum UsagePurpose
     /// <summary>Summaries of attachments made before an answer (requirements §10.4.3), counted apart from the answer they served.</summary>
     AttachmentSummary,
 
+    /// <summary>Embedding requests for search by meaning (requirements §10.11.3, item 8): building the index and the words of searches.</summary>
+    MeaningSearch,
+
     /// <summary>A kind this build does not know (written by a newer one); counted, never hidden.</summary>
     Other,
 }
@@ -273,6 +276,7 @@ public sealed class UsageStatisticsService(IStatisticsStore store, IModelSetting
         Conversations.RequestAttribution.SuggestLinks => UsagePurpose.LinkSuggestion,
         Conversations.RequestAttribution.Recap => UsagePurpose.Recap,
         Diagnostics.RequestPurpose.ResourceSummary => UsagePurpose.AttachmentSummary,
+        Conversations.RequestAttribution.Embedding => UsagePurpose.MeaningSearch,
         _ => UsagePurpose.Other,
     };
 }

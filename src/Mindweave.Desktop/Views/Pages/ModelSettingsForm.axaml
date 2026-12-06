@@ -76,77 +76,101 @@
         </Grid>
       </Grid>
 
-      <Grid Classes="labelled" Name="DetailRows" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Classes="field-label" Text="{x:Static t:UiText.ConnectionNameLabel}" />
-        <TextBox Grid.Column="1" Name="ConnectionName" Text="{Binding Name}" PlaceholderText="{x:Static t:UiText.ConnectionNamePlaceholder}"
-                 AutomationProperties.Name="{x:Static t:UiText.ConnectionNameLabel}" />
-
-        <TextBlock Grid.Row="1" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.ContextWindowLabel}" />
-        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBox Name="ContextWindow" Text="{Binding ContextWindow}" PlaceholderText="{x:Static t:UiText.ContextWindowPlaceholder}" Width="180"
-                     AutomationProperties.Name="{x:Static t:UiText.ContextWindowLabel}" />
-            <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static t:UiText.TokensUnit}" />
+      <!-- Hidden as a whole in first-run onboarding (ShowsDetails). Each part is its own grid, so a hidden part leaves no gap. -->
+      <StackPanel Name="DetailRows" Spacing="12">
+        <Grid Classes="labelled" Name="ModelKindRow" IsVisible="{Binding CanChooseKind}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <!-- 类型 (requirements §10.11.3, item 1): chosen when a model is added; an embedding model is used only for search by meaning. -->
+          <TextBlock Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.ModelKindLabel}" />
+          <StackPanel Grid.Column="1" Name="ModelKindChoice" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <RadioButton Name="ChatKind" GroupName="ModelKind" IsChecked="{Binding IsChatKind}" Content="{x:Static t:UiText.ChatModelKind}" />
+              <RadioButton Name="EmbeddingKind" GroupName="ModelKind" IsChecked="{Binding IsEmbeddingKind}" Content="{x:Static t:UiText.EmbeddingModelKind}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelKindHint}" />
           </StackPanel>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ContextWindowHint}" />
-        </StackPanel>
-
-        <!-- 高级设置 (2026-11-17): what the model can do, filled from the preset and overridable; closed on every visit. -->
-        <ToggleButton Grid.Row="2" Grid.Column="1" Name="AdvancedToggle" Classes="quiet small disclosure" HorizontalAlignment="Left" Margin="-8,0,0,0"
-                      IsChecked="{Binding IsAdvancedOpen}" AutomationProperties.Name="{x:Static t:UiText.AdvancedSettings}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <PathIcon Data="{StaticResource IconChevron}" IsVisible="{Binding !IsAdvancedOpen}" />
-            <PathIcon Data="{StaticResource IconChevronDown}" IsVisible="{Binding IsAdvancedOpen}" />
-            <TextBlock VerticalAlignment="Center" Text="{x:Static t:UiText.AdvancedSettings}" />
+        </Grid>
+        <Grid Classes="labelled">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Classes="field-label" Text="{x:Static t:UiText.ConnectionNameLabel}" />
+          <TextBox Grid.Column="1" Name="ConnectionName" Text="{Binding Name}" PlaceholderText="{x:Static t:UiText.ConnectionNamePlaceholder}"
+                   AutomationProperties.Name="{x:Static t:UiText.ConnectionNameLabel}" />
+        </Grid>
+        <!-- The answer's settings: a chat model only. -->
+        <Grid Classes="labelled" Name="ChatRows" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12" IsVisible="{Binding ShowsChatFields}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.ContextWindowLabel}" />
+          <StackPanel Grid.Column="1" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Name="ContextWindow" Text="{Binding ContextWindow}" PlaceholderText="{x:Static t:UiText.ContextWindowPlaceholder}" Width="180"
+                       AutomationProperties.Name="{x:Static t:UiText.ContextWindowLabel}" />
+              <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static t:UiText.TokensUnit}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ContextWindowHint}" />
           </StackPanel>
-        </ToggleButton>
-        <TextBlock Grid.Row="3" Classes="field-label" VerticalAlignment="Top" Margin="0,2,0,0" Text="{x:Static t:UiText.ModelCapabilitiesLabel}"
-                   IsVisible="{Binding IsAdvancedOpen}" />
-        <StackPanel Grid.Row="3" Grid.Column="1" Name="ModelCapabilities" Spacing="4" IsVisible="{Binding IsAdvancedOpen}">
-          <CheckBox Name="ToolCallsToggle" IsChecked="{Binding DeclaresToolCalls}" Content="{x:Static t:UiText.ToolCallsSetting}"
-                    AutomationProperties.Name="{x:Static t:UiText.ToolCallsSetting}" AutomationProperties.HelpText="{x:Static t:UiText.ToolCallsHint}" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,0,0,6" Text="{x:Static t:UiText.ToolCallsHint}" />
-          <CheckBox Name="ImageInputToggle" IsChecked="{Binding DeclaresImageInput}" Content="{x:Static t:UiText.ImageInputSetting}"
-                    AutomationProperties.Name="{x:Static t:UiText.ImageInputSetting}" AutomationProperties.HelpText="{x:Static t:UiText.ImageInputHint}" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,0,0,6" Text="{x:Static t:UiText.ImageInputHint}" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelCapabilitiesHint}" />
-        </StackPanel>
 
-        <!-- 输出上限 (2026-11-21): the answer's max_tokens; empty sends none. The "i" explains it on hover. -->
-        <TextBlock Grid.Row="4" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.OutputLimitLabel}"
-                   IsVisible="{Binding IsAdvancedOpen}" />
-        <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6" IsVisible="{Binding IsAdvancedOpen}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBox Name="OutputLimit" Text="{Binding OutputLimit}" PlaceholderText="{x:Static t:UiText.OutputLimitPlaceholder}" Width="180"
-                     AutomationProperties.Name="{x:Static t:UiText.OutputLimitLabel}" AutomationProperties.HelpText="{x:Static t:UiText.OutputLimitTip}" />
-            <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static t:UiText.TokensUnit}" />
-            <Border Name="OutputLimitInfo" Background="Transparent" VerticalAlignment="Center" Padding="2"
-                    ToolTip.Tip="{x:Static t:UiText.OutputLimitTip}" ToolTip.ShowDelay="200" ToolTip.Placement="BottomEdgeAlignedLeft" ToolTip.VerticalOffset="4">
-              <PathIcon Data="{StaticResource IconInfo}" Width="14" Height="14" Foreground="{DynamicResource MutedText}" />
-            </Border>
+          <!-- 高级设置 (2026-11-17): what the model can do, filled from the preset and overridable; closed on every visit. -->
+          <ToggleButton Grid.Row="1" Grid.Column="1" Name="AdvancedToggle" Classes="quiet small disclosure" HorizontalAlignment="Left" Margin="-8,0,0,0"
+                        IsChecked="{Binding IsAdvancedOpen}" AutomationProperties.Name="{x:Static t:UiText.AdvancedSettings}">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <PathIcon Data="{StaticResource IconChevron}" IsVisible="{Binding !IsAdvancedOpen}" />
+              <PathIcon Data="{StaticResource IconChevronDown}" IsVisible="{Binding IsAdvancedOpen}" />
+              <TextBlock VerticalAlignment="Center" Text="{x:Static t:UiText.AdvancedSettings}" />
+            </StackPanel>
+          </ToggleButton>
+          <TextBlock Grid.Row="2" Classes="field-label" VerticalAlignment="Top" Margin="0,2,0,0" Text="{x:Static t:UiText.ModelCapabilitiesLabel}"
+                     IsVisible="{Binding IsAdvancedOpen}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Name="ModelCapabilities" Spacing="4" IsVisible="{Binding IsAdvancedOpen}">
+            <CheckBox Name="ToolCallsToggle" IsChecked="{Binding DeclaresToolCalls}" Content="{x:Static t:UiText.ToolCallsSetting}"
+                      AutomationProperties.Name="{x:Static t:UiText.ToolCallsSetting}" AutomationProperties.HelpText="{x:Static t:UiText.ToolCallsHint}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,0,0,6" Text="{x:Static t:UiText.ToolCallsHint}" />
+            <CheckBox Name="ImageInputToggle" IsChecked="{Binding DeclaresImageInput}" Content="{x:Static t:UiText.ImageInputSetting}"
+                      AutomationProperties.Name="{x:Static t:UiText.ImageInputSetting}" AutomationProperties.HelpText="{x:Static t:UiText.ImageInputHint}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,0,0,6" Text="{x:Static t:UiText.ImageInputHint}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelCapabilitiesHint}" />
           </StackPanel>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.OutputLimitHint}" />
-        </StackPanel>
 
-        <!-- 提示缓存 (requirements §10.11.4, item 3): how long a Messages connection's cache is kept; what the longer time costs. -->
-        <TextBlock Grid.Row="5" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.CacheLifetimeLabel}"
-                   IsVisible="{Binding ShowsCacheLifetime}" />
-        <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" IsVisible="{Binding ShowsCacheLifetime}">
-          <ComboBox Name="CacheLifetimePicker" Classes="settings" MinWidth="180" HorizontalAlignment="Left"
-                    ItemsSource="{Binding CacheLifetimes}" SelectedItem="{Binding SelectedCacheLifetime}" AutomationProperties.Name="{x:Static t:UiText.CacheLifetimeLabel}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:CacheLifetimeChoice">
-                <TextBlock Text="{Binding Name}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.CacheLifetimeHint}" />
-        </StackPanel>
-      </Grid>
+          <!-- 输出上限 (2026-11-21): the answer's max_tokens; empty sends none. The "i" explains it on hover. -->
+          <TextBlock Grid.Row="3" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.OutputLimitLabel}"
+                     IsVisible="{Binding IsAdvancedOpen}" />
+          <StackPanel Grid.Row="3" Grid.Column="1" Spacing="6" IsVisible="{Binding IsAdvancedOpen}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Name="OutputLimit" Text="{Binding OutputLimit}" PlaceholderText="{x:Static t:UiText.OutputLimitPlaceholder}" Width="180"
+                       AutomationProperties.Name="{x:Static t:UiText.OutputLimitLabel}" AutomationProperties.HelpText="{x:Static t:UiText.OutputLimitTip}" />
+              <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static t:UiText.TokensUnit}" />
+              <Border Name="OutputLimitInfo" Background="Transparent" VerticalAlignment="Center" Padding="2"
+                      ToolTip.Tip="{x:Static t:UiText.OutputLimitTip}" ToolTip.ShowDelay="200" ToolTip.Placement="BottomEdgeAlignedLeft" ToolTip.VerticalOffset="4">
+                <PathIcon Data="{StaticResource IconInfo}" Width="14" Height="14" Foreground="{DynamicResource MutedText}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.OutputLimitHint}" />
+          </StackPanel>
+
+          <!-- 提示缓存 (requirements §10.11.4, item 3): how long a Messages connection's cache is kept; what the longer time costs. -->
+          <TextBlock Grid.Row="4" Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.CacheLifetimeLabel}"
+                     IsVisible="{Binding ShowsCacheLifetime}" />
+          <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6" IsVisible="{Binding ShowsCacheLifetime}">
+            <ComboBox Name="CacheLifetimePicker" Classes="settings" MinWidth="180" HorizontalAlignment="Left"
+                      ItemsSource="{Binding CacheLifetimes}" SelectedItem="{Binding SelectedCacheLifetime}" AutomationProperties.Name="{x:Static t:UiText.CacheLifetimeLabel}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CacheLifetimeChoice">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.CacheLifetimeHint}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
     </StackPanel>
   </Border>
 </UserControl>

@@ -1,0 +1,109 @@
+using System.Buffers.Binary;
+
+namespace Mindweave.Application.MeaningSearch;
+
+/// <summary>Vectors as the index keeps them (architecture §18.4): float32, normalized to length 1, compared by dot product.</summary>
+public static class Vectors
+{
+    /// <summary>The vector scaled to length 1; null for an empty, all-zero or non-finite one, which cannot be compared.</summary>
+    public static float[]? Normalized(float[] vector)
+    {
+        ArgumentNullException.ThrowIfNull(vector);
+        double sum = 0;
+        foreach (var x in vector)
+        {
+            if (!float.IsFinite(x))
+            {
+                return null;
+            }
+
+            sum += (double)x * x;
+        }
+
+        if (vector.Length == 0 || sum <= 0)
+        {
+            return null;
+        }
+
+        var scale = 1 / Math.Sqrt(sum);
+        var result = new float[vector.Length];
+        for (var i = 0; i < vector.Length; i++)
+        {
+            result[i] = (float)(vector[i] * scale);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// A stored vector read back for comparison with one of <paramref name="dimensions"/>; null when it does not fit (another
+    /// length, a cut blob) or is damaged (non-finite values), so that its piece is indexed again.
+    /// </summary>
+    public static float[]? Decode(byte[] bytes, int dimensions)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (bytes.Length != dimensions * sizeof(float))
+        {
+            return null;
+        }
+
+        var vector = new float[dimensions];
+        for (var i = 0; i < dimensions; i++)
+        {
+            var x = BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(i * sizeof(float)));
+            if (!float.IsFinite(x))
+            {
+                return null;
+            }
+
+            vector[i] = x;
+        }
+
+        return vector;
+    }
+
+    /// <summary>The cosine of two normalized vectors of one length.</summary>
+    public static double Dot(float[] a, float[] b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        double sum = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            sum += (double)a[i] * b[i];
+        }
+
+        return sum;
+    }
+}
+
+/// <summary>
+/// Merges rankings by rank, not by score (architecture §18.4): each list adds 1 / (<see cref="K"/> + rank) for every item it
+/// holds (reciprocal rank fusion), so a keyword score and a cosine never have to be put on one scale. Ties keep the order of
+/// the first list, then of the next.
+/// </summary>
+public static class RankFusion
+{
+    /// <summary>The usual constant: the top of a list counts more than the rest, but not overwhelmingly.</summary>
+    public const int K = 60;
+
+    public static IReadOnlyList<T> Merge<T>(params IReadOnlyList<T>[] rankings)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(rankings);
+        var scores = new Dictionary<T, double>();
+        var first = new Dictionary<T, int>();
+        var order = 0;
+        foreach (var ranking in rankings)
+        {
+            for (var rank = 0; rank < ranking.Count; rank++)
+            {
+                var item = ranking[rank];
+                scores[item] = scores.GetValueOrDefault(item) + (1.0 / (K + rank + 1));
+                first.TryAdd(item, order++);
+            }
+        }
+
+        return [.. scores.OrderByDescending(s => s.Value).ThenBy(s => first[s.Key]).Select(s => s.Key)];
+    }
+}

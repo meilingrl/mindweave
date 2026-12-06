@@ -274,7 +274,7 @@ public class OnboardingTests
         // The model step is the settings form, showing only what a first connection needs.
         var form = Find<ModelSettingsForm>(view, "ModelForm");
         Assert.False(form.ShowsDetails);
-        Assert.False(Find<Grid>(form, "DetailRows").IsVisible);
+        Assert.False(Find<StackPanel>(form, "DetailRows").IsVisible);
         Assert.True(Find<ComboBox>(form, "ProviderPicker").IsVisible);
         Assert.True(Find<TextBox>(form, "ApiKey").IsVisible);
 

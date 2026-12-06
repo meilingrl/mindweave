@@ -36,6 +36,7 @@ public sealed class DesktopHarness : IAsyncDisposable
             services.AddSingleton<ICredentialStore>(Credentials);
             services.AddSingleton<Application.Tools.ISearchProvider>(Search);
             services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
+            services.AddSingleton<IEmbeddingClient>(Embeddings);
             services.AddSingleton(new GenerationOptions { CheckpointInterval = TimeSpan.FromMilliseconds(50) });
             services.AddSingleton(new Application.Storage.StorageHealthOptions { RetryInterval = TimeSpan.FromMilliseconds(50) });
 
@@ -59,6 +60,9 @@ public sealed class DesktopHarness : IAsyncDisposable
     }
 
     public FakeChatClient Client { get; } = new();
+
+    /// <summary>The embedding service of search by meaning: no network.</summary>
+    public FakeEmbeddingClient Embeddings { get; } = new();
 
     /// <summary>The clock the background names wait on: standing still, so no test sends them unless it moves it.</summary>
     public ManualTime PreparationTime { get; } = new();

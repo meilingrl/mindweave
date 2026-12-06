@@ -155,7 +155,7 @@ public class PromptLibraryTests
 
             // Nothing Chinese is left in what is written for the model, apart from the sample content and the tools' own
             // display names (which are the tools' text, not the prompt's).
-            var tools = new ITool[] { new SearchAttachmentsTool(null!), new SearchSummariesTool(null!), new WebSearchTool(null!), new FetchPageTool(null!) };
+            var tools = new ITool[] { new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!), new WebSearchTool(null!), new FetchPageTool(null!) };
             foreach (var (key, text) in english)
             {
                 var own = text.Replace("引用的一段话", string.Empty, StringComparison.Ordinal).Replace("来源回答的开头", string.Empty, StringComparison.Ordinal);
@@ -246,7 +246,7 @@ public class PromptLibraryTests
         var app = typeof(SummaryService).Assembly;
         var all = new ITool[]
         {
-            new SearchAttachmentsTool(null!), new SearchSummariesTool(null!), new WebSearchTool(null!), new FetchPageTool(null!), new NamedTool("notes_write"), new NamedTool("calendar_add"),
+            new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!), new WebSearchTool(null!), new FetchPageTool(null!), new NamedTool("notes_write"), new NamedTool("calendar_add"),
         };
         WorkspaceName.TryCreate("机械", out var current, out _);
         return new Dictionary<string, string>(StringComparer.Ordinal)
@@ -267,7 +267,7 @@ public class PromptLibraryTests
             ["attachment-digest-merge"] = PromptLibrary.Get("attachment-digest-merge"),
             ["run.all"] = RunPrompt.For(all),
             ["run.none"] = RunPrompt.For([]),
-            ["run.one"] = RunPrompt.For([new SearchAttachmentsTool(null!)]),
+            ["run.one"] = RunPrompt.For([new SearchAttachmentsTool(null!, null!)]),
             ["run.third"] = RunPrompt.For([new NamedTool("notes_write")]),
             ["run.budget"] = RunPrompt.BudgetLine(RunLimits.Default, 2, 5),
             ["run.final"] = Static(app.GetType("Mindweave.Application.Conversations.AnswerRunner")!, "FinalInstruction"),

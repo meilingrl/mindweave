@@ -919,7 +919,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         return parts;
     }
 
-    private static async Task<(string Text, bool Cut)> ReadAtMostAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    internal static async Task<(string Text, bool Cut)> ReadAtMostAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
     {
         await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         var buffer = new byte[Math.Min(maxBytes + 1, 81920)];

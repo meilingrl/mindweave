@@ -13,8 +13,10 @@ namespace Mindweave.Application.Tools;
 /// 检索总结 (requirements §10.4.4, architecture §15.6 <c>search_summaries</c>): keyword search over the current versions of
 /// the workspace's saved summaries (archived conversations' included), titles weighing more than bodies. Scored in memory
 /// with the attachments' search terms (decision R3: a workspace holds tens to hundreds of summaries; no index to keep in step).
+/// With a model for search by meaning (requirements §10.11.3, item 7) the same words are also searched by meaning, and the two
+/// rankings are merged by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
-public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
+public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.MeaningSearchService meaning) : ITool
 {
     public const string ToolName = "search_summaries";
 
@@ -74,9 +76,10 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
         var terms = ToolArguments.Terms(query);
-        if (terms.Count == 0)
+        var byMeaning = await meaning.SummariesAsync(scope.Workspace, query, MaxHits * 4, cancellationToken).ConfigureAwait(false);
+        if (terms.Count == 0 && byMeaning.Hits.Count == 0)
         {
-            return Nothing(query);
+            return Nothing(query, byMeaning.Outcome);
         }
 
         var entries = await summaries.ListAsync(scope.Workspace, cancellationToken).ConfigureAwait(false);
@@ -85,8 +88,8 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
         // Each term counts once per place it appears, weighted by how rare it is across the summaries; title matches weigh triple.
         var documents = entries.Select(e => (Entry: e, Title: e.Current.Title, Body: bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty)).ToList();
         var frequency = terms.ToDictionary(t => t, t => documents.Count(d => Has(d.Title, t) || Has(d.Body, t)), StringComparer.Ordinal);
-        var scored = documents
-            .Select(d => (d.Entry, d.Title, d.Body, Score: terms.Sum(t =>
+        var byKeyword = documents
+            .Select(d => (d.Entry, Score: terms.Sum(t =>
             {
                 var weight = Math.Log(1 + ((double)documents.Count / Math.Max(1, frequency[t])));
                 return weight * ((Has(d.Title, t) ? 3 : 0) + Math.Min(3, Count(d.Body, t)));
@@ -94,13 +97,24 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
             .Where(d => d.Score > 0)
             .OrderByDescending(d => d.Score)
             .ThenByDescending(d => d.Entry.Node.UpdatedAt)
+            .Select(d => d.Entry.Current.Id.ToString())
+            .ToList();
+
+        // By meaning: the best part of each summary, in the order of its best part.
+        var parts = byMeaning.Hits.GroupBy(h => h.Owner).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var byVector = byMeaning.Hits.Select(h => h.Owner).Distinct(StringComparer.Ordinal).ToList();
+        var documentsById = documents.ToDictionary(d => d.Entry.Current.Id.ToString(), StringComparer.Ordinal);
+        var scored = MeaningSearch.RankFusion.Merge(byKeyword, byVector)
+            .Where(documentsById.ContainsKey)
             .Take(MaxHits)
+            .Select(id => documentsById[id])
             .ToList();
         if (scored.Count == 0)
         {
-            return Nothing(query);
+            return Nothing(query, byMeaning.Outcome);
         }
 
+        var keywordHits = byKeyword.ToHashSet(StringComparer.Ordinal);
         var text = new StringBuilder().Append(T(
             $"Searching for \"{query}\" found {Plural(scored.Count, "summary", "summaries")} (when relying on a summary, write its number):\n",
             string.Create(CultureInfo.InvariantCulture, $"检索“{query}”找到 {scored.Count} 个总结（依据某个总结时写它的编号）：\n")));
@@ -108,7 +122,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
         var sources = new List<RunSource>();
         for (var i = 0; i < scored.Count; i++)
         {
-            var (entry, _, body, _) = scored[i];
+            var (entry, _, body) = scored[i];
             var node = entry.Node.Id.Value.ToString("D");
             var number = scope.Sources.NumberFor(RunSources.SummaryKey(node));
             text.Append('\n');
@@ -116,7 +130,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
             text.Append(T(
                     $"[{number}] {entry.Node.DisplayName} (summary {node})\n",
                     $"[{number}] {entry.Node.DisplayName}（总结 {node}）\n"))
-                .Append(ToolArguments.Snippet(body, terms, ExcerptLength))
+                .Append(Excerpt(body, terms, keywordHits.Contains(entry.Current.Id.ToString()) ? null : parts.GetValueOrDefault(entry.Current.Id.ToString())))
                 .Append('\n');
 
             // The 出处 opens the summary itself (L11); the stored result keeps the passage that was found.
@@ -125,15 +139,32 @@ public sealed class SearchSummariesTool(ISummaryStore summaries) : ITool
         }
 
         var result = text.ToString().TrimEnd();
-        return new ToolOutput(result, T("Found " + Plural(scored.Count, "summary", "summaries"), $"找到 {scored.Count} 个总结"), ResourceProvenance.Workspace, findings)
+        return new ToolOutput(result, T("Found " + Plural(scored.Count, "summary", "summaries"), $"找到 {scored.Count} 个总结") + MeaningNote(byMeaning.Outcome), ResourceProvenance.Workspace, findings)
         {
             Numbers = [.. sources.Select(s => s.Number)],
             Stored = id => scope.Sources.Register(id, result, sources.Select(s => s with { Resource = id, End = Math.Min(s.End, result.Length) })),
         };
     }
 
-    private static ToolOutput Nothing(string query) => new(
-        T($"Searching for \"{query}\" found no relevant summaries.", $"检索“{query}”没有找到相关的总结。"), T("Nothing found", "没有找到"), ResourceProvenance.Workspace, []);
+    /// <summary>The passage shown: around the words searched for, or, for a summary found by meaning alone, its closest part.</summary>
+    private static string Excerpt(string body, IReadOnlyList<string> terms, MeaningSearch.MeaningHit? part) =>
+        part is { } hit && hit.End <= body.Length
+            ? ToolArguments.Snippet(body[hit.Start..hit.End], terms, ExcerptLength)
+            : ToolArguments.Snippet(body, terms, ExcerptLength);
+
+    /// <summary>
+    /// What the step details add about meaning (requirements §10.11.3, items 7 and 9): that it was used, or that it was not
+    /// available; nothing when no model for it is chosen.
+    /// </summary>
+    internal static string MeaningNote(MeaningSearch.MeaningOutcome outcome) => outcome switch
+    {
+        MeaningSearch.MeaningOutcome.Used => T(" · by keyword and meaning", " · 按关键词与语义"),
+        MeaningSearch.MeaningOutcome.Unavailable => T(" · search by meaning was not available", " · 语义检索不可用"),
+        _ => string.Empty,
+    };
+
+    private static ToolOutput Nothing(string query, MeaningSearch.MeaningOutcome outcome) => new(
+        T($"Searching for \"{query}\" found no relevant summaries.", $"检索“{query}”没有找到相关的总结。"), T("Nothing found", "没有找到") + MeaningNote(outcome), ResourceProvenance.Workspace, []);
 
     private static bool Has(string text, string term) => text.Contains(term, StringComparison.OrdinalIgnoreCase);
 
