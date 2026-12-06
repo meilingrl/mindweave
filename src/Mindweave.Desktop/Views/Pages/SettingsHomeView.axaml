@@ -170,7 +170,7 @@
           </p:SettingRow.Below>
         </p:SettingRow>
         <!-- How wide the text may be (D-037); any other width is dragged on the page. -->
-        <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Caption="{Binding TextWidthHint}">
+        <p:SettingRow Label="{x:Static t:UiText.TextWidthLabel}" Info="{x:Static t:UiText.TextWidthHint}" Caption="{Binding TextWidthHint}">
           <Border Name="TextWidthPicker" Classes="segmented" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Spacing="2" KeyboardNavigation.TabNavigation="Once">
               <RadioButton Name="TextWidthWhole" Classes="segment" GroupName="TextWidth" IsChecked="{Binding IsTextWhole}"

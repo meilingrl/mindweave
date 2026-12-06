@@ -43,9 +43,27 @@ public class CutOffPagesTests
 
     public static TheoryData<UiLanguage> Languages => new() { UiLanguage.Chinese, UiLanguage.English };
 
+    /// <summary>
+    /// Each language at the default text size, and at the largest (requirements §10.12, acceptance). Zoom scales the window
+    /// as a whole and its smallest size with it, so it changes nothing a cut-off check could see.
+    /// </summary>
+    public static TheoryData<Look> Looks => new()
+    {
+        new Look(UiLanguage.Chinese, TextSizeLevel.Default),
+        new Look(UiLanguage.English, TextSizeLevel.Default),
+        new Look(UiLanguage.Chinese, TextSizeLevel.Steps[^1]),
+        new Look(UiLanguage.English, TextSizeLevel.Steps[^1]),
+    };
+
+    /// <summary>A language and a text size to check the pages in.</summary>
+    public sealed record Look(UiLanguage Language, int TextSize)
+    {
+        public override string ToString() => $"{(Language == UiLanguage.English ? "en" : "zh")}-{TextSize}px";
+    }
+
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Onboarding(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Onboarding(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartAsync();
         Assert.IsType<OnboardingViewModel>(app.Root.Current);
@@ -53,8 +71,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task New_conversation(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task New_conversation(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await GalleryTests.OpenRecommendationsAsync(app, window);
         await whole("new-conversation");
@@ -63,8 +81,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Conversation(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Conversation(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var page = await UiPointsGalleryTests.AskWithSourcesAsync(app, window);
         page.Messages[1].ToggleCitationsCommand.Execute(null);
@@ -73,8 +91,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Summary(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Summary(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app, summaries: true);
         await GalleryTests.LinkGalleryAsync(app, seed);
@@ -90,8 +108,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Network(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Network(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app, summaries: true);
         await GalleryTests.LinkGalleryAsync(app, seed);
@@ -113,8 +131,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Share(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Share(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app, summaries: true);
         await GalleryTests.LinkGalleryAsync(app, seed);
@@ -138,8 +156,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Import(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Import(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
         var file = Path.Combine(app.Paths.DataDirectory, "share.html");
@@ -187,8 +205,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Settings(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Settings(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
 
@@ -232,8 +250,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Storage(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Storage(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
         await GalleryTests.GalleryBackupsAsync(app);
@@ -247,8 +265,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Statistics(UiLanguage language) => InAsync(
+    [MemberData(nameof(Looks))]
+    public Task Statistics(Look language) => InAsync(
         language,
         async (app, window, whole) =>
         {
@@ -262,8 +280,8 @@ public class CutOffPagesTests
         GalleryTests.FixedStatistics);
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Workspaces_and_archived(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Workspaces_and_archived(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
@@ -290,8 +308,8 @@ public class CutOffPagesTests
 
     /// <summary>What opens over a page stays inside the window: menus, lists, tips (opened at each size).</summary>
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Menus_and_tips(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Menus_and_tips(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app);
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
@@ -332,8 +350,8 @@ public class CutOffPagesTests
     /// lines, and what stands beside it stays whole. A name that fits only because the test's name is short says nothing.
     /// </summary>
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Longest_workspace_and_titles(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Longest_workspace_and_titles(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
@@ -360,16 +378,16 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Longest_recommended_question(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Longest_recommended_question(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
         await whole("longest-recommended");
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Longest_source_and_tool(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Longest_source_and_tool(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var host = string.Join('.', Enumerable.Repeat("steam-engines", 8));
         app.Search.Default = _ =>
@@ -388,8 +406,8 @@ public class CutOffPagesTests
     });
 
     [AvaloniaTheory]
-    [MemberData(nameof(Languages))]
-    public Task Longest_tool_server(UiLanguage language) => InAsync(language, async (app, window, whole) =>
+    [MemberData(nameof(Looks))]
+    public Task Longest_tool_server(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
         var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
@@ -477,14 +495,16 @@ public class CutOffPagesTests
         }
     }
 
-    private static async Task InAsync(UiLanguage language, Func<DesktopHarness, MainWindow, Whole, Task> scene, Action<IServiceCollection>? overrides = null)
+    private static async Task InAsync(Look look, Func<DesktopHarness, MainWindow, Whole, Task> scene, Action<IServiceCollection>? overrides = null)
     {
+        var language = look.Language;
         var before = CurrentLanguage.Value;
         CurrentLanguage.Set(language);
         var problems = new List<string>();
         try
         {
             await using var app = DesktopHarness.Create(overrides);
+            app.Services.GetRequiredService<Services.TextSize>().Pixels = look.TextSize;
             var window = app.ShowWindow(Sizes[0].Width, Sizes[0].Height, ThemeVariant.Light);
             await scene(app, window, async (name, atEachSize) =>
             {
@@ -496,7 +516,7 @@ public class CutOffPagesTests
                     }
 
                     problems.AddRange(CutOff.In(window).Select(p => $"{name} at {width} × {height}: {p}"));
-                    Screenshots.Capture(window, $"cut-off-{name}-{width}-{(language == UiLanguage.English ? "en" : "zh")}");
+                    Screenshots.Capture(window, $"cut-off-{name}-{width}-{look}");
                 }
 
                 if (atEachSize)
@@ -509,6 +529,7 @@ public class CutOffPagesTests
         finally
         {
             CurrentLanguage.Set(before);
+            Services.TextSize.Apply(TextSizeLevel.Default);
         }
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));

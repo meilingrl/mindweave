@@ -222,6 +222,30 @@ public sealed class ViewSizesUiTests
     }
 
     [AvaloniaFact]
+    public async Task A_window_too_small_for_the_new_zoom_grows_to_the_smallest_size_it_needs()
+    {
+        await using var app = DesktopHarness.Create();
+        try
+        {
+            var window = app.ShowWindow(800, 500);
+            await app.StartWithWorkspaceAsync("火车");
+
+            app.Root.Zoom.ZoomIn(); // 110: 720 × 110% = 792 fits in 800 wide, 480 × 110% = 528 does not fit in 500 high
+            Assert.Equal(800, window.Width);
+            Assert.Equal(528, window.Height, 3);
+
+            app.Root.Zoom.Reset();
+            Assert.Equal(720, window.MinWidth);
+            Assert.Equal(528, window.Height, 3); // Zooming out never shrinks the window.
+            window.Close();
+        }
+        finally
+        {
+            ResetSizes();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task A_menu_opens_at_the_zoom_of_its_window()
     {
         await using var app = DesktopHarness.Create();

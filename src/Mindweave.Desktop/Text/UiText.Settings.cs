@@ -27,7 +27,7 @@ public static partial class UiText
     public static string TextWidthMedium => T("Medium", "中");
     public static string TextWidthNarrow => T("Narrow", "窄");
     public static string TextWidthHint => T("For conversations and summaries. Or drag the edge of the text on their pages.", "用于会话和总结；也可以在页面上拖动正文的边缘。");
-    public static string TextWidthCustom(int pixels) => T($"Dragged to {pixels} px. For conversations and summaries.", $"已拖到 {pixels} 像素，用于会话和总结。");
+    public static string TextWidthCustom(int pixels) => T($"Dragged to {pixels} px.", $"已拖到 {pixels} 像素。");
     public static string TextWidthGripTip => T("Drag to change the text width, double-click for the default", "拖动调整正文宽度，双击恢复默认");
     public static string BoldColourLabel => T("Bold colour", "加粗颜色");
     public static string BoldColourBrown => T("Brown", "棕色");
