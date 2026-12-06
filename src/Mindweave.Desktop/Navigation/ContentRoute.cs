@@ -22,15 +22,23 @@ public interface IRestorableRoute
 }
 
 /// <summary>
+/// A passage a search found (requirements §10.11.3, item 6): characters <paramref name="Start"/> to <paramref name="End"/> of
+/// a message's text (<paramref name="Message"/>) or of a summary's current body (no message). The page opens there and
+/// highlights it.
+/// </summary>
+public sealed record PassageFocus(Mindweave.Core.Conversations.MessageId? Message, int Start, int End);
+
+/// <summary>
 /// A conversation page. <paramref name="SourceOf"/> asks the page to locate and highlight the passage that branch
 /// was created from (return to source); without it the page restores its own reading position. <paramref name="Ask"/>
 /// is a question left open of this conversation's recap, put in the input unsent (requirements §10.10.3); once sent it
-/// counts as asked.
+/// counts as asked. <paramref name="Passage"/> is a passage of one of its messages that a search found, opened and highlighted.
 /// </summary>
 public sealed record ConversationRoute(
     Mindweave.Core.Conversations.ConversationId Id,
     Mindweave.Core.Conversations.ConversationId? SourceOf = null,
-    Mindweave.Application.Recaps.OpenQuestion? Ask = null)
+    Mindweave.Application.Recaps.OpenQuestion? Ask = null,
+    PassageFocus? Passage = null)
     : ContentRoute, IRestorableRoute
 {
     private const string Prefix = "conversation:";
@@ -43,8 +51,11 @@ public sealed record ConversationRoute(
             : null;
 }
 
-/// <summary>A summary node's page; which version is shown is page state, not part of the route.</summary>
-public sealed record SummaryRoute(Mindweave.Core.Summaries.SummaryNodeId Node) : ContentRoute, IRestorableRoute
+/// <summary>
+/// A summary node's page; which version is shown is page state, not part of the route. <paramref name="Passage"/> is a
+/// passage of its current version that a search found, opened and highlighted.
+/// </summary>
+public sealed record SummaryRoute(Mindweave.Core.Summaries.SummaryNodeId Node, PassageFocus? Passage = null) : ContentRoute, IRestorableRoute
 {
     private const string Prefix = "summary:";
 

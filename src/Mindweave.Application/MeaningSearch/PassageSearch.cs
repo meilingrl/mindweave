@@ -39,13 +39,23 @@ public sealed record PassageResult(IReadOnlyList<Passage> Passages, MeaningOutco
     public static PassageResult Empty { get; } = new([], MeaningOutcome.NotUsed);
 }
 
+/// <summary>The user's search for passages (requirements §10.11.3, item 6), as pages use it.</summary>
+public interface IPassageSearch
+{
+    /// <summary>
+    /// The passages of the workspace for <paramref name="query"/>, best first, at most <see cref="PassageSearch.MaxPassages"/>:
+    /// by keyword and, unless <paramref name="byMeaning"/> is false, by meaning (which may wait for the embedding service).
+    /// </summary>
+    Task<PassageResult> SearchAsync(WorkspaceId workspace, string query, bool byMeaning, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// The user's search for passages inside one workspace (requirements §10.11.3, items 5 and 6; architecture §18.4): questions
 /// and answers, current summaries and attachments, by keyword and by meaning, merged by rank. Keyword search alone when there
 /// is no model for search by meaning, nothing indexed yet, or its request failed (<see cref="PassageResult.Outcome"/> says
 /// which). The titles are the page's own and come first, at once; this is what comes below them.
 /// </summary>
-public sealed class PassageSearch(IPassageStore passages, ISummaryStore summaries, MeaningSearchService meaning)
+public sealed class PassageSearch(IPassageStore passages, ISummaryStore summaries, MeaningSearchService meaning) : IPassageSearch
 {
     /// <summary>At most this many passages are shown.</summary>
     public const int MaxPassages = 8;
@@ -62,7 +72,10 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
     /// <summary>Characters of a summary's body scored by keyword (a summary is far shorter).</summary>
     private const int MaxBody = 20_000;
 
-    public async Task<PassageResult> SearchAsync(WorkspaceId workspace, string query, CancellationToken cancellationToken)
+    public Task<PassageResult> SearchAsync(WorkspaceId workspace, string query, CancellationToken cancellationToken) =>
+        SearchAsync(workspace, query, byMeaning: true, cancellationToken);
+
+    public async Task<PassageResult> SearchAsync(WorkspaceId workspace, string query, bool byMeaning, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         query = query.Trim();
@@ -72,7 +85,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         }
 
         var terms = SearchTerms.QueryTerms(query);
-        var byMeaning = meaning.PassagesAsync(workspace, query, Candidates * 2, cancellationToken);
+        var closeInMeaning = byMeaning ? meaning.PassagesAsync(workspace, query, Candidates * 2, cancellationToken) : Task.FromResult(MeaningResult.NotUsed);
 
         // By keyword: each kind ranked on its own, so none crowds the others out of the merge.
         var messages = await passages.FindMessagesAsync(workspace, terms, Candidates, cancellationToken).ConfigureAwait(false);
@@ -90,7 +103,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
             .Select(s => SummaryKey(s.Entry.Current.Id.ToString()))
             .ToList();
 
-        var found = await byMeaning.ConfigureAwait(false);
+        var found = await closeInMeaning.ConfigureAwait(false);
         var closest = new Dictionary<string, MeaningHit>(StringComparer.Ordinal);
         foreach (var hit in found.Hits)
         {

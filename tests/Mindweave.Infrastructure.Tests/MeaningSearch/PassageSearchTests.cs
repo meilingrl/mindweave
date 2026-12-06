@@ -32,6 +32,9 @@ public class PassageSearchTests
         h.Client.Reply(answer);
         var sent = await h.Conversations.StartAsync(h.Workspace, question, attachments, null, Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
+
+        // The place of a passage, and what is indexed with it, is the conversation's title, written after the answer.
+        await h.TitleEndedAsync(sent.Conversation);
         var asked = (await h.Conversations.LoadAsync(sent.Conversation, Ct))!.Messages.Single(m => m.Role == MessageRole.User).Id;
         return (sent.Conversation, asked, sent.Answer!.Value);
     }

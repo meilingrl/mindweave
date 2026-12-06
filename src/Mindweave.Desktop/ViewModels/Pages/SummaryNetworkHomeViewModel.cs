@@ -22,9 +22,10 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 /// <see cref="SummaryNetworkSession"/>, so the viewport and selection survive reading a summary and coming back. A list
 /// of the same conversations stays available for keyboard and screen-reader use.
 /// </summary>
-public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDisposable
+public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDisposable, Conversations.IAttachmentViewerHost
 {
     private readonly ISummaries _summaries;
+    private readonly Application.Models.IModelSettings _models;
     private readonly IConversations _conversations;
     private readonly IWorkbenchNavigator _navigator;
     private readonly SerialRefresh _load;
@@ -61,7 +62,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         ILinkSuggestions suggestions,
         ShareRequests share,
         Application.Recaps.IRecaps recaps,
-        Application.Preferences.IRecapSettings recapSettings)
+        Application.Preferences.IRecapSettings recapSettings,
+        Application.MeaningSearch.IPassageSearch passages,
+        Application.Models.IModelSettings models,
+        Application.Resources.IResources resources)
         : base(SummaryNetworkHomeRoute.Instance)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -110,10 +114,35 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recommendations.Changed += OnRecommendationsChanged;
         _recommendationSettings.Changed += OnRecommendationSettingsChanged;
 
+        // The search box finds passages too while a model for search by meaning is chosen (requirements §10.11.3, item 6).
+        Search = new NetworkSearch(passages, Workspace.Id, PlaceOf, OpenPassageAsync);
+        AttachmentViewer = new Conversations.AttachmentViewer(resources);
+        _models = models;
+        _models.Changed += OnModelsChanged;
+        SearchFollowed = FollowModelAsync();
+
         Loaded = _load.Request();
     }
 
     public Workspace Workspace { get; }
+
+    /// <summary>The search box's results in the details' place: titles, then passages (prototypes/passage-search, direction A).</summary>
+    public NetworkSearch Search { get; }
+
+    /// <summary>An attachment opened from a passage the search found.</summary>
+    public Conversations.AttachmentViewer AttachmentViewer { get; }
+
+    /// <summary>Whether search by meaning is on was last read (tests).</summary>
+    internal Task SearchFollowed { get; private set; }
+
+    /// <summary>
+    /// The results take the details' place: the box finds passages too, it holds words, and nothing is selected (a dot
+    /// selected from the results or the canvas shows its details; Enter or a click on empty canvas brings the results back).
+    /// </summary>
+    public bool ShowsSearch => Search.IsOn && SearchText.Trim().Length > 0 && !HasSelection;
+
+    /// <summary>The overview (title, hint, link suggestions) while nothing is selected and no search shows.</summary>
+    public bool ShowsOverview => !HasSelection && !ShowsSearch;
 
     public SummaryNetworkSession Session { get; }
 
@@ -191,7 +220,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// Folded away they stay hidden, except for what can be done nowhere else and was just asked for: the keyboard picker,
     /// a recommended node clicked, a link suggestion clicked.
     /// </summary>
-    public bool ShowsDetails => !IsEmpty && (!Details.IsCollapsed || ShowsLinkPicker || SelectedRecommendation is not null || HighlightedSuggestion is not null);
+    public bool ShowsDetails => !IsEmpty && (!Details.IsCollapsed || ShowsLinkPicker || SelectedRecommendation is not null || HighlightedSuggestion is not null || ShowsSearch);
 
     /// <summary>Folded away: a button at the canvas's corner brings the details back.</summary>
     public bool ShowsDetailsButton => !IsEmpty && !ShowsDetails;
@@ -225,7 +254,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
 
     /// <summary>The selected recommended node, shown in the details instead of a summary; null otherwise.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsDetails), nameof(ShowsDetailsButton))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsDetails), nameof(ShowsDetailsButton), nameof(ShowsSearch), nameof(ShowsOverview))]
     public partial RecommendedNodeView? SelectedRecommendation { get; private set; }
 
     /// <summary>A summary or a recommended node is selected (the hint in the details panel goes).</summary>
@@ -269,7 +298,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsDetail), nameof(ShowsLinkPicker), nameof(PickHint), nameof(ShowsLinksSection), nameof(ShowsDetails), nameof(ShowsDetailsButton))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsDetail), nameof(ShowsLinkPicker), nameof(PickHint), nameof(ShowsLinksSection), nameof(ShowsDetails), nameof(ShowsDetailsButton), nameof(ShowsSearch), nameof(ShowsOverview))]
     public partial NodeDetail? Selected { get; private set; }
 
     /// <summary>The details offer links and "关联到…", but not for a dot without a summary.</summary>
@@ -693,15 +722,122 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private void Find()
     {
-        var text = SearchText.Trim();
-        var found = FindMatches();
-        if ((Nodes.FirstOrDefault(n => found.Contains(n.Id) && Holds(n.ShortTitle, text)) ?? Nodes.FirstOrDefault(n => found.Contains(n.Id))) is not { } match)
+        var match = FirstMatch();
+        if (Search.IsOn)
+        {
+            // With search by meaning, Enter keeps the results in view: the first title is brought to the centre, not
+            // selected, and the passages are searched.
+            if (match is not null)
+            {
+                Session.Viewport = new Viewport(match.X, match.Y, Session.Viewport?.Zoom ?? 1);
+                ViewChanged?.Invoke(this, false);
+            }
+
+            Select(null);
+            _ = Search.SearchAsync(SearchText);
+            UpdateSearch();
+            return;
+        }
+
+        if (match is null)
         {
             return;
         }
 
         Session.Viewport = new Viewport(match.X, match.Y, Session.Viewport?.Zoom ?? 1);
         Select(match.Id);
+    }
+
+    /// <summary>The first title the words match, by the name it shows before any other title.</summary>
+    private NodeView? FirstMatch()
+    {
+        var text = SearchText.Trim();
+        var found = FindMatches();
+        return Nodes.FirstOrDefault(n => found.Contains(n.Id) && Holds(n.ShortTitle, text)) ?? Nodes.FirstOrDefault(n => found.Contains(n.Id));
+    }
+
+    /// <summary>A title in the results: its dot is brought to the centre and selected, as Enter does without search by meaning.</summary>
+    private void SelectTitle(ConversationId id)
+    {
+        if (Nodes.FirstOrDefault(n => n.Id == id) is { } node)
+        {
+            Session.Viewport = new Viewport(node.X, node.Y, Session.Viewport?.Zoom ?? 1);
+            Select(node.Id);
+        }
+    }
+
+    /// <summary>Escape in the search box, or its clear button: the search ends.</summary>
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
+    /// <summary>The name a passage's place shows: its dot's, as the canvas labels it, or its attachment's.</summary>
+    private string PlaceOf(Application.MeaningSearch.Passage passage)
+    {
+        var dot = passage.Conversation ?? (passage.Summary is { } summary && _dotOf.TryGetValue(summary, out var of) ? of : null);
+        if (dot is { } id && Nodes.FirstOrDefault(n => n.Id == id) is { } node)
+        {
+            return node.ShortTitle;
+        }
+
+        return passage.Place.Length > 0 ? passage.Place : passage.Kind == Application.MeaningSearch.PassageKind.Attachment ? UiText.PastedTextName : UiText.NewConversation;
+    }
+
+    /// <summary>
+    /// The jump of a passage: a question or answer opens its conversation there, a summary opens at the passage, each with
+    /// it highlighted; an attachment opens in the viewer over this page at the passage.
+    /// </summary>
+    private Task OpenPassageAsync(Application.MeaningSearch.Passage passage)
+    {
+        switch (passage)
+        {
+            case { Conversation: { } conversation, Message: { } message }:
+                _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(conversation, Passage: new PassageFocus(message, passage.Start, passage.End))));
+                return Task.CompletedTask;
+            case { Summary: { } summary }:
+                _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(summary, new PassageFocus(null, passage.Start, passage.End))));
+                return Task.CompletedTask;
+            case { Resource: { } resource }:
+                return AttachmentViewer.OpenPassageAsync(resource, PlaceOf(passage), passage.Start, passage.End);
+            default:
+                return Task.CompletedTask;
+        }
+    }
+
+    private void OnModelsChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            _dispatcher.Post(() => SearchFollowed = FollowModelAsync());
+        }
+    }
+
+    private async Task FollowModelAsync()
+    {
+        var on = await _models.GetEmbeddingAsync(CancellationToken.None) is not null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        Search.IsOn = on;
+        UpdateSearch();
+    }
+
+    private void UpdateSearch()
+    {
+        OnPropertyChanged(nameof(ShowsSearch));
+        OnPropertyChanged(nameof(ShowsOverview));
+        OnPropertyChanged(nameof(ShowsDetails));
+        OnPropertyChanged(nameof(ShowsDetailsButton));
+    }
+
+    /// <summary>The titles in the results follow the dots the words match, the ones whose shown name holds them first.</summary>
+    private void ShowTitles()
+    {
+        var text = SearchText.Trim();
+        Search.ShowTitles(
+            Nodes.Where(n => Matches.Contains(n.Id)).OrderBy(n => Holds(n.ShortTitle, text) ? 0 : 1).Select(n => (n.Id, n.ShortTitle)),
+            SelectTitle);
     }
 
     /// <summary>Only the viewport changes; no node moves.</summary>
@@ -764,6 +900,17 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     partial void OnSearchTextChanged(string value)
     {
         Matches = FindMatches();
+        ShowTitles();
+        if (value.Trim().Length == 0)
+        {
+            Search.Clear();
+        }
+        else
+        {
+            Search.WordsChanged(value);
+        }
+
+        UpdateSearch();
         ViewChanged?.Invoke(this, false);
     }
 
@@ -808,6 +955,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recapSettings.Changed -= OnRecapSettingsChanged;
         RecommendationHints.PropertyChanged -= OnRecommendationHintsChanged;
         RecapHints.PropertyChanged -= OnRecapHintsChanged;
+        _models.Changed -= OnModelsChanged;
+        Search.Dispose();
 
         DetachSuggestions();
     }
@@ -1114,6 +1263,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         ShowLinksOfSelected();
         LoadRecap();
         Matches = FindMatches();
+        ShowTitles();
         ViewChanged?.Invoke(this, Session.Viewport is null);
 
         // Opened, or its conversations changed: the recommendations look whether §10.3.2 asks for new ones. A page that

@@ -158,6 +158,40 @@ public sealed partial class AttachmentViewer(IResources? resources) : ViewModelB
         }
     }
 
+    /// <summary>
+    /// Opens an attachment at a passage a search found (requirements §10.11.3, item 6): its text, characters
+    /// <paramref name="start"/> to <paramref name="end"/> highlighted and scrolled to.
+    /// </summary>
+    public async Task OpenPassageAsync(Core.Resources.ResourceId resource, string title, int start, int end)
+    {
+        var ticket = Interlocked.Increment(ref _opening);
+        Title = title;
+        Info = string.Empty;
+        Text = null;
+        Image = null;
+        Note = null;
+        Highlight = null;
+        SourceUrl = null;
+        IsConfirmingOpen = false;
+        IsAddressOnly = false;
+        IsOpen = true;
+        if (resources is null || await resources.GetAsync(resource, CancellationToken.None) is not { } stored || ticket != _opening)
+        {
+            return;
+        }
+
+        var r = stored.Resource;
+        var paste = r.Origin == Core.Resources.ResourceOrigin.Paste;
+        Title = r.Name ?? UiText.PastedTextName;
+        Info = $"{UiText.AttachmentType(r.MediaType, paste)} · {(stored.Text is { } shown && paste ? UiText.AttachmentSize(shown.Length) : UiText.ByteSize(r.Size))}";
+        Text = stored.Text;
+        Note = stored.TextTruncated ? UiText.TruncatedNote : null;
+        if (stored.Text is { } text && start >= 0 && end <= text.Length && start < end)
+        {
+            Highlight = (start, end);
+        }
+    }
+
     [RelayCommand]
     private void AskToOpen() => IsConfirmingOpen = SourceUrl is not null;
 

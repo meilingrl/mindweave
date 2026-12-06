@@ -30,4 +30,5 @@ MINDWEAVE_SCREENSHOT_DIR=prototypes/passage-search/screenshots \
 
 ## Chosen
 
-(Waiting for the owner.)
+A, the results in the details panel (the owner, 2026-12-06). As built, `PassageSearchPanelShots` (category Trial)
+draws the real panel with `MINDWEAVE_SCREENSHOT_DIR` set.
