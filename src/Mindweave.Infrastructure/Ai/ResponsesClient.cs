@@ -12,8 +12,8 @@ namespace Mindweave.Infrastructure.Ai;
 
 /// <summary>
 /// The adapter for the Responses protocol (requirements §10.11.2, item 6; architecture §7.5): streaming text, tool calls,
-/// images, reasoning and token counts, as the other adapters give them. Written against the HTTP interface like them, sharing
-/// their reader, time limits and error handling.
+/// images, reasoning and token counts, as the other adapters give them. Written against the HTTP interface like them, on the
+/// same transport (<see cref="AiHttp"/>).
 /// <list type="bullet">
 /// <item>Stateless: every request carries the whole conversation, with <c>store: false</c> and no
 /// <c>previous_response_id</c>; no tool runs on the provider's side. Mindweave keeps the conversation itself.</item>
@@ -29,33 +29,10 @@ namespace Mindweave.Infrastructure.Ai;
 /// </summary>
 public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) : IChatClient
 {
-    public async IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await using var events = StreamCoreAsync(request, apiKey, cancellationToken).GetAsyncEnumerator(cancellationToken);
-        while (true)
-        {
-            ChatStreamEvent item;
-            try
-            {
-                if (!await events.MoveNextAsync().ConfigureAwait(false))
-                {
-                    yield break;
-                }
-
-                item = events.Current;
-            }
-            catch (ChatClientException ex)
-            {
-                throw ChatCompletionsClient.Redacted(ex, apiKey);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                throw ChatCompletionsClient.Unexpected(ex, apiKey);
-            }
-
-            yield return item;
-        }
+        return AiHttp.Guarded(StreamCoreAsync(request, apiKey, cancellationToken), apiKey, cancellationToken);
     }
 
     /// <summary>The service's model list, as for Chat Completions (the same <c>/models</c>).</summary>
@@ -65,12 +42,13 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
     private async IAsyncEnumerable<ChatStreamEvent> StreamCoreAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var response = await SendAsync(request, apiKey, cancellationToken).ConfigureAwait(false);
-        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, ChatCompletionsClient.ProviderRequestId(response));
+        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, AiHttp.ProviderRequestId(response));
 
-        var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var reader = new SseReader(source);
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        reader.LineRead = () => idle.CancelAfter(options.IdleTimeout);
+        using var events = await AiHttp.Events.OpenAsync(response, options.IdleTimeout, cancellationToken).ConfigureAwait(false);
+        if (events.Whole is not null)
+        {
+            yield break;
+        }
 
         // Calls and reasoning items by their item ID (or, for a server that sends none, by their place in the output).
         var calls = new Dictionary<string, Call>(StringComparer.Ordinal);
@@ -80,8 +58,7 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
         var completed = false;
         while (true)
         {
-            idle.CancelAfter(options.IdleTimeout);
-            var data = await ChatCompletionsClient.ReadAsync(reader, completed, idle.Token, cancellationToken).ConfigureAwait(false);
+            var data = await events.NextAsync(completed).ConfigureAwait(false);
             if (data is null || data == "[DONE]")
             {
                 yield break;
@@ -168,30 +145,7 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
         }
 
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        using var firstByte = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        firstByte.CancelAfter(options.FirstByteTimeout);
-        HttpResponseMessage? response = null;
-        try
-        {
-            response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, firstByte.Token).ConfigureAwait(false);
-            await ChatCompletionsClient.ThrowIfFailedAsync(response, firstByte.Token).ConfigureAwait(false);
-            return response;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Timeout, "The service did not start answering in time.");
-        }
-        catch (HttpRequestException ex)
-        {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Network, ChatCompletionsClient.Unreachable(request.Model.BaseUrl, ex), ex);
-        }
-        catch
-        {
-            response?.Dispose();
-            throw;
-        }
+        return await AiHttp.SendAsync(http, message, request.Model.BaseUrl, options.FirstByteTimeout, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The request body (internal for tests).</summary>
@@ -283,7 +237,7 @@ public sealed class ResponsesClient(HttpClient http, ChatClientOptions options) 
                 ["type"] = "function",
                 ["name"] = t.Name,
                 ["description"] = t.Description,
-                ["parameters"] = ChatCompletionsClient.SchemaOf(t),
+                ["parameters"] = ToolSchema.Of(t),
             })]);
             body["tool_choice"] = "auto";
         }

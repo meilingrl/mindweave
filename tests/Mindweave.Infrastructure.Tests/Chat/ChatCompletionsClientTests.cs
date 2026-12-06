@@ -290,7 +290,7 @@ public class ChatCompletionsClientTests
     [InlineData("HTTP 400: max_tokens is too large: your request has 8000 input tokens (30000 > 32768 - 8000)", null)]
     [InlineData("HTTP 400: max_tokens must be less than or equal to 4096", 4096)]
     public void Only_a_round_output_limit_is_taken_from_the_message(string detail, int? expected) =>
-        Assert.Equal(expected, ChatCompletionsClient.StatedLimit(detail, 16_384));
+        Assert.Equal(expected, AiHttp.StatedLimit(detail, 16_384));
 
     [Fact]
     public async Task A_service_that_rejects_the_usage_option_is_asked_again_without_it()
@@ -610,7 +610,7 @@ public class ChatCompletionsClientTests
         Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5"], await client.ListModelsAsync("https://api.anthropic.com/v1/", Key, Ct));
         Assert.Equal("https://api.anthropic.com/v1/models?limit=1000", seen!.RequestUri!.ToString());
         Assert.Equal([Key], seen.Headers.GetValues("x-api-key"));
-        Assert.Equal([ChatCompletionsClient.AnthropicVersion], seen.Headers.GetValues("anthropic-version"));
+        Assert.Equal([MessagesClient.Version], seen.Headers.GetValues("anthropic-version"));
         Assert.Null(seen.Headers.Authorization);
 
         // Any other service: the bearer key, no Anthropic headers, no page size.
