@@ -35,6 +35,39 @@ public class FailureDetailsTests
         Assert.NotNull(found.At);
     }
 
+    /// <summary>
+    /// Low finding tests-3: the fake service streams as a real one does (status and request ID first, usage after the
+    /// finish), and a completed answer's record keeps all three.
+    /// </summary>
+    [Fact]
+    public async Task A_completed_answer_records_the_status_request_id_and_the_usage_sent_after_the_finish()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.PromptTokens = _ => 120;
+        h.Client.CompletionTokens = _ => 30;
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.SettleAsync(sent.Conversation);
+
+        var row = await h.Database.ReadAsync(
+            c =>
+            {
+                using var cmd = c.Command(null, """
+                    SELECT r.http_status, r.provider_request_id, r.prompt_tokens, r.completion_tokens
+                    FROM ai_request r JOIN generation_task t ON t.id = r.task_id
+                    WHERE t.target_message_id = $id;
+                    """, ("$id", sent.Answer!.Value.ToString()));
+                using var reader = cmd.ExecuteReader();
+                Assert.True(reader.Read());
+                return (reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3));
+            },
+            Ct);
+        Assert.Equal(200L, row.Item1);
+        Assert.StartsWith("fake_req_", row.Item2, StringComparison.Ordinal);
+        Assert.Equal((120L, 30L), (row.Item3, row.Item4));
+    }
+
     [Fact]
     public async Task An_answer_whose_request_left_no_record_still_names_its_model()
     {
