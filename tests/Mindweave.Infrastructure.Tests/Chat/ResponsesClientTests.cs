@@ -173,6 +173,7 @@ public class ResponsesClientTests
     [Theory]
     [InlineData("""{"type":"response.failed","response":{"status":"failed","error":{"code":"server_error","message":"The server had an error"}}}""", GenerationErrorKind.ServerError)]
     [InlineData("""{"type":"error","code":"rate_limit_exceeded","message":"Slow down"}""", GenerationErrorKind.QuotaOrRateLimited)]
+    [InlineData("""{"type":"error","code":"model_not_found","message":"The model does not exist"}""", GenerationErrorKind.ModelNotFound)]
     public async Task A_failure_in_the_stream_fails_the_request_with_its_kind(string failure, GenerationErrorKind kind)
     {
         var handler = new Recorder(_ => Stream(Sse("""{"type":"response.created","response":{"status":"in_progress"}}""", failure)));

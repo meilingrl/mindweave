@@ -44,13 +44,14 @@ public static partial class UiText
         GenerationErrorKind.CompressionFailed => T("Retry; if it keeps failing, start a branch with less context.", "请重试；如果一直失败，可以从较短的上下文开分支。"),
         GenerationErrorKind.OutputLimit => T("Raise the output limit in the model connection, or ask the model to continue.", "可以在模型连接中调高输出上限，或让模型接着写。"),
         GenerationErrorKind.ContentFiltered => T("Rephrase the question, or ask another model.", "请换个说法，或换一个模型提问。"),
+        GenerationErrorKind.ModelNotFound => T("Check the model name and the service address in the model connection.", "请在模型连接中检查模型名称和服务地址。"),
         _ => null,
     };
 
     /// <summary>Whether the model connection is where <paramref name="kind"/> is fixed (the block links there).</summary>
     public static bool FixedInModelConnection(GenerationErrorKind kind) =>
         kind is GenerationErrorKind.Unauthorized or GenerationErrorKind.ContextTooLong or GenerationErrorKind.InvalidResponse
-            or GenerationErrorKind.NotConfigured or GenerationErrorKind.OutputLimit;
+            or GenerationErrorKind.NotConfigured or GenerationErrorKind.OutputLimit or GenerationErrorKind.ModelNotFound;
 
     /// <summary>What to do about a failed web search, one sentence; null when its text already says it.</summary>
     public static string? SearchFailureAdvice(SearchFailureKind? kind) => kind switch
