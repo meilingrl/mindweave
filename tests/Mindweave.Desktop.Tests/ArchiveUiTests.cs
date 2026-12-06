@@ -328,6 +328,10 @@ public class ArchiveUiTests
         await list.ArchiveSelectedCommand.ExecuteAsync(null);
         Assert.Equal(UiText.ArchivePartlyStored(1), list.SelectionNotice);
         Assert.Contains("已归档 1 个会话", list.SelectionNotice, StringComparison.Ordinal);
+
+        // The one archived leaves the list; the one refused stays, still selected.
+        await UiWait.UntilAsync(() => list.Items.Count == 1);
+        Assert.True(list.Items[0].IsChecked);
         window.UpdateLayout();
         Screenshots.Capture(window, "fixes-9-archive-partly");
     }

@@ -384,6 +384,7 @@ public class BranchUiTests
         Assert.True(answer.BranchButton.IsEffectivelyVisible);
         Assert.False(answer.BranchButton.IsEnabled);
         Assert.Equal(UiText.CreatingBranch, BranchLabel(answer));
+        Assert.Null(root.BranchNotice);
         Screenshots.Capture(window, "fixes-1-branch-creating");
         Assert.False(await root.CreateBranchAsync(Assert.IsType<Mindweave.Core.Branches.BranchSelection>(answer.CaptureSelection())));
         Assert.Equal(2, branching.Calls);

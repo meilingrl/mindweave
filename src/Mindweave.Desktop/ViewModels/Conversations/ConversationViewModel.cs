@@ -341,6 +341,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         }
 
         IsCreatingBranch = true;
+        BranchNotice = null;
         BranchOutcome outcome;
         try
         {
