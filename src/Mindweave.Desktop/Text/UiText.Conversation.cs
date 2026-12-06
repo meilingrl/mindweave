@@ -27,6 +27,14 @@ public static partial class UiText
     public static string MarkerNewAnswer => T("New answer", "有新回答");
     public static string CreateBranch => T("Create branch", "创建分支");
 
+    /// <summary>The selection's card while the branch is being written.</summary>
+    public static string CreatingBranch => T("Creating branch…", "正在创建分支…");
+
+    /// <summary>The selection could not be read as a passage of the answer, so no branch was made from it.</summary>
+    public static string SelectionCannotBranch => T(
+        "This selection can’t be used for a branch. Select the text again.",
+        "这段选区无法用来创建分支，请重新选择。");
+
     /// <summary>The second action beside a selection in an answer (requirements §10.11.1).</summary>
     public static string Quote => T("Quote", "引用");
 
