@@ -940,19 +940,45 @@ internal static class SchemaMigrations
             CREATE UNIQUE INDEX embedding_by_resource ON embedding (resource_id, part) WHERE resource_id IS NOT NULL;
             CREATE INDEX embedding_by_workspace ON embedding (workspace_id, model);
             """),
-        Migration.Sql(29, "working placeholder for the node_layout drop", """
-            -- WORKING PLACEHOLDER on the 延伸 task branch only: v29 belongs to the node_layout drop (D-038), which merges first
-            -- and replaces this step. It must never reach main as it is.
+        Migration.Sql(29, "the earlier network's node positions dropped", """
+            -- The saved node positions of the earlier summary-only network view (v7) have not been read or written since 0.6.0;
+            -- explorations keep their places in exploration_place (v18). Dropped as D-038 put off; the index goes with the table.
+            -- IF EXISTS: data rebuilt by hand as an older version without it (a test's rollback) still upgrades.
+            DROP TABLE IF EXISTS node_layout;
+            """),
+        Migration.Sql(30, "summary versions that cover branches", """
+            -- Return and review, increment 5 (requirements §10.10.6; architecture "SummaryVersion"): a summary version made with
+            -- its conversation's branches records each branch it covers and the range fixed in it when the request was accepted,
+            -- the branch's messages up to to_seq (NULL: the branch had no finished message yet). shortened is 1 when the branch
+            -- went to the model as its summary or recap because the whole did not fit. A version with no rows covers its
+            -- conversation alone. The branch is an identity only, with no foreign key: a covered branch may be deleted later,
+            -- and the summary keeps its text while its range says the branch is gone. The rows go with their version; an edit
+            -- copies its baseline's rows.
+            CREATE TABLE summary_version_branch (
+                version_id      TEXT    NOT NULL REFERENCES summary_version (id) ON DELETE CASCADE,
+                conversation_id TEXT    NOT NULL,
+                to_seq          INTEGER CHECK (to_seq IS NULL OR to_seq >= 0),
+                shortened       INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+                PRIMARY KEY (version_id, conversation_id)
+            ) STRICT, WITHOUT ROWID;
+            CREATE INDEX summary_version_branch_by_conversation ON summary_version_branch (conversation_id);
+            """),
+
+        Migration.Sql(31, "a failure for a model or address not found", """
+            -- A request the service answers with "not found" (HTTP 404, or its own model-not-found code) is now stored with the
+            -- error kind 'model_not_found' (owner, 2026-12-06 and 2026-12-07). Nothing changes shape; the version rises so that
+            -- a build before this one, which cannot read that kind, does not open the data.
             SELECT 1;
             """),
-        Migration.Sql(30, "recommended nodes asked for on a dot", """
+
+        Migration.Sql(32, "recommended nodes asked for on a dot", """
             -- Return and review, increment 4 (requirements §10.10.5, architecture "Recommendation"): “延伸” (Extend) on a dot asks
             -- for recommended nodes beside it. Such a row records the dot it was asked for (extends_conversation_id), and its
             -- basis is the dot's summary (basis_node_id) or, when the dot has none, its conversation with its recap
             -- (basis_node_id NULL). Automatic nodes and questions have no dot. The rows go with their dot's conversation, with
             -- a basis summary, and with the workspace. The table is rebuilt, because only a rebuild can relax a CHECK; nothing
             -- references it. The rowids are kept: they order rows made at the same moment.
-            CREATE TABLE recommendation_v30 (
+            CREATE TABLE recommendation_v32 (
                 id                      TEXT    NOT NULL PRIMARY KEY,
                 workspace_id            TEXT    NOT NULL REFERENCES workspace (id) ON DELETE CASCADE,
                 kind                    TEXT    NOT NULL CHECK (kind IN ('question', 'node')),
@@ -969,10 +995,10 @@ internal static class SchemaMigrations
                 CHECK (kind = 'node' OR extends_conversation_id IS NULL),
                 CHECK (state <> 'ignored' OR reason IS NULL)
             ) STRICT;
-            INSERT INTO recommendation_v30 (rowid, id, workspace_id, kind, question, reason, basis_node_id, generation_id, generated_at, seq, state, updated_at)
+            INSERT INTO recommendation_v32 (rowid, id, workspace_id, kind, question, reason, basis_node_id, generation_id, generated_at, seq, state, updated_at)
             SELECT rowid, id, workspace_id, kind, question, reason, basis_node_id, generation_id, generated_at, seq, state, updated_at FROM recommendation;
             DROP TABLE recommendation;
-            ALTER TABLE recommendation_v30 RENAME TO recommendation;
+            ALTER TABLE recommendation_v32 RENAME TO recommendation;
             CREATE INDEX recommendation_by_workspace ON recommendation (workspace_id, kind, state);
             CREATE INDEX recommendation_by_basis ON recommendation (basis_node_id) WHERE basis_node_id IS NOT NULL;
             CREATE INDEX recommendation_by_dot ON recommendation (extends_conversation_id) WHERE extends_conversation_id IS NOT NULL;

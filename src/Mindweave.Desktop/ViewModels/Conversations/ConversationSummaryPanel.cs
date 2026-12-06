@@ -69,14 +69,27 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
     [ObservableProperty]
     public partial string? SummaryNotice { get; private set; }
 
+    /// <summary>
+    /// The conversation has a branch that is not archived: “总结” offers its two scopes in a menu, the conversation alone or
+    /// with all its branches (requirements §10.10.6); without one it summarizes the conversation at once, as before.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasBranchesToCover { get; set; }
+
     private bool CanSummarize() => !_isStorageBlocked();
 
     /// <summary>Summarize the conversation as it is now; it can be done at any stage and chatting continues (§6.4).</summary>
     [RelayCommand(CanExecute = nameof(CanSummarize))]
-    internal async Task SummarizeAsync()
+    internal Task SummarizeAsync() => SummarizeAsync(SummaryScope.Conversation);
+
+    /// <summary>Summarize the conversation with all its branches (requirements §10.10.6).</summary>
+    [RelayCommand(CanExecute = nameof(CanSummarize))]
+    internal Task SummarizeWithBranchesAsync() => SummarizeAsync(SummaryScope.WithBranches);
+
+    private async Task SummarizeAsync(SummaryScope scope)
     {
-        var outcome = await _summaries.SummarizeAsync(_conversation, CancellationToken.None);
-        SummaryNotice = outcome.Rejection is { } rejection ? UiText.SummarizeRejected(rejection) : null;
+        var outcome = await _summaries.SummarizeAsync(_conversation, scope, CancellationToken.None);
+        SummaryNotice = outcome.Rejection is not null ? UiText.SummarizeRejected(outcome) : null;
         await LoadAsync();
     }
 
@@ -103,6 +116,7 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
         }
 
         SummarizeCommand.NotifyCanExecuteChanged();
+        SummarizeWithBranchesCommand.NotifyCanExecuteChanged();
     }
 
     internal async Task LoadAsync()

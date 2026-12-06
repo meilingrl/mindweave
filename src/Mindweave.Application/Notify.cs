@@ -25,7 +25,11 @@ public static partial class Notify
         {
             try
             {
-                handler(sender, EventArgs.Empty);
+                // A run's held language stays with the run; the subscriber speaks the interface's.
+                using (Languages.CurrentLanguage.Release())
+                {
+                    handler(sender, EventArgs.Empty);
+                }
             }
 #pragma warning disable CA1031 // A subscriber's failure is logged; it must not reach the code that raised the event.
             catch (Exception ex)
@@ -47,7 +51,10 @@ public static partial class Notify
         {
             try
             {
-                handler(sender, args);
+                using (Languages.CurrentLanguage.Release())
+                {
+                    handler(sender, args);
+                }
             }
 #pragma warning disable CA1031 // A subscriber's failure is logged; it must not reach the code that raised the event.
             catch (Exception ex)

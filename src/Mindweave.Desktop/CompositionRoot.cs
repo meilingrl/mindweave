@@ -44,8 +44,17 @@ public static class CompositionRoot
         services.AddLogging(builder =>
         {
             builder.SetMinimumLevel(LogLevel.Information);
-            builder.AddProvider(logging ?? new FileLoggerProvider(paths.LogDirectory, TimeProvider.System, secrets));
+            if (logging is not null)
+            {
+                builder.AddProvider(logging); // The caller's: it outlives this session.
+            }
         });
+        if (logging is null)
+        {
+            // Made by the container, so the session's end closes the file (architecture-7); an instance handed in is not.
+            services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogDirectory, TimeProvider.System, secrets));
+        }
+
         AddOverrides(services, overrides, view: false);
         services.AddMindweaveInfrastructure(paths);
         var stamp = BuildStamp.Read(typeof(CompositionRoot).Assembly);
@@ -124,6 +133,24 @@ public static class CompositionRoot
     }
 
     /// <summary>What a view provider registers itself (for tests that look at every view service).</summary>
+    /// <summary>
+    /// The dialogs over the window, each also registered as an <see cref="IWindowDialog"/> (health check C1-5). A dialog the
+    /// root holds and this list misses fails <c>CompositionTests</c>.
+    /// </summary>
+    internal static readonly IReadOnlyList<Type> WindowDialogs =
+    [
+        typeof(WorkspaceDeletionViewModel),
+        typeof(ConversationDeletionViewModel),
+        typeof(BackupRestoreViewModel),
+        typeof(BackupDeletionViewModel),
+        typeof(EraseViewModel),
+        typeof(EraseAllViewModel),
+        typeof(ShareViewModel),
+        typeof(ImportViewModel),
+        typeof(ManualBackupViewModel),
+        typeof(DiagnosticPackageViewModel),
+    ];
+
     internal static IReadOnlyList<ServiceDescriptor> ViewRegistrations()
     {
         var services = new ServiceCollection();
@@ -149,6 +176,11 @@ public static class CompositionRoot
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ManualBackupViewModel>();
         services.AddSingleton<DiagnosticPackageViewModel>();
+        foreach (var dialog in WindowDialogs)
+        {
+            services.AddSingleton(typeof(IWindowDialog), sp => sp.GetRequiredService(dialog));
+        }
+
         services.AddSingleton<ConversationListViewModel>();
         services.AddSingleton<RootViewModel>();
         services.AddSingleton<IRootNavigator>(sp => sp.GetRequiredService<RootViewModel>());

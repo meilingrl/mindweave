@@ -32,4 +32,11 @@ public interface ISummaryNetworkStore
 
     /// <summary>Number of questions (user messages) per conversation of the workspace; conversations without any are absent.</summary>
     Task<IReadOnlyDictionary<ConversationId, int>> QuestionCountsAsync(WorkspaceId workspace, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The whole first question of each conversation of the workspace whose first question is longer than
+    /// <see cref="ConversationRules.FirstQuestionExcerptLength"/>, which a list of conversations cuts there; the details
+    /// of a dot show it whole.
+    /// </summary>
+    Task<IReadOnlyDictionary<ConversationId, string>> LongFirstQuestionsAsync(WorkspaceId workspace, CancellationToken cancellationToken);
 }

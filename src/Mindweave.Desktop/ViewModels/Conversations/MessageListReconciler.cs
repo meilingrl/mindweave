@@ -13,7 +13,7 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// still valid keeps its control, so a selection, a highlighted source or the layout being read survives a reload
 /// (a title arriving, a branch being made). Only new messages are added, and an answer that was live and is now
 /// stored as finished is replaced, so its view switches from the live builder to the stored text that anchors are
-/// captured against.
+/// captured against. So is an answer shown unfinished from storage with nothing live behind it.
 /// </summary>
 internal static class MessageListReconciler
 {
@@ -74,7 +74,10 @@ internal static class MessageListReconciler
             }
 
             var item = i < items.Count && items[i].Id == message.Id ? items[i] : null;
-            if (item is not null && item.IsLive && message.IsFinished)
+
+            // An unfinished view without a live state: read before its run ended, its live state asked for after the
+            // coordinator let it go. Nothing would ever move it on, so it is replaced as a live one is.
+            if (item is not null && (item.IsLive || item.IsInProgress) && message.IsFinished)
             {
                 item.Dispose();
                 item = null;

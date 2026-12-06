@@ -239,6 +239,42 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
             },
             cancellationToken);
 
+    public Task<IReadOnlyList<DescendantBranch>> ListVisibleDescendantsAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<DescendantBranch>>(
+            connection =>
+            {
+                using var command = connection.Command(null, $"""
+                    SELECT s.child_id, s.parent_id, c.title, s.quote, s.created_at
+                    FROM branch_context_range r
+                    JOIN branch_source s ON s.child_id = r.child_id
+                    JOIN conversation c ON c.id = r.child_id
+                    WHERE r.ancestor_id = $root AND NOT {SqliteArchive.HiddenCondition("r.child_id")}
+                    ORDER BY s.created_at, s.rowid;
+                    """, ("$root", conversation.ToString()));
+                using var reader = command.ExecuteReader();
+                var found = new List<DescendantBranch>();
+                while (reader.Read())
+                {
+                    found.Add(new(ConversationId.Parse(reader.GetString(0)), ConversationId.Parse(reader.GetString(1)), reader.NullableString(2), reader.NullableString(3), reader.Time(4)));
+                }
+
+                // Depth first from the root, so each branch comes after its parent; siblings keep their order of creation.
+                var byParent = found.ToLookup(b => b.Parent);
+                var ordered = new List<DescendantBranch>(found.Count);
+                void Walk(ConversationId parent)
+                {
+                    foreach (var child in byParent[parent])
+                    {
+                        ordered.Add(child);
+                        Walk(child.Id);
+                    }
+                }
+
+                Walk(conversation);
+                return ordered;
+            },
+            cancellationToken);
+
     public Task<IReadOnlyList<ContextSegment>> GetAncestorContextAsync(ConversationId conversation, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ContextSegment>>(
             connection => ReadRanges(connection, null, conversation)
@@ -274,8 +310,9 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
     /// <summary>The source message, checked to be a finished answer of the parent with saved text in the chosen block.</summary>
     private static Message ReadSource(SqliteConnection connection, SqliteTransaction transaction, ConversationId parent, BranchSelection selection)
     {
-        var seq = SeqOf(connection, transaction, parent, selection.SourceMessage) ?? throw new BranchRejectedException(BranchRejection.SourceNotFound);
-        var message = SqliteConversationStore.GetMessages(connection, transaction, parent, seq)[^1];
+        // Only the source message: the checks need nothing else, and this runs on the single writer (gap-branch-anchor-9).
+        var message = SqliteConversationStore.GetMessage(connection, transaction, parent, selection.SourceMessage)
+            ?? throw new BranchRejectedException(BranchRejection.SourceNotFound);
         if (BranchRules.CheckSource(message) is { } rejection)
         {
             throw new BranchRejectedException(rejection);

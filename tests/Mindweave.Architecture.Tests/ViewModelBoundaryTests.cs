@@ -23,6 +23,7 @@ public class ViewModelBoundaryTests
         "Mindweave.Desktop.Views",
         "Mindweave.Desktop.Controls",
         "Mindweave.Desktop.Markdown",
+        "Mindweave.Desktop.Charts",
     ];
 
     /// <summary>

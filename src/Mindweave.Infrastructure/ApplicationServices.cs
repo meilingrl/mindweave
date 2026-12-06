@@ -50,6 +50,7 @@ public static class ApplicationServices
         services.AddSingleton<Application.Credentials.IKeyRemoval>(sp => sp.GetRequiredService<Application.Credentials.KeyRemovalService>());
         services.AddSingleton<IEraseAll, EraseAllService>();
         services.AddSingleton<GenerationCoordinator>();
+        services.TryAddSingleton(new ModelSettingsOptions()); // Tests that budget against a small context lower the minimum.
         services.AddSingleton<ModelSettingsService>();
         services.AddSingleton<ConversationService>();
         services.AddSingleton<ConversationMarksService>();
@@ -61,7 +62,8 @@ public static class ApplicationServices
         services.AddSingleton<ShareService>();
         services.AddSingleton<IShareContents, ShareContentService>(); // Takes the IShareMarkdown of the Desktop or a test.
         services.AddSingleton<Application.ManualBackup.IManualBackups, Application.ManualBackup.ManualBackupService>();
-        services.AddSingleton<ISaveBeforeClose, SaveBeforeClose>();
+        services.TryAddSingleton(new SaveBeforeCloseOptions()); // Tests shorten the file wait.
+        services.TryAddSingleton<ISaveBeforeClose, SaveBeforeClose>(); // Tests replace it.
         services.AddSingleton<Application.Import.ImportService>();
         services.AddSingleton<Application.Import.IImports>(sp => sp.GetRequiredService<Application.Import.ImportService>());
         services.AddSingleton<Application.ManualBackup.ManualBackupImportService>();

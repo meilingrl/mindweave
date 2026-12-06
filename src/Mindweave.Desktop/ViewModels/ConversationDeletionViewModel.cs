@@ -34,7 +34,7 @@ public sealed class ConversationDeletionRequests
 /// is (refused and shown again); a press right after such a change is ignored. A failed backup is said and nothing is
 /// deleted.
 /// </summary>
-public sealed partial class ConversationDeletionViewModel : ViewModelBase, IDisposable
+public sealed partial class ConversationDeletionViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IConversationDeletion _deletion;
     private readonly IConversations _conversations;

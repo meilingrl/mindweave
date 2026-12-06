@@ -4,14 +4,15 @@ namespace Mindweave.Infrastructure.Tests.Languages;
 /// What the app sends in Chinese (captured from the code at cba8c8d with the sample arguments in <see cref="PromptLibraryTests"/>,
 /// when the prompts moved into files). The Chinese prompts stay byte for byte the same unless a change means to alter them,
 /// with the prompt's version: reply quality increment 1 (2026-11-27) added the answer instructions (version 1) and changed
-/// the run instructions (version 4) and the summary prompt (version 2).
+/// the run instructions (version 4) and the summary prompt (version 2); charts in answers (requirements §10.4.7) added
+/// the line on Mermaid blocks (answer instructions version 4).
 /// </summary>
 internal static class PromptGoldens
 {
     public static IReadOnlyDictionary<string, string> Chinese { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["answer"] = "你在 Mindweave 中回答用户的提问。Mindweave 是帮助个人探索与学习的对话应用。使用提问所用的语言回答。\n怎样讲解（以下是默认做法；提问另有要求时，比如只要一个数字、只要改写或要一张表，照提问做）：\n- 先讲核心意思，再逐步展开。\n- 术语第一次出现时给出定义。\n- 有助于理解时，举一个例子或打个比方。\n- 篇幅与问题相称：简短的问题简短回答。\n- 提问有两种明显不同的理解、答案也会不同时，用一句话说明按哪种理解回答，并点出另一种，然后回答所选的那种。",
-        ["answer.branch"] = "你在 Mindweave 中回答用户的提问。Mindweave 是帮助个人探索与学习的对话应用。使用提问所用的语言回答。\n怎样讲解（以下是默认做法；提问另有要求时，比如只要一个数字、只要改写或要一张表，照提问做）：\n- 先讲核心意思，再逐步展开。\n- 术语第一次出现时给出定义。\n- 有助于理解时，举一个例子或打个比方。\n- 篇幅与问题相称：简短的问题简短回答。\n- 提问有两种明显不同的理解、答案也会不同时，用一句话说明按哪种理解回答，并点出另一种，然后回答所选的那种。\n\n本会话是一个分支：用户在上文的回答里选中了一段内容（本分支开头引用的那段；引用了几段时是最后一段），开了这个分支来深入了解。结合这段内容原来的上下文讲解它；不要重新回答上一级的问题，也不要重复上一级回答已经说过的内容。用户针对这段内容提了问题时，回答那个问题。",
+        ["answer"] = "你在 Mindweave 中回答用户的提问。Mindweave 是帮助个人探索与学习的对话应用。使用提问所用的语言回答。\n怎样讲解（以下是默认做法；提问另有要求时，比如只要一个数字、只要改写或要一张表，照提问做）：\n- 先讲核心意思，再逐步展开。\n- 术语第一次出现时给出定义。\n- 有助于理解时，举一个例子或打个比方。\n- 篇幅与问题相称：简短的问题简短回答。\n- 提问有两种明显不同的理解、答案也会不同时，用一句话说明按哪种理解回答，并点出另一种，然后回答所选的那种。\n- 图示或简单图表有帮助时，写成 `mermaid` 代码块（flowchart、mindmap、timeline、sequenceDiagram、pie 或 xychart-beta），由 Mindweave 绘制。不要用图片。",
+        ["answer.branch"] = "你在 Mindweave 中回答用户的提问。Mindweave 是帮助个人探索与学习的对话应用。使用提问所用的语言回答。\n怎样讲解（以下是默认做法；提问另有要求时，比如只要一个数字、只要改写或要一张表，照提问做）：\n- 先讲核心意思，再逐步展开。\n- 术语第一次出现时给出定义。\n- 有助于理解时，举一个例子或打个比方。\n- 篇幅与问题相称：简短的问题简短回答。\n- 提问有两种明显不同的理解、答案也会不同时，用一句话说明按哪种理解回答，并点出另一种，然后回答所选的那种。\n- 图示或简单图表有帮助时，写成 `mermaid` 代码块（flowchart、mindmap、timeline、sequenceDiagram、pie 或 xychart-beta），由 Mindweave 绘制。不要用图片。\n\n本会话是一个分支：用户在上文的回答里选中了一段内容（本分支开头引用的那段；引用了几段时是最后一段），开了这个分支来深入了解。结合这段内容原来的上下文讲解它；不要重新回答上一级的问题，也不要重复上一级回答已经说过的内容。用户针对这段内容提了问题时，回答那个问题。",
         ["answer.note"] = "用户写了下面这段个人说明，关于自己以及希望怎样回答。请把它当作用户本人的偏好来遵循；用户的提问或这里要求的输出格式另有要求时，以它们为准。\n<user-note>\n我是中学生物老师。\n</user-note>",
         ["answer.recaps"] = "本工作区较早的会话也涉及这个问题。以下是它们的要点，由应用自动写成，用户没有核对：\n- 无砟轨道的结构\n  - 钢轨固定在混凝土轨道板上\n  - 平顺性好，维护少\n也可在此基础上回答，但要点可能不全；问题需要时，照常讲解。",
         ["answer.summaries"] = "用户在本工作区已有与这个问题相关的总结：\n- 蒸汽机车\n- 无砟轨道\n在此基础上回答：这些内容用户以前学过，不要从头再讲一遍。",

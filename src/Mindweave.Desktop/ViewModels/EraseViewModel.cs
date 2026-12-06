@@ -29,7 +29,7 @@ public enum EraseStage
 /// that it cannot be undone; 取消 is the default. Running answers and summaries are named and stopped only after the yes
 /// (design §2.6); new work is accepted again afterwards. Too little space refuses before anything changes.
 /// </summary>
-public sealed partial class EraseViewModel : ViewModelBase, IDisposable
+public sealed partial class EraseViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IErasure _erasure;
     private readonly IGenerationExit _generation;
@@ -53,6 +53,8 @@ public sealed partial class EraseViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
+
+    bool IWindowDialog.IsBusy => IsErasing;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsConfirming), nameof(IsErasing), nameof(IsDone), nameof(ShowsPlan), nameof(CanEraseAgain))]

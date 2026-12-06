@@ -80,9 +80,7 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Unpin(hash);
-            var kind = ex is UnauthorizedAccessException ? StorageFailureKind.ReadOnly
-                : SqliteDiskProbe.IsDiskFull((IOException)ex) ? StorageFailureKind.Full
-                : StorageFailureKind.IoError;
+            var kind = SqliteDiskProbe.Classify(ex);
             throw new StorageWriteException(kind, $"Writing a resource original failed: {ex.Message}", ex);
         }
         catch
@@ -183,9 +181,7 @@ internal sealed partial class FileResourceBlobStore(AppPaths paths, SqliteDataba
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var kind = ex is UnauthorizedAccessException ? StorageFailureKind.ReadOnly
-                : SqliteDiskProbe.IsDiskFull((IOException)ex) ? StorageFailureKind.Full
-                : StorageFailureKind.IoError;
+            var kind = SqliteDiskProbe.Classify(ex);
             throw new StorageWriteException(kind, $"Copying attachment originals into a backup failed: {ex.Message}", ex);
         }
     }

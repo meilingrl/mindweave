@@ -47,7 +47,7 @@ public sealed partial class ImportViewModel(
     ISystemShell shell,
     IClock clock,
     Workbench workbench,
-    WorkspaceSwitchRequests switcher) : ViewModelBase
+    WorkspaceSwitchRequests switcher) : ViewModelBase, IWindowDialog
 {
     private ExchangeDocument? _document;
     private ManualBackupFile? _backup;

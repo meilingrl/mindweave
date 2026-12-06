@@ -213,7 +213,10 @@ public sealed partial class WebRun
     /// <summary>The 出处 of an answer's text (see <see cref="RunSources.CitationsFor"/>).</summary>
     public IReadOnlyList<CitationBlock> CitationsFor(string answer) => Numbering.CitationsFor(answer);
 
-    [GeneratedRegex(@"它|这个|那个|这些|那些|这种|那种|这里|那里|这件|那件|该|其中|上面|上述|前面|刚才|^[这那]|第[一二三四五六七八九十0-9]+[个条项点本种部位次篇]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    // Chinese and English referring words: either may be asked under either interface language.
+    [GeneratedRegex(@"它|这个|那个|这些|那些|这种|那种|这里|那里|这件|那件|该|其中|上面|上述|前面|刚才|^[这那]|第[一二三四五六七八九十0-9]+[个条项点本种部位次篇]"
+        + @"|\b(?:it|this|that|these|those|they|them|above|earlier|previous|aforementioned|former|latter)\b"
+        + @"|\b(?:first|second|third|fourth|fifth|last|other)\s+(?:one|ones)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PointsBack();
 
     [GeneratedRegex(@"https?://[^\s<>""'`）】」』，。、；！？]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

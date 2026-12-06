@@ -8,7 +8,7 @@ using Mindweave.Core.Workspaces;
 namespace Mindweave.Infrastructure.Sqlite;
 
 /// <summary>
-/// Recommendations (migration v11; v30 for nodes asked for on a dot): rows per workspace and kind; cascades remove them with
+/// Recommendations (migration v11; v32 for nodes asked for on a dot): rows per workspace and kind; cascades remove them with
 /// a workspace, a basis summary or the dot they were asked for.
 /// </summary>
 internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IRecommendationStore

@@ -19,6 +19,52 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.13 · 2026-12-07
+
+- Added a refusal of a chat model whose context window is below 4,096 tokens, with the reason in the model settings (requirements v0.58 §9.6; confirmed by you)
+- Added a failure of its own for a model name or address the service does not know (HTTP 404 and the services' own codes), on every protocol, streaming or not; migration v31 lets it be stored
+- Changed `scripts/daily.sh rollback` to go back to the older build, whose own page restores the backup (health check P1-3); your first real rollback is yours to run
+- Changed the scripts and CI: the mailbox wait reads failures correctly (PowerShell side not yet run on Windows), `windows.sh` stops on a failed clean-up and stamps the commit on publish, `package-source.sh` keeps a package only when every check passes, builds record the .NET runtime they carry, and CI keeps a failed run's test results
+- Changed the structure, with no change in behaviour: the import rules a share and a manual backup share live once (C4-3), the window's dialogs are one list the language switch asks (C1-5), a session's HTTP clients and file log end with it
+- Fixed an answer that could stay shown as streaming, with no text, after it had finished, when the page read it at the moment its live state was let go
+- Fixed exit: running work stops first, a file write that does not finish no longer holds the exit, a closing sequence inside a close hook posts its shutdown, a relaunch while the app quits waits and starts, and a stop while the key store waits ends the task at once
+- Fixed runs: one language from a run's first request to its last, English follow-ups that refer back search with their context, and refusals and stream errors are classified by the service's own code
+- Fixed smaller points from the health checks: finished answers are let go from memory, one unfinished summary task per conversation is checked in the write, a selection's anchor is stored compactly, the conversation list reads only the start of the first question, exports escape Markdown in titles, statistics count days in the machine's zone, a data-folder override ending in a separator is the same folder, and on Windows a second launch brings the running window to the front
+- Documents: the low-level health check's rows all carry their true status; the run guide, the data model's tables up to v31 and notes under D-016 and D-024 are current
+- Try: `scripts/daily.sh trial`, then in Settings change a model's name to one that does not exist and ask something: the answer says the model or address was not found
+- Not verified: migration v31 on your data, until your trial; the PowerShell mailbox fixes and the second launch on Windows hardware; a real rollback; Windows, until CI runs on this push
+
+## 0.8.12 · 2026-12-07
+
+- Added charts in answers: a `mermaid` block is drawn by the app itself, in the app's font and colours, for flowcharts, sequence diagrams, mind maps, timelines, pie, bar and line charts; nothing in it runs and nothing remote is loaded; a block it cannot draw shows its text with one quiet line (requirements v0.57 §10.4.7, architecture §15.15; confirmed by you)
+- Added Copy (the picture and the text), Save as image (PNG) and Show text on a drawn chart; a wide chart scrolls sideways inside the answer
+- Changed the answer instructions to version 4: the model may write a Mermaid block when a diagram or chart helps
+- Documents: requirements §10.4.8 keeps audio as phase 6, for later
+- Try: `scripts/daily.sh trial`, then ask for a flowchart or a pie chart, or paste a ```mermaid block into a question
+- Not verified: a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel; Windows, until CI runs on this push
+
+## 0.8.11 · 2026-12-07
+
+- Added return and review increment 5, a summary with branches: on a conversation with branches, “总结” (Summarize) offers this conversation only or with all its branches, and a sidebar row offers “连同分支一起总结”; branches with a summary or recap are shortened when the whole does not fit, and a refusal says why (requirements §10.10.6, R8; migration v30 records the branches each version covers)
+- Changed a summary version's coverage line to name the branches it covers, and its later-content note to say newer content may be in a branch
+- Documents: architecture §4.2 says a summary's covered branches are outside the invariant (confirmed by you)
+- Try: `scripts/daily.sh trial`, then on a conversation with branches click “总结” and choose the scope with branches
+- Not verified: migration v30 on your data, until your trial; an open summary page does not refresh when a covered branch gets a new answer (it shows the note once reopened); Windows, until CI runs on this push
+
+## 0.8.10 · 2026-12-06
+
+- Added links from a 检索会话 (search conversations) step to each passage it found, as its citations have; an older version shows the step without links
+- Changed a shared conversation to name its conversation searches; an imported share still keeps them under other tools, since storing them is a migration left for later (you, 2026-12-06)
+- Documents: the agent evaluation counts 21 scenarios, with the conversation-search one
+- Try: `scripts/daily.sh trial`, ask about an earlier conversation, then open the step's details and click a found passage
+- Not verified: an imported share's conversation searches as their own kind; Windows, until CI runs on this push
+
+## 0.8.9 · 2026-12-06
+
+- Removed the `node_layout` table: migration v29 drops the saved positions of the earlier summary-only network view, unread since 0.6.0; deleting a workspace or a conversation no longer clears them (D-038; architecture §11.4 confirmed by you)
+- Try: `scripts/daily.sh trial`, then open the summary network of a workspace: dots stand where they stood before
+- Not verified: migration v29 on your data, until your trial; Windows, until CI runs on this push
+
 ## 0.8.8 · 2026-12-06
 
 - Added zoom: the whole app scales in steps from 80 to 200 percent with ⌘+, ⌘− and ⌘0 (Ctrl on Windows and Linux), also from a row in Settings › Appearance; the percentage shows for a moment, and a window too small for its content grows (requirements v0.56 §10.12; confirmed by you)

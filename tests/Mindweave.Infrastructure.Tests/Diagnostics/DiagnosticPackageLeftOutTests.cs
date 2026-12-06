@@ -52,7 +52,7 @@ public sealed class DiagnosticPackageLeftOutTests : IDisposable
         {
             var models = new ModelSettingsService(
                 h.Get<IModelSettingsStore>(), h.Get<ICredentialStore>(), h.Get<IChatClient>(), h.Get<IEmbeddingClient>(), h.Get<IClock>(), h.RetiredKeys, h.Generation, h.Secrets,
-                log.CreateLogger<ModelSettingsService>());
+                new ModelSettingsOptions(), log.CreateLogger<ModelSettingsService>());
             await models.TestAsync($"https://{Host}/v1", Model, typedKey: null, Ct);
         }
 

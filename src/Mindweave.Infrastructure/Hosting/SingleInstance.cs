@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 
 namespace Mindweave.Infrastructure.Hosting;
 
@@ -9,6 +10,12 @@ public enum SecondaryLaunchResult
 
     /// <summary>Another process holds the lock but did not answer in time.</summary>
     PrimaryNotResponding,
+
+    /// <summary>
+    /// The holder is quitting and will not come forward (cross-platform-3); it releases the lock in a moment, so the launch
+    /// waits for that and then starts on its own.
+    /// </summary>
+    PrimaryExiting,
 }
 
 /// <summary>
@@ -16,15 +23,17 @@ public enum SecondaryLaunchResult
 /// process dies, so a killed instance never leaves a stale lock behind. A named pipe carries activation
 /// requests from later launches to the holder.
 /// </summary>
-public sealed class SingleInstance : IAsyncDisposable
+public sealed partial class SingleInstance : IAsyncDisposable
 {
     private const byte ActivateRequest = 0x41;
     private const byte Acknowledge = 0x06;
+    private const byte Exiting = 0x15;
 
     private readonly FileStream _lock;
     private readonly string _pipeName;
     private readonly CancellationTokenSource _stop = new();
     private Task? _listener;
+    private volatile bool _exiting;
 
     private SingleInstance(FileStream lockStream, string pipeName)
     {
@@ -71,6 +80,14 @@ public sealed class SingleInstance : IAsyncDisposable
     /// <summary>Asks the holder to come forward. Retries while the holder may still be starting its listener.</summary>
     public static async Task<SecondaryLaunchResult> SignalPrimaryAsync(AppPaths paths, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        // Windows lets only the process the user just started take the foreground, and that is this one, not the running
+        // instance. It hands its right on first, or a window that is open behind another one or minimized only flashes in
+        // the taskbar (cross-platform-7). A window hidden in the tray comes back either way.
+        if (OperatingSystem.IsWindows())
+        {
+            _ = AllowSetForegroundWindow(AnyProcess);
+        }
+
         var deadline = DateTime.UtcNow + timeout;
         while (true)
         {
@@ -95,6 +112,11 @@ public sealed class SingleInstance : IAsyncDisposable
                 {
                     return SecondaryLaunchResult.Activated;
                 }
+
+                if (read == 1 && reply[0] == Exiting)
+                {
+                    return SecondaryLaunchResult.PrimaryExiting;
+                }
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -116,8 +138,35 @@ public sealed class SingleInstance : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts answering activation requests. <paramref name="onActivate"/> runs on a pool thread.</summary>
-    public void StartListening(Action onActivate)
+    /// <summary>
+    /// Takes the lock once its holder has let it go, trying until <paramref name="timeout"/> passes: after
+    /// <see cref="SecondaryLaunchResult.PrimaryExiting"/>, the holder is still saving and closing. Null when it still holds it.
+    /// </summary>
+    public static async Task<SingleInstance?> AcquireWhenReleasedAsync(AppPaths paths, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            if (TryAcquire(paths) is { } acquired)
+            {
+                return acquired;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                return null;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(150), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Starts answering activation requests. <paramref name="onActivate"/> runs on a pool thread. While
+    /// <paramref name="exiting"/> says so, or after <see cref="StopAnswering"/>, a request is told the holder is quitting
+    /// instead (cross-platform-3): acknowledging it would end that launch while no window is coming.
+    /// </summary>
+    public void StartListening(Action onActivate, Func<bool>? exiting = null)
     {
         ArgumentNullException.ThrowIfNull(onActivate);
         if (_listener is not null)
@@ -125,8 +174,11 @@ public sealed class SingleInstance : IAsyncDisposable
             throw new InvalidOperationException("Already listening.");
         }
 
-        _listener = Task.Run(() => ListenAsync(onActivate, _stop.Token));
+        _listener = Task.Run(() => ListenAsync(onActivate, exiting, _stop.Token));
     }
+
+    /// <summary>The holder is releasing: from now on every request is told so, until the lock goes.</summary>
+    public void StopAnswering() => _exiting = true;
 
     public async ValueTask DisposeAsync()
     {
@@ -163,7 +215,26 @@ public sealed class SingleInstance : IAsyncDisposable
         stream.Flush(flushToDisk: false);
     }
 
-    private async Task ListenAsync(Action onActivate, CancellationToken cancellationToken)
+    private bool IsExiting(Func<bool>? exiting)
+    {
+        if (_exiting)
+        {
+            return true;
+        }
+
+        try
+        {
+            return exiting?.Invoke() == true;
+        }
+#pragma warning disable CA1031 // A check that fails cannot say the holder is quitting; it answers as before.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return false;
+        }
+    }
+
+    private async Task ListenAsync(Action onActivate, Func<bool>? exiting, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -183,7 +254,12 @@ public sealed class SingleInstance : IAsyncDisposable
                 request.CancelAfter(RequestTimeout);
                 var buffer = new byte[1];
                 var read = await server.ReadAsync(buffer, request.Token).ConfigureAwait(false);
-                if (read == 1 && buffer[0] == ActivateRequest)
+                if (read == 1 && buffer[0] == ActivateRequest && IsExiting(exiting))
+                {
+                    await server.WriteAsync(new[] { Exiting }, request.Token).ConfigureAwait(false);
+                    await server.FlushAsync(request.Token).ConfigureAwait(false);
+                }
+                else if (read == 1 && buffer[0] == ActivateRequest)
                 {
                     await server.WriteAsync(new[] { Acknowledge }, request.Token).ConfigureAwait(false);
                     await server.FlushAsync(request.Token).ConfigureAwait(false);
@@ -221,4 +297,11 @@ public sealed class SingleInstance : IAsyncDisposable
             }
         }
     }
+
+    /// <summary><c>ASFW_ANY</c>: any process may take the foreground once.</summary>
+    private const int AnyProcess = -1;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(int processId);
 }

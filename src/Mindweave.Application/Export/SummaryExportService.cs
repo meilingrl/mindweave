@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
@@ -33,7 +32,7 @@ public sealed partial class SummaryExportService : ISummaryExport
     private readonly IConversationStore _conversations;
     private readonly IExportFileWriter _writer;
     private readonly ILogger<SummaryExportService> _logger;
-    private readonly ConcurrentDictionary<Task, byte> _running = new();
+    private readonly FileWrites _writes = new();
 
     public SummaryExportService(ISummaryStore summaries, IConversationStore conversations, IExportFileWriter writer, ILogger<SummaryExportService> logger)
     {
@@ -44,14 +43,16 @@ public sealed partial class SummaryExportService : ISummaryExport
     }
 
     /// <summary>Exports being read or written right now.</summary>
-    public int InProgress => _running.Count;
+    public int InProgress => _writes.Count;
 
     /// <summary>
     /// Completes when every export running now has finished, successfully or not; never faults. Exit awaits it before
     /// closing the store (architecture §12.3), so a file being written is not cut off. Only the read-and-write step
     /// counts: a save dialog left open is the user's to close, not something exit waits for.
     /// </summary>
-    public Task WhenIdleAsync() => Task.WhenAll(_running.Keys);
+    public Task WhenIdleAsync() => _writes.WhenIdleAsync();
+
+    public Task<bool> StopForExitAsync(TimeSpan wait) => _writes.StopAsync(wait);
 
     /// <summary>The save dialog's suggested name (without extension) for a saved version.</summary>
     /// <exception cref="ExportRefusedException">The version is gone or is the candidate.</exception>
@@ -83,18 +84,16 @@ public sealed partial class SummaryExportService : ISummaryExport
     public async Task ExportAsync(SummaryNodeId node, SummaryVersionId version, Func<ConversationSummary, string>? sourceName, ExportDestination destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _running.TryAdd(done.Task, 0);
+        using var write = _writes.Begin(cancellationToken);
         try
         {
-            var document = await ReadAsync(node, version, sourceName, cancellationToken).ConfigureAwait(false);
-            var mode = await _writer.WriteAsync(destination, SummaryMarkdown.Encode(document), cancellationToken).ConfigureAwait(false);
+            var document = await ReadAsync(node, version, sourceName, write.Token).ConfigureAwait(false);
+            var mode = await _writer.WriteAsync(destination, SummaryMarkdown.Encode(document), write.Token).ConfigureAwait(false);
             LogExported(_logger, version, mode);
         }
-        finally
+        catch (OperationCanceledException ex) when (write.StoppedByExit(ex, cancellationToken) is { } stopped)
         {
-            _running.TryRemove(done.Task, out _);
-            done.SetResult();
+            throw stopped;
         }
     }
 

@@ -43,10 +43,14 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) => _loggers.GetOrAdd(categoryName, name => new FileLogger(this, name));
 
+    /// <summary>Disposed by its owner (tests).</summary>
+    internal bool IsDisposed { get; private set; }
+
     public void Dispose()
     {
         lock (_gate)
         {
+            IsDisposed = true;
             _writer?.Dispose();
             _writer = null;
         }

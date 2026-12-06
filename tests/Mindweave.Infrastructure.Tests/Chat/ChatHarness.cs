@@ -173,14 +173,6 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// <summary>AI-suggested links the user confirms (2026-11-16).</summary>
     public Application.SummaryLinks.LinkSuggestionService LinkSuggestions => _services.GetRequiredService<Application.SummaryLinks.LinkSuggestionService>();
 
-    /// <summary>A saved position of the earlier summary-only network view, as older versions wrote it (kept for one release, D-035).</summary>
-    public Task KeepOldPositionAsync(WorkspaceId workspace, Core.Summaries.SummaryNodeId node) =>
-        Database.WriteAsync(
-            (connection, transaction) => connection.Execute(transaction,
-                "INSERT INTO node_layout (node_id, workspace_id, x, y, updated_at) VALUES ($node, $ws, 10, 20, 0);",
-                ("$node", node.ToString()), ("$ws", workspace.ToString())),
-            TestContext.Current.CancellationToken);
-
     public SqliteRecommendationStore RecommendationStore => (SqliteRecommendationStore)_services.GetRequiredService<IRecommendationStore>();
 
     /// <summary>The recommendation choices.</summary>
@@ -229,6 +221,9 @@ internal sealed class ChatHarness : IAsyncDisposable
     public string DataDirectory => _dir.Paths.DataDirectory;
 
     public string DatabasePath => _dir.Paths.DatabasePath;
+
+    /// <summary>The smallest context window a model is saved with here (the app's floor before 2026-12-06), below the app's.</summary>
+    public const int SmallestContextWindow = 2_000;
 
     public static async Task<ChatHarness> StartAsync(
         bool configure = true,
@@ -473,6 +468,9 @@ internal sealed class ChatHarness : IAsyncDisposable
         services.AddSingleton<Application.Tools.ISearchProvider>(Search);
         services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
         services.AddSingleton<Application.Ai.IEmbeddingClient>(Embeddings);
+
+        // The budget tests use small contexts so that a few short messages fill one; the app refuses them when saved.
+        services.AddSingleton(new Application.Models.ModelSettingsOptions { MinContextWindow = SmallestContextWindow });
         // Built by hand; a failed pass waits a moment, not minutes.
         services.AddSingleton(new Application.MeaningSearch.MeaningIndexOptions
         {

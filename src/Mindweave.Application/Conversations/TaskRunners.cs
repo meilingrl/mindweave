@@ -134,7 +134,7 @@ internal sealed partial class TaskRunners(
                 return;
             }
 
-            var key = await _requests.ReadKeyAsync(task).ConfigureAwait(false);
+            var key = await _requests.ReadKeyAsync(task, stop).ConfigureAwait(false);
             if (key.Error is { } keyError)
             {
                 await FinishAsync(task, new Ending(GenerationTaskState.Failed, keyError, key.Detail)).ConfigureAwait(false);
@@ -189,7 +189,7 @@ internal sealed partial class TaskRunners(
     {
         try
         {
-            var key = await _requests.ReadKeyAsync(work.Model).ConfigureAwait(false);
+            var key = await _requests.ReadKeyAsync(work.Model, stop).ConfigureAwait(false);
             if (key.Error is { } keyError)
             {
                 work.Output.TrySetException(new ChatClientException(keyError, key.Detail ?? keyError.ToString()));

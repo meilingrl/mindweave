@@ -5,14 +5,14 @@ using Mindweave.Infrastructure.Sqlite.Migrations;
 namespace Mindweave.Infrastructure.Tests;
 
 /// <summary>
-/// Version 30 (return and review, increment 4: “延伸” (Extend), requirements §10.10.5): a recommended node may record the dot
+/// Version 32 (return and review, increment 4: “延伸” (Extend), requirements §10.10.5): a recommended node may record the dot
 /// it was asked for, and its basis may then be that dot's conversation with its recap instead of a summary. Earlier
 /// recommendations are kept as they were, in their order; rows asked for on a dot go with its conversation; automatic nodes
 /// still need a basis summary, and a question never has a dot.
 /// </summary>
-public sealed class SchemaV30MigrationTests : IDisposable
+public sealed class SchemaV32MigrationTests : IDisposable
 {
-    private const int Version = 30;
+    private const int Version = 32;
 
     private readonly TempDataDirectory _dir = new();
 

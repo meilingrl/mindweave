@@ -28,7 +28,7 @@ public sealed record AppPaths(string Channel, string DataDirectory)
     {
         get
         {
-            var full = Path.GetFullPath(DataDirectory);
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(DataDirectory));
             if (!OperatingSystem.IsLinux())
             {
                 // macOS and Windows file systems are case-insensitive by default.
@@ -48,7 +48,9 @@ public sealed record AppPaths(string Channel, string DataDirectory)
         var overridden = getEnvironment(DataDirectoryVariable);
         if (!string.IsNullOrWhiteSpace(overridden))
         {
-            return new AppPaths(channel, Path.GetFullPath(overridden));
+            // Without a trailing separator, so the directory compares equal to Path.GetDirectoryName of its files and has
+            // one instance key however it is spelled (cross-platform-8).
+            return new AppPaths(channel, Path.TrimEndingDirectorySeparator(Path.GetFullPath(overridden)));
         }
 
         return new AppPaths(channel, Path.Combine(PlatformDataRoot(getEnvironment), "Mindweave", channel));

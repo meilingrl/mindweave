@@ -7,6 +7,13 @@ namespace Mindweave.Core.Conversations;
 public static partial class ConversationRules
 {
     public const int FallbackTitleLength = 30;
+
+    /// <summary>
+    /// How much of a conversation's first question a list of conversations carries (performance-4): enough for every
+    /// name made from it and for comparing it with a recommended question, while a pasted document as the first question
+    /// is not read in full on every sidebar reload. Where the whole question is shown, it is read on its own.
+    /// </summary>
+    public const int FirstQuestionExcerptLength = 1000;
     public const int MaxTitleLength = 60;
 
     /// <summary>

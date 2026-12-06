@@ -731,6 +731,22 @@ public sealed partial class ConversationService : IConversations
     }
 
     /// <summary>
+    /// A workspace delete committed by <see cref="Workspaces.WorkspaceDeletionService"/>: its conversations are forgotten as
+    /// a conversation delete's are (gap-lifecycle-5), each gets <see cref="Deleted"/>, and <see cref="VisibilityChanged"/>
+    /// covers all. No parent outside the workspace needs telling: a branch never crosses workspaces.
+    /// </summary>
+    internal void NotifyWorkspaceDeleted(IReadOnlyList<ConversationId> conversations)
+    {
+        foreach (var id in conversations)
+        {
+            _titler.Forget([id]);
+            Notify.All(Deleted, this, id, _logger);
+        }
+
+        NotifyVisibility(conversations);
+    }
+
+    /// <summary>
     /// Conversations arrived by import. The first stands for all that are new (a list is read whole, and no page shows any of
     /// them yet); each that was here and gained a branch, messages or a source is named. <see cref="VisibilityChanged"/> covers
     /// all: an identity that was deleted before may be back, in another workspace than it was in.

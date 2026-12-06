@@ -73,7 +73,7 @@ public sealed class BackupRequests
 /// its stop-and-save steps run, then the current data is backed up and verified, and only then does the
 /// session hand over to the next one, which puts the backup in place. 取消 is the default.
 /// </summary>
-public sealed partial class BackupRestoreViewModel : ViewModelBase, IDisposable
+public sealed partial class BackupRestoreViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IBackupFiles _files;
     private readonly IDatabaseBackup _backups;
@@ -238,7 +238,7 @@ public sealed partial class BackupRestoreViewModel : ViewModelBase, IDisposable
 /// backup is the way back to the data before the last restore. Files are removed one by one; any that cannot be (in use,
 /// no permission) are said and stay selected for another try. 取消 is the default.
 /// </summary>
-public sealed partial class BackupDeletionViewModel : ViewModelBase, IDisposable
+public sealed partial class BackupDeletionViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IBackupFiles _files;
     private readonly BackupRequests _requests;

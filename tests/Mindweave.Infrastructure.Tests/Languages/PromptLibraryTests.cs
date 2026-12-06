@@ -39,6 +39,8 @@ public class PromptLibraryTests
         ["answer-recaps"] = (null, null),
         ["summary"] = ("Use the language of the conversation.", "使用对话所用的语言。"),
         ["summary-branch-background"] = (null, null),
+        ["summary-with-branches"] = (null, null),
+        ["summary-with-branches-shortened"] = (null, null),
         ["summary-naming"] = ("in the language of the summaries", null),
         ["compression"] = ("In the language of the conversation", "请用对话所用的语言"),
         ["compression-merge"] = ("In the language of the conversation", "请用对话所用的语言"),

@@ -58,6 +58,7 @@ public sealed record OfferedTool(string Name, string DefinitionHash);
 
 /// <summary>
 /// Sidebar row: the conversation plus what is needed to label and place it without loading all messages.
+/// <paramref name="FirstQuestion"/> is cut to <see cref="ConversationRules.FirstQuestionExcerptLength"/> characters.
 /// A branch carries its parent and the quote it was created from. <paramref name="IsArchived"/>: the user archived it;
 /// <paramref name="IsHidden"/>: archived itself or below an archived ancestor (the sidebar leaves it out).
 /// </summary>
@@ -128,7 +129,9 @@ public interface IConversationStore
 
     /// <summary>
     /// Stores a task row. Throws <see cref="ConversationMissingException"/> if the conversation was deleted, and
-    /// <see cref="ConversationArchivedException"/> for any task but naming of a conversation hidden by an archive.
+    /// <see cref="ConversationArchivedException"/> for any task but naming of a conversation hidden by an archive. A summary
+    /// task is refused with <see cref="SummaryRefusedException"/> while another summary task of the conversation is queued
+    /// or running (<see cref="SummaryRefusal.TaskRunning"/>) or its node has a candidate (<see cref="SummaryRefusal.HasCandidate"/>).
     /// </summary>
     Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken);
 
