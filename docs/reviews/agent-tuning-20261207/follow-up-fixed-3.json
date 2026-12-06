@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-06T18:00:49.17612+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "1 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 4630,
+        "PromptTokens": 4166,
+        "CompletionTokens": 646,
+        "Seconds": 5.3277933,
+        "FirstTextSeconds": 3.1864172,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 8894,
+        "ScenarioCompletionTokens": 1317,
+        "ScenarioCacheReadTokens": 6272,
+        "InputTokens": 4166
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1637,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 2529,
+          "cached": 1792
+        }
+      ],
+      "quote": null,
+      "answer": "按任务页面的记载，星河-3 一共携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机和地震计 [1]。\n\n这四台仪器正好与它的任务目标相匹配，即“研究月球背面的浅层结构与月壤含水情况” [1]。下面我按公开资料中这类仪器的通用原理说明它们各自的分工：\n\n- **月壤雷达**：向月面下方发射电磁波，再接收反射回波。不同深度的物质对电磁波的反射能力不同，因此可以据此推断浅层结构，例如分层的月壤与岩石界面。相当于给月球浅层做一次“B 超”。\n- **中子谱仪**：测量月球表面逸出的中子。由于氢原子对中子的减速作用很显著，中子谱中氢的信号越强，就说明该处含水或含氢物质越多，因此它是探测水冰的常用手段。\n- **全景相机**：负责拍摄着陆区周围的地形地貌，为其他仪器的测量结果提供空间位置参照，也用于判断着陆点与规划行进路线。\n- **地震计**：记录月震与陨石撞击引起的地面振动。通过分析这些波信号，可以反推月球内部的结构；阿波罗任务就曾用这种方式研究月壳与月核。\n\n需要注意，任务页面只列出了这四台仪器的名称，没有给出具体参数，因此上面关于它们原理的说明属于一般性背景知识，并不是这个任务的官方描述；至于各仪器实际搭载型号的性能，则需要查阅任务方发布的技术资料。\n\n依据：\n[1] 《星河-3 任务介绍》（资源 01a24c83-e6d4-7d07-8054-bbd5230cd082）第 1 部分"
+    }
+  ]
+}

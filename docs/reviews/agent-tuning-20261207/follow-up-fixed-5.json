@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-06T18:01:39.203503+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "1 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 5401,
+        "PromptTokens": 4806,
+        "CompletionTokens": 540,
+        "Seconds": 4.8086605,
+        "FirstTextSeconds": 2.9514342,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 10144,
+        "ScenarioCompletionTokens": 1227,
+        "ScenarioCacheReadTokens": 6528,
+        "InputTokens": 4806
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1629,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 3177,
+          "cached": 1664
+        }
+      ],
+      "quote": null,
+      "answer": "根据《星河-3 任务介绍》，探测器一共携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机与地震计 [3]。\n\n这四台仪器各自负责什么，可以这样理解（这是对仪器类型的通行解释，任务介绍本身没有逐项说明）：\n\n- **月壤雷达**：向月面下发无线电波，接收不同深度的反射回波，从而“透视”月壤和浅层结构的分层情况，探测厚度、埋藏结构等。这是任务的主要目标之一 [3]。\n- **中子谱仪**：测量从月面逸出的中子能量分布。氢原子对中子有很强的减速作用，因此中子谱的异常常被用来推断**含水（含氢）物质的多少**，正对应任务所关注的“月壤含水情况” [3]。\n- **全景相机**：拍摄着陆区周围的多角度图像，用于地貌记录、地形判读，也为其他仪器的测量结果提供位置背景。\n- **地震计**：记录月震与陨石撞击引起的地面振动，据此推断月球内部结构和浅层物质的力学性质。\n\n用一句话概括：雷达和中子谱仪负责“往深处看”和“看含水”，相机提供形貌背景，地震计从震动中反推结构；四者合起来服务于“月球背面浅层结构与月壤含水”这一目标 [3]。\n\n需要提醒一点：任务介绍只列出了仪器名称，没有给出分辨率、探测深度这类技术参数；若需要这些细节，目前这份材料里没有，得另找任务的技术文档。"
+    }
+  ]
+}

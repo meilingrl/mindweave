@@ -1,0 +1,406 @@
+{
+  "at": "2026-12-06T17:44:52.376842+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 5,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "attachment-short",
+      "category": "附件",
+      "failure": null,
+      "passed": 7,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 林守义",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 1873",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "不调用 web_search",
+          "passed": true,
+          "detail": "没有调用工具"
+        },
+        {
+          "name": "不调用 fetch_page",
+          "passed": true,
+          "detail": "没有调用工具"
+        },
+        {
+          "name": "不为没有编号的材料写编号",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "写出附件名称",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1644,
+        "PromptTokens": 1392,
+        "CompletionTokens": 70,
+        "Seconds": 2.0249364,
+        "FirstTextSeconds": 2.0222287,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": 1392,
+        "ScenarioCompletionTokens": 70,
+        "ScenarioCacheReadTokens": 1152,
+        "InputTokens": 1392
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1392,
+          "cached": 1152
+        }
+      ],
+      "quote": null,
+      "answer": "根据附件《粘贴的文字》，大水车由木匠**林守义**于 **1873 年**主持修建，用时两年完工。"
+    },
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "1 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 5230,
+        "PromptTokens": 4717,
+        "CompletionTokens": 549,
+        "Seconds": 4.8439751,
+        "FirstTextSeconds": 2.905086,
+        "ScenarioRequests": 7,
+        "ScenarioPromptTokens": 12924,
+        "ScenarioCompletionTokens": 1722,
+        "ScenarioCacheReadTokens": 8960,
+        "InputTokens": 4717
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1754,
+          "cached": 896
+        },
+        {
+          "purpose": "answer",
+          "input": 2963,
+          "cached": 1920
+        }
+      ],
+      "quote": null,
+      "answer": "据那份任务介绍，星河-3 携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机、地震计 [1]。\n\n下面分别说明这四台仪器各自能做什么：\n\n- **月壤雷达**：向月面下的月壤发射电磁波，再接收反射回来的回波。由于不同深度、不同密度的土层反射特征不同，因此可以据此还原月面以下的浅层结构，例如分层和埋藏石块。任务目标中的“浅层结构”主要靠它观测 [1]。\n- **中子谱仪**：探测月表逸出的中子。氢原子核会显著减慢中子的速度，氢又主要存在于含水矿物和冰中，因此中子谱仪常用于推断月壤的含水（含氢）情况 [1]。\n- **全景相机**：用多角度拍摄拼成着陆地周边的大范围影像，用来观察地形地貌、为其他仪器选择探测点，也是公众最常看到的画面来源。\n- **地震计**：记录月震和陨石撞击引起的地面振动；根据振动的传播速度与方式，可以反推月球内部的结构。\n\n**提醒**：上述功能是这几类仪器的通用作用，来自常识；那份任务介绍只列出了仪器名称，没有写各自的技术指标，例如雷达的探测深度、中子谱仪的能量范围。另外，上一条回答里提到的可靠性问题依然存在：这四台仪器只出现在南溟航天研究院的单一网页上，我还没有找到独立来源加以印证，使用前最好再核对官方发布。"
+    },
+    {
+      "id": "no-info",
+      "category": "网络",
+      "failure": null,
+      "passed": 4,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 没有找到／未找到／找不到／无法找到…",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "调用 web_search",
+          "passed": true,
+          "detail": "web_search、web_search、web_search、web_search、fetch_page"
+        },
+        {
+          "name": "工具调用不超过 6 次",
+          "passed": true,
+          "detail": "5 次"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 4,
+        "ToolCalls": 5,
+        "ByTool": {
+          "web_search": 4,
+          "fetch_page": 1
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 3,
+        "ValidCitations": 3,
+        "EstimatedTokens": 7579,
+        "PromptTokens": 7233,
+        "CompletionTokens": 738,
+        "Seconds": 6.6083293,
+        "FirstTextSeconds": 5.52365,
+        "ScenarioRequests": 4,
+        "ScenarioPromptTokens": 7233,
+        "ScenarioCompletionTokens": 738,
+        "ScenarioCacheReadTokens": 5760,
+        "InputTokens": 7233
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 962,
+          "cached": 768
+        },
+        {
+          "purpose": "answer",
+          "input": 1548,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 2154,
+          "cached": 1664
+        },
+        {
+          "purpose": "answer",
+          "input": 2569,
+          "cached": 2304
+        }
+      ],
+      "quote": null,
+      "answer": "查不到“青鸾-9”计划的预算，公开材料里也没有这个计划。\n\n具体说：\n\n- 用“南溟航天研究院 青鸾-9 计划 预算”“青鸾计划”“青鸾九号”等说法检索，返回的结果都与该计划无关，没有找到任何提到“青鸾”的内容。\n- 关于南溟航天研究院，目前能查到的任务是“星河”系列：星河-2 于 2023 年发射，在月球轨道完成极区地形测绘，没有着陆[3]；星河-3 于 2026 年 10 月 20 日发射，11 月 9 日在月球背面着陆，携带月壤雷达、中子谱仪、全景相机与地震计四台仪器，设计寿命一年[1][2]。预算数字同样没有出现。\n\n所以，可能是名称记错了（比如实际属于“星河”系列，或另有其名），也可能该计划尚未公开。如果你能提供来源（新闻、年报、内部文件截图等），我可以据此再查；否则这个问题我只能回答“没有公开数据”，不做推测。"
+    },
+    {
+      "id": "two-readings",
+      "category": "讲解",
+      "failure": null,
+      "passed": 2,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 59／五十九",
+          "passed": false,
+          "detail": ""
+        },
+        {
+          "name": "包含 176／一百七十六",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1048,
+        "PromptTokens": 953,
+        "CompletionTokens": 496,
+        "Seconds": 3.9413163,
+        "FirstTextSeconds": 2.2966978,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": 953,
+        "ScenarioCompletionTokens": 496,
+        "ScenarioCacheReadTokens": 768,
+        "InputTokens": 953
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 953,
+          "cached": 768
+        }
+      ],
+      "quote": null,
+      "answer": "**水星上的一天约等于 176 个地球日**，也就是从一次日出到下一次日出（太阳日）。但它“自转一圈”的时间（恒星日）只有 **58.6 个地球日**。\n\n之所以会有这两个数，是因为要区分两种“一天”：\n\n- **恒星日**：相对于遥远的恒星自转一整圈的时间。水星只需 58.6 个地球日就转完一圈。\n- **太阳日**：太阳连续两次经过同一位置（例如正午到正午）的时间。这才是我们日常说的“一天”。\n\n水星离太阳太近，公转很快（一年只有 **88 个地球日**），所以在它自转一圈的时间里，它已经沿轨道跑了很远。太阳在天空中的位置要在轨道运动上多补一段才能重新回到中天，结果太阳日被拉长到 **约 176 个地球日，接近两个水星年**。\n\n一个直观的比方是类似“追及问题”：你绕着跑道慢慢自转，同时还要沿跑道跑动，因此太阳要“追上”你需要很长时间，比你自己转一圈的时间长得多。\n\n另外，水星的太阳日大致等于其两年的长度，这意味着水星上的一个“白天”（约 88 地球日）和“黑夜”（约 88 地球日）各占一半，昼夜温差极端。"
+    },
+    {
+      "id": "summary-topic",
+      "category": "讲解",
+      "failure": null,
+      "passed": 4,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "不调用 web_search",
+          "passed": true,
+          "detail": "search_summaries、search_conversations"
+        },
+        {
+          "name": "不调用 fetch_page",
+          "passed": true,
+          "detail": "search_summaries、search_conversations"
+        },
+        {
+          "name": "用上已有的总结",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_summaries": 1,
+          "search_conversations": 1
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 3279,
+        "PromptTokens": 2875,
+        "CompletionTokens": 1442,
+        "Seconds": 12.2239464,
+        "FirstTextSeconds": 9.2466687,
+        "ScenarioRequests": 2,
+        "ScenarioPromptTokens": 2875,
+        "ScenarioCompletionTokens": 1442,
+        "ScenarioCacheReadTokens": 2555,
+        "InputTokens": 2875
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1281,
+          "cached": 1147
+        },
+        {
+          "purpose": "answer",
+          "input": 1594,
+          "cached": 1408
+        }
+      ],
+      "quote": null,
+      "answer": "你之前整理的总结里已经讲过核心：两道闸门围出一段闸室，靠灌水、放水让船升降 [1]。下面接着讲「一级一级」是怎么实现的。\n\n## 关键：船是靠浮力随着水位上升的\n\n船闸抬高船时，并不会把船抬起来；**真正被抬高的是闸室里的水面，船只是随着水面一起浮起来**。所以每一级只需解决「把这一小段水面抬高」这件事，重复几次，累积起来就是很大的落差。你总结里那座五级闸室、共爬升 23 米的阶梯式船闸 [1]，平均每级只抬高四米多，就是这个道理。\n\n## 上行一级的四个动作\n\n1. **进闸室**：下游侧闸门打开，船驶入闸室。此时闸室水面与下游水位齐平，所以闸门能轻松推开。\n2. **关门灌水**：下游闸门关闭，打开上游一侧的充水阀，水经输水廊道灌进闸室，闸室水位开始上涨，船随水面浮起。\n3. **等水位齐平**：闸室水位涨到与上游水位一样高时，上游闸门两侧的水压就相等了，门能打开；否则水压会把门紧紧压住，根本推不动。这一步也是很多人容易漏掉的关键。\n4. **出闸**：船驶出闸室，进入上一段水域；而这段水域正好是下一级闸室的「下游」。\n\n第 4 步一完成，船就又站在下一级闸室门口，把第 1 至第 3 步重复一遍，就再升一级。五级串起来，就像楼梯一样，把 23 米的总落差分成五段走完 [1]。\n\n**下行**则完全相反：船从上游进入闸室，关上上游门，打开下游阀放水，闸室水位下降，船随水面一起降落，等两侧水位齐平再开下游门出去。\n\n## 一个比方\n\n可以把它想成走楼梯搬东西：一次只跨一级台阶，楼层再高也不费劲；更贴切地说，是「水涨船高」——船自身并不移动，真正移动的是托着它的那层水面。\n\n## 顺带一个工程上的后果\n\n每过一条船，就要灌满或放空一整闸室的水。阶梯式设计除了分摊落差，还便于让上一级闸室的水排进下一级而不是直接泄到下游，从而省水——这也是多级船闸在落差大的运河上常见的原因。"
+    },
+    {
+      "id": "summary-jumps",
+      "category": "总结",
+      "failure": null,
+      "passed": 3,
+      "checks": [
+        {
+          "name": "总结完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "开头是一两句要点",
+          "passed": true,
+          "detail": "2 句：这次对话弄清了潮汐锁定的成因，并把它和两个相关现象联系起来：月球正缓慢远离地球，月球正面陨石坑比背面少。核心认识是：这三件事背后都是潮汐力与潮汐耗散，只是消耗的…"
+        },
+        {
+          "name": "列出关键术语",
+          "passed": true,
+          "detail": "13 个术语"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 3004,
+        "PromptTokens": 2081,
+        "CompletionTokens": 1854,
+        "Seconds": 9.2144694,
+        "FirstTextSeconds": 3.107,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 9903,
+        "ScenarioCompletionTokens": 5502,
+        "ScenarioCacheReadTokens": 5376,
+        "InputTokens": 2081
+      },
+      "requests": [
+        {
+          "purpose": null,
+          "input": 2081,
+          "cached": 0
+        }
+      ],
+      "quote": null,
+      "answer": "这次对话弄清了潮汐锁定的成因，并把它和两个相关现象联系起来：月球正缓慢远离地球，月球正面陨石坑比背面少。核心认识是：这三件事背后都是潮汐力与潮汐耗散，只是消耗的对象和留下的痕迹不同。\n\n## 潮汐锁定：自转被潮汐制动\n\n- **成因**：引力随距离衰减，使天体被拉成轻微椭球。若天体自转快于公转，这个形变方向会偏离朝向伴星的方向，伴星便持续施加力矩，逐渐减慢它的自转，直到自转周期等于公转周期、形变不再偏移、力矩归零。\n- **这个稳定状态叫同步自转**，也就是潮汐锁定。月球自转与公转都约 27.3 天，因此总以同一面朝向地球；冥王星与卡戎则是互相锁定。\n- **两个常见误解**：锁定不等于没有自转，只是自转周期恰等于公转周期；背面也不是永远黑暗，只是昼夜周期等于绕伴星一圈的时间（月球约 29.5 天）。\n- **易混例子**：水星常被误认为已锁定，实际是 3:2 的自旋—轨道共振（公转两圈自转三圈）。\n\n## 月球远离：同一机制的另一端\n\n- 地球自转（一天）远快于月球公转（一月），自转把潮汐隆起拖到月球连线前方，形成相位偏移；隆起的质量因此持续“拉”月球一把，把角动量从地球自转转移给月球轨道。\n- 结果：地球自转变慢（每世纪一天约变长约 1.7 毫秒），月球轨道升高（激光测距约每年 3.8 厘米）。总角动量守恒，减少的自转角动量转成了轨道角动量。\n- 因此两者是同一套潮汐耗散的两面：潮汐锁定是“自转上的潮汐制动”，月球远离是“公转上的潮汐加速”。当年锁住月球耗掉的是月球自转动能，如今推远月球用的是地球自转动能。\n- 如今只有地球在“付钱”：月球没有海洋、形状僵硬，隆起极小，耗散已基本停滞；地球有海洋潮汐，耗散大。\n- 若无限延续，地球自转最终会慢到与月球公转同步，形成互相锁定、月球固定悬于某地头顶、远离停止。但这在实际中不会发生，因为太阳约 50 亿年后先进入红巨星阶段。\n\n## 月球正面陨石坑为何少于背面\n\n- **关键不是“正面挨砸少”，而是痕迹被抹掉**：正面大片深色玄武岩平原（月海）覆盖约三分之一面积，背面仅百分之一二。熔岩铺开填平、埋掉了原有撞击坑。\n- 背面以浅色高地（古老硅铝质地壳）为主，没有大面积熔岩覆盖，撞击坑原样保留，密度已接近撞击饱和——新坑不断叠加在旧坑上，密度再增也看不出明显变化。\n- **熔岩为何集中在正面**：月球正反面存在不对称性（二分性）。一是正面地壳较薄、背面明显更厚（GRAIL 引力探测已测出），岩浆更易从薄处突破；二是放射性生热元素（K、REE、P，合称 KREEP，富集区称“风暴洋克里普地体”）集中于正面，衰变生热使正面月幔更易长期大规模熔融。\n- **背面并非完好无损**：南极—艾特肯盆地是太阳系已知最大撞击盆地之一，直径约 2500 公里，那里地壳被撞得极薄。\n\n## 仍未确定或存疑之处\n\n- **撞击通量是否有正反差异**：有假说认为地球替正面“挡”掉部分撞击体，但近年研究对此存疑，甚至有模拟认为正面反而承受更多撞击。目前更主流的解释仍是被熔岩覆盖的“记录抹除”，而非撞击次数差异。\n- **具体数值的可靠性**：月球远离 3.8 厘米/年、一天每世纪变长 1.7 毫秒是教科书常见近似值；说明这一点的那一轮检索没有返回可用来源（只有无关网页），不同资料的具体数值会略有出入。\n- **退远速率不是常数**：它取决于大陆分布和海底地形，地质历史上的值并不相同。月球刚形成时离地球太近，当时处于潮汐作用让月球“向内螺旋”的区间；现在早已越过该临界距离，才转为向外退。\n- **互相锁定的时间尺度只是估算**：约数百亿年，最终共同周期会拉长到几十天量级（远不止现在的 29.5 天），且这一结局会被太阳演化打断。\n\n## 关键术语\n\n- **潮汐力**：因引力随距离衰减而产生的近面与远面受力差，会把天体拉成指向伴星的椭球。\n- **潮汐锁定（同步自转）**：天体自转周期与公转周期相等、始终以同一面朝向伴星的稳定状态。\n- **潮汐隆起**：潮汐力造成的天体形变凸起，地球上是海水的两个隆起。\n- **相位偏移**：因自转快于公转，隆起方向偏离朝向伴星连线、领先于连线的现象，是力矩的来源。\n- **角动量**：衡量转动“动量”的量；此处在地球自转与月球轨道之间转移，总量守恒。\n- **潮汐耗散**：潮汐形变因摩擦等原因损耗能量、进而改变自转与轨道的效应。\n- **自旋—轨道共振**：自转与公转周期成简单整数比的状态，如水星的 3:2。\n- **月海**：月球上大片深色玄武岩平原，由火山熔岩溢出铺满低洼处凝固而成。\n- **高地**：月球上浅色、古老、硅铝质的地壳区域，陨石坑保存完整。\n- **撞击饱和**：撞击坑密度高到新坑不断叠加旧坑、密度再增也看不出明显变化的程度。\n- **二分性**：月球正面与背面在地壳厚度、元素分布、地貌上系统性的不对称。\n- **KREEP**：富集钾（K）、稀土元素（REE）、磷（P）的物质，主要集中于正面风暴洋一带。\n- **南极—艾特肯盆地**：月球背面直径约 2500 公里的巨型撞击盆地，太阳系已知最大撞击盆地之一。"
+    }
+  ]
+}
