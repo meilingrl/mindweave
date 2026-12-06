@@ -328,6 +328,8 @@ public class SidebarStatusTests
             await AssertFramesAsync(spinner, arrive: true);
 
             // Scrolled out of the sidebar's viewport: the list's viewer is shrunk below the running row and scrolled past it.
+            // The list builds only the rows in view, so the row scrolled out may be let go of; back in view, its spinner
+            // (built anew or not) turns again.
             var list = window.GetVisualDescendants().OfType<ShellView>().Single().GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ConversationList");
             var viewer = list.FindAncestorOfType<ScrollViewer>()!;
             var row = Row(window, first);
@@ -339,6 +341,7 @@ public class SidebarStatusTests
             await AssertFramesAsync(spinner, arrive: false);
             viewer.Offset = default;
             window.UpdateLayout();
+            spinner = await RunningSpinnerAsync(app, window, first);
             Assert.True(spinner.IsTurning);
             await AssertFramesAsync(spinner, arrive: true);
         }
