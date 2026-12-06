@@ -8,8 +8,8 @@ namespace Mindweave.Infrastructure.Hosting;
 /// The files of erasing all data (architecture §17.5). Every file the app wrote for its data moves into one folder
 /// <c>erasing-&lt;time&gt;</c> inside the data folder, by rename on the same disk, so nothing is deleted until all of it is
 /// out of the way; opening the data deletes that folder (<see cref="FinishInterrupted"/>), so an interrupted reset finishes
-/// at the next start and half-erased data is never opened. The language file, the single-instance lock and anything the
-/// app did not write stay.
+/// at the next start and half-erased data is never opened. The language file, the zoom and text-size files, the
+/// single-instance lock and anything the app did not write stay.
 /// </summary>
 public sealed partial class DataFolderReset(AppPaths paths, TimeProvider time, ILogger<DataFolderReset> logger) : IDataReset
 {

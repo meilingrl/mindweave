@@ -122,7 +122,6 @@
                         <Button Name="StopSuggestingButton" Classes="quiet small" Content="{x:Static t:UiText.StopSuggesting}"
                                 Command="{Binding StopSuggestingNamesCommand}" AutomationProperties.Name="{x:Static t:UiText.StopSuggestingName}" />
                       </StackPanel>
-                      <TextBlock Name="SuggestionsCaption" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.SuggestionsCaption}" IsVisible="{Binding ShowsChipList}" />
                       <ItemsControl Name="SuggestionChips" ItemsSource="{Binding Suggestions}" IsVisible="{Binding ShowsChipList}"
                                     AutomationProperties.Name="{x:Static t:UiText.SuggestionsListName}">
                         <ItemsControl.ItemsPanel>

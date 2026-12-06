@@ -31,8 +31,8 @@
             <TextBlock Classes="caption" Text="{x:Static t:UiText.ShareTitleField}" />
             <TextBox Name="ShareTitleBox" Text="{Binding Title}" AutomationProperties.Name="{x:Static t:UiText.ShareTitleField}" />
           </StackPanel>
-          <TextBlock Classes="caption" Text="{x:Static t:UiText.ShareDotsHint}" TextWrapping="Wrap" />
-          <Border Classes="share-canvas">
+          <!-- What ticking does to the rest is seen as it happens; said in words on hover. -->
+          <Border Classes="share-canvas" ToolTip.Tip="{x:Static t:UiText.ShareDotsHint}">
             <ScrollViewer Name="ShareDotsScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
               <Panel Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Left" VerticalAlignment="Center">
                 <v:ShareLines Lines="{Binding Lines}" />
@@ -54,7 +54,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ItemsControl Name="ShareDots" ItemsSource="{Binding Dots}" AutomationProperties.Name="{x:Static t:UiText.ShareDotsName}">
+                <ItemsControl Name="ShareDots" ItemsSource="{Binding Dots}" AutomationProperties.Name="{x:Static t:UiText.ShareDotsName}"
+                              AutomationProperties.HelpText="{x:Static t:UiText.ShareDotsHint}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                       <Canvas />

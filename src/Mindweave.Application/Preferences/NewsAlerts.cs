@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Mindweave.Application.Storage;
 
 namespace Mindweave.Application.Preferences;
@@ -21,6 +22,9 @@ public interface INewsAlerts
     /// <summary>Applies at once for this run, even when the write then fails.</summary>
     Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken);
 
+    /// <summary>Raised, on the setting thread, as <see cref="SetInWorkspaceAsync"/> applies a choice (the new value), so hints up can follow it.</summary>
+    event EventHandler<bool>? InWorkspaceChanged;
+
     /// <summary>
     /// Once new conversations have titles, names for their workspace are asked for in the background, so a rename shows
     /// one at once (2026-11-11). Off: no request is ever sent unless the user asks in the rename row.
@@ -36,7 +40,7 @@ public interface INewsAlerts
 /// default. A choice is also held in memory once read or made, so a hint does not read storage each time and a choice
 /// that could not be written still holds until the application closes, as for the appearance.
 /// </summary>
-public sealed class NewsAlertsService(IPreferenceStore store) : INewsAlerts
+public sealed class NewsAlertsService(IPreferenceStore store, ILogger<NewsAlertsService> logger) : INewsAlerts
 {
     public const string SoundKey = "news.sound";
 
@@ -54,7 +58,14 @@ public sealed class NewsAlertsService(IPreferenceStore store) : INewsAlerts
 
     public Task<bool> GetInWorkspaceAsync(CancellationToken cancellationToken) => _inWorkspace.GetAsync(cancellationToken);
 
-    public Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken) => _inWorkspace.SetAsync(enabled, cancellationToken);
+    public event EventHandler<bool>? InWorkspaceChanged;
+
+    public Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken)
+    {
+        var setting = _inWorkspace.SetAsync(enabled, cancellationToken);
+        Notify.All(InWorkspaceChanged, this, enabled, logger);
+        return setting;
+    }
 
     public Task<bool> GetPrepareNamesAsync(CancellationToken cancellationToken) => _prepareNames.GetAsync(cancellationToken);
 

@@ -265,6 +265,75 @@ public class ConversationNewsHintTests
         scene.Window.Close();
     }
 
+    /// <summary>Turning the conversations' hints off takes those up away at once; another workspace's hint stays.</summary>
+    [AvaloniaFact]
+    public async Task Turning_the_hints_off_takes_the_conversations_hints_away_at_once()
+    {
+        await using var scene = await Scene.StartAsync();
+        var news = scene.News;
+        await scene.AnswerAsync(scene.Trains, "火车是怎么发明的？");
+        await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？");
+        Assert.Equal(2, news.Toasts.Count);
+
+        await scene.App.Services.GetRequiredService<INewsAlerts>().SetInWorkspaceAsync(false, CancellationToken.None);
+        await UiWait.UntilAsync(() => news.Toasts.Count == 1);
+        var left = Assert.Single(news.Toasts);
+        Assert.Null(left.Conversation);
+        Assert.Equal(scene.Trains.Id, left.Workspace);
+        scene.Window.Close();
+    }
+
+    /// <summary>Many hints in a small window lay over the page's own buttons: together they keep to a third of its height.</summary>
+    [AvaloniaFact]
+    public async Task In_a_small_window_the_hints_keep_to_a_third_of_its_height_and_the_oldest_go()
+    {
+        await using var scene = await Scene.StartAsync();
+        var (window, news) = (scene.Window, scene.News);
+        window.Height = 480;
+        window.UpdateLayout();
+        var subway = await scene.AddWorkspaceAsync("地铁");
+        await scene.AnswerAsync(scene.Trains, "火车是怎么发明的？");
+        await scene.AnswerAsync(subway, "地铁是什么时候出现的？");
+        var last = await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？");
+        window.UpdateLayout();
+
+        var content = Find<DockPanel>(window, "ContentArea");
+        var stack = Find<ItemsControl>(window, "NewsToasts");
+        Assert.InRange(news.Toasts.Count, 1, 2);
+        Assert.Equal(last, news.Toasts[^1].Conversation);
+        Assert.InRange(stack.Bounds.Height, 1, content.Bounds.Height / 3);
+        Screenshots.Capture(window, "fixes-6-hints-small-window");
+
+        // A taller window has room for three again.
+        window.Height = 720;
+        window.UpdateLayout();
+        await scene.AnswerAsync(scene.Trains, "蒸汽机车有多快？");
+        await scene.AnswerAsync(subway, "地铁有几条线？");
+        window.UpdateLayout();
+        Assert.Equal(3, news.Toasts.Count);
+        window.Close();
+    }
+
+    /// <summary>Review note of 2026-11-10: pressing a hint's × took the focus out of the input box the reader was typing in.</summary>
+    [AvaloniaFact]
+    public async Task Closing_a_hint_leaves_the_focus_in_the_input_box()
+    {
+        await using var scene = await Scene.StartAsync();
+        var (app, window, news) = (scene.App, scene.Window, scene.News);
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        window.UpdateLayout();
+        var input = Find<TextBox>(window, "Input");
+        input.Focus();
+        await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？");
+        window.UpdateLayout();
+        Assert.Same(input, window.FocusManager!.GetFocusedElement());
+
+        UiInput.Click(window, Find<Button>(window, "CloseNewsToast"));
+        Assert.Empty(news.Toasts);
+        await UiWait.UntilAsync(() => ReferenceEquals(input, window.FocusManager!.GetFocusedElement()));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_conversations_hint_outlasts_a_workspace_switch_and_stays_apart_from_its_workspaces_hint()
     {

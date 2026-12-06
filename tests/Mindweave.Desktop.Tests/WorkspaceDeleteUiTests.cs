@@ -217,7 +217,7 @@ public class WorkspaceDeleteUiTests
         app.Services.GetRequiredService<StorageHealth>().Report(new StorageWriteException(StorageFailureKind.Full, "disk full", null));
         await dialog.DeleteCommand.ExecuteAsync(null);
         Assert.True(dialog.IsOpen);
-        Assert.Equal(UiText.ArchiveStorageFailed, dialog.Problem);
+        Assert.Equal(UiText.StorageRefused, dialog.Problem);
         Assert.Single(app.Workbench.Workspaces);
         Assert.True((await app.Services.GetRequiredService<IWorkspaceDeletion>().InspectAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None)).Exists);
         window.Close();

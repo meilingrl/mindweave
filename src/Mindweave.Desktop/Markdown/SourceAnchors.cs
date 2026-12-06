@@ -262,7 +262,7 @@ public static class SourceAnchors
             .ToList();
 
     /// <summary>
-    /// Validates every segment against the current text and layout, then — and only then — selects and highlights
+    /// Validates every segment against the current text and layout, then — and only then — highlights (never selects)
     /// it. Throws <see cref="InvalidDataException"/> on any mismatch; a failed restore changes nothing.
     /// </summary>
     public static IReadOnlyList<ResolvedSegment> Restore(SelectionAnchor anchor, string markdown, Visual renderer, IBrush highlight) =>
