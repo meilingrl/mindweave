@@ -68,6 +68,8 @@ One compression failed during a trial. The same request from the trial database 
 
 When S3 was retested, the model wrote a block formula as `\[ … \]`, and the UI showed "[" followed by the LaTeX source: Markdown reads `\[` as an escaped square bracket. Many models use `\(…\)` and `\[…\]` by default, so the shared parsing pipeline enables the formula package's own `UseExtendedMathematics`, and all four kinds of delimiters render as formulas (streaming and finished answers use the same pipeline). The answer text is not rewritten, so anchor offsets are not affected; when quotations restore LaTeX, they recognize these two delimiters too. The cost is that a literal `\[` square bracket in the text will be taken as a formula, which is very rare in chat answers. The rendering configuration identity changes to `livemarkdown-2.5.1/math-2`; anchors with `math-1` are still restored where possible, and answers containing backslash formulas degrade according to MW-C13.
 
+**Note (2026-12-07):** the identity has changed since; `SourceAnchors.RenderProfile` names the current one (`livemarkdown-2.5.1/cjk-emphasis-1` from 2026-11-22), and the comment beside it says which older profiles still restore (low triage docs-5).
+
 ## D-017 Read status, reading position and input for summaries (2026-10-28)
 
 - **Read:** the largest share of the text that has entered the viewport reaches 90%, and the version has been shown for a full 8 seconds during this opening (the "threshold, and dwell time for short text" that handover §4 delegated). Both are required, so a short text that fits on one screen is not "read as soon as it opens", while reading a long text normally takes well over 8 seconds. The manual toggle can be changed at any time; a version saved after a manual edit is marked as read.
@@ -141,6 +143,8 @@ After the S7 acceptance on Windows by the checklist, the user gave 5 points of f
 3. **Sidebar conversation state**: a spinner while generating; an answer that finished while another conversation was open shows a “有新回答” ("new answer") dot (kept after a restart, cleared when the conversation is opened); needing attention (failed, interrupted) takes priority over a new answer. When the sidebar is collapsed, the expand button gives the same indication.
 4. **In dark mode, the highlight when returning to the source is hard to see**: a defect. The highlight color is taken from the theme the control is actually in, and is reset when the theme changes; in both themes the contrast between text and highlight is at least 4.5:1.
 5. **In long conversations, branch entry points get buried**: next to the scroll bar, answers that have branches are marked by position; clicking a mark scrolls to that answer's branch list. Pages without branches do not take up this strip.
+
+**Note (2026-12-07):** item 1 is no longer inconsistent: requirements §6.1 item 1 and §8.2 now allow deleting a whole workspace. A backup made before a delete is listed under Settings › Data and storage, marked "删除工作区前" (before deleting a workspace), and can be restored there like any other backup (low triage docs-5).
 
 ## D-025 Personal information: clean up existing files, do not rewrite git history (2026-11-20)
 
