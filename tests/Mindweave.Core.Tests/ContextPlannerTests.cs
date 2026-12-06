@@ -197,6 +197,22 @@ public class ContextPlannerTests
     /// was summarized first (it comes first in the chain), the request grew, and this budget refused the question.
     /// </summary>
     [Fact]
+    public void Older_background_above_is_summarized_before_the_last_exchange_of_the_branch()
+    {
+        // Low finding requirements-6: the branch's last exchange, a closed run once it reached 4,000 tokens, was summarized
+        // before the parent's older turns, so "explain step 2" lost what it referred to.
+        var parent = Segment(Root, null, Turns(Root, 3, Long), null);
+        var own = Segment(Child, null, Turns(Child, 1, new string('字', 4_200)), "解释第二步");
+        var whole = ContextPlanner.Plan([parent], own, budget: int.MaxValue, _ => null, TestPhrases.Chinese).Plan!;
+
+        var plan = ContextPlanner.Plan([parent], own, whole.EstimatedTokens - 600, _ => null, TestPhrases.Chinese).Plan!;
+
+        var summary = Assert.Single(plan.Summaries);
+        Assert.Equal(Root, summary.Key.Conversation);
+        Assert.Equal(["问题 0", new string('字', 4_200), "解释第二步"], plan.RawItems.Where(i => i.Message.ConversationId == Child).Select(i => i.Text));
+    }
+
+    [Fact]
     public void A_run_whose_summary_would_not_be_smaller_stays_raw()
     {
         var root = Segment(Root, null, Turns(Root, 2, "短"), null);
