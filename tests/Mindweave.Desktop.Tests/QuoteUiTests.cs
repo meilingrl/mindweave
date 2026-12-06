@@ -78,7 +78,7 @@ public class QuoteUiTests
         var highlighted = Assert.Single(HighlightedBlocks(window));
         Assert.True(highlighted.Highlights.TryGetValue("branch-source", out var highlight));
         var range = Assert.Single(highlight!.Ranges);
-        Assert.Equal("铁路随后", highlighted.LayoutText.Substring(range.Start, range.Length));
+        Assert.Equal("铁路随后", ShownText.Of(highlighted, range.Start, range.Length));
         Assert.Null(page.SourceNotice);
         window.Close();
     }
