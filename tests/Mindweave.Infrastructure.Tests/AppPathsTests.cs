@@ -25,6 +25,22 @@ public class AppPathsTests
         Assert.Equal(Path.Combine(paths.DataDirectory, "mindweave.db"), paths.DatabasePath);
     }
 
+    /// <summary>
+    /// Low finding cross-platform-8: an override ending in a separator names the same directory, with the same instance,
+    /// and its files are found in it.
+    /// </summary>
+    [Fact]
+    public void An_override_ending_in_a_separator_is_the_same_directory()
+    {
+        var target = Path.Combine(Path.GetTempPath(), "mw-override");
+        var plain = AppPaths.Resolve("daily", name => name == AppPaths.DataDirectoryVariable ? target : null);
+        var trailing = AppPaths.Resolve("daily", name => name == AppPaths.DataDirectoryVariable ? target + Path.DirectorySeparatorChar : null);
+
+        Assert.Equal(plain.DataDirectory, trailing.DataDirectory);
+        Assert.Equal(plain.InstanceKey, trailing.InstanceKey);
+        Assert.Equal(trailing.DataDirectory, Path.GetDirectoryName(trailing.DatabasePath));
+    }
+
     [Fact]
     public void Channel_is_stamped_into_built_assemblies()
     {
