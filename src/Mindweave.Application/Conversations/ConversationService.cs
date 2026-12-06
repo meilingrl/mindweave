@@ -1139,8 +1139,9 @@ public sealed partial class ConversationService : IConversations
     /// <summary>
     /// The run's web state when web search applies to this question (requirements §10.4.5): the switch is not 关 (the page's
     /// choice, or the default when a caller gives none) and a search key is set. The addresses in the user's questions and
-    /// attachments along the frozen chain may be read without asking (Q10, decision W9), except in what arrived by import,
-    /// which someone else wrote (decision I3). Null: no web tools.
+    /// attachments along the frozen chain may be read without asking (Q10, decision W9), and so may those in the citation
+    /// lists of earlier answers, which the model sees as text and which came from search results and pages (v0.57); never
+    /// in what arrived by import, which someone else wrote (decision I3). Null: no web tools.
     /// </summary>
     private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, int firstSource, CancellationToken cancellationToken)
     {
@@ -1150,9 +1151,11 @@ public sealed partial class ConversationService : IConversations
             return null;
         }
 
-        var texts = inputs.Ancestors.Append(inputs.Own)
+        var own = inputs.Ancestors.Append(inputs.Own)
             .Where(segment => !segment.IsReceived)
             .SelectMany(segment => segment.Messages)
+            .ToList();
+        var texts = own
             .Where(m => m.Role == MessageRole.User)
             .SelectMany(m => m.Blocks.Select(b => b switch
             {
@@ -1160,6 +1163,10 @@ public sealed partial class ConversationService : IConversations
                 AttachmentBlock a => a.Text,
                 _ => null,
             }))
+            .Concat(own
+                .Where(m => m.Role == MessageRole.Assistant)
+                .SelectMany(m => m.Blocks.OfType<CitationBlock>())
+                .Select(c => c.Url?.AbsoluteUri))
             .Append(question);
         // L9: a short question, or one that points back, searches with what it is about; the 开 search uses it, and so does
         // the matching of a long page's paragraphs in any setting (Q8).

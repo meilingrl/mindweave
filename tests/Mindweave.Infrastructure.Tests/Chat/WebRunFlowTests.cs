@@ -308,6 +308,38 @@ public class WebRunFlowTests
         Assert.Equal((RunStepState.Completed, Approval.Approved, "invented.example"), (step.State, step.Approval, step.Target));
     }
 
+    /// <summary>
+    /// A follow-up opens pages an earlier question's search found (requirements v0.57, Q10): one the earlier answer cites,
+    /// whose address the model sees in that answer's citation list, and one it reads again in the stored search result.
+    /// Both addresses came from the search service, not the model, so neither asks (agent tuning 2026-12-07: the real
+    /// follow-up evaluation asked here in 4 of 6 runs). An address the model writes itself still asks.
+    /// </summary>
+    [Fact]
+    public async Task Pages_an_earlier_search_found_are_read_in_a_follow_up_without_a_card()
+    {
+        await using var h = await StartAsync();
+        h.Client.CallTool(WebSearchTool.ToolName, Query("蒸汽机"));
+        h.Client.Reply("瓦特改良了蒸汽机[1]。");
+        var (sent, first) = await AskAsync(h, "蒸汽机是谁改良的？");
+        var found = first.Blocks.OfType<ToolResultBlock>().Single().Resource!.Value;
+
+        h.Pages.Page("https://example.org/steam", "蒸汽机 - 百科", "1769 年瓦特取得分离冷凝器的专利。");
+        h.Pages.Page("https://example.com/rail?a=1", "铁路的历史", "1825 年斯托克顿至达灵顿铁路通车。");
+        h.Client.CallTool(FetchPageTool.ToolName, Url("https://example.org/steam"));
+        h.Client.CallTool(SearchAttachmentsTool.ToolName, JsonSerializer.Serialize(new { resource = found.ToString(), part = 1 }));
+        h.Client.CallTool(FetchPageTool.ToolName, Url("https://example.com/rail?a=1"));
+        h.Client.CallTool(FetchPageTool.ToolName, Url("https://example.org/steam-invented"));
+        h.Client.Reply("1769 年[2]。");
+        var next = await h.Conversations.AskAsync(sent.Conversation, "那是哪一年？", [], new SendOptions(WebSearchMode.Auto), Ct);
+        var live = h.Conversations.Observe(next.Answer!.Value)!;
+        await ChatHarness.UntilAsync(() => Task.FromResult(live.Snapshot().PendingApproval is not null));
+
+        Assert.Equal("https://example.org/steam-invented", live.Snapshot().PendingApproval!.Target);
+        Assert.Equal(["https://example.org/steam", "https://example.com/rail?a=1"], h.Pages.Fetched.Select(u => u.ToString()));
+        Assert.True(h.Conversations.DecideApproval(next.Answer!.Value, live.Snapshot().PendingApproval!.CallId, allow: false));
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(next.Answer!.Value)).State);
+    }
+
     [Fact]
     public async Task A_refused_address_is_not_read_and_the_model_is_told()
     {
