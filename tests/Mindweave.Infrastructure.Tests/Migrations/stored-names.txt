@@ -1,5 +1,5 @@
 # Stored names per schema version (StoredNamesTests, gap-schema-3). Changes only with a new migration.
-schema 31
+schema 32
 column ai_request.base_url TEXT
 column ai_request.cache_read_tokens INTEGER
 column ai_request.cache_write_tokens INTEGER
@@ -178,6 +178,7 @@ column recap_question.seq INTEGER
 column recap_question.state TEXT
 column recap_question.updated_at INTEGER
 column recommendation.basis_node_id TEXT
+column recommendation.extends_conversation_id TEXT
 column recommendation.generated_at INTEGER
 column recommendation.generation_id TEXT
 column recommendation.id TEXT
@@ -336,6 +337,7 @@ index reading_position_by_message on reading_position
 index recap_by_generated_at on recap
 index recap_question_by_conversation on recap_question
 index recommendation_by_basis on recommendation
+index recommendation_by_dot on recommendation
 index recommendation_by_workspace on recommendation
 index resource_by_conversation on resource
 index resource_by_sha256 on resource

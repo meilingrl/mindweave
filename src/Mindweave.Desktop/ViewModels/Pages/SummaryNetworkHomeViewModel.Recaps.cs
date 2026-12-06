@@ -195,9 +195,17 @@ public sealed partial class SummaryNetworkHomeViewModel
 
     private void OnRecapHintsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshRecapRequest();
 
-    partial void OnSelectedChanged(NodeDetail? value) => RefreshRecapRequest();
+    partial void OnSelectedChanged(NodeDetail? value)
+    {
+        RefreshRecapRequest();
+        RefreshExtend();
+    }
 
-    partial void OnRecapChanged(RecapDetail? value) => RefreshRecapRequest();
+    partial void OnRecapChanged(RecapDetail? value)
+    {
+        RefreshRecapRequest();
+        RefreshExtend();
+    }
 
     private void RefreshRecapRequest()
     {

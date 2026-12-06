@@ -1,12 +1,16 @@
 using Microsoft.Data.Sqlite;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Infrastructure.Sqlite;
 
-/// <summary>Recommendations (migration v11): rows per workspace and kind; cascades remove them with a workspace or summary.</summary>
+/// <summary>
+/// Recommendations (migration v11; v32 for nodes asked for on a dot): rows per workspace and kind; cascades remove them with
+/// a workspace, a basis summary or the dot they were asked for.
+/// </summary>
 internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IRecommendationStore
 {
     public Task<IReadOnlyList<Recommendation>> ListAsync(WorkspaceId workspace, RecommendationKind kind, CancellationToken cancellationToken) =>
@@ -14,8 +18,10 @@ internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IReco
             connection =>
             {
                 using var command = connection.Command(null, """
-                    SELECT r.id, r.question, r.reason, r.basis_node_id, n.display_name, r.generation_id, r.generated_at, r.seq, r.state, r.updated_at
+                    SELECT r.id, r.question, r.reason, r.basis_node_id, coalesce(n.display_name, c.title), r.generation_id, r.generated_at, r.seq, r.state, r.updated_at,
+                           r.extends_conversation_id
                     FROM recommendation r LEFT JOIN summary_node n ON n.id = r.basis_node_id
+                         LEFT JOIN conversation c ON c.id = r.extends_conversation_id
                     WHERE r.workspace_id = $ws AND r.kind = $kind
                     ORDER BY r.state <> 'pending',
                              CASE WHEN r.state = 'pending' THEN r.generated_at ELSE -r.updated_at END,
@@ -39,6 +45,7 @@ internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IReco
                         ParseState(reader.GetString(8)))
                     {
                         UpdatedAt = reader.Time(9),
+                        ExtendsDot = reader.NullableString(10) is { } dot ? ConversationId.Parse(dot) : null,
                     });
                 }
 
@@ -85,11 +92,59 @@ internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IReco
                 if (replacePending && stored > 0)
                 {
                     connection.Execute(transaction, """
-                        DELETE FROM recommendation WHERE workspace_id = $ws AND kind = $kind AND state = 'pending' AND generation_id <> $generation;
+                        DELETE FROM recommendation
+                        WHERE workspace_id = $ws AND kind = $kind AND state = 'pending' AND generation_id <> $generation AND extends_conversation_id IS NULL;
                         """, ws, ("$kind", KindName(kind)), ("$generation", batch.Generation.ToString("D")));
                 }
 
                 return stored;
+            },
+            cancellationToken);
+    }
+
+    public Task<int?> AddExtensionAsync(WorkspaceId workspace, ConversationId dot, SummaryNodeId? basis, RecommendationBatch batch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        return database.WriteAsync<int?>(
+            (connection, transaction) =>
+            {
+                var ws = ("$ws", (object?)workspace.ToString());
+                var conversation = ("$dot", (object?)dot.ToString());
+                var node = ("$basis", (object?)basis?.ToString());
+
+                // The dot must still be a conversation of this workspace, and a basis summary still its own.
+                if (connection.Scalar<long>(transaction, "SELECT count(*) FROM conversation WHERE id = $dot AND workspace_id = $ws;", ws, conversation) == 0
+                    || (basis is not null && connection.Scalar<long>(transaction, "SELECT count(*) FROM summary_node WHERE id = $basis AND conversation_id = $dot;", node, conversation) == 0))
+                {
+                    return null;
+                }
+
+                for (var i = 0; i < batch.Items.Count; i++)
+                {
+                    connection.Execute(transaction, """
+                        INSERT INTO recommendation (id, workspace_id, kind, question, reason, basis_node_id, extends_conversation_id, generation_id, generated_at, seq, state, updated_at)
+                        VALUES ($id, $ws, 'node', $question, $reason, $basis, $dot, $generation, $at, $seq, 'pending', $at);
+                        """,
+                        ("$id", RecommendationId.New().ToString()),
+                        ws,
+                        ("$question", batch.Items[i].Question),
+                        ("$reason", batch.Items[i].Reason),
+                        node,
+                        conversation,
+                        ("$generation", batch.Generation.ToString("D")),
+                        ("$at", batch.At.Ms()),
+                        ("$seq", i));
+                }
+
+                // A second 延伸 on the same dot is a new batch for it: its pending ones go once the new ones are in.
+                if (batch.Items.Count > 0)
+                {
+                    connection.Execute(transaction, """
+                        DELETE FROM recommendation WHERE extends_conversation_id = $dot AND state = 'pending' AND generation_id <> $generation;
+                        """, conversation, ("$generation", batch.Generation.ToString("D")));
+                }
+
+                return batch.Items.Count;
             },
             cancellationToken);
     }
@@ -158,6 +213,25 @@ internal sealed class SqliteRecommendationStore(SqliteDatabase database) : IReco
                 }
 
                 return new RecommendationBases(list, count, newest, conversations);
+            },
+            cancellationToken);
+    }
+
+    public Task<RecommendationBasis?> SummaryOfAsync(ConversationId conversation, int bodyChars, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bodyChars);
+        return database.ReadAsync(
+            connection =>
+            {
+                using var command = connection.Command(null, """
+                    SELECT n.id, n.display_name, v.title, substr(v.body, 1, $chars), n.created_at
+                    FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
+                    WHERE n.conversation_id = $conv;
+                    """, ("$conv", conversation.ToString()), ("$chars", bodyChars));
+                using var reader = command.ExecuteReader();
+                return reader.Read()
+                    ? new RecommendationBasis(SummaryNodeId.Parse(reader.GetString(0)), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.Time(4))
+                    : null;
             },
             cancellationToken);
     }

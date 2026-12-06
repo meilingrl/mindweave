@@ -32,6 +32,7 @@ public static partial class PromptLibrary
         "attachment-digest-merge",
         "run",
         "recommendations",
+        "extend",
         "link-suggestions",
         "workspace-names",
         "recap",
