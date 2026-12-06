@@ -401,10 +401,35 @@ public sealed partial class UsageStatisticsViewModel : PageViewModel, IShowsWork
             CurrencyInput = currency;
         }
 
-        Models.Clear();
-        foreach (var model in usage.ByModel)
+        // Rows are kept by model and updated in place, so a price being edited survives a reload (health check ui-vm-9).
+        var rows = Models.ToDictionary(m => m.Key);
+        var wanted = usage.ByModel.Select(model =>
         {
-            Models.Add(new ModelUsageRowViewModel(model, usage.Totals.Total, prices.GetValueOrDefault(model.Key), Currency, SavePriceAsync));
+            var price = prices.GetValueOrDefault(model.Key);
+            if (rows.TryGetValue(model.Key, out var row))
+            {
+                row.Update(model, usage.Totals.Total, price, Currency);
+                return row;
+            }
+
+            return new ModelUsageRowViewModel(model, usage.Totals.Total, price, Currency, SavePriceAsync);
+        }).ToList();
+        foreach (var gone in Models.Except(wanted).ToList())
+        {
+            Models.Remove(gone);
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var at = Models.IndexOf(wanted[i]);
+            if (at < 0)
+            {
+                Models.Insert(i, wanted[i]);
+            }
+            else if (at != i)
+            {
+                Models.Move(at, i);
+            }
         }
 
         Purposes.Clear();
@@ -527,17 +552,26 @@ public sealed partial class ModelUsageRowViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(usage);
         Key = usage.Key;
+        _save = save;
+        Update(usage, periodTotal, price, currency);
+    }
+
+    /// <summary>The figures of a reload, in place: a price editor that is open stays open with what was typed in it.</summary>
+    internal void Update(ModelUsage usage, long periodTotal, ModelPrice? price, string currency)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
         Counts = usage.Counts;
         ShareText = UiText.Share(usage.Counts.Total, periodTotal);
         ShareFraction = periodTotal > 0 ? (double)usage.Counts.Total / periodTotal : 0;
         Price = price;
         Currency = currency;
-        _save = save;
     }
 
     public ModelKey Key { get; }
 
-    public TokenCounts Counts { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsageText), nameof(CacheText), nameof(CostText))]
+    public partial TokenCounts Counts { get; private set; }
 
     public string Label => UiText.ModelRowLabel(Key);
 
@@ -546,10 +580,12 @@ public sealed partial class ModelUsageRowViewModel : ObservableObject
     /// <summary>How much of the input the provider's cache served, or that it did not say (requirements §10.11.4).</summary>
     public string CacheText => UiText.CacheLine(Counts);
 
-    public string ShareText { get; }
+    [ObservableProperty]
+    public partial string ShareText { get; private set; } = string.Empty;
 
     /// <summary>The model's part of the period's tokens, 0 to 1, for the thin share bar.</summary>
-    public double ShareFraction { get; }
+    [ObservableProperty]
+    public partial double ShareFraction { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CostText), nameof(PriceText), nameof(HasPrice))]

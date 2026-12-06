@@ -376,7 +376,7 @@ public sealed partial class ConversationView : UserControl
         return int.MaxValue / 2;
     }
 
-    /// <summary>Return to source: select and highlight the passage, or fall back to its answer with a notice (MW-C13).</summary>
+    /// <summary>Return to source: highlight the passage, or fall back to its answer with a notice (MW-C13).</summary>
     private void RevealSource(ConversationViewModel page, BranchSource source)
     {
         if (source.SourceMessage is not { } message)

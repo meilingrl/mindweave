@@ -278,10 +278,10 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     {
         SelectionNotice = null;
         var roots = SelectionRoots();
-        var (busy, storageFailed) = await ConversationArchiving.ArchiveAllAsync(_conversations, roots.Select(r => r.Id));
+        var (busy, storageFailed, archived) = await ConversationArchiving.ArchiveAllAsync(_conversations, roots.Select(r => r.Id));
         if (storageFailed)
         {
-            SelectionNotice = UiText.ArchiveStorageFailed;
+            SelectionNotice = ConversationArchiving.StorageRefusal(archived);
             return;
         }
 
@@ -421,7 +421,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         }
         catch (StorageWriteException)
         {
-            RowNotice = UiText.RowNotice(item.Title, UiText.ArchiveStorageFailed);
+            RowNotice = UiText.RowNotice(item.Title, UiText.StorageRefused);
         }
     }
 
@@ -520,10 +520,10 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     private async Task ArchiveAsync(ConversationItemViewModel item)
     {
         var title = item.Title;
-        var (busy, storageFailed) = await ConversationArchiving.ArchiveAllAsync(_conversations, [item.Id]);
+        var (busy, storageFailed, _) = await ConversationArchiving.ArchiveAllAsync(_conversations, [item.Id]);
         if (storageFailed)
         {
-            RowNotice = UiText.RowNotice(title, UiText.ArchiveStorageFailed);
+            RowNotice = UiText.RowNotice(title, UiText.StorageRefused);
         }
         else if (busy.Count > 0 && _workbench.CurrentWorkspace is { } workspace)
         {

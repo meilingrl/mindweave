@@ -48,8 +48,12 @@ public sealed partial class ShellView : UserControl
     /// <summary>How many times the switcher's badge has started to pulse (tests).</summary>
     internal int PulsesStarted => Header.PulsesStarted;
 
-    /// <summary>The pop-up hints are held while the pointer is on them (the switcher's badge watches its own count).</summary>
-    private void WatchNews(WorkspaceNewsViewModel? news) => _news = news;
+    /// <summary>The pop-up hints are held while the pointer is on them, and kept to what the window has room for (the switcher's badge watches its own count).</summary>
+    private void WatchNews(WorkspaceNewsViewModel? news)
+    {
+        _news = news;
+        FitHints();
+    }
 
     /// <summary>A hint under the pointer stays; it gets its full time again once the pointer leaves.</summary>
     private void OnToastPointerEntered(object? sender, PointerEventArgs e) => HoldToast(sender, held: true);

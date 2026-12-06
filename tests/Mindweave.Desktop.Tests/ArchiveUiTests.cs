@@ -263,12 +263,12 @@ public class ArchiveUiTests
 
         failing.Fail = true;
         await root.Lifecycle.ArchiveCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ArchiveStorageFailed, root.Lifecycle.ArchiveNotice);
+        Assert.Equal(UiText.StorageRefused, root.Lifecycle.ArchiveNotice);
         Assert.False(root.IsArchived);
 
         await root.Lifecycle.DeleteCommand.ExecuteAsync(null);
         await root.Lifecycle.ConfirmCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ArchiveStorageFailed, root.Lifecycle.ArchiveNotice);
+        Assert.Equal(UiText.StorageRefused, root.Lifecycle.ArchiveNotice);
         Assert.Same(root, app.Workbench.CurrentPage);
 
         // The refusal paused storage-dependent commits (§9.3, D1): while paused, archiving is refused even though the
@@ -277,14 +277,14 @@ public class ArchiveUiTests
         var health = app.Services.GetRequiredService<Application.Storage.StorageHealth>();
         Assert.True(health.IsBlocked);
         await root.Lifecycle.ArchiveCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ArchiveStorageFailed, root.Lifecycle.ArchiveNotice);
+        Assert.Equal(UiText.StorageRefused, root.Lifecycle.ArchiveNotice);
         Assert.False(root.IsArchived);
         await UiWait.UntilAsync(() => !health.IsBlocked);
         await root.Lifecycle.ArchiveCommand.ExecuteAsync(null);
         Assert.True(root.IsArchived);
         failing.Fail = true;
         await root.Lifecycle.RestoreAndContinueCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ArchiveStorageFailed, root.Lifecycle.ArchiveNotice);
+        Assert.Equal(UiText.StorageRefused, root.Lifecycle.ArchiveNotice);
         Assert.True(root.IsArchived);
         failing.Fail = false;
         await UiWait.UntilAsync(() => !health.IsBlocked);
@@ -295,12 +295,39 @@ public class ArchiveUiTests
         await archived.RefreshAsync();
         var item = Assert.Single(archived.Items);
         await archived.RestoreCommand.ExecuteAsync(item);
-        Assert.Equal(UiText.ArchiveStorageFailed, archived.Notice);
+        Assert.Equal(UiText.StorageRefused, archived.Notice);
         await archived.DeleteCommand.ExecuteAsync(item);
         await archived.ConfirmCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ArchiveStorageFailed, archived.Notice);
+        Assert.Equal(UiText.StorageRefused, archived.Notice);
         await archived.RefreshAsync();
         Assert.Single(archived.Items);
+    }
+
+    /// <summary>
+    /// Health check maintainability-6: archiving several in a row stops at the first storage refusal, after some are archived
+    /// already; the notice said nothing was changed. It now says how many were archived.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Archiving_several_that_storage_refuses_partway_says_how_many_were_archived()
+    {
+        var failing = new FailingArchiveStore();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IConversationArchiveStore>(sp => failing.Wrap(ActivatorUtilities.CreateInstance<Infrastructure.Sqlite.SqliteArchiveStore>(sp))));
+        app.ShowWindow();
+        await app.StartWithConversationAsync(waitForTitle: true);
+        var service = app.Services.GetRequiredService<ConversationService>();
+        var second = await service.StartAsync(app.Workbench.CurrentWorkspace!.Id, "蒸汽机是谁发明的？", CancellationToken.None);
+        await UiWait.UntilAsync(() => !service.HasUnfinishedAnswer(second.Conversation));
+        var list = app.ShellPage.Conversations;
+        await UiWait.UntilAsync(() => list.Items.Count == 2);
+        foreach (var item in list.Items.ToList())
+        {
+            list.Toggle(item);
+        }
+
+        failing.ArchivesBeforeFailing = 1;
+        await list.ArchiveSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(UiText.ArchivePartlyStored(1), list.SelectionNotice);
+        Assert.Contains("已归档 1 个会话", list.SelectionNotice, StringComparison.Ordinal);
     }
 
     /// <summary>The real archive store, refusing writes as storage does while <see cref="Fail"/> is set.</summary>
@@ -308,12 +335,17 @@ public class ArchiveUiTests
     {
         public bool Fail { get; set; }
 
+        /// <summary>When set, this many archives go through and every one after them is refused.</summary>
+        public int? ArchivesBeforeFailing { get; set; }
+
+        private bool FailsArchive() => Fail || (ArchivesBeforeFailing is { } left && (ArchivesBeforeFailing = left - 1) < 0);
+
         public IConversationArchiveStore Wrap(IConversationArchiveStore inner) => new Store(this, inner);
 
         private sealed class Store(FailingArchiveStore owner, IConversationArchiveStore inner) : IConversationArchiveStore
         {
             public Task<ArchiveResult> ArchiveAsync(Core.Conversations.ConversationId conversation, DateTimeOffset at, CancellationToken cancellationToken) =>
-                owner.Fail ? Refuse<ArchiveResult>() : inner.ArchiveAsync(conversation, at, cancellationToken);
+                owner.FailsArchive() ? Refuse<ArchiveResult>() : inner.ArchiveAsync(conversation, at, cancellationToken);
 
             public Task<RestorePlan> PlanRestoreAsync(Core.Conversations.ConversationId conversation, CancellationToken cancellationToken) =>
                 inner.PlanRestoreAsync(conversation, cancellationToken);

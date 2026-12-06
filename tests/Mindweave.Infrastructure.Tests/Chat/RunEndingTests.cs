@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Diagnostics;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Tools;
@@ -60,7 +61,7 @@ public class RunEndingTests
         Assert.Equal((RunStepKind.Model, RunStepState.Failed, (GenerationErrorKind?)GenerationErrorKind.InvalidResponse), (step.Kind, step.State, step.ErrorKind));
         Assert.Equal(last.Id, step.AiRequestId);
         var details = await h.Failures.ForAnswerAsync(answer.Id, Ct);
-        Assert.Contains("without finishing", details?.ServiceText, StringComparison.Ordinal);
+        Assert.Equal(Bilingual.T("The service closed the stream without finishing the answer.", "服务在回答完成之前关闭了数据流。"), details?.ServiceText);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public class RunEndingTests
         Assert.Equal((MessageState.Failed, GenerationErrorKind.InvalidResponse), (failed.State, failed.ErrorKind));
         Assert.Equal(AiRequestOutcome.Failed, (await RecordsAsync(h, failed.Id))[^1].Outcome);
         Assert.Equal(RunStepState.Failed, (await h.Runs.RunsAsync(conversation, Ct))[failed.Id].Steps[^1].State);
-        Assert.Equal("The service finished without any text.", (await h.Failures.ForAnswerAsync(failed.Id, Ct))?.ServiceText);
+        Assert.Equal(Bilingual.T("The service finished without any text.", "服务已结束，但没有返回任何文字。"), (await h.Failures.ForAnswerAsync(failed.Id, Ct))?.ServiceText);
 
         // The last request after a limit: the answer stops with the reason, and the request is still recorded as failed.
         await using var limited = await ChatHarness.StartAsync(model: ToolModel, runLimits: RunLimits.Default with { ModelRequests = 2 });
