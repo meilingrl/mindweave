@@ -552,7 +552,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(node)));
 
     [RelayCommand]
-    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings));
+    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
 
     /// <summary>The page left every stack; tests check pages of deleted content were released.</summary>
     internal bool IsDisposed => _disposed;

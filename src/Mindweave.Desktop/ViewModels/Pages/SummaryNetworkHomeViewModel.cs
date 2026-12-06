@@ -646,7 +646,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     }
 
     [RelayCommand]
-    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings));
+    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
 
     /// <summary>Double click or "open summary"; a dot without a summary opens its conversation.</summary>
     [RelayCommand]
