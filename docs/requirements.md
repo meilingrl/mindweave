@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.56  
+**Version:** v0.57  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -399,7 +399,7 @@ The user decided on 2026-11-17 (and at the same time authorized a database upgra
 
 ### 10.4 Agent platform (after the first release, v0.16)
 
-On 2026-11-13 the user approved the direction of designing long text pastes, files, images, web search and tool calls together ([evolution directions](evolution.md) D5 "the direction formed in the 2026-11-13 discussion"), and this section was written on 2026-11-17. This section does not change the first-release scope in §5 or the first-release acceptance in §11. It is delivered in five phases; each phase is usable on its own, and each later phase builds on the earlier one. Phase 1 (v0.16), phase 2 (v0.17), phase 3 (v0.18) and phase 4 (v0.19) are written to the point where they can be accepted. Phase 5 sets only behavior and boundaries; its acceptance scenarios are added before implementation starts.
+On 2026-11-13 the user approved the direction of designing long text pastes, files, images, web search and tool calls together ([evolution directions](evolution.md) D5 "the direction formed in the 2026-11-13 discussion"), and this section was written on 2026-11-17. This section does not change the first-release scope in §5 or the first-release acceptance in §11. It is delivered in six phases; each phase is usable on its own, and each later phase builds on the earlier one. Phase 1 (v0.16), phase 2 (v0.17), phase 3 (v0.18), phase 4 (v0.19) and phase 5 (v0.57) are written to the point where they can be accepted. Phase 6 sets only behavior and boundaries; its acceptance scenarios are added before implementation starts. Until v0.57, charts and audio were one phase 5; audio became phase 6 so that charts ship on their own.
 
 **The positioning does not change.** Mindweave is still a learning app centered on knowledge exploration (§1). Resources and tools serve asking, branching, summarizing and reviewing; they do not turn the product into a file manager or an automation tool. What is unique to Mindweave is "answering with what you have already explored": searching this workspace's summary network and marking citations.
 
@@ -423,7 +423,8 @@ On 2026-11-13 the user approved the direction of designing long text pastes, fil
 | 2 | Runs and tool calls, with only two local tools: search attachments, search summaries | The model declares it can call tools; no new key needed |
 | 3 | Web search and web fetch, with citations; search service settings | Phase 2; the user configures a search service |
 | 4 | Third-party tools (MCP client) and approval | Phase 2 |
-| 5 | Generated charts and diagrams; audio | Phase 1; audio also needs support from a model or a transcription service |
+| 5 | Charts and diagrams the app draws from text the model writes (Mermaid) | None |
+| 6 | Audio | Phase 1; support from a model or a transcription service |
 
 Not done for now: a code execution sandbox; agents that work autonomously in the background for a long time; a separate library or file management page; search across workspaces.
 
@@ -609,9 +610,30 @@ v0.19 (2026-11-19) wrote this phase to the point where it can be accepted: each 
 
 **Status, activity text and statistics.** The status line, the activity text and the step details name the server and the tool: the status line while a call runs or waits for approval, the activity text for finished calls, for example “调用了 2 次 文件系统 › read_file” (called File system › read_file 2 times). Step details show the arguments, result size, duration and status; denied or approved steps say so. The “工具” (Tools) section of the statistics page lists the number of calls by server and tool (including calls that errored or were denied).
 
-#### 10.4.7 Phase 5: generated charts and audio
+#### 10.4.7 Phase 5: charts and diagrams
 
-- Tables, charts and diagrams in answers are rendered locally by the app in controlled formats (for example Markdown tables, Mermaid diagrams, chart descriptions). Code given by the model is not executed, and remote resources are not loaded. When rendering fails, the original text is shown. They can be copied or exported as images.
+The user's decisions of 2026-12-06 (v0.57; design in [Charts](design/charts.md)). An answer can hold a diagram or a simple chart. The model writes it as text; Mindweave draws it on this computer. The model never sends an image.
+
+**What is drawn.**
+
+1. **One format: Mermaid.** A fenced code block marked `mermaid` is drawn in place of its text. It covers diagrams (flowcharts, mind maps, timelines, sequence diagrams) and simple charts (pie, bar and line). There is no second chart format.
+2. **No images from the model.** There is no image generation, no image tool and no image service. An image link in an answer stays a plain link and is never loaded, as before.
+3. **Markdown tables** are drawn as they are now.
+4. **The model is told.** The answer prompt says the model may write a Mermaid block of these kinds when a diagram or chart helps the answer.
+5. **Wherever the app draws an answer or a summary.** Exported Markdown, shared pages and the context sent to the model keep the Mermaid text.
+
+**Rules.**
+
+1. **Drawn here, nothing runs, nothing is loaded.** The app reads the text as a description and draws it itself. Nothing in it is executed, a link or click action in it is not followed, and nothing remote is loaded: no images, icons or fonts from the network.
+2. **The app's look.** A chart uses the app's font and colours and follows light and dark. Colours and styles written in the text are not used.
+3. **When drawing fails, the text is shown.** A block the app cannot draw (a syntax error, a kind it does not draw, more than it can lay out) is shown as its original text in a code block, with one quiet line saying it could not be drawn. While an answer is still being written, its Mermaid block is shown as text and drawn once the block is complete.
+4. **Copy, save and show text.** A drawn chart offers “复制” (Copy), which puts both the picture and the Mermaid text on the clipboard; “存为图片” (Save as image), which saves a PNG through the save panel; and “显示文字” (Show text), which switches between the drawing and its text.
+5. **Branches.** A chart is not text to select: a branch is made from the text around it. A wide chart scrolls sideways inside the answer and does not widen the page.
+
+#### 10.4.8 Phase 6: audio
+
+Until v0.57 this was part of phase 5. It is kept for a later stage.
+
 - Audio attachments: when the model declares that it can hear audio, they are sent directly. Otherwise, when a transcription service is configured, they are first transcribed into text and then sent; when there is none, “+ › 音频” (+ › Audio) is grayed out with the reason stated. Reading answers aloud [for detailed design].
 
 ### 10.5 Interface language (v0.24)
@@ -1122,6 +1144,23 @@ Agent platform phase 4 acceptance (v0.19, §10.4.6; not part of the first-releas
 | Quit the app | All server processes end; no background processes remain |
 | Open the statistics page | The “工具” section lists call counts by server and tool |
 
+Agent platform phase 5 acceptance (v0.57, §10.4.7; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
+| An answer holds a `mermaid` block with a flowchart | The answer shows boxes, their labels and the arrows between them in the app's font, not the text |
+| An answer holds a mind map, a timeline, a sequence diagram, a pie chart, a bar chart or a line chart | Each is drawn |
+| Watch an answer with a Mermaid block while it is being written | The block shows as text until it is complete, then the chart replaces it; the page does not jump back |
+| A Mermaid block with a syntax error, or of a kind the app does not draw (for example a Gantt chart) | Its original text in a code block, with one line saying it could not be drawn; the rest of the answer draws as usual |
+| The text holds a `click` action with a web address, a style with colours, or settings in `%%{…}%%` | No web request is made; nothing opens; the chart keeps the app's colours |
+| Switch the appearance between light and dark | Charts redraw in the new colours and stay readable |
+| Press “复制” (Copy) on a chart, then paste into an image editor and into a text editor | The image editor gets the picture; the text editor gets the Mermaid text |
+| Press “存为图片” (Save as image) | The save panel opens; the saved PNG shows the chart as drawn |
+| Press “显示文字” (Show text) | The chart's text shows in its place; pressing again shows the chart |
+| A chart wider than the answer | It scrolls sideways inside the answer; the page keeps its width |
+| An answer with an image link or a Markdown table | The image is a plain link and nothing is loaded; the table is drawn as before |
+| Share a conversation with a chart, or export the answer | The shared page and the exported text hold the Mermaid text |
+
 Interface language acceptance (v0.24, §10.5; not part of the first-release bar):
 
 | Scenario | Observable expected result |
@@ -1293,3 +1332,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.56 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
+- **v0.57 · 2026-12-06:** Following the user's decisions of 2026-12-06 in a discussion of models returning images: charts and diagrams in answers are drawn by the app from Mermaid text the model writes, never images from the model (§10.4.7, rewritten to the point where it can be accepted, with its acceptance in §11). One format, Mermaid, for flowcharts, mind maps, timelines, sequence diagrams and pie, bar and line charts; Markdown tables stay as they are; the earlier rules stay (drawn locally, nothing from the model runs, nothing remote is loaded, the original text when drawing fails, copy and save as an image). Audio, which shared phase 5, becomes phase 6 (§10.4.8) with its text unchanged, so charts ship on their own; §10.4 now has six phases. Does not change the first-release scope and acceptance.
