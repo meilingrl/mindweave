@@ -5,10 +5,10 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Workspaces;
 
-namespace Mindweave.Infrastructure.Tests.Performance;
+namespace Mindweave.Testing;
 
 /// <summary>Shape of a generated workspace. Same shape, same data: content is derived from indexes only.</summary>
-internal sealed record PerfShape(int Conversations, int TurnsInLongConversation, int AnswerCharacters, int BranchDepth, int TurnsPerBranch)
+public sealed record PerfShape(int Conversations, int TurnsInLongConversation, int AnswerCharacters, int BranchDepth, int TurnsPerBranch)
 {
     /// <summary>Small enough to run on every test pass, so the generator never rots.</summary>
     public static PerfShape Smoke { get; } = new(20, 10, 2_000, 3, 2);
@@ -22,7 +22,7 @@ internal sealed record PerfShape(int Conversations, int TurnsInLongConversation,
 /// writes: many one-turn conversations, one long conversation with long Markdown answers, and a chain of
 /// branches, each created from the last answer of the previous level.
 /// </summary>
-internal static class PerfSeed
+public static class PerfSeed
 {
     private static readonly ModelSnapshot Model = new("perf", "https://perf.example/v1", ChatProtocol.ChatCompletions, "perf-model", "perf/key", null, ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions));
 
@@ -68,6 +68,21 @@ internal static class PerfSeed
         }
 
         return parent;
+    }
+
+    /// <summary><paramref name="count"/> one-turn branches straight from the last answer of <paramref name="root"/>: a wide tree.</summary>
+    public static async Task FillWideAsync(IConversationStore store, IBranchStore branches, ConversationId root, int count, int answerCharacters, CancellationToken cancellationToken)
+    {
+        var answer = Answer(answerCharacters);
+        var at = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        var source = (await store.GetMessagesAsync(root, cancellationToken).ConfigureAwait(false))[^1];
+        for (var i = 0; i < count; i++)
+        {
+            at = at.AddSeconds(1);
+            var child = ConversationId.New();
+            await branches.CreateAsync(root, child, new BranchSelection(source.Id, 0, "蒸汽机", "{}", 1, "perf"), at, cancellationToken).ConfigureAwait(false);
+            await AppendTurnAsync(store, child, $"分支 {i}", answer, at, cancellationToken);
+        }
     }
 
     private static async Task AppendTurnAsync(IConversationStore store, ConversationId conversation, string question, string answer, DateTimeOffset at, CancellationToken cancellationToken)

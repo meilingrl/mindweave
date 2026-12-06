@@ -126,8 +126,18 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
 
     public ObservableCollection<ConversationItemViewModel> Items { get; } = [];
 
+    /// <summary>
+    /// The rows drawn: <see cref="Items"/> without those a fold above them hides, in the same order. The list builds only
+    /// the rows in view (it virtualizes), so a hidden row is left out rather than drawn at no height, which would make the
+    /// list misjudge its length.
+    /// </summary>
+    public ObservableCollection<ConversationItemViewModel> VisibleRows { get; } = [];
+
     /// <summary>The most recent reload; tests await it.</summary>
     internal Task Loaded { get; private set; } = Task.CompletedTask;
+
+    /// <summary>A reload now, without the throttle; the performance cases time it.</summary>
+    internal Task ReloadNow() => Loaded = _load.Request();
 
     /// <summary>How many conversations of the workspace the user archived (the "已归档（N）" entry).</summary>
     [ObservableProperty]
@@ -628,9 +638,10 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
                 continue;
             }
 
-            if (Items.Contains(ordered[i]))
+            // A row already listed is one of the existing ones (the rows below i were not removed yet).
+            if (existing.ContainsKey(ordered[i].Id))
             {
-                Items.Move(Items.IndexOf(ordered[i]), i);
+                Items.Move(IndexOf(Items, ordered[i], i), i);
             }
             else
             {
@@ -776,7 +787,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         SaveFolds();
     }
 
-    /// <summary>Which rows can fold, which are folded and which a fold above them hides.</summary>
+    /// <summary>Which rows can fold, which are folded and which a fold above them hides; the visible rows follow.</summary>
     private void ApplyFolds()
     {
         var parents = Items.Select(i => _tree.ParentOf(i.Id)).OfType<ConversationId>().ToHashSet();
@@ -786,6 +797,57 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
             item.IsFolded = item.HasBranches && _folded.Contains(item.Id);
             item.IsHiddenByFold = _tree.Ancestors(item.Id).Any(_folded.Contains);
         }
+
+        SyncVisibleRows();
+    }
+
+    /// <summary>
+    /// Brings <see cref="VisibleRows"/> in line with <see cref="Items"/> in place, row by row, so the list keeps its scroll
+    /// position and the rows it has built.
+    /// </summary>
+    private void SyncVisibleRows()
+    {
+        var target = Items.Where(i => !i.IsHiddenByFold).ToList();
+        var keep = target.ToHashSet();
+        for (var i = VisibleRows.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(VisibleRows[i]))
+            {
+                VisibleRows.RemoveAt(i);
+            }
+        }
+
+        var shown = VisibleRows.ToHashSet();
+        for (var i = 0; i < target.Count; i++)
+        {
+            if (i < VisibleRows.Count && VisibleRows[i] == target[i])
+            {
+                continue;
+            }
+
+            if (shown.Contains(target[i]))
+            {
+                VisibleRows.Move(IndexOf(VisibleRows, target[i], i), i);
+            }
+            else
+            {
+                VisibleRows.Insert(i, target[i]);
+            }
+        }
+    }
+
+    /// <summary>Where <paramref name="item"/> is in <paramref name="rows"/>, looking from <paramref name="from"/> on.</summary>
+    private static int IndexOf(ObservableCollection<ConversationItemViewModel> rows, ConversationItemViewModel item, int from)
+    {
+        for (var i = from; i < rows.Count; i++)
+        {
+            if (rows[i] == item)
+            {
+                return i;
+            }
+        }
+
+        return rows.IndexOf(item);
     }
 
     /// <summary>

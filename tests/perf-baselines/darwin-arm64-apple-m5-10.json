@@ -1,8 +1,12 @@
 {
   "machine": "darwin-arm64-apple-m5-10",
-  "recorded": "2026-12-03",
-  "reason": "First baseline 2026-12-02 (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet. 2026-12-03: the render step after opening 60 turns is measured at its 95th percentile, median of three opens (33.1 ms, three runs 31.5-35.3); it was the longest single step (63.91 ms)",
+  "recorded": "2026-12-07",
+  "reason": "First baseline 2026-12-02 (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet. 2026-12-03: the render step after opening 60 turns is measured at its 95th percentile, median of three opens (33.1 ms, three runs 31.5-35.3); it was the longest single step (63.91 ms). 2026-12-07 (perf-20261207): new cases for a workspace of 1,210 rows, 200 stored turns, a 100k answer laid out again and scrolled, and search by meaning; the sidebar builds only the rows in view and message rows build their parts when first shown, so opening 60 turns is faster (730 -> 316 ms). Two new cases are past their class and are recorded, not failed: a 100k answer at a new width (126.6 ms) and the render step after opening 200 turns (116.3 ms). Existing cases measured slower than before were left at their earlier time: none of them is on a path this round changed",
   "cases": {
+    "answer: new width at 100k": {
+      "ms": 126.63,
+      "moment": "Direct"
+    },
     "answer: show 100k": {
       "ms": 677.36,
       "moment": "Opening"
@@ -11,8 +15,12 @@
       "ms": 211.38,
       "moment": "Opening"
     },
+    "conversation: open 200 turns": {
+      "ms": 950.3,
+      "moment": "Opening"
+    },
     "conversation: open 60 turns": {
-      "ms": 730.26,
+      "ms": 316.2,
       "moment": "Opening"
     },
     "conversation: open one answer of 100k": {
@@ -23,6 +31,10 @@
       "ms": 254.3,
       "moment": "Opening"
     },
+    "conversation: render step after opening 200 turns": {
+      "ms": 116.34,
+      "moment": "Direct"
+    },
     "conversation: render step after opening 60 turns": {
       "ms": 33.1,
       "moment": "Direct"
@@ -31,12 +43,28 @@
       "ms": 94.94,
       "moment": "Opening"
     },
+    "network: open the page of 1,000 conversations": {
+      "ms": 110.85,
+      "moment": "Opening"
+    },
+    "search by meaning: 1,000 long conversations at 1,024 dimensions": {
+      "ms": 52.12,
+      "moment": "Opening"
+    },
+    "sidebar: reload 1,000 conversations, UI thread": {
+      "ms": 1.17,
+      "moment": "Direct"
+    },
+    "sidebar: switch to 1,000 conversations": {
+      "ms": 49.13,
+      "moment": "Opening"
+    },
     "spatial layout: 1,000 sessions without branches": {
       "ms": 70.35,
       "moment": "Opening"
     },
     "spatial layout: 220 roots": {
-      "ms": 227.2,
+      "ms": 181.82,
       "moment": "Opening"
     },
     "spatial layout: one binary tree": {
@@ -44,11 +72,15 @@
       "moment": "Opening"
     },
     "spatial layout: one session with 1,000 branches": {
-      "ms": 94.44,
+      "ms": 94.41,
+      "moment": "Opening"
+    },
+    "start-up: 1,000 conversations": {
+      "ms": 108.32,
       "moment": "Opening"
     },
     "statistics: all workspaces, by day": {
-      "ms": 54.9,
+      "ms": 52.69,
       "moment": "Opening"
     },
     "statistics: all workspaces, by month": {
@@ -80,11 +112,11 @@
       "moment": "Direct"
     },
     "stream in the app: chunk at 30k": {
-      "ms": 4.86,
+      "ms": 3.97,
       "moment": "Direct"
     },
     "stream: apply and lay out at 100k": {
-      "ms": 1.89,
+      "ms": 1.16,
       "moment": "Direct"
     },
     "stream: apply and lay out at 10k": {
@@ -104,19 +136,19 @@
       "moment": "Direct"
     },
     "stream: parse at 10k": {
-      "ms": 0.12,
+      "ms": 0.11,
       "moment": "Direct"
     },
     "stream: parse at 30k": {
-      "ms": 0.36,
+      "ms": 0.34,
       "moment": "Direct"
     },
     "stream: parse at 60k": {
-      "ms": 0.86,
+      "ms": 0.83,
       "moment": "Direct"
     },
     "timeline layout: 1,000 dots": {
-      "ms": 1.78,
+      "ms": 1.19,
       "moment": "Opening"
     }
   }

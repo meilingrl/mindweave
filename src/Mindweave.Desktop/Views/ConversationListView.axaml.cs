@@ -15,6 +15,14 @@ public sealed partial class ConversationListView : UserControl
 {
     private ConversationListViewModel? _list;
 
+    /// <summary>Set while <see cref="TabFromRow"/> moves the focus from row to row, so the move is not taken for an entry.</summary>
+    private bool _tabbingInside;
+
+    /// <summary>Set while the window handles a press of Tab: only then is a row's focus an entry by Tab.</summary>
+    private bool _tabKey;
+
+    private TopLevel? _top;
+
     public ConversationListView()
     {
         InitializeComponent();
@@ -23,12 +31,33 @@ public sealed partial class ConversationListView : UserControl
         // so it selects instead of opening.
         ConversationList.AddHandler(PointerPressedEvent, OnRowPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         ConversationList.AddHandler(KeyDownEvent, OnRowKeyDown, Avalonia.Interactivity.RoutingStrategies.Bubble);
+        ConversationList.AddHandler(GotFocusEvent, OnRowGotFocus, Avalonia.Interactivity.RoutingStrategies.Bubble);
 
         // A double click on a row renames it (the first click has opened it). The row's button handles the presses, so the
         // gesture is listened for with handled events too.
         ConversationList.AddHandler(InputElement.DoubleTappedEvent, OnRowDoubleTapped, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         DataContextChanged += (_, _) => WatchList(DataContext as ConversationListViewModel);
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _top?.AddHandler(KeyDownEvent, OnWindowKeyDone, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _top?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
+        _top?.RemoveHandler(KeyDownEvent, OnWindowKeyDone);
+        _top = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e) => _tabKey = e.Key == Key.Tab;
+
+    private void OnWindowKeyDone(object? sender, KeyEventArgs e) => _tabKey = false;
 
     private void WatchList(ConversationListViewModel? list)
     {
@@ -78,6 +107,20 @@ public sealed partial class ConversationListView : UserControl
             && e.Source is Button { ContextMenu: not null, DataContext: ConversationItemViewModel { HasBranches: true } item })
         {
             list.Fold(item, e.Key == Key.Left);
+            e.Handled = true;
+            return;
+        }
+
+        if (!e.Handled && e.Key is Key.PageDown or Key.PageUp && e.KeyModifiers == KeyModifiers.None
+            && e.Source is Button { ContextMenu: not null, DataContext: ConversationItemViewModel } paged && PageFromRow(paged, e.Key == Key.PageDown))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (!e.Handled && e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && _list is { } rows
+            && e.Source is Button { ContextMenu: not null, DataContext: ConversationItemViewModel from } && TabFromRow(rows, from, e.KeyModifiers))
+        {
             e.Handled = true;
             return;
         }
@@ -181,6 +224,124 @@ public sealed partial class ConversationListView : UserControl
     private T? RowPart<T>(ConversationItemViewModel item, string name)
         where T : Control =>
         ConversationList.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name && ReferenceEquals(c.DataContext, item));
+
+    /// <summary>
+    /// Tab and Shift+Tab go from row to row in the list's order and then out of the list, as when every row was built. The
+    /// list builds only the rows in view (2026-12-07): Tab alone would stop at the last row built, and once the list has
+    /// scrolled its rows are no longer in the panel in their order.
+    /// </summary>
+    private bool TabFromRow(ConversationListViewModel list, ConversationItemViewModel from, KeyModifiers modifiers)
+    {
+        var back = modifiers == KeyModifiers.Shift;
+        var index = list.VisibleRows.IndexOf(from);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var next = index + (back ? -1 : 1);
+        if (next >= 0 && next < list.VisibleRows.Count)
+        {
+            return FocusRow(list.VisibleRows[next], modifiers);
+        }
+
+        // Out of the list: the first tab stop after it in the window's order (the last before it, with Shift).
+        return OutsideList(back) is { } outside && outside.Focus(NavigationMethod.Tab, modifiers);
+    }
+
+    /// <summary>Tab from before the list lands on its first row, Shift+Tab from after it on its last, as when every row was built.</summary>
+    private void OnRowGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (_tabbingInside || !_tabKey || e.NavigationMethod != NavigationMethod.Tab || _list is not { VisibleRows.Count: > 0 } list
+            || e.Source is not Button { ContextMenu: not null, DataContext: ConversationItemViewModel row }
+            || (e.OldFocusedElement as Visual)?.FindAncestorOfType<ItemsControl>() == ConversationList)
+        {
+            return;
+        }
+
+        // After the focus change has run its course: it brings the row it landed on into view last.
+        var entry = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? list.VisibleRows[^1] : list.VisibleRows[0];
+        var modifiers = e.KeyModifiers;
+        if (!ReferenceEquals(row, entry))
+        {
+            Dispatcher.UIThread.Post(() => FocusRow(entry, modifiers), DispatcherPriority.Input);
+        }
+    }
+
+    private bool FocusRow(ConversationItemViewModel item, KeyModifiers modifiers)
+    {
+        if (ShownRow(item) is null)
+        {
+            ConversationList.ScrollIntoView(item);
+            ConversationList.UpdateLayout();
+        }
+
+        _tabbingInside = true;
+        try
+        {
+            return ShownRow(item)?.Focus(NavigationMethod.Tab, modifiers) == true;
+        }
+        finally
+        {
+            _tabbingInside = false;
+        }
+    }
+
+    /// <summary>
+    /// Page Down and Page Up scroll the list by a page, as before. The panel lets go of a row scrolled out of view, so the
+    /// focus moves to the nearest row in view instead of staying on one no longer built.
+    /// </summary>
+    private bool PageFromRow(Button row, bool down)
+    {
+        if (ConversationList.FindAncestorOfType<ScrollViewer>() is not { } scroller)
+        {
+            return false;
+        }
+
+        if (down)
+        {
+            scroller.PageDown();
+        }
+        else
+        {
+            scroller.PageUp();
+        }
+
+        scroller.UpdateLayout();
+        if (row.IsEffectivelyVisible && row.IsAttachedToVisualTree() && InView(row, scroller))
+        {
+            row.Focus(NavigationMethod.Directional);
+            return true;
+        }
+
+        var shown = ConversationList.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("nav") && b.IsEffectivelyVisible && InView(b, scroller))
+            .OrderBy(b => b.TranslatePoint(default, scroller)?.Y ?? 0)
+            .ToList();
+        var target = down ? shown.FirstOrDefault() : shown.LastOrDefault();
+        target?.Focus(NavigationMethod.Directional);
+        return true;
+    }
+
+    private static bool InView(Control control, ScrollViewer scroller) =>
+        control.TranslatePoint(default, scroller) is { } top && top.Y >= -0.5 && top.Y + control.Bounds.Height <= scroller.Viewport.Height + 0.5;
+
+    private InputElement? OutsideList(bool back)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top)
+        {
+            return null;
+        }
+
+        var all = top.GetVisualDescendants().ToList();
+        var start = all.IndexOf(ConversationList);
+        var end = start + ConversationList.GetVisualDescendants().Count();
+        var stops = (back ? all.Take(start).Reverse() : all.Skip(end + 1)).OfType<InputElement>();
+        return stops.FirstOrDefault(e => e is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true } && KeyboardNavigation.GetIsTabStop(e));
+    }
+
+    private Button? ShownRow(ConversationItemViewModel item) =>
+        ConversationList.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("nav") && ReferenceEquals(b.DataContext, item) && b.IsEffectivelyVisible);
 
     private Button? RowButton(ConversationItemViewModel item) =>
         ConversationList.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("nav") && ReferenceEquals(b.DataContext, item));

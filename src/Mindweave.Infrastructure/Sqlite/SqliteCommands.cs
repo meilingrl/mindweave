@@ -10,10 +10,17 @@ internal static class SqliteCommands
     /// </summary>
     internal static readonly AsyncLocal<Action<string>?> Observer = new();
 
+    /// <summary>
+    /// Sees the text of every statement created here, in any flow: the query-plan audit records what a test run reads and
+    /// writes (tests/Mindweave.Infrastructure.Tests/Performance/QueryPlanAudit.cs). Null outside that audit.
+    /// </summary>
+    internal static Action<string>? Statements { get; set; }
+
     /// <summary>Creates a parameterized command; null values are bound as SQL NULL.</summary>
     public static SqliteCommand Command(this SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
     {
         Observer.Value?.Invoke(sql);
+        Statements?.Invoke(sql);
         var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = sql;

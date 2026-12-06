@@ -217,12 +217,12 @@ public class SummaryNetworkPageTests
     [MemberData(nameof(Themes))]
     public async Task An_empty_workspace_shows_the_empty_state_in_both_views(string theme)
     {
-        // Failed page reads are reported process-wide; another test's page that reloads while its harness tears down (its
-        // database already closed) is not this page's failure.
+        // Failed page reads are reported process-wide. Another test's page that reloads while its harness tears down meets
+        // closed storage, which SerialRefresh does not report (SerialRefreshTests).
         var failures = new List<Exception>();
         void OnFailed(object? sender, Exception e)
         {
-            if (e.StackTrace?.Contains("SummaryNetwork", StringComparison.Ordinal) == true && e is not InvalidOperationException { Message: "The database is not open." })
+            if (e.StackTrace?.Contains("SummaryNetwork", StringComparison.Ordinal) == true)
             {
                 failures.Add(e);
             }

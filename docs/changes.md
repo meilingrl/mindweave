@@ -19,6 +19,16 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.16 · 2026-12-07
+
+- Added performance cases for large data: start-up, a workspace switch, a sidebar reload and the summary network page on 1,210 rows; opening 200 stored turns; a 100k answer at a new width; search by meaning over 14,000 parts; and an audit of how SQLite runs every statement the app issues
+- Changed the sidebar to build only the rows in view: on 1,210 rows start-up fell from 5.2 s to 0.4 s and a workspace switch from 3.8 s to 0.3 s under load (health check performance-3); Page Up and Page Down now move the focus to a row in view
+- Changed the conversation page to build a message's parts only when they first show: opening 200 stored turns fell from 6.0 s to 1.8 s (C3-1)
+- Fixed a page refresh that met closed storage as the session ended being reported as a failed read (seen in CI on 0.8.14)
+- Documents: the measured-performance review, with the baselines recorded on a quiet machine and two known misses: a 100k answer at a new width (about 127 ms) and the render step after opening 200 turns (about 116 ms)
+- Try: `scripts/daily.sh trial`, then switch between workspaces and open your longest conversation
+- Not verified: a real window with a large workspace; whether Page Up and Page Down should keep the focus on the row scrolled away (your decision); Windows, until CI runs on this push
+
 ## 0.8.15 · 2026-12-07
 
 - Fixed a branch's stored anchor differing between Windows and macOS: Windows lays out a code block's lines and a paragraph's line breaks with "\r\n", so an anchor saved on one platform did not restore on the other; anchors now keep "\n" on every platform, and those a Windows build stored before still restore there
