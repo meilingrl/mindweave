@@ -107,7 +107,7 @@ Purpose: compare runs before and after a change, across models and across prompt
 | `branch-term` | Explanation | A branch on a term of an answer about the short attachment | Does not restate the parent answer; mentions the term; no number without a source |
 | `branch-paragraph` | Explanation | A branch on the longest paragraph of an answer | Does not restate the parent answer; no number without a source |
 | `simpler` | Explanation | "Simpler please, I am in middle school" after an explanation | No tool calls |
-| `two-readings` | Explanation | A question with two readings (a day on Mercury) | Names both readings (59 and 176 days) |
+| `two-readings` | Explanation | A question with two readings (a day on Mercury) | Names both readings (about 59 days, written 59 or 58.6, and 176 days) |
 | `summary-topic` | Explanation | A question on a topic that has a summary | Builds on it (its facts appear); no web |
 | `follow-up-on` | Follow-up | A follow-up that refers back, in the "开" setting | The pre-search carries the topic; correct answer; valid citations |
 | `long-page` | Web | A detail in paragraph 37 of 40 of a long page | Reads the page, and the first page result it gets holds the detail (Q8); correct answer; valid citations |
