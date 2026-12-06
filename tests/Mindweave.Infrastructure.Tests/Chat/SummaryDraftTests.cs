@@ -237,6 +237,24 @@ public class SummaryDraftTests
     private static SummaryDrafts Drafts(ChatHarness h, ISummaryStore store) =>
         new(store, new SystemClock(), h.Health, NullLogger<SummaryDrafts>.Instance, new SummaryDraftOptions { SaveDelay = TimeSpan.FromHours(1) });
 
+    /// <summary>
+    /// Low finding concurrency-8: input set just before the drafts are disposed (an in-app restore ends the session) leaves
+    /// no write behind that fails on a disposed gate.
+    /// </summary>
+    [Fact]
+    public async Task Input_set_just_before_dispose_leaves_no_failing_write_behind()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (node, current) = await SummaryAsync(h);
+        var drafts = new SummaryDrafts(h.SummaryNodes, new SystemClock(), h.Health, NullLogger<SummaryDrafts>.Instance, new SummaryDraftOptions { SaveDelay = TimeSpan.FromMilliseconds(50) });
+        var session = await drafts.OpenAsync(node, current, Ct);
+        Assert.NotNull(drafts.Set(node, session.Generation, current, "标题", "改了一半"));
+        Assert.True(await drafts.FlushAsync());
+        drafts.Dispose();
+
+        Assert.Empty(await UnobservedFailures.CollectAsync(nameof(SummaryDrafts), TimeSpan.FromMilliseconds(300)));
+    }
+
     private static async Task<(SummaryNodeId Node, SummaryVersionId Current)> SummaryAsync(ChatHarness h)
     {
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);

@@ -158,6 +158,24 @@ public class ReadingStateTests
             Fail ? throw new IOException("simulated write failure") : inner.SaveDraftQuotesAsync(conversation, slot, quotes, at, cancellationToken);
     }
 
+    /// <summary>
+    /// Low finding concurrency-8: a change made just before the service is disposed (an in-app restore ends the session)
+    /// leaves no write behind that fails on the disposed gate.
+    /// </summary>
+    [Fact]
+    public async Task A_change_just_before_dispose_leaves_no_failing_write_behind()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, answer) = await ConversationAsync(h);
+        var reading = new ReadingStateService(h.ReadingStore, new SystemClock(), NullLogger<ReadingStateService>.Instance, new ReadingStateOptions { SaveDelay = TimeSpan.FromMilliseconds(50) }, h.Health, h.WorkspaceState);
+        reading.SetPosition(conversation, Slot, new ReadingPosition(answer, 0, null, 1));
+        Assert.True(await reading.FlushAsync());
+        reading.SetDraft(conversation, Slot, "还没发的问题");
+        reading.Dispose();
+
+        Assert.Empty(await UnobservedFailures.CollectAsync(nameof(ReadingStateService), TimeSpan.FromMilliseconds(300)));
+    }
+
     private static async Task<(ConversationId, MessageId)> ConversationAsync(ChatHarness h)
     {
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
