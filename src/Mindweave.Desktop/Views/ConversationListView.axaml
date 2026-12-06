@@ -102,6 +102,14 @@
                       <PathIcon Width="13" Height="13" Data="{StaticResource IconSummarize}" />
                     </MenuItem.Icon>
                   </MenuItem>
+                  <!-- Only on a row with branches below it (requirements §10.10.6). -->
+                  <MenuItem Name="RowMenuSummarizeWithBranches" Header="{x:Static t:UiText.RowMenuSummarizeWithBranches}" IsVisible="{Binding HasBranches}"
+                            Command="{Binding Owner.SummarizeWithBranchesRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanSummarize}" ToolTip.Tip="{Binding SummarizeBlockedReason}" ToolTip.ShowOnDisabled="True">
+                    <MenuItem.Icon>
+                      <PathIcon Width="13" Height="13" Data="{StaticResource IconBranch}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
                   <MenuItem Name="RowMenuWriteRecap" Header="{x:Static t:UiText.WriteRecap}" Command="{Binding Owner.WriteRecapRowCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
                             IsEnabled="{Binding CanWriteRecap}" ToolTip.Tip="{Binding WriteRecapBlockedReason}" ToolTip.ShowOnDisabled="True">
                     <MenuItem.Icon>

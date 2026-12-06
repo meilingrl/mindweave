@@ -156,6 +156,10 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     [ObservableProperty]
     public partial bool HasLaterContent { get; private set; }
 
+    /// <summary>What the later-content note says: the current version covers branches, so the newer content may be in one (§10.10.6).</summary>
+    [ObservableProperty]
+    public partial string LaterContentNote { get; private set; } = UiText.LaterContentNote;
+
     [ObservableProperty]
     public partial bool HasCandidate { get; private set; }
 
@@ -624,6 +628,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         var markers = detail.Markers;
         MarkersText = UiText.Markers(markers);
         HasLaterContent = markers.HasLaterContent;
+        LaterContentNote = detail.Current.CoversBranches ? UiText.LaterContentNoteWithBranches : UiText.LaterContentNote;
         HasCandidate = detail.Node.Pending is not null;
         // A reload (a read mark, a rename, a naming result) keeps the user's ticks on versions that still exist and can
         // still be ticked (low finding gap-summary-4: they used to vanish a few seconds after opening).
