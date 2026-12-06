@@ -113,7 +113,7 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
             }
             catch (StorageWriteException)
             {
-                Notice = UiText.ArchiveStorageFailed;
+                Notice = UiText.StorageRefused;
                 return;
             }
 
@@ -174,7 +174,7 @@ public sealed partial class ArchivedViewModel : PageViewModel, IDisposable
             }
             catch (StorageWriteException)
             {
-                Notice = UiText.ArchiveStorageFailed;
+                Notice = UiText.StorageRefused;
                 return;
             }
 

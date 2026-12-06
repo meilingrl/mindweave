@@ -14,8 +14,8 @@ public static partial class UiText
 
     public static string McpSettingsTitle => T("MCP servers", "MCP 服务器");
     public static string McpSettingsIntro => T(
-        "Add third-party tool servers (a local command or a URL). A server’s tools are all off by default, and the model can use them only after you turn them on one by one; you approve every call that has side effects. A server’s descriptions and results can’t be trusted and are for reference only.",
-        "添加第三方工具服务器（本地命令或网址）。服务器的工具默认都是关闭的，逐个启用后模型才能使用；有副作用的调用每次都要你批准。服务器的说明与结果都不可信，只作参考。");
+        "Third-party tool servers. Their tools start off, and you approve every call with side effects. Their output can’t be trusted.",
+        "第三方工具服务器。工具默认关闭，有副作用的调用都要你批准。它们的输出不可信。");
     public static string McpNoServers => T("No servers added yet.", "还没有添加服务器。");
     public static string McpAdd => T("Add server…", "添加服务器…");
     public static string McpKindCommand => T("Local command", "本地命令");
@@ -25,18 +25,14 @@ public static partial class UiText
     public static string McpCommand => T("Command", "命令");
     public static string McpCommandPlaceholder => T("For example: npx", "例如：npx");
     public static string McpArguments => T("Arguments", "参数");
-    public static string McpArgumentsHint => T(
-        "One argument per line, passed to the command as is, without going through a shell.",
-        "每行一个参数，原样传给命令，不经过命令行解释。");
+    public static string McpArgumentsHint => T("One argument per line.", "每行一个参数。");
 
     /// <summary>D2 §2.3: what the arguments are not, and where a secret goes instead.</summary>
     public static string McpArgumentsPlain => T(
         "Arguments are stored and shown as plain text. Put a key or token in an environment variable below: those values are kept in the system’s key store.",
         "参数以明文保存和显示。密钥或令牌请放进下面的环境变量：环境变量的值保存在系统的密钥存储中。");
     public static string McpEnvironment => T("Environment variables", "环境变量");
-    public static string McpEnvironmentHint => T(
-        "One “NAME=value” per line. The values are stored in the system credential service; the server gets only these and basic variables such as PATH and HOME.",
-        "每行一个“名称=值”。值保存在系统凭据服务中；服务器只得到这些与 PATH、HOME 等基本变量。");
+    public static string McpEnvironmentHint => T("One “NAME=value” per line; the values are kept in the system credential store.", "每行一个“名称=值”，值保存在系统凭据中。");
     public static string McpUrl => T("URL", "地址");
     public static string McpUrlPlaceholder => "https://…";
     public static string McpHeaderName => T("Request header", "请求头");
@@ -57,8 +53,8 @@ public static partial class UiText
         "This address uses plain http and isn’t on this computer: the header’s value crosses the network unencrypted, and anyone on the way can read it. Use https if the server offers it.",
         "这个地址用的是不加密的 http，且不在本机：请求头的值会以明文经过网络，途中的任何人都能读到。服务器支持时请改用 https。");
     public static string McpConfirmNote => T(
-        "It does not run as soon as it is added; it runs the first time one of its tools is called or when you click “Start”. Only add servers you trust.",
-        "添加后不会立即运行；第一次调用它的工具或点“启动”时才运行。只添加你信任的服务器。");
+        "It runs when one of its tools is first called or when you click “Start”. Only add servers you trust.",
+        "第一次调用它的工具或点“启动”时才运行。只添加你信任的服务器。");
     public static string McpNone => T("None", "无");
     public static string McpAdded => T("Added. Click “Start” to see its tools.", "已添加。点“启动”查看它的工具。");
     public static string McpSaveFailed => T("Couldn’t save. Try again later.", "没能保存，请稍后再试。");

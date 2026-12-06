@@ -9,9 +9,7 @@ public static partial class UiText
 {
     public static string EraseAllButton => T("Erase all data…", "清除全部数据…");
 
-    public static string EraseAllIntro => T(
-        "Everything, keys included, back to first launch. For example, before passing this computer on.",
-        "移除全部数据和密钥，回到第一次启动时的样子。例如在把电脑交给别人之前。");
+    public static string EraseAllIntro => T("Everything, keys included, back to first launch.", "移除全部数据和密钥，回到第一次启动时的样子。");
 
     /// <summary>The action's name, which the user types to confirm, in the interface language.</summary>
     public static string EraseAllName => T("Erase all data", "清除全部数据");
@@ -42,10 +40,6 @@ public static partial class UiText
         : T(
             string.Format(Culture, "{0} Mindweave saved in the system’s key store", Plural(count, "key", "keys")),
             string.Format(CultureInfo.CurrentCulture, "Mindweave 保存在系统钥匙串中的 {0} 个密钥", count));
-
-    public static string EraseAllStays => T(
-        "The interface language stays, so setup starts in it.",
-        "界面语言会保留，重新设置时仍使用它。");
 
     public static string EraseAllNotReached => T(
         "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, files you shared or exported, or the copies the daily build’s script keeps. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",

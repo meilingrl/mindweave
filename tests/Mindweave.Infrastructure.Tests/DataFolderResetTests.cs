@@ -27,7 +27,7 @@ public sealed class DataFolderResetTests : IDisposable
 
         reset.MoveDataAside();
 
-        Assert.Equal(["instance.lock", "language", "notes.txt"], Directory.GetFiles(Data).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(["instance.lock", "language", "notes.txt", "text-size", "zoom"], Directory.GetFiles(Data).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         var aside = Assert.Single(Directory.GetDirectories(Data));
         Assert.StartsWith("erasing-", Path.GetFileName(aside), StringComparison.Ordinal);
         Assert.Equal(
@@ -105,7 +105,7 @@ public sealed class DataFolderResetTests : IDisposable
     /// <summary>
     /// A data folder as the app leaves it, with sizes that add up: the database with its log files (3, 4, 5), a replaced
     /// database (6), a backup with its attachment copies (7, 8), an original (9), a log (10), an MCP server's folder; and
-    /// what the app does not erase: the language, the lock and a file of the user's.
+    /// what the app does not erase: the language, zoom and text size, the lock and a file of the user's.
     /// </summary>
     private async Task SeedAsync()
     {
@@ -119,6 +119,8 @@ public sealed class DataFolderResetTests : IDisposable
         await Write("logs/mindweave-20261130.log", 10);
         await Write("mcp/server-1/state.json", 2);
         await Write("language", 2);
+        await Write("zoom", 3);
+        await Write("text-size", 2);
         await Write("instance.lock", 1);
         await Write("notes.txt", 1);
 

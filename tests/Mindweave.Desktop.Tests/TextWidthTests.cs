@@ -210,7 +210,7 @@ public class TextWidthTests
         await settings.Loaded;
         window.UpdateLayout();
         Assert.True(settings.IsTextMedium);
-        Assert.Equal(UiText.TextWidthHint, settings.TextWidthHint);
+        Assert.Null(settings.TextWidthHint); // Where to drag is behind the row's icon.
         Screenshots.Capture(window, "text-width-settings");
 
         UiInput.Click(window, Find<RadioButton>(window, "TextWidthNarrow"));

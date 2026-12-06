@@ -10,26 +10,35 @@ internal static class ConversationArchiving
 {
     /// <summary>
     /// Archives each of <paramref name="roots"/> (each with its whole subtree, as a single archive does). Returns the
-    /// ones refused because an answer or summary in them runs, and whether storage refused; it goes on past refusals.
+    /// ones refused because an answer or summary in them runs, whether storage refused, and how many were archived before
+    /// it did (each archive is its own transaction); it goes on past refusals, and stops at the first storage refusal.
     /// </summary>
-    public static async Task<(List<ConversationId> Busy, bool StorageFailed)> ArchiveAllAsync(IConversations conversations, IEnumerable<ConversationId> roots)
+    public static async Task<(List<ConversationId> Busy, bool StorageFailed, int Archived)> ArchiveAllAsync(IConversations conversations, IEnumerable<ConversationId> roots)
     {
         var busy = new List<ConversationId>();
+        var archived = 0;
         foreach (var root in roots)
         {
             try
             {
                 var outcome = await conversations.ArchiveAsync(root, CancellationToken.None);
                 busy.AddRange(outcome.Busy);
+                if (outcome is { Busy.Count: 0, Missing: false })
+                {
+                    archived++;
+                }
             }
             catch (StorageWriteException)
             {
-                return (busy, true);
+                return (busy, true, archived);
             }
         }
 
-        return (busy, false);
+        return (busy, false, archived);
     }
+
+    /// <summary>What to say when storage refused: nothing changed, or how many were archived before it did.</summary>
+    public static string StorageRefusal(int archived) => archived > 0 ? UiText.ArchivePartlyStored(archived) : UiText.StorageRefused;
 
     public static async Task<Dictionary<ConversationId, string>> TitlesAsync(IConversations conversations, WorkspaceId workspace) =>
         (await conversations.ListAsync(workspace, CancellationToken.None))

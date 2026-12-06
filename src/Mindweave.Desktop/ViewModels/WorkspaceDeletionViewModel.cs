@@ -187,7 +187,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IDisposa
         }
         catch (StorageWriteException)
         {
-            Problem = UiText.ArchiveStorageFailed;
+            Problem = UiText.StorageRefused;
             return;
         }
         finally

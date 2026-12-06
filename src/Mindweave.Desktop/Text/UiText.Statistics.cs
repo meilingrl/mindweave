@@ -48,9 +48,7 @@ public static partial class UiText
     public static string TableRequestsHeader => T("Requests", "请求");
 
     /// <summary>What the totals count, and that billed failures are in them.</summary>
-    public static string UsageBilledCaption => T(
-        "Counted from the usage the service returns. Requests that failed or were stopped partway are included whenever the service returned usage (the service bills them too).",
-        "按服务返回的用量统计。失败或中途停止的请求，只要服务返回了用量也计入（服务同样会计费）。");
+    public static string UsageBilledCaption => T("As reported by the service, failed or stopped requests included.", "按服务返回的用量统计，含失败或中途停止的请求。");
 
     public static string PeriodRange(UsagePeriod period, DateOnly from, DateOnly to) => period == UsagePeriod.Daily
         ? T(
@@ -265,13 +263,9 @@ public static partial class UiText
         "货币符号没能保存，本次仍按新符号显示。");
 
     /// <summary>The caption under every cost (the user's own prices; nothing built in or fetched).</summary>
-    public static string CostCaption => T(
-        "Estimated from the prices you entered. The provider’s other billing rules (such as caching or discounts) are not included.",
-        "按你填写的单价估算，不含服务商的其他计费规则（如缓存、折扣）。");
+    public static string CostCaption => T("Estimate only: caching and discounts are not included.", "仅为估算，不含缓存和折扣。");
 
-    public static string PriceHint => T(
-        "Enter prices per million tokens. They are used only for the estimates on this page and are never sent anywhere. Leave both empty for no estimate.",
-        "单价按每百万 token 填写，只用于本页估算，不会发送到任何地方。两项都留空即不估算。");
+    public static string PriceHint => T("Per million tokens; used only for this page, never sent.", "按每百万 token 填写，只用于本页估算，不会发送。");
 
     public static string ModelRowLabel(ModelKey key)
     {
@@ -395,19 +389,17 @@ public static partial class UiText
         _ => T("Other", "其他"),
     };
 
-    public static string PurposeHint(UsagePurpose purpose) => purpose switch
+    /// <summary>What a purpose covers, under its name; none where the name says it (titles, summaries, workspace names, other).</summary>
+    public static string? PurposeHint(UsagePurpose purpose) => purpose switch
     {
         UsagePurpose.Answer => T("Answering questions, including compressing earlier context in longer conversations", "回答问题，含较长会话中压缩较早的上下文"),
-        UsagePurpose.Title => T("Generating conversation titles automatically", "自动生成会话标题"),
-        UsagePurpose.Summary => T("Generating summaries", "生成总结"),
         UsagePurpose.Naming => T("Giving distinct names to summaries that share a name", "为同名的总结取区分名称"),
-        UsagePurpose.WorkspaceName => T("Suggesting workspace names, including background preparation", "建议工作区名称，含后台准备"),
         UsagePurpose.Recommendation => T("Recommended questions and recommended nodes, including background preparation", "推荐问题与推荐节点，含后台准备"),
         UsagePurpose.LinkSuggestion => T("AI link suggestions, requested only when you click “Suggest links”", "AI 建议关联，只在点“建议关联”时请求"),
         UsagePurpose.Recap => T("Recaps of conversations that have rested, written in the background", "为放置了一段时间的会话在后台写回顾"),
         UsagePurpose.AttachmentSummary => T("Digests of longer attachments, generated once per attachment", "较长附件的摘要，每个附件只生成一次"),
         UsagePurpose.MeaningSearch => T("Embedding requests: building the index once, then new content and the words of each search", "向量请求：建立一次索引，之后是新内容和每次检索的词"),
-        _ => T("Other purposes recorded by a newer version", "新版本记录的其他用途"),
+        _ => null,
     };
 
     // Activity
@@ -433,6 +425,10 @@ public static partial class UiText
     public static string DeletedUsageCaption => T(
         "Usage from deleted conversations and workspaces is no longer counted: their request records are deleted with them.",
         "已删除的会话和工作区的用量不再计入：它们的请求记录随之删除。");
+
+    /// <summary>How the page counts, behind the icon beside 活动 (2026-12-06): the activity counts, then deleted usage.</summary>
+    public static string CountingInfo => ActivityCaption + "\n" + DeletedUsageCaption;
+    public static string CountingInfoName => SettingInfo(ActivitySection);
 
     public static string ActiveDaysText(int recent, int all) => T(
         string.Format(Culture, "{0} of the last {1} · {2} in all", recent, Plural(UsageStatisticsService.RecentDays, "day", "days"), Plural(all, "day", "days")),
