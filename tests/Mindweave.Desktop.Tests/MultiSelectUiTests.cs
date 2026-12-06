@@ -51,6 +51,10 @@ public class MultiSelectUiTests
         Assert.True(Find<Control>(window, "SelectionBar").IsEffectivelyVisible);
         Assert.Equal(UiText.SelectionCount(1), Find<TextBlock>(window, "SelectionCount").Text);
         Assert.Contains("checked", Row(window, middle).Classes);
+        // a11y-i18n-7: not only a tint; every row shows its box, and a selected one its tick.
+        Assert.True(Find<Border>(Row(window, middle), "RowCheck").IsEffectivelyVisible);
+        Assert.Contains("checked", Find<Border>(Row(window, middle), "RowCheck").Classes);
+        Assert.True(Find<Border>(Row(window, leaf), "RowCheck").IsEffectivelyVisible);
 
         ClickRow(window, leaf, Toggle);
         Assert.Equal([middle, leaf], Selected(list));
@@ -70,6 +74,7 @@ public class MultiSelectUiTests
         window.UpdateLayout();
         Assert.Empty(Selected(list));
         Assert.False(Find<Control>(window, "SelectionBar").IsEffectivelyVisible);
+        Assert.False(Find<Border>(Row(window, middle), "RowCheck").IsEffectivelyVisible);
 
         // A plain click opens the conversation and ends the selection.
         ClickRow(window, leaf, Toggle);
