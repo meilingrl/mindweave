@@ -30,8 +30,6 @@ public static partial class UiText
     /// <summary>The heading of the pending suggestions in the details and the list view.</summary>
     public static string LinkSuggestionsHeading => T("Link suggestions", "关联建议");
 
-    public static string LinkSuggestionsHint => T("Suggested by AI. They become links only when you accept them.", "AI 的建议，接受后才成为关联。");
-
     /// <summary>The word on every suggestion line (never colour or line style alone).</summary>
     public static string LinkSuggestionTag => T("Suggested", "建议");
 

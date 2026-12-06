@@ -62,7 +62,11 @@ public class WebRunFlowTests
 
         await h.WebSearch.SetKeyAsync(Key, Ct);
         await AskAsync(h, "再问一次", WebSearchMode.Off);
-        Assert.All(h.Client.Requests.Where(FakeChatClient.IsAnswer), r => Assert.False(r.HasTools));
+
+        // The second question may search the first conversation (检索会话), but never the web.
+        Assert.All(
+            h.Client.Requests.Where(FakeChatClient.IsAnswer),
+            r => Assert.DoesNotContain(r.Tools ?? [], t => t.Name is WebSearchTool.ToolName or FetchPageTool.ToolName));
         Assert.Empty(h.Search.Searches);
     }
 

@@ -11,6 +11,7 @@ public static partial class UiText
 {
     public static string SearchAttachmentsName => T("Search attachments", "检索附件");
     public static string SearchSummariesName => T("Search summaries", "检索总结");
+    public static string SearchConversationsName => T("Search conversations", "检索会话");
     public static string RunStepsExpand => T("Show steps", "展开步骤");
     public static string RunStepsCollapse => T("Hide steps", "收起步骤");
     public static string OpenToolResult => T("View result", "查看结果");
@@ -24,8 +25,8 @@ public static partial class UiText
 
     public static string SettingsTools => T("Tools", "工具");
     public static string ToolsIntro => T(
-        "When answering, the model can search this conversation’s attachments and this workspace’s summaries (this reads only data on this computer). Once you set up web search below, it can also search the web and read web pages. Once you add an MCP server and turn on its tools, it can also use third-party tools.",
-        "模型可以在回答时检索本会话的附件与本工作区的总结（只读本机数据）；设置下面的网络搜索后，还可以搜索网络、读取网页；添加 MCP 服务器并启用它的工具后，还可以使用第三方工具。");
+        "The model can search the attachments and summaries on this computer; web search and MCP servers below add more.",
+        "模型可以检索本机的附件和总结；设置下面的网络搜索和 MCP 服务器后还能做更多。");
     public static string UseTools => T("Use tools", "使用工具");
     public static string UseToolsHint => T("When this is off, the model answers without using tools.", "关闭后，模型回答时不使用工具。");
     public static string ToolsUnavailable => T(
@@ -57,6 +58,7 @@ public static partial class UiText
     {
         "search_attachments" => SearchAttachmentsName,
         "search_summaries" => SearchSummariesName,
+        "search_conversations" => SearchConversationsName,
         "web_search" => WebSearchName,
         "fetch_page" => FetchPageName,
         _ => tool,
@@ -86,6 +88,9 @@ public static partial class UiText
         "search_summaries" => T(
             Plural(count, "summary search", "summary searches"),
             string.Format(CultureInfo.InvariantCulture, "检索了 {0} 次总结", count)),
+        "search_conversations" => T(
+            Plural(count, "conversation search", "conversation searches"),
+            string.Format(CultureInfo.InvariantCulture, "检索了 {0} 次会话", count)),
         "web_search" => T(
             Plural(count, "web search", "web searches"),
             string.Format(CultureInfo.InvariantCulture, "搜索了 {0} 次", count)),
@@ -142,6 +147,7 @@ public static partial class UiText
             "fetch_page" => T("Reading web page" + named + "…", "正在读取网页" + named + "…"),
             "search_attachments" => T("Searching attachments" + named + "…", "正在检索附件" + named + "…"),
             "search_summaries" => T("Searching summaries" + named + "…", "正在检索总结" + named + "…"),
+            "search_conversations" => T("Searching conversations" + named + "…", "正在检索会话" + named + "…"),
             _ => T("Calling " + ToolLabel(tool, summary) + "…", "正在调用 " + ToolLabel(tool, summary) + "…"),
         };
     }

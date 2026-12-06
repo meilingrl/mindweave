@@ -30,9 +30,12 @@
                          Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static sn:SummaryNetworkViewMode.Timeline}" />
           </StackPanel>
         </Border>
-        <TextBox Name="FindBox" Text="{Binding SearchText}" PlaceholderText="{x:Static t:UiText.FindWatermark}" Width="120" Margin="0,0,6,0" VerticalAlignment="Center">
+        <!-- With a model for search by meaning chosen it finds passages too (§10.11.3, item 6), and is wider for it. -->
+        <TextBox Name="FindBox" Text="{Binding SearchText}" PlaceholderText="{Binding Search.Watermark}" Width="{Binding Search.BoxWidth}" Margin="0,0,6,0" VerticalAlignment="Center"
+                 AutomationProperties.Name="{Binding Search.Watermark}">
           <TextBox.KeyBindings>
             <KeyBinding Gesture="Enter" Command="{Binding FindCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}" />
           </TextBox.KeyBindings>
         </TextBox>
         <Button Name="ShowAllButton" Classes="quiet" Command="{Binding ShowAllCommand}">
@@ -135,7 +138,7 @@
                 Command="{Binding CollapseDetailsCommand}" ToolTip.Tip="{x:Static t:UiText.CollapseSummaryNetworkDetails}" AutomationProperties.Name="{x:Static t:UiText.CollapseSummaryNetworkDetails}">
           <PathIcon Width="14" Height="14" Data="{StaticResource IconSidebar}" RenderTransform="scaleX(-1)" />
         </Button>
-        <ScrollViewer Classes="autohide" Name="OverviewScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasSelection}">
+        <ScrollViewer Classes="autohide" Name="OverviewScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowsOverview}">
           <StackPanel Spacing="8" Margin="0,0,6,0">
             <TextBlock Classes="details-title" Margin="0,0,26,0" Text="{Binding Title}" />
             <TextBlock Name="SelectHint" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.SummaryNetworkSelectHint}" />
@@ -143,9 +146,66 @@
             <StackPanel Name="SuggestionsSection" Spacing="6" Margin="0,4,0,0" IsVisible="{Binding ShowsSuggestionsInDetails}">
               <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
               <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.LinkSuggestionsHeading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.LinkSuggestionsHint}" />
               <v:LinkSuggestionsView Name="DetailSuggestions" DataContext="{Binding Suggestions}" />
             </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <!-- The search's results while nothing is selected (§10.11.3, item 6; prototypes/passage-search, direction A, the owner,
+             2026-12-06): the titles matched as the words are typed, then after Enter the passages, each with where it is and
+             the words marked; the whole row is the jump. A line under them says how they were found. -->
+        <ScrollViewer Classes="autohide" Name="SearchScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowsSearch}">
+          <StackPanel Name="SearchPanel" Margin="0,0,6,0" DataContext="{Binding Search}" x:DataType="vm:NetworkSearch">
+            <StackPanel Orientation="Horizontal" Margin="0,0,26,0">
+              <TextBlock Classes="details-heading" Text="{x:Static t:UiText.SearchTitlesHeading}" />
+              <TextBlock Name="SearchTitleCount" Classes="details-count" Text="{Binding TitleCount}" />
+            </StackPanel>
+            <TextBlock Name="NoTitleMatches" Classes="details-foot" Margin="0,6,0,0" Text="{x:Static t:UiText.NoTitleMatches}" IsVisible="{Binding HasNoTitles}" />
+            <ItemsControl Name="SearchTitles" ItemsSource="{Binding Titles}" Margin="0,4,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TitleHit">
+                  <Button Classes="quiet" Command="{Binding SelectCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="6,4" Margin="-6,2,-6,0" AutomationProperties.Name="{Binding Name}">
+                    <DockPanel>
+                      <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="1,0,9,0" VerticalAlignment="Center" Fill="{DynamicResource SummaryNetworkRingMatch}" />
+                      <TextBlock Classes="details-body" Text="{Binding Name}" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Rectangle Classes="details-rule" />
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Classes="details-heading" Text="{x:Static t:UiText.SearchPassagesHeading}" />
+              <TextBlock Name="SearchPassageCount" Classes="details-count" Text="{Binding PassageCount}" IsVisible="{Binding PassageCount, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <TextBlock Name="PressEnterForPassages" Classes="details-foot" Margin="0,6,0,0" Text="{x:Static t:UiText.PressEnterForPassages}" IsVisible="{Binding IsWaitingForEnter}" />
+            <ItemsControl Name="SearchPassages" ItemsSource="{Binding Passages}" Margin="0,2,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PassageHit">
+                  <Button Classes="quiet" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="6" Margin="-6,6,-6,0" AutomationProperties.Name="{Binding Spoken}">
+                    <StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Panel Width="12" Height="12">
+                          <PathIcon Width="12" Height="12" Foreground="{DynamicResource MutedText}" Data="{StaticResource IconExplore}" IsVisible="{Binding IsConversation}" />
+                          <PathIcon Width="12" Height="12" Foreground="{DynamicResource MutedText}" Data="{StaticResource IconSummary}" IsVisible="{Binding IsSummary}" />
+                          <PathIcon Width="12" Height="12" Foreground="{DynamicResource MutedText}" Data="{StaticResource IconAttachmentText}" IsVisible="{Binding IsAttachment}" />
+                        </Panel>
+                        <TextBlock Classes="details-foot" VerticalAlignment="Center" Text="{Binding Place}" />
+                      </StackPanel>
+                      <views:ExcerptText Classes="details-body" Margin="0,3,0,0" MaxLines="3" TextTrimming="CharacterEllipsis" Pieces="{Binding Excerpt}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Name="SearchingLine" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" IsVisible="{Binding IsSearching}">
+              <views:ActivitySpinner Classes="suggest-spinner" VerticalAlignment="Center" />
+              <TextBlock Classes="details-foot" VerticalAlignment="Center" Text="{x:Static t:UiText.SearchingByMeaning}" />
+            </StackPanel>
+            <TextBlock Name="NoPassagesFound" Classes="details-foot" Margin="0,6,0,0" Text="{x:Static t:UiText.NoPassagesFound}" IsVisible="{Binding HasNoPassages}" />
+            <TextBlock Name="SearchNote" Classes="details-foot" Margin="0,14,0,0" Text="{Binding Note}" IsVisible="{Binding HasNote}" Classes.warning="{Binding NoteIsWarning}" />
           </StackPanel>
         </ScrollViewer>
         <!-- "关联到…" from the keyboard: the searchable list takes the details' place until picked or closed. -->
@@ -556,7 +616,8 @@
         <v:SummaryNetworkCanvas Name="Canvas" />
       </Border>
       <!-- "关联到…" waiting for a click on another summary: what to do (or why the last click did not link), the keyboard way, 取消.
-           Laid over the top of the canvas, so the network does not move under the pointer when it appears or goes. -->
+           Laid over the top of the canvas, so the network does not move under the pointer when it appears or goes; a dot that
+           would lie under it is moved down just enough (SummaryNetworkHomeView.ClearPickLine). -->
       <Border Name="LinkPickLine" Classes="notice info link-pick-line" views:Narrow.Below="420" Margin="10,10,10,0" VerticalAlignment="Top" IsVisible="{Binding IsPicking}">
         <DockPanel>
           <WrapPanel Classes="link-pick-actions" ItemSpacing="4" VerticalAlignment="Center">

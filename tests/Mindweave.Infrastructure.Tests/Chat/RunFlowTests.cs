@@ -76,6 +76,21 @@ public class RunFlowTests
         Assert.Contains("瓦特改良了蒸汽机", stored.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>bilingual-ui §13: the kept result's name lost a colon the search terms ended with.</summary>
+    [Fact]
+    public async Task A_kept_result_is_named_after_the_tool_and_its_whole_input()
+    {
+        await using var h = await ChatHarness.StartAsync(model: ToolModel);
+        h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机："));
+        h.Client.Reply("好的。");
+
+        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+
+        var result = answer.Blocks.OfType<ToolResultBlock>().Single();
+        var stored = (await h.ResourceService.GetAsync(result.Resource!.Value, Ct))!;
+        Assert.Equal("检索附件：蒸汽机：", stored.Resource.Name);
+    }
+
     [Fact]
     public async Task The_context_usage_counts_the_instructions_tools_and_attachments_the_next_request_sends()
     {
@@ -126,7 +141,7 @@ public class RunFlowTests
         var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
 
         Assert.Equal(MessageState.Complete, answer.State);
-        Assert.Equal([SearchSummariesTool.ToolName], h.Client.Requests.Where(FakeChatClient.IsAnswer).Last(r => r.HasTools).Tools!.Select(t => t.Name));
+        Assert.Equal([SearchSummariesTool.ToolName, SearchConversationsTool.ToolName], h.Client.Requests.Where(FakeChatClient.IsAnswer).Last(r => r.HasTools).Tools!.Select(t => t.Name));
         var result = answer.Blocks.OfType<ToolResultBlock>().Single();
         Assert.Equal(new ToolFinding(ToolFindingKind.Summary, node.Id.Value.ToString("D"), node.DisplayName), Assert.Single(result.Findings!));
         Assert.Equal(ResourceProvenance.Workspace, (await h.ResourceService.GetAsync(result.Resource!.Value, Ct))!.Resource.Provenance);

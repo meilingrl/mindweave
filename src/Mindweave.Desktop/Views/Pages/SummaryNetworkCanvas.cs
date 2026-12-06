@@ -1240,6 +1240,48 @@ public sealed class SummaryNetworkCanvas : Control
         InvalidateVisual();
     }
 
+    /// <summary>Space kept between a band laid over the canvas and the first dot below it.</summary>
+    internal const double BandGap = 8;
+
+    /// <summary>
+    /// Pans the picture down just enough that no dot on screen lies under <paramref name="band"/> px at the canvas's top
+    /// (the line of "关联到…", laid over the canvas so nothing moves when it comes and goes). Nothing moves when no dot does.
+    /// </summary>
+    internal void ClearTop(double band)
+    {
+        if (_page is null || band <= 0 || Bounds.Width <= 0)
+        {
+            return;
+        }
+
+        // A dot above the top edge can be carried under the band by the pan itself: the pan grows until none is.
+        var dots = _page.Nodes
+            .Select(n => (Point: ScreenOf(n), Reach: SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenRing)))
+            .Where(d => d.Point.X + d.Reach > 0 && d.Point.X - d.Reach < Bounds.Width)
+            .Select(d => (Top: d.Point.Y - d.Reach, Bottom: d.Point.Y + d.Reach))
+            .ToList();
+        var shift = 0.0;
+        while (true)
+        {
+            var under = dots.Where(d => d.Bottom + shift > 0 && d.Top + shift < band).Select(d => band + BandGap - d.Top).ToList();
+            if (under.Count == 0 || under.Max() <= shift)
+            {
+                break;
+            }
+
+            shift = under.Max();
+        }
+
+        if (shift <= 0)
+        {
+            return;
+        }
+
+        var v = Current;
+        _page.Session.Viewport = v with { CenterY = v.CenterY - (shift / v.Zoom) };
+        InvalidateVisual();
+    }
+
     /// <summary>The pointer moved over the canvas (or left it): hover, the hand cursor and the decorative pull follow.</summary>
     internal void SetPointer(Point? point)
     {

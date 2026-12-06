@@ -60,6 +60,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(context);
         Node = route.Node;
+        _passageFocus = route.Passage;
         _summaries = summaries;
         _exports = exports;
         _shell = shell;
@@ -118,6 +119,14 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial SummaryVersion? Shown { get; private set; }
+
+    private PassageFocus? _passageFocus;
+
+    /// <summary>
+    /// The passage of the current version a search found that this page was opened to show (requirements §10.11.3, item 6).
+    /// Taken once, by the view that first renders the current version.
+    /// </summary>
+    public PassageFocus? TakePassageFocus() => Shown is not null && ShownIsCurrent ? Interlocked.Exchange(ref _passageFocus, null) : null;
 
     [ObservableProperty]
     public partial string ShownLabel { get; private set; } = string.Empty;

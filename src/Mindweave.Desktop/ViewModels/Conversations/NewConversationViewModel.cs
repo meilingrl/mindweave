@@ -231,7 +231,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     private bool CanRefresh() => !Hints.IsRunning;
 
     [RelayCommand]
-    private void OpenSettings() => _menu.Navigate(new NavigationRequest(MainSection.Settings));
+    private void OpenSettings() => _menu.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
 
     /// <summary>Click or Enter on a question: it goes into the input, not sent.</summary>
     internal void Fill(RecommendedQuestionViewModel item)

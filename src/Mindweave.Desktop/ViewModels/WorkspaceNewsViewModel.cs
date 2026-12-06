@@ -94,6 +94,7 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
         _marks.Answered += OnAnswered;
         _marks.Changed += OnMarksChanged;
         conversations.ConversationChanged += OnConversationChanged;
+        _alerts.InWorkspaceChanged += OnInWorkspaceChanged;
 
         _workbench.Workspaces.CollectionChanged += OnWorkspacesChanged;
         _workbench.PropertyChanged += OnWorkbenchChanged;
@@ -107,6 +108,7 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
         _marks.Answered -= OnAnswered;
         _marks.Changed -= OnMarksChanged;
         _conversations.ConversationChanged -= OnConversationChanged;
+        _alerts.InWorkspaceChanged -= OnInWorkspaceChanged;
 
         _workbench.Workspaces.CollectionChanged -= OnWorkspacesChanged;
         _workbench.PropertyChanged -= OnWorkbenchChanged;
@@ -142,8 +144,29 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
         ? UiText.OtherWorkspacesNews(_workbench.Workspaces.Where(w => Workspaces.Contains(w.Id)).Select(w => w.Name.Value))
         : null;
 
-    /// <summary>The pop-up hints, oldest first; never more than <see cref="WorkspaceNewsOptions.MaxToasts"/>.</summary>
+    /// <summary>The pop-up hints, oldest first; never more than <see cref="WorkspaceNewsOptions.MaxToasts"/>, nor than <see cref="Room"/>.</summary>
     public ObservableCollection<WorkspaceToastViewModel> Toasts { get; } = [];
+
+    /// <summary>
+    /// How many hints the window has room for now (the view sets it from its height; at least one). Fewer than are up: the
+    /// oldest go at once, as when a further one comes.
+    /// </summary>
+    public int Room
+    {
+        get => _room;
+        set
+        {
+            _room = Math.Max(1, value);
+            while (Toasts.Count > Limit)
+            {
+                Dismiss(Toasts[0]);
+            }
+        }
+    }
+
+    private int _room = int.MaxValue;
+
+    private int Limit => Math.Min(Math.Max(1, _options.MaxToasts), _room);
 
     /// <summary>Completes when the newest refresh has run (tests).</summary>
     public Task Loaded { get; private set; }
@@ -204,6 +227,27 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
     }
 
     private void OnWorkspacesChanged(object? sender, NotifyCollectionChangedEventArgs e) => _reload.Request();
+
+    /// <summary>How often the conversations' hints were turned off: a refresh reading across a change shows none.</summary>
+    private int _turnedOff;
+
+    /// <summary>Any thread: turned off, the hints up for conversations of the open workspace go at once, not when their time is up.</summary>
+    private void OnInWorkspaceChanged(object? sender, bool enabled)
+    {
+        if (enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _turnedOff);
+        _dispatcher.Post(() =>
+        {
+            foreach (var toast in Toasts.Where(t => t.Conversation is not null).ToList())
+            {
+                Dismiss(toast);
+            }
+        });
+    }
 
     private void OnMarksChanged(object? sender, EventArgs e) => _reload.Request();
 
@@ -284,8 +328,12 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
             WorkspaceId[] openThen = [.. justMarked
                 .Where(m => m.OpenThen is { } then && !found.Any(p => p.Key != then && p.Value.Contains(m.Conversation)))
                 .Select(m => m.OpenThen!.Value)];
+            var turnedOff = Volatile.Read(ref _turnedOff);
             inWorkspace = openThen.Length > 0 && await InWorkspaceAsync();
             titles = await TitlesAsync(Toasts.Where(t => t.Conversation is not null).Select(t => t.Workspace).Concat(inWorkspace ? openThen : []));
+
+            // Turned off while reading: the hints it took away are not brought back.
+            inWorkspace = inWorkspace && Volatile.Read(ref _turnedOff) == turnedOff;
         }
 #pragma warning disable CA1031 // A hint is never worth an error: keep the last one shown.
         catch (Exception swallowed)
@@ -414,7 +462,7 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
     /// <summary>Adds a hint below the others; at most <see cref="WorkspaceNewsOptions.MaxToasts"/> of both kinds, the oldest goes.</summary>
     private WorkspaceToastViewModel Add(WorkspaceToastViewModel toast)
     {
-        while (Toasts.Count >= Math.Max(1, _options.MaxToasts))
+        while (Toasts.Count >= Limit)
         {
             Dismiss(Toasts[0]);
         }

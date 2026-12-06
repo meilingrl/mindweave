@@ -262,7 +262,7 @@ public static class SourceAnchors
             .ToList();
 
     /// <summary>
-    /// Validates every segment against the current text and layout, then — and only then — selects and highlights
+    /// Validates every segment against the current text and layout, then — and only then — highlights (never selects)
     /// it. Throws <see cref="InvalidDataException"/> on any mismatch; a failed restore changes nothing.
     /// </summary>
     public static IReadOnlyList<ResolvedSegment> Restore(SelectionAnchor anchor, string markdown, Visual renderer, IBrush highlight) =>
@@ -310,6 +310,32 @@ public static class SourceAnchors
             resolved.Add(new(block, segment.Start, segment.Length));
         }
 
+        Paint(renderer, resolved, paint);
+        return resolved;
+    }
+
+    /// <summary>
+    /// Highlights, whole, the shown text blocks whose Markdown source overlaps characters <paramref name="start"/> to
+    /// <paramref name="end"/> of the text (a passage a search found, requirements §10.11.3, item 6): by source position, never
+    /// by looking for similar text. Returns the first, or null when no shown block overlaps.
+    /// </summary>
+    public static ResolvedSegment? HighlightRange(Visual renderer, int start, int end, SourceHighlightPaint paint)
+    {
+        ArgumentNullException.ThrowIfNull(paint);
+        List<ResolvedSegment> resolved = [.. Blocks(renderer)
+            .Where(b => b.SourceSpan.Start < end && b.SourceSpan.End >= start && b.LayoutText.Length > 0)
+            .Select(b => new ResolvedSegment(b, 0, b.LayoutText.Length))];
+        if (resolved.Count == 0)
+        {
+            return null;
+        }
+
+        Paint(renderer, resolved, paint);
+        return resolved[0];
+    }
+
+    private static void Paint(Visual renderer, IReadOnlyList<ResolvedSegment> resolved, SourceHighlightPaint paint)
+    {
         ClearHighlight(renderer);
         foreach (var group in resolved.GroupBy(r => r.Block))
         {
@@ -321,8 +347,6 @@ public static class SourceAnchors
             block.Highlights.Set(HighlightKey, ranges, 20);
             AdornerLayer.SetAdorner(block, new SourceHighlightMark(block, ranges, paint.Mark));
         }
-
-        return resolved;
     }
 
     /// <summary>

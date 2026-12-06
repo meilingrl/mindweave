@@ -248,7 +248,8 @@ public sealed partial class ConversationView : UserControl
 
         UpdateLayout();
         var source = page.TakeSourceFocus();
-        RenderAround(page, source?.SourceMessage ?? position?.Message);
+        var passage = source is null ? page.TakePassageFocus() : null;
+        RenderAround(page, source?.SourceMessage ?? passage?.Message ?? position?.Message);
 
         // An answer still being written when the page opens has its room already, so a position at its question can be restored.
         _turn = page.RunningAnswer?.Id;
@@ -256,6 +257,10 @@ public sealed partial class ConversationView : UserControl
         if (source is { SourceMessage: not null })
         {
             RevealSource(page, source);
+        }
+        else if (passage is { Message: { } message })
+        {
+            RevealPassage(page, message, passage);
         }
         else
         {
@@ -376,7 +381,7 @@ public sealed partial class ConversationView : UserControl
         return int.MaxValue / 2;
     }
 
-    /// <summary>Return to source: select and highlight the passage, or fall back to its answer with a notice (MW-C13).</summary>
+    /// <summary>Return to source: highlight the passage, or fall back to its answer with a notice (MW-C13).</summary>
     private void RevealSource(ConversationViewModel page, BranchSource source)
     {
         if (source.SourceMessage is not { } message)
@@ -403,6 +408,20 @@ public sealed partial class ConversationView : UserControl
             top = container is null ? null : TopOf(container);
         }
 
+        if (top is { } y)
+        {
+            ScrollBy(y - SourceContext);
+        }
+    }
+
+    /// <summary>
+    /// A passage a search found: an answer's paragraphs that hold it are highlighted and brought into view; a question is
+    /// brought into view from its top.
+    /// </summary>
+    private void RevealPassage(ConversationViewModel page, MessageId message, Navigation.PassageFocus passage)
+    {
+        var (container, answer) = Find(page, message);
+        var top = answer?.RevealPassage(passage.Start, passage.End, Scroller) ?? (container is null ? null : TopOf(container));
         if (top is { } y)
         {
             ScrollBy(y - SourceContext);

@@ -94,11 +94,8 @@
       <!-- 诊断包 -->
       <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.DiagnosticPackageSection}" />
       <Border Classes="card settings">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{x:Static t:UiText.DiagnosticPackageIntro}" />
-          <Button Name="ExportDiagnosticPackage" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.ExportDiagnosticPackage}"
-                  Command="{Binding ExportCommand}" />
-        </StackPanel>
+        <Button Name="ExportDiagnosticPackage" Classes="secondary" HorizontalAlignment="Left" Content="{x:Static t:UiText.ExportDiagnosticPackage}"
+                Command="{Binding ExportCommand}" />
       </Border>
 
     </StackPanel>

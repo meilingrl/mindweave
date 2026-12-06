@@ -10,7 +10,7 @@ public static partial class UiText
 {
     // Settings (设置 › 通知与建议, beside 自动准备推荐): requirements v0.33 §10.10 common rules and §9.4.
     public static string WriteRecaps => T("Write recaps automatically", "自动写回顾");
-    public static string RecapsCost => T("Short recaps of your conversations, shown in Mindweave; may cost a little.", "为会话写简短回顾，显示在 Mindweave 中，可能产生少量费用。");
+    public static string RecapsCost => T("May cost a little.", "可能产生少量费用。");
     public static string RecapsHint => T(
         "The model writes a short recap of a conversation: one or two key points and up to two questions left open. It shows in the conversation’s details in Mindweave, on its entry under the answer it branched from, and its questions on the new exploration page. This may cost a little. With it off, no new recap is written; those already written stay.",
         "模型为会话写一份简短回顾：一两条要点和最多两个未解决的问题，显示在 Mindweave 中这个会话的详情里、它在来源回答下的入口上，问题也会列在新探索页。可能产生少量费用。关闭后不再写新回顾，已写的保留。");
@@ -54,7 +54,7 @@ public static partial class UiText
     };
     public static string RecapNotWrittenAtAll => T("Couldn’t write the recap. Try again.", "没能写回顾，请重试。");
     public static string WriteRecapAgainName => T("Write the recap again", "重新写回顾");
-    public static string RecapCaption => T("Written by AI from this conversation: a hint, not a summary.", "AI 根据这段会话写的提示，不是总结。");
+    public static string RecapCaption => T("Written by AI; not a summary.", "由 AI 写成，不是总结。");
     public static string RecapOlder => T("Written before the latest answers.", "写于最近的回答之前。");
     public static string RecapOpenQuestions(int count) => T($"Questions left open ({count})", $"未解决的问题（{count}）");
 
