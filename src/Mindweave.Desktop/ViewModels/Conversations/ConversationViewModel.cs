@@ -546,12 +546,22 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private void OpenToolResult(Core.Resources.ResourceId result, string title) => Composer.Open(AttachmentChip.ForToolResult(result, title, Composer.Open));
 
     /// <summary>A summary a tool found: navigation, like opening it from the network.</summary>
-    /// <summary>A 出处 opens the viewer at its passage (requirements §10.4.5); a summary's opens the summary, as from the network (L11).</summary>
+    /// <summary>
+    /// A 出处 opens the viewer at its passage (requirements §10.4.5); a summary's opens the summary, as from the network (L11);
+    /// a passage of another conversation opens that conversation at it.
+    /// </summary>
     private void OpenCitation(Core.Conversations.CitationBlock citation)
     {
         if (citation.Kind == Core.Conversations.CitationKind.Summary && Guid.TryParseExact(citation.Target, "D", out var node))
         {
             OpenSummary(new Core.Summaries.SummaryNodeId(node));
+            return;
+        }
+
+        // A passage found in another conversation opens that conversation at it, highlighted, as from the user's search.
+        if (citation.Kind == Core.Conversations.CitationKind.Material && Core.Conversations.MessagePlace.Parse(citation.Target) is { } place)
+        {
+            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(place.Conversation, Passage: new PassageFocus(place.Message, place.Start, place.End))));
             return;
         }
 
