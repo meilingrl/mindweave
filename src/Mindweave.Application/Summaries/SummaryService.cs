@@ -243,6 +243,11 @@ public sealed class SummaryService : ISummaries
         {
             return Reject(SummarizeRejection.ConversationMissing);
         }
+        catch (SummaryRefusedException ex) when (ex.Reason is SummaryRefusal.TaskRunning or SummaryRefusal.HasCandidate)
+        {
+            // Another request got its task in between the checks above and this write (requirements-7).
+            return Reject(ex.Reason == SummaryRefusal.HasCandidate ? SummarizeRejection.HasCandidate : SummarizeRejection.SummaryInProgress);
+        }
         catch (StorageWriteException ex)
         {
             _health.Report(ex);

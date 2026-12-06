@@ -271,6 +271,47 @@ public class SummaryFlowTests
         Assert.Equal("蒸汽机车－区分2", (await h.SummaryService.ForConversationAsync(b, Ct))!.Node.DisplayName);
     }
 
+    /// <summary>
+    /// Low finding requirements-7: two requests to summarize one conversation that both pass the checks before the write
+    /// store one task between them; the other is told a summary is in progress.
+    /// </summary>
+    [Fact]
+    public async Task Two_overlapping_requests_to_summarize_store_one_task()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        var conversation = await ConversationAsync(h, "火车是怎么发明的？");
+        h.Client.Knowledge.Gate = new TaskCompletionSource();
+        var arrived = 0;
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        flaky!.BeforeAddTask = task =>
+        {
+            if (task.Kind != GenerationTaskKind.Summary)
+            {
+                return Task.CompletedTask;
+            }
+
+            if (Interlocked.Increment(ref arrived) == 2)
+            {
+                both.TrySetResult();
+            }
+
+            return both.Task;
+        };
+
+        try
+        {
+            var outcomes = await Task.WhenAll(h.SummaryService.SummarizeAsync(conversation, Ct), h.SummaryService.SummarizeAsync(conversation, Ct));
+
+            Assert.Single(outcomes, o => o.Accepted);
+            Assert.Contains(outcomes, o => o.Rejection == SummarizeRejection.SummaryInProgress);
+        }
+        finally
+        {
+            h.Client.Knowledge.Gate.TrySetResult();
+        }
+    }
+
     /// <summary>Low finding requirements-8: a naming row that could not be stored does not keep its group marked as queued.</summary>
     [Fact]
     public async Task A_naming_task_that_could_not_be_stored_lets_its_group_be_named_later()

@@ -128,7 +128,9 @@ public interface IConversationStore
 
     /// <summary>
     /// Stores a task row. Throws <see cref="ConversationMissingException"/> if the conversation was deleted, and
-    /// <see cref="ConversationArchivedException"/> for any task but naming of a conversation hidden by an archive.
+    /// <see cref="ConversationArchivedException"/> for any task but naming of a conversation hidden by an archive. A summary
+    /// task is refused with <see cref="SummaryRefusedException"/> while another summary task of the conversation is queued
+    /// or running (<see cref="SummaryRefusal.TaskRunning"/>) or its node has a candidate (<see cref="SummaryRefusal.HasCandidate"/>).
     /// </summary>
     Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken);
 

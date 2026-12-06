@@ -253,6 +253,11 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     SqliteArchive.RequireOpenForWork(connection, transaction, task.ConversationId);
                 }
 
+                if (task.Kind == GenerationTaskKind.Summary)
+                {
+                    RequireNoUnfinishedSummary(connection, transaction, task.ConversationId);
+                }
+
                 return InsertTask(connection, transaction, task);
             },
             cancellationToken);
@@ -655,6 +660,29 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     private sealed record OfferedToolData(string Name, string Hash);
 
     private sealed record LimitsData(int ModelRequests, int ToolCalls, int Minutes, int Tokens);
+
+    /// <summary>
+    /// At most one unfinished summary task per conversation (requirements §8.1), checked in the transaction that stores a
+    /// new one, so two requests that both passed the service's checks cannot both store theirs (requirements-7).
+    /// </summary>
+    private static void RequireNoUnfinishedSummary(SqliteConnection connection, SqliteTransaction transaction, ConversationId conversation)
+    {
+        var running = connection.Scalar<long>(transaction,
+            "SELECT count(*) FROM generation_task WHERE conversation_id = $id AND kind = $kind AND state IN ('queued', 'running');",
+            ("$id", conversation.ToString()), ("$kind", SqlNames.Of(GenerationTaskKind.Summary)));
+        if (running > 0)
+        {
+            throw new SummaryRefusedException(SummaryRefusal.TaskRunning);
+        }
+
+        var candidates = connection.Scalar<long>(transaction,
+            "SELECT count(*) FROM summary_node WHERE conversation_id = $id AND pending_version_id IS NOT NULL;",
+            ("$id", conversation.ToString()));
+        if (candidates > 0)
+        {
+            throw new SummaryRefusedException(SummaryRefusal.HasCandidate);
+        }
+    }
 
     private static int InsertTask(SqliteConnection connection, SqliteTransaction transaction, GenerationTaskRecord t) =>
         connection.Execute(transaction, """
