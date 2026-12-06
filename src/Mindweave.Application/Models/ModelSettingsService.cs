@@ -14,6 +14,12 @@ public enum ModelSettingsProblem
     MissingKey,
     InvalidContextWindow,
 
+    /// <summary>
+    /// A chat model's context window below <see cref="ModelSettingsOptions.MinContextWindow"/> (owner's decision 2026-12-06):
+    /// it cannot hold a question with what it refers back to.
+    /// </summary>
+    ContextWindowTooSmall,
+
     /// <summary>An answer output limit below <see cref="ModelSettingsInput.MinOutputLimit"/> or above half the context capacity.</summary>
     InvalidOutputLimit,
 
@@ -58,7 +64,12 @@ public sealed record ModelSettingsInput(
     /// </summary>
     public ModelKind Kind { get; init; } = ModelKind.Chat;
 
-    public const int MinContextWindow = 2_000;
+    /// <summary>
+    /// The smallest context window a chat model is saved with (owner's decision 2026-12-06): below it a question with its
+    /// quotes, recent turns and context summaries no longer fits. The one place of this number.
+    /// </summary>
+    public const int MinContextWindow = 16_000;
+
     public const int MaxContextWindow = 10_000_000;
 
     /// <summary>Below this an answer is cut off almost at once, and a reasoning model may never reach its answer.</summary>
@@ -150,6 +161,12 @@ public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int Req
 /// one, so nothing stored changes shape. Nothing here switches models on its own: the current model changes only when the
 /// user chooses one, or when the connection holding it is the last one and is removed.
 /// </summary>
+public sealed class ModelSettingsOptions
+{
+    /// <summary>The smallest context window a chat model is saved with; tests that budget against a small context lower it.</summary>
+    public int MinContextWindow { get; init; } = ModelSettingsInput.MinContextWindow;
+}
+
 public sealed partial class ModelSettingsService(
     IModelSettingsStore store,
     ICredentialStore credentials,
@@ -159,6 +176,7 @@ public sealed partial class ModelSettingsService(
     RetiredCredentials retired,
     Conversations.GenerationCoordinator generation,
     Diagnostics.KnownSecrets secrets,
+    ModelSettingsOptions options,
     ILogger<ModelSettingsService> logger) : IModelSettings
 {
     public event EventHandler? Changed;
@@ -291,7 +309,7 @@ public sealed partial class ModelSettingsService(
             throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
         }
 
-        if (input.ContextWindowTokens is < ModelSettingsInput.MinContextWindow or > ModelSettingsInput.MaxContextWindow)
+        if (input.ContextWindowTokens is < 1 or > ModelSettingsInput.MaxContextWindow)
         {
             throw new ModelSettingsException(ModelSettingsProblem.InvalidContextWindow);
         }
@@ -318,6 +336,12 @@ public sealed partial class ModelSettingsService(
         if (siblings.Any(m => m.ModelConfigId != target.ModelConfigId && string.Equals(m.Model, model, StringComparison.Ordinal)))
         {
             throw new ModelSettingsException(ModelSettingsProblem.DuplicateModel);
+        }
+
+        // An embedding model holds no conversation, so the minimum is a chat model's alone.
+        if ((existing?.Kind ?? input.Kind) == ModelKind.Chat && input.ContextWindowTokens < options.MinContextWindow)
+        {
+            throw new ModelSettingsException(ModelSettingsProblem.ContextWindowTooSmall);
         }
 
         var connection = existing ?? siblings.FirstOrDefault();

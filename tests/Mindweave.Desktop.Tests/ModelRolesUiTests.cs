@@ -46,7 +46,7 @@ public class ModelRolesUiTests
         await app.ConfigureModelAsync();
         app.Client.Models = ["qwen3:8b", "llava:7b"];
         app.Client.Describe = name => name == "llava:7b"
-            ? new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ImageInput = true }, 8192)
+            ? new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ImageInput = true }, 32768)
             : null;
         var settings = await OpenSettingsAsync(app);
         var form = settings.Model;
@@ -60,7 +60,7 @@ public class ModelRolesUiTests
         Assert.Contains((Local, string.Empty), app.Client.KeysSent);
 
         form.ChooseModelCommand.Execute("llava:7b");
-        await UiWait.UntilAsync(() => form.ContextWindow == "8192");
+        await UiWait.UntilAsync(() => form.ContextWindow == "32768");
         Assert.True(form.DeclaresImageInput);
         Assert.False(form.DeclaresToolCalls);
         await form.SaveCommand.ExecuteAsync(null);
@@ -68,7 +68,7 @@ public class ModelRolesUiTests
         Assert.Equal(UiText.ModelSaved, form.Status);
         await UiWait.UntilAsync(() => settings.Connections.Connections.Count == 2);
         var local = (await Models(app).ListAsync(CancellationToken.None))[1];
-        Assert.Equal((string.Empty, 8192, true), (local.CredentialRef, local.Capabilities.ContextWindowTokens, local.Capabilities.ImageInput));
+        Assert.Equal((string.Empty, 32768, true), (local.CredentialRef, local.Capabilities.ContextWindowTokens, local.Capabilities.ImageInput));
         Assert.Single(app.Credentials.Items);
     }
 
@@ -163,7 +163,7 @@ public class ModelRolesUiTests
             var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
             await app.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
             await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000), CancellationToken.None);
-            var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "qwen3:8b", null, 8192), ModelTarget.NewConnection, CancellationToken.None);
+            var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "qwen3:8b", null, 32_768), ModelTarget.NewConnection, CancellationToken.None);
             await Models(app).SetBackgroundAsync(local.ModelConfigId, CancellationToken.None);
             app.Client.Models = ["qwen3:8b", "llava:7b", "deepseek-r1:14b"];
             app.Client.Describe = _ => new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true, ReasoningOutput = true }, 4096);

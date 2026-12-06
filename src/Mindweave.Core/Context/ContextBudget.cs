@@ -191,7 +191,8 @@ public sealed record ContextBudget(int Capacity, int OutputReserve, int Margin, 
 
         // Without an output limit, the answer keeps its usual reserve unless that would leave less than half the context for
         // the question; then it is reserved a quarter. A small context (a local server's 4,096) would otherwise leave no room
-        // for any question (Windows check, 2026-12-01). A limit the user sets is kept as it is.
+        // for any question (Windows check, 2026-12-01). A limit the user sets is kept as it is. Since 2026-12-06 a chat model
+        // is not saved with a context this small (the minimum is the model settings'); this serves those saved before.
         var reserve = model.MaxOutputTokens
                       ?? (capacity - DefaultOutputReserve - margin >= capacity / 2 ? DefaultOutputReserve : capacity / 4);
         return new ContextBudget(capacity, reserve, margin, calibration);

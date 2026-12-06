@@ -50,6 +50,7 @@ public static class ApplicationServices
         services.AddSingleton<Application.Credentials.IKeyRemoval>(sp => sp.GetRequiredService<Application.Credentials.KeyRemovalService>());
         services.AddSingleton<IEraseAll, EraseAllService>();
         services.AddSingleton<GenerationCoordinator>();
+        services.TryAddSingleton(new ModelSettingsOptions()); // Tests that budget against a small context lower the minimum.
         services.AddSingleton<ModelSettingsService>();
         services.AddSingleton<ConversationService>();
         services.AddSingleton<ConversationMarksService>();
