@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
 # Builds the source package for course delivery and checks it (handoff §5 S6 "交付包大小与内容核对").
 #
-#   scripts/package-source.sh [REF] [OUT]   REF defaults to HEAD, OUT to ./mindweave-source-<sha>.zip
+#   scripts/package-source.sh [REF] [OUT]   REF defaults to HEAD, OUT to artifacts/mindweave-source-<sha>.zip
 #
 # Uses git archive, so only committed, tracked files go in: no bin/obj, run data or local settings by construction.
-# The checks still look, so a file committed by mistake is caught. Exits non-zero when a check fails.
+# The checks still look, so a file committed by mistake is caught. The package is written beside OUT and takes its
+# name only when every check passes; when one fails, nothing is left at OUT and the script exits non-zero.
 set -euo pipefail
 
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 REF="${1:-HEAD}"
 SHA="$(git -C "$ROOT" rev-parse --short "$REF")"
-OUT="${2:-$PWD/mindweave-source-$SHA.zip}"
+OUT="${2:-$ROOT/artifacts/mindweave-source-$SHA.zip}"
 LIMIT=$((10 * 1024 * 1024))
+mkdir -p "$(dirname "$OUT")"
+PARTIAL="$OUT.partial"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch" "$PARTIAL"' EXIT
+rm -f "$OUT"
 
-git -C "$ROOT" archive --format=zip --prefix="mindweave/" -o "$OUT" "$REF"
+git -C "$ROOT" archive --format=zip --prefix="mindweave/" -o "$PARTIAL" "$REF"
 
-size="$(wc -c < "$OUT" | tr -d ' ')"
-names="$(unzip -Z1 "$OUT")"
+size="$(wc -c < "$PARTIAL" | tr -d ' ')"
+names="$(unzip -Z1 "$PARTIAL")"
 fail=0
 
 if (( size > LIMIT )); then
@@ -25,10 +31,10 @@ if (( size > LIMIT )); then
 fi
 
 # Build output, run data, credentials and editor or OS litter must never be in the package.
-bad="$(printf '%s\n' "$names" | grep -E '(^|/)(bin|obj|\.vs|\.idea|artifacts|TestResults)/|\.(db|db-wal|db-shm|sqlite|user|suo|pfx|p12|key)$|(^|/)\.DS_Store$|(^|/)\._|\.env$' || true)"
+bad="$(printf '%s\n' "$names" | grep -E '(^|/)(bin|obj|\.vs|\.idea|artifacts|TestResults)/|\.(db|db-wal|db-shm|sqlite|user|suo|pfx|p12|key)$|(^|/)\.DS_Store$|(^|/)\._|(^|/)\.env(\.|$)' || true)"
 if [[ -n "$bad" ]]; then
   echo "FAIL unwanted files:" >&2
-  printf '  %s\n' $bad >&2
+  printf '%s\n' "$bad" | sed 's/^/  /' >&2
   fail=1
 fi
 
@@ -47,16 +53,14 @@ done
 process="$(printf '%s\n' "$names" | grep -E '^mindweave/(TRACK\.md|STATUS\.md|AGENTS\.md|CLAUDE\.md|\.github/|docs/history/(development-routes|track-)|docs/reviews/(README\.md|claude[-]auto-|run-eval-))' || true)"
 if [[ -n "$process" ]]; then
   echo "FAIL development records in the package:" >&2
-  printf '  %s\n' $process >&2
+  printf '%s\n' "$process" | sed 's/^/  /' >&2
   fail=1
 fi
-scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
-unzip -q "$OUT" -d "$scratch"
+unzip -q "$PARTIAL" -d "$scratch"
 marked="$(grep -rIl -i -E 'claude[-]auto|codex[-]steady|codex [t]rack|track[/]|激进[轨]|稳健[轨]' "$scratch/mindweave" | sed "s|^$scratch/||" || true)"
 if [[ -n "$marked" ]]; then
   echo "FAIL development-line names in packaged files:" >&2
-  printf '  %s\n' $marked >&2
+  printf '%s\n' "$marked" | sed 's/^/  /' >&2
   fail=1
 fi
 
@@ -74,7 +78,12 @@ if [[ -n "$dead" ]]; then
 fi
 
 files="$(printf '%s\n' "$names" | grep -vc '/$')"
-echo "package: $OUT"
+if (( fail == 0 )); then
+  mv "$PARTIAL" "$OUT"
+  echo "package: $OUT"
+else
+  echo "package: none (a check failed)"
+fi
 echo "commit:  $SHA"
 printf 'size:    %s bytes (%s KB, limit 10 MB)\n' "$size" "$((size / 1024))"
 echo "files:   $files"
