@@ -88,7 +88,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         var closeInMeaning = byMeaning ? meaning.PassagesAsync(workspace, query, Candidates * 2, cancellationToken) : Task.FromResult(MeaningResult.NotUsed);
 
         // By keyword: each kind ranked on its own, so none crowds the others out of the merge.
-        var messages = await passages.FindMessagesAsync(workspace, terms, Candidates, cancellationToken).ConfigureAwait(false);
+        var messages = await passages.FindMessagesAsync(workspace, terms, [], Candidates, cancellationToken).ConfigureAwait(false);
         var chunks = SearchTerms.Query(query) is { } fts ? await passages.FindChunksAsync(workspace, fts, Candidates, cancellationToken).ConfigureAwait(false) : [];
         var entries = await summaries.ListAsync(workspace, cancellationToken).ConfigureAwait(false);
         var bodies = terms.Count == 0
@@ -185,10 +185,13 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
     /// <summary>
     /// The excerpt of <paramref name="text"/> (which starts at <paramref name="offset"/> of its owner's text): from a little
     /// before the first word searched for, or from the start of the part found by meaning, or from the start. Markdown marks
-    /// and line breaks are taken out of what is shown; the range for the jump is in the owner's text as it is.
+    /// and line breaks are taken out of what is shown; the range for the jump is in the owner's text as it is. At most
+    /// <paramref name="length"/> characters are shown.
     /// </summary>
-    public static Passage Cut(PassageKind kind, string place, string text, int offset, IReadOnlyList<string> terms, MeaningHit? part)
+    public static Passage Cut(PassageKind kind, string place, string text, int offset, IReadOnlyList<string> terms, MeaningHit? part, int length = ExcerptLength)
     {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(terms);
         int from;
         if (part is { } hit && hit.Start - offset >= 0 && hit.Start - offset < text.Length)
         {
@@ -212,17 +215,17 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
             from--;
         }
 
-        var to = Math.Min(text.Length, from + (ExcerptLength * 2));
+        var to = Math.Min(text.Length, from + (length * 2));
         if (to < text.Length && char.IsHighSurrogate(text[to - 1]))
         {
             to--;
         }
 
         var shown = Plain(text[from..to]).Trim();
-        var cut = to < text.Length || shown.Length > ExcerptLength;
-        if (shown.Length > ExcerptLength)
+        var cut = to < text.Length || shown.Length > length;
+        if (shown.Length > length)
         {
-            shown = shown[..(char.IsHighSurrogate(shown[ExcerptLength - 1]) ? ExcerptLength - 1 : ExcerptLength)];
+            shown = shown[..(char.IsHighSurrogate(shown[length - 1]) ? length - 1 : length)];
         }
 
         var excerpt = (from > 0 ? "…" : string.Empty) + shown + (cut ? "…" : string.Empty);

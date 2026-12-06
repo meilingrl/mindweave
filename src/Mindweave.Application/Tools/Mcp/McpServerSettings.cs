@@ -351,7 +351,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
     }
 
     /// <summary>Names the built-in tools use; a third-party tool never gets one of them.</summary>
-    private static readonly string[] BuiltInNames = [SearchAttachmentsTool.ToolName, SearchSummariesTool.ToolName, WebSearchTool.ToolName, FetchPageTool.ToolName];
+    private static readonly string[] BuiltInNames = [SearchAttachmentsTool.ToolName, SearchSummariesTool.ToolName, SearchConversationsTool.ToolName, WebSearchTool.ToolName, FetchPageTool.ToolName];
 
     private async Task<T> UpdateAsync<T>(string serverId, Func<IReadOnlyList<McpServerConfig>, McpServerConfig, (McpServerConfig Server, T Result)> change, CancellationToken cancellationToken, bool notify = true)
     {

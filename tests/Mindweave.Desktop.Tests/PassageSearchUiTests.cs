@@ -237,6 +237,43 @@ public class PassageSearchUiTests
     }
 
     [AvaloniaFact]
+    public async Task A_passage_the_model_found_in_another_conversation_opens_it_there_highlighted()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await app.StartWithWorkspaceAsync("火车");
+        var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
+        await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
+            new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
+        var conversations = app.Services.GetRequiredService<ConversationService>();
+        app.Client.Reply("火箭号在雨山试验中跑出了约 47 公里的时速。");
+        var earlier = await AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "火箭号跑多快？");
+        await SeeAsync(app, earlier);
+
+        app.Client.CallTool(Application.Tools.SearchConversationsTool.ToolName, System.Text.Json.JsonSerializer.Serialize(new { query = "时速" }));
+        app.Client.Reply("你以前问过：火箭号的时速约 47 公里[1]。");
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is NewConversationViewModel);
+        var composer = ((NewConversationViewModel)app.Workbench.CurrentPage!).Composer;
+        composer.Text = "我以前问过火箭号的速度吗？";
+        await composer.SendCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].State == Core.Conversations.MessageState.Complete && !p.Messages[1].IsLive, timeoutMs: 10_000);
+        var answer = ((ConversationViewModel)app.Workbench.CurrentPage!).Messages[1];
+        Assert.Equal(UiText.RunActivity([Application.Tools.SearchConversationsTool.ToolName]), answer.ActivityText);
+
+        var row = Assert.Single(answer.Citations);
+        Assert.Equal((UiText.ConversationCitationLabel(row.Block.Title), UiText.AnotherConversationPlace), (row.Title, row.Meta));
+
+        Assert.True(answer.OpenCitation(1));
+
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        Assert.Equal(earlier, page.Id);
+        await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
+        Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task An_attachment_opens_in_the_viewer_over_the_page_at_the_passage()
     {
         await using var app = DesktopHarness.Create();

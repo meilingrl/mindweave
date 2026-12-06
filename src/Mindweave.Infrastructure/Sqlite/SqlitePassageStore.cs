@@ -25,9 +25,10 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
     /// <summary>A resource that is an attachment of some message, as a condition on <c>resource r</c>.</summary>
     private const string Attached = $"EXISTS (SELECT 1 FROM message_block ab WHERE ab.resource_id = r.id AND ab.kind = '{SqlNames.AttachmentBlockKind}')";
 
-    public Task<IReadOnlyList<MessageId>> FindMessagesAsync(WorkspaceId workspace, IReadOnlyList<string> terms, int limit, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MessageId>> FindMessagesAsync(WorkspaceId workspace, IReadOnlyList<string> terms, IReadOnlyCollection<MessageId> excluded, int limit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(excluded);
         if (terms.Count == 0)
         {
             return Task.FromResult<IReadOnlyList<MessageId>>([]);
@@ -39,6 +40,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
             SELECT m.id, {score} AS score
             FROM message m JOIN conversation c ON c.id = m.conversation_id JOIN message_block b ON b.message_id = m.id
             WHERE c.workspace_id = $workspace AND b.kind IN ('{SqlNames.TextBlockKind}', '{SqlNames.QuoteBlockKind}') AND {Searchable}
+                AND m.id NOT IN (SELECT value FROM json_each($excluded))
             GROUP BY m.id
             HAVING score > 0
             ORDER BY score DESC, m.created_at DESC
@@ -47,7 +49,8 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
         return database.ReadAsync<IReadOnlyList<MessageId>>(
             connection =>
             {
-                using var command = connection.Command(null, sql, ("$workspace", workspace.ToString()), ("$limit", limit));
+                using var command = connection.Command(
+                    null, sql, ("$workspace", workspace.ToString()), ("$excluded", JsonSerializer.Serialize(excluded.Select(m => m.ToString()))), ("$limit", limit));
                 for (var i = 0; i < terms.Count; i++)
                 {
                     command.Parameters.AddWithValue(string.Create(CultureInfo.InvariantCulture, $"$t{i}"), terms[i]);
@@ -101,7 +104,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                     var ids = messages.Select(m => m.ToString()).ToList();
                     var texts = MessageTexts(connection, ids);
                     using var command = connection.Command(null, $"""
-                        SELECT m.id, m.conversation_id, coalesce(c.title, ''), m.role
+                        SELECT m.id, m.conversation_id, coalesce(c.title, ''), m.role, m.created_at
                         FROM message m JOIN conversation c ON c.id = m.conversation_id
                         WHERE m.id IN (SELECT value FROM json_each($ids)) AND {Searchable};
                         """, ("$ids", JsonSerializer.Serialize(ids)));
@@ -113,7 +116,9 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                         if (texts.TryGetValue(id, out var text) && text.Length > 0)
                         {
                             var message = MessageId.Parse(id);
-                            found[message] = new MessagePassageSource(message, ConversationId.Parse(reader.GetString(1)), reader.GetString(2), SqlNames.ParseRole(reader.GetString(3)), text);
+                            found[message] = new MessagePassageSource(
+                                message, ConversationId.Parse(reader.GetString(1)), reader.GetString(2), SqlNames.ParseRole(reader.GetString(3)), text,
+                                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)));
                         }
                     }
 

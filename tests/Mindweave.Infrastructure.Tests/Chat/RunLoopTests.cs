@@ -68,19 +68,20 @@ public class RunLoopTests
     {
         var all = new ITool[]
         {
-            new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!), new WebSearchTool(null!), new FetchPageTool(null!), new NamedTool("notes_write"),
+            new SearchAttachmentsTool(null!, null!), new SearchSummariesTool(null!, null!), new SearchConversationsTool(null!, null!, null!, null!), new WebSearchTool(null!),
+            new FetchPageTool(null!), new NamedTool("notes_write"),
         };
 
         var text = RunPrompt.For(all);
 
-        foreach (var name in new[] { "search_attachments（检索附件）", "search_summaries（检索总结）", "web_search（网络搜索）", "fetch_page（取网页）" })
+        foreach (var name in new[] { "search_attachments（检索附件）", "search_summaries（检索总结）", "search_conversations（检索会话）", "web_search（网络搜索）", "fetch_page（取网页）" })
         {
             Assert.Contains(name, text, StringComparison.Ordinal);
         }
 
         Assert.Contains("notes_write：用户添加的第三方工具", text, StringComparison.Ordinal);
         // Version 4 added the stop, refine, search-term, source and attachment lines (reply quality Q6, about 70 tokens
-        // accepted); what the app is moved to the answer instructions.
+        // accepted); what the app is moved to the answer instructions. Version 5 added search_conversations' line (about 40).
         Assert.InRange(TokenEstimator.Estimate(text), 1, 720);
         Assert.InRange(TokenEstimator.Estimate(RunPrompt.For([new SearchAttachmentsTool(null!, null!)])), 1, 480);
 

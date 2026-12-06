@@ -134,6 +134,47 @@ internal static class EvalWorld
         }
     }
 
+    /// <summary>
+    /// Earlier conversations in the workspace, with no summary: one answer names the keeper asked about (search by meaning,
+    /// step 3). Written as stored, so no model is asked to make them.
+    /// </summary>
+    public static async Task ArrangeConversationsAsync(ChatHarness h)
+    {
+        var at = DateTimeOffset.UtcNow.AddHours(-2);
+        var conversations = new (string Title, string Question, string Answer)[]
+        {
+            ("白鹭岛灯塔", "白鹭岛的灯塔是谁守的？", "据岛上的档案，白鹭岛灯塔最后一任守塔人是陆青禾，她从 1961 年守到 1989 年灯塔改为自动运行。"),
+            ("潮汐与月亮", "为什么一天有两次涨潮？", "月球的引力在朝向它和背向它的两侧各拉起一个水隆起，地球自转一周经过两个隆起，所以多数地方一天涨两次潮。"),
+            ("纸张的酸化", "旧书为什么会发黄变脆？", "十九世纪后的机制纸多含酸性的施胶剂，酸会慢慢分解纤维素，纸张因此发黄变脆。"),
+        };
+        for (var i = 0; i < conversations.Length; i++)
+        {
+            var (title, question, answer) = conversations[i];
+            var when = at.AddMinutes(i).ToUnixTimeMilliseconds();
+            await h.Database.WriteAsync(
+                (c, t) =>
+                {
+                    var conversation = Guid.NewGuid().ToString("D");
+                    c.Execute(t, """
+                        INSERT INTO conversation (id, workspace_id, title, title_source, created_at, updated_at)
+                        VALUES ($id, $ws, $title, 'auto', $at, $at);
+                        """, ("$id", conversation), ("$ws", h.Workspace.ToString()), ("$title", title), ("$at", when));
+                    foreach (var (seq, role, text) in new[] { (1, "user", question), (2, "assistant", answer) })
+                    {
+                        var message = Guid.NewGuid().ToString("D");
+                        c.Execute(t, """
+                            INSERT INTO message (id, conversation_id, seq, role, state, created_at, completed_at)
+                            VALUES ($id, $conv, $seq, $role, 'complete', $at, $at);
+                            """, ("$id", message), ("$conv", conversation), ("$seq", seq), ("$role", role), ("$at", when));
+                        c.Execute(t, "INSERT INTO message_block (message_id, ordinal, kind, text) VALUES ($id, 0, 'text', $text);", ("$id", message), ("$text", text));
+                    }
+
+                    return 0;
+                },
+                CancellationToken.None);
+        }
+    }
+
     public static async Task<Core.Resources.ResourceId> PasteAsync(ChatHarness h, string text) =>
         (await h.ResourceService.AttachPasteAsync(Application.Storage.DraftSlot.NewExploration(h.Workspace), text, CancellationToken.None)).Resource!.Resource.Id;
 

@@ -68,6 +68,18 @@ public sealed partial class MeaningSearchService(
     public Task<MeaningResult> PassagesAsync(WorkspaceId workspace, string query, int limit, CancellationToken cancellationToken) =>
         SearchAsync(workspace, query, limit, (model, stop) => store.WorkspaceVectorsAsync(workspace, model, stop), cancellationToken);
 
+    /// <summary>
+    /// The questions and answers of the workspace closest to <paramref name="query"/> (owner: the message; part: its part),
+    /// leaving out <paramref name="excluded"/>: what the model already has in its context (requirements §10.11.3, item 7).
+    /// </summary>
+    public Task<MeaningResult> MessagesAsync(WorkspaceId workspace, string query, int limit, IReadOnlySet<string> excluded, CancellationToken cancellationToken) =>
+        SearchAsync(
+            workspace,
+            query,
+            limit,
+            async (model, stop) => [.. (await store.WorkspaceVectorsAsync(workspace, model, stop).ConfigureAwait(false)).Where(e => e.Kind == EmbeddedKind.Message && !excluded.Contains(e.Owner))],
+            cancellationToken);
+
     private async Task<MeaningResult> SearchAsync(
         WorkspaceId workspace, string query, int limit, Func<string, CancellationToken, Task<IReadOnlyList<StoredEmbedding>>> load, CancellationToken cancellationToken)
     {
