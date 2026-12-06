@@ -129,6 +129,9 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
     /// <summary>The most recent reload; tests await it.</summary>
     internal Task Loaded { get; private set; } = Task.CompletedTask;
 
+    /// <summary>A reload now, without the throttle; the performance cases time it.</summary>
+    internal Task ReloadNow() => Loaded = _load.Request();
+
     /// <summary>How many conversations of the workspace the user archived (the "已归档（N）" entry).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasArchived), nameof(ArchivedLabel))]
