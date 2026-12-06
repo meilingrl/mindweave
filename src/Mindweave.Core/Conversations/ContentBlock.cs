@@ -179,7 +179,7 @@ public sealed record CitationBlock(int Number, string Title, Uri? Url, DateTimeO
 
     public CitationKind Kind { get; init; } = CitationKind.Web;
 
-    /// <summary>For a summary: its node's ID (<c>D</c> format).</summary>
+    /// <summary>For a summary: its node's ID (<c>D</c> format). For material found in another conversation: its <see cref="MessagePlace"/>.</summary>
     public string? Target { get; init; }
 
     /// <summary>The name in a citation list sent to the model: the page's title, or the kind of material and its title.</summary>

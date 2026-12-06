@@ -11,6 +11,7 @@ public static partial class UiText
 {
     public static string SearchAttachmentsName => T("Search attachments", "检索附件");
     public static string SearchSummariesName => T("Search summaries", "检索总结");
+    public static string SearchConversationsName => T("Search conversations", "检索会话");
     public static string RunStepsExpand => T("Show steps", "展开步骤");
     public static string RunStepsCollapse => T("Hide steps", "收起步骤");
     public static string OpenToolResult => T("View result", "查看结果");
@@ -57,6 +58,7 @@ public static partial class UiText
     {
         "search_attachments" => SearchAttachmentsName,
         "search_summaries" => SearchSummariesName,
+        "search_conversations" => SearchConversationsName,
         "web_search" => WebSearchName,
         "fetch_page" => FetchPageName,
         _ => tool,
@@ -86,6 +88,9 @@ public static partial class UiText
         "search_summaries" => T(
             Plural(count, "summary search", "summary searches"),
             string.Format(CultureInfo.InvariantCulture, "检索了 {0} 次总结", count)),
+        "search_conversations" => T(
+            Plural(count, "conversation search", "conversation searches"),
+            string.Format(CultureInfo.InvariantCulture, "检索了 {0} 次会话", count)),
         "web_search" => T(
             Plural(count, "web search", "web searches"),
             string.Format(CultureInfo.InvariantCulture, "搜索了 {0} 次", count)),
@@ -142,6 +147,7 @@ public static partial class UiText
             "fetch_page" => T("Reading web page" + named + "…", "正在读取网页" + named + "…"),
             "search_attachments" => T("Searching attachments" + named + "…", "正在检索附件" + named + "…"),
             "search_summaries" => T("Searching summaries" + named + "…", "正在检索总结" + named + "…"),
+            "search_conversations" => T("Searching conversations" + named + "…", "正在检索会话" + named + "…"),
             _ => T("Calling " + ToolLabel(tool, summary) + "…", "正在调用 " + ToolLabel(tool, summary) + "…"),
         };
     }

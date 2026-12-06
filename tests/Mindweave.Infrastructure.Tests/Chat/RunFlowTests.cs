@@ -126,7 +126,7 @@ public class RunFlowTests
         var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
 
         Assert.Equal(MessageState.Complete, answer.State);
-        Assert.Equal([SearchSummariesTool.ToolName], h.Client.Requests.Where(FakeChatClient.IsAnswer).Last(r => r.HasTools).Tools!.Select(t => t.Name));
+        Assert.Equal([SearchSummariesTool.ToolName, SearchConversationsTool.ToolName], h.Client.Requests.Where(FakeChatClient.IsAnswer).Last(r => r.HasTools).Tools!.Select(t => t.Name));
         var result = answer.Blocks.OfType<ToolResultBlock>().Single();
         Assert.Equal(new ToolFinding(ToolFindingKind.Summary, node.Id.Value.ToString("D"), node.DisplayName), Assert.Single(result.Findings!));
         Assert.Equal(ResourceProvenance.Workspace, (await h.ResourceService.GetAsync(result.Resource!.Value, Ct))!.Resource.Provenance);

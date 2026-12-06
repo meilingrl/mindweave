@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.7 · 2026-12-06
+
+- Added search by meaning, step 3: a third local tool, 检索会话 (search conversations), searches the questions and answers of the workspace's other conversations, by keyword and, with a model for search by meaning, by meaning too; it leaves out what the model already has (requirements v0.55 §10.4.4, §10.11.3 item 7; confirmed by you)
+- Added citations of a found passage: a click opens that conversation at the passage, highlighted; the citation list calls it 会话《title》 (requirements §10.4.5)
+- Changed the run instructions to version 5, with the new tool's line; the evaluation gains a scenario of a question about an earlier conversation with no summary
+- Try: `scripts/daily.sh trial`, then ask about something you explored in another conversation that has no summary, and open the citation
+- Not verified: a real model choosing the tool and citing it (no budget was set, so the new evaluation scenario was not run); Windows, until CI runs on this push
+
 ## 0.8.6 · 2026-12-06
 
 - Added search by meaning, step 2: with a model for search by meaning chosen, the network's search box finds passages too; titles come as you type, passages after Enter, each with where it is and the words marked, and a line saying how they were found (requirements §10.11.3 item 6; direction A, your choice). With no such model the box finds titles only, as before

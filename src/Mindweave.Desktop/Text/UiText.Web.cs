@@ -66,6 +66,12 @@ public static partial class UiText
         _ => string.Empty,
     };
 
+    /// <summary>A 出处 the model found in another conversation of the workspace (检索会话): its title, and where it is.</summary>
+    public static string ConversationCitationLabel(string title) =>
+        title.Length == 0 ? T("A conversation", "一个会话") : T($"Conversation “{title}”", $"会话《{title}》");
+
+    public static string AnotherConversationPlace => T("Another conversation in this workspace", "本工作区的另一个会话");
+
     public static string OpenInBrowser => T("Open in browser", "在浏览器中打开");
     public static string OpenInBrowserConfirm => T("This address will open in your system browser:", "将在系统浏览器中打开这个地址：");
     public static string OpenInBrowserGo => T("Open", "打开");
