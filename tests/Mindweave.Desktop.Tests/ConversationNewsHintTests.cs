@@ -265,6 +265,26 @@ public class ConversationNewsHintTests
         scene.Window.Close();
     }
 
+    /// <summary>Review note of 2026-11-10: pressing a hint's × took the focus out of the input box the reader was typing in.</summary>
+    [AvaloniaFact]
+    public async Task Closing_a_hint_leaves_the_focus_in_the_input_box()
+    {
+        await using var scene = await Scene.StartAsync();
+        var (app, window, news) = (scene.App, scene.Window, scene.News);
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        window.UpdateLayout();
+        var input = Find<TextBox>(window, "Input");
+        input.Focus();
+        await scene.AnswerAsync(scene.HighSpeed, "高铁有多快？");
+        window.UpdateLayout();
+        Assert.Same(input, window.FocusManager!.GetFocusedElement());
+
+        UiInput.Click(window, Find<Button>(window, "CloseNewsToast"));
+        Assert.Empty(news.Toasts);
+        await UiWait.UntilAsync(() => ReferenceEquals(input, window.FocusManager!.GetFocusedElement()));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_conversations_hint_outlasts_a_workspace_switch_and_stays_apart_from_its_workspaces_hint()
     {

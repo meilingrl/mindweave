@@ -1,5 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Mindweave.Desktop.ViewModels;
 
 namespace Mindweave.Desktop.Views;
@@ -19,15 +24,47 @@ public sealed partial class ShellView
     private Thickness _hintMargin;
     private ShellViewModel? _watched;
 
+    /// <summary>What had the focus when a hint's × was pressed (the input box, typically); it gets it back once the hint is gone.</summary>
+    private IInputElement? _focusBeforeHint;
+
     private void AttachHints()
     {
         _pageMargin = PageHost.Margin;
         _hintMargin = NewsToasts.Margin;
+
+        // A hint never takes the focus (2026-11-10): pressing its × must not leave the reader's input box without it.
+        NewsToasts.AddHandler(PointerPressedEvent, OnHintPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        NewsToasts.AddHandler(Button.ClickEvent, OnHintClicked, RoutingStrategies.Bubble, handledEventsToo: true);
         NewsToasts.SizeChanged += (_, _) => ArrangeHints();
         ContentArea.SizeChanged += (_, _) => ArrangeHints();
         DataContextChanged += (_, _) => WatchSection(ViewModel);
         AttachedToVisualTree += (_, _) => WatchSection(ViewModel);
         DetachedFromVisualTree += (_, _) => WatchSection(null);
+    }
+
+    private void OnHintPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        _focusBeforeHint = focused is Visual visual && !NewsToasts.IsVisualAncestorOf(visual) ? focused : null;
+    }
+
+    private void OnHintClicked(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not Button { Name: "CloseNewsToast" } || _focusBeforeHint is not { } before)
+        {
+            return;
+        }
+
+        _focusBeforeHint = null;
+
+        // After the hint has gone (the command runs after the click is raised).
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (before is Visual { IsEffectivelyVisible: true } visual && visual.IsAttachedToVisualTree())
+            {
+                before.Focus();
+            }
+        });
     }
 
     private void WatchSection(ShellViewModel? shell)
