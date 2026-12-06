@@ -362,5 +362,52 @@ class WindowsSyncTests(unittest.TestCase):
             self.assertEqual(1, len(f.read().split()), "the clean-up is not followed by a transfer or sent again")
 
 
+# Stands in for ssh in mailbox.sh: fails every call with the exit code in FAKE_SSH_EXIT.
+FAKE_SSH_FAILING = """#!/bin/sh
+echo call >> "$FAKE_SSH_LOG"
+echo "fake ssh failed" >&2
+exit "$FAKE_SSH_EXIT"
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "mailbox.sh is driven from macOS")
+class MailboxWaitTests(unittest.TestCase):
+    """Low finding repo-scripts-8: a wait whose checks fail never reports "no reply yet"."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = os.path.join(self.dir.name, "repo")
+        os.makedirs(os.path.join(self.repo, "scripts"))
+        with open(os.path.join(SCRIPTS, "mailbox.sh"), encoding="utf-8") as f:
+            script = f.read()
+        with open(os.path.join(self.repo, "scripts", "mailbox.sh"), "w", encoding="utf-8") as f:
+            f.write(script)
+        bin_dir = os.path.join(self.dir.name, "bin")
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, "ssh"), "w", encoding="utf-8") as f:
+            f.write(FAKE_SSH_FAILING)
+        os.chmod(os.path.join(bin_dir, "ssh"), 0o755)
+        self.log = os.path.join(self.dir.name, "ssh.log")
+        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env = dict(own, PATH=bin_dir + os.pathsep + own["PATH"], FAKE_SSH_LOG=self.log, MINDWEAVE_WIN_SOCKS="", MINDWEAVE_WIN_HOST="fake")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, env=self.env, check=True)
+
+    def wait(self, ssh_exit, seconds):
+        env = dict(self.env, FAKE_SSH_EXIT=str(ssh_exit))
+        return subprocess.run(["bash", "scripts/mailbox.sh", "wait", "20261206-120000-m-task", str(seconds)],
+                              cwd=self.repo, env=env, capture_output=True, text=True, timeout=120)
+
+    def test_an_error_on_windows_ends_the_wait_at_once(self):
+        done = self.wait(1, 3600)
+        self.assertEqual(3, done.returncode, done.stderr)
+        self.assertIn("could not be read", done.stderr)
+
+    def test_an_unreachable_machine_is_named_at_the_deadline(self):
+        done = self.wait(255, 0)
+        self.assertEqual(4, done.returncode, done.stderr)
+        self.assertIn("unreachable since", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
