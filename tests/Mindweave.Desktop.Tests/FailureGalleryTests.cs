@@ -55,6 +55,7 @@ public class FailureGalleryTests
             await UiWait.AnswersRenderedAsync(window);
             window.UpdateLayout();
             Screenshots.Capture(window, $"failure-1-answer-{look}");
+            await UiWait.RecordedAsync(app.Services.GetRequiredService<Application.Diagnostics.IRequestList>(), page.Messages[1].Id);
             var failure = page.Messages[1].Failure!;
             failure.IsOpen = true;
             await failure.Loaded;

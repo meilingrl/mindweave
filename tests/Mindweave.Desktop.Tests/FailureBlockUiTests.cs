@@ -36,6 +36,7 @@ public class FailureBlockUiTests
         await draft.Composer.SendCommand.ExecuteAsync(null);
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await UiWait.StoredAsync(page, 1, MessageState.Failed);
+        await UiWait.RecordedAsync(app.Services.GetRequiredService<Application.Diagnostics.IRequestList>(), page.Messages[1].Id);
         await UiWait.AnswersRenderedAsync(window);
         window.UpdateLayout();
 

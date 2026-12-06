@@ -301,6 +301,21 @@ internal sealed class ChatHarness : IAsyncDisposable
     }
 
     /// <summary>
+    /// Waits until the answer's request is recorded. A plain answer's record is written just after the answer finishes
+    /// (AnswerRunner finishes the answer, then records its request), so its Failed or Complete state alone does not mean
+    /// the record is there: a test that reads, changes or deletes the record waits for this first.
+    /// </summary>
+    public Task RecordedAsync(MessageId answer) =>
+        UntilAsync(
+            async () => await Database.ReadAsync(
+                    c => c.Scalar<long>(
+                        null,
+                        "SELECT count(*) FROM ai_request r JOIN generation_task t ON t.id = r.task_id WHERE t.target_message_id = $id;",
+                        ("$id", answer.ToString())),
+                    CancellationToken.None) > 0,
+            expression: $"request of answer {answer} recorded");
+
+    /// <summary>
     /// Waits until the conversation's automatic title task has ended, whatever its outcome (a failed one leaves no title),
     /// and nothing else is unfinished. "Nothing unfinished" alone is not enough: the title task is added only after the
     /// answer has finished and freed its slot (ConversationTitler reads the conversation first), so for a moment nothing
