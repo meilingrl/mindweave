@@ -93,7 +93,7 @@ public sealed class WindowsPicturesAndLoginTests
     public void Each_channel_has_its_own_entry()
     {
         Assert.Equal("Mindweave", Item(new FakeRunKey(), null, "release").Name);
-        Assert.Equal("Mindweave (claude-auto)", Item(new FakeRunKey(), null, "claude-auto").Name);
+        Assert.Equal("Mindweave (daily)", Item(new FakeRunKey(), null, "daily").Name);
         Assert.Equal("Mindweave (dev)", Item(new FakeRunKey(), null, "dev").Name);
     }
 
