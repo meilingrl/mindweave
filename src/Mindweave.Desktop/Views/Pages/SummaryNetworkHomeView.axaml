@@ -556,7 +556,8 @@
         <v:SummaryNetworkCanvas Name="Canvas" />
       </Border>
       <!-- "关联到…" waiting for a click on another summary: what to do (or why the last click did not link), the keyboard way, 取消.
-           Laid over the top of the canvas, so the network does not move under the pointer when it appears or goes. -->
+           Laid over the top of the canvas, so the network does not move under the pointer when it appears or goes; a dot that
+           would lie under it is moved down just enough (SummaryNetworkHomeView.ClearPickLine). -->
       <Border Name="LinkPickLine" Classes="notice info link-pick-line" views:Narrow.Below="420" Margin="10,10,10,0" VerticalAlignment="Top" IsVisible="{Binding IsPicking}">
         <DockPanel>
           <WrapPanel Classes="link-pick-actions" ItemSpacing="4" VerticalAlignment="Center">
