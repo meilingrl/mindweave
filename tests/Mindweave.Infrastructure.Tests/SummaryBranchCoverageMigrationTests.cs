@@ -12,7 +12,7 @@ namespace Mindweave.Infrastructure.Tests;
 public sealed class SummaryBranchCoverageMigrationTests : IDisposable
 {
     /// <summary>The migration's number; it follows whatever merged before it.</summary>
-    private const int Version = 29;
+    private const int Version = 30;
 
     private readonly TempDataDirectory _dir = new();
 

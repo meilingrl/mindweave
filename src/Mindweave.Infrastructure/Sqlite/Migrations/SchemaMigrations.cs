@@ -940,7 +940,13 @@ internal static class SchemaMigrations
             CREATE UNIQUE INDEX embedding_by_resource ON embedding (resource_id, part) WHERE resource_id IS NOT NULL;
             CREATE INDEX embedding_by_workspace ON embedding (workspace_id, model);
             """),
-        Migration.Sql(29, "summary versions that cover branches", """
+        Migration.Sql(29, "the earlier network's node positions dropped", """
+            -- The saved node positions of the earlier summary-only network view (v7) have not been read or written since 0.6.0;
+            -- explorations keep their places in exploration_place (v18). Dropped as D-038 put off; the index goes with the table.
+            -- IF EXISTS: data rebuilt by hand as an older version without it (a test's rollback) still upgrades.
+            DROP TABLE IF EXISTS node_layout;
+            """),
+        Migration.Sql(30, "summary versions that cover branches", """
             -- Return and review, increment 5 (requirements §10.10.6; architecture "SummaryVersion"): a summary version made with
             -- its conversation's branches records each branch it covers and the range fixed in it when the request was accepted,
             -- the branch's messages up to to_seq (NULL: the branch had no finished message yet). shortened is 1 when the branch

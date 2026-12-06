@@ -19,6 +19,20 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.10 · 2026-12-06
+
+- Added links from a 检索会话 (search conversations) step to each passage it found, as its citations have; an older version shows the step without links
+- Changed a shared conversation to name its conversation searches; an imported share still keeps them under other tools, since storing them is a migration left for later (you, 2026-12-06)
+- Documents: the agent evaluation counts 21 scenarios, with the conversation-search one
+- Try: `scripts/daily.sh trial`, ask about an earlier conversation, then open the step's details and click a found passage
+- Not verified: an imported share's conversation searches as their own kind; Windows, until CI runs on this push
+
+## 0.8.9 · 2026-12-06
+
+- Removed the `node_layout` table: migration v29 drops the saved positions of the earlier summary-only network view, unread since 0.6.0; deleting a workspace or a conversation no longer clears them (D-038; architecture §11.4 confirmed by you)
+- Try: `scripts/daily.sh trial`, then open the summary network of a workspace: dots stand where they stood before
+- Not verified: migration v29 on your data, until your trial; Windows, until CI runs on this push
+
 ## 0.8.8 · 2026-12-06
 
 - Added zoom: the whole app scales in steps from 80 to 200 percent with ⌘+, ⌘− and ⌘0 (Ctrl on Windows and Linux), also from a row in Settings › Appearance; the percentage shows for a moment, and a window too small for its content grows (requirements v0.56 §10.12; confirmed by you)

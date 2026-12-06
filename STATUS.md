@@ -4,8 +4,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56). In progress:
-  - dropping `node_layout` (D-038, your word 2026-12-06), migration v29; you confirmed the architecture §11.4 wording (2026-12-06);
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038). In progress:
   - the small fixes that need no decision, with the low-priority items set aside earlier (your word, 2026-12-06). Your answers of 2026-12-06 go in with them: a model below about 16,000 tokens of context is refused with the reason shown; a 404 gets its own message; `daily.sh rollback` and the PowerShell mailbox fixes merge, and your first real rollback is yours to run;
   - return and review increments 4 (延伸, Extend) and 5 (a summary with branches), approved for scheduling by you (2026-12-06), each with its own migration; you passed the look and the architecture wording of both;
   - charts: the app draws Mermaid itself, the model never sends images, audio comes later (you, 2026-12-06). The requirements change to §10.4.7 comes to you first.
@@ -18,12 +17,12 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
-2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 and v28 reach your data at the next publish.
+2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 to v29 reach your data at the next publish (try `scripts/daily.sh trial` first).
 3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)): done (0.8.3, 0.8.6, 0.8.7).
    - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
    - Zoom, font size and other UI details: done (0.8.8).
-   - Deferred tuning: MCP; the agent, from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`; measured performance (evolution D4); the maintainability items below; dropping `node_layout`, the positions of the earlier summary-only view (D-038).
+   - Deferred tuning: MCP; the agent, from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`; measured performance (evolution D4); the maintainability items below. Dropping `node_layout` is done (0.8.9).
    - Charts (phase 5, requirements §10.4.7), drawn from Mermaid; audio later.
    - What 0.9.0 requires is written down and agreed with you before it is called.
 4. **Then 1.0.0, the first build given to other people.**
@@ -83,6 +82,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
+- Dropping `node_layout` (0.8.9): migration v29 on your data (`scripts/daily.sh trial`); Windows, until CI runs on this push.
 - Zoom and text size (0.8.8): on Windows, where Ctrl takes the place of ⌘; a real second screen with another scale; every page at 200 percent in a small window; the ten small UI fixes in daily use.
 - Search by meaning step 3 (0.8.7): a real model choosing 检索会话 and citing it (no budget was set, so the new evaluation scenario was not run with a real model); Windows, until CI runs on this push.
 - Search by meaning step 2 (0.8.6): a real embedding service; how the passages read on your own workspaces; a very large workspace.
@@ -116,7 +116,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | d53417d (0.8.8, before its merge) | 2026-12-06 | Core 968, Architecture 47, Infrastructure 1934 + 37 skipped, Desktop 2 shards 1413 with 164 skipped; 1 failed, a zoom key test's timing under load, fixed test-only in 1c676e5 |
+| macOS full run | bd5c65a (0.8.10, before its merge) | 2026-12-06 | Core 968, Architecture 47, Infrastructure 1936 + 37 skipped, Desktop 2 shards 1414 with 164 skipped, the format check; 1 failed, a recap network test's 5 s wait under load (shard 1 took 1897 s), which passed 3 of 3 alone |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

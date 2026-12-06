@@ -375,8 +375,6 @@ internal static class WorkspaceSeed
         await h.SummarizeAsync(root);
         await h.SummaryNodes.SaveDraftAsync(new SummaryEditDraft(rootNode, current, "改过的标题", "改过的正文", DateTimeOffset.UtcNow), Ct);
         var childNode = await h.SummarizeAsync(child);
-        await h.KeepOldPositionAsync(workspace, rootNode);
-        await h.KeepOldPositionAsync(workspace, childNode);
         await h.SummaryNetwork.SaveExplorationPlacesAsync(workspace, new Dictionary<ConversationId, ExplorationPlace> { [root] = new(10, 20, 0, 3) }, Ct);
         await h.SettleAsync(root);
         await h.SettleAsync(child);

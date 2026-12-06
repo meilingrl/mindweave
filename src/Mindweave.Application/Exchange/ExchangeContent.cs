@@ -4,7 +4,14 @@ using Mindweave.Core.Summaries;
 namespace Mindweave.Application.Exchange;
 
 /// <summary>How often an answer used tools, by kind: the one-line count and nothing else (S7). A third party's tools have no name here.</summary>
-public sealed record ExchangeActivity(int AttachmentSearches, int SummarySearches, int WebSearches, int PagesRead, int OtherCalls);
+public sealed record ExchangeActivity(int AttachmentSearches, int SummarySearches, int WebSearches, int PagesRead, int OtherCalls)
+{
+    /// <summary>
+    /// How many of <see cref="OtherCalls"/> searched the user's other conversations. An optional field (E5): other calls keep
+    /// counting them, so a reader that does not know it shows them as before, as calls to other tools.
+    /// </summary>
+    public int ConversationSearches { get; init; }
+}
 
 /// <summary>
 /// A citation as far as it may leave (S7): for the web its title and address; for the user's own material only the kind,

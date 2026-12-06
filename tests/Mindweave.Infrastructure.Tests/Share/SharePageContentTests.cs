@@ -26,11 +26,14 @@ public sealed partial class SharePageContentTests
 
     private static readonly ExchangeMessage Earlier = new(MessageId.New(), 1, MessageRole.Assistant, Day, MessageState.Complete, "Earlier.") { ReplacedBy = Answer.Id };
 
-    private static ExchangeDocument Document(string answer = "Because **rails**[1].")
+    private static ExchangeDocument Document(string answer = "Because **rails**[1].", ExchangeActivity? activity = null)
     {
         var root = new ExchangeConversation(RootId, null, "History", Day, 1, true)
         {
-            Content = new ExchangeContent([Question, Earlier, Answer with { Text = answer }], null, new ExchangeSummary(SummaryVersionId.New(), "Rails", "Body *text*", Day, 4)),
+            Content = new ExchangeContent(
+                [Question, Earlier, Answer with { Text = answer, Activity = activity ?? Answer.Activity }],
+                null,
+                new ExchangeSummary(SummaryVersionId.New(), "Rails", "Body *text*", Day, 4)),
         };
         var branch = new ExchangeConversation(ConversationId.New(), RootId, "Branch", Day.AddMinutes(9), 0, false)
         {
@@ -70,6 +73,18 @@ public sealed partial class SharePageContentTests
         Assert.Equal("""{"block":0,"offset":10}""", source.GetProperty("position").GetRawText());
         Assert.Equal(["version", "profile", "data"], Names(source.GetProperty("anchor")));
         Assert.Equal("note", data.RootElement.GetProperty("links")[0].GetProperty("note").GetString());
+    }
+
+    [Fact]
+    public void Conversation_searches_are_written_only_when_there_are_any_after_the_other_calls_that_count_them()
+    {
+        var document = Document(activity: new ExchangeActivity(0, 1, 0, 0, 2) { ConversationSearches = 2 });
+
+        using var data = JsonDocument.Parse(Block(Format(document), "mindweave-export"));
+
+        Assert.Equal(
+            """{"attachment_searches":0,"summary_searches":1,"web_searches":0,"pages_read":0,"other_calls":2,"conversation_searches":2}""",
+            data.RootElement.GetProperty("conversations")[0].GetProperty("messages")[2].GetProperty("activity").GetRawText());
     }
 
     [Fact]

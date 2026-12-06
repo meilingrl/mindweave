@@ -78,6 +78,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     private readonly Action<AttachmentChip>? _openAttachment;
     private readonly Action<Core.Summaries.SummaryNodeId>? _openSummary;
     private readonly Action<CitationBlock>? _openCitation;
+    private readonly Action<MessagePlace>? _openPlace;
     private readonly Func<MessageId, string, bool, bool>? _decide;
     private readonly ActivityCountBlock? _received;
     private readonly IReadOnlyList<QuoteBlock> _quoteBlocks;
@@ -92,9 +93,11 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         Action<Core.Resources.ResourceId, string>? openToolResult = null,
         Action<Core.Summaries.SummaryNodeId>? openSummary = null,
         Action<CitationBlock>? openCitation = null,
-        Func<MessageId, string, bool, bool>? decide = null)
+        Func<MessageId, string, bool, bool>? decide = null,
+        Action<MessagePlace>? openPlace = null)
     {
         _openCitation = openCitation;
+        _openPlace = openPlace;
         _openAttachment = openAttachment;
         _decide = decide;
         CitationBlocks = ContentBlocks.CitationsOf(message.Blocks);
@@ -302,7 +305,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    public IReadOnlyList<RunStepItem> ActivitySteps => RunStepItem.From(ToolBlocks, Run, ActiveTool, _openToolResult, _openSummary);
+    public IReadOnlyList<RunStepItem> ActivitySteps => RunStepItem.From(ToolBlocks, Run, ActiveTool, _openToolResult, _openSummary, _openPlace);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActivityToggleLabel))]
