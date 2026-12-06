@@ -172,7 +172,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations);
 
         var outcome = await deletion.DeleteAsync(h.Workspace, Ct);
 
@@ -213,7 +213,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations);
 
         await Assert.ThrowsAsync<StorageWriteException>(() => deletion.DeleteAsync(h.Workspace, Ct));
 
@@ -221,6 +221,27 @@ public class WorkspaceDeleteFlowTests
         Assert.Equal(kept, File.Exists(backup.Made));
         Assert.Equal(kept ? 1 : 0, h.Database.ListBackups().Count);
         Assert.Equal(3, (await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct)).Conversations);
+    }
+
+    /// <summary>
+    /// Low finding gap-lifecycle-5: deleting a workspace tells about each of its conversations what deleting a conversation
+    /// tells, so marks and pages held for them let go.
+    /// </summary>
+    [Fact]
+    public async Task Deleting_a_workspace_announces_each_of_its_conversations_as_deleted()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
+        await WorkspaceSeed.FillAsync(h, other);
+        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var mine = (await h.Store.ListAsync(h.Workspace, Ct)).Select(c => c.Conversation.Id).ToHashSet();
+        var deleted = new System.Collections.Concurrent.ConcurrentBag<ConversationId>();
+        h.Conversations.Deleted += (_, id) => deleted.Add(id);
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct)).Status);
+
+        Assert.Equal(3, mine.Count);
+        Assert.True(mine.SetEquals(deleted), $"announced {deleted.Count} of {mine.Count}");
     }
 
     [Fact]
