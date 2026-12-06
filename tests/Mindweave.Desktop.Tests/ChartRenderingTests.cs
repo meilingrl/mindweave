@@ -148,7 +148,9 @@ public class ChartRenderingTests
         }
     }
 
-    [Fact]
+    /// <summary>On the UI thread: the renderer is a control, and the first control made binds Avalonia's UI dispatcher to
+    /// its thread. Made on a test thread, every later headless test in the process failed (2026-12-07).</summary>
+    [AvaloniaFact]
     public void Only_a_complete_mermaid_block_becomes_a_chart()
     {
         MarkdownSetup.EnsureRegistered();
