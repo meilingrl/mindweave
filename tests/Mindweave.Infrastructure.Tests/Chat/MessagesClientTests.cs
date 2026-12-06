@@ -140,6 +140,26 @@ public class MessagesClientTests
     }
 
     [Fact]
+    public void A_later_system_turn_goes_before_the_question_that_follows_it()
+    {
+        // Low finding ai-client-8 (health check P5): the summary of a parent conversation stood after the current question.
+        var request = new ChatRequest(Claude,
+        [
+            new ChatTurn(ChatRole.System, "指令"),
+            new ChatTurn(ChatRole.User, "第一问"),
+            new ChatTurn(ChatRole.Assistant, "第一答"),
+            new ChatTurn(ChatRole.System, "上一个会话的总结"),
+            new ChatTurn(ChatRole.User, "看图", [new ChatImage("image/png", [1, 2, 3])]),
+        ]);
+
+        var messages = MessagesClient.Body(request)["messages"]!.AsArray();
+
+        var last = messages[^1]!["content"]!.AsArray();
+        Assert.Equal(["text", "text", "image"], last.Select(b => b!["type"]!.GetValue<string>()));
+        Assert.Equal(["上一个会话的总结", "看图"], last.Take(2).Select(b => b!["text"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public void A_model_that_does_not_declare_reasoning_is_not_asked_to_think_and_tools_go_only_to_a_model_that_calls_them()
     {
         var plain = Claude with { Capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.Messages), MaxOutputTokens = 2048 };

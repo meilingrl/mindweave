@@ -331,7 +331,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         {
             ["model"] = request.Model.Model,
             ["stream"] = true,
-            ["messages"] = new JsonArray(request.Turns.Select(MessageOf).ToArray()),
+            ["messages"] = new JsonArray([.. SystemFirst(request.Turns).Select(MessageOf)]),
         };
         if (request.HasTools)
         {
@@ -384,6 +384,52 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             response?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// The turns with one system message, first: the leading system turns joined, and a later one (a summary of older context)
+    /// put before the text of the next user turn, or sent as a user turn of its own when none follows. Strict chat templates
+    /// (llama.cpp with <c>--jinja</c>, LM Studio, some vLLM templates) refuse a system message anywhere else (low finding
+    /// ai-client-8); the Messages adapter places a later one the same way.
+    /// </summary>
+    internal static List<ChatTurn> SystemFirst(IReadOnlyList<ChatTurn> turns)
+    {
+        var sent = new List<ChatTurn>(turns.Count);
+        var leading = 0;
+        while (leading < turns.Count && turns[leading].Role == ChatRole.System)
+        {
+            leading++;
+        }
+
+        if (leading > 0)
+        {
+            sent.Add(new ChatTurn(ChatRole.System, string.Join("\n\n", turns.Take(leading).Select(t => t.Content))));
+        }
+
+        string? pending = null;
+        foreach (var turn in turns.Skip(leading))
+        {
+            if (turn.Role == ChatRole.System)
+            {
+                pending = pending is null ? turn.Content : pending + "\n\n" + turn.Content;
+            }
+            else if (pending is not null && turn.Role == ChatRole.User)
+            {
+                sent.Add(turn with { Content = pending + "\n\n" + turn.Content });
+                pending = null;
+            }
+            else
+            {
+                sent.Add(turn);
+            }
+        }
+
+        if (pending is not null)
+        {
+            sent.Add(new ChatTurn(ChatRole.User, pending));
+        }
+
+        return sent;
     }
 
     private static JsonNode MessageOf(ChatTurn turn)

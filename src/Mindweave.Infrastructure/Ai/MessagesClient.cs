@@ -17,7 +17,7 @@ namespace Mindweave.Infrastructure.Ai;
 /// <list type="bullet">
 /// <item>The service address is the base before <c>/messages</c> (<c>https://api.anthropic.com/v1</c>); the key goes in
 /// <c>x-api-key</c>.</item>
-/// <item>Leading system turns become <c>system</c>; a later one joins the user turn after it as text. Turns of one role in a
+/// <item>Leading system turns become <c>system</c>; a later one joins the user turn after it as text, before the question. Turns of one role in a
 /// row are joined, and every tool result goes back in one user turn, before any text of that turn.</item>
 /// <item>Reasoning: a model that declares reasoning output is asked to think adaptively with a readable summary, which is
 /// streamed as reasoning. The thinking blocks of a reply that asked for tools, with their signatures, travel with the calls
@@ -266,9 +266,11 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             leading = false;
             var role = turn.Role == ChatRole.Assistant ? "assistant" : "user";
             var content = Content(turn);
-            if (pendingSystem is not null && role == "user")
+            if (pendingSystem is not null && turn.Role == ChatRole.User)
             {
-                content.Add(Text(pendingSystem));
+                // Before the question, where it stood (low finding ai-client-8): after it, a parent's summary read as
+                // the last thing asked.
+                content.Insert(0, Text(pendingSystem));
                 pendingSystem = null;
             }
 

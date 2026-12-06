@@ -677,6 +677,37 @@ public class ChatCompletionsClientTests
     }
 
     [Fact]
+    public async Task Only_the_first_message_is_a_system_message_and_a_later_summary_goes_before_the_next_question()
+    {
+        // Low finding ai-client-8: strict chat templates (llama.cpp with --jinja, LM Studio, some vLLM templates) refuse a
+        // system message anywhere but first, so a compressed branch stopped getting answers.
+        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        ChatTurn[] turns =
+        [
+            new(ChatRole.System, "指令"),
+            new(ChatRole.System, "较早的对话总结"),
+            new(ChatRole.User, "第一问"),
+            new(ChatRole.Assistant, "第一答"),
+            new(ChatRole.System, "上一个会话的总结"),
+            new(ChatRole.User, "看图", [new ChatImage("image/png", [1, 2, 3])]),
+            new(ChatRole.Assistant, "第二答"),
+            new(ChatRole.System, "最后的总结"),
+        ];
+
+        await CollectRequest(client, new ChatRequest(Model, turns));
+
+        var messages = JsonNode.Parse(handler.Requests.Single().Body)!["messages"]!.AsArray();
+        Assert.Equal(["system", "user", "assistant", "user", "assistant", "user"], messages.Select(m => m!["role"]!.GetValue<string>()));
+        Assert.Equal("指令\n\n较早的对话总结", messages[0]!["content"]!.GetValue<string>());
+        Assert.Equal("第一问", messages[1]!["content"]!.GetValue<string>());
+        var parts = messages[3]!["content"]!.AsArray();
+        Assert.Equal("上一个会话的总结\n\n看图", parts[0]!["text"]!.GetValue<string>());
+        Assert.Equal("image_url", parts[1]!["type"]!.GetValue<string>());
+        Assert.Equal("最后的总结", messages[5]!["content"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Tool_calls_and_their_results_are_sent_back_with_the_reasoning()
     {
         var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
