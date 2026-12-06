@@ -854,6 +854,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             : UiText.HiddenByAncestors([.. archive.ArchivedAncestors.Select(a => Lineage.FirstOrDefault(l => l.Id == a)?.Title ?? UiText.NewConversation)]);
         MessageListReconciler.Reconcile(Messages, content, branches, archivedBranches, IsArchived, NewItem, continuations, IsReceived, recaps);
         HasBranches = Messages.Any(m => m.IsAnswer && m.Branches.Count > 0);
+        Summary.HasBranchesToCover = branches.Any(b => !archivedBranches.Contains(b.Child));
         Volatile.Write(ref _related, lineage.Select(l => l.Conversation.Id).Concat(branches.Select(b => b.Child)).ToHashSet());
         UpdateRunning();
 

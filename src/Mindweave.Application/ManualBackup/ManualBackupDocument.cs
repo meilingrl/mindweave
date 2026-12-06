@@ -167,7 +167,10 @@ public static class ManualBackupDocument
         summary.Node.CreatedAt.ToUniversalTime(),
         [.. summary.Saved.Select(v => new ExchangeSummaryVersion(
             v.Id, v.Seq, v.Title, v.ShortTitle, v.Body, v.ToSeq, v.Origin, v.Baseline, v.Model, v.CreatedAt.ToUniversalTime(),
-            summary.ReadStates.GetValueOrDefault(v.Id)?.Source))]);
+            summary.ReadStates.GetValueOrDefault(v.Id)?.Source)
+        {
+            Branches = v.Branches,
+        })]);
 
     private static ExchangeResource Resource(StoredResource stored, StoredDerivative? text)
     {

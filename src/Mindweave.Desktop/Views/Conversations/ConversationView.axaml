@@ -33,12 +33,43 @@
         </Border>
         <Panel IsVisible="{Binding IsOpen}" VerticalAlignment="Center" Margin="0,0,2,0">
           <Button Name="SummarizeButton" Classes="quiet" Command="{Binding Summary.SummarizeCommand}"
-                  IsVisible="{Binding Summary.RunningSummary, Converter={x:Static ObjectConverters.IsNull}}"
                   ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
+                <Binding Path="!Summary.HasBranchesToCover" />
+              </MultiBinding>
+            </Button.IsVisible>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconSummarize}" />
               <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
             </StackPanel>
+          </Button>
+          <!-- With a branch that is not archived, “总结” asks what to cover: this conversation, or it with all its branches
+               (requirements §10.10.6). The items carry the commands, so a storage pause greys them out. -->
+          <Button Name="SummarizeScopeButton" Classes="quiet" IsEnabled="{Binding !IsStorageBlocked}"
+                  ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
+                <Binding Path="Summary.HasBranchesToCover" />
+              </MultiBinding>
+            </Button.IsVisible>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconSummarize}" />
+              <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
+              <PathIcon Data="{StaticResource IconChevronDown}" Width="10" Height="10" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Name="SummarizeConversationOnlyItem" Header="{x:Static t:UiText.SummarizeConversationOnly}" Command="{Binding Summary.SummarizeCommand}" />
+                <MenuItem Name="SummarizeWithBranchesItem" Header="{x:Static t:UiText.SummarizeWithBranches}" Command="{Binding Summary.SummarizeWithBranchesCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Data="{StaticResource IconBranch}" Width="13" Height="13" />
+                  </MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
           </Button>
         </Panel>
         <!-- 新建分支: a branch that goes on from the end, with no passage to pick (a received empty one is continued by asking). -->

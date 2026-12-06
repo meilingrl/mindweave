@@ -74,6 +74,26 @@ internal static class ManualBackupJson
             SharePage.WriteIfAny(json, "model", version.Model);
             json.WriteString("at", SharePage.Instant(version.At));
             SharePage.WriteIfAny(json, "read", version.Read is { } read ? SharePage.Name(read) : null);
+            if (version.Branches.Count > 0)
+            {
+                // Read since schema 29; an earlier build passes over it, and its copy covers the conversation alone.
+                json.WriteStartArray("branches");
+                foreach (var branch in version.Branches)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("conversation", branch.Conversation.ToString());
+                    if (branch.ToSeq is { } to)
+                    {
+                        json.WriteNumber("to_seq", to);
+                    }
+
+                    json.WriteBoolean("shortened", branch.Shortened);
+                    json.WriteEndObject();
+                }
+
+                json.WriteEndArray();
+            }
+
             json.WriteEndObject();
         }
 

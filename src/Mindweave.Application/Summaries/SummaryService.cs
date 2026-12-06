@@ -39,11 +39,26 @@ public enum SummarizeRejection
 
     /// <summary>The conversation was deleted meanwhile.</summary>
     ConversationMissing,
+
+    /// <summary>A summary with branches was asked for, and the conversation has no branch that is not archived (§10.10.6).</summary>
+    NoBranches,
+
+    /// <summary>An answer in a branch it would cover is queued or being generated; finish or stop it first (§10.10.6).</summary>
+    BranchAnswerInProgress,
+
+    /// <summary>
+    /// The conversation with its branches does not fit the model, even with every branch that has a summary or a recap given
+    /// as that text (§10.10.6); <see cref="SummarizeOutcome.BranchesWithoutShortText"/> says how many have neither.
+    /// </summary>
+    BranchesTooLong,
 }
 
 public sealed record SummarizeOutcome(SummarizeRejection? Rejection, GenerationTaskId? Task)
 {
     public bool Accepted => Rejection is null;
+
+    /// <summary>For <see cref="SummarizeRejection.BranchesTooLong"/>: the covered branches with neither a summary nor a recap.</summary>
+    public int BranchesWithoutShortText { get; init; }
 }
 
 /// <summary>Whether adopting a candidate replaces a current version the candidate was not generated from (§8.2).</summary>
@@ -89,6 +104,7 @@ public sealed class SummaryService : ISummaries
     private readonly ModelSettingsService _models;
     private readonly IClock _clock;
     private readonly SummaryNaming _naming;
+    private readonly IRecapStore _recaps;
 
     public SummaryService(
         ISummaryStore summaries,
@@ -104,8 +120,11 @@ public sealed class SummaryService : ISummaries
         IContextSummaryStore contextSummaries,
         SummaryLinks.SummaryLinkService links,
         IResourceStore resources,
-        Preferences.IPersonalNote personalNote)
+        Preferences.IPersonalNote personalNote,
+        IRecapStore recaps)
     {
+        ArgumentNullException.ThrowIfNull(recaps);
+        _recaps = recaps;
         ArgumentNullException.ThrowIfNull(personalNote);
         _personalNote = personalNote;
         ArgumentNullException.ThrowIfNull(contextSummaries);
@@ -160,7 +179,16 @@ public sealed class SummaryService : ISummaries
     /// Accepts "summarize this conversation": freezes the coverage (everything finished so far), stores the task,
     /// then queues it. Nothing is written for the summary itself until it succeeds.
     /// </summary>
-    public async Task<SummarizeOutcome> SummarizeAsync(ConversationId conversation, CancellationToken cancellationToken)
+    public Task<SummarizeOutcome> SummarizeAsync(ConversationId conversation, CancellationToken cancellationToken) =>
+        SummarizeAsync(conversation, SummaryScope.Conversation, cancellationToken);
+
+    /// <summary>
+    /// Accepts “总结” for <paramref name="scope"/>. With branches (requirements §10.10.6) the coverage of every branch that is not
+    /// archived is frozen too, and they go to the model after the conversation; when the whole does not fit, the branches
+    /// that have a summary or a recap go as that text, the one that saves most first, and when it still does not fit the
+    /// request is refused. The conversation itself is never read as context summaries then.
+    /// </summary>
+    public async Task<SummarizeOutcome> SummarizeAsync(ConversationId conversation, SummaryScope scope, CancellationToken cancellationToken)
     {
         if (_health.IsBlocked)
         {
@@ -209,13 +237,53 @@ public sealed class SummaryService : ISummaries
         // The request is the last "question", so the planner keeps it and the recent turns, and summarizes older
         // context in this task's own slot when the conversation does not fit (S3). It is never stored.
         var now = _clock.UtcNow;
-        var request = new Message(MessageId.New(), conversation, toSeq + 1, MessageRole.User, ContentBlocks.FromText(Request), MessageState.Complete, 0, null, null, null, now, now);
+        Message RequestMessage(string text) =>
+            new(MessageId.New(), conversation, toSeq + 1, MessageRole.User, ContentBlocks.FromText(text), MessageState.Complete, 0, null, null, null, now, now);
+
         // The conversation is planned beside the least output (health check P5-1): the full 16,384 came out of the input
         // space, so a conversation an answer still sends whole was summarized from context summaries, and a small model
         // refused every summary. What the input leaves goes to the output, up to the full cap.
         var systemTokens = system.Sum(t => TokenEstimator.Message(t.Content));
         var budget = await _budgets.BudgetForAsync(active with { MaxOutputTokens = OutputFloor(active) }, cancellationToken).ConfigureAwait(false);
-        var planned = await PlanAsync(conversation, [.. covered, request], budget.Available - systemTokens, cancellationToken).ConfigureAwait(false);
+        var (own, known) = await PlanInputAsync(conversation, covered, cancellationToken).ConfigureAwait(false);
+        var request = RequestMessage(Request);
+        IReadOnlyList<SummaryCoveredBranch> branches = [];
+        PlanOutcome planned;
+        if (scope == SummaryScope.WithBranches)
+        {
+            var (material, refused) = await BranchMaterialAsync(conversation, cancellationToken).ConfigureAwait(false);
+            if (refused is { } refusal)
+            {
+                return Reject(refusal);
+            }
+
+            // Shortened one by one until the whole goes as it is; the conversation itself is never compressed here.
+            var shortened = new HashSet<ConversationId>();
+            var order = BranchedSummary.ShorteningOrder(material);
+            while (true)
+            {
+                request = RequestMessage(BranchedSummary.Request(material, shortened));
+                planned = Plan(conversation, own, request, budget.Available - systemTokens, known);
+                if (planned.Plan is { IsCompressed: false })
+                {
+                    break;
+                }
+
+                if (shortened.Count == order.Count)
+                {
+                    return Reject(SummarizeRejection.BranchesTooLong) with { BranchesWithoutShortText = material.Count(b => b.ShortText is null) };
+                }
+
+                shortened.Add(order[shortened.Count]);
+            }
+
+            branches = BranchedSummary.Coverage(material, shortened);
+        }
+        else
+        {
+            planned = Plan(conversation, own, request, budget.Available - systemTokens, known);
+        }
+
         if (planned.Plan is not { } plan)
         {
             return Reject(SummarizeRejection.TooLongForModel);
@@ -250,7 +318,7 @@ public sealed class SummaryService : ISummaries
         }
 
         var turns = new ChatRequest(model, [.. system, .. ContextCompressor.Unsummarized(plan).Turns]);
-        await _generation.EnqueueOrCancelAsync(new SummaryWork(task, turns, plan, budget, output => SaveAsync(task, output))).ConfigureAwait(false);
+        await _generation.EnqueueOrCancelAsync(new SummaryWork(task, turns, plan, budget, output => SaveAsync(task, branches, output))).ConfigureAwait(false);
         Notify.All(Changed, this, conversation, _logger);
         return new SummarizeOutcome(null, task.Id);
     }
@@ -438,7 +506,7 @@ public sealed class SummaryService : ISummaries
         }
     }
 
-    private async Task<SummarySaveResult> SaveAsync(GenerationTaskRecord task, string output)
+    private async Task<SummarySaveResult> SaveAsync(GenerationTaskRecord task, IReadOnlyList<SummaryCoveredBranch> branches, string output)
     {
         if (SummaryRules.ParseGenerated(output) is not { } parsed)
         {
@@ -446,7 +514,7 @@ public sealed class SummaryService : ISummaries
         }
 
         var saved = await _summaries.SaveGeneratedAsync(
-            task.Id, task.ConversationId, parsed, task.SummaryToSeq!.Value,
+            task.Id, task.ConversationId, parsed, task.SummaryToSeq!.Value, branches,
             task.SummaryBaseline is { } baseline ? new SummaryVersionId(baseline) : null, task.Model.Model, _clock.UtcNow, CancellationToken.None).ConfigureAwait(false);
         if (saved is null)
         {
@@ -510,14 +578,64 @@ public sealed class SummaryService : ISummaries
         })];
     }
 
-    private async Task<PlanOutcome> PlanAsync(ConversationId conversation, IReadOnlyList<Message> own, int budget, CancellationToken cancellationToken)
+    /// <summary>The conversation's messages as a summary reads them, and the sizes of the context summaries already made for it.</summary>
+    private async Task<(IReadOnlyList<Message> Own, Func<SummaryKey, int?> Known)> PlanInputAsync(ConversationId conversation, IReadOnlyList<Message> covered, CancellationToken cancellationToken)
     {
-        own = await WithAttachmentNotesAsync(own, cancellationToken).ConfigureAwait(false);
-        // Only this conversation is summarized; its branch background travels as a separate note, not as turns.
+        var own = await WithAttachmentNotesAsync(covered, cancellationToken).ConfigureAwait(false);
         var stored = await _contextSummaries.ListAsync([conversation], cancellationToken).ConfigureAwait(false);
         var phrases = ModelPhrases.Current;
         var known = stored.ToDictionary(s => s.Key, s => ContextPlanner.SummaryTokens(s.Key, s.Text, phrases));
-        return ContextPlanner.Plan([], new ContextSegment(conversation, null, own), budget, key => known.TryGetValue(key, out var tokens) ? tokens : null, phrases);
+        return (own, key => known.TryGetValue(key, out var tokens) ? tokens : null);
+    }
+
+    /// <summary>Only this conversation is planned as turns; its branch background travels as a separate note, and its branches in the request.</summary>
+    private static PlanOutcome Plan(ConversationId conversation, IReadOnlyList<Message> own, Message request, int budget, Func<SummaryKey, int?> known) =>
+        ContextPlanner.Plan([], new ContextSegment(conversation, null, [.. own, request]), budget, known, ModelPhrases.Current);
+
+    /// <summary>
+    /// The branches a summary with branches covers (requirements §10.10.6): every one under the conversation that is not
+    /// archived, at any depth, each with its range fixed now and its summary or recap. Refused when there is none, or when one
+    /// has an answer queued or being generated.
+    /// </summary>
+    private async Task<(IReadOnlyList<BranchMaterial> Material, SummarizeRejection? Refused)> BranchMaterialAsync(ConversationId conversation, CancellationToken cancellationToken)
+    {
+        var branches = await _branches.ListVisibleDescendantsAsync(conversation, cancellationToken).ConfigureAwait(false);
+        if (branches.Count == 0)
+        {
+            return ([], SummarizeRejection.NoBranches);
+        }
+
+        var numbers = branches.Select((b, i) => (b.Id, Number: i + 1)).ToDictionary(p => p.Id, p => p.Number);
+        var recaps = await _recaps.GetManyAsync([.. branches.Select(b => b.Id)], cancellationToken).ConfigureAwait(false);
+        var material = new List<BranchMaterial>(branches.Count);
+        foreach (var branch in branches)
+        {
+            var messages = await _conversations.GetMessagesAsync(branch.Id, cancellationToken).ConfigureAwait(false);
+            if (ConversationRules.HasUnfinishedAnswer(messages) || _generation.HasUnfinishedAnswer(branch.Id))
+            {
+                return ([], SummarizeRejection.BranchAnswerInProgress);
+            }
+
+            var toSeq = messages.Where(m => m.IsFinished).Select(m => (int?)m.Seq).Max();
+            string? shortText = null;
+            var shortCovers = -1;
+            if (await _summaries.ForConversationAsync(branch.Id, cancellationToken).ConfigureAwait(false) is { } entry
+                && await _summaries.GetAsync(entry.Node.Id, cancellationToken).ConfigureAwait(false) is { } detail)
+            {
+                shortText = detail.Current.Title + "\n" + detail.Current.Body;
+                shortCovers = detail.Current.ToSeq;
+            }
+            else if (recaps.TryGetValue(branch.Id, out var recap) && recap.KeyPoints.Count > 0)
+            {
+                shortText = string.Join('\n', recap.KeyPoints.Select(p => "- " + p));
+                shortCovers = recap.CoversSeq;
+            }
+
+            material.Add(new BranchMaterial(
+                branch, numbers[branch.Id], numbers.TryGetValue(branch.Parent, out var parent) ? parent : null, BranchedSummary.Covered(messages, toSeq), toSeq, shortText, shortCovers));
+        }
+
+        return (material, null);
     }
 
     private async Task NotifyAsync(SummaryNodeId node, Func<Task> operation, CancellationToken cancellationToken)
