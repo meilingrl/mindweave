@@ -143,7 +143,6 @@
             <StackPanel Name="SuggestionsSection" Spacing="6" Margin="0,4,0,0" IsVisible="{Binding ShowsSuggestionsInDetails}">
               <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
               <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.LinkSuggestionsHeading}" />
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.LinkSuggestionsHint}" />
               <v:LinkSuggestionsView Name="DetailSuggestions" DataContext="{Binding Suggestions}" />
             </StackPanel>
           </StackPanel>

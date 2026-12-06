@@ -187,7 +187,20 @@
 
     <!-- 模型连接 -->
     <StackPanel Name="ModelSection" Classes="settings-section">
-      <TextBlock Classes="section-heading" Text="{x:Static t:UiText.ModelSection}" />
+      <!-- What goes where (requirements §10.11.2, item 10), behind the icon as a setting's longer explanation. -->
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+        <TextBlock Classes="section-heading" Margin="0" VerticalAlignment="Center" Text="{x:Static t:UiText.ModelSection}" />
+        <Button Name="ModelRolesInfo" Classes="quiet small icon setting-info" VerticalAlignment="Center"
+                ToolTip.Tip="{x:Static t:UiText.ModelRolesHint}" AutomationProperties.Name="{x:Static t:UiText.ModelRolesInfoName}"
+                AutomationProperties.HelpText="{x:Static t:UiText.ModelRolesHint}">
+          <PathIcon Width="13" Height="13" Data="{StaticResource IconInfo}" />
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="setting-info">
+              <TextBlock MaxWidth="320" TextWrapping="Wrap" FontSize="13" Text="{x:Static t:UiText.ModelRolesHint}" />
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
       <StackPanel Classes="settings-block">
         <TextBlock Classes="caption" Margin="0,0,0,2" TextWrapping="Wrap" Text="{x:Static t:UiText.PrivacyHint}" />
         <!-- The saved connections and their models (requirements §10.11.2): which is current, Use to make one current, Edit to

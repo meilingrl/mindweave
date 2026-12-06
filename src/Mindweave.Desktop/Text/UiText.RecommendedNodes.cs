@@ -59,9 +59,7 @@ public static partial class UiText
     public static string RecommendedNodeHeading => T("Recommended direction", "推荐的探索方向");
     public static string RecommendedReasonHeading => T("Why it’s recommended", "推荐理由");
     public static string RecommendedBasisHeading => T("Extends", "延伸自");
-    public static string RecommendedNodeNote => T(
-        "This is an AI recommendation, not a summary yet. A conversation is created only when you start exploring.",
-        "这是 AI 的推荐，还不是总结；开始探索后才会建立会话。");
+    public static string RecommendedNodeNote => T("A conversation is created only when you start exploring.", "开始探索后才会建立会话。");
     public static string StartExploration => T("Start exploring", "开始探索");
     public static string IgnoreRecommendedNode => T("Ignore", "忽略");
     public static string IgnoreRecommendedNodeName(string question) => T($"Ignore recommendation: {question}", $"忽略推荐：{question}");

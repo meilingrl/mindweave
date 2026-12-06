@@ -15,16 +15,12 @@ public static partial class UiText
     public static string ManualBackupTitle => T("Back up to a file", "备份到文件");
 
     public static string ManualBackupIntro => T(
-        "A manual backup is one file with everything in the ticked workspaces, attachments included. It is meant for your own keeping and your own devices, so keep it somewhere safe.",
-        "手动备份是一个文件，包含所勾选工作区的全部内容，附件也在其中。它供你自己保存，或带到你自己的其他设备上，请妥善保管。");
+        "One file with everything in the ticked workspaces, attachments included, for your own keeping. Keep it somewhere safe.",
+        "一个文件，含所勾选工作区的全部内容和附件，供你自己保存。请妥善保管。");
 
     public static string ManualBackupLeavesOut => T(
         "Not in the file: keys, connections and their settings, drafts, reading positions, and answers still being written.",
         "文件中不含：密钥、连接及其设置、草稿、阅读位置，以及仍在生成的回答。");
-
-    public static string ManualBackupNotAutomatic => T(
-        "This is not one of the automatic backups the app keeps for itself in Settings › Data and storage.",
-        "它不同于应用自己在 设置 › 数据与存储 中保留的自动备份。");
 
     public static string ManualBackupWorkspacesHeading => T("Workspaces", "工作区");
 

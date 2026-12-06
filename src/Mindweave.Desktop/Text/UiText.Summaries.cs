@@ -29,7 +29,7 @@ public static partial class UiText
     public static string MarkerCandidate => T("Candidate update", "有候选更新");
     public static string MarkerLater => T("Newer content", "有后续内容");
     public static string CandidateHeading => T("Newly generated (candidate)", "新生成（候选）");
-    public static string CandidateNote => T("This is a regenerated candidate version; the current version stays as it is. Adopt it to make it the current version, or discard it to delete it.", "这是重新生成的候选版本，当前版本保持不变。采用后它成为当前版本；丢弃后删除。");
+    public static string CandidateNote => T("The current version stays as it is until you adopt this one.", "采用之前，当前版本保持不变。");
     public static string ViewCandidate => T("View candidate", "查看候选");
     public static string ViewCurrent => T("Back to current version", "回到当前版本");
     public static string Adopt => T("Adopt", "采用");
@@ -47,7 +47,7 @@ public static partial class UiText
     public static string SummaryMissing => T("This summary no longer exists.", "这个总结已不存在。");
     public static string LaterContentNote => T("The source conversation has newer content since this version, not included in the summary.", "来源会话在这个版本之后还有新的内容，未纳入总结。");
     public static string ReadIsNotMastery => T("“Read” only means you’ve read this version, not that you’ve mastered it.", "已读只表示读过这个版本，不代表已经掌握。");
-    public static string EditNote => T("Once saved, it becomes the new current version; the original version stays in version history.", "保存后成为新的当前版本，原版本保留在版本历史中。");
+    public static string EditNote => T("Saving makes a new version; the original stays in version history.", "保存后成为新版本，原版本留在版本历史中。");
     public static string RenameWatermark => T("Summary name", "总结名称");
 
     // Export (S6, §8.3)
@@ -56,7 +56,6 @@ public static partial class UiText
     /// <summary>The summary page's button; its accessible name and its options' heading say <see cref="ExportMarkdown"/>.</summary>
     public static string ExportMarkdownButton => T("Export…", "导出为 Markdown…");
     public static string ExportOmitSource => T("Leave out the source note", "不附来源说明");
-    public static string ExportDraftNote => T("This exports the saved version shown on the page; unsaved edit drafts aren’t included.", "导出的是页面上显示的已保存版本；未保存的编辑草稿不包含在内。");
     public static string ExportCandidateHint => T("A candidate version can’t be exported. Adopt it first.", "候选版本不能导出，请先采用。");
     public static string ExportOptionsHeading => T("Export as Markdown", "导出为 Markdown");
     public static string ExportRun => T("Choose a location and export…", "选择位置并导出…");

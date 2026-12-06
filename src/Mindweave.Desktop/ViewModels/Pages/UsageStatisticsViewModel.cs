@@ -642,7 +642,7 @@ public sealed class PurposeRowViewModel(PurposeUsage usage, long periodTotal)
 
     public string Name => UiText.PurposeName(Purpose);
 
-    public string Hint => UiText.PurposeHint(Purpose);
+    public string? Hint => UiText.PurposeHint(Purpose);
 
     public string UsageText => Counts.Requests + Counts.Unreported == 0 ? UiText.NoRequests : UiText.UsageLine(Counts);
 

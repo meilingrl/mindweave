@@ -119,11 +119,11 @@ public static partial class UiText
     /// <summary>The line above “移除所有密钥…” in 数据与存储: the lighter choice, only the keys (requirements v0.39 §10.8).</summary>
     public static string RemoveAllKeysIntro => OperatingSystem.IsWindows()
         ? T(
-            "Only the keys Mindweave saved in Windows Credential Manager; your data stays. For example, before deleting the app.",
-            "只移除 Mindweave 保存在 Windows 凭据管理器中的密钥，数据保留。例如在删除应用之前。")
+            "Only the keys Mindweave saved in Windows Credential Manager; your data stays.",
+            "只移除 Mindweave 保存在 Windows 凭据管理器中的密钥，数据保留。")
         : T(
-            "Only the keys Mindweave saved in the macOS keychain; your data stays. For example, before deleting the app.",
-            "只移除 Mindweave 保存在 macOS 钥匙串中的密钥，数据保留。例如在删除应用之前。");
+            "Only the keys Mindweave saved in the macOS keychain; your data stays.",
+            "只移除 Mindweave 保存在 macOS 钥匙串中的密钥，数据保留。");
 
     public static string RemoveAllKeys => T("Remove all keys…", "移除所有密钥…");
     public static string RemoveAllKeysQuestion => T(

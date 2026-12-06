@@ -55,7 +55,10 @@ public class UsageStatisticsUiTests
         Assert.Equal("1,200", Find<TextBlock>(view, "InputTotal").Text);
         Assert.Equal("300", Find<TextBlock>(view, "OutputTotal").Text);
         Assert.Equal("1 次", Find<TextBlock>(view, "RequestsTotal").Text);
-        Assert.Equal(UiText.DeletedUsageCaption, Find<TextBlock>(view, "DeletedUsageCaption").Text);
+        // How the page counts (activity, deleted usage) is behind the icon beside 活动, not always in sight.
+        var counting = Find<Button>(view, "CountingInfo");
+        Assert.Equal(UiText.CountingInfo, ToolTip.GetTip(counting));
+        Assert.Contains(UiText.DeletedUsageCaption, UiText.CountingInfo, StringComparison.Ordinal);
         Assert.False(Find<StackPanel>(view, "StatisticsLoading").IsEffectivelyVisible);
 
         // Away to another section and back: the page on top of 设置 is shown again and reads again.
@@ -454,6 +457,8 @@ public class UsageStatisticsUiTests
         var row = page.Purposes.Single(p => p.Purpose == UsagePurpose.Recommendation);
         Assert.Equal(200, row.Counts.Total);
         Assert.Equal(UiText.PurposeHint(UsagePurpose.Recommendation), row.Hint);
+        // A row whose name says it all has no line under it.
+        Assert.All(page.Purposes.Where(p => p.Purpose is UsagePurpose.Title or UsagePurpose.Summary or UsagePurpose.WorkspaceName), p => Assert.Null(p.Hint));
         Assert.StartsWith("推荐：", row.AutomationName, StringComparison.Ordinal);
         Assert.Contains(view.GetVisualDescendants().OfType<Grid>(), g => g.Classes.Contains("purpose-row") && AutomationProperties.GetName(g) == row.AutomationName);
         window.Close();
