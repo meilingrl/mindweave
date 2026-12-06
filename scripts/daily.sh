@@ -151,6 +151,11 @@ build_release() {
   # The attribute blob is the length-prefixed key then the length-prefixed value, so this matches the exact value.
   CHANNEL_STAMP="$channel" perl -0777 -ne 'my $c = $ENV{CHANNEL_STAMP}; exit(/MindweaveChannel\Q@{[chr(length $c)]}$c\E(?!-)/ ? 0 : 1)' "$out/Mindweave.dll" \
     || die "build is not stamped with channel $channel; refusing"
+  # A self-contained build carries the .NET runtime of the SDK that built it, and Windows Update never patches it
+  # (dependencies-3): say which one, and keep it with the build.
+  local runtime
+  runtime="$(perl -0777 -ne 'print $1 if /"Microsoft\.NETCore\.App",\s*"version":\s*"([^"]+)"/' "$out/Mindweave.runtimeconfig.json" 2>/dev/null || true)"
+  note "bundles the .NET runtime ${runtime:-(unknown)}"
   {
     echo "commit=$(git -C "$ROOT" rev-parse "$sha")"
     echo "subject=$(git -C "$ROOT" log -1 --format=%s "$sha")"
@@ -158,6 +163,7 @@ build_release() {
     echo "built=$(date '+%Y-%m-%d %H:%M:%S %z')"
     echo "rid=$RID"
     echo "channel=$channel"
+    echo "runtime=${runtime:-unknown}"
   } >"$out/release.txt"
 }
 
