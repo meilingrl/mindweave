@@ -6,7 +6,8 @@ namespace Mindweave.Architecture.Tests;
 
 /// <summary>
 /// Text the services show or send is written with both languages side by side (docs/design/bilingual-ui.md §4.2, §5).
-/// Read from the syntax, so comments never count and a literal is judged by where it sits, not by its line.
+/// Read from the syntax, so comments never count and a literal is judged by where it sits, not by its line. Character
+/// literals count too (docs/design/bilingual-ui.md §13).
 /// </summary>
 public class ChineseTextTests
 {
@@ -42,6 +43,16 @@ public class ChineseTextTests
         ("Mindweave.Application/Tools/ITool.cs", "ChinesePlaceholder", "an image placeholder is replaced in either language: the language may switch while a tool runs"),
         ("Mindweave.Infrastructure/Tools/GuardedPageFetcher.cs", "RobotCheckTitles", "recognizes the Chinese titles websites give a check for robots"),
         ("Mindweave.Infrastructure/Sqlite/Migrations/SchemaMigrations.cs", "All", "SQL comments in stored schema text, which never changes"),
+        ("Mindweave.Core/Conversations/ConversationRules.cs", "TitleTrailing", "trims the Chinese punctuation a model ends a title with"),
+        ("Mindweave.Core/Conversations/CitationMarkers.cs", "IsSentenceEnd", "finds where a sentence a model wrote in Chinese ends"),
+        ("Mindweave.Core/Resources/ResourceChunker.cs", "IsSentenceEnd", "finds where a sentence in an attached Chinese text ends"),
+        ("Mindweave.Core/Context/ResourceMaterial.cs", "PartList", "the list of part numbers used only inside Chinese text"),
+        ("Mindweave.Application/Tools/PagePassages.cs", "Cut", "finds where a sentence on a Chinese web page ends"),
+        ("Mindweave.Application/Statistics/UsagePrices.cs", "ParsePrice", "accepts the decimal point a Chinese keyboard types"),
+        ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
+        ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
+        ("Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs", "ParseCandidates", "skips a model's lead-in line ending in a Chinese colon"),
+        ("Mindweave.Infrastructure/Platform/WindowsTextRecognizer.cs", "IsWide", "the character ranges that tell recognized Chinese text from Latin"),
     ];
 
     [Fact]
@@ -90,6 +101,18 @@ public class ChineseTextTests
 
         problems.AddRange(allowed.Except(used).Select(a => $"allowlist entry no longer needed: {a.Item1} {a.Item2}"));
         Assert.True(problems.Count == 0, $"{problems.Count} places:\n" + string.Join('\n', problems));
+    }
+
+    /// <summary>docs/design/bilingual-ui.md §13: a character literal is text the guards read, as a string is.</summary>
+    [Fact]
+    public void A_character_literal_counts_as_text()
+    {
+        var root = CSharpSyntaxTree.ParseText("class C { string M(string[] p) => string.Join('、', p); }", cancellationToken: TestContext.Current.CancellationToken)
+            .GetRoot(TestContext.Current.CancellationToken);
+
+        var found = root.DescendantTokens().Where(UiTextSourceTests.IsText).Select(t => t.ValueText);
+
+        Assert.Contains("、", found);
     }
 
     /// <summary>
@@ -161,7 +184,7 @@ public class ChineseTextTests
         token.Parent!.Ancestors().OfType<ClassDeclarationSyntax>().Any(c => c.Identifier.Text == "ModelPhrases");
 
     /// <summary>The name of the member a literal sits in: a method, property, field, constructor or the like.</summary>
-    private static string MemberOf(SyntaxToken token)
+    internal static string MemberOf(SyntaxToken token)
     {
         foreach (var node in token.Parent!.Ancestors())
         {
