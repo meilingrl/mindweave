@@ -24,6 +24,12 @@ namespace Mindweave.Application.Conversations;
 /// </summary>
 internal sealed partial class AnswerRunner
 {
+    /// <summary>What a failed answer's details say when the reply had no text (bilingual-ui §13: it was English in both languages).</summary>
+    internal static string EmptyReplyDetail => T("The service finished without any text.", "服务已结束，但没有返回任何文字。");
+
+    /// <summary>What a failed answer's details say when the stream ended before the answer did.</summary>
+    internal static string UnfinishedStreamDetail => T("The service closed the stream without finishing the answer.", "服务在回答完成之前关闭了数据流。");
+
     /// <summary>A tool result handed to the model whole only up to this many estimated tokens; a longer one goes as its start and a handle.</summary>
     internal const int ToolResultTokens = 2_000;
 
@@ -264,7 +270,7 @@ internal sealed partial class AnswerRunner
             else if (end is null)
             {
                 // Tool calls of a reply that never finished may be cut off: they are not run.
-                (error, detail) = (GenerationErrorKind.InvalidResponse, "The service closed the stream without finishing the answer.");
+                (error, detail) = (GenerationErrorKind.InvalidResponse, UnfinishedStreamDetail);
                 verdict = new RunEnding(MessageState.Failed, error, detail);
             }
             else if (end.Truncated && !end.Filtered && !final && (calling || end.CallCutOff || !wrote))
@@ -296,7 +302,7 @@ internal sealed partial class AnswerRunner
             {
                 // A reply with no text of its own (P4-3): a line written before a tool call is not an answer. After tool
                 // results the last request is asked to answer from them; the last request itself ends the run stopped.
-                (error, detail) = (GenerationErrorKind.InvalidResponse, "The service finished without any text.");
+                (error, detail) = (GenerationErrorKind.InvalidResponse, EmptyReplyDetail);
                 verdict = final ? new RunEnding(MessageState.Stopped, error, T("After the run reached its limit, the model gave no answer.", "达到运行的上限后，模型没有给出回答。"))
                     : calls > 0 ? null
                     : new RunEnding(MessageState.Failed, error, detail);
@@ -793,7 +799,7 @@ internal sealed partial class AnswerRunner
         {
             try
             {
-                (stored, resultText) = await services.StoreResultAsync(run.Scope, T($"{tool!.DisplayName}: {input}".TrimEnd(' ', ':'), $"{tool.DisplayName}：{input}".TrimEnd('：')), output, CancellationToken.None).ConfigureAwait(false);
+                (stored, resultText) = await services.StoreResultAsync(run.Scope, ResultName(tool!.DisplayName, input), output, CancellationToken.None).ConfigureAwait(false);
             }
             catch (StorageWriteException ex)
             {
@@ -900,6 +906,13 @@ internal sealed partial class AnswerRunner
             elapsed.Start();
         }
     }
+
+    /// <summary>
+    /// The name a kept tool result gets: "检索附件：蒸汽机", or the tool's name alone without an input. The input's own
+    /// trailing colon stays (bilingual-ui §13: trimming the joined text took it off an English input).
+    /// </summary>
+    private static string ResultName(string tool, string? input) =>
+        string.IsNullOrWhiteSpace(input) ? tool : T($"{tool}: {input}", $"{tool}：{input}");
 
     private static string Summary(ITool? tool, ChatToolCall call, string? input = null) =>
         tool is null ? (call.Name.Length > 0 ? call.Name : "?") + T(" (no such tool)", "（不存在的工具）")
