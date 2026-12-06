@@ -22,6 +22,8 @@ public static partial class PromptLibrary
         "answer-recaps",
         "summary",
         "summary-branch-background",
+        "summary-with-branches",
+        "summary-with-branches-shortened",
         "summary-naming",
         "compression",
         "compression-merge",

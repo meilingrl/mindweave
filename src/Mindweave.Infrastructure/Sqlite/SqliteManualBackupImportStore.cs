@@ -149,8 +149,15 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
         private readonly HashSet<ResourceId> _resources = [.. stored.Resources.Keys];
         private readonly Dictionary<(string Title, DateTimeOffset At), string> _imports = [];
 
+        /// <summary>The versions this import adds: their covered branches are already in the line as it will be.</summary>
+        private readonly HashSet<string> _addedVersions = [];
+
+        /// <summary>The plans of the workspace being written, by conversation, for the ranges of covered branches.</summary>
+        private Dictionary<ConversationId, ManualBackupConversationPlan> _plans = [];
+
         public void Write(ManualBackupWorkspacePlan plan)
         {
+            _plans = plan.Conversations.ToDictionary(c => c.Conversation.Id);
             if (plan.Create)
             {
                 SqliteWorkspaceStore.Insert(connection, transaction, new Workspace(plan.Workspace.Id, WorkspaceName.FromStored(plan.Workspace.Name), plan.Workspace.CreatedAt));
@@ -262,6 +269,16 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
             {
                 connection.Execute(transaction, "UPDATE summary_version SET to_seq = $to WHERE id = $v;",
                     ("$v", version), ("$to", line.Coverage(held, int.Parse(to, System.Globalization.CultureInfo.InvariantCulture))));
+            }
+
+            // A summary elsewhere that covers this conversation as a branch (requirements §10.10.6), unless this import added it.
+            foreach (var (version, to) in Pairs(connection, transaction, "SELECT version_id, CAST(to_seq AS TEXT) FROM summary_version_branch WHERE conversation_id = $id AND to_seq IS NOT NULL;", id))
+            {
+                if (!_addedVersions.Contains(version))
+                {
+                    connection.Execute(transaction, "UPDATE summary_version_branch SET to_seq = $to WHERE version_id = $v AND conversation_id = $id;",
+                        id, ("$v", version), ("$to", line.Coverage(held, int.Parse(to, System.Globalization.CultureInfo.InvariantCulture))));
+                }
             }
 
             foreach (var (task, to) in Pairs(connection, transaction, "SELECT id, CAST(summary_to_seq AS TEXT) FROM generation_task WHERE conversation_id = $id AND summary_to_seq IS NOT NULL;", id))
@@ -492,6 +509,13 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
                     ("$model", version.Model),
                     ("$at", version.At.Ms()),
                     ("$short", version.ShortTitle));
+                _addedVersions.Add(version.Id.ToString());
+                foreach (var branch in version.Branches)
+                {
+                    connection.Execute(transaction, "INSERT INTO summary_version_branch (version_id, conversation_id, to_seq, shortened) VALUES ($v, $c, $to, $short);",
+                        ("$v", version.Id.ToString()), ("$c", branch.Conversation.ToString()), ("$to", BranchRange(branch)), ("$short", branch.Shortened ? 1 : 0));
+                }
+
                 if (version.Read is { } read)
                 {
                     connection.Execute(transaction, "INSERT INTO summary_read_state (version_id, read_source, max_progress, locator, updated_at) VALUES ($id, $source, 0, NULL, $at);",
@@ -501,6 +525,15 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
 
             return node;
         }
+
+        /// <summary>
+        /// A covered branch's range as the package numbered it, in the branch's line as it is here: a branch whose two lines are
+        /// joined follows the messages it meant, as a summary's own coverage does.
+        /// </summary>
+        private int? BranchRange(SummaryCoveredBranch branch) =>
+            branch.ToSeq is { } to && _plans.TryGetValue(branch.Conversation, out var plan) && plan is { Line: { } line, Conversation.Content: { } content }
+                ? line.Coverage(ManualBackupImportRules.Line(content.Messages), to)
+                : branch.ToSeq;
 
         /// <summary>A link as stored, between the two summaries as they are here.</summary>
         private void Link(ManualBackupWorkspacePlan plan, ExchangeLink link, Dictionary<ConversationId, SummaryNodeId> nodes)

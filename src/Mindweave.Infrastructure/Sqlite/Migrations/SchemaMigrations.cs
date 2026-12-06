@@ -940,5 +940,22 @@ internal static class SchemaMigrations
             CREATE UNIQUE INDEX embedding_by_resource ON embedding (resource_id, part) WHERE resource_id IS NOT NULL;
             CREATE INDEX embedding_by_workspace ON embedding (workspace_id, model);
             """),
+        Migration.Sql(29, "summary versions that cover branches", """
+            -- Return and review, increment 5 (requirements §10.10.6; architecture "SummaryVersion"): a summary version made with
+            -- its conversation's branches records each branch it covers and the range fixed in it when the request was accepted,
+            -- the branch's messages up to to_seq (NULL: the branch had no finished message yet). shortened is 1 when the branch
+            -- went to the model as its summary or recap because the whole did not fit. A version with no rows covers its
+            -- conversation alone. The branch is an identity only, with no foreign key: a covered branch may be deleted later,
+            -- and the summary keeps its text while its range says the branch is gone. The rows go with their version; an edit
+            -- copies its baseline's rows.
+            CREATE TABLE summary_version_branch (
+                version_id      TEXT    NOT NULL REFERENCES summary_version (id) ON DELETE CASCADE,
+                conversation_id TEXT    NOT NULL,
+                to_seq          INTEGER CHECK (to_seq IS NULL OR to_seq >= 0),
+                shortened       INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+                PRIMARY KEY (version_id, conversation_id)
+            ) STRICT, WITHOUT ROWID;
+            CREATE INDEX summary_version_branch_by_conversation ON summary_version_branch (conversation_id);
+            """),
     ];
 }

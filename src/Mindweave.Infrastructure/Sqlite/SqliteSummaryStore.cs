@@ -67,8 +67,10 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
     }
 
     public Task<SummarySaved?> SaveGeneratedAsync(
-        GenerationTaskId task, ConversationId conversation, GeneratedSummary summary, int toSeq, SummaryVersionId? baseline, string model, DateTimeOffset at, CancellationToken cancellationToken) =>
-        database.WriteAsync<SummarySaved?>(
+        GenerationTaskId task, ConversationId conversation, GeneratedSummary summary, int toSeq, IReadOnlyList<SummaryCoveredBranch> branches, SummaryVersionId? baseline, string model, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+        return database.WriteAsync<SummarySaved?>(
             (connection, transaction) =>
             {
                 // The version exists exactly when the task completed (MW-C06): a stopped or interrupted task saves nothing.
@@ -88,7 +90,7 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
                         throw new SummaryRefusedException(SummaryRefusal.HasCandidate);
                     }
 
-                    InsertVersion(connection, transaction, new(version, node.Id, NextSeq(connection, transaction, node.Id), summary.Title, summary.Body, toSeq, SummaryOrigin.Generated, baseline, task, model, at, summary.ShortTitle));
+                    InsertVersion(connection, transaction, new(version, node.Id, NextSeq(connection, transaction, node.Id), summary.Title, summary.Body, toSeq, SummaryOrigin.Generated, baseline, task, model, at, summary.ShortTitle) { Branches = branches });
                     connection.Execute(transaction, "UPDATE summary_node SET pending_version_id = $v, updated_at = $at WHERE id = $id;",
                         ("$id", node.Id.ToString()), ("$v", version.ToString()), ("$at", at.Ms()));
                     return new SummarySaved(node.Id, version, IsCandidate: true);
@@ -101,13 +103,14 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
                     INSERT INTO summary_node ({NodeColumns})
                     VALUES ($id, $ws, $conv, $v, NULL, $title, $title, 'base', $at, $at);
                     """, ("$id", id.ToString()), ("$ws", workspace), ("$conv", conversation.ToString()), ("$v", version.ToString()), ("$title", summary.Title), ("$at", at.Ms()));
-                InsertVersion(connection, transaction, new(version, id, 1, summary.Title, summary.Body, toSeq, SummaryOrigin.Generated, null, task, model, at, summary.ShortTitle));
+                InsertVersion(connection, transaction, new(version, id, 1, summary.Title, summary.Body, toSeq, SummaryOrigin.Generated, null, task, model, at, summary.ShortTitle) { Branches = branches });
                 return new SummarySaved(id, version, IsCandidate: false)
                 {
                     RecommendedLink = LinkToRecommendationBasis(connection, transaction, WorkspaceId.Parse(workspace), conversation, id, at),
                 };
             },
             cancellationToken);
+    }
 
     public Task AdoptAsync(SummaryNodeId node, SummaryVersionId candidate, DateTimeOffset at, CancellationToken cancellationToken) =>
         database.WriteAsync(
@@ -255,9 +258,9 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
                     return null;
                 }
 
-                // An edit keeps its baseline's coverage; it never extends to later messages.
+                // An edit keeps its baseline's coverage, its branches too; it never extends to later messages.
                 var version = SummaryVersionId.New();
-                InsertVersion(connection, transaction, new(version, node, NextSeq(connection, transaction, node), title, body, source.ToSeq, SummaryOrigin.Edited, baseline, null, null, at, source.ShortTitle));
+                InsertVersion(connection, transaction, new(version, node, NextSeq(connection, transaction, node), title, body, source.ToSeq, SummaryOrigin.Edited, baseline, null, null, at, source.ShortTitle) { Branches = source.Branches });
                 connection.Execute(transaction, "UPDATE summary_node SET current_version_id = $v, updated_at = $at WHERE id = $id;",
                     ("$id", node.ToString()), ("$v", version.ToString()), ("$at", at.Ms()));
                 UpsertRead(connection, transaction, version, ReadSource.Edit, null, null, at);
@@ -369,7 +372,8 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
     {
         var current = Head(connection, node.Current);
         var read = ReadStates(connection, null, [node.Current]).GetValueOrDefault(node.Current);
-        return new(node, current, SummaryRules.Markers(node, current.ToSeq, read, LastFinishedSeq(connection, null, node.Conversation)), SqliteArchive.IsHidden(connection, null, node.Conversation));
+        var later = LaterInBranches(connection, null, node.Conversation, node.Current);
+        return new(node, current, SummaryRules.Markers(node, current.ToSeq, read, LastFinishedSeq(connection, null, node.Conversation), later), SqliteArchive.IsHidden(connection, null, node.Conversation));
     }
 
     private static SummaryVersionHead Head(SqliteConnection connection, SummaryVersionId version)
@@ -412,11 +416,68 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
         var running = connection.Scalar<long>(transaction,
             "SELECT count(*) FROM generation_task WHERE conversation_id = $conv AND kind = 'summary' AND state IN ('queued', 'running');",
             ("$conv", node.Conversation.ToString())) > 0;
-        return new(node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running);
+        return new(
+            node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running,
+            LaterInBranches(connection, transaction, node.Conversation, node.Current));
     }
 
     private static int? LastFinishedSeq(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation) =>
         connection.Scalar<int?>(transaction, $"SELECT max(seq) FROM message WHERE conversation_id = $conv AND {Finished};", ("$conv", conversation.ToString()));
+
+    /// <summary>The branches a version covers (requirements §10.10.6), each marked when it no longer exists.</summary>
+    private static List<SummaryCoveredBranch> CoveredBranches(SqliteConnection connection, SqliteTransaction? transaction, SummaryVersionId version)
+    {
+        using var command = connection.Command(transaction, """
+            SELECT b.conversation_id, b.to_seq, b.shortened, EXISTS (SELECT 1 FROM conversation c WHERE c.id = b.conversation_id)
+            FROM summary_version_branch b WHERE b.version_id = $v ORDER BY b.conversation_id;
+            """, ("$v", version.ToString()));
+        using var reader = command.ExecuteReader();
+        var list = new List<SummaryCoveredBranch>();
+        while (reader.Read())
+        {
+            list.Add(new(ConversationId.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : reader.GetInt32(1), reader.GetBoolean(2)) { Deleted = !reader.GetBoolean(3) });
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Whether the version, made with branches, has later content in them (requirements §10.10.6; <see cref="SummaryRules.LaterInBranches"/>):
+    /// a covered branch's finished messages after its range, or a visible branch under a covered conversation that the version
+    /// does not cover. One query that finds no rows for a version of the conversation alone.
+    /// </summary>
+    private static bool LaterInBranches(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation, SummaryVersionId version)
+    {
+        var covered = CoveredBranches(connection, transaction, version);
+        if (covered.Count == 0)
+        {
+            return false;
+        }
+
+        var lastFinished = new Dictionary<ConversationId, int>();
+        using (var command = connection.Command(transaction, $"""
+            SELECT b.conversation_id, (SELECT max(m.seq) FROM message m WHERE m.conversation_id = b.conversation_id AND m.{Finished})
+            FROM summary_version_branch b WHERE b.version_id = $v;
+            """, ("$v", version.ToString())))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                if (!reader.IsDBNull(1))
+                {
+                    lastFinished[ConversationId.Parse(reader.GetString(0))] = reader.GetInt32(1);
+                }
+            }
+        }
+
+        var uncovered = (int)connection.Scalar<long>(transaction, $"""
+            SELECT count(*) FROM branch_source s
+            WHERE (s.parent_id = $conv OR s.parent_id IN (SELECT conversation_id FROM summary_version_branch WHERE version_id = $v))
+              AND s.child_id NOT IN (SELECT conversation_id FROM summary_version_branch WHERE version_id = $v)
+              AND NOT {SqliteArchive.HiddenCondition("s.child_id")};
+            """, ("$conv", conversation.ToString()), ("$v", version.ToString()));
+        return SummaryRules.LaterInBranches(covered, lastFinished, uncovered);
+    }
 
     /// <summary>
     /// The conversation's first summary node was just made: when it was started from a recommendation whose basis summary
@@ -498,7 +559,8 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
             });
         }
 
-        return list;
+        reader.Close();
+        return [.. list.Select(v => v with { Branches = CoveredBranches(connection, transaction, v.Id) })];
     }
 
     private static Dictionary<SummaryVersionId, SummaryReadState> ReadStates(SqliteConnection connection, SqliteTransaction? transaction, IReadOnlyList<SummaryVersionId> versions)
@@ -554,7 +616,8 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
         InsertVersion(connection, transaction, new(summary.Id, node, seq, summary.Title, summary.Body, summary.ToSeq, SummaryOrigin.Generated, null, null, null, summary.At));
     }
 
-    private static void InsertVersion(SqliteConnection connection, SqliteTransaction transaction, SummaryVersion v) =>
+    private static void InsertVersion(SqliteConnection connection, SqliteTransaction transaction, SummaryVersion v)
+    {
         connection.Execute(transaction, $"""
             INSERT INTO summary_version ({VersionColumns}) VALUES ($id, $node, $seq, $title, $body, $to, $origin, $baseline, $task, $model, $at, $short);
             """,
@@ -570,6 +633,12 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
             ("$model", v.Model),
             ("$at", v.CreatedAt.Ms()),
             ("$short", v.ShortTitle));
+        foreach (var branch in v.Branches)
+        {
+            connection.Execute(transaction, "INSERT INTO summary_version_branch (version_id, conversation_id, to_seq, shortened) VALUES ($v, $conv, $to, $short);",
+                ("$v", v.Id.ToString()), ("$conv", branch.Conversation.ToString()), ("$to", branch.ToSeq), ("$short", branch.Shortened ? 1 : 0));
+        }
+    }
 
     /// <summary>Removes a version's text and its read state; nothing keeps a hidden copy (§8.2).</summary>
     private static int DeleteVersion(SqliteConnection connection, SqliteTransaction transaction, SummaryVersionId version) =>

@@ -462,7 +462,15 @@ public sealed class ManualBackupReader : IManualBackupReader
             v.TryGetProperty("baseline", out var baseline) ? new SummaryVersionId(Uuid(baseline)) : null,
             Optional(v, "model"),
             Instant(v.GetProperty("at")),
-            v.TryGetProperty("read", out var read) ? Parse<ReadSource>(read) : null))]);
+            v.TryGetProperty("read", out var read) ? Parse<ReadSource>(read) : null)
+        {
+            Branches = v.TryGetProperty("branches", out var branches)
+                ? [.. branches.EnumerateArray().Select(b => new SummaryCoveredBranch(
+                    Identity(b.GetProperty("conversation")),
+                    b.TryGetProperty("to_seq", out var to) ? Number(to) : null,
+                    b.GetProperty("shortened").GetBoolean()))]
+                : [],
+        })]);
 
     private static ExchangeResource Resource(JsonElement resource)
     {

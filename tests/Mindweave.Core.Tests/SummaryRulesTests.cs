@@ -100,6 +100,23 @@ public class SummaryRulesTests
         Assert.Equal(new SummaryMarkers(true, false, false), SummaryRules.Markers(Node(v[0].Id), v[0], null, lastFinishedSeq: 3));
     }
 
+    [Fact]
+    public void Later_content_in_branches_counts_only_finished_messages_past_each_range_and_branches_not_covered()
+    {
+        var (a, b, gone) = (ConversationId.New(), ConversationId.New(), ConversationId.New());
+        IReadOnlyList<SummaryCoveredBranch> covered = [new(a, 3, false), new(b, null, true), new(gone, 1, false) { Deleted = true }];
+
+        Assert.False(SummaryRules.LaterInBranches([], new Dictionary<ConversationId, int> { [a] = 9 }, 2));
+        Assert.False(SummaryRules.LaterInBranches(covered, new Dictionary<ConversationId, int> { [a] = 3 }, 0));
+        Assert.True(SummaryRules.LaterInBranches(covered, new Dictionary<ConversationId, int> { [a] = 5 }, 0));
+        Assert.True(SummaryRules.LaterInBranches(covered, new Dictionary<ConversationId, int> { [b] = 0 }, 0));
+        Assert.False(SummaryRules.LaterInBranches(covered, new Dictionary<ConversationId, int> { [gone] = 7 }, 0));
+        Assert.True(SummaryRules.LaterInBranches(covered, new Dictionary<ConversationId, int>(), 1));
+
+        var v = Versions(1);
+        Assert.True(SummaryRules.Markers(Node(v[0].Id), v[0], null, lastFinishedSeq: 3, laterInBranches: true).HasLaterContent);
+    }
+
     private static SummaryNode Node(SummaryVersionId current, SummaryVersionId? pending = null) =>
         new(SummaryNodeId.New(), WorkspaceId.New(), ConversationId.New(), current, pending, "蒸汽机", "蒸汽机", NameSource.Base, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
 
