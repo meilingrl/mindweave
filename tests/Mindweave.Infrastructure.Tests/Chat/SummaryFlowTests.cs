@@ -3,6 +3,7 @@ using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
+using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -370,6 +371,38 @@ public class SummaryFlowTests
 
         var node = (await h.SummaryService.GetAsync(first.Node, Ct))!.Node;
         Assert.Equal(("铁路的起源", "铁路的起源", NameSource.Base), (node.BaseTitle, node.DisplayName, node.NameSource));
+    }
+
+    /// <summary>
+    /// Low finding gap-summary-6: the adopt is stored before the name check; when that check fails, the adopt still
+    /// succeeds and is announced.
+    /// </summary>
+    [Fact]
+    public async Task Adopting_succeeds_and_is_announced_when_the_name_check_after_it_fails()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var conversation = await ConversationAsync(h, "火车是怎么发明的？");
+        var first = await SummarizeAsync(h, conversation);
+        h.Client.Knowledge.Replies.Enqueue("标题：铁路的起源\n\n正文");
+        Assert.True((await h.SummaryService.SummarizeAsync(conversation, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => (await h.SummaryService.GetAsync(first.Node, Ct))!.Pending is not null);
+        await h.Database.WriteAsync(
+            (c, t) => c.Execute(t, "CREATE TRIGGER fail_base_title BEFORE UPDATE OF base_title ON summary_node BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;"),
+            Ct);
+        var announced = 0;
+        h.SummaryService.Changed += (_, id) =>
+        {
+            if (id == conversation)
+            {
+                Interlocked.Increment(ref announced);
+            }
+        };
+
+        var candidate = (await h.SummaryService.GetAsync(first.Node, Ct))!.Pending!.Id;
+        await h.SummaryService.AdoptAsync(first.Node, candidate, Ct);
+
+        Assert.Equal(candidate, (await h.SummaryService.GetAsync(first.Node, Ct))!.Node.Current);
+        Assert.True(Volatile.Read(ref announced) > 0);
     }
 
     private static async Task<SummarySaved> SummarizeAsync(ChatHarness h, ConversationId conversation)
