@@ -763,7 +763,13 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             switch (running.Work)
             {
                 case AnswerWork answer:
-                    await _answers.RunAsync(answer, running.Cancellation.Token).ConfigureAwait(false);
+                    // One language from the run's first request to its last: its instructions are built once, and a switch
+                    // halfway must not mix in the other language (docs/design/bilingual-ui.md §13).
+                    using (Languages.CurrentLanguage.Hold())
+                    {
+                        await _answers.RunAsync(answer, running.Cancellation.Token).ConfigureAwait(false);
+                    }
+
                     break;
                 case TitleWork title:
                     await _tasks.RunTitleAsync(title, running.Cancellation.Token).ConfigureAwait(false);
