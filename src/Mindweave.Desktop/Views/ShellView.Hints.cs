@@ -106,5 +106,33 @@ public sealed partial class ShellView
         }
 
         PageHost.Margin = new Thickness(_pageMargin.Left, _pageMargin.Top, _pageMargin.Right, _pageMargin.Bottom + room);
+        FitHints();
     }
+
+    /// <summary>
+    /// The hints together take at most a third of the content area's height, so a small window keeps the page's own buttons
+    /// clear: as many as fit stay (at least one), the oldest go first. Measured from the cards shown, else a one-line card.
+    /// </summary>
+    private void FitHints()
+    {
+        if (_news is not { } news || ContentArea.Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        var spacing = (NewsToasts.ItemsPanelRoot as StackPanel)?.Spacing ?? 0;
+        var cards = NewsToasts.GetRealizedContainers().Where(c => c.IsVisible && c.Bounds.Height > 0).ToList();
+        if (cards.Count > 0)
+        {
+            _hintPitch = cards.Average(c => c.Bounds.Height) + spacing;
+        }
+
+        news.Room = Math.Max(1, (int)Math.Floor(((ContentArea.Bounds.Height * HintShare) + spacing) / _hintPitch));
+    }
+
+    /// <summary>The share of the content area's height the hints may take together.</summary>
+    internal const double HintShare = 1.0 / 3;
+
+    /// <summary>One card and the gap after it, as last measured; a one-line card until one shows.</summary>
+    private double _hintPitch = 70;
 }

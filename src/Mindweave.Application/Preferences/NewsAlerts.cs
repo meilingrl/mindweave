@@ -21,6 +21,9 @@ public interface INewsAlerts
     /// <summary>Applies at once for this run, even when the write then fails.</summary>
     Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken);
 
+    /// <summary>Raised, on the setting thread, as <see cref="SetInWorkspaceAsync"/> applies a choice (the new value), so hints up can follow it.</summary>
+    event EventHandler<bool>? InWorkspaceChanged;
+
     /// <summary>
     /// Once new conversations have titles, names for their workspace are asked for in the background, so a rename shows
     /// one at once (2026-11-11). Off: no request is ever sent unless the user asks in the rename row.
@@ -54,7 +57,14 @@ public sealed class NewsAlertsService(IPreferenceStore store) : INewsAlerts
 
     public Task<bool> GetInWorkspaceAsync(CancellationToken cancellationToken) => _inWorkspace.GetAsync(cancellationToken);
 
-    public Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken) => _inWorkspace.SetAsync(enabled, cancellationToken);
+    public event EventHandler<bool>? InWorkspaceChanged;
+
+    public Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken)
+    {
+        var setting = _inWorkspace.SetAsync(enabled, cancellationToken);
+        InWorkspaceChanged?.Invoke(this, enabled);
+        return setting;
+    }
 
     public Task<bool> GetPrepareNamesAsync(CancellationToken cancellationToken) => _prepareNames.GetAsync(cancellationToken);
 
