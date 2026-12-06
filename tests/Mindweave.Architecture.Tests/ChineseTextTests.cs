@@ -48,6 +48,8 @@ public class ChineseTextTests
         ("Mindweave.Core/Resources/ResourceChunker.cs", "IsSentenceEnd", "finds where a sentence in an attached Chinese text ends"),
         ("Mindweave.Core/Context/ResourceMaterial.cs", "PartList", "the list of part numbers used only inside Chinese text"),
         ("Mindweave.Application/Tools/PagePassages.cs", "Cut", "finds where a sentence on a Chinese web page ends"),
+        ("Mindweave.Application/MeaningSearch/PassageSearch.cs", "Cut", "finds where a sentence in a Chinese passage begins"),
+        ("Mindweave.Core/Summaries/SummaryRules.cs", "HasCjk", "the character ranges that tell a Chinese title from a Latin one"),
         ("Mindweave.Application/Statistics/UsagePrices.cs", "ParsePrice", "accepts the decimal point a Chinese keyboard types"),
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
         ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
