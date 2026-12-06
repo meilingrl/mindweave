@@ -204,7 +204,7 @@ public sealed partial class RootView : UserControl
         }
     }
 
-    /// <summary>Shows the new percentage; a further key restarts the time.</summary>
+    /// <summary>Shows the new percentage; a further key restarts the time, after which it fades (Styles/Motion.axaml).</summary>
     private void OnZoomChangedByKey(object? sender, EventArgs e)
     {
         if (sender is not Services.Zoom zoom)
@@ -213,11 +213,11 @@ public sealed partial class RootView : UserControl
         }
 
         ZoomPercentText.Text = UiText.ZoomPercent(zoom.Percent);
-        ZoomPercent.IsVisible = true;
+        ZoomPercent.Opacity = 1;
         _zoomPercentTimer ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1.5), Avalonia.Threading.DispatcherPriority.Normal, (_, _) =>
         {
             _zoomPercentTimer?.Stop();
-            ZoomPercent.IsVisible = false;
+            ZoomPercent.Opacity = 0;
         });
         _zoomPercentTimer.Stop();
         _zoomPercentTimer.Start();

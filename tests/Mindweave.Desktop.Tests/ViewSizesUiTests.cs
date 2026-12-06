@@ -43,7 +43,7 @@ public sealed class ViewSizesUiTests
             Assert.Equal(1.5, Assert.IsType<ScaleTransform>(box.LayoutTransform).ScaleX);
             // Layout sees the window as its size divided by the zoom.
             Assert.InRange(box.Child!.Bounds.Width, (1100 / 1.5) - 1, (1100 / 1.5) + 1);
-            Assert.True(Find<Border>(window, "ZoomPercent").IsVisible);
+            Assert.Equal(1, Find<Border>(window, "ZoomPercent").Opacity);
             Assert.Equal("150%", Find<TextBlock>(window, "ZoomPercentText").Text);
             Screenshots.Capture(window, "zoom-150-home");
 
@@ -62,6 +62,9 @@ public sealed class ViewSizesUiTests
             window.KeyPress(Key.OemPlus, Command, PhysicalKey.Equal, "=");
             await app.Root.Zoom.Saving;
             Assert.Equal(110, new FileViewSizeChoice(app.Paths.DataDirectory).ReadZoom());
+
+            // The percentage goes about a second and a half after the last key.
+            await UiWait.UntilAsync(() => Find<Border>(window, "ZoomPercent").Opacity == 0);
             window.Close();
         }
         finally

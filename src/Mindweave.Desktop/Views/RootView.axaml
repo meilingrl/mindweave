@@ -214,7 +214,7 @@
       </Border>
     </Border>
     <!-- The zoom after ⌘+ / ⌘− / ⌘0, for about a second and a half (requirements §10.12 item 4); never takes the focus. -->
-    <Border Name="ZoomPercent" Classes="zoom-percent" IsVisible="False" IsHitTestVisible="False" Focusable="False"
+    <Border Name="ZoomPercent" Classes="zoom-percent" Opacity="0" IsHitTestVisible="False" Focusable="False"
             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0">
       <TextBlock Name="ZoomPercentText" />
     </Border>
