@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <!--
+    Colours of charts drawn from Mermaid text (requirements §10.4.7, docs/design/charts.md §6). Charts take only these
+    and the text colours of Colors.axaml, never colours written in the text, so they read in light and dark. Series
+    colours mark pie slices, bars, lines, mind map branches and timeline sections; a tint is a series colour at
+    ChartTintOpacity over the chart background, under text in the normal text colour.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="ChartBackground">#FCFCFB</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartBorder">#ECEAE8</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartLine">#8A847F</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNodeFill">#EEF1FE</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNodeStroke">#8C9EF7</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartFrameFill">#F4F4F2</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartFrameStroke">#D6D3D1</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNoteFill">#FEF6E4</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNoteStroke">#EBCB8B</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartGrid">#ECEAE8</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries0">#4B6BFB</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries1">#0F9F86</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries2">#D9921A</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries3">#DC4C64</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries4">#8B5CF6</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries5">#0891B2</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries6">#65A30D</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries7">#EA6C1F</SolidColorBrush>
+      <sys:Double x:Key="ChartTintOpacity">0.14</sys:Double>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="ChartBackground">#1D1E22</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartBorder">#2A2C31</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartLine">#8A909C</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNodeFill">#252B40</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNodeStroke">#5A72E6</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartFrameFill">#232529</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartFrameStroke">#3A3D45</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNoteFill">#3A3020</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartNoteStroke">#6B5426</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartGrid">#2C2E33</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries0">#6C83F2</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries1">#2DB9A0</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries2">#E3A63C</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries3">#EE6F84</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries4">#A78BFA</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries5">#22B8D6</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries6">#84C226</SolidColorBrush>
+      <SolidColorBrush x:Key="ChartSeries7">#F08A4B</SolidColorBrush>
+      <sys:Double x:Key="ChartTintOpacity">0.22</sys:Double>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

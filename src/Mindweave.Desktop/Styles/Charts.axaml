@@ -1,0 +1,23 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="using:LiveMarkdown.Avalonia">
+  <!-- A chart drawn from Mermaid text in an answer (requirements §10.4.7, docs/design/charts.md §6). -->
+  <Style Selector="Border.chart">
+    <Setter Property="Background" Value="{DynamicResource ChartBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ChartBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+    <Setter Property="Padding" Value="8,4,8,8" />
+    <Setter Property="Margin" Value="0,4,0,12" />
+  </Style>
+  <Style Selector="Border.chart TextBlock#ChartNote">
+    <Setter Property="Margin" Value="4,4,4,6" />
+  </Style>
+  <Style Selector="Border.chart :is(Button).chart-tool">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <!-- The text of a chart sits inside the chart's own frame, so the code block needs no outer gap. -->
+  <Style Selector="Border.chart md|CodeBlock">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+</Styles>
