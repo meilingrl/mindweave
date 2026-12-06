@@ -55,8 +55,8 @@ public class FoldUiTests
         UiInput.Click(window, Chevron(window, middle), hover: true);
         Settle(window);
         Assert.True(Item(list, middle).IsFolded);
-        Assert.False(Row(window, leaf).IsEffectivelyVisible);
-        Assert.True(Row(window, sibling).IsEffectivelyVisible);
+        Assert.False(Shown(window, leaf));
+        Assert.True(Shown(window, sibling));
         Assert.Same(page, app.Workbench.CurrentPage);
         Assert.Contains("folded", Chevron(window, middle).Classes);
         Assert.Equal(UiText.UnfoldBranches(1, 0, 0, 0, 0), ToolTip.GetTip(Chevron(window, middle)));
@@ -77,7 +77,7 @@ public class FoldUiTests
         UiInput.Click(window, Chevron(window, middle), hover: true);
         Settle(window);
         Assert.False(Item(list, middle).IsFolded);
-        Assert.True(Row(window, leaf).IsEffectivelyVisible);
+        Assert.True(Shown(window, leaf));
         await list.FoldsSaving;
         Assert.Empty(await StoredAsync(app));
         window.Close();
@@ -94,12 +94,12 @@ public class FoldUiTests
         Row(window, root).Focus(NavigationMethod.Tab);
         Key(window, Avalonia.Input.Key.Left);
         Assert.True(Item(list, root).IsFolded);
-        Assert.False(Row(window, middle).IsEffectivelyVisible);
+        Assert.False(Shown(window, middle));
         Key(window, Avalonia.Input.Key.Left);
         Assert.True(Item(list, root).IsFolded);
         Key(window, Avalonia.Input.Key.Right);
         Assert.False(Item(list, root).IsFolded);
-        Assert.True(Row(window, middle).IsEffectivelyVisible);
+        Assert.True(Shown(window, middle));
 
         // A row without branches ignores them.
         Row(window, leaf).Focus(NavigationMethod.Tab);
@@ -179,7 +179,7 @@ public class FoldUiTests
         Settle(window);
         Assert.False(Item(list, root).IsFolded);
         Assert.False(Item(list, middle).IsFolded);
-        Assert.True(Row(window, leaf).IsEffectivelyVisible);
+        Assert.True(Shown(window, leaf));
         Assert.True(Item(list, leaf).IsSelected);
         await list.FoldsSaving;
         Assert.Empty(await StoredAsync(app));
@@ -192,7 +192,7 @@ public class FoldUiTests
         await list.Loaded;
         Settle(window);
         Assert.False(Item(list, root).IsFolded);
-        Assert.True(Row(window, child).IsEffectivelyVisible);
+        Assert.True(Shown(window, child));
         Assert.True(Item(list, child).IsSelected);
         window.Close();
     }
@@ -243,7 +243,7 @@ public class FoldUiTests
         // The page a start restores does not unfold anything: the folds are as the user left them.
         Assert.True(Item(list, root).IsFolded);
         Assert.True(Item(list, middle).IsFolded);
-        Assert.False(Row(window, leaf).IsEffectivelyVisible);
+        Assert.False(Shown(window, leaf));
         Assert.True(Item(list, root).IsSelected);
 
         // Deleting the middle (with its leaf) takes it out of the stored folds.
@@ -278,6 +278,14 @@ public class FoldUiTests
     private static Button Row(Window window, ConversationId id) =>
         Find<ItemsControl>(window, "ConversationList").GetVisualDescendants().OfType<Button>()
             .Single(b => b.Classes.Contains("nav") && b.DataContext is ConversationItemViewModel item && item.Id == id);
+
+    /// <summary>
+    /// Whether the row is drawn. The sidebar builds only the rows in view and leaves out those a fold hides, so a hidden
+    /// row has no control at all.
+    /// </summary>
+    private static bool Shown(Window window, ConversationId id) =>
+        Find<ItemsControl>(window, "ConversationList").GetVisualDescendants().OfType<Button>()
+            .Any(b => b.Classes.Contains("nav") && b.DataContext is ConversationItemViewModel item && item.Id == id && b.IsEffectivelyVisible);
 
     private static Border Chevron(Window window, ConversationId id) => Find<Border>(Row(window, id), "FoldToggle");
 
