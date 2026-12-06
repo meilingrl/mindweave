@@ -88,7 +88,17 @@ public static class SourceAnchors
 
     private const string HighlightKey = "branch-source";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    /// <summary>
+    /// Stored compactly (gap-branch-anchor-4): text as itself rather than \uXXXX escapes, which made each CJK character of a
+    /// quote cost six, and no empty optional fields, so a selection over a few hundred small blocks stays under
+    /// <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. Reading takes either form. The anchor is data in the store
+    /// and in a share's JSON, whose own writer escapes it there; it is never put into markup as it is.
+    /// </summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
 
     public static string Serialize(SelectionAnchor anchor) => JsonSerializer.Serialize(anchor, Json);
 
