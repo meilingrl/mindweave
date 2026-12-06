@@ -976,7 +976,7 @@ By the user's decisions of 2026-12-06. Both make the app readable on different s
 
 **Zoom (缩放).**
 
-1. Zoom scales every window of the app as a whole: text, icons, spacing, menus, dialogs and the summary network together. A window keeps its size, and its content reflows to fit. The summary network's own zoom (§7.3) is separate and does not change.
+1. Zoom scales every window of the app as a whole: text, icons, spacing, menus, dialogs and the summary network together. A window keeps its size, and its content reflows to fit. Only a window smaller than its content needs at the new zoom grows to that size, never past the screen; zooming out never shrinks a window. The summary network's own zoom (§7.3) is separate and does not change.
 2. The steps are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The default is 100.
 3. In the main window, ⌘+ (also ⌘=) zooms in one step, ⌘− zooms out one step, and ⌘0 returns to 100 percent; on Windows and Linux, Ctrl takes the place of ⌘. The keypad's + and − work too. The keys work on every page, also while typing in a text box. At the end of the range a key does nothing.
 4. After a key, the new percentage shows in the window for about a second and a half, then fades. It does not take the focus.
