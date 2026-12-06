@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.17 · 2026-12-07
+
+- Fixed two tests that failed only on Windows CI: the anchor tests compare a restored range with its quote in the stored form, since Windows lays out line breaks as "\r\n" (the app restored the right range); and tests that read an answer's request record wait for it, since a failed answer is stored a moment before its record
+- Try: nothing to try; CI on Windows shows it
+- Not verified: Windows, until CI runs on this push
+
 ## 0.8.16 · 2026-12-07
 
 - Added performance cases for large data: start-up, a workspace switch, a sidebar reload and the summary network page on 1,210 rows; opening 200 stored turns; a 100k answer at a new width; search by meaning over 14,000 parts; and an audit of how SQLite runs every statement the app issues

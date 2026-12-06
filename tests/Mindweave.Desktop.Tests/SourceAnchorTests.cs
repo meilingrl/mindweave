@@ -107,7 +107,7 @@ public class SourceAnchorTests
 
             var anchor = SourceAnchors.Deserialize(stored);
             var restored = SourceAnchors.Restore(anchor, markdown, renderer, Brushes.Yellow);
-            Assert.Equal(anchor.Segments.Select(s => s.Quote), restored.Select(r => r.Block.LayoutText.Substring(r.Start, r.Length)));
+            Assert.Equal(anchor.Segments.Select(s => s.Quote), restored.Select(r => ShownText.Of(r.Block, r.Start, r.Length)));
         }
         finally
         {
@@ -119,7 +119,8 @@ public class SourceAnchorTests
     /// The renderer writes a line break as <see cref="Environment.NewLine"/>, so a code block's lines and a paragraph's soft
     /// breaks are "\r\n" in a Windows layout and "\n" in a macOS one, and the corpus above failed on Windows only (CI
     /// 2026-12-06). Anchors sync between the two: each block is laid out here in both forms, and a whole-block selection
-    /// in either must be stored as the corpus anchor and restore onto the whole block.
+    /// in either must be stored as the corpus anchor and restore onto the whole block, which read in the stored form
+    /// (<see cref="ShownText"/>) is the quote. The corpus test above checks its restore the same way.
     /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Corpus))]
@@ -143,7 +144,10 @@ public class SourceAnchorTests
                     if (SourceAnchors.SegmentOf(markdown, span.Start, span.End, ordinal, text, 0, layout.Length, 0) is { } segment)
                     {
                         captured.Add(segment);
-                        Assert.Equal((0, layout.Length), SourceAnchors.Locate(expected[captured.Count - 1], markdown, text));
+                        var anchored = expected[captured.Count - 1];
+                        var (start, length) = SourceAnchors.Locate(anchored, markdown, text);
+                        Assert.Equal((0, layout.Length), (start, length));
+                        Assert.Equal(anchored.Quote, ShownText.Of(layout, newline, start, length));
                     }
                 }
 

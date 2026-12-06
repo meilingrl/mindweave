@@ -35,6 +35,7 @@ public sealed class DiagnosticsUiTests : IDisposable
         app.Client.Reply("好的。");
         await page.RetryCommand.ExecuteAsync(page.Messages[1]);
         await UiWait.StoredAsync(page, 2, MessageState.Complete);
+        await UiWait.RecordedAsync(app.Services.GetRequiredService<Application.Diagnostics.IRequestList>(), page.Messages[2].Id);
 
         app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
         Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);
@@ -177,6 +178,7 @@ public sealed class DiagnosticsUiTests : IDisposable
         await draft.Composer.SendCommand.ExecuteAsync(null);
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await UiWait.StoredAsync(page, 1, MessageState.Failed);
+        await UiWait.RecordedAsync(app.Services.GetRequiredService<Application.Diagnostics.IRequestList>(), page.Messages[1].Id);
         await UiWait.UntilAsync(() => page.Messages[1].Failure is not null);
         return page;
     }

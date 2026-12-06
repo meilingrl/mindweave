@@ -75,6 +75,9 @@ public class FailureDetailsTests
         h.Client.Fail(GenerationErrorKind.Network, "connection reset");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.State == MessageState.Failed);
+
+        // The record follows the Failed state; removed before it lands, it would land after the delete (Windows CI 2026-12-06).
+        await h.RecordedAsync(sent.Answer!.Value);
         await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM ai_request;"), Ct);
 
         var found = await h.Failures.ForAnswerAsync(sent.Answer!.Value, Ct);
