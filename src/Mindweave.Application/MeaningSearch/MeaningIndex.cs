@@ -30,7 +30,7 @@ public enum MeaningIndexPhase
 }
 
 /// <summary>
-/// The index's state: how many summaries and chunks have vectors of <paramref name="Model"/> out of how many there are, and,
+/// The index's state: how many summaries, questions and answers, and chunks have vectors of <paramref name="Model"/> out of how many there are, and,
 /// when paused, why (<paramref name="Error"/> and the service's <paramref name="Detail"/>).
 /// </summary>
 public sealed record MeaningIndexState(MeaningIndexPhase Phase, int Done, int Total, string? Model = null, GenerationErrorKind? Error = null, string? Detail = null)
