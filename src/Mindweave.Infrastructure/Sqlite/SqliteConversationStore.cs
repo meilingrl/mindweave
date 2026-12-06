@@ -20,7 +20,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             {
                 using var command = connection.Command(null, $"""
                     SELECT c.id, c.workspace_id, c.title, c.title_source, c.created_at, c.updated_at,
-                           (SELECT b.text FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
+                           (SELECT substr(b.text, 1, {ConversationRules.FirstQuestionExcerptLength}) FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
                             WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1),
                            (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant'
                               AND (SELECT q.taken_back_at FROM message q
@@ -251,6 +251,11 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                 else
                 {
                     SqliteArchive.RequireOpenForWork(connection, transaction, task.ConversationId);
+                }
+
+                if (task.Kind == GenerationTaskKind.Summary)
+                {
+                    RequireNoUnfinishedSummary(connection, transaction, task.ConversationId);
                 }
 
                 return InsertTask(connection, transaction, task);
@@ -656,6 +661,29 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
 
     private sealed record LimitsData(int ModelRequests, int ToolCalls, int Minutes, int Tokens);
 
+    /// <summary>
+    /// At most one unfinished summary task per conversation (requirements §8.1), checked in the transaction that stores a
+    /// new one, so two requests that both passed the service's checks cannot both store theirs (requirements-7).
+    /// </summary>
+    private static void RequireNoUnfinishedSummary(SqliteConnection connection, SqliteTransaction transaction, ConversationId conversation)
+    {
+        var running = connection.Scalar<long>(transaction,
+            "SELECT count(*) FROM generation_task WHERE conversation_id = $id AND kind = $kind AND state IN ('queued', 'running');",
+            ("$id", conversation.ToString()), ("$kind", SqlNames.Of(GenerationTaskKind.Summary)));
+        if (running > 0)
+        {
+            throw new SummaryRefusedException(SummaryRefusal.TaskRunning);
+        }
+
+        var candidates = connection.Scalar<long>(transaction,
+            "SELECT count(*) FROM summary_node WHERE conversation_id = $id AND pending_version_id IS NOT NULL;",
+            ("$id", conversation.ToString()));
+        if (candidates > 0)
+        {
+            throw new SummaryRefusedException(SummaryRefusal.HasCandidate);
+        }
+    }
+
     private static int InsertTask(SqliteConnection connection, SqliteTransaction transaction, GenerationTaskRecord t) =>
         connection.Execute(transaction, """
             INSERT INTO generation_task (id, kind, conversation_id, target_message_id, state, model_config_id, base_url, protocol,
@@ -692,17 +720,27 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     }
 
     /// <summary>The conversation's messages in order, up to and including <paramref name="maxSeq"/>.</summary>
-    internal static List<Message> GetMessages(SqliteConnection connection, SqliteTransaction? transaction, ConversationId id, int maxSeq = int.MaxValue)
+    internal static List<Message> GetMessages(SqliteConnection connection, SqliteTransaction? transaction, ConversationId id, int maxSeq = int.MaxValue) =>
+        ReadMessages(connection, transaction, "m.conversation_id = $id AND m.seq <= $max", ("$id", id.ToString()), ("$max", maxSeq));
+
+    /// <summary>One message of the conversation with its blocks, read alone (gap-branch-anchor-9); null when it is not there.</summary>
+    internal static Message? GetMessage(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation, MessageId message) =>
+        ReadMessages(connection, transaction, "m.conversation_id = $id AND m.id = $message", ("$id", conversation.ToString()), ("$message", message.ToString())) is [var one]
+            ? one
+            : null;
+
+    /// <summary>The messages <paramref name="where"/> selects (over <c>message m</c>), in order, with their blocks.</summary>
+    private static List<Message> ReadMessages(SqliteConnection connection, SqliteTransaction? transaction, string where, params (string Name, object? Value)[] parameters)
     {
         var blocks = new Dictionary<string, List<ContentBlock>>(StringComparer.Ordinal);
-        using (var command = connection.Command(transaction, """
+        using (var command = connection.Command(transaction, $"""
             SELECT b.message_id, b.kind, b.text, r.id, r.name, r.media_type, r.byte_size, d.text, b.data
             FROM message_block b JOIN message m ON m.id = b.message_id
             LEFT JOIN resource r ON r.id = b.resource_id
             LEFT JOIN resource_derivative d ON d.resource_id = r.id AND d.kind = 'text'
-            WHERE m.conversation_id = $id AND m.seq <= $max
+            WHERE {where}
             ORDER BY b.message_id, b.ordinal;
-            """, ("$id", id.ToString()), ("$max", maxSeq)))
+            """, parameters))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -717,7 +755,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             }
         }
 
-        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message WHERE conversation_id = $id AND seq <= $max ORDER BY seq;", ("$id", id.ToString()), ("$max", maxSeq));
+        using var messages = connection.Command(transaction, $"SELECT {MessageColumns} FROM message m WHERE {where} ORDER BY m.seq;", parameters);
         using var row = messages.ExecuteReader();
         var result = new List<Message>();
         while (row.Read())

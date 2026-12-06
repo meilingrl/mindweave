@@ -354,17 +354,7 @@ public sealed partial class LanguageSwitch
         var root = view.GetRequiredService<RootViewModel>();
         if (root.Current is null or StartupViewModel
             || root.Exit.Stage != ExitStage.Idle
-            || root.WorkspaceDeletion.IsOpen
-            || root.ConversationDeletion.IsOpen
-            || root.BackupRestore.IsOpen
-            || root.BackupRestore.IsBusy
-            || root.BackupDeletion.IsOpen
-            || root.BackupDeletion.IsBusy
-            || root.Erase.IsOpen
-            || root.EraseAll.IsOpen
-            || root.Share.IsOpen
-            || root.Import.IsOpen
-            || root.ManualBackup.IsOpen)
+            || root.Dialogs.Any(d => d.IsOpen || d.IsBusy))
         {
             return true;
         }

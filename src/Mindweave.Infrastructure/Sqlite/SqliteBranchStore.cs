@@ -310,8 +310,9 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
     /// <summary>The source message, checked to be a finished answer of the parent with saved text in the chosen block.</summary>
     private static Message ReadSource(SqliteConnection connection, SqliteTransaction transaction, ConversationId parent, BranchSelection selection)
     {
-        var seq = SeqOf(connection, transaction, parent, selection.SourceMessage) ?? throw new BranchRejectedException(BranchRejection.SourceNotFound);
-        var message = SqliteConversationStore.GetMessages(connection, transaction, parent, seq)[^1];
+        // Only the source message: the checks need nothing else, and this runs on the single writer (gap-branch-anchor-9).
+        var message = SqliteConversationStore.GetMessage(connection, transaction, parent, selection.SourceMessage)
+            ?? throw new BranchRejectedException(BranchRejection.SourceNotFound);
         if (BranchRules.CheckSource(message) is { } rejection)
         {
             throw new BranchRejectedException(rejection);

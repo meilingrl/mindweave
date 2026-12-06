@@ -1,5 +1,6 @@
 using System.Globalization;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
 
 namespace Mindweave.Application.Recommendations;
@@ -8,10 +9,16 @@ namespace Mindweave.Application.Recommendations;
 /// What the summary network shows (requirements §10.3.2): whether nodes are on, how many summaries the workspace has,
 /// the pending nodes (at most <see cref="RecommendationService.NodeTarget"/>), whether they are hidden
 /// (隐藏推荐), whether a request runs for them, and the last background failure to mention quietly.
+/// <see cref="Extensions"/> are the pending nodes asked for with “延伸” (Extend) on a dot, outside the automatic number
+/// (§10.10.5), and <see cref="Extending"/> the dots a 延伸 runs for.
 /// </summary>
 public sealed record NodeOffer(bool Enabled, int SummaryCount, IReadOnlyList<Recommendation> Items, bool Hidden, bool IsPreparing, RecommendationOutcome? Failure, bool AutoPrepares = true)
 {
     public static NodeOffer Off { get; } = new(false, 0, [], false, false, null);
+
+    public IReadOnlyList<Recommendation> Extensions { get; init; } = [];
+
+    public IReadOnlySet<ConversationId> Extending { get; init; } = new HashSet<ConversationId>();
 }
 
 /// <summary>
@@ -74,13 +81,15 @@ public sealed partial class RecommendationService
         var bases = await _store.ListBasesAsync(workspace, 0, 1, cancellationToken).ConfigureAwait(false);
         var rows = await _store.ListAsync(workspace, RecommendationKind.Node, cancellationToken).ConfigureAwait(false);
 
-        // Below a tier the extra ones are not shown even before they are removed.
-        var pending = rows.Where(r => r.State == RecommendationState.Pending).Take(NodeTarget(bases)).ToList();
+        // Below a tier the extra ones are not shown even before they are removed. Those asked for with 延伸 are apart.
+        var pending = rows.Where(r => r.State == RecommendationState.Pending && !r.IsExtension).Take(NodeTarget(bases)).ToList();
+        var extensions = rows.Where(r => r.State == RecommendationState.Pending && r.IsExtension).ToList();
 
         // No model, or its key refused: none is drawn (§10.3 共同规则); 换一批推荐 is still there to say why.
         if (!await UsableModelAsync(workspace, cancellationToken).ConfigureAwait(false))
         {
             pending = [];
+            extensions = [];
         }
 
         var hidden = await IsHiddenAsync(workspace, cancellationToken).ConfigureAwait(false);
@@ -88,7 +97,11 @@ public sealed partial class RecommendationService
         lock (_gate)
         {
             var preparing = _running.ContainsKey((workspace, RecommendationKind.Node));
-            return new NodeOffer(true, bases.Count, pending, hidden, preparing, preparing ? null : _failures.GetValueOrDefault((workspace, RecommendationKind.Node)), auto);
+            return new NodeOffer(true, bases.Count, pending, hidden, preparing, preparing ? null : _failures.GetValueOrDefault((workspace, RecommendationKind.Node)), auto)
+            {
+                Extensions = extensions,
+                Extending = _extending.Keys.Where(k => k.Item1 == workspace).Select(k => k.Item2).ToHashSet(),
+            };
         }
     }
 
@@ -182,7 +195,9 @@ public sealed partial class RecommendationService
         }
 
         var target = NodeTarget(await _store.ListBasesAsync(workspace, 0, 1, CancellationToken.None).ConfigureAwait(false));
-        var rows = await _store.ListAsync(workspace, RecommendationKind.Node, CancellationToken.None).ConfigureAwait(false);
+
+        // Nodes asked for with 延伸 hold no slot of the tier (§10.10.5): only the automatic ones are counted here.
+        var rows = (await _store.ListAsync(workspace, RecommendationKind.Node, CancellationToken.None).ConfigureAwait(false)).Where(r => !r.IsExtension).ToList();
         var pending = rows.Where(r => r.State == RecommendationState.Pending).ToList();
         if (pending.Count > target)
         {

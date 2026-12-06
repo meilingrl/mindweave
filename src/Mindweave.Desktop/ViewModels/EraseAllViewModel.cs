@@ -29,7 +29,7 @@ internal sealed class UnavailableInAppReset : IInAppReset
 /// default. Then the exit sequence's prompts and steps run in the reset's words; the keys go first, so a locked key store
 /// changes nothing; then the session hands over and the next one shows first-launch setup.
 /// </summary>
-public sealed partial class EraseAllViewModel : ViewModelBase, IDisposable
+public sealed partial class EraseAllViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IEraseAll _eraseAll;
     private readonly ExitCoordinator _exit;

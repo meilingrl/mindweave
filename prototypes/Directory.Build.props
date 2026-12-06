@@ -1,0 +1,4 @@
+<Project>
+  <!-- Prototypes are standalone: stop the repository's build settings (warnings as errors, analyzers, channels) from
+       applying to them (dependencies-7). A prototype may still have its own file beside its project. -->
+</Project>

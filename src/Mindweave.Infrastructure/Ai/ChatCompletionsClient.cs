@@ -557,7 +557,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         if (obj["error"] is { } error)
         {
-            throw new ChatClientException(GenerationErrorKind.ServerError, Limit(ErrorMessage(error)));
+            throw StreamError(error);
         }
 
         if ((obj["choices"] as JsonArray)?.FirstOrDefault() is not JsonObject choice || choice["message"] is not JsonObject message)
@@ -635,7 +635,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         if (obj["error"] is { } error)
         {
-            throw new ChatClientException(GenerationErrorKind.ServerError, Limit(ErrorMessage(error)));
+            throw StreamError(error);
         }
 
         JsonObject? choice = null;
@@ -821,9 +821,18 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         var (text, _) = await ReadAtMostAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false);
         string detail;
+        string? code = null;
         try
         {
-            detail = JsonNode.Parse(text) is JsonObject body && body["error"] is { } error ? ErrorMessage(error) : text;
+            if (JsonNode.Parse(text) is JsonObject body && body["error"] is { } error)
+            {
+                detail = ErrorMessage(error);
+                code = ErrorCode(error);
+            }
+            else
+            {
+                detail = text;
+            }
         }
         catch (JsonException)
         {
@@ -835,7 +844,9 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         {
             401 or 403 => GenerationErrorKind.Unauthorized,
             402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
-            400 or 413 when LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
+            404 => GenerationErrorKind.ModelNotFound,
+            400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
+            400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
             >= 500 => GenerationErrorKind.ServerError,
             _ => GenerationErrorKind.InvalidResponse,
         };
@@ -858,6 +869,34 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             _ => error.ToJsonString(),
         };
 
+    /// <summary>
+    /// A service's own code for a model it does not have (owner's decision 2026-12-06): "model_not_found" (OpenAI and the
+    /// services that follow it), "not_found_error" (Anthropic). The address being wrong shows as HTTP 404 instead.
+    /// </summary>
+    internal static bool IsModelNotFound(string? code) => code is "model_not_found" or "not_found_error";
+
+    /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>
+    private static string? ErrorCode(JsonNode error) =>
+        error is JsonObject o
+            ? (o["code"] is JsonValue c && c.TryGetValue<string>(out var code) ? code : o["type"] is JsonValue t && t.TryGetValue<string>(out var type) ? type : null)
+            : null;
+
+    /// <summary>
+    /// An error the service sent inside a stream or as a whole JSON answer, after a success status (low finding ai-client-10):
+    /// its code says when it is the context limit or a used-up quota, neither of which a second try changes. Anything else
+    /// stays a service failure, which may well pass on a second try (a rate limit included).
+    /// </summary>
+    private static ChatClientException StreamError(JsonNode error) =>
+        new(
+            ErrorCode(error) switch
+            {
+                "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
+                "insufficient_quota" => GenerationErrorKind.QuotaOrRateLimited,
+                var code when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
+                _ => GenerationErrorKind.ServerError,
+            },
+            Limit(ErrorMessage(error)));
+
     internal static ChatClientException Unexpected(Exception ex, string apiKey) =>
         new(GenerationErrorKind.InvalidResponse, ScrubbedAndShort($"Unexpected failure reading the response: {ex.Message}", apiKey), ex);
 
@@ -870,10 +909,15 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             ? values.FirstOrDefault() is { } id ? (id.Length > 128 ? id[..128] : id) : null
             : null;
 
+    /// <summary>
+    /// A refusal whose text names the context limit, for services that send no code. "Maximum" alone is not enough (low
+    /// finding ai-client-10): "max_tokens exceeds the maximum allowed value" or "maximum number of messages" name a
+    /// parameter, not the context; a maximum number of tokens that is not the output limit is.
+    /// </summary>
     private static bool LooksLikeContextLimit(string detail) =>
         detail.Contains("context", StringComparison.OrdinalIgnoreCase)
         || detail.Contains("too long", StringComparison.OrdinalIgnoreCase)
-        || detail.Contains("maximum", StringComparison.OrdinalIgnoreCase);
+        || (detail.Contains("maximum", StringComparison.OrdinalIgnoreCase) && detail.Contains("token", StringComparison.OrdinalIgnoreCase) && !NamesOutputLimit(detail));
 
     /// <summary>
     /// The text as it goes into a failure. Not cut here: a key straddling the cut would survive in part, since the scrub

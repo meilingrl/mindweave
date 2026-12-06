@@ -963,5 +963,45 @@ internal static class SchemaMigrations
             ) STRICT, WITHOUT ROWID;
             CREATE INDEX summary_version_branch_by_conversation ON summary_version_branch (conversation_id);
             """),
+
+        Migration.Sql(31, "a failure for a model or address not found", """
+            -- A request the service answers with "not found" (HTTP 404, or its own model-not-found code) is now stored with the
+            -- error kind 'model_not_found' (owner, 2026-12-06 and 2026-12-07). Nothing changes shape; the version rises so that
+            -- a build before this one, which cannot read that kind, does not open the data.
+            SELECT 1;
+            """),
+
+        Migration.Sql(32, "recommended nodes asked for on a dot", """
+            -- Return and review, increment 4 (requirements §10.10.5, architecture "Recommendation"): “延伸” (Extend) on a dot asks
+            -- for recommended nodes beside it. Such a row records the dot it was asked for (extends_conversation_id), and its
+            -- basis is the dot's summary (basis_node_id) or, when the dot has none, its conversation with its recap
+            -- (basis_node_id NULL). Automatic nodes and questions have no dot. The rows go with their dot's conversation, with
+            -- a basis summary, and with the workspace. The table is rebuilt, because only a rebuild can relax a CHECK; nothing
+            -- references it. The rowids are kept: they order rows made at the same moment.
+            CREATE TABLE recommendation_v32 (
+                id                      TEXT    NOT NULL PRIMARY KEY,
+                workspace_id            TEXT    NOT NULL REFERENCES workspace (id) ON DELETE CASCADE,
+                kind                    TEXT    NOT NULL CHECK (kind IN ('question', 'node')),
+                question                TEXT    NOT NULL CHECK (length(question) > 0),
+                reason                  TEXT,
+                basis_node_id           TEXT    REFERENCES summary_node (id) ON DELETE CASCADE,
+                extends_conversation_id TEXT    REFERENCES conversation (id) ON DELETE CASCADE,
+                generation_id           TEXT    NOT NULL,
+                generated_at            INTEGER NOT NULL,
+                seq                     INTEGER NOT NULL CHECK (seq >= 0),
+                state                   TEXT    NOT NULL CHECK (state IN ('pending', 'used', 'ignored')),
+                updated_at              INTEGER NOT NULL,
+                CHECK (kind = 'question' OR basis_node_id IS NOT NULL OR extends_conversation_id IS NOT NULL),
+                CHECK (kind = 'node' OR extends_conversation_id IS NULL),
+                CHECK (state <> 'ignored' OR reason IS NULL)
+            ) STRICT;
+            INSERT INTO recommendation_v32 (rowid, id, workspace_id, kind, question, reason, basis_node_id, generation_id, generated_at, seq, state, updated_at)
+            SELECT rowid, id, workspace_id, kind, question, reason, basis_node_id, generation_id, generated_at, seq, state, updated_at FROM recommendation;
+            DROP TABLE recommendation;
+            ALTER TABLE recommendation_v32 RENAME TO recommendation;
+            CREATE INDEX recommendation_by_workspace ON recommendation (workspace_id, kind, state);
+            CREATE INDEX recommendation_by_basis ON recommendation (basis_node_id) WHERE basis_node_id IS NOT NULL;
+            CREATE INDEX recommendation_by_dot ON recommendation (extends_conversation_id) WHERE extends_conversation_id IS NOT NULL;
+            """),
     ];
 }

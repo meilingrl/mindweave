@@ -48,6 +48,27 @@ public class BranchFlowTests
         Assert.Equal(read.Attachments, usage.Attachments);
     }
 
+    /// <summary>
+    /// Low finding gap-branch-anchor-9: creating a branch reads the source message alone, not every earlier one, on the
+    /// single writer. Artificial setup: the first answer's blocks are removed, so reading it would fail; the branch is made
+    /// from the later answer, which is all the check needs.
+    /// </summary>
+    [Fact]
+    public async Task Creating_a_branch_reads_only_the_source_message()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("一");
+        var later = await h.AskAsync(root, "二");
+        await h.Database.WriteAsync(
+            (c, t) => c.Execute(t, "DELETE FROM message_block WHERE message_id = $id;", ("$id", first.Id.ToString())),
+            Ct);
+
+        var branch = await h.Conversations.CreateBranchAsync(root, Selection(later, "二"), Ct);
+
+        Assert.Null(branch.Rejection);
+        Assert.NotNull(await h.Store.GetAsync(branch.Child, Ct));
+    }
+
     [Fact]
     public async Task A_branch_continues_from_the_quoted_passage_without_repeating_the_background()
     {

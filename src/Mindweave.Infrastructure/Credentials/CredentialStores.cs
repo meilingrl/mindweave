@@ -110,6 +110,11 @@ public static class CredentialStores
                 Observe(call);
                 throw NoAnswer(ex);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                Observe(call);
+                throw;
+            }
         }
 
         private async Task<T> LimitAsync<T>(Task<T> call, CancellationToken cancellationToken)
@@ -122,6 +127,11 @@ public static class CredentialStores
             {
                 Observe(call);
                 throw NoAnswer(ex);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                Observe(call);
+                throw;
             }
         }
 

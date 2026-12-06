@@ -1,4 +1,5 @@
 using Mindweave.Application.Recommendations;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 
@@ -27,11 +28,20 @@ public interface IRecommendationStore
     Task<IReadOnlyList<Recommendation>> ListAsync(WorkspaceId workspace, RecommendationKind kind, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stores a batch made by one request. With <paramref name="replacePending"/> the kind's pending rows go first (换一批).
+    /// Stores a batch made by one request. With <paramref name="replacePending"/> the kind's pending rows go first (换一批),
+    /// except the nodes asked for on a dot with 延伸.
     /// Nothing is stored when the workspace no longer exists (a late result); an item whose basis summary no longer
     /// exists is left out. Returns how many were stored, or null when the workspace was gone.
     /// </summary>
     Task<int?> AddBatchAsync(WorkspaceId workspace, RecommendationKind kind, RecommendationBatch batch, bool replacePending, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the nodes one “延伸” (Extend) request made for <paramref name="dot"/> (requirements §10.10.5): each records the
+    /// dot, and its basis is <paramref name="basis"/>, the dot's summary, or none when the dot was extended from its recap.
+    /// The dot's pending nodes from an earlier 延伸 go once new ones are stored; automatic nodes are left alone. Nothing is
+    /// stored, and null returned, when the dot is no longer a conversation of the workspace or the summary no longer its own.
+    /// </summary>
+    Task<int?> AddExtensionAsync(WorkspaceId workspace, ConversationId dot, SummaryNodeId? basis, RecommendationBatch batch, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes these pending rows of the kind in the workspace without remembering them (a network whose summaries fell
@@ -50,4 +60,7 @@ public interface IRecommendationStore
     /// cut to its first <paramref name="bodyChars"/> characters.
     /// </summary>
     Task<RecommendationBases> ListBasesAsync(WorkspaceId workspace, int limit, int bodyChars, CancellationToken cancellationToken);
+
+    /// <summary>The summary of <paramref name="conversation"/> as 延伸 draws on it, its body cut likewise; null when it has none.</summary>
+    Task<RecommendationBasis?> SummaryOfAsync(ConversationId conversation, int bodyChars, CancellationToken cancellationToken);
 }

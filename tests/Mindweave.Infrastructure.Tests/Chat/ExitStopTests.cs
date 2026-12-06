@@ -65,6 +65,41 @@ public class ExitStopTests
         stubborn.Release.TrySetResult();
     }
 
+    /// <summary>
+    /// Low finding gap-lifecycle-3: with the writer busy, the queued answer's cancellation cannot be written; the running
+    /// answers are stopped all the same, and the stop step still ends at its bound.
+    /// </summary>
+    [Fact]
+    public async Task Stopping_for_exit_stops_running_answers_first_and_bounds_the_queued_cancellations_too()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("已收到")).ToArray();
+        var a = await h.Conversations.StartAsync(h.Workspace, "a", Ct);
+        var b = await h.Conversations.StartAsync(h.Workspace, "b", Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        var queued = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
+
+        var writer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        flaky!.BeforeFinish = () => writer.Task;
+        try
+        {
+            var stopping = h.Generation.StopForExitAsync(TimeSpan.FromMilliseconds(300));
+            await ChatHarness.UntilAsync(() =>
+                h.Conversations.Observe(a.Answer!.Value)?.Snapshot().State == MessageState.Stopped
+                && h.Conversations.Observe(b.Answer!.Value)?.Snapshot().State == MessageState.Stopped);
+            Assert.False(await stopping.WaitAsync(TestWaits.Seconds(5), Ct));
+        }
+        finally
+        {
+            writer.TrySetResult();
+        }
+
+        Assert.True(await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(MessageState.Cancelled, (await h.GetMessageAsync(queued.Answer!.Value))!.State);
+        Assert.Equal(MessageState.Stopped, (await h.GetMessageAsync(a.Answer!.Value))!.State);
+    }
+
     [Fact]
     public async Task After_reopening_new_work_runs_and_what_the_exit_stopped_stays_stopped()
     {

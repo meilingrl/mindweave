@@ -92,6 +92,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
             OpenSettings);
         RecommendationHints.PropertyChanged += OnRecommendationHintsChanged;
         RecapHints = CreateRecapHints();
+        ExtendHints = CreateExtendHints();
         _links = links;
         _linkLoad = new SerialRefresh(ReloadLinksAsync);
         Links = new SummaryLinksPanel(links, JumpTo, opens: false);
@@ -261,7 +262,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     public bool HasSelection => Selected is not null || SelectedRecommendation is not null;
 
     /// <summary>Recommended nodes are on and the workspace has a summary they could extend: the toolbar offers them.</summary>
-    public bool ShowsRecommendationTools => _offer.Enabled && _offer.SummaryCount > 0;
+    public bool ShowsRecommendationTools => _offer.Enabled && (_offer.SummaryCount > 0 || _offer.Extensions.Count > 0);
 
     /// <summary>隐藏推荐 is on for this workspace (remembered).</summary>
     public bool RecommendationsHidden => _offer.Hidden;
@@ -955,6 +956,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         _recapSettings.Changed -= OnRecapSettingsChanged;
         RecommendationHints.PropertyChanged -= OnRecommendationHintsChanged;
         RecapHints.PropertyChanged -= OnRecapHintsChanged;
+        ExtendHints.PropertyChanged -= OnExtendHintsChanged;
         _models.Changed -= OnModelsChanged;
         Search.Dispose();
 
@@ -1041,6 +1043,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         OnPropertyChanged(nameof(ToggleRecommendationsText));
         OnPropertyChanged(nameof(ShowsRecommendationLegend));
         RefreshRecommendationsCommand.NotifyCanExecuteChanged();
+        RefreshExtend();
     }
 
     /// <summary>
@@ -1050,8 +1053,10 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private void BuildRecommendationViews()
     {
         var nodes = Nodes.ToDictionary(n => n.Id);
+        // Those asked for with 延伸 sit beside the dot they were asked for, after the automatic ones (§10.10.5).
         var items = _offer.Hidden ? [] : _offer.Items
             .Select(r => (Recommendation: r, Basis: r.Basis is { } b ? DrawnDotOf(b, nodes) : null))
+            .Concat(_offer.Extensions.Select(r => (Recommendation: r, Basis: nodes.GetValueOrDefault(r.ExtendsDot!.Value))))
             .Where(r => r.Basis is not null)
             .ToList();
         var obstacles = SummaryNetworkObstacles.Of(Nodes, Captions, IsTimeline);
@@ -1300,6 +1305,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         ShowsUnexploredLegend = Nodes.Any(n => n.Unexplored);
         ShowsOpenQuestionsLegend = Nodes.Any(n => n.HasOpenQuestions);
         CountRecaps();
+        RefreshExtend();
         OpenMark = Session.OpenMark;
         Edges = [.. Session.Projection.Edges.Where(e => positions.ContainsKey(e.From) && positions.ContainsKey(e.To)).Select(e => new EdgeView(
             e.From, e.To, positions[e.From].X, positions[e.From].Y, positions[e.To].X, positions[e.To].Y, e.Kind,

@@ -382,8 +382,18 @@
             <TextBlock Classes="details-heading" Text="{x:Static t:UiText.LinksHeading}" />
             <v:SummaryLinksView Name="DetailLinks" Margin="0,6,0,0" DataContext="{Binding Links}" />
           </StackPanel>
-          <!-- The quiet actions together at the end: 关联到… (only for a summary) and 分享…. -->
+          <!-- The quiet actions together at the end: 延伸 (a dot with a summary or a recap, §10.10.5), 关联到… (only for a
+               summary) and 分享…. Under them, 延伸's lines while it runs or when nothing came, or how many directions are
+               beside the dot. -->
           <WrapPanel Name="DetailMoreActions" Margin="0,12,0,0" ItemSpacing="2">
+            <Button Name="ExtendButton" Classes="quiet small" Command="{Binding ExtendCommand}" IsVisible="{Binding ShowsExtend}"
+                    IsEnabled="{Binding CanExtend}" ToolTip.Tip="{Binding ExtendTip}" ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static t:UiText.Extend}" AutomationProperties.HelpText="{Binding ExtendTip}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="12" Height="12" Data="{StaticResource IconSparkle}" />
+                <TextBlock Text="{x:Static t:UiText.Extend}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Name="LinkToButton" Classes="quiet small" Command="{Binding BeginLinkCommand}" IsVisible="{Binding ShowsLinksSection}"
                     views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
                     ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">
@@ -400,6 +410,11 @@
               </StackPanel>
             </Button>
           </WrapPanel>
+          <Panel Name="ExtendLines" Margin="6,4,0,0" IsVisible="{Binding ShowsExtendHints}">
+            <views:HintRequestView Name="ExtendHints" DataContext="{Binding ExtendHints}" />
+          </Panel>
+          <TextBlock Name="ExtendStatus" Classes="details-foot" Margin="6,4,0,0" Text="{Binding ExtendStatus}"
+                     IsVisible="{Binding ExtendStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
         </ScrollViewer>
 

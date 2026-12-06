@@ -465,7 +465,9 @@ public class SummaryNetworkDotCanvasTests
         await UiWait.UntilAsync(() => trains.Nodes.Count == 4);
 
         var other = await app.Services.GetRequiredService<WorkspaceService>().CreateAsync(WorkspaceName.FromStored("天文"), CancellationToken.None);
-        app.Workbench.AddWorkspace(other);
+        // As creating one in the app does: listed, then opened.
+        app.Workbench.Workspaces.Add(other);
+        app.Workbench.SwitchWorkspace(other.Id);
         app.Workbench.Navigate(new NavigationRequest(MainSection.SummaryNetwork));
         await UiWait.UntilAsync(() => app.Workbench.CurrentPage is SummaryNetworkHomeViewModel { } page && page != trains);
         var stars = (SummaryNetworkHomeViewModel)app.Workbench.CurrentPage!;

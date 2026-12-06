@@ -101,9 +101,7 @@ public static class ImportRules
 
     /// <summary>A quoted sentence is an answer's. The parent itself can be missing from the file only when it is in the store.</summary>
     private static bool SourceIsSound(ExchangeBranchSource source, ConversationId? parent, Dictionary<ConversationId, Dictionary<MessageId, MessageRole>> parts) =>
-        parent is { } id && (!parts.TryGetValue(id, out var left) || (left.TryGetValue(source.Message, out var role) && CanBeLeft(source, role)));
-
-    private static bool CanBeLeft(ExchangeBranchSource source, MessageRole role) => source.Quote is null || role == MessageRole.Assistant;
+        parent is { } id && (!parts.TryGetValue(id, out var left) || (left.TryGetValue(source.Message, out var role) && ExchangeRules.CanLeaveFrom(source, role)));
 
     /// <summary>The parents the document names but does not hold; they can only be in the store.</summary>
     public static IReadOnlyList<ConversationId> ParentsOutside(ExchangeDocument document)
@@ -146,7 +144,7 @@ public static class ImportRules
         bool Elsewhere(ConversationId id, out WorkspaceId workspace) =>
             elsewhere.TryGetValue(id, out workspace) || (holdings.TryGetValue(id, out workspace) && workspace != target);
 
-        foreach (var conversation in ParentsFirst(document))
+        foreach (var conversation in ExchangeRules.ParentsFirst(document))
         {
             decided.Add(conversation.Id);
             if (Elsewhere(conversation.Id, out var workspace))
@@ -245,7 +243,7 @@ public static class ImportRules
                 return Fit.Own;
             }
 
-            if (!Fits(conversation) || lacking.Any(m => held.Messages.ContainsKey(m.Seq)) || !FitsBetween(held, lacking))
+            if (!Fits(conversation) || !ExchangeRules.FitAtOwnNumbers(held.Messages.Select(m => (m.Key, m.Value.Role)), lacking.Select(m => (m.Seq, m.Role))))
             {
                 return Fit.Unfit;
             }
@@ -268,24 +266,9 @@ public static class ImportRules
             .Where(l => _summarized.Contains(l.A) && _summarized.Contains(l.B) && !stored.Linked.Contains(StoredContents.Pair(l.A, l.B)))
             .DistinctBy(l => StoredContents.Pair(l.A, l.B));
 
-        /// <summary>
-        /// What arrives below a number that is here can only be an attempt another answer replaced, which no context uses:
-        /// anything else would change what the user's own continuations are asked about (§2).
-        /// </summary>
-        private static bool FitsBetween(StoredConversation held, List<ExchangeMessage> lacking)
-        {
-            if (held.Messages.Count == 0 || lacking.Count == 0)
-            {
-                return true;
-            }
-
-            var last = held.Messages.Keys.Max();
-            var merged = held.Messages.Select(m => (Seq: m.Key, m.Value.Role, IsNew: false)).Concat(lacking.Select(m => (m.Seq, m.Role, IsNew: true))).OrderBy(m => m.Seq).ToList();
-            return merged.Zip(merged.Skip(1)).All(p => !p.First.IsNew || p.First.Seq > last || (p.First.Role == MessageRole.Assistant && p.Second.Role == MessageRole.Assistant));
-        }
 
         private bool IsThere(ConversationId conversation, ExchangeBranchSource source) =>
-            _messages.TryGetValue(conversation, out var messages) && messages.TryGetValue(source.Message, out var role) && CanBeLeft(source, role);
+            _messages.TryGetValue(conversation, out var messages) && messages.TryGetValue(source.Message, out var role) && ExchangeRules.CanLeaveFrom(source, role);
 
         private void Arrive(ConversationId conversation, IReadOnlyList<ExchangeMessage> messages, bool summary)
         {
@@ -317,25 +300,5 @@ public static class ImportRules
             .OrderByDescending(g => g.Count())
             .Select(g => (WorkspaceId?)g.Key)
             .FirstOrDefault();
-    }
-
-    /// <summary>The file's conversations, each after its parent, otherwise in the file's order.</summary>
-    private static IEnumerable<ExchangeConversation> ParentsFirst(ExchangeDocument document)
-    {
-        var byId = document.Conversations.ToDictionary(c => c.Id);
-        var given = new HashSet<ConversationId>(byId.Count);
-        var path = new Stack<ExchangeConversation>();
-        foreach (var conversation in document.Conversations)
-        {
-            for (ExchangeConversation? at = conversation; at is not null && given.Add(at.Id); at = at.Parent is { } up ? byId.GetValueOrDefault(up) : null)
-            {
-                path.Push(at);
-            }
-
-            while (path.TryPop(out var next))
-            {
-                yield return next;
-            }
-        }
     }
 }

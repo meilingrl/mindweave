@@ -16,8 +16,12 @@ public sealed partial class RootViewModel(
     ImportViewModel import,
     ManualBackupViewModel manualBackup,
     DiagnosticPackageViewModel diagnosticPackage,
+    IEnumerable<IWindowDialog> dialogs,
     Services.Zoom zoom) : ViewModelBase, IRootNavigator
 {
+    /// <summary>Every dialog over the window, the named ones below among them: what the language switch asks (health check C1-5).</summary>
+    public IReadOnlyList<IWindowDialog> Dialogs { get; } = [.. dialogs];
+
     /// <summary>The zoom of every window (requirements §10.12): the window's keys change it, and its percentage shows briefly.</summary>
     public Services.Zoom Zoom { get; } = zoom;
 

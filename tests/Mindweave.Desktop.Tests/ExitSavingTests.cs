@@ -9,6 +9,7 @@ using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Infrastructure.Hosting;
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.ExitScenario;
 
 namespace Mindweave.Desktop.Tests;
@@ -333,6 +334,71 @@ public class ExitSavingTests
         Assert.Equal(1, writer.Writes);
     }
 
+    /// <summary>
+    /// gap-lifecycle-3: an export writing to a folder that stopped answering kept the app on "saving" for good. It gets a
+    /// bounded time, is then cancelled, and the exit goes on; the page says the export failed.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task An_export_that_does_not_finish_is_cancelled_and_the_exit_goes_on()
+    {
+        var writer = new GatedExportWriter();
+        await using var app = DesktopHarness.Create(s =>
+        {
+            s.AddSingleton<IExportFileWriter>(writer);
+            s.AddSingleton(new SaveBeforeCloseOptions { FileWriteWait = TimeSpan.FromMilliseconds(300) });
+        });
+        var window = app.ShowWindow(1100, 720);
+        var summary = await SummaryPageAsync(app);
+        app.Shell.NextExport = _ => new ExportDestination("导出.md", "/unused/导出.md", null);
+        var export = summary.ExportCommand.ExecuteAsync(null);
+        await writer.Started.Task;
+
+        window.Close();
+        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
+        await export.WaitAsync(TestWaits.Seconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, app.Shell.ExitRequests);
+        Assert.Equal(0, writer.Writes);
+        Assert.True(summary.NoticeIsError);
+    }
+
+    /// <summary>The same for a write that does not even answer its cancellation: the exit goes on without it.</summary>
+    [AvaloniaFact]
+    public async Task A_share_that_ignores_its_cancellation_does_not_hold_the_exit()
+    {
+        var writer = new GatedExportWriter { IgnoresCancellation = true };
+        await using var app = DesktopHarness.Create(s =>
+        {
+            s.AddSingleton<IExportFileWriter>(writer);
+            s.AddSingleton(new SaveBeforeCloseOptions { FileWriteWait = TimeSpan.FromMilliseconds(300) });
+        });
+        var window = app.ShowWindow(1100, 720);
+        var page = await app.StartWithConversationAsync(waitForTitle: false);
+        app.Services.GetRequiredService<ShareRequests>().Open(app.Workbench.CurrentWorkspace!.Id, page.Id);
+        await app.Root.Share.Loading;
+        app.Shell.NextShare = _ => new ExportDestination("share.html", "/unused/share.html", null);
+        var save = app.Root.Share.SaveCommand.ExecuteAsync(null);
+        await writer.Started.Task;
+
+        window.Close();
+        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, app.Shell.ExitRequests);
+        writer.Release.SetResult();
+        await save;
+    }
+
+    private static async Task<SummaryViewModel> SummaryPageAsync(DesktopHarness app)
+    {
+        var page = await app.StartWithConversationAsync(waitForTitle: false);
+        await page.Summary.SummarizeCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => page.Summary.HasSummary && page.Summary.RunningSummary is null);
+        page.Summary.OpenSummaryCommand.Execute(null);
+        var summary = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
+        await summary.Loaded;
+        return summary;
+    }
+
     /// <summary>An export writer that holds the write until released.</summary>
     private sealed class GatedExportWriter : IExportFileWriter
     {
@@ -342,10 +408,13 @@ public class ExitSavingTests
 
         public int Writes { get; private set; }
 
+        /// <summary>Holds on after its token is cancelled, as a write stuck in the system would.</summary>
+        public bool IgnoresCancellation { get; init; }
+
         public async Task<ExportWriteMode> WriteAsync(ExportDestination destination, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
         {
             Started.TrySetResult();
-            await Release.Task;
+            await (IgnoresCancellation ? Release.Task : Release.Task.WaitAsync(cancellationToken));
             Writes++;
             return ExportWriteMode.Atomic;
         }

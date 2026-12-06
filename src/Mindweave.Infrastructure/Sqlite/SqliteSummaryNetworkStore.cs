@@ -87,4 +87,27 @@ internal sealed class SqliteSummaryNetworkStore(SqliteDatabase database) : ISumm
                 return counts;
             },
             cancellationToken);
+
+    public Task<IReadOnlyDictionary<ConversationId, string>> LongFirstQuestionsAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyDictionary<ConversationId, string>>(
+            connection =>
+            {
+                // The same first question as the list's: the first one not taken back, else the first.
+                using var command = connection.Command(null, $"""
+                    SELECT c.id,
+                           (SELECT b.text FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
+                            WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1) AS q
+                    FROM conversation c
+                    WHERE c.workspace_id = $ws AND length(q) > {ConversationRules.FirstQuestionExcerptLength};
+                    """, ("$ws", workspace.ToString()));
+                using var reader = command.ExecuteReader();
+                var questions = new Dictionary<ConversationId, string>();
+                while (reader.Read())
+                {
+                    questions[ConversationId.Parse(reader.GetString(0))] = reader.GetString(1);
+                }
+
+                return questions;
+            },
+            cancellationToken);
 }

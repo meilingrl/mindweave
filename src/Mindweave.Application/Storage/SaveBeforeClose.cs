@@ -32,6 +32,15 @@ public sealed record UnsavedWork(bool SummaryEdits, bool Drafts, bool Answers)
     public bool Any => SummaryEdits || Drafts || Answers;
 }
 
+public sealed class SaveBeforeCloseOptions
+{
+    /// <summary>
+    /// How long a file still being written (an export, a share, a manual backup) gets before the exit goes on without it
+    /// (gap-lifecycle-3); an export or a share is cancelled after this and given as long again.
+    /// </summary>
+    public TimeSpan FileWriteWait { get; init; } = TimeSpan.FromSeconds(10);
+}
+
 /// <summary>
 /// The one list of what is saved before the data is closed (health check architecture-5, D-042). The exit sequence runs it
 /// before quitting and before a restore keeps its copy of the current data; the end of a session runs it again as the
@@ -46,13 +55,19 @@ public sealed class SaveBeforeClose(
     IReadingState reading,
     IConversationMarks marks,
     IGenerationExit generation,
-    IDatabaseLifecycle database) : ISaveBeforeClose
+    IDatabaseLifecycle database,
+    SaveBeforeCloseOptions options) : ISaveBeforeClose
 {
     public async Task<UnsavedWork> SaveAsync()
     {
-        // A file still being written: an export or a share is finished, so it is not cut off and leaves no temporary
-        // file; a manual backup can take long, so it is stopped, which removes its temporary file.
-        await Task.WhenAll(exports.WhenIdleAsync(), shares.WhenIdleAsync(), manualBackups.StopAsync()).ConfigureAwait(false);
+        // A file still being written: an export or a share is given time to finish, so it is not cut off; a manual backup
+        // can take long, so it is stopped, which removes its temporary file. None is waited for without end: a write to
+        // a folder that stopped answering is cancelled, and the exit goes on without it.
+        var wait = options.FileWriteWait;
+        await Task.WhenAll(
+            exports.StopForExitAsync(wait),
+            shares.StopForExitAsync(wait),
+            Task.WhenAny(manualBackups.StopAsync(), Task.Delay(wait + wait))).ConfigureAwait(false);
 
         // Summary edit drafts (also those still inside their autosave delay), message drafts and reading positions, the
         // new-answer marks, and the terminal writes of stopped answers that failed.

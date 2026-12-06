@@ -13,7 +13,14 @@ How to build, run and test Mindweave.
 dotnet test Mindweave.slnx -c Release
 ```
 
-The full suite takes a minute or two on a Mac. Some tests must be turned on explicitly: real services (`scripts/real-api.sh test`, macOS only, key stored in the Keychain), system credentials, and the full-scale performance benchmark (`scripts/perf.sh`).
+The full suite takes several minutes; the Infrastructure tests alone take about two on a Mac. In the repository, `scripts/test.sh` runs the tests at the size the moment needs (its header lists the modes). Some tests must be turned on explicitly:
+
+| Switch | What it turns on |
+| --- | --- |
+| `scripts/real-api.sh test` | Tests against real services (macOS only, key stored in the Keychain) |
+| `MINDWEAVE_CREDENTIAL_TESTS=1` | Tests that write to the real system credential store |
+| `scripts/perf.sh` | The full-scale performance benchmark |
+| `MINDWEAVE_SCREENSHOT_DIR=<folder>` with `--filter Category=Gallery` | The screenshot gallery of every page; `MINDWEAVE_GALLERY_THEME=Dark` renders it in the dark theme |
 
 ## Run
 
@@ -28,7 +35,7 @@ dotnet run --project src/Mindweave.Desktop -c Release
   ```
 
 - **First launch**: a short guide explains the product, connects a model (service URL, model and API key; this can be left for later) and creates the first workspace. The key is stored only in the system credential store (macOS Keychain, Windows Credential Manager); the database holds only a reference. When the credential service is unavailable, asking fails with a clear error; the key is never stored in plain text instead.
-- **Upgrades**: before the database version is upgraded, the database is backed up automatically to `backups/` under the data directory, keeping at most 5 such copies; backups made before a deletion or a restore are kept until the user deletes them. If an upgrade fails, the app shows a recovery page; it never overwrites the data with a backup automatically.
+- **Upgrades**: before the database version is upgraded, the database is backed up automatically to `backups/` under the data directory, keeping at most 5 such copies; backups made before a deletion or a restore are kept until the user deletes them. Backups are listed, restored and deleted in Settings › Data and storage. If an upgrade fails, the app shows a recovery page; it never overwrites the data with a backup automatically.
 - **Only one instance at a time**: a second launch brings the already open window to the front.
 
 ## Windows release

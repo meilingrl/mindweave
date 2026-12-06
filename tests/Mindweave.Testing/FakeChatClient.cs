@@ -27,6 +27,7 @@ public sealed class FakeChatClient : IChatClient
         WorkspaceNames = new RequestScript("workspace names", _ => DefaultWorkspaceNames);
         Recommendations = new RequestScript("recommendations", _ => DefaultRecommendations);
         NodeRecommendations = new RequestScript("node recommendations", _ => DefaultNodeRecommendations);
+        Extensions = new RequestScript("extensions", _ => DefaultExtensions);
         LinkSuggestions = new RequestScript("link suggestions", r => LinkSuggestionAnswer?.Invoke(r) ?? DefaultLinkSuggestions);
         Recaps = new RequestScript("recap", _ => DefaultRecap);
     }
@@ -75,6 +76,18 @@ public sealed class FakeChatClient : IChatClient
         "[{\"question\":\"蒸汽机车的锅炉为什么会爆炸？\",\"reason\":\"从动力往安全延伸\",\"basis\":\"S1\"}," +
         "{\"question\":\"铁路信号灯是怎样发展起来的？\",\"reason\":\"相邻但还没问过\",\"basis\":\"S2\"}," +
         "{\"question\":\"世界上最长的铁路隧道在哪里？\",\"reason\":\"换个角度看铁路\",\"basis\":\"S3\"}]";
+
+    /// <summary>Nodes asked for with “延伸” on a dot (requirements §10.10.5); the default is <see cref="DefaultExtensions"/>.</summary>
+    public RequestScript Extensions { get; }
+
+    /// <summary>Three directions from the chosen dot (a basis label the model adds is ignored).</summary>
+    public const string DefaultExtensions =
+        "[{\"question\":\"蒸汽机车是怎样加水的？\",\"reason\":\"从动力往补给延伸\"}," +
+        "{\"question\":\"早期铁路怎样排时刻表？\",\"reason\":\"相邻但还没问过\",\"basis\":\"S1\"}," +
+        "{\"question\":\"蒸汽机车的司机要做哪些事？\",\"reason\":\"换个角度看机车\"}]";
+
+    /// <summary>A request for nodes asked for with 延伸 on one dot.</summary>
+    public static bool IsExtension(ChatRequest request) => SystemSays(request, "用户选中要延伸", "chose to extend");
 
     /// <summary>Recaps (requirements v0.33 §10.10); the default is <see cref="DefaultRecap"/>.</summary>
     public RequestScript Recaps { get; }
@@ -306,6 +319,8 @@ public sealed class FakeChatClient : IChatClient
 
     private int _callIds;
 
+    private int _requestIds;
+
     private static bool IsJsonObject(string arguments)
     {
         try
@@ -319,7 +334,10 @@ public sealed class FakeChatClient : IChatClient
         }
     }
 
-    /// <summary>Prompt tokens the service reports for a request, as a real one does at the end of its stream; null reports none.</summary>
+    /// <summary>
+    /// Prompt tokens the service reports for a request, as a real one does at the end of its stream (after the finish, as
+    /// OpenAI's trailing chunk does; low finding tests-3); null reports none.
+    /// </summary>
     public Func<ChatRequest, int?>? PromptTokens { get; set; }
 
     /// <summary>Completion tokens the service reports for a request; null reports none.</summary>
@@ -339,6 +357,20 @@ public sealed class FakeChatClient : IChatClient
         KeysSent.Enqueue((request.Model.BaseUrl, apiKey));
         Requests.Enqueue(request);
         await Task.Yield();
+        var internalRequest = ScriptFor(request);
+        Script? script = null;
+        if (internalRequest is null && !_scripts.TryDequeue(out script) && KeepCalling is { } keep && request.HasTools)
+        {
+            script = new Script(null, [], Calls: [new ChatToolCall("call_" + Interlocked.Increment(ref _callIds), keep.Tool, keep.Arguments, IsJsonObject(keep.Arguments))]);
+        }
+
+        // The response's status and request ID come first, as from a real service; a refusal with an HTTP status never
+        // got that far (low finding tests-3).
+        if (script is not { FailWith: not null, HttpStatus: not null })
+        {
+            yield return new ChatStreamEvent.ResponseStarted(200, "fake_req_" + Interlocked.Increment(ref _requestIds).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         if (ReasonFirst)
         {
             yield return new ChatStreamEvent.ReasoningDelta("先想一想。");
@@ -347,24 +379,23 @@ public sealed class FakeChatClient : IChatClient
 
         var billed = PromptTokens?.Invoke(request);
         var produced = CompletionTokens?.Invoke(request);
-        if (billed is not null || produced is not null)
-        {
-            yield return new ChatStreamEvent.Usage(billed, produced, CacheReadTokens?.Invoke(request), CacheWriteTokens?.Invoke(request));
-        }
+        var usage = billed is not null || produced is not null
+            ? new ChatStreamEvent.Usage(billed, produced, CacheReadTokens?.Invoke(request), CacheWriteTokens?.Invoke(request))
+            : null;
 
-        if (ScriptFor(request) is { } internalRequest)
+        if (internalRequest is not null)
         {
             await foreach (var item in internalRequest.StreamAsync(request, cancellationToken))
             {
                 yield return item;
             }
 
-            yield break;
-        }
+            if (usage is not null)
+            {
+                yield return usage;
+            }
 
-        if (!_scripts.TryDequeue(out var script) && KeepCalling is { } keep && request.HasTools)
-        {
-            script = new Script(null, [], Calls: [new ChatToolCall("call_" + Interlocked.Increment(ref _callIds), keep.Tool, keep.Arguments, IsJsonObject(keep.Arguments))]);
+            yield break;
         }
 
         if (script is null)
@@ -372,6 +403,11 @@ public sealed class FakeChatClient : IChatClient
             yield return new ChatStreamEvent.TextDelta("答：");
             yield return new ChatStreamEvent.TextDelta(Application.Conversations.RequestNote.Without(request.Turns[^1].Content));
             yield return new ChatStreamEvent.Completed(false);
+            if (usage is not null)
+            {
+                yield return usage;
+            }
+
             yield break;
         }
 
@@ -442,6 +478,10 @@ public sealed class FakeChatClient : IChatClient
         }
 
         yield return script.End ?? new ChatStreamEvent.Completed(false);
+        if (usage is not null)
+        {
+            yield return usage;
+        }
     }
 
     /// <summary>The script for an internal request, or null for an answer.</summary>
@@ -452,6 +492,7 @@ public sealed class FakeChatClient : IChatClient
         : IsNaming(request) ? Naming
         : IsTitle(request) ? Titles
         : IsWorkspaceNaming(request) ? WorkspaceNames
+        : IsExtension(request) ? Extensions
         : IsNodeRecommendation(request) ? NodeRecommendations
         : IsRecommendation(request) ? Recommendations
         : IsLinkSuggestion(request) ? LinkSuggestions
