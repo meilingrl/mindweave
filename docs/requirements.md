@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.57  
+**Version:** v0.58  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -1335,3 +1335,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
 - **v0.57 · 2026-12-06:** Following the user's decisions of 2026-12-06 in a discussion of models returning images: charts and diagrams in answers are drawn by the app from Mermaid text the model writes, never images from the model (§10.4.7, rewritten to the point where it can be accepted, with its acceptance in §11). One format, Mermaid, for flowcharts, mind maps, timelines, sequence diagrams and pie, bar and line charts; Markdown tables stay as they are; the earlier rules stay (drawn locally, nothing from the model runs, nothing remote is loaded, the original text when drawing fails, copy and save as an image). Audio, which shared phase 5, becomes phase 6 (§10.4.8) with its text unchanged, so charts ship on their own; §10.4 now has six phases. Does not change the first-release scope and acceptance.
+- **v0.58 · 2026-12-07:** Following the user's decision of 2026-12-07: a chat model's context capacity is at least 4,096 tokens; a smaller one is refused when it is saved, with the reason (§9.6). An embedding model has no such minimum. Does not change the first-release scope and acceptance.
