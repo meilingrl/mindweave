@@ -165,6 +165,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                             "overloaded_error" or "api_error" => GenerationErrorKind.ServerError,
                             "rate_limit_error" => GenerationErrorKind.QuotaOrRateLimited,
                             "authentication_error" or "permission_error" => GenerationErrorKind.Unauthorized,
+                            var type when ChatCompletionsClient.IsModelNotFound(type) => GenerationErrorKind.ModelNotFound,
                             _ => GenerationErrorKind.InvalidResponse,
                         },
                         $"Stream error: {message}");

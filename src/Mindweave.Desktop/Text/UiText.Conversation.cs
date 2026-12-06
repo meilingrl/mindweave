@@ -279,6 +279,7 @@ public static partial class UiText
         GenerationErrorKind.CompressionFailed => T("compressing earlier conversation failed; your question was kept", "压缩较早的对话失败，提问已保留"),
         GenerationErrorKind.OutputLimit => T("the model’s output length limit was reached, so the answer is incomplete", "达到模型的输出长度上限，回答不完整"),
         GenerationErrorKind.ContentFiltered => T("the service’s content moderation stopped the answer", "服务的内容审核中止了回答"),
+        GenerationErrorKind.ModelNotFound => T("model or address not found", "找不到模型或服务地址"),
         _ => T("unknown error", "未知错误"),
     };
 

@@ -169,6 +169,7 @@ internal static class SqlNames
         GenerationErrorKind.CompressionFailed => "compression_failed",
         GenerationErrorKind.OutputLimit => "output_limit",
         GenerationErrorKind.ContentFiltered => "content_filtered",
+        GenerationErrorKind.ModelNotFound => "model_not_found",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -187,6 +188,7 @@ internal static class SqlNames
         "compression_failed" => GenerationErrorKind.CompressionFailed,
         "output_limit" => GenerationErrorKind.OutputLimit,
         "content_filtered" => GenerationErrorKind.ContentFiltered,
+        "model_not_found" => GenerationErrorKind.ModelNotFound,
         _ => GenerationErrorKind.InvalidResponse,
     };
 

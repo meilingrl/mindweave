@@ -844,6 +844,8 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         {
             401 or 403 => GenerationErrorKind.Unauthorized,
             402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
+            404 => GenerationErrorKind.ModelNotFound,
+            400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
             400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
             >= 500 => GenerationErrorKind.ServerError,
             _ => GenerationErrorKind.InvalidResponse,
@@ -867,6 +869,12 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             _ => error.ToJsonString(),
         };
 
+    /// <summary>
+    /// A service's own code for a model it does not have (owner's decision 2026-12-06): "model_not_found" (OpenAI and the
+    /// services that follow it), "not_found_error" (Anthropic). The address being wrong shows as HTTP 404 instead.
+    /// </summary>
+    internal static bool IsModelNotFound(string? code) => code is "model_not_found" or "not_found_error";
+
     /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>
     private static string? ErrorCode(JsonNode error) =>
         error is JsonObject o
@@ -884,6 +892,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             {
                 "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
                 "insufficient_quota" => GenerationErrorKind.QuotaOrRateLimited,
+                var code when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
                 _ => GenerationErrorKind.ServerError,
             },
             Limit(ErrorMessage(error)));
