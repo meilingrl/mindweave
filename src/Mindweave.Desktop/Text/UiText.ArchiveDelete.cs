@@ -6,10 +6,18 @@ namespace Mindweave.Desktop.Text;
 // Archiving, restoring and deleting conversations and workspaces (S6, §9.5, D-021; requirements v0.12 §8.2).
 public static partial class UiText
 {
-    /// <summary>Archiving, restoring or deleting could not be written; the transaction left everything as it was.</summary>
-    public static string ArchiveStorageFailed => T(
+    /// <summary>
+    /// One change (an archive, a restore, a rename, a delete) could not be written; its transaction left everything as it
+    /// was. Not for several archives in a row, where some may already be done: see <see cref="ArchivePartlyStored"/>.
+    /// </summary>
+    public static string StorageRefused => T(
         "Local data can’t be saved right now, so nothing was changed. Please try again later.",
         "本地数据暂时无法保存，没有做任何改动。请稍后再试。");
+
+    /// <summary>Several conversations were being archived one by one, and storage refused after some of them.</summary>
+    public static string ArchivePartlyStored(int archived) => T(
+        $"{Plural(archived, "conversation was", "conversations were")} archived, but local data can’t be saved right now, so the rest were not. Please try again later.",
+        $"已归档 {archived} 个会话，但本地数据暂时无法保存，其余没有归档。请稍后再试。");
 
     // Archive and delete (S6, §9.5, D-021)
     public static string Archive => T("Archive", "归档");
