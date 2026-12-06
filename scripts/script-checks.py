@@ -231,11 +231,11 @@ class DailyBuildTests(unittest.TestCase):
         self.git("commit", "-q", "-m", version)
         return self.git("rev-parse", "HEAD")
 
-    def release(self, name, commit):
+    def release(self, name, commit, schema=1):
         """A made-up build whose program lists the data it was given."""
         folder = f"builds/releases/{name}"
         self.write(f"{folder}/Mindweave", f'#!/bin/sh\ncd "$MINDWEAVE_DATA_DIR" && find . -type f | sort > "{self.path("seen")}"\n', executable=True)
-        self.write(f"{folder}/release.txt", f"commit={commit}\nsubject=t\nschema=1\n")
+        self.write(f"{folder}/release.txt", f"commit={commit}\nsubject=t\nschema={schema}\n")
         return f"releases/{name}"
 
     def daily(self, *arguments):
@@ -256,6 +256,21 @@ class DailyBuildTests(unittest.TestCase):
         self.assertEqual("2.0.0", self.version())
         self.daily("rollback")
         self.assertEqual("1.0.0", self.version())
+
+    def test_rollback_after_an_upgrade_goes_to_the_older_build_and_names_its_way_back(self):
+        # Health check 0.7 P1-3: the newer build's restore upgrades a restored backup again, so rollback cannot wait for
+        # the data to be older. The older build does not write to newer data; its own page restores the backup.
+        os.symlink(self.release("old", self.first, schema=1), self.path("builds", "previous"))
+        os.symlink(self.release("new", self.second, schema=2), self.path("builds", "current"))
+        self.daily("app")
+        os.makedirs(self.path("data"), exist_ok=True)
+        subprocess.run(["sqlite3", self.path("data", "mindweave.db"), "PRAGMA user_version=2; CREATE TABLE t (x);"], check=True)
+        said = self.daily("rollback")
+        self.assertEqual("1.0.0", self.version())
+        self.assertIn("数据来自更新版本的 Mindweave", said)
+        self.assertIn("scripts/daily.sh rollback", said)
+        self.daily("rollback")
+        self.assertEqual("2.0.0", self.version())
 
     def test_the_launcher_shows_the_icon_its_build_brings(self):
         os.symlink(self.release("old", self.first), self.path("builds", "previous"))

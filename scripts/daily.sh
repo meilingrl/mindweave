@@ -499,15 +499,20 @@ cmd_rollback() {
   require_closed
   s_prev="$(release_field "$APP_HOME/$prev" schema)"
   s_data="$(data_schema)"
-  if (( s_prev < s_data )); then
-    die "the previous build writes schema v$s_prev but the data is already v$s_data.
-       To go back, first restore the backup made before the upgrade (in the app: 设置 › 数据与存储 › 备份,
-       or the matching file in $BACKUP_DIR); entries written since are lost. Then run rollback again."
-  fi
   ln -sfn "$prev" "$APP_HOME/current"
   ln -sfn "$cur" "$APP_HOME/previous"
   install_bundle "$APP_HOME/$prev"
   note "daily build is now $(basename "$prev"); $(basename "$cur") kept as previous"
+  # Health check 0.7 P1-3: a restore in the newer build upgrades the restored backup again, so the way back from an
+  # upgrade is the older build's own "newer version" page. The older build never writes to newer data.
+  if (( s_prev < s_data )); then
+    note "the data is already v$s_data and this build reads up to v$s_prev, so it opens on its page
+       \"数据来自更新版本的 Mindweave\" and does not write to the data. To go back, restore there the backup made
+       before the upgrade (mindweave-v<the old version>-<time>.db, in the list the page shows); entries written since
+       are not in it. The newer data stays in the data folder as data
+       replaced by a restore, and a newer build restores it from 设置 › 数据与存储.
+       To return to the newer build instead: scripts/daily.sh rollback"
+  fi
 }
 
 cmd_status() {
