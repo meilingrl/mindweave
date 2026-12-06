@@ -180,6 +180,13 @@ Considered: dots with a summary only, as §10.2 is written (usable only where th
 - “有后续” (later content) then also reacts to finished answers in any covered branch, and to a branch created after the summary.
 - When the exploration does not fit the model's context, branches that have a summary or a recap go in as that text and the rest in full. The summary states which branches it took in shortened form.
 - A summary with branches of an archived conversation follows the existing rule (D-021).
+- Writer's calls (2026-12-06, increment 5):
+  - **Which branches.** Every branch below the conversation at any depth that is not hidden by an archive. Each is fixed at its last finished message when the summary starts; a branch with no finished answer yet goes in as "no answer yet". While an answer in any of them is still being written, “连同分支” is refused until it finishes or is stopped.
+  - **The request.** The conversation's own messages as for a summary of it alone, then one last message listing the branches in order (parent before child), each with its name, where it hangs and the passage it left from, then its questions and answers. Nothing in this scope is read as context summaries: the conversation and its branches go in whole or as the short texts below.
+  - **Shortening.** When it does not fit, branches go in as their short text one at a time, the one that saves most first, until it fits: a branch's own summary, or else its recap's key points, with its messages after what that text covers. The model is asked to name, at the end, the branches it read in short form. If it still does not fit, “总结” is refused, saying how many branches have neither a summary nor a recap.
+  - **The look.** On a conversation with a branch that is not archived, “总结” opens a menu: “只总结这个会话” and “连同全部分支一起总结”. Without such a branch it summarizes at once, as before. The sidebar row menu adds “连同分支一起总结” on a row with branches. A version's coverage line adds “含 N 个分支”, with how many were read in short form and how many have since been deleted.
+  - **Later content.** “有后续” on such a version: any finished message in a covered branch after its fixed range, and any visible branch created under the conversation or a covered branch after the summary. The note under the title says the newer content may be in a branch.
+  - **Kept and carried.** A deleted branch stays named in the coverage as deleted. An edit of a version keeps its coverage. A device backup carries the coverage; a shared page does not, so a received summary covers its conversation alone.
 
 Considered: any selection of conversations (a summary that belongs to no dot needs a new kind of node and a place in the settled picture); no joint summary.
 

@@ -283,6 +283,7 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "cite_shared_summary": "Summary: {name}",
     "attachment_searches": ["{n} attachment search", "{n} attachment searches"],
     "summary_searches": ["{n} summary search", "{n} summary searches"],
+    "conversation_searches": ["{n} conversation search", "{n} conversation searches"],
     "web_searches": ["{n} web search", "{n} web searches"],
     "pages_read": ["{n} web page read", "{n} web pages read"],
     "other_calls": ["{n} call to another tool", "{n} calls to other tools"],
@@ -339,6 +340,7 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "cite_shared_summary": "总结：{name}",
     "attachment_searches": ["检索了 {n} 次附件", "检索了 {n} 次附件"],
     "summary_searches": ["检索了 {n} 次总结", "检索了 {n} 次总结"],
+    "conversation_searches": ["检索了 {n} 次会话", "检索了 {n} 次会话"],
     "web_searches": ["搜索了 {n} 次", "搜索了 {n} 次"],
     "pages_read": ["读了 {n} 个网页", "读了 {n} 个网页"],
     "other_calls": ["调用了 {n} 次其他工具", "调用了 {n} 次其他工具"],
@@ -699,7 +701,9 @@ function answered(m) {
   box.unfold = () => { opened.add(m.id); show(); };
   show();
 
-  const a = m.activity, steps = a ? ["attachment_searches", "summary_searches", "web_searches", "pages_read", "other_calls"].filter(k => a[k]).map(k => count(t[k], a[k])) : [];
+  // Conversation searches are counted among the other calls too (an optional field), so they are taken out of those here.
+  const a = m.activity && { ...m.activity, other_calls: m.activity.other_calls - (m.activity.conversation_searches ?? 0) };
+  const steps = a ? ["attachment_searches", "summary_searches", "conversation_searches", "web_searches", "pages_read", "other_calls"].filter(k => a[k]).map(k => count(t[k], a[k])) : [];
   const left = branchesOf.get(m.id) ?? [];
   const cites = m.citations ?? [];
   box.append(...[

@@ -17,6 +17,13 @@ public static partial class UiText
     // Summaries (S4)
     public static string Summarize => T("Summarize this conversation", "总结此会话");
     public static string Resummarize => T("Summarize again", "重新总结");
+    /// <summary>The scope menu of “总结” on a conversation with branches (requirements §10.10.6).</summary>
+    public static string SummarizeConversationOnly => T("This conversation only", "只总结这个会话");
+
+    public static string SummarizeWithBranches => T("With all its branches", "连同全部分支一起总结");
+
+    /// <summary>The sidebar row menu's item for the same scope.</summary>
+    public static string RowMenuSummarizeWithBranches => T("Summarize with branches", "连同分支一起总结");
     public static string SummaryGenerating => T("Generating summary…", "正在生成总结…");
     public static string SummaryStop => T("Stop", "停止");
     public static string ReturnToConversation => T("Continue in the source conversation", "回到来源会话继续");
@@ -46,6 +53,9 @@ public static partial class UiText
     public static string Confirm => T("Confirm", "确认");
     public static string SummaryMissing => T("This summary no longer exists.", "这个总结已不存在。");
     public static string LaterContentNote => T("The source conversation has newer content since this version, not included in the summary.", "来源会话在这个版本之后还有新的内容，未纳入总结。");
+
+    /// <summary>The same note for a version that covers branches: the newer content may be in one of them (§10.10.6).</summary>
+    public static string LaterContentNoteWithBranches => T("The source conversation or its branches have newer content since this version, not included in the summary.", "来源会话或它的分支在这个版本之后还有新的内容，未纳入总结。");
     public static string ReadIsNotMastery => T("“Read” only means you’ve read this version, not that you’ve mastered it.", "已读只表示读过这个版本，不代表已经掌握。");
     public static string EditNote => T("Saving makes a new version; the original stays in version history.", "保存后成为新版本，原版本留在版本历史中。");
     public static string RenameWatermark => T("Summary name", "总结名称");
@@ -73,8 +83,32 @@ public static partial class UiText
         SummarizeRejection.TooLongForModel => T("The conversation is too long: even after compressing earlier content it exceeds the model’s context window. You can switch to a model with a larger context window in Settings.", "会话太长，压缩较早内容后也超出模型容量；可以在设置中换用容量更大的模型。"),
         SummarizeRejection.ConversationArchived => T("This conversation is archived. Restore it before summarizing.", "这个会话已归档，请先恢复再总结。"),
         SummarizeRejection.ConversationMissing => ConversationDeleted,
+        SummarizeRejection.NoBranches => T("This conversation has no branches to include. Summarize this conversation only.", "这个会话没有可以一起总结的分支，请只总结此会话。"),
+        SummarizeRejection.BranchAnswerInProgress => T("A branch is still answering. You can summarize with branches once it finishes or is stopped.", "有分支的回答还没完成；完成或停止后才能连同分支一起总结。"),
+        SummarizeRejection.BranchesTooLong => BranchesTooLong(0),
         _ => T("Couldn’t generate the summary.", "无法生成总结。"),
     };
+
+    /// <summary>Why “总结” was refused, with the count a refusal of a summary with branches carries.</summary>
+    public static string SummarizeRejected(SummarizeOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome.Rejection == SummarizeRejection.BranchesTooLong
+            ? BranchesTooLong(outcome.BranchesWithoutShortText)
+            : outcome.Rejection is { } rejection ? SummarizeRejected(rejection) : string.Empty;
+    }
+
+    /// <summary>
+    /// A summary with branches did not fit, even with every branch that has a summary or recap read as that (§10.10.6).
+    /// <paramref name="withoutShortText"/> says how many branches had neither, the ones the user can summarize first.
+    /// </summary>
+    public static string BranchesTooLong(int withoutShortText) => withoutShortText > 0
+        ? T(
+            string.Format(Culture, "With its branches, this conversation is too long for the model. {0} of the branches have neither a summary nor a recap; summarize the longer ones first, or summarize this conversation only.", withoutShortText),
+            string.Format(CultureInfo.CurrentCulture, "连同分支太长，模型放不下。其中 {0} 个分支既没有总结也没有回顾；可以先总结较长的分支，或只总结此会话。", withoutShortText))
+        : T(
+            "With its branches, this conversation is too long for the model, even with the branches read as their summaries and recaps. Summarize this conversation only, or switch to a model with a larger context window in Settings.",
+            "连同分支太长，分支按总结或回顾读入后模型仍放不下。可以只总结此会话，或在设置中换用容量更大的模型。");
 
     public static string SummaryRefused(SummaryRefusal refusal) => refusal switch
     {
@@ -167,9 +201,35 @@ public static partial class UiText
     {
         ArgumentNullException.ThrowIfNull(version);
         var compressed = version.MadeFromContextSummaries ? " · " + SummaryFromContextSummaries : string.Empty;
+        var branches = version.CoversBranches ? " · " + CoveredBranches(version.Branches) : string.Empty;
         return T(
-            string.Format(Culture, "Covers up to message {0}{1} · {2}", version.ToSeq + 1, compressed, FormatTime(version.CreatedAt)),
-            string.Format(CultureInfo.CurrentCulture, "覆盖到第 {0} 条消息{1} · {2}", version.ToSeq + 1, compressed, FormatTime(version.CreatedAt)));
+            string.Format(Culture, "Covers up to message {0}{1}{2} · {3}", version.ToSeq + 1, branches, compressed, FormatTime(version.CreatedAt)),
+            string.Format(CultureInfo.CurrentCulture, "覆盖到第 {0} 条消息{1}{2} · {3}", version.ToSeq + 1, branches, compressed, FormatTime(version.CreatedAt)));
+    }
+
+    /// <summary>
+    /// The branches a version covers (§10.10.6): "含 3 个分支（1 个按总结或回顾读入，1 个已删除）".
+    /// </summary>
+    public static string CoveredBranches(IReadOnlyList<SummaryCoveredBranch> branches)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+        var shortened = branches.Count(b => b.Shortened);
+        var deleted = branches.Count(b => b.Deleted);
+        var parts = new List<string>();
+        if (shortened > 0)
+        {
+            parts.Add(T(string.Format(Culture, "{0} read as its summary or recap", shortened), string.Format(CultureInfo.CurrentCulture, "{0} 个按总结或回顾读入", shortened)));
+        }
+
+        if (deleted > 0)
+        {
+            parts.Add(T(string.Format(Culture, "{0} since deleted", deleted), string.Format(CultureInfo.CurrentCulture, "{0} 个已删除", deleted)));
+        }
+
+        var detail = parts.Count == 0 ? string.Empty : T(" (" + string.Join(", ", parts) + ")", "（" + string.Join("，", parts) + "）");
+        return T(
+            string.Format(Culture, branches.Count == 1 ? "with {0} branch{1}" : "with {0} branches{1}", branches.Count, detail),
+            string.Format(CultureInfo.CurrentCulture, "含 {0} 个分支{1}", branches.Count, detail));
     }
 
     /// <summary>The conversation was too long for the summary request: its earlier part was read as context summaries.</summary>

@@ -241,6 +241,48 @@ public class PassageSearchUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
+        var (earlier, answer) = await AnswerFromAnotherConversationAsync(app);
+
+        answer.ToggleActivityCommand.Execute(null);
+        answer.ToggleCitationsCommand.Execute(null);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "search-conversations-answer");
+        var row = Assert.Single(answer.Citations);
+        Assert.Equal((UiText.ConversationCitationLabel(row.Block.Title), UiText.AnotherConversationPlace), (row.Title, row.Meta));
+
+        Assert.True(answer.OpenCitation(1));
+
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        Assert.Equal(earlier, page.Id);
+        await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
+        Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
+        Screenshots.Capture(window, "search-conversations-opened");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_step_links_each_passage_it_found_which_opens_its_conversation_there()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var (earlier, answer) = await AnswerFromAnotherConversationAsync(app);
+
+        var step = Assert.Single(answer.ActivitySteps);
+        var link = Assert.Single(step.Links, l => l.Label != UiText.OpenToolResult);
+        Assert.Equal($"[1] {Mindweave.Testing.FakeChatClient.DefaultTitle}", link.Label);
+
+        link.Open.Execute(null);
+
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        Assert.Equal(earlier, page.Id);
+        await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
+        Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
+        window.Close();
+    }
+
+    /// <summary>An earlier conversation about the Rocket's speed, then a new one whose answer the model found there; that answer.</summary>
+    private static async Task<(Core.Conversations.ConversationId Earlier, MessageItemViewModel Answer)> AnswerFromAnotherConversationAsync(DesktopHarness app)
+    {
         await app.StartWithWorkspaceAsync("火车");
         var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
@@ -260,22 +302,7 @@ public class PassageSearchUiTests
         await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].State == Core.Conversations.MessageState.Complete && !p.Messages[1].IsLive, timeoutMs: 10_000);
         var answer = ((ConversationViewModel)app.Workbench.CurrentPage!).Messages[1];
         Assert.Equal(UiText.RunActivity([Application.Tools.SearchConversationsTool.ToolName]), answer.ActivityText);
-
-        answer.ToggleActivityCommand.Execute(null);
-        answer.ToggleCitationsCommand.Execute(null);
-        window.UpdateLayout();
-        Screenshots.Capture(window, "search-conversations-answer");
-        var row = Assert.Single(answer.Citations);
-        Assert.Equal((UiText.ConversationCitationLabel(row.Block.Title), UiText.AnotherConversationPlace), (row.Title, row.Meta));
-
-        Assert.True(answer.OpenCitation(1));
-
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        Assert.Equal(earlier, page.Id);
-        await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
-        Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
-        Screenshots.Capture(window, "search-conversations-opened");
-        window.Close();
+        return (earlier, answer);
     }
 
     [AvaloniaFact]

@@ -205,7 +205,7 @@ public class BranchUiTests
         var child = await BranchAsync(app, window, root, "铁路随后");
         window.Close();
 
-        // The data as version 18 holds it: every later migration that changes shape is undone here (v28, v27, v25, v24, v20, then v19).
+        // The data as version 18 holds it: every later migration that changes shape is undone here (v30, v28, v27, v25, v24, v20, then v19).
         using (var connection = new SqliteConnection($"Data Source={app.Paths.DatabasePath}"))
         {
             connection.Open();
@@ -213,6 +213,7 @@ public class BranchUiTests
             command.CommandText = """
                 PRAGMA foreign_keys = OFF;
                 BEGIN;
+                DROP TABLE summary_version_branch;
                 DROP TABLE embedding;
                 ALTER TABLE model_config DROP COLUMN kind;
                 ALTER TABLE message DROP COLUMN taken_back_at;

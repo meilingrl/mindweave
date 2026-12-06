@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Text;
 
 namespace Mindweave.Core.Summaries;
@@ -184,17 +185,40 @@ public static class SummaryRules
         return (earlier ?? remaining.OrderByDescending(v => v.Seq).FirstOrDefault())?.Id;
     }
 
-    /// <summary>Markers for a node (MW-C07): unread by the current version's own record, candidate, later finished messages.</summary>
-    public static SummaryMarkers Markers(SummaryNode node, SummaryVersion current, SummaryReadState? currentRead, int? lastFinishedSeq)
+    /// <summary>
+    /// Markers for a node (MW-C07): unread by the current version's own record, candidate, later finished messages in the
+    /// conversation or, for a version with branches, <paramref name="laterInBranches"/> (§10.10.6).
+    /// </summary>
+    public static SummaryMarkers Markers(SummaryNode node, SummaryVersion current, SummaryReadState? currentRead, int? lastFinishedSeq, bool laterInBranches = false)
     {
         ArgumentNullException.ThrowIfNull(current);
-        return Markers(node, current.ToSeq, currentRead, lastFinishedSeq);
+        return Markers(node, current.ToSeq, currentRead, lastFinishedSeq, laterInBranches);
     }
 
     /// <summary>See the overload taking the version; from the current version's coverage end alone.</summary>
-    public static SummaryMarkers Markers(SummaryNode node, int currentToSeq, SummaryReadState? currentRead, int? lastFinishedSeq)
+    public static SummaryMarkers Markers(SummaryNode node, int currentToSeq, SummaryReadState? currentRead, int? lastFinishedSeq, bool laterInBranches = false)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(currentRead is not { IsRead: true }, node.Pending is not null, lastFinishedSeq is { } last && last > currentToSeq);
+        return new(currentRead is not { IsRead: true }, node.Pending is not null, laterInBranches || (lastFinishedSeq is { } last && last > currentToSeq));
+    }
+
+    /// <summary>
+    /// Whether a version with branches has later content in them (requirements §10.10.6): a covered branch that still exists
+    /// has a finished message after its fixed range, or a conversation that is not covered now hangs under the summarized
+    /// conversation or a covered branch. <paramref name="lastFinished"/> gives each existing covered branch's last finished
+    /// message (absent when it has none); <paramref name="uncoveredChildren"/> counts the visible branches of the covered
+    /// conversations that the version does not cover. False for a version of the conversation alone.
+    /// </summary>
+    public static bool LaterInBranches(IReadOnlyList<SummaryCoveredBranch> covered, IReadOnlyDictionary<ConversationId, int> lastFinished, int uncoveredChildren)
+    {
+        ArgumentNullException.ThrowIfNull(covered);
+        ArgumentNullException.ThrowIfNull(lastFinished);
+        if (covered.Count == 0)
+        {
+            return false;
+        }
+
+        return uncoveredChildren > 0
+            || covered.Any(b => !b.Deleted && lastFinished.TryGetValue(b.Conversation, out var last) && (b.ToSeq is not { } to || last > to));
     }
 }

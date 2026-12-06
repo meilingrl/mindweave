@@ -241,7 +241,7 @@ public sealed class TransactionKillTests : IDisposable
 
         var before = await SnapshotAsync();
 
-        // The summary nodes with their old positions, drafts and versions, the last page, then every row of the three
+        // The summary nodes with their drafts and versions, the last page, then every row of the three
         // conversations: the exploration's place, tasks, sources and ranges, retry links, messages and the conversations.
         await KillInsideAsync(CascadeDeleteChanges, "delete", root.ToString());
 
@@ -255,8 +255,8 @@ public sealed class TransactionKillTests : IDisposable
         await StorageFaults.AssertIntactAsync(database);
     }
 
-    /// <summary>The workspace delete's 59 for the same rows, less its workspace, last-workspace marker and location rows, plus one cleared last page.</summary>
-    private const int CascadeDeleteChanges = 57;
+    /// <summary>The workspace delete's 57 for the same rows, less its workspace, last-workspace marker and location rows, plus one cleared last page.</summary>
+    private const int CascadeDeleteChanges = 55;
 
     [Fact]
     public async Task Killing_the_process_while_a_workspace_is_deleted_keeps_all_of_it()
@@ -272,9 +272,9 @@ public sealed class TransactionKillTests : IDisposable
 
         var before = await SnapshotAsync();
 
-        // Every row of the workspace: its summaries, old positions and exploration place, tasks, sources and ranges, retry links, messages,
+        // Every row of the workspace: its summaries and exploration place, tasks, sources and ranges, retry links, messages,
         // conversations, last page, last-workspace marker and the workspace itself.
-        await KillInsideAsync(59, "delete-workspace", workspace.ToString());
+        await KillInsideAsync(57, "delete-workspace", workspace.ToString());
 
         await using var database = await ReopenAsync(before);
         var store = new SqliteWorkspaceStore(database);

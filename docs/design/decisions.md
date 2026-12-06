@@ -238,6 +238,7 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Read-only calls:** at most 4 at once in each run, with no limit across runs. Cited passages do not go into branches. The default run limits stay.
 - **Later content** is a mark in the network's details.
 - **The repository is public** for its CI quota, under Apache-2.0 (D-025, note).
+- **Note (2026-12-06):** you approved dropping `node_layout`; migration v29 drops it.
 
 ## D-039 Sharing a thinking path is adopted (you, 2026-11-24 and 11-25)
 

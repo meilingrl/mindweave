@@ -258,6 +258,8 @@ Generation tasks are independent of answer messages / summary versions. A restar
 
 **Invariant: a cross-conversation reference may point only to this conversation's ancestor chain** (branch source records, ancestor ranges, child conversation task inputs, context summaries covering ancestor messages); references within the same conversation are handled together with the conversation. A context summary belongs to the conversation of the covered messages, so sibling branches can reuse the same context summary, and deleting one sibling does not delete a context summary the other still uses. So "no child branches" guarantees that no other conversation references this conversation's messages, and deletion without dependencies only needs to further check this conversation's own summaries, active tasks and similar relations. Likewise, a conversation together with all its descendants is a closed set: no conversation outside the set references messages inside it, and deleting the set as a whole leaves no dangling references.
 
+One record names descendants and is outside this invariant: a summary version made with its conversation's branches (requirements §10.10.6) keeps each covered branch's identity and the range fixed in it, with no foreign key. It is not a dependency: deleting a covered branch needs no check and leaves the record in place, and the summary then reads it as a branch that no longer exists. Deleting the summarized conversation deletes its versions and their records with it.
+
 | Referenced object | Referenced by | Rule on deletion or cleanup |
 | --- | --- | --- |
 | Message | Child conversations' branch source records, descendants' ancestor ranges, covered ranges of this conversation's summary versions, task inputs, covered ranges of context summaries, reading positions, retry relations | Messages are not deleted individually; only together with the whole conversation |
@@ -514,7 +516,7 @@ No database table is created for the summary network viewport. On restart, on sw
 
 Since requirements v0.25 there is no explicit layout saving: exploration places are written directly (§11.2). A failed write does not disturb the user, does not prompt on leaving, and never affects conversations or summaries; the next load places the explorations again by the same rules. A layout save failure is not the same as a core content save failure, and does not disable AI. If the underlying fault also affects core content, the data protection rules of "Core content saving, migration and recovery" still apply.
 
-The per-node layout table of the earlier summary network (`node_layout`) is no longer read or written; its rows go with their summary or workspace. It is kept for rollback and dropped in a later migration, once the user has used a daily build of 0.6.0 or later and is satisfied (user decisions, 2026-11-20 and 2026-11-24).
+The per-node layout table of the earlier summary network (`node_layout`) was dropped by migration v29, after the user was satisfied with the daily builds since 0.6.0 (user decisions, 2026-11-20, 2026-11-24 and 2026-12-06).
 
 3D was only a feasibility inquiry and is not in the first release; no Z coordinate, camera configuration or 3D dependency is added. Business relationships stay decoupled from 2D rendering. If there is a real need in the future, it will be designed separately.
 

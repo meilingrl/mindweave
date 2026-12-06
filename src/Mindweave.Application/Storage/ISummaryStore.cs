@@ -16,14 +16,18 @@ public sealed record SummaryVersionHead(SummaryVersionId Id, int Seq, string Tit
 /// </summary>
 public sealed record SummaryEntry(SummaryNode Node, SummaryVersionHead Current, SummaryMarkers Markers, bool SourceArchived = false);
 
-/// <summary>Everything a summary page shows for one node.</summary>
+/// <summary>
+/// Everything a summary page shows for one node. <paramref name="LaterInBranches"/>: the current version covers branches and
+/// one of them has later content (requirements §10.10.6).
+/// </summary>
 public sealed record SummaryDetail(
     SummaryNode Node,
     IReadOnlyList<SummaryVersion> Versions,
     IReadOnlyDictionary<SummaryVersionId, SummaryReadState> ReadStates,
     SummaryEditDraft? Draft,
     int? LastFinishedSeq,
-    bool HasUnfinishedTask)
+    bool HasUnfinishedTask,
+    bool LaterInBranches = false)
 {
     public SummaryVersion Current => Versions.Single(v => v.Id == Node.Current);
 
@@ -34,7 +38,7 @@ public sealed record SummaryDetail(
 
     public SummaryReadState ReadState(SummaryVersionId version) => ReadStates.GetValueOrDefault(version) ?? SummaryReadState.Unread(version);
 
-    public SummaryMarkers Markers => SummaryRules.Markers(Node, Current, ReadStates.GetValueOrDefault(Node.Current), LastFinishedSeq);
+    public SummaryMarkers Markers => SummaryRules.Markers(Node, Current, ReadStates.GetValueOrDefault(Node.Current), LastFinishedSeq, LaterInBranches);
 }
 
 /// <summary>
@@ -102,9 +106,11 @@ public interface ISummaryStore
     /// Saves a successful summary and completes its task together (MW-C06): the first version of a new node, or a
     /// candidate of the existing one. Null when the task is no longer running (stopped or interrupted meanwhile). A new
     /// node of a conversation started from a recommendation is linked to its basis summary when that still exists, once
-    /// (requirements §10.3.5).
+    /// (requirements §10.3.5). <paramref name="branches"/> are the branches covered with the conversation (§10.10.6), empty
+    /// for the conversation alone.
     /// </summary>
-    Task<SummarySaved?> SaveGeneratedAsync(GenerationTaskId task, ConversationId conversation, GeneratedSummary summary, int toSeq, SummaryVersionId? baseline, string model, DateTimeOffset at, CancellationToken cancellationToken);
+    Task<SummarySaved?> SaveGeneratedAsync(
+        GenerationTaskId task, ConversationId conversation, GeneratedSummary summary, int toSeq, IReadOnlyList<SummaryCoveredBranch> branches, SummaryVersionId? baseline, string model, DateTimeOffset at, CancellationToken cancellationToken);
 
     Task AdoptAsync(SummaryNodeId node, SummaryVersionId candidate, DateTimeOffset at, CancellationToken cancellationToken);
 
