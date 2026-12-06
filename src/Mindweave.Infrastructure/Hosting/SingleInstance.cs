@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 
 namespace Mindweave.Infrastructure.Hosting;
 
@@ -22,7 +23,7 @@ public enum SecondaryLaunchResult
 /// process dies, so a killed instance never leaves a stale lock behind. A named pipe carries activation
 /// requests from later launches to the holder.
 /// </summary>
-public sealed class SingleInstance : IAsyncDisposable
+public sealed partial class SingleInstance : IAsyncDisposable
 {
     private const byte ActivateRequest = 0x41;
     private const byte Acknowledge = 0x06;
@@ -79,6 +80,14 @@ public sealed class SingleInstance : IAsyncDisposable
     /// <summary>Asks the holder to come forward. Retries while the holder may still be starting its listener.</summary>
     public static async Task<SecondaryLaunchResult> SignalPrimaryAsync(AppPaths paths, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        // Windows lets only the process the user just started take the foreground, and that is this one, not the running
+        // instance. It hands its right on first, or a window that is open behind another one or minimized only flashes in
+        // the taskbar (cross-platform-7). A window hidden in the tray comes back either way.
+        if (OperatingSystem.IsWindows())
+        {
+            _ = AllowSetForegroundWindow(AnyProcess);
+        }
+
         var deadline = DateTime.UtcNow + timeout;
         while (true)
         {
@@ -288,4 +297,11 @@ public sealed class SingleInstance : IAsyncDisposable
             }
         }
     }
+
+    /// <summary><c>ASFW_ANY</c>: any process may take the foreground once.</summary>
+    private const int AnyProcess = -1;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(int processId);
 }
