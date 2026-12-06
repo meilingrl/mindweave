@@ -189,6 +189,13 @@ public sealed class UsageStatisticsService(IStatisticsStore store, IModelSetting
     public async Task<StatisticsReport> LoadAsync(WorkspaceId? workspace, UsagePeriod period, CancellationToken cancellationToken)
     {
         var clock = options.Time ?? time;
+        if (options.Zone is null)
+        {
+            // The machine's zone as it is now: .NET keeps the first one it read for the process, so a laptop that travelled
+            // with the app open kept counting days in the old zone (gap-unprompted-10).
+            TimeZoneInfo.ClearCachedData();
+        }
+
         var zone = options.Zone ?? clock.LocalTimeZone;
         var today = LocalCalendar.DayOf(clock.GetUtcNow(), zone);
         var (from, to) = Window(period, today);
