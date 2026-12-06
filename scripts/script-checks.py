@@ -317,5 +317,50 @@ class DailyBuildTests(unittest.TestCase):
             self.assertEqual(["./mindweave.db"], f.read().split())
 
 
+# Stands in for ssh: notes each call; the PowerShell clean-up fails as when a running test host holds a file.
+FAKE_SSH = """#!/bin/sh
+echo call >> "$FAKE_SSH_LOG"
+case "$*" in
+  *-EncodedCommand*) echo "Remove-Item: the file is in use" >&2; exit 1 ;;
+esac
+cat > /dev/null
+exit 0
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "windows.sh is driven from macOS")
+class WindowsSyncTests(unittest.TestCase):
+    """Low finding repo-scripts-7: a sync whose remote clean-up fails stops there and says so, without sending again."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = os.path.join(self.dir.name, "repo")
+        os.makedirs(os.path.join(self.repo, "scripts"))
+        with open(os.path.join(SCRIPTS, "windows.sh"), encoding="utf-8") as f:
+            script = f.read()
+        with open(os.path.join(self.repo, "scripts", "windows.sh"), "w", encoding="utf-8") as f:
+            f.write(script)
+        with open(os.path.join(self.repo, "a.txt"), "w", encoding="utf-8") as f:
+            f.write("a")
+        bin_dir = os.path.join(self.dir.name, "bin")
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, "ssh"), "w", encoding="utf-8") as f:
+            f.write(FAKE_SSH)
+        os.chmod(os.path.join(bin_dir, "ssh"), 0o755)
+        self.log = os.path.join(self.dir.name, "ssh.log")
+        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env = dict(own, PATH=bin_dir + os.pathsep + own["PATH"], FAKE_SSH_LOG=self.log,
+                        MINDWEAVE_WIN_LAN_HOST="", MINDWEAVE_WIN_SOCKS="", MINDWEAVE_WIN_HOST="fake")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, env=self.env, check=True)
+
+    def test_a_failed_clean_up_stops_the_sync_and_names_itself(self):
+        done = subprocess.run(["bash", "scripts/windows.sh", "sync"], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("could not clear", done.stderr)
+        with open(self.log, encoding="utf-8") as f:
+            self.assertEqual(1, len(f.read().split()), "the clean-up is not followed by a transfer or sent again")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
