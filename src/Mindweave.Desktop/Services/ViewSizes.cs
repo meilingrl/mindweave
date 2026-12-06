@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Preferences;
 
 namespace Mindweave.Desktop.Services;
@@ -7,7 +8,7 @@ namespace Mindweave.Desktop.Services;
 /// <summary>
 /// The zoom in effect (requirements §10.12 items 1–5, architecture §3.6): one scale for every window, set through the
 /// application resource <see cref="TransformKey"/> that each window's root content is laid out with. Read from its file
-/// when made, before the first window; kept there when changed.
+/// when made; put into effect by <see cref="ViewSizesInEffect.Apply"/> before the first window; kept there when changed.
 /// </summary>
 public sealed class Zoom : ObservableObject
 {
@@ -21,7 +22,6 @@ public sealed class Zoom : ObservableObject
     {
         _store = store;
         _percent = store.ReadZoom();
-        Apply(_percent);
     }
 
     /// <summary>One of <see cref="ZoomLevel.Steps"/>.</summary>
@@ -106,7 +106,6 @@ public sealed class TextSize : ObservableObject
     {
         _store = store;
         _pixels = store.ReadTextSize();
-        Apply(_pixels);
     }
 
     /// <summary>One of <see cref="TextSizeLevel.Steps"/>.</summary>
@@ -146,6 +145,21 @@ public sealed class TextSize : ObservableObject
             app.Resources["ReadingHeading3FontSize"] = Math.Round(18 * ratio);
             app.Resources["ReadingHeading4FontSize"] = Math.Round(16 * ratio);
         }
+    }
+}
+
+/// <summary>
+/// Puts a session's zoom and text size into the application's resources. They are read when the session is made, which at
+/// startup is before Avalonia runs (Program), and the resources belong to the UI thread: so the window applies them, on
+/// that thread, before it shows a session's first view (App) and again when a restore replaces the session (MainWindow).
+/// </summary>
+internal static class ViewSizesInEffect
+{
+    public static void Apply(IServiceProvider root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        Zoom.Apply(root.GetRequiredService<Zoom>().Percent);
+        TextSize.Apply(root.GetRequiredService<TextSize>().Pixels);
     }
 }
 

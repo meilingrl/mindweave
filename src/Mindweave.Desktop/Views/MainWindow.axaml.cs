@@ -24,7 +24,12 @@ public sealed partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(session);
         session.ViewDetaching += (_, _) => Content = null;
-        session.ViewReplaced += (_, _) => ShowView(session.RootViewModel);
+        session.ViewReplaced += (_, _) =>
+        {
+            // A restore makes a new session, with the zoom and text size read again (Services/ViewSizes.cs).
+            Services.ViewSizesInEffect.Apply(session.Root);
+            ShowView(session.RootViewModel);
+        };
     }
 
     /// <summary>

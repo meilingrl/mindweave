@@ -206,9 +206,12 @@ public sealed class ViewSizesUiTests
         await using var app = DesktopHarness.Create(services => services.AddSingleton<IViewSizeChoice>(new KeptSizes(125, 16)));
         try
         {
-            // As App does before the first window.
+            // The session was made with the kept sizes read; at startup that is before Avalonia runs, so nothing is applied yet.
             var zoom = app.Session.Root.GetRequiredService<Zoom>();
-            app.Session.Root.GetRequiredService<TextSize>();
+            Assert.Equal((double)TextSizeLevel.Default, Avalonia.Application.Current!.Resources[TextSize.FontSizeKey]);
+
+            // As App does before the first window.
+            ViewSizesInEffect.Apply(app.Session.Root);
             var window = app.ShowWindow(1100, 720);
             await app.StartWithWorkspaceAsync("火车");
             window.UpdateLayout();
