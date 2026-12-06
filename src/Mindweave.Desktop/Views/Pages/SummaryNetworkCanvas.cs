@@ -1254,18 +1254,31 @@ public sealed class SummaryNetworkCanvas : Control
             return;
         }
 
-        var covered = _page.Nodes
+        // A dot above the top edge can be carried under the band by the pan itself: the pan grows until none is.
+        var dots = _page.Nodes
             .Select(n => (Point: ScreenOf(n), Reach: SummaryNetworkLayout.DotFootprintRadius(n.Weight, n.HasSummary, n.HasOpenRing)))
-            .Where(d => d.Point.X + d.Reach > 0 && d.Point.X - d.Reach < Bounds.Width && d.Point.Y + d.Reach > 0 && d.Point.Y - d.Reach < band)
-            .Select(d => d.Point.Y - d.Reach)
+            .Where(d => d.Point.X + d.Reach > 0 && d.Point.X - d.Reach < Bounds.Width)
+            .Select(d => (Top: d.Point.Y - d.Reach, Bottom: d.Point.Y + d.Reach))
             .ToList();
-        if (covered.Count == 0)
+        var shift = 0.0;
+        while (true)
+        {
+            var under = dots.Where(d => d.Bottom + shift > 0 && d.Top + shift < band).Select(d => band + BandGap - d.Top).ToList();
+            if (under.Count == 0 || under.Max() <= shift)
+            {
+                break;
+            }
+
+            shift = under.Max();
+        }
+
+        if (shift <= 0)
         {
             return;
         }
 
         var v = Current;
-        _page.Session.Viewport = v with { CenterY = v.CenterY - ((band + BandGap - covered.Min()) / v.Zoom) };
+        _page.Session.Viewport = v with { CenterY = v.CenterY - (shift / v.Zoom) };
         InvalidateVisual();
     }
 

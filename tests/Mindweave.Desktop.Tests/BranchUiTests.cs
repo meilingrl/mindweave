@@ -299,6 +299,7 @@ public class BranchUiTests
         window.UpdateLayout();
         var notice = Find<Avalonia.Controls.TextBlock>(CurrentView(window), "SourceNotice");
         Assert.True(notice.IsEffectivelyVisible);
+        Screenshots.Capture(window, "fixes-3-source-notice");
         UiInput.Click(window, Find<Button>(CurrentView(window), "CloseSourceNoticeButton"));
         Assert.Null(parent.SourceNotice);
         window.UpdateLayout();
@@ -371,6 +372,7 @@ public class BranchUiTests
         Assert.True(answer.BranchButton.IsEffectivelyVisible);
         Assert.True(answer.BranchButton.IsEnabled);
         Assert.Equal(UiText.CreateBranch, BranchLabel(answer));
+        Screenshots.Capture(window, "fixes-1-branch-refused");
 
         // Held: the card stays, disabled, and says the branch is being made; a second click does nothing.
         branching.Refusal = null;
@@ -382,6 +384,7 @@ public class BranchUiTests
         Assert.True(answer.BranchButton.IsEffectivelyVisible);
         Assert.False(answer.BranchButton.IsEnabled);
         Assert.Equal(UiText.CreatingBranch, BranchLabel(answer));
+        Screenshots.Capture(window, "fixes-1-branch-creating");
         Assert.False(await root.CreateBranchAsync(Assert.IsType<Mindweave.Core.Branches.BranchSelection>(answer.CaptureSelection())));
         Assert.Equal(2, branching.Calls);
 

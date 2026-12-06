@@ -312,7 +312,7 @@ public class ArchiveUiTests
     {
         var failing = new FailingArchiveStore();
         await using var app = DesktopHarness.Create(s => s.AddSingleton<IConversationArchiveStore>(sp => failing.Wrap(ActivatorUtilities.CreateInstance<Infrastructure.Sqlite.SqliteArchiveStore>(sp))));
-        app.ShowWindow();
+        var window = app.ShowWindow();
         await app.StartWithConversationAsync(waitForTitle: true);
         var service = app.Services.GetRequiredService<ConversationService>();
         var second = await service.StartAsync(app.Workbench.CurrentWorkspace!.Id, "蒸汽机是谁发明的？", CancellationToken.None);
@@ -328,6 +328,8 @@ public class ArchiveUiTests
         await list.ArchiveSelectedCommand.ExecuteAsync(null);
         Assert.Equal(UiText.ArchivePartlyStored(1), list.SelectionNotice);
         Assert.Contains("已归档 1 个会话", list.SelectionNotice, StringComparison.Ordinal);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "fixes-9-archive-partly");
     }
 
     /// <summary>The real archive store, refusing writes as storage does while <see cref="Fail"/> is set.</summary>

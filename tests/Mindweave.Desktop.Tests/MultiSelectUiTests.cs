@@ -55,6 +55,7 @@ public class MultiSelectUiTests
         Assert.True(Find<Border>(Row(window, middle), "RowCheck").IsEffectivelyVisible);
         Assert.Contains("checked", Find<Border>(Row(window, middle), "RowCheck").Classes);
         Assert.True(Find<Border>(Row(window, leaf), "RowCheck").IsEffectivelyVisible);
+        Screenshots.Capture(window, "fixes-10-multi-select");
 
         ClickRow(window, leaf, Toggle);
         Assert.Equal([middle, leaf], Selected(list));

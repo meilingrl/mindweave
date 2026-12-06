@@ -56,6 +56,7 @@ public static partial class UiText
     /// <summary>The summary page's button; its accessible name and its options' heading say <see cref="ExportMarkdown"/>.</summary>
     public static string ExportMarkdownButton => T("Export…", "导出为 Markdown…");
     public static string ExportOmitSource => T("Leave out the source note", "不附来源说明");
+    public static string ExportDraftNote => T("Unsaved edit drafts aren’t included.", "未保存的编辑草稿不包含在内。");
     public static string ExportCandidateHint => T("A candidate version can’t be exported. Adopt it first.", "候选版本不能导出，请先采用。");
     public static string ExportOptionsHeading => T("Export as Markdown", "导出为 Markdown");
     public static string ExportRun => T("Choose a location and export…", "选择位置并导出…");

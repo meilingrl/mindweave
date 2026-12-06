@@ -228,6 +228,9 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
 
     private void OnWorkspacesChanged(object? sender, NotifyCollectionChangedEventArgs e) => _reload.Request();
 
+    /// <summary>How often the conversations' hints were turned off: a refresh reading across a change shows none.</summary>
+    private int _turnedOff;
+
     /// <summary>Any thread: turned off, the hints up for conversations of the open workspace go at once, not when their time is up.</summary>
     private void OnInWorkspaceChanged(object? sender, bool enabled)
     {
@@ -236,6 +239,7 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
             return;
         }
 
+        Interlocked.Increment(ref _turnedOff);
         _dispatcher.Post(() =>
         {
             foreach (var toast in Toasts.Where(t => t.Conversation is not null).ToList())
@@ -324,8 +328,12 @@ public sealed partial class WorkspaceNewsViewModel : ObservableObject, IDisposab
             WorkspaceId[] openThen = [.. justMarked
                 .Where(m => m.OpenThen is { } then && !found.Any(p => p.Key != then && p.Value.Contains(m.Conversation)))
                 .Select(m => m.OpenThen!.Value)];
+            var turnedOff = Volatile.Read(ref _turnedOff);
             inWorkspace = openThen.Length > 0 && await InWorkspaceAsync();
             titles = await TitlesAsync(Toasts.Where(t => t.Conversation is not null).Select(t => t.Workspace).Concat(inWorkspace ? openThen : []));
+
+            // Turned off while reading: the hints it took away are not brought back.
+            inWorkspace = inWorkspace && Volatile.Read(ref _turnedOff) == turnedOff;
         }
 #pragma warning disable CA1031 // A hint is never worth an error: keep the last one shown.
         catch (Exception swallowed)

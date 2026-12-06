@@ -176,6 +176,7 @@
               <StackPanel Name="ExportOptions" Width="300" Spacing="10">
                 <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.ExportOptionsHeading}" />
                 <CheckBox Name="ExportOmitSource" Content="{x:Static t:UiText.ExportOmitSource}" IsChecked="{Binding ExportOmitSource}" />
+                <TextBlock Name="ExportDraftNote" Classes="muted" FontSize="12" Text="{x:Static t:UiText.ExportDraftNote}" TextWrapping="Wrap" />
                 <!-- Secondary: the page keeps its one primary (back to the conversation) while the options are open. -->
                 <!-- Export takes the shown saved version only: never the candidate, never an unsaved edit (§8.3). -->
                 <TextBlock Name="ExportHint" Classes="warning" FontSize="12" Text="{Binding ExportHint}" TextWrapping="Wrap"

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Mindweave.Application.Storage;
 
 namespace Mindweave.Application.Preferences;
@@ -39,7 +40,7 @@ public interface INewsAlerts
 /// default. A choice is also held in memory once read or made, so a hint does not read storage each time and a choice
 /// that could not be written still holds until the application closes, as for the appearance.
 /// </summary>
-public sealed class NewsAlertsService(IPreferenceStore store) : INewsAlerts
+public sealed class NewsAlertsService(IPreferenceStore store, ILogger<NewsAlertsService> logger) : INewsAlerts
 {
     public const string SoundKey = "news.sound";
 
@@ -62,7 +63,7 @@ public sealed class NewsAlertsService(IPreferenceStore store) : INewsAlerts
     public Task SetInWorkspaceAsync(bool enabled, CancellationToken cancellationToken)
     {
         var setting = _inWorkspace.SetAsync(enabled, cancellationToken);
-        InWorkspaceChanged?.Invoke(this, enabled);
+        Notify.All(InWorkspaceChanged, this, enabled, logger);
         return setting;
     }
 

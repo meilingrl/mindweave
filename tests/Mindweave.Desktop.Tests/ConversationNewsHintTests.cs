@@ -302,6 +302,7 @@ public class ConversationNewsHintTests
         Assert.InRange(news.Toasts.Count, 1, 2);
         Assert.Equal(last, news.Toasts[^1].Conversation);
         Assert.InRange(stack.Bounds.Height, 1, content.Bounds.Height / 3);
+        Screenshots.Capture(window, "fixes-6-hints-small-window");
 
         // A taller window has room for three again.
         window.Height = 720;

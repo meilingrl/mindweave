@@ -738,6 +738,7 @@ public class SummaryLinksUiTests
             var dot = canvas.PaintNodes().Single(n => n.Node.Id == root);
             return dot.Center.Y - dot.Radius >= bottom;
         });
+        Screenshots.Capture(window, "fixes-4-link-picking");
         Assert.All(canvas.PaintNodes().Where(n => n.Center.X > 0 && n.Center.X < canvas.Bounds.Width), n => Assert.True(n.Center.Y - n.Radius >= bottom || n.Center.Y + n.Radius <= 0, n.Node.ShortTitle));
 
         // The click now lands on the dot, not on the line: it is refused as itself, and picking goes on.
