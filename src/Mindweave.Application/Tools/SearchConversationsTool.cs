@@ -124,6 +124,7 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
             $"Searching for \"{query}\" found {Plural(shown.Count, "passage", "passages")} in other conversations (when relying on one, write its number):\n",
             string.Create(CultureInfo.InvariantCulture, $"检索“{query}”在其他会话中找到 {shown.Count} 个片段（依据某个片段时写它的编号）：\n")));
         var sources = new List<RunSource>();
+        var findings = new List<ToolFinding>();
         foreach (var (source, passage) in shown)
         {
             var number = scope.Sources.NumberFor(MessageKey(source.Message));
@@ -135,12 +136,15 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
                 .Append(passage.Excerpt)
                 .Append('\n');
 
-            // The 出处 is the passage as found; its target opens the conversation at the message (MessagePlace).
+            // The 出处 is the passage as found; its target opens the conversation at the message (MessagePlace). The step
+            // links to it the same way: a resource part whose ID is the place, so a version that does not read it shows no link.
+            var place = new MessagePlace(source.Conversation, source.Message, passage.Start, passage.End).ToString();
             sources.Add(new RunSource(number, null, title, default, start, text.Length, source.CreatedAt, IsPage: false)
             {
                 Kind = CitationKind.Material,
-                Target = new MessagePlace(source.Conversation, source.Message, passage.Start, passage.End).ToString(),
+                Target = place,
             });
+            findings.Add(new ToolFinding(ToolFindingKind.ResourcePart, place, title, number));
         }
 
         var result = text.ToString().TrimEnd();
@@ -148,7 +152,7 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
             result,
             T("Found " + Plural(shown.Count, "passage", "passages"), $"找到 {shown.Count} 个片段") + SearchSummariesTool.MeaningNote(found.Outcome),
             ResourceProvenance.Workspace,
-            [])
+            findings)
         {
             Numbers = [.. sources.Select(s => s.Number)],
             Stored = id => scope.Sources.Register(id, result, sources.Select(s => s with { Resource = id, End = Math.Min(s.End, result.Length) })),
