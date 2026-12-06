@@ -15,14 +15,15 @@ US$5.
 | [rerun-1.md](rerun-1.md), [rerun-2.md](rerun-2.md) (and .json) | The six scenarios that missed checks, twice more, run prompt 5 |
 | [deepseek-flash-run6.md](deepseek-flash-run6.md) (and .json) | Full evaluation, run prompt 6 |
 | [follow-up-fixed-1.md](follow-up-fixed-1.md) to [-6](follow-up-fixed-6.md) (and .json) | follow-up six times with the earlier-search fix |
-| [deepseek-flash-final.md](deepseek-flash-final.md) (and .json) | Full evaluation with every change of this work |
+| [deepseek-flash-final.md](deepseek-flash-final.md) (and .json) | Full evaluation with every change of parts 1–3 |
+| [deepseek-flash-request-shape.md](deepseek-flash-request-shape.md) (and .json) | Full evaluation after the fixes of part 4 |
 
 ## Cost
 
 At deepseek-flash's peak list price (US$0.30 in, 1.20 out per million tokens; cached input counted at full price, so an
-upper bound): the three full evaluations 0.098, 0.099 and 0.101, the reruns 0.043, the 13 single `attachment-short` runs 0.007, the
+upper bound): the four full evaluations 0.098, 0.099, 0.101 and 0.107, the reruns 0.043, the 13 single `attachment-short` runs 0.007, the
 six follow-up runs 0.028. The capability checks on four services and the probes of the relay: at most about 0.05 at
-generous prices for Kimi, GPT-6 and Qwen. The real-model MCP checks on three services: about 0.01. **About US$0.44 in
+generous prices for Kimi, GPT-6 and Qwen. The real-model MCP checks on three services: about 0.01. **About US$0.55 in
 all.**
 
 ## 1. Capability presets on Chat Completions
@@ -57,7 +58,7 @@ Findings:
 | Run prompt 6 | 6 | 83 / 86 | 19 / 21 | 21 / 21 | 0.099 |
 | Final, every change | 6 | 86 / 86 | 21 / 21 | 21 / 21 | 0.101 |
 
-The final run's one limit reached is `limit-two`, whose limit is the point. Twice (the first and the final run) the test host
+The final run's one limit reached is `limit-two`, whose limit is the point. Three times (the first, the final and the last run) the test host
 ended with "crashed with exit code 0" after the report was written whole, so `scripts/real-api.sh eval` exits with 1; the
 reports are complete. Not looked into.
 
@@ -104,8 +105,36 @@ have added 1 (two-readings) and 1 (no-info) to the first, and 1 (no-info) to the
 load. Proposed in requirements v0.57 for the owner to confirm, and built: a local command has 2 minutes to start; an
 address keeps 30 seconds (`McpServerTests`).
 
+## 4. Health-check fixes added to this line
+
+Three rows the dispatcher gave this line on 2026-12-07, each with a test that failed before its fix:
+
+- **ai-client-8** (low triage of 2026-11-12): Chat Completions sent a context summary as a `system` message in the middle of
+  the conversation, which strict chat templates refuse (llama.cpp with `--jinja`, LM Studio, some vLLM templates). It now
+  sends one system message, first: leading system turns are joined, and a later one goes before the text of the next
+  question. Messages put a later one after the question; it now goes before it. Responses sends it as a developer
+  message, which that protocol takes anywhere, and is unchanged.
+- **requirements-6** (same triage): with a tight budget, the planner could summarize the branch's last exchange while the
+  parent's older turns were still sent whole. It now summarizes the farthest first: the conversations above in chain
+  order, then this one, each with its closed runs before its tail.
+- **C2-3** (health check 0.7): the transport moved out of the Chat Completions adapter into `AiHttp`, with transport tests
+  over all three protocols. Two of the three gaps were open and are closed: a 200 whose body is JSON fails with the
+  relay's message in Messages and Responses too, and a refused output limit is sent once more within the stated limit
+  (Anthropic's "65536 > 32000" form read as well). The third, an error body read without the first-byte limit, had been
+  closed before. Left: listing models in a `ModelCatalog` of its own, which needs a glossary row in architecture §2.3
+  first.
+
+The first two change what the model is sent, so the evaluation ran again on them:
+
+| Run | Checks | Scenarios fully passing | Answers complete | Cost |
+| --- | --- | --- | --- | --- |
+| Final, before these three | 86 / 86 | 21 / 21 | 21 / 21 | 0.101 |
+| [After these three](deepseek-flash-request-shape.md) | 86 / 86 | 21 / 21 | 21 / 21 | 0.107 |
+
 ## Not covered
 
 - OpenAI's own service (no key), SiliconFlow, `deepseek-chat`.
 - Old SSE MCP servers; MCP servers that need a token; Windows.
+- A strict local server (llama.cpp with `--jinja`, LM Studio) with a compressed branch: ai-client-8 is checked on the request
+  body only.
 - The evaluation ran on deepseek-flash only; the other models were checked on the capability and MCP checks.
