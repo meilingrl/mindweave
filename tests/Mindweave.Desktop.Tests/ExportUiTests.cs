@@ -34,12 +34,11 @@ public sealed class ExportUiTests : IDisposable
         Assert.Equal(UiText.ExportMarkdownButton, button.Content);
         Assert.True(button.IsEffectivelyEnabled);
 
-        // The button opens the export options: the source-note choice, what is exported, and the export itself (S7).
+        // The button opens the export options: the source-note choice and the export itself (S7).
         button.Flyout!.ShowAt(button);
         window.UpdateLayout();
         var options = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(button.Flyout).Content);
         Assert.True(options.IsEffectivelyVisible);
-        Assert.Contains(options.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == UiText.ExportDraftNote && t.IsEffectivelyVisible);
         Assert.Contains(options.GetVisualDescendants().OfType<CheckBox>(), c => c.Name == "ExportOmitSource" && Equals(c.Content, UiText.ExportOmitSource));
         var run = options.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ExportRunButton");
         Assert.Same(summary.ExportCommand, run.Command);

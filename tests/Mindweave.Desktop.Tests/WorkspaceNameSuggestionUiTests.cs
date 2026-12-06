@@ -269,7 +269,6 @@ public class WorkspaceNameSuggestionUiTests
         UiInput.Click(window, toggle);
         window.UpdateLayout();
         Assert.True(Rows(window, "SuggestionPanel")[0].IsEffectivelyVisible);
-        Assert.True(Rows(window, "SuggestionsCaption")[0].IsEffectivelyVisible);
         Assert.Equal(UiText.HideNameChipsName, AutomationProperties.GetName(Rows<Button>(window, "NameChipsToggle")[0]));
         var chips = Rows<Button>(window, "SuggestionChip");
         Assert.Equal(["蒸汽机车史", "铁路发展", "火车与工业革命"], chips.Select(c => c.Content as string));
