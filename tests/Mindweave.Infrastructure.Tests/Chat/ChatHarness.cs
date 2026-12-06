@@ -222,7 +222,7 @@ internal sealed class ChatHarness : IAsyncDisposable
 
     public string DatabasePath => _dir.Paths.DatabasePath;
 
-    /// <summary>The smallest context window a model is saved with here (the app's floor before 2026-12-06).</summary>
+    /// <summary>The smallest context window a model is saved with here (the app's floor before 2026-12-06), below the app's.</summary>
     public const int SmallestContextWindow = 2_000;
 
     public static async Task<ChatHarness> StartAsync(

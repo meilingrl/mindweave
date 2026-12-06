@@ -65,10 +65,11 @@ public sealed record ModelSettingsInput(
     public ModelKind Kind { get; init; } = ModelKind.Chat;
 
     /// <summary>
-    /// The smallest context window a chat model is saved with (owner's decision 2026-12-06): below it a question with its
-    /// quotes, recent turns and context summaries no longer fits. The one place of this number.
+    /// The smallest context window a chat model is saved with (owner's decision 2026-12-06, set at 4,096 on 2026-12-07):
+    /// below it a question with its quotes, recent turns and context summaries no longer fits, while the small local models
+    /// people run (4,096 is a common default) still do. The one place of this number.
     /// </summary>
-    public const int MinContextWindow = 16_000;
+    public const int MinContextWindow = 4_096;
 
     public const int MaxContextWindow = 10_000_000;
 

@@ -21,7 +21,7 @@ public class ContextUiTests
     [AvaloniaFact]
     public async Task Earlier_conversation_sent_as_a_summary_is_said_in_the_context_details_not_under_the_answer()
     {
-        await using var app = DesktopHarness.Create(s => s.AddSingleton(SmallContexts));
+        await using var app = DesktopHarness.Create();
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车");
         await SmallModelAsync(app);
@@ -67,7 +67,7 @@ public class ContextUiTests
     [AvaloniaFact]
     public async Task While_older_turns_are_summarized_the_answer_says_so_then_thinks_then_streams()
     {
-        await using var app = DesktopHarness.Create(s => s.AddSingleton(SmallContexts));
+        await using var app = DesktopHarness.Create();
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车");
         await SmallModelAsync(app);
@@ -131,7 +131,7 @@ public class ContextUiTests
     [AvaloniaFact]
     public async Task A_question_too_large_for_the_model_is_refused_with_a_way_to_settings()
     {
-        await using var app = DesktopHarness.Create(s => s.AddSingleton(SmallContexts));
+        await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await SmallModelAsync(app);
         app.ShellPage.Conversations.NewCommand.Execute(null);
@@ -166,13 +166,13 @@ public class ContextUiTests
         Assert.Equal(UiText.SettingsProblem(ModelSettingsProblem.InvalidContextWindow), model.Status);
 
         // Owner's decision 2026-12-06: a chat model with a smaller context is refused, and the settings say why.
-        model.ContextWindow = "15,999";
+        model.ContextWindow = "4,095";
         await model.SaveCommand.ExecuteAsync(null);
         Assert.True(model.StatusIsError);
         Assert.Equal(UiText.SettingsProblem(ModelSettingsProblem.ContextWindowTooSmall), model.Status);
         Assert.Contains(ModelSettingsInput.MinContextWindow.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), model.Status, StringComparison.Ordinal);
 
-        model.ContextWindow = "16,000";
+        model.ContextWindow = "4,096";
         await model.SaveCommand.ExecuteAsync(null);
         Assert.False(model.StatusIsError);
 
@@ -194,15 +194,12 @@ public class ContextUiTests
 
         var models = app.Services.GetRequiredService<ModelSettingsService>();
         await models.SaveAsync(
-            new ModelSettingsInput("fake", "https://fake.example/v1", "embed", "sk-test", ContextWindowTokens: 8_192) { Kind = Core.Models.ModelKind.Embedding },
+            new ModelSettingsInput("fake", "https://fake.example/v1", "embed", "sk-test", ContextWindowTokens: 1_024) { Kind = Core.Models.ModelKind.Embedding },
             CancellationToken.None);
 
         var saved = Assert.Single(await models.ListAsync(CancellationToken.None), m => m.Model == "embed");
-        Assert.Equal(8_192, saved.Capabilities.ContextWindowTokens);
+        Assert.Equal(1_024, saved.Capabilities.ContextWindowTokens);
     }
-
-    /// <summary>A few short messages fill a 12,000-token context; the app refuses one that small when saved (2026-12-06).</summary>
-    private static readonly ModelSettingsOptions SmallContexts = new() { MinContextWindow = 12_000 };
 
     private static Task SmallModelAsync(DesktopHarness app) =>
         app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
