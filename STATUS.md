@@ -5,7 +5,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 ## In progress
 
 - 0.8.x has a dispatcher session of its own (from 2026-12-06). You chose three lines to run at once (2026-12-06), each in its own task worktree (`git worktree list`):
-  - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2), from step 1;
+  - search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md) §7, D2): step 1 is in (0.8.3, migration v28); step 2, your own search with passages below the titles, is next;
   - zoom, font size and other UI details, the requirements change first, for you to confirm;
   - ask from anywhere on Windows, a trial branch: it may fail, and it is not merged without you.
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
@@ -16,7 +16,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
-2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migration v27 reaches your data at the next publish.
+2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 and v28 reach your data at the next publish.
 3. **0.8.x, then 0.9.0: the first stable, complete and optimized version.**
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)).
    - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches).
@@ -80,6 +80,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - The diagnostics page (0.6.40): on Windows; a real window and save panel; a real log of 14 days.
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
+- Search by meaning step 1 (0.8.3): a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data (`scripts/daily.sh trial`); Windows.
 - Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
 - The details of a dot in the summary network (0.7.24, D-063): on Windows, where Microsoft YaHei has other line metrics; English in a real window; the hand test, which you passed over after approving the look.
@@ -109,7 +110,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | e108b36 (0.8.0, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1813 + 33 skipped, Desktop 2 shards 1333 with 157 skipped, the format check; 0 failed |
+| macOS full run | f76d52b (0.8.3, before its merge) | 2026-12-06 | Core 962, Architecture 47, Infrastructure 1847 + 33 skipped, Desktop 2 shards 1340 with 161 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

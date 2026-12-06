@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.3 · 2026-12-06
+
+- Added: search by meaning, step 1: the setting "Model for search by meaning" (语义检索), empty by default, which leaves search as it was; each saved model is a chat model or an embedding model ([ask-anywhere.md](design/ask-anywhere.md) §7, D2; migration v28)
+- Added: with the setting on, summaries and attachment chunks are indexed in the background, and "search summaries" and "search attachments" rank by keyword and meaning; the step details say when meaning was used or was not available
+- Added: embedding requests count in the usage statistics under "Search by meaning"
+- Try: `scripts/daily.sh trial`, then Settings › Model connection › Add connection, kind Embedding model (for example Ollama `bge-m3` on this computer), save it and choose it under "Search by meaning"
+- Not verified: a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data; Windows; the questions and answers of conversations are not indexed yet (step 2)
+
 ## 0.8.2 · 2026-12-06
 
 - Documents: architecture §15.5, the answer instructions carry the matching recaps with their key points, three matches in all, confirmed by you; STATUS.md names the three lines you chose for 0.8.x and says the Windows CI timeouts are fixed when one shows its cause
