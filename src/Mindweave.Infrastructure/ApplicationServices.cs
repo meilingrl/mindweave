@@ -105,8 +105,11 @@ public static class ApplicationServices
         services.AddSingleton<Application.MeaningSearch.IMeaningIndex>(sp => sp.GetRequiredService<Application.MeaningSearch.MeaningIndex>());
         services.TryAddSingleton(new Application.MeaningSearch.MeaningSearchOptions());
         services.AddSingleton<Application.MeaningSearch.MeaningSearchService>();
+        services.AddSingleton<Application.MeaningSearch.PassageSearch>();
+        services.AddSingleton<Application.MeaningSearch.IPassageSearch>(sp => sp.GetRequiredService<Application.MeaningSearch.PassageSearch>());
         services.AddSingleton<Application.Tools.ITool, Application.Tools.SearchAttachmentsTool>();
         services.AddSingleton<Application.Tools.ITool, Application.Tools.SearchSummariesTool>();
+        services.AddSingleton<Application.Tools.ITool, Application.Tools.SearchConversationsTool>();
         services.AddSingleton<Application.Tools.ITool, Application.Tools.WebSearchTool>(sp => new Application.Tools.WebSearchTool(sp.GetRequiredService<IWebSearchSettings>()));
         services.AddSingleton<Application.Tools.ITool, Application.Tools.FetchPageTool>(sp => new Application.Tools.FetchPageTool(sp.GetRequiredService<Application.Tools.IWebPageFetcher>()));
         services.AddSingleton<WebSearchSettingsService>();

@@ -1,4 +1,5 @@
 using Mindweave.Testing;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
@@ -191,7 +192,7 @@ public class UnexpectedFailureTests
         Assert.Equal(MessageState.Failed, answer.State);
         Assert.Equal(GenerationErrorKind.InvalidResponse, answer.ErrorKind);
         Assert.Equal("说到一半", answer.Text);
-        Assert.Contains("without finishing", answer.ErrorDetail, StringComparison.Ordinal);
+        Assert.Contains(Bilingual.T("without finishing", "回答完成之前"), answer.ErrorDetail, StringComparison.Ordinal);
     }
 
     /// <summary>Health check 2026-11-12, tests-2: an internal request answered with nothing is not used.</summary>

@@ -127,6 +127,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _summaries.Changed += OnSummaryChanged;
         _recaps.Changed += OnRecapsChanged;
 
+        _passageFocus = route.Passage is { Message: not null } passage ? passage : null;
         Loaded = LoadFirstAsync(route.SourceOf, route.Ask is { } ask && ask.Conversation == Id ? ask : null);
     }
 
@@ -157,6 +158,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     internal Task Marking { get; private set; } = Task.CompletedTask;
 
     private BranchSource? _sourceFocus;
+
+    private PassageFocus? _passageFocus;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -191,9 +194,15 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     [ObservableProperty]
     public partial bool IsUnexplored { get; private set; }
 
-    /// <summary>Shown when the source passage could not be located exactly (MW-C13); never replaced by a text search.</summary>
+    /// <summary>
+    /// Shown when the source passage could not be located exactly (MW-C13); never replaced by a text search. It stays until
+    /// the reader closes it (gap-branch-anchor-3).
+    /// </summary>
     [ObservableProperty]
     public partial string? SourceNotice { get; set; }
+
+    [RelayCommand]
+    private void CloseSourceNotice() => SourceNotice = null;
 
     /// <summary>Why creating a branch was refused, if it was.</summary>
     [ObservableProperty]
@@ -314,16 +323,50 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     /// </summary>
     public BranchSource? TakeSourceFocus() => Interlocked.Exchange(ref _sourceFocus, null);
 
-    /// <summary>Creates a branch from a selection the view captured, then opens it unless the reader went elsewhere meanwhile.</summary>
-    public async Task CreateBranchAsync(BranchSelection selection)
+    /// <summary>
+    /// The passage a search found that this page was opened to show (requirements §10.11.3, item 6). Taken once, as
+    /// <see cref="TakeSourceFocus"/> is.
+    /// </summary>
+    public PassageFocus? TakePassageFocus() => Interlocked.Exchange(ref _passageFocus, null);
+
+    /// <summary>
+    /// Creates a branch from a selection the view captured, then opens it unless the reader went elsewhere meanwhile. While
+    /// the write runs the page says so (<see cref="IsCreatingBranch"/>) and a second request is ignored. True when created.
+    /// </summary>
+    public async Task<bool> CreateBranchAsync(BranchSelection selection)
     {
-        var outcome = await _conversations.CreateBranchAsync(Id, selection, CancellationToken.None);
+        if (IsCreatingBranch)
+        {
+            return false;
+        }
+
+        IsCreatingBranch = true;
+        BranchNotice = null;
+        BranchOutcome outcome;
+        try
+        {
+            outcome = await _conversations.CreateBranchAsync(Id, selection, CancellationToken.None);
+        }
+        finally
+        {
+            IsCreatingBranch = false;
+        }
+
         BranchNotice = outcome.Rejection is { } rejection ? UiText.BranchRejected(rejection) : null;
         if (outcome.Accepted)
         {
             _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(outcome.Child)) { From = this });
         }
+
+        return outcome.Accepted;
     }
+
+    /// <summary>A branch from a selection is being written; the selection's card says so until the outcome is known.</summary>
+    [ObservableProperty]
+    public partial bool IsCreatingBranch { get; private set; }
+
+    /// <summary>The view could not turn the selection into a branch request: said on the page instead of the click doing nothing.</summary>
+    public void ReportSelectionNotCaptured() => BranchNotice = UiText.SelectionCannotBranch;
 
     /// <summary>新建分支: a branch that continues from the end of this conversation; it opens unless the reader went elsewhere meanwhile.</summary>
     [RelayCommand]
@@ -503,12 +546,22 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private void OpenToolResult(Core.Resources.ResourceId result, string title) => Composer.Open(AttachmentChip.ForToolResult(result, title, Composer.Open));
 
     /// <summary>A summary a tool found: navigation, like opening it from the network.</summary>
-    /// <summary>A 出处 opens the viewer at its passage (requirements §10.4.5); a summary's opens the summary, as from the network (L11).</summary>
+    /// <summary>
+    /// A 出处 opens the viewer at its passage (requirements §10.4.5); a summary's opens the summary, as from the network (L11);
+    /// a passage of another conversation opens that conversation at it.
+    /// </summary>
     private void OpenCitation(Core.Conversations.CitationBlock citation)
     {
         if (citation.Kind == Core.Conversations.CitationKind.Summary && Guid.TryParseExact(citation.Target, "D", out var node))
         {
             OpenSummary(new Core.Summaries.SummaryNodeId(node));
+            return;
+        }
+
+        // A passage found in another conversation opens that conversation at it, highlighted, as from the user's search.
+        if (citation.Kind == Core.Conversations.CitationKind.Material && Core.Conversations.MessagePlace.Parse(citation.Target) is { } place)
+        {
+            _navigator.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(place.Conversation, Passage: new PassageFocus(place.Message, place.Start, place.End))));
             return;
         }
 
@@ -519,7 +572,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _navigator.Navigate(new NavigationRequest(MainSection.SummaryNetwork, new SummaryRoute(node)));
 
     [RelayCommand]
-    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings));
+    private void OpenSettings() => _navigator.Navigate(new NavigationRequest(MainSection.Settings, SettingsHomeRoute.Instance));
 
     /// <summary>The page left every stack; tests check pages of deleted content were released.</summary>
     internal bool IsDisposed => _disposed;

@@ -56,6 +56,8 @@ public sealed partial class App : Avalonia.Application
             // The session's providers are looked up each time: switching the language replaces the view, and a restore in
             // the app (2026-11-12) replaces both; quitting goes through the current view.
             var session = _host.Session;
+            // Zoom and text size apply from the first screen (requirements §10.12 item 11).
+            ViewSizesInEffect.Apply(session.Root);
             var window = new MainWindow { DataContext = session.RootViewModel };
             window.Follow(session);
             desktop.MainWindow = window;

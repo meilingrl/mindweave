@@ -335,4 +335,17 @@
   <Style Selector="TextBlock.permission-state.allowed">
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>
+  <!-- Zoom and text size (requirements §10.12): a step down, the value, a step up. -->
+  <Style Selector="Button.stepper">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.stepper-value">
+    <Setter Property="MinWidth" Value="56" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
 </Styles>

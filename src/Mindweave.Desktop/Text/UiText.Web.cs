@@ -66,6 +66,12 @@ public static partial class UiText
         _ => string.Empty,
     };
 
+    /// <summary>A 出处 the model found in another conversation of the workspace (检索会话): its title, and where it is.</summary>
+    public static string ConversationCitationLabel(string title) =>
+        title.Length == 0 ? T("A conversation", "一个会话") : T($"Conversation “{title}”", $"会话《{title}》");
+
+    public static string AnotherConversationPlace => T("Another conversation in this workspace", "本工作区的另一个会话");
+
     public static string OpenInBrowser => T("Open in browser", "在浏览器中打开");
     public static string OpenInBrowserConfirm => T("This address will open in your system browser:", "将在系统浏览器中打开这个地址：");
     public static string OpenInBrowserGo => T("Open", "打开");
@@ -73,7 +79,9 @@ public static partial class UiText
     public static string WebSourceUntrusted => T("From the web; the content is not trusted", "来自网络，内容不可信");
 
     public static string WebSearchSettingsTitle => T("Web search", "网络搜索");
-    public static string WebSearchSettingsIntro => T("With a search service set up, the model can search the web, read web pages and mark citations in its answers. The key is kept in the system credential store.", "设置搜索服务后，模型可以搜索网络、读取网页，并在回答中标出出处。密钥保存在系统凭据中。");
+    public static string WebSearchSettingsIntro => T(
+        "Lets the model search and read the web. The key stays in the system credential store.",
+        "让模型搜索和读取网页。密钥保存在系统凭据中。");
     public static string WebSearchService => T("Search service", "搜索服务");
     public static string WebSearchKey => T("Key", "密钥");
     public static string WebSearchKeySet => T("Set", "已设置");

@@ -21,9 +21,10 @@ public static class RunPrompt
     /// The version of the run instructions (the "run" prompt files and the tool lines below); raise it whenever the text
     /// changes. Writing the English text (docs/design/bilingual-ui.md §5) left the Chinese text, and so the version, as it was.
     /// Version 4 (reply quality, Q6): the stop, refine, search-term and source lines, and naming an attachment without a
-    /// number; what the app is moved to the answer instructions.
+    /// number; what the app is moved to the answer instructions. Version 5 (search by meaning, step 3): the line for
+    /// search_conversations.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>What each built-in tool is for; a third-party tool is described by its own definition.</summary>
     private static string? UseOf(string tool) => tool switch
@@ -34,6 +35,9 @@ public static class RunPrompt
         SearchSummariesTool.ToolName => T(
             "summaries the user saved before; use it first when the question is about something the user learned or organized before; what it finds takes precedence, with no need to check it again on the web.",
             "用户以前保存的总结；问到用户之前学过、整理过的内容时先用它，查到了就以它为准，不必再上网核实。"),
+        SearchConversationsTool.ToolName => T(
+            "questions and answers of the user's other conversations in this workspace; use it when the question is about something discussed before that no summary covers.",
+            "本工作区用户其他会话里的提问与回答；问到以前讨论过、总结里没有的内容时使用。"),
         WebSearchTool.ToolName => T(
             "use it for recent information, or information not in the local material; include the topic in the search terms.",
             "需要最新的、或本地材料里没有的信息时使用；检索词带上主题。"),

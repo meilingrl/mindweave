@@ -53,10 +53,7 @@
               </ItemsControl>
             </StackPanel>
           </Border>
-          <StackPanel Spacing="4">
-            <TextBlock Name="ManualBackupLeavesOut" Classes="caption" Text="{x:Static t:UiText.ManualBackupLeavesOut}" TextWrapping="Wrap" />
-            <TextBlock Name="ManualBackupNotAutomatic" Classes="caption" Text="{x:Static t:UiText.ManualBackupNotAutomatic}" TextWrapping="Wrap" />
-          </StackPanel>
+          <TextBlock Name="ManualBackupLeavesOut" Classes="caption" Text="{x:Static t:UiText.ManualBackupLeavesOut}" TextWrapping="Wrap" />
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

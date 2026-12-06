@@ -45,18 +45,22 @@ public sealed record BranchRecap(string KeyPoints, string? Questions)
 /// </summary>
 /// <summary>
 /// One row of the 出处 list under an answer (requirements §10.4.5): number, title, real address, when fetched; for the app's
-/// own material (L11) 附件《…》、材料《…》 or 总结《…》 and where it is, without an address or a time.
+/// own material (L11) 附件《…》、材料《…》、会话《…》 or 总结《…》 and where it is, without an address or a time.
 /// </summary>
 public sealed record CitationItem(CitationBlock Block, CommunityToolkit.Mvvm.Input.IRelayCommand Open)
 {
     public string Number => $"[{Block.Number}]";
 
-    public string Title => UiText.CitationLabel(Block.Kind, Block.Title);
+    public string Title => InConversation ? UiText.ConversationCitationLabel(Block.Title) : UiText.CitationLabel(Block.Kind, Block.Title);
 
     /// <summary>The real address; for local material, where it is (the row's tooltip either way).</summary>
     public string Address => Block.Url?.AbsoluteUri ?? Meta;
 
-    public string Meta => Block.Url is { } url ? UiText.CitationMeta(url, Block.FetchedAt) : Block.Resource is null && Block.Title.Length == 0 ? UiText.NotIncluded : UiText.CitationPlace(Block.Kind);
+    public string Meta => Block.Url is { } url ? UiText.CitationMeta(url, Block.FetchedAt) : Block.Resource is null && Block.Title.Length == 0 ? UiText.NotIncluded
+        : InConversation ? UiText.AnotherConversationPlace : UiText.CitationPlace(Block.Kind);
+
+    /// <summary>A passage the model found in another conversation (检索会话): its target is the message's place.</summary>
+    private bool InConversation => Block.Kind == CitationKind.Material && MessagePlace.Parse(Block.Target) is not null;
 
     /// <summary>A received citation of the sharer's own material is plain text (docs/design/sharing-import.md §3).</summary>
     public bool CanOpen => Block.CanBeOpened;

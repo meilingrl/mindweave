@@ -47,6 +47,7 @@ public sealed partial class RootView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
+        _topLevel?.AddHandler(KeyDownEvent, OnZoomKeyDown, RoutingStrategies.Tunnel);
         _topLevel?.AddHandler(KeyDownEvent, OnPromptKeyDown, RoutingStrategies.Tunnel);
 
         // On the window too: the empty parts of a page are the window's own, and a file can be dropped there.
@@ -64,7 +65,9 @@ public sealed partial class RootView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _topLevel?.RemoveHandler(KeyDownEvent, OnZoomKeyDown);
         _topLevel?.RemoveHandler(KeyDownEvent, OnPromptKeyDown);
+        Zoomed = null;
         _topLevel?.RemoveHandler(TextInputEvent, OnPromptTextInput);
         _topLevel?.RemoveHandler(DragDrop.DragEnterEvent, OnDragOver);
         _topLevel?.RemoveHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -104,7 +107,7 @@ public sealed partial class RootView : UserControl
             : null;
 
     /// <summary>The prompts, in drawing order: a later one is drawn over an earlier one.</summary>
-    private IEnumerable<Border> Scrims => ((Panel)Content!).Children.OfType<Border>().Where(b => b.Classes.Contains("dialog-scrim"));
+    private IEnumerable<Border> Scrims => ((Panel)ZoomRoot.Child!).Children.OfType<Border>().Where(b => b.Classes.Contains("dialog-scrim"));
 
     /// <summary>The prompt drawn on top, if any is open.</summary>
     private Border? TopPrompt => Scrims.LastOrDefault(s => s.IsVisible);
@@ -157,6 +160,67 @@ public sealed partial class RootView : UserControl
 
         var controls = prompt.GetVisualDescendants().OfType<Control>().Where(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
         (controls.OfType<Button>().FirstOrDefault(b => b.IsDefault) ?? controls.FirstOrDefault())?.Focus();
+    }
+
+    /// <summary>
+    /// ⌘+ (also ⌘=), ⌘− and ⌘0, Ctrl on Windows and Linux, with the keypad's + and − too (requirements §10.12 item 3):
+    /// caught on the way down, before the focused control, so they work while typing in a box and over a prompt.
+    /// </summary>
+    private void OnZoomKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not ViewModels.RootViewModel { Zoom: { } zoom } || ZoomKeys.Match(e.Key, e.KeyModifiers) is not { } change)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Zoomed = zoom;
+        zoom.ByKey(() => change(zoom));
+    }
+
+    private Services.Zoom? _zoomed;
+    private Avalonia.Threading.DispatcherTimer? _zoomPercentTimer;
+
+    /// <summary>The zoom whose key changes this view shows; set on the first key, so a view that never zooms never listens.</summary>
+    private Services.Zoom? Zoomed
+    {
+        set
+        {
+            if (ReferenceEquals(_zoomed, value))
+            {
+                return;
+            }
+
+            if (_zoomed is not null)
+            {
+                _zoomed.ChangedByKey -= OnZoomChangedByKey;
+            }
+
+            _zoomed = value;
+            if (_zoomed is not null)
+            {
+                _zoomed.ChangedByKey += OnZoomChangedByKey;
+            }
+        }
+    }
+
+    /// <summary>Shows the new percentage; a further key restarts the time, after which it fades (Styles/Motion.axaml).</summary>
+    private void OnZoomChangedByKey(object? sender, EventArgs e)
+    {
+        if (sender is not Services.Zoom zoom)
+        {
+            return;
+        }
+
+        ZoomPercentText.Text = UiText.ZoomPercent(zoom.Percent);
+        ZoomPercent.Opacity = 1;
+        _zoomPercentTimer ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1.5), Avalonia.Threading.DispatcherPriority.Normal, (_, _) =>
+        {
+            _zoomPercentTimer?.Stop();
+            ZoomPercent.Opacity = 0;
+        });
+        _zoomPercentTimer.Stop();
+        _zoomPercentTimer.Start();
     }
 
     /// <summary>While a prompt is open, a key aimed at anything outside it (the page, a prompt beneath) goes to the prompt instead.</summary>

@@ -391,7 +391,12 @@ public sealed class Workbench : ObservableObject, IWorkbenchNavigator, IWorkspac
                 .ToDictionary(
                     s => s.Section,
                     s => (IReadOnlyList<PageSnapshot>)[.. s.Stack.Select(page => new PageSnapshot(
-                        page.Route is ConversationRoute conversation ? conversation with { SourceOf = null, Ask = null } : page.Route,
+                        page.Route switch
+                        {
+                            ConversationRoute conversation => conversation with { SourceOf = null, Ask = null, Passage = null },
+                            SummaryRoute summary => summary with { Passage = null },
+                            _ => page.Route,
+                        },
                         (page as ICarriesViewState)?.CaptureViewState()))]);
             routes[id] = new WorkspaceRoutes(slot.Section, stacks);
         }
@@ -497,6 +502,21 @@ public sealed class Workbench : ObservableObject, IWorkbenchNavigator, IWorkspac
         var stack = slot.StackOf(slot.Section);
         if (stack.Count > 0 && stack[^1].Route == route)
         {
+            return;
+        }
+
+        // A section's home, or a 设置 page, already in the history is gone back to rather than opened a second time, so a
+        // link to Settings lands on its home and never stacks a second one (health check ui-vm-5).
+        var earlier = slot.Section == MainSection.Settings || route == ContentRoute.HomeOf(slot.Section) ? stack.FindIndex(p => p.Route == route) : -1;
+        if (earlier >= 0)
+        {
+            while (stack.Count > earlier + 1)
+            {
+                var leaving = stack[^1];
+                stack.RemoveAt(stack.Count - 1);
+                Release(leaving);
+            }
+
             return;
         }
 

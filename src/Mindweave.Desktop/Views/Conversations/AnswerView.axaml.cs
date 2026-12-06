@@ -37,6 +37,12 @@ public sealed partial class AnswerView : UserControl
     private ObservableStringBuilder? _live;
     private string _shown = string.Empty;
 
+    /// <summary>The words on 创建分支: they say 正在创建分支… while the branch is written.</summary>
+    private readonly TextBlock _branchLabel;
+
+    /// <summary>A branch from this answer's selection is being written: the card stays, its button disabled.</summary>
+    private bool _creating;
+
     /// <summary>A finished answer waiting to be rendered (see <see cref="ConversationView"/>'s progressive opening); null once shown.</summary>
     private string? _pending;
     private readonly Border _placeholder = new() { Name = "AnswerPlaceholder" };
@@ -76,6 +82,7 @@ public sealed partial class AnswerView : UserControl
         // main window that is the page's own layer, under the window's dialog scrims, so a dialog covers it too.
         var icon = new PathIcon();
         icon.Bind(PathIcon.DataProperty, icon.GetResourceObservable("IconBranch"));
+        _branchLabel = new TextBlock { Text = UiText.CreateBranch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
         BranchButton = new Button
         {
             Name = nameof(BranchButton),
@@ -84,7 +91,7 @@ public sealed partial class AnswerView : UserControl
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
                 Spacing = 6,
-                Children = { icon, new TextBlock { Text = UiText.CreateBranch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } },
+                Children = { icon, _branchLabel },
             },
         };
         ToolTip.SetShowOnDisabled(BranchButton, true);
@@ -196,7 +203,7 @@ public sealed partial class AnswerView : UserControl
         }
     }
 
-    /// <summary>Selects and highlights a branch's source; returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
+    /// <summary>Highlights a branch's source (it does not select it); returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
     internal double? RevealSource(BranchSource source, Visual relativeTo)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -215,6 +222,13 @@ public sealed partial class AnswerView : UserControl
             return null;
         }
     }
+
+    /// <summary>
+    /// Highlights the paragraphs holding characters <paramref name="start"/> to <paramref name="end"/> of this answer's text (a
+    /// passage a search found); returns the top of the first relative to <paramref name="relativeTo"/>, or null when none is shown.
+    /// </summary>
+    internal double? RevealPassage(int start, int end, Visual relativeTo) =>
+        SourceAnchors.HighlightRange(_renderer, start, end, HighlightPaint()) is { } first ? SourceAnchors.TopOf(first, relativeTo) : null;
 
     /// <summary>
     /// The highlight colours of the theme this answer is shown in: the tint, the text on it and the line under it. A
@@ -472,7 +486,8 @@ public sealed partial class AnswerView : UserControl
     {
         // While storage is paused the entry stays in sight, disabled, and says why (§9.3); the selection is kept for copying.
         var paused = _item is { IsBranchPaused: true };
-        BranchButton.IsEnabled = !paused;
+        BranchButton.IsEnabled = !paused && !_creating;
+        _branchLabel.Text = _creating ? UiText.CreatingBranch : UiText.CreateBranch;
         // Paused: why it is disabled; otherwise what it does and its shortcut (a11y-2, 2026-11-13).
         ToolTip.SetTip(BranchButton, paused ? UiText.StoragePausedReason : UiText.CreateBranchTip);
 
@@ -571,12 +586,46 @@ public sealed partial class AnswerView : UserControl
         return false;
     }
 
+    /// <summary>
+    /// The card stays while the branch is written, saying so (gap-branch-anchor-6); once made the branch opens and the card
+    /// goes, and after a refusal the card is back for the selection still there. A selection that cannot be read says why.
+    /// </summary>
     private async Task CreateBranchAsync()
     {
-        if (CaptureSelection() is { } selection && this.FindAncestorOfType<ConversationView>()?.DataContext is ConversationViewModel page)
+        if (_creating || this.FindAncestorOfType<ConversationView>()?.DataContext is not ConversationViewModel page)
+        {
+            return;
+        }
+
+        if (CaptureSelection() is not { } selection)
+        {
+            if (_item is { CanBranch: true } && SourceAnchors.HasSelection(_renderer))
+            {
+                page.ReportSelectionNotCaptured();
+            }
+
+            return;
+        }
+
+        _creating = true;
+        UpdateBranchButton();
+        bool created;
+        try
+        {
+            created = await page.CreateBranchAsync(selection);
+        }
+        finally
+        {
+            _creating = false;
+        }
+
+        if (created)
         {
             HideSelectionActions();
-            await page.CreateBranchAsync(selection);
+        }
+        else
+        {
+            UpdateBranchButton();
         }
     }
 }

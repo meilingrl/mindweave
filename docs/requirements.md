@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.54  
+**Version:** v0.56  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -479,7 +479,7 @@ v0.17 (2026-11-17) wrote this phase to the point where it can be accepted; on 20
 
 **When an answer is a run.**
 
-1. When a question is accepted, this answer is a run if all of these hold: the current model declares “工具调用” (tool calls) (设置 › 模型连接 › 高级设置 › 模型能力 (Settings › Model connection › Advanced settings › Model capabilities)); “使用工具” (Use tools) in 设置 › 工具 (Settings › Tools) is on (on by default); and at least one tool has something to look up. “检索附件” (search attachments) is offered when this conversation (including ancestors within the branch's frozen range) has attachments with text or tool results; “检索总结” (search summaries) is offered when this workspace has saved summaries. If any of the three is missing, the answer is exactly the same as in phase 1: one request, no tools offered, no activity text.
+1. When a question is accepted, this answer is a run if all of these hold: the current model declares “工具调用” (tool calls) (设置 › 模型连接 › 高级设置 › 模型能力 (Settings › Model connection › Advanced settings › Model capabilities)); “使用工具” (Use tools) in 设置 › 工具 (Settings › Tools) is on (on by default); and at least one tool has something to look up. “检索附件” (search attachments) is offered when this conversation (including ancestors within the branch's frozen range) has attachments with text or tool results; “检索总结” (search summaries) is offered when this workspace has saved summaries; “检索会话” (search conversations) is offered when this workspace has another conversation. If any of the three is missing, the answer is exactly the same as in phase 1: one request, no tools offered, no activity text.
 2. Which tools are offered and what the limits are is frozen when the question is accepted (the same as model parameters, §9.2); changing settings during a run does not affect it. Once a result of the run is not sent whole, “检索附件” (search attachments) is offered from the next request on, so the rest can be read; the frozen list holds the tools offered at the start.
 3. Tool calls are not simulated with prompts. When the model has not declared “工具调用”, tools are never offered.
 
@@ -491,12 +491,13 @@ v0.17 (2026-11-17) wrote this phase to the point where it can be accepted; on 20
 4. When a tool errors (the arguments are not valid JSON, a nonexistent tool is called, the arguments do not meet the requirements, a timeout), the error is handed back to the model as the result of that call, and the run continues; it counts toward the number of tool calls. After the same tool errors 3 times in a row, it is no longer offered in this run.
 5. A run takes one execution slot from start to end (§9.2: two globally). The model requests within a run happen one after another, so there are still no more than two AI requests at the same time.
 
-**Two local tools** (both at risk level local read-only, and they do not ask; both read only Mindweave data on this machine and need no new key):
+**Three local tools** (all at risk level local read-only, and they do not ask; all read only Mindweave data on this machine and need no new key):
 
 | Tool | What it searches | What it gives the model |
 | --- | --- | --- |
 | “检索附件” (search attachments) | The attachments and tool results available to this conversation (including those in ancestor conversations within the branch's frozen range), searching chunks by keyword; it can also read one part by resource ID and part number | At most 8 passages: resource name, ID, part number, text |
 | “检索总结” (search summaries) | The current versions of the saved summaries in this workspace (including summaries of archived conversations), searching titles and text by keyword | At most 8 summaries: title, node ID, relevant snippet |
+| “检索会话” (search conversations) | The questions and answers of this workspace's other conversations, by keyword (and by meaning, §10.11.3); what the answer already has is left out: this conversation's messages and the parts of its ancestors within the branch's frozen range | At most 6 passages: the conversation's title and ID, question or answer, relevant snippet |
 
 - Each call is at most 10 seconds; a timeout is handled as an error.
 - Each result is saved in full as a resource of this conversation (a tool result), and can be opened in the step details. The part given to the model is at most about 2,000 estimated tokens. When it is longer, only a preview and the resource ID are given, and the model can read more with “检索附件”. The preview is the beginning of the result; for a long page of prose it is the passages that best match the question (§10.9).
@@ -550,10 +551,10 @@ v0.18 (2026-11-17) wrote this phase to the point where it can be accepted: the f
 
 **Citations.**
 
-1. When the app gives search results and web pages to the model, it assigns a number to each piece of material (the same URL has only one number in a run), and asks the model to write [n] after the sentences that rely on it. Each part returned by “检索附件” (search attachments) and each summary returned by “检索总结” (search summaries) are also numbered, sharing one sequence with web material. When the question was sent with quotes (§10.11.1), the sequence starts after the last quote's number. When a web page obtained in an earlier run is read again, it is still numbered by URL.
-2. After the answer ends, an [n] in the body that points to material actually obtained in this run is shown as a clickable citation. The “出处” (Citations) list below the answer lists the cited material by number. Web material shows number, title, real URL and fetch time. Local material shows number, “附件《名称》” (Attachment 《name》), “材料《名称》” (Material 《name》) (material obtained in an earlier run) or “总结《标题》” (Summary 《title》), and where it is located, with no URL or time. Results that were not cited appear only in the step details. The list is collapsed by default to one line with the number of citations, and opens on a press (v0.26).
+1. When the app gives search results and web pages to the model, it assigns a number to each piece of material (the same URL has only one number in a run), and asks the model to write [n] after the sentences that rely on it. Each part returned by “检索附件” (search attachments), each summary returned by “检索总结” (search summaries) and each passage returned by “检索会话” (search conversations) are also numbered, sharing one sequence with web material. When the question was sent with quotes (§10.11.1), the sequence starts after the last quote's number. When a web page obtained in an earlier run is read again, it is still numbered by URL.
+2. After the answer ends, an [n] in the body that points to material actually obtained in this run is shown as a clickable citation. The “出处” (Citations) list below the answer lists the cited material by number. Web material shows number, title, real URL and fetch time. Local material shows number, “附件《名称》” (Attachment 《name》), “材料《名称》” (Material 《name》) (material obtained in an earlier run) “会话《标题》” (Conversation 《title》) (a passage of another conversation) or “总结《标题》” (Summary 《title》), and where it is located, with no URL or time. Results that were not cited appear only in the step details. The list is collapsed by default to one line with the number of citations, and opens on a press (v0.26).
 3. When the model writes a number that does not exist (for example [7] when there are only 3 pieces of material), or an [n] appears in an answer that did not search and is not the number of one of its question's quotes, it is shown only as plain text: no link is created and it does not enter the list.
-4. Clicking a citation (a number in the body or a row in the list) opens a viewer page that shows the saved web page text, search result or attachment, and locates and highlights the cited passage (the part of the original text closest to the sentence containing the citation). A citation of a summary opens that summary directly. The viewer page of web material has “在浏览器中打开” (Open in browser): it first shows the full real URL, and hands it to the system browser only after confirmation.
+4. Clicking a citation (a number in the body or a row in the list) opens a viewer page that shows the saved web page text, search result or attachment, and locates and highlights the cited passage (the part of the original text closest to the sentence containing the citation). A citation of a summary opens that summary directly; a citation of a passage of another conversation opens that conversation at the passage, highlighted. The viewer page of web material has “在浏览器中打开” (Open in browser): it first shows the full real URL, and hands it to the system browser only after confirmation.
 5. The input of later questions and of summaries contains the answer body and the citation list (“[n] 标题 网址” ([n] title URL)), not the full text of searches and web pages. **Citations in summary text are text only**, and no links are maintained (Q14). When a branch is created from body text containing [n], the [n] is saved with the selected text as plain text.
 
 **设置 › 工具 › 网络搜索 (Settings › Tools › Web search).**
@@ -956,7 +957,7 @@ After the first release, the limit of §9.4 to one configuration no longer holds
 4. The index is built in the background, with its progress in Settings; after an interruption it continues. New content is added once it is saved, and deleted content leaves the index. Choosing another model builds the index again.
 5. A search runs by keyword and by meaning and merges the two. Content that is not indexed yet is still found by keyword. The words searched for are sent to the embedding model.
 6. **For the user.** Title search also lists passages found by meaning, below the titles: the passage, where it is, and a jump to that place. Titles come first and at once, as before.
-7. **For the AI.** “检索总结” (search summaries) and “检索附件” (search attachments) (§10.4.4) use the same search, and the step details say that meaning was used.
+7. **For the AI.** “检索总结” (search summaries) and “检索附件” (search attachments) (§10.4.4) use the same search, and the step details say that meaning was used. “检索会话” (search conversations) lets the model search the questions and answers of the workspace's other conversations the same way.
 8. Embedding requests are recorded and counted like other AI requests, with a purpose of their own (§10.8).
 9. When the embedding model cannot be reached, a search shows title and keyword results with a line saying that search by meaning was not available; building pauses and continues later.
 10. The search made before an answer for the titles of matching summaries and recaps (§10.9, §10.10.7) stays by keyword and adds no request.
@@ -970,6 +971,30 @@ After the first release, the limit of §9.4 to one configuration no longer holds
 3. On a Messages connection the app marks where the provider should cache. The connection's advanced settings choose how long: off, 5 minutes or 1 hour, with 1 hour as the default. Settings state that the longer time costs more to write.
 4. The app sends no request whose only purpose is to keep or fill a cache.
 5. Nothing more is sent than without caching. The provider keeps the start of recent requests for the chosen time (§9.4).
+
+### 10.12 Zoom and text size (v0.56)
+
+By the user's decisions of 2026-12-06. Both make the app readable on different screens and for different eyes. They change only how things are shown, never content. This section does not change the first-release scope in §5 or the first-release acceptance in §11.
+
+**Zoom (缩放).**
+
+1. Zoom scales every window of the app as a whole: text, icons, spacing, menus, dialogs and the summary network together. A window keeps its size, and its content reflows to fit. Only a window smaller than its content needs at the new zoom grows to that size, never past the screen; zooming out never shrinks a window. The summary network's own zoom (§7.3) is separate and does not change.
+2. The steps are 80, 90, 100, 110, 125, 150, 175 and 200 percent. The default is 100.
+3. In the main window, ⌘+ (also ⌘=) zooms in one step, ⌘− zooms out one step, and ⌘0 returns to 100 percent; on Windows and Linux, Ctrl takes the place of ⌘. The keypad's + and − work too. The keys work on every page, also while typing in a text box. At the end of the range a key does nothing.
+4. After a key, the new percentage shows in the window for about a second and a half, then fades. It does not take the focus.
+5. Settings › Appearance has a zoom row: a button to zoom out, the percentage, a button to zoom in, and a button that returns to 100 percent.
+
+**Text size (正文字号).**
+
+6. Text size sets the size of the reading text: questions, answers and summaries, and the text in the input box. Headings, lists, code, tables and formulas in that text grow and shrink with it. The sidebar, buttons, settings and other interface text keep their size; zoom changes those.
+7. The sizes are 12, 13, 14, 15, 16, 17, 18, 20, 22 and 24 px. The default is 14. The line spacing keeps its proportion (24 px lines at 14 px).
+8. It is set in Settings › Appearance, below the text width, with a one-line sample in the chosen size. It has no shortcut.
+9. The text width stays in pixels as the user set it.
+
+**For both.**
+
+10. A change takes effect at once, without a restart. A running answer, an unsent draft and the reading position are kept.
+11. Both are kept across restarts, on this device. They apply from the first screen, before the data opens. A backup restore, an import, a manual backup and a shared file never carry or change them. “清除全部数据” (Erase all data, §10.8) keeps them, as it keeps the interface language.
 
 ## 11. First-release acceptance scenarios
 
@@ -1108,6 +1133,19 @@ Interface language acceptance (v0.24, §10.5; not part of the first-release bar)
 | Switch, then receive a new answer in another workspace | One notice and one sound, not two |
 | Look through every page in English | No Chinese text except user content, model output and the name “简体中文” |
 | Ask in Chinese with the English interface | Titles, summaries and answers are in Chinese |
+
+Zoom and text size acceptance (v0.56, §10.12; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
+| Press ⌘+ three times on a conversation page, then ⌘0 | The whole window grows to 110, 125 and 150 percent, each time showing the percentage briefly; ⌘0 returns it to 100; the page stays at the same place in the conversation |
+| At 200 percent, press ⌘+; at 80 percent, press ⌘− | Nothing changes |
+| Zoom to 150 percent and open a dialog, a right-click menu and the summary network | All three are at 150 percent; the summary network's own zoom is where it was |
+| Type in the input box and press ⌘+ | The window zooms; the typed text is unchanged |
+| Set the text size to 20 px in Settings › Appearance, then open a conversation and a summary | Questions, answers, the summary and the input box are at 20 px; the sidebar and buttons are not; the sample in Settings showed 20 px |
+| Set zoom to 125 percent and the text size to 16 px, then quit and start again | The startup screen and the main window open at 125 percent with 16 px text |
+| Restore a backup, or erase all data | Zoom and text size are unchanged |
+| Look through every page in Chinese and in English at 80 and 200 percent, and with 24 px text | No text is cut off or lies over other text, except where a narrow window already did so at 100 percent |
 
 Sharing, import and manual backup acceptance (v0.29, §10.7; not part of the first-release bar):
 
@@ -1250,6 +1288,8 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.51 · 2026-12-05:** Following the user's to-do of 2026-12-03 and decision of 2026-12-05 (D-062): what holds for every later question, earlier conversation sent as a context summary and how earlier attachments go out, is shown in the context details behind the context ring instead of below each answer (§9.6, §10.4.3, §10.11.2). A note about the question's own attachment stays below its answer.
 - **v0.52 · 2026-12-05:** Following the user's answer of 2026-12-05 on how a conversation is chosen for a recap (D-060: "By actions, with reasons"): §10.10.1 chooses by what the user did (summarized, branched, came back after a rest, quoted it) instead of weight against the workspace average, and the number of questions only breaks ties; every recap keeps and shows the reason it was written; the summary network gets a filter for dots with a recap (§10.10.4); any conversation can be given a recap on request (§10.10.8). The rest, the limits and no recap without new messages stay. §4 follows. Needs a migration (the reason).
 - **v0.53 · 2026-12-05:** Following the user's look at the reason line on 2026-12-05 ("Not good. Just leave this note out entirely."): a recap no longer keeps or shows why it was written, so §10.10.1 drops “Why it was written”, and §10.10.2, §10.10.4 and §10.10.8 drop the reason line. Choosing by actions, the filter and writing a recap on request stay. No migration is needed any more.
+- **v0.55 · 2026-12-06:** Following the design agreed on 2026-11-26 (ask-anywhere §7, search by meaning, first increment step 3) and the user's go-ahead of 2026-12-06 ("Carry on and finish search by meaning"): a third local tool, “检索会话” (search conversations), searches the questions and answers of the workspace's other conversations (§10.4.4, §10.11.3 item 7); its passages are numbered and cited like other local material, and a citation opens that conversation at the passage (§10.4.5). Does not change the first-release scope and acceptance.
 - **v0.54 · 2026-12-06:** Following the user's hand test of 2026-12-06 and their decision (D-065: "Yes, merge it"), quoting from outside on Windows (§10.11.1): closing the main window no longer quits on Windows, and the tray icon and a second launch bring the window back; on Windows no permission is asked, and an application running as administrator goes to the rectangle. Does not change the first-release scope and acceptance.
+- **v0.56 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.

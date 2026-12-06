@@ -267,7 +267,7 @@ public class McpRunFlowTests
         // Not offered any more.
         s.H.Client.Reply("好。");
         await AskAsync(s.H, "再问");
-        Assert.False(s.H.Client.Requests.Where(FakeChatClient.IsAnswer).Last().HasTools);
+        Assert.DoesNotContain(s.H.Client.Requests.Where(FakeChatClient.IsAnswer).Last().Tools ?? [], t => t.Name.Contains("write_note", StringComparison.Ordinal));
         Assert.Equal(RunStepState.Failed, Assert.Single(await StepsAsync(s.H, sent, answer.Id)).State);
     }
 

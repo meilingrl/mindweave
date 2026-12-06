@@ -33,7 +33,7 @@ internal sealed class PageFactory(IServiceProvider services, DiagnosticPackageVi
     {
         var model = Make<ModelSettingsViewModel>();
         var tools = Make<ToolSettingsPanel>(Make<WebSearchSettingsPanel>(), Make<McpServersPanel>());
-        return Make<SettingsHomeViewModel>(model, context, tools, Make<PersonalNotePanel>(), Make<ModelConnectionsViewModel>(model), Make<QuotingSettingsPanel>());
+        return Make<SettingsHomeViewModel>(model, context, tools, Make<PersonalNotePanel>(), Make<ModelConnectionsViewModel>(model), Make<QuotingSettingsPanel>(), Make<ViewSizesPanel>());
     }
 
     /// <summary>A page, or a part of one, with <paramref name="given"/> for the parameters of their types.</summary>

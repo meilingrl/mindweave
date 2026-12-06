@@ -30,6 +30,16 @@ public sealed partial class SummaryNetworkHomeView : UserControl
         DetailQuestion.LayoutUpdated += (_, _) => RefreshQuestion();
         ToggleQuestionButton.Click += OnToggleQuestion;
 
+        // The line of "关联到…" lies over the canvas's top; a dot under it is panned out from under it once it is laid out.
+        LinkPickLine.SizeChanged += (_, _) => ClearPickLineLater();
+        LinkPickLine.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                ClearPickLineLater();
+            }
+        };
+
         DetailsGrip.MoveStarted += (_, _) => _detailsWidth = Page?.Details.Width ?? 0;
         DetailsGrip.Moved += (_, delta) =>
         {
@@ -95,6 +105,18 @@ public sealed partial class SummaryNetworkHomeView : UserControl
     }
 
     private SummaryNetworkHomeViewModel? Page => DataContext as SummaryNetworkHomeViewModel;
+
+    private void ClearPickLineLater() => Dispatcher.UIThread.Post(ClearPickLine, DispatcherPriority.Loaded);
+
+    /// <summary>While "关联到…" waits for a click, no dot stays hidden under its line: the picture moves down just enough.</summary>
+    private void ClearPickLine()
+    {
+        if (Page is { IsPicking: true } && LinkPickLine.IsEffectivelyVisible && Canvas.IsEffectivelyVisible
+            && LinkPickLine.TranslatePoint(new Point(0, LinkPickLine.Bounds.Height), Canvas) is { } bottom)
+        {
+            Canvas.ClearTop(bottom.Y);
+        }
+    }
 
     private void HoverLegend()
     {

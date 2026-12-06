@@ -215,7 +215,7 @@ internal sealed partial class AnswerRunner(
             {
                 final = MessageState.Failed;
                 error = GenerationErrorKind.InvalidResponse;
-                detail = "The service finished without any text.";
+                detail = EmptyReplyDetail;
             }
             else if (end is not null)
             {
@@ -225,7 +225,7 @@ internal sealed partial class AnswerRunner(
             {
                 final = MessageState.Failed;
                 error = GenerationErrorKind.InvalidResponse;
-                detail = "The service closed the stream without finishing the answer.";
+                detail = UnfinishedStreamDetail;
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

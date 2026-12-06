@@ -161,6 +161,11 @@ public class ModelCapabilitySettingsTests
         Assert.True(info.IsEffectivelyVisible);
         Assert.Equal(UiText.OutputLimitTip, ToolTip.GetTip(info));
 
+        // The longer explanations of the form and of the section are behind icons too, not always in sight (2026-12-06).
+        Assert.Equal(UiText.ToolCallsHint, ToolTip.GetTip(Find<Border>(window, "ToolCallsInfo")));
+        Assert.Equal(UiText.ProtocolHint, ToolTip.GetTip(Find<Border>(window, "ProtocolInfo")));
+        Assert.Equal(UiText.ModelRolesHint, ToolTip.GetTip(Find<Button>(window, "ModelRolesInfo")));
+
         model.BaseUrl = "https://api.deepseek.com";
         model.ApiKey = "sk-output-limit-test";
         model.Model = "deepseek-v4-pro";

@@ -78,7 +78,7 @@ public class BranchUiTests
         var grandchild = await BranchAsync(app, window, child, "雨山试验");
         Assert.Equal([FakeChatClient_DefaultTitle, ChildTitle], grandchild.Lineage.Select(l => l.Title));
 
-        // Grandchild → child: the source passage is selected, highlighted and on screen.
+        // Grandchild → child: the source passage is highlighted and on screen.
         grandchild.ReturnToSourceCommand.Execute(null);
         var backInChild = await PageAsync(app, window, child.Id);
         Assert.NotSame(child, backInChild);
@@ -292,6 +292,18 @@ public class BranchUiTests
         var answer = Answer(window);
         var top = answer.TranslatePoint(default, Scroller(window))!.Value.Y;
         Assert.InRange(top, -answer.Bounds.Height, Scroller(window).Viewport.Height);
+
+        // The whole saved passage, not its first 30 characters; the notice closes (gap-branch-anchor-3).
+        var passage = string.Concat(Enumerable.Repeat("蒸汽机车由斯蒂芬森改良，", 6));
+        Assert.Contains(passage, UiText.SourceNotLocated(passage), StringComparison.Ordinal);
+        window.UpdateLayout();
+        var notice = Find<Avalonia.Controls.TextBlock>(CurrentView(window), "SourceNotice");
+        Assert.True(notice.IsEffectivelyVisible);
+        Screenshots.Capture(window, "fixes-3-source-notice");
+        UiInput.Click(window, Find<Button>(CurrentView(window), "CloseSourceNoticeButton"));
+        Assert.Null(parent.SourceNotice);
+        window.UpdateLayout();
+        Assert.False(notice.IsEffectivelyVisible);
         window.Close();
     }
 
@@ -329,6 +341,144 @@ public class BranchUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// gap-branch-anchor-6: on a slow disk the card used to vanish and nothing else happened until the branch opened. Now it
+    /// stays, disabled, saying 正在创建分支…; a refusal brings 创建分支 back for the selection still there.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task While_a_branch_is_written_its_card_says_so_and_after_a_refusal_it_is_back()
+    {
+        var branching = new HeldBranching();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IConversations>(sp => branching.Wrap(sp.GetRequiredService<ConversationService>())));
+        var window = await OpenAsync(app);
+        var root = await StartConversationAsync(app, window, "火车是怎么发明的？", LongAnswer);
+        await UiWait.UntilAsync(() => TryAnswer(window) is { IsLayoutCurrent: true, DataContext: MessageItemViewModel { CanBranch: true } });
+        window.UpdateLayout();
+        var answer = Answer(window);
+
+        // Refused: the reason shows and the card is back, enabled, for the same selection.
+        branching.Refusal = Mindweave.Core.Branches.BranchRejection.QuoteTooLong;
+        Select(window, answer, "铁路随后");
+        Assert.True(answer.BranchButton.IsEffectivelyVisible);
+        answer.BranchButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await UiWait.UntilAsync(() => root.BranchNotice is not null);
+        window.UpdateLayout();
+        Assert.Equal(UiText.BranchRejected(Mindweave.Core.Branches.BranchRejection.QuoteTooLong), root.BranchNotice);
+
+        // The notice above the page may push the selection below the fold, where the card waits unseen; scrolled back, it shows.
+        var scroller = Scroller(window);
+        scroller.Offset = new Vector(0, Math.Max(0, SourceAnchors.SelectionRects(answer.Renderer, scroller)[0].Y + scroller.Offset.Y - (scroller.Viewport.Height / 2)));
+        window.UpdateLayout();
+        Assert.True(answer.BranchButton.IsEffectivelyVisible);
+        Assert.True(answer.BranchButton.IsEnabled);
+        Assert.Equal(UiText.CreateBranch, BranchLabel(answer));
+        Screenshots.Capture(window, "fixes-1-branch-refused");
+
+        // Held: the card stays, disabled, and says the branch is being made; a second click does nothing.
+        branching.Refusal = null;
+        branching.Hold = true;
+        answer.BranchButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await UiWait.UntilAsync(() => branching.IsHolding);
+        window.UpdateLayout();
+        Assert.True(root.IsCreatingBranch);
+        Assert.True(answer.BranchButton.IsEffectivelyVisible);
+        Assert.False(answer.BranchButton.IsEnabled);
+        Assert.Equal(UiText.CreatingBranch, BranchLabel(answer));
+        Assert.Null(root.BranchNotice);
+        Screenshots.Capture(window, "fixes-1-branch-creating");
+        Assert.False(await root.CreateBranchAsync(Assert.IsType<Mindweave.Core.Branches.BranchSelection>(answer.CaptureSelection())));
+        Assert.Equal(2, branching.Calls);
+
+        // Written: the branch opens and the card goes with the page.
+        branching.Release();
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel page && page.Id != root.Id);
+        Assert.False(root.IsCreatingBranch);
+        Assert.Null(root.BranchNotice);
+        window.Close();
+    }
+
+    private static string? BranchLabel(AnswerView answer) =>
+        ((StackPanel)answer.BranchButton.Content!).Children.OfType<Avalonia.Controls.TextBlock>().Single().Text;
+
+    /// <summary>Passes every call through; <see cref="IConversations.CreateBranchAsync"/> can be refused or held until released.</summary>
+    private sealed class HeldBranching
+    {
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool _holding;
+        private int _calls;
+
+        public bool Hold { get; set; }
+
+        public Mindweave.Core.Branches.BranchRejection? Refusal { get; set; }
+
+        public bool IsHolding => _holding;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public void Release() => _gate.TrySetResult();
+
+        public IConversations Wrap(IConversations inner)
+        {
+            var proxy = System.Reflection.DispatchProxy.Create<IConversations, Proxy>();
+            ((Proxy)(object)proxy).Init(inner, this);
+            return proxy;
+        }
+
+        private async Task<BranchOutcome> Branch(Func<Task<BranchOutcome>> call)
+        {
+            Interlocked.Increment(ref _calls);
+            if (Refusal is { } refusal)
+            {
+                return new BranchOutcome(refusal, default);
+            }
+
+            if (Hold)
+            {
+                _holding = true;
+                await _gate.Task;
+            }
+
+            return await call();
+        }
+
+        // DispatchProxy needs a public, unsealed type with a parameterless constructor.
+#pragma warning disable CA1812, CA1852
+        public class Proxy : System.Reflection.DispatchProxy
+#pragma warning restore CA1812, CA1852
+        {
+            private IConversations _inner = null!;
+            private HeldBranching _owner = null!;
+
+            internal void Init(IConversations inner, HeldBranching owner)
+            {
+                _inner = inner;
+                _owner = owner;
+            }
+
+            protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod!.Name == nameof(IConversations.CreateBranchAsync))
+                {
+                    return _owner.Branch(() => (Task<BranchOutcome>)Call(targetMethod, args)!);
+                }
+
+                return Call(targetMethod, args);
+            }
+
+            private object? Call(System.Reflection.MethodInfo method, object?[]? args)
+            {
+                try
+                {
+                    return method.Invoke(_inner, args);
+                }
+                catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException is not null)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerException);
+                    throw;
+                }
+            }
+        }
+    }
 
     private static async Task<MainWindow> OpenAsync(DesktopHarness app, bool started = false)
     {
@@ -447,6 +597,9 @@ public class BranchUiTests
         Assert.Equal(quote, highlighted.LayoutText.Substring(range.Start, range.Length));
         var top = highlighted.TranslatePoint(default, Scroller(window))!.Value.Y;
         Assert.InRange(top, -highlighted.Bounds.Height, Scroller(window).Viewport.Height);
+
+        // Highlighted, not selected, as the way back's tip says (gap-branch-anchor-7).
+        Assert.Equal(highlighted.SelectionStart, highlighted.SelectionEnd);
     }
 
     private static List<MarkdownTextBlock> HighlightedBlocks(Window window) =>

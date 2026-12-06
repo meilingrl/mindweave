@@ -62,4 +62,26 @@ public static partial class UiText
         : count >= 10_000
             ? T(string.Create(CultureInfo.InvariantCulture, $"{count:N0} characters"), string.Create(CultureInfo.InvariantCulture, $"{count / 10_000.0:0.#} 万字"))
             : T(string.Create(CultureInfo.InvariantCulture, $"{count:N0} characters"), string.Create(CultureInfo.InvariantCulture, $"{count:N0} 字"));
+
+    // The user's search (requirements §10.11.3, item 6; prototypes/passage-search, direction A).
+    public static string FindTitlesAndPassagesWatermark => T("Find titles and passages", "查找标题与内容");
+    public static string SearchTitlesHeading => T("Titles", "标题");
+    public static string SearchPassagesHeading => T("Passages", "段落");
+    public static string NoTitleMatches => T("No title matches.", "没有匹配的标题。");
+    public static string PressEnterForPassages => T("Press Enter to find passages too.", "按回车，在内容中查找段落。");
+    public static string SearchingByMeaning => T("Searching by meaning…", "正在按语义查找…");
+    public static string NoPassagesFound => T("No passages found.", "没有找到段落。");
+    public static string FoundByKeywordAndMeaning => T("Found by keyword and meaning.", "按关键词与语义找到。");
+    public static string MeaningUnavailableKeywordOnly => T(
+        "Search by meaning was not available; these were found by keyword.",
+        "语义检索不可用，以上按关键词找到。");
+
+    /// <summary>Where a passage is: "火箭号速度 · 回答".</summary>
+    public static string PassagePlace(string name, PassageKind kind) => $"{name} · {kind switch
+    {
+        PassageKind.Question => T("Question", "提问"),
+        PassageKind.Answer => T("Answer", "回答"),
+        PassageKind.Summary => T("Summary", "总结"),
+        _ => T("Attachment", "附件"),
+    }}";
 }

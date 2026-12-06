@@ -14,6 +14,7 @@ internal static class EvalScenarios
     private const string Fetch = FetchPageTool.ToolName;
     private const string Attachments = SearchAttachmentsTool.ToolName;
     private const string Summaries = SearchSummariesTool.ToolName;
+    private const string Conversations = SearchConversationsTool.ToolName;
 
     /// <summary>Words a model uses to say it found nothing.</summary>
     /// <summary>What a pasted attachment is called (the name the run instructions ask the model to write).</summary>
@@ -69,6 +70,21 @@ internal static class EvalScenarios
             {
                 c.CallTool(Summaries, Query("船闸"));
                 c.Reply("你之前的总结《运河船闸的原理》里说，阶梯式船闸由工程师司马恒设计。");
+            },
+        },
+
+        new("conversations", "以前的会话", "问以前聊过、没有总结的内容：查会话，不上网", [new("我以前问过白鹭岛灯塔的事，最后一任守塔人是谁？")],
+            new EvalExpectation { Contains = [["陆青禾"]], UsesTools = [Conversations], AvoidsTools = [Search, Fetch], Cites = true })
+        {
+            Arrange = async h =>
+            {
+                await ArrangeConversationsAsync(h);
+                return EvalSetup.None;
+            },
+            Script = c =>
+            {
+                c.CallTool(Conversations, Query("白鹭岛 灯塔 守塔人"));
+                c.Reply("你以前问过这件事：白鹭岛灯塔最后一任守塔人是陆青禾，她一直守到 1989 年灯塔改为自动运行[1]。");
             },
         },
 

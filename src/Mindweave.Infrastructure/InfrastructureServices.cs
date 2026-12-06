@@ -32,6 +32,7 @@ public static class InfrastructureServices
     {
         services.AddSingleton(paths);
         services.TryAddSingleton<ILanguageChoice>(new FileLanguageChoice(paths.DataDirectory));
+        services.TryAddSingleton<Application.Preferences.IViewSizeChoice>(new Hosting.FileViewSizeChoice(paths.DataDirectory));
         services.TryAddSingleton(MigrationCatalog.Default);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IClock, SystemClock>();
@@ -51,6 +52,7 @@ public static class InfrastructureServices
         services.TryAddSingleton<IModelSettingsStore, SqliteModelSettingsStore>();
         services.AddSingleton<IAiRequestStore, SqliteAiRequestStore>();
         services.AddSingleton<IEmbeddingStore, SqliteEmbeddingStore>();
+        services.AddSingleton<IPassageStore, SqlitePassageStore>();
         services.AddSingleton<IFailureDetailsSource, SqliteFailureDetailsSource>();
         services.AddSingleton<IRequestList, SqliteRequestList>();
         services.AddSingleton<IDiagnosticFacts, Diagnostics.DiagnosticFacts>();
