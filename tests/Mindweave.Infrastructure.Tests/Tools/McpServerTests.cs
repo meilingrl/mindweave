@@ -188,7 +188,7 @@ public class McpServerTests
         await using var h = await ChatHarness.StartAsync();
         await using var manager = new McpServerManager(
             new Infrastructure.Tools.Mcp.SdkMcpConnector(h.Paths), h.Mcp,
-            new McpOptions { StartTimeout = TimeSpan.FromSeconds(2) }, new Application.SystemClock(),
+            new McpOptions { CommandStartTimeout = TimeSpan.FromSeconds(2) }, new Application.SystemClock(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<McpServerManager>.Instance);
         var server = await h.Mcp.AddAsync(FakeMcp.Command("silent", flags: ["--no-handshake", "--pid-file"]), Ct);
 
@@ -197,6 +197,26 @@ public class McpServerTests
         Assert.Equal(McpFailureKind.Timeout, ex.Kind);
         Assert.Contains("2 秒内没有完成启动与握手", ex.Message, StringComparison.Ordinal);
         await AssertEndsAsync(Path.Combine(h.DataDirectory, "mcp", server.Id, "pid.txt"));
+    }
+
+    /// <summary>
+    /// A local command has its own, longer start limit (requirements v0.57): a first npx start downloads the server first,
+    /// which took 27 s of the 30 allowed for server-everything (2026-12-07). Here the general limit is 1 s and the start 2 s.
+    /// </summary>
+    [Fact]
+    public async Task A_local_command_that_is_slow_to_start_gets_the_longer_limit()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await using var manager = new McpServerManager(
+            new Infrastructure.Tools.Mcp.SdkMcpConnector(h.Paths), h.Mcp,
+            new McpOptions { StartTimeout = TimeSpan.FromSeconds(1) }, new Application.SystemClock(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<McpServerManager>.Instance);
+        var server = await h.Mcp.AddAsync(FakeMcp.Command("slow", flags: ["--slow-start", "2000"]), Ct);
+
+        var tools = await manager.StartAsync(server.Id, Ct);
+
+        Assert.NotEmpty(tools);
+        Assert.Equal(McpServerState.Connected, manager.StatusOf(server.Id).State);
     }
 
     [Fact]

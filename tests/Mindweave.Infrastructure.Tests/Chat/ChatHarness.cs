@@ -208,6 +208,7 @@ internal sealed class ChatHarness : IAsyncDisposable
     public static Application.Tools.Mcp.McpOptions TestMcpOptions { get; } = new()
     {
         StartTimeout = TimeSpan.FromSeconds(20),
+        CommandStartTimeout = TimeSpan.FromSeconds(20),
         CallTimeout = TimeSpan.FromSeconds(3),
         Backoff = [TimeSpan.Zero],
     };
