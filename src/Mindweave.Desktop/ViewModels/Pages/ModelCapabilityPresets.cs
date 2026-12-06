@@ -148,7 +148,7 @@ public static class ModelCapabilityPresets
             return First(OpenAI, name);
         }
 
-        if (preset == ProviderPresets.DashScope)
+        if (preset == ProviderPresets.DashScope || IsDashScopeCompatible(baseUrl))
         {
             // DashScope also hosts other vendors' models under their own names.
             return First([.. Qwen, .. Kimi, .. Glm, .. DeepSeek], name);
@@ -178,6 +178,17 @@ public static class ModelCapabilityPresets
 
     private static ModelCapabilities First(IEnumerable<Rule> rules, string name) =>
         rules.FirstOrDefault(r => r.Pattern.IsMatch(name))?.Capabilities ?? Off;
+
+    /// <summary>
+    /// Model Studio's compatible mode at an address other than the preset's: a workspace's own
+    /// (<c>{workspace}.cn-beijing.maas.aliyuncs.com</c>) or another region (<c>dashscope-intl.aliyuncs.com</c>). The same
+    /// service: qwen4-max on a workspace address took tools, streamed tools and images (real check, 2026-12-07).
+    /// </summary>
+    private static bool IsDashScopeCompatible(string? baseUrl) =>
+        Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.EndsWith(".aliyuncs.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.TrimEnd('/').Equals("/compatible-mode/v1", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAnthropic(string? baseUrl) =>
         Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri)
