@@ -1,0 +1,332 @@
+388 statements from 387 recorded texts; 54 scan a growing table in full
+---- Diagnostics.DiagnosticFacts
+SELECT origin, count(*) FROM resource GROUP BY origin ORDER BY origin
+  SCAN resource
+  USE TEMP B-TREE FOR GROUP BY
+---- Diagnostics.DiagnosticFacts
+SELECT count(*) FROM conversation
+  SCAN conversation USING COVERING INDEX sqlite_autoindex_conversation_1
+---- Diagnostics.DiagnosticFacts
+SELECT count(*) FROM message
+  SCAN message USING COVERING INDEX message_by_supersedes
+---- Diagnostics.DiagnosticFacts
+SELECT count(*) FROM summary_node
+  SCAN summary_node USING COVERING INDEX summary_node_by_pending
+---- Diagnostics.DiagnosticFacts
+SELECT count(*) FROM summary_version
+  SCAN summary_version USING COVERING INDEX sqlite_autoindex_summary_version_1
+---- Resources.FileResourceBlobStore
+SELECT DISTINCT sha256 FROM resource
+  SCAN resource USING COVERING INDEX resource_by_sha256
+---- Sqlite.Migrations.SchemaMigrations
+SELECT id, error_detail FROM generation_task WHERE error_detail IS NOT NULL
+  SCAN generation_task
+---- Sqlite.Migrations.SchemaMigrations
+SELECT id, error_detail FROM message WHERE error_detail IS NOT NULL
+  SCAN message
+---- Sqlite.SqliteConversationStore
+UPDATE message SET state = 'interrupted', completed_at = $at, revision = revision + 1 WHERE state IN ('pending', 'streaming')
+  SCAN message
+---- Sqlite.SqliteConversationStore
+UPDATE run_step SET state = CASE WHEN state = 'running' AND risk = 'side_effect' THEN 'unknown' ELSE 'stopped' END, finished_at = coalesce(finished_at, $at) WHERE state IN ('running', 'awaiting_approval')
+  SCAN run_step
+---- Sqlite.SqliteEmbeddingStore
+SELECT EXISTS (SELECT 1 FROM embedding WHERE $model IS NULL OR model <> $model) OR EXISTS (SELECT 1 FROM embedding WHERE summary_version_id IS NOT NULL AND summary_version_id NOT IN (SELECT current_version_id FROM summary_node))
+  SCAN CONSTANT ROW
+  SCALAR SUBQUERY 1
+    SCAN embedding USING COVERING INDEX embedding_by_workspace
+  SCALAR SUBQUERY 3
+    SEARCH embedding USING COVERING INDEX embedding_by_summary (summary_version_id>?)
+    USING INDEX summary_node_by_current FOR IN-OPERATOR
+---- Sqlite.SqliteEmbeddingStore
+SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk) + (SELECT count(*) FROM message m WHERE m.taken_back_at IS NULL AND m.state NOT IN ('pending', 'streaming') AND EXISTS (SELECT 1 FROM message_block sb WHERE sb.message_id = m.id AND sb.kind IN ('text', 'quote') AND length(trim(sb.text)) > 0))
+  SCAN CONSTANT ROW
+  SCALAR SUBQUERY 1
+    SCAN summary_node USING COVERING INDEX summary_node_by_pending
+  SCALAR SUBQUERY 2
+    SCAN resource_chunk USING COVERING INDEX sqlite_autoindex_resource_chunk_1
+  SCALAR SUBQUERY 4
+    SCAN m
+    SEARCH sb EXISTS USING PRIMARY KEY (message_id=?)
+---- Sqlite.SqliteEmbeddingStore
+SELECT (SELECT count(*) FROM summary_node n WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = n.current_version_id AND e.model = $model)) + (SELECT count(*) FROM message m WHERE m.taken_back_at IS NULL AND m.state NOT IN ('pending', 'streaming') AND EXISTS (SELECT 1 FROM message_block sb WHERE sb.message_id = m.id AND sb.kind IN ('text', 'quote') AND length(trim(sb.text)) > 0) AND EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)) + (SELECT count(*) FROM resource_chunk c WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model))
+  SCAN CONSTANT ROW
+  SCALAR SUBQUERY 2
+    SCAN n USING COVERING INDEX summary_node_by_current
+    SEARCH e EXISTS USING INDEX embedding_by_summary (summary_version_id=?)
+  SCALAR SUBQUERY 5
+    SCAN m
+    SEARCH sb EXISTS USING PRIMARY KEY (message_id=?)
+    SEARCH e EXISTS USING INDEX embedding_by_message (message_id=?)
+  SCALAR SUBQUERY 7
+    SCAN c USING COVERING INDEX sqlite_autoindex_resource_chunk_1
+    SEARCH e EXISTS USING INDEX embedding_by_resource (resource_id=? AND part=?)
+---- Sqlite.SqliteEmbeddingStore
+SELECT n.workspace_id, v.id, v.title, v.body FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model) ORDER BY n.workspace_id, n.created_at, n.rowid LIMIT $limit
+  SCAN n USING INDEX summary_node_by_workspace
+  SEARCH v USING INDEX sqlite_autoindex_summary_version_1 (id=?)
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH e USING INDEX embedding_by_summary (summary_version_id=?)
+  USE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY
+---- Sqlite.SqliteEmbeddingStore
+SELECT c.workspace_id, m.id, coalesce(c.title, '') FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.taken_back_at IS NULL AND m.state NOT IN ('pending', 'streaming') AND EXISTS (SELECT 1 FROM message_block sb WHERE sb.message_id = m.id AND sb.kind IN ('text', 'quote') AND length(trim(sb.text)) > 0) AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model) ORDER BY c.workspace_id, m.created_at, m.rowid LIMIT $limit
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 2
+    SEARCH e USING INDEX embedding_by_message (message_id=?)
+  SEARCH sb EXISTS USING PRIMARY KEY (message_id=?)
+  SEARCH c USING INDEX sqlite_autoindex_conversation_1 (id=?)
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteEmbeddingStore
+SELECT r.workspace_id, c.resource_id, c.ordinal, c.start_char, c.end_char FROM resource_chunk c JOIN resource r ON r.id = c.resource_id WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model) ORDER BY r.workspace_id, r.created_at, c.resource_id, c.ordinal LIMIT $limit
+  SCAN c USING INDEX sqlite_autoindex_resource_chunk_1
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH e USING INDEX embedding_by_resource (resource_id=? AND part=?)
+  SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteEmbeddingStore
+DELETE FROM embedding WHERE model <> $model
+  SCAN embedding
+---- Sqlite.SqliteEmbeddingStore
+DELETE FROM embedding
+  SCAN embedding
+---- Sqlite.SqliteEmbeddingStore
+SELECT ifnull((SELECT sum(length(v.title) + length(v.body)) FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id), 0) + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c), 0) + ifnull((SELECT sum(length(b.text)) FROM message m JOIN message_block b ON b.message_id = m.id WHERE m.taken_back_at IS NULL AND m.state NOT IN ('pending', 'streaming') AND EXISTS (SELECT 1 FROM message_block sb WHERE sb.message_id = m.id AND sb.kind IN ('text', 'quote') AND length(trim(sb.text)) > 0) AND b.kind IN ('text', 'quote')), 0)
+  SCAN CONSTANT ROW
+  SCALAR SUBQUERY 1
+    SCAN n USING COVERING INDEX summary_node_by_current
+    SEARCH v USING INDEX sqlite_autoindex_summary_version_1 (id=?)
+  SCALAR SUBQUERY 2
+    SCAN c
+  SCALAR SUBQUERY 4
+    SCAN b
+    SEARCH m USING INDEX sqlite_autoindex_message_1 (id=?)
+    SEARCH sb EXISTS USING PRIMARY KEY (message_id=?)
+---- Sqlite.SqliteManualBackupImportStore
+SELECT id, conversation_id FROM message
+  SCAN message
+---- Sqlite.SqliteManualBackupImportStore
+SELECT v.id, n.conversation_id FROM summary_version v JOIN summary_node n ON n.id = v.node_id
+  SCAN v
+  SEARCH n USING INDEX sqlite_autoindex_summary_node_1 (id=?)
+---- Sqlite.SqliteManualBackupImportStore
+SELECT id, coalesce(conversation_id, '') FROM resource
+  SCAN resource
+---- Sqlite.SqliteManualBackupImportStore
+SELECT id FROM summary_node
+  SCAN summary_node USING COVERING INDEX sqlite_autoindex_summary_node_1
+---- Sqlite.SqliteManualBackupImportStore
+SELECT node_a, node_b FROM summary_link
+  SCAN summary_link USING COVERING INDEX sqlite_autoindex_summary_link_2
+---- Sqlite.SqliteRecapStore
+SELECT source.conversation_id, count(DISTINCT b.message_id) FROM message_block b JOIN message asked ON asked.id = b.message_id JOIN message source ON source.id = json_extract(b.data, '$.passage.message') JOIN conversation c ON c.id = source.conversation_id WHERE b.kind = 'quote' AND json_valid(b.data) AND c.workspace_id = $ws AND asked.conversation_id <> source.conversation_id GROUP BY source.conversation_id
+  SCAN b
+  SEARCH source USING INDEX sqlite_autoindex_message_1 (id=?)
+  SEARCH c USING COVERING INDEX conversation_by_workspace_id (workspace_id=? AND id=?)
+  SEARCH asked USING INDEX sqlite_autoindex_message_1 (id=?)
+  USE TEMP B-TREE FOR GROUP BY
+  USE TEMP B-TREE FOR count(DISTINCT)
+---- Sqlite.SqliteRequestList
+SELECT r.id, r.started_at, r.finished_at, COALESCE(r.purpose, t.kind, r.kind, 'answer'), COALESCE(r.model, t.model), COALESCE(r.base_url, t.base_url), r.outcome, r.http_status, r.provider_request_id, r.error_kind, r.error_detail, r.response_ms, r.first_text_ms, r.prompt_tokens, r.completion_tokens, r.cache_read_tokens, r.cache_write_tokens, CASE WHEN t.kind = 'answer' THEN t.target_message_id END FROM ai_request r LEFT JOIN generation_task t ON t.id = r.task_id WHERE r.started_at >= $since AND r.outcome = 'failed' ORDER BY r.started_at DESC, r.rowid DESC LIMIT $limit
+  SCAN r
+  SEARCH t USING INDEX sqlite_autoindex_generation_task_1 (id=?) LEFT-JOIN
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteRequestList
+SELECT r.id, r.started_at, r.finished_at, COALESCE(r.purpose, t.kind, r.kind, 'answer'), COALESCE(r.model, t.model), COALESCE(r.base_url, t.base_url), r.outcome, r.http_status, r.provider_request_id, r.error_kind, r.error_detail, r.response_ms, r.first_text_ms, r.prompt_tokens, r.completion_tokens, r.cache_read_tokens, r.cache_write_tokens, CASE WHEN t.kind = 'answer' THEN t.target_message_id END FROM ai_request r LEFT JOIN generation_task t ON t.id = r.task_id WHERE r.started_at >= $since ORDER BY r.started_at DESC, r.rowid DESC LIMIT $limit
+  SCAN r USING INDEX ai_request_by_task
+  SEARCH t USING INDEX sqlite_autoindex_generation_task_1 (id=?) LEFT-JOIN
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0, $m1) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0, $m1)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0, $m1, $m2) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0, $m1, $m2)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0, $m1, $m2, $m3, $m4, $m5) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0, $m1, $m2, $m3, $m4, $m5)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0, $m1, $m2, $m3) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0, $m1, $m2, $m3)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceScope
+SELECT r.sha256 FROM resource r WHERE r.conversation_id IN ($m0, $m1, $m2, $m3, $m4) UNION SELECT d.blob_sha256 FROM resource_derivative d JOIN resource r ON r.id = d.resource_id WHERE d.blob_sha256 IS NOT NULL AND r.conversation_id IN ($m0, $m1, $m2, $m3, $m4)
+  MERGE (UNION)
+    LEFT
+      SCAN r USING INDEX resource_by_sha256
+    RIGHT
+      SEARCH d USING INDEX resource_derivative_by_blob (blob_sha256>?)
+      SEARCH r USING INDEX sqlite_autoindex_resource_1 (id=?)
+---- Sqlite.SqliteResourceStore
+DELETE FROM resource WHERE NOT EXISTS (SELECT 1 FROM message_block b WHERE b.resource_id = resource.id) AND NOT EXISTS (SELECT 1 FROM draft_attachment a WHERE a.resource_id = resource.id) AND NOT EXISTS (SELECT 1 FROM pending_quote q WHERE q.resource_id = resource.id)
+  SCAN resource
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH b USING COVERING INDEX message_block_by_resource (resource_id=?)
+  CORRELATED SCALAR SUBQUERY 2
+    SEARCH a USING COVERING INDEX sqlite_autoindex_draft_attachment_1 (resource_id=?)
+  CORRELATED SCALAR SUBQUERY 3
+    SEARCH q USING COVERING INDEX pending_quote_by_resource (resource_id=?)
+  SEARCH embedding USING COVERING INDEX embedding_by_resource (resource_id=?)
+  SEARCH pending_quote USING COVERING INDEX pending_quote_by_resource (resource_id=?)
+  SEARCH run_step USING COVERING INDEX run_step_by_result (result_resource_id=?)
+  SEARCH draft_attachment USING COVERING INDEX sqlite_autoindex_draft_attachment_1 (resource_id=?)
+  SEARCH resource_chunk USING COVERING INDEX sqlite_autoindex_resource_chunk_1 (resource_id=?)
+  SEARCH resource_derivative USING COVERING INDEX resource_derivative_identity (resource_id=?)
+  SEARCH message_block USING INDEX message_block_by_resource (resource_id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM ai_request r LEFT JOIN generation_task t ON t.id = r.task_id WHERE 1 = 1
+  SCAN r USING COVERING INDEX ai_request_by_task
+  SEARCH t USING COVERING INDEX sqlite_autoindex_generation_task_1 (id=?) LEFT-JOIN
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM conversation c WHERE NOT EXISTS (SELECT 1 FROM branch_source b WHERE b.child_id = c.id)
+  SCAN c USING COVERING INDEX sqlite_autoindex_conversation_1
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH b USING COVERING INDEX sqlite_autoindex_branch_source_1 (child_id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM branch_source b JOIN conversation c ON c.id = b.child_id WHERE 1 = 1
+  SCAN b USING COVERING INDEX sqlite_autoindex_branch_source_1
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM summary_node n WHERE 1 = 1
+  SCAN n USING COVERING INDEX summary_node_by_pending
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM summary_version v JOIN summary_node n ON n.id = v.node_id WHERE 1 = 1
+  SCAN v USING COVERING INDEX sqlite_autoindex_summary_version_2
+  SEARCH n USING COVERING INDEX sqlite_autoindex_summary_node_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM summary_node n JOIN summary_read_state s ON s.version_id = n.current_version_id WHERE s.read_source IS NOT NULL
+  SCAN n USING COVERING INDEX summary_node_by_current
+  SEARCH s USING PRIMARY KEY (version_id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT min(m.created_at), max(m.created_at) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT num, at FROM (SELECT m.created_at AS at, row_number() OVER (ORDER BY m.created_at, m.rowid) AS num FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id) ) WHERE num IN ($k0, $k1, $k2, $k3, $k4, $k5) ORDER BY num
+  CO-ROUTINE (subquery-2)
+    CO-ROUTINE (subquery-4)
+      SCAN m
+      CORRELATED SCALAR SUBQUERY 1
+        SEARCH i USING PRIMARY KEY (conversation_id=?)
+      SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+      USE TEMP B-TREE FOR ORDER BY
+    SCAN (subquery-4)
+  SCAN (subquery-2)
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteStatisticsStore
+SELECT num, at FROM (SELECT n.created_at AS at, row_number() OVER (ORDER BY n.created_at, n.rowid) AS num FROM summary_node n WHERE 1 = 1 ) WHERE num IN ($k0, $k1, $k2, $k3) ORDER BY num
+  CO-ROUTINE (subquery-1)
+    CO-ROUTINE (subquery-3)
+      SCAN n
+      USE TEMP B-TREE FOR ORDER BY
+    SCAN (subquery-3)
+  SCAN (subquery-1)
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteStatisticsStore
+SELECT count(DISTINCT ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 ELSE $ao2 END) / 86400000)), count(DISTINCT CASE WHEN m.created_at >= $recent THEN ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 ELSE $ao2 END) / 86400000) END), min(((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 ELSE $ao2 END) / 86400000)) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(*) FROM ai_request r LEFT JOIN generation_task t ON t.id = r.task_id LEFT JOIN conversation c ON c.id = t.conversation_id WHERE 1 = 1 AND (c.workspace_id = $ws OR r.workspace_id = $ws)
+  SCAN r
+  SEARCH t USING INDEX sqlite_autoindex_generation_task_1 (id=?) LEFT-JOIN
+  SEARCH c USING INDEX sqlite_autoindex_conversation_1 (id=?) LEFT-JOIN
+---- Sqlite.SqliteStatisticsStore
+SELECT count(DISTINCT ((m.created_at + $ao0) / 86400000)), count(DISTINCT CASE WHEN m.created_at >= $recent THEN ((m.created_at + $ao0) / 86400000) END), min(((m.created_at + $ao0) / 86400000)) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(DISTINCT ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 ELSE $ao1 END) / 86400000)), count(DISTINCT CASE WHEN m.created_at >= $recent THEN ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 ELSE $ao1 END) / 86400000) END), min(((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 ELSE $ao1 END) / 86400000)) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteStatisticsStore
+SELECT num, at FROM (SELECT m.created_at AS at, row_number() OVER (ORDER BY m.created_at, m.rowid) AS num FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id) ) WHERE num IN ($k0) ORDER BY num
+  CO-ROUTINE (subquery-2)
+    CO-ROUTINE (subquery-4)
+      SCAN m
+      CORRELATED SCALAR SUBQUERY 1
+        SEARCH i USING PRIMARY KEY (conversation_id=?)
+      SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+      USE TEMP B-TREE FOR ORDER BY
+    SCAN (subquery-4)
+  SCAN (subquery-2)
+---- Sqlite.SqliteStatisticsStore
+SELECT num, at FROM (SELECT n.created_at AS at, row_number() OVER (ORDER BY n.created_at, n.rowid) AS num FROM summary_node n WHERE 1 = 1 ) WHERE num IN ($k0) ORDER BY num
+  CO-ROUTINE (subquery-1)
+    CO-ROUTINE (subquery-3)
+      SCAN n
+      USE TEMP B-TREE FOR ORDER BY
+    SCAN (subquery-3)
+  SCAN (subquery-1)
+---- Sqlite.SqliteStatisticsStore
+SELECT count(DISTINCT ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 WHEN m.created_at < $at3 THEN $ao2 ELSE $ao3 END) / 86400000)), count(DISTINCT CASE WHEN m.created_at >= $recent THEN ((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 WHEN m.created_at < $at3 THEN $ao2 ELSE $ao3 END) / 86400000) END), min(((m.created_at + CASE WHEN m.created_at < $at1 THEN $ao0 WHEN m.created_at < $at2 THEN $ao1 WHEN m.created_at < $at3 THEN $ao2 ELSE $ao3 END) / 86400000)) FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.role = 'user' AND NOT EXISTS (SELECT 1 FROM import_conversation i WHERE i.conversation_id = m.conversation_id)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  USE TEMP B-TREE FOR count(DISTINCT)
+  SCAN m
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH i USING PRIMARY KEY (conversation_id=?)
+  SEARCH c USING COVERING INDEX sqlite_autoindex_conversation_1 (id=?)
+---- Sqlite.SqliteSummaryLinkStore
+SELECT id FROM summary_link WHERE node_a = $n OR node_b = $n
+  SCAN summary_link
+---- Sqlite.SqliteSummaryLinkStore
+SELECT l.id, l.workspace_id, l.node_a, l.node_b, l.note, l.origin, l.created_at, n.id, n.display_name FROM summary_link l JOIN summary_node n ON n.id = CASE WHEN l.node_a = $node THEN l.node_b ELSE l.node_a END WHERE l.node_a = $node OR l.node_b = $node ORDER BY l.created_at, l.rowid
+  SCAN l
+  SEARCH n USING INDEX sqlite_autoindex_summary_node_1 (id=?)
+  USE TEMP B-TREE FOR ORDER BY
+---- Sqlite.SqliteSummaryLinkStore
+SELECT n.id, n.display_name, EXISTS (SELECT 1 FROM summary_link l WHERE (l.node_a = $node AND l.node_b = n.id) OR (l.node_b = $node AND l.node_a = n.id)) FROM summary_node n WHERE n.workspace_id = (SELECT workspace_id FROM summary_node WHERE id = $node) AND n.id <> $node ORDER BY n.updated_at DESC, n.rowid DESC
+  SEARCH n USING INDEX summary_node_by_workspace (workspace_id=?)
+  SCALAR SUBQUERY 2
+    SEARCH summary_node USING INDEX sqlite_autoindex_summary_node_1 (id=?)
+  CORRELATED SCALAR SUBQUERY 1
+    SCAN l USING COVERING INDEX sqlite_autoindex_summary_link_2
+  USE TEMP B-TREE FOR ORDER BY
+==== foreign keys without an index on the child column (a parent's delete or update scans the child table)
+  model_config.connection_id -> service_connection
