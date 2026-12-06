@@ -45,6 +45,28 @@ public class SummaryNetworkProjectionTests
         Assert.Equal([r1, b], grandchild.Ancestors);
     }
 
+    /// <summary>
+    /// performance-4: the list of conversations, read on every sidebar reload, carried every first question whole, a pasted
+    /// document included. It now carries the start, enough for every name; the details of a dot still show it whole.
+    /// </summary>
+    [Fact]
+    public async Task The_list_carries_the_start_of_a_long_first_question_and_the_network_the_whole_of_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var question = "火车" + new string('长', 3_000) + "？";
+        var id = await ConversationAsync(h, question);
+        var shortOne = await ConversationAsync(h, "咖啡怎么冲？");
+
+        var listed = (await h.Store.ListAsync(h.Workspace, Ct)).ToDictionary(r => r.Conversation.Id);
+        var projection = await h.SummaryNetwork.ProjectAsync(h.Workspace, Ct);
+
+        Assert.Equal(question[..ConversationRules.FirstQuestionExcerptLength], listed[id].FirstQuestion);
+        Assert.Equal("咖啡怎么冲？", listed[shortOne].FirstQuestion);
+        var nodes = projection.Nodes.ToDictionary(n => n.Conversation);
+        Assert.Equal(question, nodes[id].FirstQuestion);
+        Assert.Equal("咖啡怎么冲？", nodes[shortOne].FirstQuestion);
+    }
+
     [Fact]
     public async Task Branch_edges_link_parents_and_the_time_thread_links_consecutive_roots()
     {

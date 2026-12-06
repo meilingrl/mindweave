@@ -84,6 +84,9 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
         var entries = await summaries.ListAsync(workspace, cancellationToken).ConfigureAwait(false);
         var chains = await network.AncestorChainsAsync(workspace, cancellationToken).ConfigureAwait(false);
         var questions = await network.QuestionCountsAsync(workspace, cancellationToken).ConfigureAwait(false);
+        var longQuestions = listed.Any(c => c.FirstQuestion?.Length >= ConversationRules.FirstQuestionExcerptLength)
+            ? await network.LongFirstQuestionsAsync(workspace, cancellationToken).ConfigureAwait(false)
+            : new Dictionary<ConversationId, string>();
         var marks = await imports.MarksAsync(workspace, cancellationToken).ConfigureAwait(false);
         var recapMarks = await recaps.MarksAsync(workspace, cancellationToken).ConfigureAwait(false);
         var summarized = entries.ToDictionary(e => e.Node.Conversation);
@@ -101,7 +104,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
                 nodes.Add(new SummaryNetworkNode(
                     id, root, SummaryRules.ShortTitleOf(entry.Current.Title, entry.Current.ShortTitle),
                     entry.Node.DisplayName, entry.Markers, item.Conversation.CreatedAt, ancestors, archived,
-                    entry.Node.Id, weights[id], item.FirstQuestion)
+                    entry.Node.Id, weights[id], longQuestions.TryGetValue(id, out var whole) ? whole : item.FirstQuestion)
                 {
                     OtherTitles = [ConversationNames.Of(item.Conversation.Title, item.Quote, item.FirstQuestion), entry.Current.Title],
                     Import = marks.GetValueOrDefault(id),
@@ -119,7 +122,7 @@ public sealed class SummaryNetworkService(ISummaryStore summaries, ISummaryNetwo
             nodes.Add(new SummaryNetworkNode(
                 id, root, shortTitle, shortTitle,
                 new SummaryMarkers(false, false, false), item.Conversation.CreatedAt, ancestors, archived,
-                null, weights[id], item.FirstQuestion)
+                null, weights[id], longQuestions.TryGetValue(id, out var wholeQuestion) ? wholeQuestion : item.FirstQuestion)
             {
                 IsUnexplored = item.IsUnexplored,
                 Import = marks.GetValueOrDefault(id),

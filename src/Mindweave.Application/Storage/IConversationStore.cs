@@ -58,6 +58,7 @@ public sealed record OfferedTool(string Name, string DefinitionHash);
 
 /// <summary>
 /// Sidebar row: the conversation plus what is needed to label and place it without loading all messages.
+/// <paramref name="FirstQuestion"/> is cut to <see cref="ConversationRules.FirstQuestionExcerptLength"/> characters.
 /// A branch carries its parent and the quote it was created from. <paramref name="IsArchived"/>: the user archived it;
 /// <paramref name="IsHidden"/>: archived itself or below an archived ancestor (the sidebar leaves it out).
 /// </summary>

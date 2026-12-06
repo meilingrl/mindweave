@@ -20,7 +20,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             {
                 using var command = connection.Command(null, $"""
                     SELECT c.id, c.workspace_id, c.title, c.title_source, c.created_at, c.updated_at,
-                           (SELECT b.text FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
+                           (SELECT substr(b.text, 1, {ConversationRules.FirstQuestionExcerptLength}) FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
                             WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1),
                            (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant'
                               AND (SELECT q.taken_back_at FROM message q
