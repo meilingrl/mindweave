@@ -271,6 +271,31 @@ public class SummaryFlowTests
         Assert.Equal("蒸汽机车－区分2", (await h.SummaryService.ForConversationAsync(b, Ct))!.Node.DisplayName);
     }
 
+    /// <summary>Low finding requirements-8: a naming row that could not be stored does not keep its group marked as queued.</summary>
+    [Fact]
+    public async Task A_naming_task_that_could_not_be_stored_lets_its_group_be_named_later()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        var failed = 0;
+        flaky!.BeforeAddTask = task =>
+            task.Kind == GenerationTaskKind.Naming && Interlocked.Exchange(ref failed, 1) == 0
+                ? throw new StorageWriteException(StorageFailureKind.Busy, "simulated busy writer", null)
+                : Task.CompletedTask;
+
+        var a = await ConversationAsync(h, "蒸汽机原理？");
+        var b = await ConversationAsync(h, "蒸汽机局限？");
+        await SummarizeAsync(h, a);
+        await SummarizeAsync(h, b);
+        await ChatHarness.UntilAsync(() => Volatile.Read(ref failed) == 1);
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsNaming);
+
+        var c = await ConversationAsync(h, "蒸汽机市场？");
+        h.Client.Naming.Replies.Enqueue("1：原理\n2：局限\n3：市场");
+        await SummarizeAsync(h, c);
+        await ChatHarness.UntilAsync(async () => (await h.SummaryService.ListAsync(h.Workspace, Ct)).All(e => e.Node.NameSource == NameSource.Auto));
+    }
+
     [Fact]
     public async Task Reading_marks_a_version_read_only_past_the_threshold_after_enough_visible_time()
     {

@@ -52,8 +52,16 @@ internal sealed class FlakyStore(IConversationStore inner) : IConversationStore
     /// <summary>Awaited after a task row was stored, before the caller queues its work.</summary>
     public Func<GenerationTaskRecord, Task>? AfterAddTask { get; set; }
 
+    /// <summary>Awaited before a task row is stored; a throw stores nothing, as a failed write does.</summary>
+    public Func<GenerationTaskRecord, Task>? BeforeAddTask { get; set; }
+
     public async Task AddTaskAsync(GenerationTaskRecord task, CancellationToken cancellationToken)
     {
+        if (BeforeAddTask is { } before)
+        {
+            await before(task);
+        }
+
         await inner.AddTaskAsync(task, cancellationToken);
         if (AfterAddTask is { } after)
         {
