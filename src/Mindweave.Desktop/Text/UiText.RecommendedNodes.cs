@@ -53,7 +53,7 @@ public static partial class UiText
 
     // Legend: a dashed ring with the word, and the dotted line to the summary it extends.
     public static string LegendRecommended => T("Recommended (dashed ring)", "推荐（虚线圆圈）");
-    public static string LegendRecommendedLink => T("Dotted line: the summary a recommendation extends", "点线：推荐延伸自的总结");
+    public static string LegendRecommendedLink => T("Dotted line: the summary or conversation a recommendation extends", "点线：推荐延伸自的总结或会话");
 
     // Details of a selected recommended node.
     public static string RecommendedNodeHeading => T("Recommended direction", "推荐的探索方向");
