@@ -24,7 +24,12 @@ public sealed partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(session);
         session.ViewDetaching += (_, _) => Content = null;
-        session.ViewReplaced += (_, _) => ShowView(session.RootViewModel);
+        session.ViewReplaced += (_, _) =>
+        {
+            // A restore makes a new session, with the zoom and text size read again (Services/ViewSizes.cs).
+            Services.ViewSizesInEffect.Apply(session.Root);
+            ShowView(session.RootViewModel);
+        };
     }
 
     /// <summary>
@@ -73,10 +78,28 @@ public sealed partial class MainWindow : Window
     }
 
     private ExitCoordinator? _exit;
+    private Services.Zoom? _zoom;
+
+    /// <summary>The smallest size the window's content is laid out for, at 100 percent (MainWindow.axaml).</summary>
+    private const double BaseMinWidth = 720;
+
+    private const double BaseMinHeight = 480;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (_zoom is not null)
+        {
+            _zoom.PropertyChanged -= OnZoomChanged;
+        }
+
+        _zoom = (DataContext as RootViewModel)?.Zoom;
+        if (_zoom is not null)
+        {
+            _zoom.PropertyChanged += OnZoomChanged;
+            FitMinimumToZoom();
+        }
+
         if (_exit is not null)
         {
             _exit.PropertyChanged -= OnExitChanged;
@@ -86,6 +109,37 @@ public sealed partial class MainWindow : Window
         if (_exit is not null)
         {
             _exit.PropertyChanged += OnExitChanged;
+        }
+    }
+
+    private void OnZoomChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Services.Zoom.Percent))
+        {
+            FitMinimumToZoom();
+        }
+    }
+
+    /// <summary>
+    /// The window keeps its size when zoomed (requirements §10.12 item 1), but not below the size its content needs at the
+    /// new zoom: the smallest size grows with the zoom, never past the screen's working area.
+    /// </summary>
+    private void FitMinimumToZoom()
+    {
+        var scale = (_zoom?.Percent ?? Application.Preferences.ZoomLevel.Default) / 100.0;
+        var screen = Screens?.ScreenFromWindow(this)?.WorkingArea is { } area && Screens.ScreenFromWindow(this) is { } on
+            ? area.Size.ToSize(on.Scaling)
+            : new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity);
+        MinWidth = Math.Min(BaseMinWidth * scale, screen.Width);
+        MinHeight = Math.Min(BaseMinHeight * scale, screen.Height);
+        if (!double.IsNaN(Width) && Width < MinWidth)
+        {
+            Width = MinWidth;
+        }
+
+        if (!double.IsNaN(Height) && Height < MinHeight)
+        {
+            Height = MinHeight;
         }
     }
 

@@ -6,6 +6,17 @@ namespace Mindweave.Core.Tests;
 
 public class SummaryRulesTests
 {
+    /// <summary>bilingual-ui §13: English names were joined with a full-width "－".</summary>
+    [Theory]
+    [InlineData("蒸汽机", "原理", "蒸汽机－原理")]
+    [InlineData("蒸汽机车", " Thermodynamic efficiency ", "蒸汽机车－Thermodynamic efficiency")]
+    [InlineData("Steam engine", "原理", "Steam engine－原理")]
+    [InlineData("Steam engine", " principle ", "Steam engine – principle")]
+    [InlineData("Steam engine", " ", "Steam engine")]
+    [InlineData("Steam engine", null, "Steam engine")]
+    public void A_distinguishing_term_is_joined_in_the_names_own_script(string baseTitle, string? term, string expected) =>
+        Assert.Equal(expected, SummaryRules.DisplayName(baseTitle, term));
+
     [Theory]
     [InlineData("标题：蒸汽机的热效率\n\n正文第一段。", "蒸汽机的热效率", "正文第一段。")]
     [InlineData("# 蒸汽机\n正文", "蒸汽机", "正文")]

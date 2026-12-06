@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -686,6 +687,63 @@ public class SummaryLinksUiTests
             Assert.False(node.LabelVisible && painted.NoteBounds.Intersects(node.LabelBounds), $"note over the name of {node.Node.ShortTitle}");
         }
 
+        window.Close();
+    }
+
+    /// <summary>
+    /// The line of "关联到…" lies over the canvas's top so the picture does not jump as it comes and goes; a dot that would
+    /// be under it is moved down just enough to be clicked, and nothing moves when no dot is there (stage report S7 8b).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_dot_under_the_link_picking_line_is_moved_out_from_under_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SeedAsync(app);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        var canvas = CanvasOf(window);
+        var root = NodeOf(network, Root);
+        UiInput.Click(window, canvas, at: canvas.PaintNodes().Single(n => n.Node.Id == root).Center);
+        await network.LinksReloaded;
+
+        // Away from the top, nothing moves.
+        window.UpdateLayout();
+        var line = Find<Border>(window, "LinkPickLine");
+        var calm = network.Session.Viewport!.Value;
+        network.BeginLinkCommand.Execute(null);
+        await UiWait.UntilAsync(() => line.IsEffectivelyVisible);
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+        if (canvas.PaintNodes().All(n => n.Center.Y - n.Radius > line.TranslatePoint(new Avalonia.Point(0, line.Bounds.Height), canvas)!.Value.Y))
+        {
+            Assert.Equal(calm, network.Session.Viewport!.Value);
+        }
+
+        network.CancelPickCommand.Execute(null);
+        window.UpdateLayout();
+
+        // The selected dot panned up to the canvas's top edge: picking brings it out from under the line.
+        var top = canvas.PaintNodes().Single(n => n.Node.Id == root);
+        var view = network.Session.Viewport!.Value;
+        network.Session.Viewport = view with { CenterY = view.CenterY + ((top.Center.Y - 14) / view.Zoom) };
+        canvas.InvalidateVisual();
+        window.UpdateLayout();
+        Assert.InRange(canvas.PaintNodes().Single(n => n.Node.Id == root).Center.Y, 13, 15);
+
+        network.BeginLinkCommand.Execute(null);
+        await UiWait.UntilAsync(() => line.IsEffectivelyVisible && line.Bounds.Height > 0);
+        var bottom = 0.0;
+        await UiWait.UntilAsync(() =>
+        {
+            bottom = line.TranslatePoint(new Avalonia.Point(0, line.Bounds.Height), canvas)!.Value.Y;
+            var dot = canvas.PaintNodes().Single(n => n.Node.Id == root);
+            return dot.Center.Y - dot.Radius >= bottom;
+        });
+        Screenshots.Capture(window, "fixes-4-link-picking");
+        Assert.All(canvas.PaintNodes().Where(n => n.Center.X > 0 && n.Center.X < canvas.Bounds.Width), n => Assert.True(n.Center.Y - n.Radius >= bottom || n.Center.Y + n.Radius <= 0, n.Node.ShortTitle));
+
+        // The click now lands on the dot, not on the line: it is refused as itself, and picking goes on.
+        UiInput.Click(window, canvas, at: canvas.PaintNodes().Single(n => n.Node.Id == root).Center);
+        Assert.Equal(UiText.LinkPickRefusedSelf, network.PickRefusal);
         window.Close();
     }
 

@@ -261,7 +261,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Spacing="1">
                       <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                      <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                     <!-- On a narrow page under the name (Styles/Pages.axaml). -->
                     <TextBlock Classes="caption purpose-usage" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UsageText}" />
@@ -299,7 +299,20 @@
         </StackPanel>
 
         <!-- 活动: plain counts of what is there now, active days and the first one; facts only. -->
-        <TextBlock Classes="section-heading" Margin="2,28,0,8" Text="{x:Static t:UiText.ActivitySection}" />
+        <!-- How the page counts, behind the icon as a setting's longer explanation (Styles/Settings.axaml). -->
+        <StackPanel Orientation="Horizontal" Margin="2,28,0,8">
+          <TextBlock Classes="section-heading" Margin="0" VerticalAlignment="Center" Text="{x:Static t:UiText.ActivitySection}" />
+          <Button Name="CountingInfo" Classes="quiet small icon setting-info" VerticalAlignment="Center"
+                  ToolTip.Tip="{x:Static t:UiText.CountingInfo}" AutomationProperties.Name="{x:Static t:UiText.CountingInfoName}"
+                  AutomationProperties.HelpText="{x:Static t:UiText.CountingInfo}">
+            <PathIcon Width="13" Height="13" Data="{StaticResource IconInfo}" />
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="setting-info">
+                <TextBlock MaxWidth="320" TextWrapping="Wrap" FontSize="13" Text="{x:Static t:UiText.CountingInfo}" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
         <Border Classes="card settings">
           <StackPanel Spacing="14">
             <TextBlock Name="NoQuestions" Classes="muted" TextWrapping="Wrap" Text="{Binding NoQuestionsText}"
@@ -326,7 +339,6 @@
               <TextBlock Grid.Row="1" Grid.Column="1" Name="FirstActiveDay" Classes="caption" Text="{Binding FirstActiveDayText}"
                          IsVisible="{Binding FirstActiveDayText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </Grid>
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ActivityCaption}" />
           </StackPanel>
         </Border>
 
@@ -348,8 +360,6 @@
             </ItemsControl>
           </Border>
         </StackPanel>
-
-        <TextBlock Name="DeletedUsageCaption" Classes="caption" Margin="2,14,0,0" TextWrapping="Wrap" Text="{x:Static t:UiText.DeletedUsageCaption}" />
       </StackPanel>
     </StackPanel>
   </Grid>

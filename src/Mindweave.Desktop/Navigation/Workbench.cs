@@ -505,6 +505,21 @@ public sealed class Workbench : ObservableObject, IWorkbenchNavigator, IWorkspac
             return;
         }
 
+        // A section's home, or a 设置 page, already in the history is gone back to rather than opened a second time, so a
+        // link to Settings lands on its home and never stacks a second one (health check ui-vm-5).
+        var earlier = slot.Section == MainSection.Settings || route == ContentRoute.HomeOf(slot.Section) ? stack.FindIndex(p => p.Route == route) : -1;
+        if (earlier >= 0)
+        {
+            while (stack.Count > earlier + 1)
+            {
+                var leaving = stack[^1];
+                stack.RemoveAt(stack.Count - 1);
+                Release(leaving);
+            }
+
+            return;
+        }
+
         stack.Add(_pages.Create(route, new PageContext(runtime.Workspace, slot.Key, this, this)));
         if (stack.Count > MaxHistory)
         {

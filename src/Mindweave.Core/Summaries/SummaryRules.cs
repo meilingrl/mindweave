@@ -145,9 +145,25 @@ public static class SummaryRules
         return result[start..end].Trim();
     }
 
-    /// <summary>The display name for a base title and an optional distinguishing term, e.g. "蒸汽机－原理".</summary>
-    public static string DisplayName(string baseTitle, string? term) =>
-        string.IsNullOrWhiteSpace(term) ? baseTitle : $"{baseTitle}－{term.Trim()}";
+    /// <summary>
+    /// The display name for a base title and an optional distinguishing term: "蒸汽机－原理" with a full-width dash when
+    /// either is written in CJK, "Steam engine – principle" otherwise (bilingual-ui §13).
+    /// </summary>
+    public static string DisplayName(string baseTitle, string? term)
+    {
+        ArgumentNullException.ThrowIfNull(baseTitle);
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return baseTitle;
+        }
+
+        var trimmed = term.Trim();
+        return HasCjk(baseTitle) || HasCjk(trimmed) ? $"{baseTitle}－{trimmed}" : $"{baseTitle} – {trimmed}";
+    }
+
+    /// <summary>Any CJK ideograph, kana, hangul or full-width form.</summary>
+    private static bool HasCjk(string text) =>
+        text.Any(c => c is (>= '　' and <= '鿿') or (>= '가' and <= '힯') or (>= '豈' and <= '﫿') or (>= '＀' and <= '￯'));
 
     /// <summary>
     /// Which version becomes current after deleting <paramref name="deleted"/> from the saved versions (MW-C17): the

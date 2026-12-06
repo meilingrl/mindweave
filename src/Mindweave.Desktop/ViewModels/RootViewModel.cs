@@ -15,8 +15,12 @@ public sealed partial class RootViewModel(
     ShareViewModel share,
     ImportViewModel import,
     ManualBackupViewModel manualBackup,
-    DiagnosticPackageViewModel diagnosticPackage) : ViewModelBase, IRootNavigator
+    DiagnosticPackageViewModel diagnosticPackage,
+    Services.Zoom zoom) : ViewModelBase, IRootNavigator
 {
+    /// <summary>The zoom of every window (requirements §10.12): the window's keys change it, and its percentage shows briefly.</summary>
+    public Services.Zoom Zoom { get; } = zoom;
+
     /// <summary>The exit sequence every way of quitting goes through; its task prompt and save failure overlay any root page.</summary>
     public ExitCoordinator Exit { get; } = exit;
 

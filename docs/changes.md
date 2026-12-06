@@ -19,6 +19,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.8 · 2026-12-06
+
+- Added zoom: the whole app scales in steps from 80 to 200 percent with ⌘+, ⌘− and ⌘0 (Ctrl on Windows and Linux), also from a row in Settings › Appearance; the percentage shows for a moment, and a window too small for its content grows (requirements v0.56 §10.12; confirmed by you)
+- Added text size: the reading text of questions, answers and summaries from 12 to 24 px, set in Settings › Appearance with a sample; both settings are kept on this device and apply from the first screen
+- Changed small UI text: shorter copy, long explanations behind icons, English names joined with an en dash, service details in the interface language
+- Fixed ten small UI points: a new attempt at a branch clears the last refusal; back to source says it highlights and shows the whole saved passage when it cannot find it; new-answer hints keep the focus, go when turned off and keep to a third of the window; Settings links land on the Settings home; a Statistics reload keeps an open price editor; selected sidebar rows show a tick; archiving several says how many were archived when storage refuses partway; a dot moves out from under the link-picking line
+- Try: `scripts/daily.sh trial`, then press ⌘+ a few times and change the text size in Settings › Appearance
+- Not verified: Windows, until CI runs on this push; a second screen with another scale; every page at 200 percent in a small window
+
 ## 0.8.7 · 2026-12-06
 
 - Added search by meaning, step 3: a third local tool, 检索会话 (search conversations), searches the questions and answers of the workspace's other conversations, by keyword and, with a model for search by meaning, by meaning too; it leaves out what the model already has (requirements v0.55 §10.4.4, §10.11.3 item 7; confirmed by you)

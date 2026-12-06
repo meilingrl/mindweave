@@ -27,6 +27,14 @@ public static partial class UiText
     public static string MarkerNewAnswer => T("New answer", "有新回答");
     public static string CreateBranch => T("Create branch", "创建分支");
 
+    /// <summary>The selection's card while the branch is being written.</summary>
+    public static string CreatingBranch => T("Creating branch…", "正在创建分支…");
+
+    /// <summary>The selection could not be read as a passage of the answer, so no branch was made from it.</summary>
+    public static string SelectionCannotBranch => T(
+        "This selection can’t be used for a branch. Select the text again.",
+        "这段选区无法用来创建分支，请重新选择。");
+
     /// <summary>The second action beside a selection in an answer (requirements §10.11.1).</summary>
     public static string Quote => T("Quote", "引用");
 
@@ -71,7 +79,7 @@ public static partial class UiText
 
     public static string CreateBranchTip => T(CreateBranch + " (" + BranchShortcut + ")", CreateBranch + "（" + BranchShortcut + "）");
     public static string ReturnToSource => T("Back to source answer", "返回来源");
-    public static string ReturnToSourceHint => T("Go back to the source answer and select this passage", "回到来源回答，并选中这段原文");
+    public static string ReturnToSourceHint => T("Go back to the source answer and highlight this passage", "回到来源回答，并标出这段原文");
     public static string BranchFrom => T("From", "来自");
     public static string BranchesHeading => T("Explorations branched from here", "从这里分出的探索");
 
@@ -235,9 +243,13 @@ public static partial class UiText
 
     public static string Quoted(string quote) => ConversationNames.Quoted(quote);
 
+    /// <summary>The whole saved passage, so the reader can find it by eye (gap-branch-anchor-3); the notice cuts it at a few lines.</summary>
     public static string SourceNotLocated(string quote) => T(
-        $"Couldn’t find the exact passage (the answer’s layout or content differs from when the branch was created), so you’re back at the source answer. Passage: {Quoted(quote)}",
-        $"无法精确定位原句（回答的排版或内容与创建分支时不同），已回到来源回答。原句：{Quoted(quote)}");
+        $"Couldn’t find the exact passage (the answer’s layout or content differs from when the branch was created), so you’re back at the source answer. Passage: “{quote.Trim()}”",
+        $"无法精确定位原句（回答的排版或内容与创建分支时不同），已回到来源回答。原句：「{quote.Trim()}」");
+
+    /// <summary>The close button of a notice on the conversation page.</summary>
+    public static string CloseNotice => T("Dismiss", "关闭提示");
 
     public static string BranchRejected(BranchRejection rejection) => rejection switch
     {

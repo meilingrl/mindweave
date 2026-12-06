@@ -174,8 +174,13 @@
       </Border>
       <Border Classes="notice warning" IsVisible="{Binding SourceNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
+          <!-- The whole saved passage, cut at a few lines; it stays until closed. -->
+          <Button Name="CloseSourceNoticeButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Classes="quiet small"
+                  Command="{Binding CloseSourceNoticeCommand}" ToolTip.Tip="{x:Static t:UiText.CloseNotice}" AutomationProperties.Name="{x:Static t:UiText.CloseNotice}">
+            <PathIcon Data="{StaticResource IconClose}" />
+          </Button>
           <TextBlock Classes="notice-icon" Text="!" />
-          <TextBlock Name="SourceNotice" Text="{Binding SourceNotice}" />
+          <TextBlock Name="SourceNotice" Text="{Binding SourceNotice}" MaxLines="6" TextTrimming="CharacterEllipsis" />
         </DockPanel>
       </Border>
       <Border Classes="notice error" IsVisible="{Binding BranchNotice, Converter={x:Static ObjectConverters.IsNotNull}}">

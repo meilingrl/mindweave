@@ -115,9 +115,7 @@ public static partial class UiText
     /// <summary>S6: off unless chosen.</summary>
     public static string ShareIncludeContent => T("Include conversation content", "包含会话内容");
 
-    public static string ShareIncludeContentHint => T(
-        "Adds the questions, answers and summaries. Without it, only the structure is shared: no message text leaves.",
-        "加入提问、回答和总结。不选时只分享结构，不包含任何对话文字。");
+    public static string ShareIncludeContentHint => T("Without it, only the structure is shared: no message text leaves.", "不选时只分享结构，不含任何对话文字。");
 
     /// <summary>While what would leave is being read.</summary>
     public static string ShareReading => T("Reading the conversations…", "正在读取会话……");
@@ -130,9 +128,7 @@ public static partial class UiText
         "An answer is still being generated in " + Names(names) + ". The share goes up to the last finished answer, so that answer isn’t in it, nor its question if it has no other answer.",
         "还有回答正在生成：" + Names(names) + "。分享只到最后一个已完成的回答，正在生成的回答不包含在内；还没有其他回答的提问也不包含。");
 
-    public static string ShareSnapshot => T(
-        "A saved file is a snapshot: later changes don’t reach it, and a file you have sent can’t be called back.",
-        "存下的文件是当时的快照：之后的改动不会进入它，发出去的文件也无法收回。");
+    public static string ShareSnapshot => T("A file you have sent can’t be called back or updated.", "发出去的文件无法收回，也不会更新。");
 
     /// <summary>§9: the share goes up to the last finished answer.</summary>
     public static string ShareAnswering(IReadOnlyList<string> names) => T(

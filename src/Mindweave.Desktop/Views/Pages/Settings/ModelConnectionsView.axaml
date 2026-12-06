@@ -10,7 +10,6 @@
              ClipToBounds="False">
   <!-- The saved connections and their models, and the model for background work (requirements §10.11.2). Hosted by 设置 (health check C3-3, C4-5). -->
   <StackPanel Spacing="10" Margin="0,6,0,8">
-    <TextBlock Name="ModelRolesHint" Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelRolesHint}" IsVisible="{Binding HasConnections}" />
     <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ModelConnectionItem">
