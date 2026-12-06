@@ -19,6 +19,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.12 · 2026-12-07
+
+- Added charts in answers: a `mermaid` block is drawn by the app itself, in the app's font and colours, for flowcharts, sequence diagrams, mind maps, timelines, pie, bar and line charts; nothing in it runs and nothing remote is loaded; a block it cannot draw shows its text with one quiet line (requirements v0.57 §10.4.7, architecture §15.15; confirmed by you)
+- Added Copy (the picture and the text), Save as image (PNG) and Show text on a drawn chart; a wide chart scrolls sideways inside the answer
+- Changed the answer instructions to version 4: the model may write a Mermaid block when a diagram or chart helps
+- Documents: requirements §10.4.8 keeps audio as phase 6, for later
+- Try: `scripts/daily.sh trial`, then ask for a flowchart or a pie chart, or paste a ```mermaid block into a question
+- Not verified: a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel; Windows, until CI runs on this push
+
 ## 0.8.11 · 2026-12-07
 
 - Added return and review increment 5, a summary with branches: on a conversation with branches, “总结” (Summarize) offers this conversation only or with all its branches, and a sidebar row offers “连同分支一起总结”; branches with a summary or recap are shortened when the whole does not fit, and a refusal says why (requirements §10.10.6, R8; migration v30 records the branches each version covers)
