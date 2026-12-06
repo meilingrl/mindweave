@@ -261,6 +261,10 @@ public class PassageSearchUiTests
         var answer = ((ConversationViewModel)app.Workbench.CurrentPage!).Messages[1];
         Assert.Equal(UiText.RunActivity([Application.Tools.SearchConversationsTool.ToolName]), answer.ActivityText);
 
+        answer.ToggleActivityCommand.Execute(null);
+        answer.ToggleCitationsCommand.Execute(null);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "search-conversations-answer");
         var row = Assert.Single(answer.Citations);
         Assert.Equal((UiText.ConversationCitationLabel(row.Block.Title), UiText.AnotherConversationPlace), (row.Title, row.Meta));
 
@@ -270,6 +274,7 @@ public class PassageSearchUiTests
         Assert.Equal(earlier, page.Id);
         await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
         Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
+        Screenshots.Capture(window, "search-conversations-opened");
         window.Close();
     }
 
