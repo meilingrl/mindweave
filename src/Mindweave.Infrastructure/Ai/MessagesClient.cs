@@ -50,9 +50,10 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, AiHttp.ProviderRequestId(response));
 
         using var events = await AiHttp.Events.OpenAsync(response, options.IdleTimeout, cancellationToken).ConfigureAwait(false);
-        if (events.Whole is not null)
+        if (events.Whole is { } whole)
         {
-            yield break;
+            // A relay's error, or an endpoint that ignored stream (health check C2-3): its message, not an unfinished stream.
+            throw AiHttp.NotAStream(whole);
         }
 
         var blocks = new Dictionary<int, Block>();
@@ -174,11 +175,15 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: stop == "refusal", CallCutOff: cut && calls.Count > 0);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
+    /// <summary>The request, once more within a lower output limit when the service states one (the protocol requires a limit).</summary>
+    private Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken) =>
+        AiHttp.WithinOutputLimitAsync(request.Model.MaxOutputTokens ?? DefaultOutputTokens, required: true, limit => SendOnceAsync(request, limit!.Value, apiKey, cancellationToken));
+
+    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, int outputLimit, string apiKey, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{request.Model.BaseUrl.TrimEnd('/')}/messages"))
         {
-            Content = JsonContent.Create(Body(request)),
+            Content = JsonContent.Create(Body(request, outputLimit)),
         };
         if (apiKey.Length > 0)
         {
@@ -192,7 +197,9 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     }
 
     /// <summary>The request body (internal for tests).</summary>
-    internal static JsonObject Body(ChatRequest request)
+    internal static JsonObject Body(ChatRequest request) => Body(request, request.Model.MaxOutputTokens ?? DefaultOutputTokens);
+
+    private static JsonObject Body(ChatRequest request, int outputLimit)
     {
         var system = new StringBuilder();
         var messages = new JsonArray();
@@ -258,7 +265,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         var body = new JsonObject
         {
             ["model"] = request.Model.Model,
-            ["max_tokens"] = request.Model.MaxOutputTokens ?? DefaultOutputTokens,
+            ["max_tokens"] = outputLimit,
             ["stream"] = true,
             ["messages"] = messages,
         };

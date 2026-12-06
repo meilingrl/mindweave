@@ -174,6 +174,16 @@ internal static class AiHttp
         return obj;
     }
 
+    /// <summary>
+    /// The failure for a whole JSON body where the protocol has no whole answer to read: the error in it, or the body as it
+    /// came.
+    /// </summary>
+    internal static ChatClientException NotAStream(string body)
+    {
+        WholeJson(body);
+        return new ChatClientException(GenerationErrorKind.InvalidResponse, $"The service answered with JSON instead of a stream: {Limit(body)}");
+    }
+
     /// <summary>The message of an error node: OpenAI's <c>{"message": …}</c> object, or whatever else a relay sent, as text.</summary>
     internal static string ErrorMessage(JsonNode error) =>
         error switch
@@ -203,14 +213,40 @@ internal static class AiHttp
             || ex.Message.Contains("max_output_tokens", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// Sends with the output limit <paramref name="asked"/>, and once more when the service refuses it: within the limit
+    /// the service states, or, where the protocol allows a request without one (<paramref name="required"/> false), with
+    /// none. Health check 2026-11-12, item 8: internal requests ask for a large allowance (D-015), and a service whose limit
+    /// is lower refuses the request before answering anything. Each protocol builds its own body for the limit given.
+    /// </summary>
+    internal static async Task<HttpResponseMessage> WithinOutputLimitAsync(int? asked, bool required, Func<int?, Task<HttpResponseMessage>> send)
+    {
+        try
+        {
+            return await send(asked).ConfigureAwait(false);
+        }
+        catch (ChatClientException ex) when (RefusesOutputLimit(ex, asked) && (!required || StatedLimit(ex.Message, asked!.Value) is not null))
+        {
+            return await send(StatedLimit(ex.Message, asked!.Value)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// The largest plausible limit named in the service's message below what was asked for, or null (leave the parameter
     /// out). Output limits are multiples of 1,024; other numbers in such messages (model versions such as 1106, token
-    /// counts of the input) are not taken for one (review 2026-11-13).
+    /// counts of the input) are not taken for one (review 2026-11-13). A limit stated against the one asked for
+    /// ("65536 &gt; 32000", as Anthropic writes it) is taken whatever its size.
     /// </summary>
     internal static int? StatedLimit(string detail, int asked)
     {
         // The status prefix ("HTTP 400: ") is not a limit.
         var message = detail.IndexOf(": ", StringComparison.Ordinal) is var colon and >= 0 ? detail[(colon + 2)..] : detail;
+        var against = System.Text.RegularExpressions.Regex.Match(message, $"(?<![0-9]){asked} ?> ?([0-9]{{3,7}})(?![0-9])");
+        if (against.Success && int.TryParse(against.Groups[1].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var stated)
+            && stated >= MinStatedLimit && stated < asked)
+        {
+            return stated;
+        }
+
         var limits = System.Text.RegularExpressions.Regex.Matches(message, "[0-9]{3,7}")
             .Select(m => int.TryParse(m.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0)
             .Where(n => n >= MinStatedLimit && n < asked && n % 1024 == 0)

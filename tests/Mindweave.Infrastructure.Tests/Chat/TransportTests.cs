@@ -79,6 +79,82 @@ public class TransportTests
         Assert.Equal(GenerationErrorKind.Network, failure.Kind);
     }
 
+    [Theory]
+    [MemberData(nameof(Protocols))]
+    public async Task A_relays_error_sent_whole_with_a_200_fails_with_its_message(ChatProtocol protocol)
+    {
+        // C2-3, the first gap: the Messages and Responses adapters read such a body as a stream, found no event, and ended
+        // as a stream closed without finishing, with the relay's message lost.
+        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"error":{"message":"上游余额不足","type":"insufficient_quota"}}"""));
+
+        var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
+
+        Assert.Equal(GenerationErrorKind.ServerError, failure.Kind);
+        Assert.Contains("上游余额不足", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ChatProtocol.Messages)]
+    [InlineData(ChatProtocol.Responses)]
+    public async Task A_whole_body_without_an_error_where_a_stream_was_asked_for_fails_and_shows_what_came(ChatProtocol protocol)
+    {
+        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"id":"x","note":"streaming is off on this relay"}"""));
+
+        var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
+
+        Assert.Equal(GenerationErrorKind.InvalidResponse, failure.Kind);
+        Assert.Contains("instead of a stream", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("streaming is off on this relay", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ChatProtocol.ChatCompletions, "max_tokens", "Invalid max_tokens value, the valid range of max_tokens is [1, 8192]", 8_192)]
+    [InlineData(ChatProtocol.Messages, "max_tokens", "max_tokens: 65536 > 32000, which is the maximum allowed number of output tokens for m", 32_000)]
+    [InlineData(ChatProtocol.Responses, "max_output_tokens", "max_output_tokens must be at most 8192 for this model", 8_192)]
+    public async Task An_output_limit_the_service_refuses_is_sent_once_more_within_the_limit_it_states(ChatProtocol protocol, string field, string refusal, int expected)
+    {
+        // C2-3, the second gap: only the Chat Completions adapter had the second try (health check 2026-11-12, item 8).
+        var handler = Refusing(refusal);
+
+        await AnswerAsync(Client(protocol, handler), Request(protocol, maxOutputTokens: 65_536));
+
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Equal(65_536, System.Text.Json.Nodes.JsonNode.Parse(handler.Bodies[0])![field]!.GetValue<int>());
+        Assert.Equal(expected, System.Text.Json.Nodes.JsonNode.Parse(handler.Bodies[1])![field]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task An_output_parameter_refused_without_a_stated_limit_is_left_out_where_the_protocol_allows()
+    {
+        var responses = Refusing("Unsupported parameter: 'max_output_tokens' is not supported with this model.");
+        await AnswerAsync(Client(ChatProtocol.Responses, responses), Request(ChatProtocol.Responses, maxOutputTokens: 65_536));
+
+        // The Messages protocol requires a limit: with none stated, the refusal stands.
+        var messages = Refusing("max_tokens: Input should be a valid integer");
+        var failure = await FailureAsync(Client(ChatProtocol.Messages, messages), Request(ChatProtocol.Messages, maxOutputTokens: 65_536));
+
+        Assert.Equal(2, responses.Bodies.Count);
+        Assert.Null(System.Text.Json.Nodes.JsonNode.Parse(responses.Bodies[1])!["max_output_tokens"]);
+        Assert.Equal(400, failure.HttpStatus);
+        Assert.Single(messages.Bodies);
+    }
+
+    /// <summary>Refuses the first request with <paramref name="message"/>, then answers with an empty stream.</summary>
+    private static Recorder Refusing(string message)
+    {
+        var sent = 0;
+        return new Recorder(_ => sent++ == 0
+            ? Json(HttpStatusCode.BadRequest, new System.Text.Json.Nodes.JsonObject { ["error"] = new System.Text.Json.Nodes.JsonObject { ["message"] = message } }.ToJsonString())
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Empty, Encoding.UTF8, "text/event-stream") });
+    }
+
+    private static async Task AnswerAsync(IChatClient client, ChatRequest request)
+    {
+        await foreach (var _ in client.StreamAsync(request, Key, Ct))
+        {
+        }
+    }
+
     internal static IChatClient Client(ChatProtocol protocol, HttpMessageHandler handler, ChatClientOptions? options = null)
     {
         var http = new HttpClient(handler);
