@@ -203,7 +203,7 @@ public sealed partial class AnswerView : UserControl
         }
     }
 
-    /// <summary>Selects and highlights a branch's source; returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
+    /// <summary>Highlights a branch's source (it does not select it); returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
     internal double? RevealSource(BranchSource source, Visual relativeTo)
     {
         ArgumentNullException.ThrowIfNull(source);

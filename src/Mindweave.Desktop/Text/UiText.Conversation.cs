@@ -79,7 +79,7 @@ public static partial class UiText
 
     public static string CreateBranchTip => T(CreateBranch + " (" + BranchShortcut + ")", CreateBranch + "（" + BranchShortcut + "）");
     public static string ReturnToSource => T("Back to source answer", "返回来源");
-    public static string ReturnToSourceHint => T("Go back to the source answer and select this passage", "回到来源回答，并选中这段原文");
+    public static string ReturnToSourceHint => T("Go back to the source answer and highlight this passage", "回到来源回答，并标出这段原文");
     public static string BranchFrom => T("From", "来自");
     public static string BranchesHeading => T("Explorations branched from here", "从这里分出的探索");
 

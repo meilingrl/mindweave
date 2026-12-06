@@ -78,7 +78,7 @@ public class BranchUiTests
         var grandchild = await BranchAsync(app, window, child, "雨山试验");
         Assert.Equal([FakeChatClient_DefaultTitle, ChildTitle], grandchild.Lineage.Select(l => l.Title));
 
-        // Grandchild → child: the source passage is selected, highlighted and on screen.
+        // Grandchild → child: the source passage is highlighted and on screen.
         grandchild.ReturnToSourceCommand.Execute(null);
         var backInChild = await PageAsync(app, window, child.Id);
         Assert.NotSame(child, backInChild);
@@ -582,6 +582,9 @@ public class BranchUiTests
         Assert.Equal(quote, highlighted.LayoutText.Substring(range.Start, range.Length));
         var top = highlighted.TranslatePoint(default, Scroller(window))!.Value.Y;
         Assert.InRange(top, -highlighted.Bounds.Height, Scroller(window).Viewport.Height);
+
+        // Highlighted, not selected, as the way back's tip says (gap-branch-anchor-7).
+        Assert.Equal(highlighted.SelectionStart, highlighted.SelectionEnd);
     }
 
     private static List<MarkdownTextBlock> HighlightedBlocks(Window window) =>
