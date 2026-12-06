@@ -43,7 +43,7 @@ public sealed partial class SummaryNetworkHomeViewModel
     /// <summary>The panel of <see cref="Suggestions"/>, followed by this page (from the constructor).</summary>
     private LinkSuggestionsPanel AttachSuggestions(ILinkSuggestions suggestions)
     {
-        var panel = new LinkSuggestionsPanel(suggestions, Workspace.Id, JumpFromSuggestion, () => _navigator.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings)));
+        var panel = new LinkSuggestionsPanel(suggestions, Workspace.Id, JumpFromSuggestion, () => _navigator.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings, Navigation.SettingsHomeRoute.Instance)));
         panel.Items.CollectionChanged += OnSuggestionItemsChanged;
         panel.PropertyChanged += OnSuggestionsPanelChanged;
         panel.Suggested += OnSuggested;

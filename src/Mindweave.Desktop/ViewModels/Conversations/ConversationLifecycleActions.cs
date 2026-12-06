@@ -68,7 +68,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
         }
         catch (StorageWriteException)
         {
-            ArchiveNotice = UiText.ArchiveStorageFailed;
+            ArchiveNotice = UiText.StorageRefused;
             return;
         }
 
@@ -133,7 +133,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
         }
         catch (StorageWriteException)
         {
-            ArchiveNotice = UiText.ArchiveStorageFailed;
+            ArchiveNotice = UiText.StorageRefused;
             return;
         }
 
@@ -185,7 +185,7 @@ public sealed partial class ConversationLifecycleActions : ViewModelBase
                 }
                 catch (StorageWriteException)
                 {
-                    ArchiveNotice = UiText.ArchiveStorageFailed;
+                    ArchiveNotice = UiText.StorageRefused;
                     return;
                 }
 

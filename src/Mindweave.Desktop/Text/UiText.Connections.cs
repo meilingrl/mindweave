@@ -27,6 +27,7 @@ public static partial class UiText
     public static string ModelRolesHint => T(
         "Questions go to the connection of the current model, which you choose beside the input box or with Use here. Background work goes to the connection of its own model, chosen below.",
         "提问发送到当前模型所在的连接，当前模型在输入框旁选择，也可以在这里点“使用”。后台任务发送到它自己的模型所在的连接，在下方选择。");
+    public static string ModelRolesInfoName => SettingInfo(ModelSection);
 
     /// <summary>The heading over the form: what it edits.</summary>
     public static string NewConnectionHeading => T("New connection", "新连接");
@@ -106,14 +107,14 @@ public static partial class UiText
     public static string KeyNotNeededPlaceholder => T("Not needed for a server on this computer", "本机服务无需密钥");
     public static string AddLocalServer => T("Add a server on this computer", "添加本机模型服务");
     public static string LocalServerHint => T(
-        "Answers from a model on this computer stay on this computer. Mindweave doesn’t install or start the server, and doesn’t download models.",
-        "本机模型的回答不离开这台电脑。Mindweave 不安装、不启动服务，也不下载模型。");
+        "Nothing leaves this computer. Mindweave doesn’t start the server or download models.",
+        "数据不离开这台电脑。Mindweave 不启动服务，也不下载模型。");
     public static string LocalServerHowTo => T("How to set up Ollama", "如何安装 Ollama");
     public static string BackgroundModelLabel => T("Background work", "后台任务");
     public static string BackgroundModelSame => T("Same as the current model", "与当前模型相同");
     public static string BackgroundModelHint => T(
-        "Titles, names, compressing long conversations, attachment digests, recommended questions and link suggestions go to this model’s connection. Summaries use the current model. A weaker model gives weaker titles and suggestions.",
-        "标题、名称、长对话的压缩、附件摘要、推荐问题与关联建议发送到这个模型所在的连接；总结使用当前模型。较弱的模型给出的标题和建议也较弱。");
+        "For titles, recommendations and other background work; summaries use the current model.",
+        "用于标题、推荐等后台任务；总结使用当前模型。");
     public static string BackgroundModelSaveFailed => T("The model for background work couldn’t be saved.", "后台任务的模型未能保存。");
     public static string BackgroundModelEntry(string connection, string model) => $"{model} · {connection}";
     public static string LocalDetailsRead(ModelCapabilities capabilities) => T(
@@ -129,6 +130,6 @@ public static partial class UiText
         _ => T("1 hour", "1 小时"),
     };
     public static string CacheLifetimeHint => T(
-        "The service keeps the start of each request for this long, so a later question or branch reads it at about a tenth of the input price. Writing it costs more than plain input: about 1.25 times for 5 minutes, 2 times for an hour. Mindweave sends nothing just to keep it.",
-        "服务把每次请求的开头保留这么久，之后的提问或分支读取它时，大约只按输入价格的十分之一计费。写入比普通输入贵：保留 5 分钟约 1.25 倍，保留 1 小时约 2 倍。Mindweave 不会为保留缓存额外发送请求。");
+        "Reading the cache costs about a tenth of the input price; writing it about 1.25× (5 minutes) or 2× (1 hour).",
+        "读取缓存约为输入价格的十分之一；写入约 1.25 倍（5 分钟）或 2 倍（1 小时）。");
 }

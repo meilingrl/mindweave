@@ -7,6 +7,14 @@
     layout runs per frame and input is never delayed. Loaded by App only while Motion.Enabled (off in headless tests and screenshots, which then capture
     settled states). Panels and prompts appearing are in Views/Motion.cs (the Appear attached property).
   -->
+  <!-- The zoom percentage after ⌘+ / ⌘− / ⌘0 fades out (requirements §10.12 item 4); it comes in at once. -->
+  <Style Selector="Border.zoom-percent">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
   <!-- A row's chevron brightens and moves 2 px towards where it leads. -->
   <Style Selector="Button.entry PathIcon.entry-chevron">
     <Setter Property="Transitions">

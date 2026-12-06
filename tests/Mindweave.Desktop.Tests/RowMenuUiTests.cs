@@ -533,13 +533,13 @@ public class RowMenuUiTests
         var title = siblingRow.Title;
         siblingRow.IsStoragePaused = false;
         await list.ArchiveRowCommand.ExecuteAsync(siblingRow);
-        Assert.Equal(UiText.RowNotice(title, UiText.ArchiveStorageFailed), list.RowNotice);
+        Assert.Equal(UiText.RowNotice(title, UiText.StorageRefused), list.RowNotice);
 
         list.CloseRowNoticeCommand.Execute(null);
         list.BeginRenameRowCommand.Execute(siblingRow);
         siblingRow.RenameText = "存不下的名字";
         await list.CommitRenameRowCommand.ExecuteAsync(siblingRow);
-        Assert.Equal(UiText.RowNotice(title, UiText.ArchiveStorageFailed), list.RowNotice);
+        Assert.Equal(UiText.RowNotice(title, UiText.StorageRefused), list.RowNotice);
         Assert.Equal(title, list.Items.Single(i => i.Id == sibling).Title);
         window.Close();
     }

@@ -34,7 +34,7 @@ public sealed class ExportUiTests : IDisposable
         Assert.Equal(UiText.ExportMarkdownButton, button.Content);
         Assert.True(button.IsEffectivelyEnabled);
 
-        // The button opens the export options: the source-note choice, what is exported, and the export itself (S7).
+        // The button opens the export options: the source-note choice and the export itself (S7).
         button.Flyout!.ShowAt(button);
         window.UpdateLayout();
         var options = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(button.Flyout).Content);

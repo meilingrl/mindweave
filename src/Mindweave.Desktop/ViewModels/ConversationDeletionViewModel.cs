@@ -214,7 +214,7 @@ public sealed partial class ConversationDeletionViewModel : ViewModelBase, IDisp
         }
         catch (StorageWriteException)
         {
-            Problem = UiText.ArchiveStorageFailed;
+            Problem = UiText.StorageRefused;
             return;
         }
         finally
@@ -252,7 +252,7 @@ public sealed partial class ConversationDeletionViewModel : ViewModelBase, IDisp
 
         IsBusy = true;
         Problem = null;
-        (List<ConversationId> Busy, bool StorageFailed) result;
+        (List<ConversationId> Busy, bool StorageFailed, int Archived) result;
         try
         {
             result = await ConversationArchiving.ArchiveAllAsync(_conversations, scope.VisibleRoots);
@@ -264,7 +264,7 @@ public sealed partial class ConversationDeletionViewModel : ViewModelBase, IDisp
 
         if (result.StorageFailed)
         {
-            Problem = UiText.ArchiveStorageFailed;
+            Problem = ConversationArchiving.StorageRefusal(result.Archived);
         }
         else if (result.Busy.Count > 0)
         {

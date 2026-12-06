@@ -19,15 +19,15 @@ public static partial class UiText
     public static string NoSettingFound(string text) => T($"No setting matches “{text}”.", $"没有找到与“{text}”有关的设置。");
     public static string DataAndWorkspaceSection => T("Data and workspaces", "数据与工作区");
     public static string SettingInfo(string? label) => T($"About: {label}", $"说明：{label}");
-    public static string PrepareNamesCost => T("Name suggestions are ready when you rename a workspace; may cost a little.", "改名时直接给出名称建议，可能产生少量费用。");
-    public static string RecommendationsCost => T("Recommendations are ready when you open the page; may cost a little.", "打开页面时推荐已经备好，可能产生少量费用。");
+    public static string PrepareNamesCost => T("May cost a little.", "可能产生少量费用。");
+    public static string RecommendationsCost => T("May cost a little.", "可能产生少量费用。");
     public static string TextWidthLabel => T("Text width", "正文宽度");
     public static string TextWidthWhole => T("Whole page", "整页");
     public static string TextWidthWide => T("Wide", "宽");
     public static string TextWidthMedium => T("Medium", "中");
     public static string TextWidthNarrow => T("Narrow", "窄");
     public static string TextWidthHint => T("For conversations and summaries. Or drag the edge of the text on their pages.", "用于会话和总结；也可以在页面上拖动正文的边缘。");
-    public static string TextWidthCustom(int pixels) => T($"Dragged to {pixels} px. For conversations and summaries.", $"已拖到 {pixels} 像素，用于会话和总结。");
+    public static string TextWidthCustom(int pixels) => T($"Dragged to {pixels} px.", $"已拖到 {pixels} 像素。");
     public static string TextWidthGripTip => T("Drag to change the text width, double-click for the default", "拖动调整正文宽度，双击恢复默认");
     public static string BoldColourLabel => T("Bold colour", "加粗颜色");
     public static string BoldColourBrown => T("Brown", "棕色");
@@ -120,8 +120,8 @@ public static partial class UiText
     public static string ContextWindowLabel => T("Context window", "上下文容量");
     public static string ContextWindowPlaceholder => T("Leave blank for 32000", "留空按 32000 计");
     public static string ContextWindowHint => T(
-        "When a conversation is longer than this, its earlier content is first compressed into a context summary before sending, which means a few more requests, more waiting and more cost. The original record is kept in full.",
-        "对话超出时，较早的内容先压缩成摘要再发送，会多几次请求、多些等待与费用；原始记录完整保留。");
+        "Longer conversations are compressed before sending, at some extra cost; the original record stays whole.",
+        "超出时先压缩较早的内容再发送，会多些费用；原始记录完整保留。");
 
     public static string AdvancedSettings => T("Advanced settings", "高级设置");
     public static string ModelCapabilitiesLabel => T("Model capabilities", "模型能力");
@@ -130,14 +130,8 @@ public static partial class UiText
         "While answering, the model can ask Mindweave to run the tools it offers (for example, to look something up), then continue its answer with the results.",
         "模型回答时可以请 Mindweave 执行它提供的工具（例如查找资料），拿到结果后再接着回答。");
     public static string ImageInputSetting => T("Image input", "图片输入");
-    public static string ImageInputHint => T(
-        "You can attach images to a question for the model to look at. Only models that can read images support this.",
-        "提问时可以附上图片，由模型看图回答。只有能识图的模型支持。");
     public static string OutputLimitLabel => T("Output limit", "输出上限");
     public static string OutputLimitPlaceholder => T("Service default", "留空由服务决定");
-    public static string OutputLimitHint => T(
-        "The most tokens each answer may generate. Raise it if answers are often cut off midway; lower it for shorter answers or to control cost.",
-        "每次回答最多生成多少 token。回答常在中途被截断时调大；想要更短的回答或控制费用时调小。");
     public static string OutputLimitTip => T(
         "This limit is sent to the model service with every question. If it is blank, nothing is sent and the service uses its own default.\n" +
         "For reasoning models, the thinking usually counts toward the limit too. Set it too low and the model may finish thinking with no room left to answer.\n" +
@@ -148,8 +142,8 @@ public static partial class UiText
         "上下文容量里会为回答留出同样多的空间，所以最多只能设为上下文容量的一半。\n" +
         "生成总结、压缩上下文等内部请求有各自的上限，不受这一项影响。");
     public static string ModelCapabilitiesHint => T(
-        "Preset for the chosen service and model; if you aren’t sure, leave an option off. Changing the service or model presets them again. If you turn one on that the model doesn’t actually support, the related requests fail.",
-        "按所选服务与模型预先填好，拿不准的保持关闭；换了服务或模型会重新填。模型其实不支持时打开，相关请求会失败。");
+        "Preset for this model. If you turn on one it doesn’t support, the related requests fail.",
+        "已按模型预设；打开模型不支持的项，相关请求会失败。");
 
     public static string ModelLabel => T("Model", "模型");
     public static string FetchModels => T("Get list", "获取列表");
@@ -164,9 +158,7 @@ public static partial class UiText
 
     // The personal note (requirements §10.9): what the user writes about themself and how they want answers.
     public static string PersonalNoteSection => T("Personal note", "个人说明");
-    public static string PersonalNoteIntro => T(
-        "A few lines about you and how you like answers: your background, what to skip, how long. Answers and summaries follow it.",
-        "写几句关于你自己、以及你希望怎样回答的话：你的背景、可以略过什么、回答多长。回答和总结会照着它来。");
+    public static string PersonalNoteIntro => T("About you and how you like answers. Answers and summaries follow it.", "关于你自己和你希望的回答方式。回答和总结会照着它来。");
     public static string PersonalNotePlaceholder => T(
         "For example: I’m a nurse and know basic chemistry. Skip the history and keep answers short.",
         "例如：我是护士，懂一些基础化学。不用讲历史背景，回答简短一些。");

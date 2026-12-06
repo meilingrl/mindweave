@@ -138,10 +138,11 @@
                 <!-- A branch: a small corner glyph from its parent's column, so the hierarchy reads at a glance. -->
                 <PathIcon Width="11" Height="11" Margin="-5,0,4,2" Foreground="{DynamicResource TreeGuide}" Data="{StaticResource IconTreeBranch}"
                           IsVisible="{Binding IsBranch}" VerticalAlignment="Center" />
-                <!-- Only in the 选择 mode: a drawn box at the right edge, so the boxes of every depth line up in one column
-                     (the row itself takes the click, so it holds no second button). -->
+                <!-- In the 选择 mode, or while any row is selected (a11y-i18n-7: a selected row differs by its tick, not by
+                     tint alone): a drawn box at the right edge, so the boxes of every depth line up in one column (the row
+                     itself takes the click, so it holds no second button). -->
                 <Border Name="RowCheck" Classes="row-check" Classes.checked="{Binding IsChecked}" DockPanel.Dock="Right"
-                        IsVisible="{Binding $parent[ItemsControl].((cv:ConversationListViewModel)DataContext).IsSelecting}">
+                        IsVisible="{Binding $parent[ItemsControl].((cv:ConversationListViewModel)DataContext).ShowsSelectionBar}">
                   <PathIcon Data="{StaticResource IconCheck}" IsVisible="{Binding IsChecked}" />
                 </Border>
                 <!-- Light markers (§6.1), one at a time: running as a small accent spinner, needs attention as a small
