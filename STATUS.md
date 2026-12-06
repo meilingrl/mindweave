@@ -4,8 +4,8 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038); search by meaning's loose ends (0.8.10); return and review increment 5, a summary with branches (0.8.11, migration v30); charts drawn from Mermaid (0.8.12, requirements v0.57); the patch sweeps and the first part of the maintainability tuning (0.8.13, migration v31, requirements v0.58). In progress:
-  - return and review increment 4 waits only for its full suite;
+- 0.8.x has a dispatcher session of its own (from 2026-12-06). Each line runs in its own task worktree (`git worktree list`). Done in 0.8.x so far: search by meaning, all three steps (0.8.3 with migration v28, 0.8.6, 0.8.7); ask from anywhere on Windows (0.8.5, D-065); zoom and text size with ten small UI fixes (0.8.8, requirements v0.56); dropping `node_layout` (0.8.9, migration v29, D-038); search by meaning's loose ends (0.8.10); return and review increment 5, a summary with branches (0.8.11, migration v30); charts drawn from Mermaid (0.8.12, requirements v0.57); the patch sweeps and the first part of the maintainability tuning (0.8.13, migration v31, requirements v0.58); return and review increment 4, 延伸 (Extend) (0.8.14, migration v32). In progress:
+  - CI on Windows failed on 0.8.13 in two cases of the stored-anchor corpus (a code block, a paragraph with a line break): Avalonia writes Windows line ends into the laid-out text, so an anchor saved on one platform did not match the other. The fix, anchors keep `\n` on every platform, is on `task/anchor-line-breaks` and merges next;
   - tuning, in three lines (your word, 2026-12-07): the agent with real services (done; waits for its full suite and your word on two requirements points); measured performance (done; waits for its baselines on a quiet machine and its full suite); maintainability (its first part is in 0.8.13; the rest waits for your answers).
 - The tags up to v0.8.4 are on GitHub (pushed on your say, 2026-12-06).
 - How lines run in parallel (learnt in 0.7.x): a session asks the dispatcher for a merge slot before its full suite, and the dispatcher tells each session the merge order. The version, migration, decision and requirements numbers are taken only when merging; whoever merges later renumbers, and a renumbered migration needs a new trial. Twice two sessions took the same number when this was skipped.
@@ -16,10 +16,10 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 Agreed with you on 2026-11-30. Each stage ends when you call the next version ([versioning.md](docs/design/versioning.md) §3).
 
 1. **0.7.0, sharing a thinking path: called by you on 2026-12-03.** Sharing, security, diagnostics and upkeep, and the health check are in ([changes](docs/changes.md)). Your daily build runs it on your data, upgraded to v23.
-2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 to v31 reach your data at the next publish (try `scripts/daily.sh trial` first). You test and publish the daily build yourself (2026-12-07).
+2. **0.8.0, ask from anywhere: called by you on 2026-12-06.** Quoting steps 1 to 3 on macOS ([ask-anywhere.md](docs/design/ask-anywhere.md) §7), return and review increments 1 to 3 with recaps for the conversations you acted on ([return-and-review.md](docs/design/return-and-review.md)), and collapsing branches in the sidebar are in ([changes](docs/changes.md)). Windows and Linux for ask from anywhere are put off (you, 2026-12-05); you read the estimate in [docs/ideas](docs/ideas/ask-anywhere-windows-linux.md) before deciding. Your daily build is 0.7.12; migrations v27 to v32 reach your data at the next publish (try `scripts/daily.sh trial` first). You test and publish the daily build yourself (2026-12-07).
 3. **0.8.x: the first stable, complete and optimized version.** Tuning belongs here, not in 0.9 (you, 2026-12-07).
    - Search by meaning ([ask-anywhere.md](docs/design/ask-anywhere.md)): done (0.8.3, 0.8.6, 0.8.7).
-   - Return and review, increments 4 (延伸, Extend) and 5 (a summary with branches, done in 0.8.11).
+   - Return and review, increments 4 (延伸, Extend, done in 0.8.14) and 5 (a summary with branches, done in 0.8.11).
    - Zoom, font size and other UI details: done (0.8.8).
    - Deferred tuning: MCP; the agent, from the to-dos in section 8 of [agent-loop.md](docs/design/agent-loop.md), with `scripts/real-api.sh eval`; measured performance (evolution D4); the maintainability items below. Dropping `node_layout` is done (0.8.9).
    - Charts (phase 5, requirements §10.4.7), drawn from Mermaid: done (0.8.12); audio is phase 6, later.
@@ -81,6 +81,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
 - The personal note and summary titles (0.6.38): a real window; a real model; match quality and speed on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
+- Extend (0.8.14): migration v32 on your data (`scripts/daily.sh trial`); 延伸 with a real model.
 - The patch sweeps (0.8.13): migration v31 on your data (`scripts/daily.sh trial`); the PowerShell mailbox fixes and a second launch on Windows hardware; a real `daily.sh rollback`.
 - Charts (0.8.12): a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel.
 - A summary with branches (0.8.11): migration v30 on your data (`scripts/daily.sh trial`); an open summary page does not refresh when a covered branch gets a new answer; a backup import that joins lines and renumbers branch rows.
@@ -116,7 +117,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 7b55d18 (0.8.13, before its merge) | 2026-12-07 | Core 969, Architecture 48, Infrastructure 2004 + 37 skipped, Desktop 2 shards 1507 with 168 skipped, the format check; 0 failed (after three order-dependent causes were fixed) |
+| macOS full run | b0c2fdb (0.8.14, before its merge) | 2026-12-07 | Core 969, Architecture 48, Infrastructure 2011 + 37 skipped, Desktop 2 shards 1512 with 168 skipped, the format check; 0 failed |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 
@@ -31,7 +32,9 @@ public enum RecommendationState
 
 /// <summary>
 /// One recommendation as stored (architecture "Recommendation"). <see cref="Basis"/> is the summary it extends, with its
-/// shown name (<see cref="BasisName"/>) for "延伸自"; required for a node, optional for a question. An ignored row's
+/// shown name (<see cref="BasisName"/>) for "延伸自"; required for an automatic node, optional for a question. A node asked
+/// for with “延伸” (Extend) on a dot records it in <see cref="ExtendsDot"/>; its basis is the dot's summary, or none when
+/// the dot was extended from its recap, and then <see cref="BasisName"/> is the dot's title. An ignored row's
 /// <see cref="Question"/> is only its normalized form.
 /// </summary>
 public sealed record Recommendation(
@@ -49,6 +52,12 @@ public sealed record Recommendation(
 {
     /// <summary>When it was made, or last became used or ignored (counts a network's spent slots, §10.3.2).</summary>
     public DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>The dot “延伸” was asked for (requirements §10.10.5); null for an automatic node and for a question.</summary>
+    public ConversationId? ExtendsDot { get; init; }
+
+    /// <summary>Asked for with 延伸: it does not count toward the automatic number of nodes (§10.3.2).</summary>
+    public bool IsExtension => ExtendsDot is not null;
 }
 
 /// <summary>

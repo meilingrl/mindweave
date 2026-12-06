@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.14 · 2026-12-07
+
+- Added return and review increment 4, 延伸 (Extend): a selected dot with a summary or a recap offers “延伸” in the summary network's details; one click asks for up to 3 recommended nodes beside the dot, based on its summary or recap and avoiding its open questions; a second click replaces them (requirements §10.10.5; migration v32 lets a recommendation record its dot)
+- Changed the legend's dotted line to name a summary or a conversation as a recommended node's basis
+- Documents: architecture §11 places nodes asked for with 延伸 near their dot (confirmed by you)
+- Try: `scripts/daily.sh trial`, then in the summary network select a dot with a summary or recap and click “延伸”
+- Not verified: migration v32 on your data, until your trial; 延伸 with a real model; Windows, until CI runs on this push
+
 ## 0.8.13 · 2026-12-07
 
 - Added a refusal of a chat model whose context window is below 4,096 tokens, with the reason in the model settings (requirements v0.58 §9.6; confirmed by you)
