@@ -19,11 +19,17 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.4 · 2026-12-06
+
+- Documents: the three Added lines of 0.8.3 in this file put a colon after "Added", which the change-log check refuses (CI failed on 0b4c851); each now starts with the verb, with the same content
+- Try: nothing on screen changed
+- Not verified: nothing beyond the above; this changes documents only
+
 ## 0.8.3 · 2026-12-06
 
-- Added: search by meaning, step 1: the setting "Model for search by meaning" (语义检索), empty by default, which leaves search as it was; each saved model is a chat model or an embedding model ([ask-anywhere.md](design/ask-anywhere.md) §7, D2; migration v28)
-- Added: with the setting on, summaries and attachment chunks are indexed in the background, and "search summaries" and "search attachments" rank by keyword and meaning; the step details say when meaning was used or was not available
-- Added: embedding requests count in the usage statistics under "Search by meaning"
+- Added search by meaning, step 1: the setting "Model for search by meaning" (语义检索), empty by default, which leaves search as it was; each saved model is a chat model or an embedding model ([ask-anywhere.md](design/ask-anywhere.md) §7, D2; migration v28)
+- Added an index for search by meaning: with the setting on, summaries and attachment chunks are indexed in the background, and "search summaries" and "search attachments" rank by keyword and meaning; the step details say when meaning was used or was not available
+- Added embedding requests to the usage statistics, under "Search by meaning"
 - Try: `scripts/daily.sh trial`, then Settings › Model connection › Add connection, kind Embedding model (for example Ollama `bge-m3` on this computer), save it and choose it under "Search by meaning"
 - Not verified: a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data; Windows; the questions and answers of conversations are not indexed yet (step 2)
 
