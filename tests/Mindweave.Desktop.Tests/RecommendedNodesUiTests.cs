@@ -393,8 +393,7 @@ public class RecommendedNodesUiTests
 
     private static Task<int> DeleteSummaryAsync(DesktopHarness app, Core.Summaries.SummaryNodeId node) =>
         app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
-            (c, t) => c.Execute(t, "DELETE FROM node_layout WHERE node_id = $id;", ("$id", node.ToString()))
-                + c.Execute(t, "DELETE FROM summary_version WHERE node_id = $id;", ("$id", node.ToString()))
+            (c, t) => c.Execute(t, "DELETE FROM summary_version WHERE node_id = $id;", ("$id", node.ToString()))
                 + c.Execute(t, "DELETE FROM summary_node WHERE id = $id;", ("$id", node.ToString())),
             CancellationToken.None);
 }
