@@ -101,7 +101,7 @@ internal sealed partial class AnswerRunner(
         live.MarkStreaming();
         _events.Changed();
 
-        var key = await _requests.ReadKeyAsync(task).ConfigureAwait(false);
+        var key = await _requests.ReadKeyAsync(task, stop).ConfigureAwait(false);
         if (key.Error is { } keyError)
         {
             await FinishAsync(work, MessageState.Failed, keyError, key.Detail).ConfigureAwait(false);

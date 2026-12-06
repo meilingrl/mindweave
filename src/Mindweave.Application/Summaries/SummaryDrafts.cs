@@ -40,6 +40,7 @@ public sealed partial class SummaryDrafts : IDisposable
     private readonly StorageHealth _health;
     private readonly ILogger<SummaryDrafts> _logger;
     private readonly Lock _lock = new();
+    private int _disposed;
     private readonly Dictionary<SummaryNodeId, Record> _records = [];
 
     public SummaryDrafts(ISummaryStore store, IClock clock, StorageHealth health, ILogger<SummaryDrafts> logger, SummaryDraftOptions options)
@@ -148,10 +149,32 @@ public sealed partial class SummaryDrafts : IDisposable
 
         if (schedule)
         {
-            _ = Task.Delay(SaveDelay).ContinueWith(_ => WriteAsync(node), TaskScheduler.Default).Unwrap();
+            _ = WriteLaterAsync(node);
         }
 
         return revision;
+    }
+
+    /// <summary>
+    /// The trailing write of <see cref="Set"/>. Nothing once this was disposed meanwhile (an in-app restore ends the session
+    /// while the process runs on; its exit flush already wrote the input): the gates are gone (concurrency-8).
+    /// </summary>
+    private async Task WriteLaterAsync(SummaryNodeId node)
+    {
+        await Task.Delay(SaveDelay).ConfigureAwait(false);
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await WriteAsync(node).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0)
+        {
+            // Disposed while it started.
+        }
     }
 
     /// <summary>
@@ -333,6 +356,7 @@ public sealed partial class SummaryDrafts : IDisposable
 
     public void Dispose()
     {
+        Volatile.Write(ref _disposed, 1);
         lock (_lock)
         {
             foreach (var record in _records.Values)

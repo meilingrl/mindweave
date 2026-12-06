@@ -28,7 +28,7 @@ public sealed class WorkspaceDeletionRequests
 /// "取消" is the default. Running work, a paused storage or a failed backup are said in the dialog and nothing is
 /// deleted. Afterwards the workbench moves to the most recently used workspace, or to the first-workspace flow.
 /// </summary>
-public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IDisposable
+public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     private readonly IWorkspaceDeletion _deletion;
     private readonly IConversations _conversations;
@@ -81,6 +81,8 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IDisposa
 
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
+
+    bool IWindowDialog.IsBusy => IsDeleting;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(TypeNamePrompt), nameof(CanDelete))]

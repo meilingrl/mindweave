@@ -101,6 +101,18 @@ public sealed class LiveAnswer
 
     public ConversationId ConversationId { get; }
 
+    /// <summary>The state alone, without copying the text as <see cref="Snapshot"/> does (performance-8).</summary>
+    public MessageState State
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _state;
+            }
+        }
+    }
+
     public LiveAnswerSnapshot Snapshot()
     {
         lock (_gate)

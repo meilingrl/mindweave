@@ -97,7 +97,7 @@ public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableCon
 /// conversations, and what changed while the save dialog was open is shown before anything is written, so nothing leaves
 /// that the user did not see.
 /// </summary>
-public sealed partial class ShareViewModel : ViewModelBase, IDisposable
+public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisposable
 {
     /// <summary>Room round the dots on the dialog's canvas, for the date over a dot and the dot's own size.</summary>
     internal const double EdgeX = 28;

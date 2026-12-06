@@ -195,6 +195,29 @@ public class ModelKeyTests
         Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(next.Answer!.Value)).State);
     }
 
+    /// <summary>
+    /// A stop while the key store waits (a macOS keychain prompt left open) ends the answer as stopped at once; it does not
+    /// wait out the key store's limit and end as a key failure.
+    /// </summary>
+    [Fact]
+    public async Task A_stop_while_the_key_store_waits_ends_the_answer_as_stopped_at_once()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Credentials.Hangs = true;
+
+        var started = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
+        var answer = started.Answer!.Value;
+        await h.WaitForAnswerAsync(answer, m => m.State == MessageState.Streaming);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await h.Generation.StopAsync(answer);
+        var stopped = await h.WaitForAnswerAsync(answer);
+
+        Assert.Equal(MessageState.Stopped, stopped.State);
+        Assert.Null(stopped.ErrorKind);
+        Assert.True(clock.Elapsed < ChatHarness.CredentialWait, $"the stop took {clock.Elapsed}");
+    }
+
     [Fact]
     public async Task Every_key_store_call_is_limited_to_the_wait()
     {

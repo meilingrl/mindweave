@@ -58,7 +58,8 @@ public sealed partial class WorkspaceDeletionService(
     SummaryLinks.SummaryLinkService links,
     SummaryLinks.LinkSuggestionService suggestions,
     IResourceBlobStore blobs,
-    Reading.ReadingStateService reading) : IWorkspaceDeletion
+    Reading.ReadingStateService reading,
+    ConversationService conversations) : IWorkspaceDeletion
 {
     public Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         store.InspectAsync(workspace, cancellationToken);
@@ -132,6 +133,9 @@ public sealed partial class WorkspaceDeletionService(
 
         // Their task rows are gone with the commit; a title or naming still running is stopped and its late write finds nothing.
         await generation.CancelBackgroundAsync(result.Deleted.ToHashSet()).ConfigureAwait(false);
+
+        // Its conversations are forgotten as a conversation delete forgets them: marks, title marks, open pages (gap-lifecycle-5).
+        conversations.NotifyWorkspaceDeleted(result.Deleted);
 
         // Its requests were recorded for it and went with the commit (v10 cascade), as did its workspace state (kept names,
         // the network's hidden choices, the unsent first question). What follows stops work for it and drops what is held

@@ -3,6 +3,7 @@ using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
+using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -271,6 +272,72 @@ public class SummaryFlowTests
         Assert.Equal("蒸汽机车－区分2", (await h.SummaryService.ForConversationAsync(b, Ct))!.Node.DisplayName);
     }
 
+    /// <summary>
+    /// Low finding requirements-7: two requests to summarize one conversation that both pass the checks before the write
+    /// store one task between them; the other is told a summary is in progress.
+    /// </summary>
+    [Fact]
+    public async Task Two_overlapping_requests_to_summarize_store_one_task()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        var conversation = await ConversationAsync(h, "火车是怎么发明的？");
+        h.Client.Knowledge.Gate = new TaskCompletionSource();
+        var arrived = 0;
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        flaky!.BeforeAddTask = task =>
+        {
+            if (task.Kind != GenerationTaskKind.Summary)
+            {
+                return Task.CompletedTask;
+            }
+
+            if (Interlocked.Increment(ref arrived) == 2)
+            {
+                both.TrySetResult();
+            }
+
+            return both.Task;
+        };
+
+        try
+        {
+            var outcomes = await Task.WhenAll(h.SummaryService.SummarizeAsync(conversation, Ct), h.SummaryService.SummarizeAsync(conversation, Ct));
+
+            Assert.Single(outcomes, o => o.Accepted);
+            Assert.Contains(outcomes, o => o.Rejection == SummarizeRejection.SummaryInProgress);
+        }
+        finally
+        {
+            h.Client.Knowledge.Gate.TrySetResult();
+        }
+    }
+
+    /// <summary>Low finding requirements-8: a naming row that could not be stored does not keep its group marked as queued.</summary>
+    [Fact]
+    public async Task A_naming_task_that_could_not_be_stored_lets_its_group_be_named_later()
+    {
+        FlakyStore? flaky = null;
+        await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
+        var failed = 0;
+        flaky!.BeforeAddTask = task =>
+            task.Kind == GenerationTaskKind.Naming && Interlocked.Exchange(ref failed, 1) == 0
+                ? throw new StorageWriteException(StorageFailureKind.Busy, "simulated busy writer", null)
+                : Task.CompletedTask;
+
+        var a = await ConversationAsync(h, "蒸汽机原理？");
+        var b = await ConversationAsync(h, "蒸汽机局限？");
+        await SummarizeAsync(h, a);
+        await SummarizeAsync(h, b);
+        await ChatHarness.UntilAsync(() => Volatile.Read(ref failed) == 1);
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsNaming);
+
+        var c = await ConversationAsync(h, "蒸汽机市场？");
+        h.Client.Naming.Replies.Enqueue("1：原理\n2：局限\n3：市场");
+        await SummarizeAsync(h, c);
+        await ChatHarness.UntilAsync(async () => (await h.SummaryService.ListAsync(h.Workspace, Ct)).All(e => e.Node.NameSource == NameSource.Auto));
+    }
+
     [Fact]
     public async Task Reading_marks_a_version_read_only_past_the_threshold_after_enough_visible_time()
     {
@@ -304,6 +371,38 @@ public class SummaryFlowTests
 
         var node = (await h.SummaryService.GetAsync(first.Node, Ct))!.Node;
         Assert.Equal(("铁路的起源", "铁路的起源", NameSource.Base), (node.BaseTitle, node.DisplayName, node.NameSource));
+    }
+
+    /// <summary>
+    /// Low finding gap-summary-6: the adopt is stored before the name check; when that check fails, the adopt still
+    /// succeeds and is announced.
+    /// </summary>
+    [Fact]
+    public async Task Adopting_succeeds_and_is_announced_when_the_name_check_after_it_fails()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var conversation = await ConversationAsync(h, "火车是怎么发明的？");
+        var first = await SummarizeAsync(h, conversation);
+        h.Client.Knowledge.Replies.Enqueue("标题：铁路的起源\n\n正文");
+        Assert.True((await h.SummaryService.SummarizeAsync(conversation, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => (await h.SummaryService.GetAsync(first.Node, Ct))!.Pending is not null);
+        await h.Database.WriteAsync(
+            (c, t) => c.Execute(t, "CREATE TRIGGER fail_base_title BEFORE UPDATE OF base_title ON summary_node BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;"),
+            Ct);
+        var announced = 0;
+        h.SummaryService.Changed += (_, id) =>
+        {
+            if (id == conversation)
+            {
+                Interlocked.Increment(ref announced);
+            }
+        };
+
+        var candidate = (await h.SummaryService.GetAsync(first.Node, Ct))!.Pending!.Id;
+        await h.SummaryService.AdoptAsync(first.Node, candidate, Ct);
+
+        Assert.Equal(candidate, (await h.SummaryService.GetAsync(first.Node, Ct))!.Node.Current);
+        Assert.True(Volatile.Read(ref announced) > 0);
     }
 
     private static async Task<SummarySaved> SummarizeAsync(ChatHarness h, ConversationId conversation)

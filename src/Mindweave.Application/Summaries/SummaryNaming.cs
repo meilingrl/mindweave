@@ -165,7 +165,18 @@ internal sealed partial class SummaryNaming
         var baseTitles = group.Select(e => e.Node.BaseTitle).ToList();
         var task = new GenerationTaskRecord(
             GenerationTaskId.New(), GenerationTaskKind.Naming, detail.Node.Conversation, null, model with { MaxOutputTokens = NamingOutputTokens }, [], _clock.UtcNow);
-        await _conversations.AddTaskAsync(task, CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await _conversations.AddTaskAsync(task, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Nothing was stored, so nothing will drop the group's mark: drop it here, or the group is never named
+            // again in this run (requirements-8).
+            _namingQueued.TryRemove((detail.Node.Workspace, key), out _);
+            throw;
+        }
+
         _namingTasks[task.Id] = (detail.Node.Workspace, key);
         // Closed between storing the row and queueing it (an exit): the row is cancelled and reported finished, which drops
         // the group's mark through OnTaskFinished (health check C1-6, C4-4).

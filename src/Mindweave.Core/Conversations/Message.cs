@@ -42,6 +42,12 @@ public enum GenerationErrorKind
 
     /// <summary>The service's content filter stopped the answer; what came is kept, marked incomplete.</summary>
     ContentFiltered,
+
+    /// <summary>
+    /// The service has no such model, or no such address (HTTP 404, or its own "model not found" code): the model name or the
+    /// address in the model connection is wrong (owner's decision 2026-12-06). A second try does not change it.
+    /// </summary>
+    ModelNotFound,
 }
 
 public sealed record Message(

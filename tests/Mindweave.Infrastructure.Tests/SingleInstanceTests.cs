@@ -105,6 +105,45 @@ public sealed class SingleInstanceTests : IDisposable
         await activated.Task.WaitAsync(TestWaits.Seconds(5), Ct);
     }
 
+    /// <summary>
+    /// cross-platform-3: a launch while the holder is releasing used to be acknowledged, end, and leave nothing running once
+    /// the holder had quit. It is told the holder is quitting, the window is not asked to come forward, and the launch
+    /// takes the lock as soon as it is let go.
+    /// </summary>
+    [Fact]
+    public async Task A_launch_while_the_holder_quits_is_told_so_and_takes_the_lock_once_it_goes()
+    {
+        var holder = SingleInstance.TryAcquire(_dir.Paths)!;
+        var activated = 0;
+        var exiting = false;
+        holder.StartListening(() => Interlocked.Increment(ref activated), () => Volatile.Read(ref exiting));
+        Assert.Equal(SecondaryLaunchResult.Activated, await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct));
+
+        Volatile.Write(ref exiting, true);
+        var result = await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct);
+
+        Assert.Equal(SecondaryLaunchResult.PrimaryExiting, result);
+        var waiting = SingleInstance.AcquireWhenReleasedAsync(_dir.Paths, TestWaits.Seconds(10), Ct);
+        await Task.Delay(300, Ct);
+        Assert.False(waiting.IsCompleted);
+        await holder.DisposeAsync();
+        await using var next = await waiting.WaitAsync(TestWaits.Seconds(10), Ct);
+        Assert.NotNull(next);
+        await Task.Delay(100, Ct);
+        Assert.Equal(1, Volatile.Read(ref activated));
+    }
+
+    [Fact]
+    public async Task A_holder_that_stopped_answering_says_it_is_quitting()
+    {
+        await using var holder = SingleInstance.TryAcquire(_dir.Paths)!;
+        holder.StartListening(() => { });
+
+        holder.StopAnswering();
+
+        Assert.Equal(SecondaryLaunchResult.PrimaryExiting, await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct));
+    }
+
     [Fact]
     public async Task A_holder_that_never_listens_is_reported_as_not_responding()
     {

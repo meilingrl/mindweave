@@ -3,6 +3,7 @@ using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Startup;
+using Mindweave.Application.Storage;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
@@ -117,5 +118,34 @@ public class RecoveryTests
         // Through the one exit sequence, not a forced shutdown that skips it.
         Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
         Assert.Equal(1, app.Shell.ExitRequests);
+    }
+
+    /// <summary>
+    /// gap-lifecycle-7: before the database opens the exit has nothing to wait for. Today the marks flush always hops to the
+    /// thread pool, so the sequence ends later; with a save that completes at once (stubbed here, as any step may come to)
+    /// it ends inside the window's own close hook. Its shutdown must then be requested after the hook has returned.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Closing_the_window_on_the_recovery_page_shuts_down_after_the_close_hook_returns()
+    {
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<ISaveBeforeClose>(new NothingToSave()));
+        Directory.CreateDirectory(app.Paths.DataDirectory);
+        await File.WriteAllTextAsync(app.Paths.DatabasePath, new string('x', 600), TestContext.Current.CancellationToken);
+        var window = app.ShowWindow(1100, 720);
+        await app.StartAsync();
+        Assert.IsType<RecoveryViewModel>(app.Root.Current);
+
+        window.Close();
+
+        Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
+        Assert.Equal(0, app.Shell.ExitRequests);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, app.Shell.ExitRequests);
+        SqliteConnection.ClearAllPools();
+    }
+
+    private sealed class NothingToSave : ISaveBeforeClose
+    {
+        public Task<UnsavedWork> SaveAsync() => Task.FromResult(UnsavedWork.None);
     }
 }

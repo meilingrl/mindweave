@@ -73,7 +73,7 @@ public sealed partial class GenerationRequests
     internal async Task<PreparedContext> PrepareCompressedAsync(GenerationTaskRecord task, ContextPlan plan, ContextBudget? budget, string apiKey, CancellationToken stop)
     {
         budget ??= await _budgets.BudgetForAsync(task.Model, CancellationToken.None).ConfigureAwait(false);
-        var background = await BackgroundOfAsync(task, apiKey).ConfigureAwait(false);
+        var background = await BackgroundOfAsync(task, apiKey, stop).ConfigureAwait(false);
         return await _compressor.PrepareAsync(background.Task, plan, budget, background.Key, RecordAsync, stop, _health.TryAdmit, attribution: background.Attribution).ConfigureAwait(false);
     }
 
@@ -85,14 +85,14 @@ public sealed partial class GenerationRequests
     /// with its own key, and are counted for that model in the conversation's workspace, as the task's kind. Without one, or
     /// when it is the task's own model, the task as it is. A key that cannot be read fails the task like its own key would.
     /// </summary>
-    internal async Task<BackgroundWork> BackgroundOfAsync(GenerationTaskRecord task, string apiKey)
+    internal async Task<BackgroundWork> BackgroundOfAsync(GenerationTaskRecord task, string apiKey, CancellationToken stop)
     {
         if (task.Background is not { } background || background.ModelConfigId == task.Model.ModelConfigId)
         {
             return new BackgroundWork(task, apiKey, null);
         }
 
-        var key = background.CredentialRef == task.Model.CredentialRef ? apiKey : await ReadKeyAsync(background).ConfigureAwait(false) switch
+        var key = background.CredentialRef == task.Model.CredentialRef ? apiKey : await ReadKeyAsync(background, stop).ConfigureAwait(false) switch
         {
             { Secret: { } secret } => secret,
             var failed => throw new ChatClientException(failed.Error ?? GenerationErrorKind.NotConfigured, failed.Detail ?? "The key of the model for background work is missing."),
@@ -114,7 +114,7 @@ public sealed partial class GenerationRequests
     {
         var compressor = _compressor;
         budget ??= await _budgets.BudgetForAsync(task.Model, CancellationToken.None).ConfigureAwait(false);
-        var background = await BackgroundOfAsync(task, apiKey).ConfigureAwait(false);
+        var background = await BackgroundOfAsync(task, apiKey, stop).ConfigureAwait(false);
         IReadOnlyDictionary<MessageId, TurnMaterials>? materials = null;
         if (plan.Resources.Count > 0)
         {
@@ -246,10 +246,13 @@ public sealed partial class GenerationRequests
         }
     }
 
-    internal Task<(string? Secret, GenerationErrorKind? Error, string? Detail)> ReadKeyAsync(GenerationTaskRecord task) => ReadKeyAsync(task.Model);
+    internal Task<(string? Secret, GenerationErrorKind? Error, string? Detail)> ReadKeyAsync(GenerationTaskRecord task, CancellationToken stop) => ReadKeyAsync(task.Model, stop);
 
-    /// <summary>The key of a frozen model; a server on this machine saved without a key is asked without one.</summary>
-    internal async Task<(string? Secret, GenerationErrorKind? Error, string? Detail)> ReadKeyAsync(Core.Models.ModelSnapshot model)
+    /// <summary>
+    /// The key of a frozen model; a server on this machine saved without a key is asked without one. A stop while the key
+    /// store waits (a keychain prompt left open) cancels the read, so the task ends as stopped at once.
+    /// </summary>
+    internal async Task<(string? Secret, GenerationErrorKind? Error, string? Detail)> ReadKeyAsync(Core.Models.ModelSnapshot model, CancellationToken stop)
     {
         if (model.CredentialRef.Length == 0 && Models.ServiceAddress.IsOnThisMachine(model.BaseUrl))
         {
@@ -258,7 +261,7 @@ public sealed partial class GenerationRequests
 
         try
         {
-            var secret = await _credentials.ReadAsync(model.CredentialRef, CancellationToken.None).ConfigureAwait(false);
+            var secret = await _credentials.ReadAsync(model.CredentialRef, stop).ConfigureAwait(false);
             return secret is null
                 ? (null, GenerationErrorKind.NotConfigured, "The API key for this connection is missing.")
                 : (secret, null, null);

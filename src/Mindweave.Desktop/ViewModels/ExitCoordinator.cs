@@ -49,10 +49,12 @@ public sealed partial class ExitCoordinator(
     Application.Summaries.ISummaries summaries,
     ISaveBeforeClose save,
     ISystemShell shell,
+    IUiDispatcher dispatcher,
     ExitOptions options,
     ILogger<ExitCoordinator> logger) : ViewModelBase
 {
     private bool _stopped;
+    private bool _inCloseHook;
     private Func<Task<bool>>? _restore;
     private Action? _restoreEnded;
 
@@ -149,10 +151,33 @@ public sealed partial class ExitCoordinator(
 
         if (Stage == ExitStage.Idle)
         {
-            Begin();
+            // With nothing to stop or save (before the database opens, on the recovery page) the whole sequence ends
+            // inside this call (gap-lifecycle-7); its shutdown is then posted, never requested from inside a close hook.
+            _inCloseHook = true;
+            try
+            {
+                Begin();
+            }
+            finally
+            {
+                _inCloseHook = false;
+            }
         }
 
         return true;
+    }
+
+    /// <summary>The final shutdown; from inside a close hook it runs once the hook has returned.</summary>
+    private void Shutdown()
+    {
+        if (_inCloseHook)
+        {
+            dispatcher.Post(shell.ExitApplication);
+        }
+        else
+        {
+            shell.ExitApplication();
+        }
     }
 
     /// <summary>
@@ -385,7 +410,7 @@ public sealed partial class ExitCoordinator(
         }
 
         Stage = ExitStage.Releasing;
-        shell.ExitApplication();
+        Shutdown();
     }
 
     /// <summary>

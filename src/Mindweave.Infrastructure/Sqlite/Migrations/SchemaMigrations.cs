@@ -963,5 +963,12 @@ internal static class SchemaMigrations
             ) STRICT, WITHOUT ROWID;
             CREATE INDEX summary_version_branch_by_conversation ON summary_version_branch (conversation_id);
             """),
+
+        Migration.Sql(31, "a failure for a model or address not found", """
+            -- A request the service answers with "not found" (HTTP 404, or its own model-not-found code) is now stored with the
+            -- error kind 'model_not_found' (owner, 2026-12-06 and 2026-12-07). Nothing changes shape; the version rises so that
+            -- a build before this one, which cannot read that kind, does not open the data.
+            SELECT 1;
+            """),
     ];
 }

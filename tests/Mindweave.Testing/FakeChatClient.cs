@@ -306,6 +306,8 @@ public sealed class FakeChatClient : IChatClient
 
     private int _callIds;
 
+    private int _requestIds;
+
     private static bool IsJsonObject(string arguments)
     {
         try
@@ -319,7 +321,10 @@ public sealed class FakeChatClient : IChatClient
         }
     }
 
-    /// <summary>Prompt tokens the service reports for a request, as a real one does at the end of its stream; null reports none.</summary>
+    /// <summary>
+    /// Prompt tokens the service reports for a request, as a real one does at the end of its stream (after the finish, as
+    /// OpenAI's trailing chunk does; low finding tests-3); null reports none.
+    /// </summary>
     public Func<ChatRequest, int?>? PromptTokens { get; set; }
 
     /// <summary>Completion tokens the service reports for a request; null reports none.</summary>
@@ -339,6 +344,20 @@ public sealed class FakeChatClient : IChatClient
         KeysSent.Enqueue((request.Model.BaseUrl, apiKey));
         Requests.Enqueue(request);
         await Task.Yield();
+        var internalRequest = ScriptFor(request);
+        Script? script = null;
+        if (internalRequest is null && !_scripts.TryDequeue(out script) && KeepCalling is { } keep && request.HasTools)
+        {
+            script = new Script(null, [], Calls: [new ChatToolCall("call_" + Interlocked.Increment(ref _callIds), keep.Tool, keep.Arguments, IsJsonObject(keep.Arguments))]);
+        }
+
+        // The response's status and request ID come first, as from a real service; a refusal with an HTTP status never
+        // got that far (low finding tests-3).
+        if (script is not { FailWith: not null, HttpStatus: not null })
+        {
+            yield return new ChatStreamEvent.ResponseStarted(200, "fake_req_" + Interlocked.Increment(ref _requestIds).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         if (ReasonFirst)
         {
             yield return new ChatStreamEvent.ReasoningDelta("先想一想。");
@@ -347,24 +366,23 @@ public sealed class FakeChatClient : IChatClient
 
         var billed = PromptTokens?.Invoke(request);
         var produced = CompletionTokens?.Invoke(request);
-        if (billed is not null || produced is not null)
-        {
-            yield return new ChatStreamEvent.Usage(billed, produced, CacheReadTokens?.Invoke(request), CacheWriteTokens?.Invoke(request));
-        }
+        var usage = billed is not null || produced is not null
+            ? new ChatStreamEvent.Usage(billed, produced, CacheReadTokens?.Invoke(request), CacheWriteTokens?.Invoke(request))
+            : null;
 
-        if (ScriptFor(request) is { } internalRequest)
+        if (internalRequest is not null)
         {
             await foreach (var item in internalRequest.StreamAsync(request, cancellationToken))
             {
                 yield return item;
             }
 
-            yield break;
-        }
+            if (usage is not null)
+            {
+                yield return usage;
+            }
 
-        if (!_scripts.TryDequeue(out var script) && KeepCalling is { } keep && request.HasTools)
-        {
-            script = new Script(null, [], Calls: [new ChatToolCall("call_" + Interlocked.Increment(ref _callIds), keep.Tool, keep.Arguments, IsJsonObject(keep.Arguments))]);
+            yield break;
         }
 
         if (script is null)
@@ -372,6 +390,11 @@ public sealed class FakeChatClient : IChatClient
             yield return new ChatStreamEvent.TextDelta("答：");
             yield return new ChatStreamEvent.TextDelta(Application.Conversations.RequestNote.Without(request.Turns[^1].Content));
             yield return new ChatStreamEvent.Completed(false);
+            if (usage is not null)
+            {
+                yield return usage;
+            }
+
             yield break;
         }
 
@@ -442,6 +465,10 @@ public sealed class FakeChatClient : IChatClient
         }
 
         yield return script.End ?? new ChatStreamEvent.Completed(false);
+        if (usage is not null)
+        {
+            yield return usage;
+        }
     }
 
     /// <summary>The script for an internal request, or null for an answer.</summary>

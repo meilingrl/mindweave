@@ -24,6 +24,7 @@ public class CatchPolicyTests
         ["Mindweave.Desktop/Services/UiExceptionGuard.cs::UiExceptionGuard.OnRefreshFailed"] = "The failure is logged before the notice; between two sessions the shell may be gone.",
         ["Mindweave.Desktop/Services/UiExceptionGuard.cs::UiExceptionGuard.OnUnhandledException"] = "The exception is logged before the notice; between two sessions the shell may be gone.",
         ["Mindweave.Infrastructure/Hosting/SingleInstance.cs::SingleInstance.ListenAsync"] = "Started before the application's logger exists; the listener must keep serving.",
+        ["Mindweave.Infrastructure/Hosting/SingleInstance.cs::SingleInstance.IsExiting"] = "Runs in the listener, which has no logger; a check that fails answers as before: bring the window to the front.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider..ctor"] = "The logger itself: logging must never stop the application.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider.Write"] = "The logger itself: logging must never stop the application.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider.Prune"] = "The logger itself: logging must never stop the application.",

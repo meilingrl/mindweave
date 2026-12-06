@@ -142,7 +142,10 @@ public class LanguageChoiceUiTests
             Assert.Equal(0, open);
             var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
             Assert.True(settings.IsEnglish);
-            window.UpdateLayout();
+
+            // The rebuilt page brings the language row into view once it has loaded; a click before that lands where the
+            // row was (seen under load in Desktop shard 0, 2026-12-07).
+            await SettleAsync(window, settings);
             Assert.True(Find<RadioButton>(window, "LanguageEnglish").IsChecked);
 
             // And back, on the new view: one more rebuild.

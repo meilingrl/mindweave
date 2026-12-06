@@ -41,6 +41,23 @@ public class SummaryMarkdownTests
         Assert.Equal("# 两行 标题\n\n> 来源会话：「引用的 一段」 · 覆盖到第 4 条消息 · 第 1 版（生成） · 创建于 2026-10-28 14:03 · 导出自 Mindweave\n\n正文\n", text);
     }
 
+    /// <summary>
+    /// Low finding gap-summary-5: the app shows titles and conversation names as plain text, so the file escapes what
+    /// Markdown would read as markup in them; the body stays verbatim.
+    /// </summary>
+    [Theory]
+    [InlineData("List<T> 与数组的区别", @"List\<T\> 与数组的区别")]
+    [InlineData("__init__ 的作用", @"\_\_init\_\_ 的作用")]
+    [InlineData("`await` 与 *Task*", @"\`await\` 与 \*Task\*")]
+    [InlineData("C# 与 [链接](x) & 更多 #", @"C\# 与 \[链接\](x) \& 更多 \#")]
+    [InlineData(@"a\b | c ~~d~~", @"a\\b \| c \~\~d\~\~")]
+    public void Markdown_markup_in_the_title_and_the_source_name_is_escaped(string title, string escaped)
+    {
+        var text = SummaryMarkdown.Format(new SummaryExportDocument(title, "*正文*", Source with { ConversationName = title }));
+
+        Assert.Equal($"# {escaped}\n\n> 来源会话：{escaped} · 覆盖到第 4 条消息 · 第 2 版（手改） · 创建于 2026-10-28 14:03 · 导出自 Mindweave\n\n*正文*\n", text);
+    }
+
     [Theory]
     [InlineData("蒸汽机车", "蒸汽机车")]
     [InlineData("a<b>c:d\"e/f\\g|h?i*j", "abcdefghij")]

@@ -65,3 +65,17 @@ Workspace state, the small values kept per workspace (its prepared names, its ne
 | v17 | `run_step`; the tools and limits of a task |
 | v18 | `exploration_place` |
 | v19 | `import`, `import_conversation`; `branch_source` and `branch_context_range` rebuilt for branches without a source |
+| v20 | cached input tokens of a request (`cache_read_tokens`, `cache_write_tokens`) |
+| v21 | `service_connection` rebuilt: a connection speaks Chat Completions, Messages or Responses |
+| v22 | how long a connection's cache is kept (`cache_lifetime`) |
+| v23 | no table change: a connection may be stored with the protocol `responses` |
+| v24 | `pending_quote` |
+| v25 | `recap`, `recap_question` |
+| v26 | no table change: resources of origin `capture` and derivatives of kind `ocr` |
+| v27 | when a question was taken back (`message.taken_back_at`) |
+| v28 | `embedding`; a model's kind, chat or embedding (`model_config.kind`) |
+| v29 | `node_layout` dropped |
+| v30 | `summary_version_branch` |
+| v31 | no table change: the error kind `model_not_found` |
+
+A migration with no table change raises the version only so that an older build, which cannot read the new stored value, does not open the data (D-048).

@@ -84,6 +84,31 @@ Each finding ends with the challenger's strongest objection and a settled part: 
 16. [C4-1](c4-redundancy.md): three background AI helpers each build their own scheduling shell. Surviving part: `TryRequestTransientAsync` and one small in-flight tracker (S).
 17. [C3-8](c3-hotspots-desktop.md): page view models take optional services that are always passed.
 
+## Where the code findings stand (2026-12-07)
+
+| | Where | Commits |
+| --- | --- | --- |
+| C1-3 | Done | 57a1d6c |
+| C2-1 | Done: the failed request, then the composing state | aa162c3, 3a8fdd7 |
+| C3-4 | Done | 1730c9a |
+| C4-2 | Done | d1c6b88 |
+| C4-3 | Done: P2-1 and P2-2, the read-back (D-050), the checked JSON values once, the shared rules once (`ExchangeRules`). Left: architecture §16 still says "one importer", a wording for you | 45f2747, 95260ae, 19d62b6 |
+| C2-2 | Done | f1760bf, 8aa6d89 |
+| C2-3 | Open | |
+| C1-1 | Done | d8f59a7, 37225bd |
+| C1-6, C4-4 | Done | 3ce1483 |
+| C4-6 | Done (D-050) | cd03fbe |
+| C3-7 | Done | 8aa2ca7 |
+| C3-6 | Done | c4d4833 |
+| C1-4 | Done | 0f3fe5d |
+| C4-5, C3-3 | Done | 42dbeb9 |
+| C1-5 | Step 1 done: one list of the window's dialogs, which the language switch asks. Step 2, the four inline dialogs as views of their own, changes no behaviour and waits for your look | 220d8b0 |
+| C3-1 | Open, with the performance line | |
+| C3-2 | Done | 6727a48 |
+| C3-5 | Done | a24d926, a536559 |
+| C1-2, C3-8 | Done | 9f33a9b |
+| C4-1 | Done | 3ce1483 |
+
 ## What was reviewed and found sound
 
 Each file ends with "Found sound". In short: the database core and migrations (P1); the shared page, the reader's limits and that a share only adds (P2); keys in the store, scrubbing of logs and the diagnostic package by key value (P3); every end of the run loop reaches a final state, approvals, parallel calls, MCP calls (P4); branch context assembly and caching points (P5); CI against the local suite, the shards, every skipped test, the other architecture rules (P6); layering, `Workbench`, `GenerationCoordinator` after its split, the SQLite stores and `SqlNames` (C1 to C4).

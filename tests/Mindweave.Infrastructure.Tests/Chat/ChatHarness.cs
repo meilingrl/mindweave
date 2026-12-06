@@ -222,6 +222,9 @@ internal sealed class ChatHarness : IAsyncDisposable
 
     public string DatabasePath => _dir.Paths.DatabasePath;
 
+    /// <summary>The smallest context window a model is saved with here (the app's floor before 2026-12-06), below the app's.</summary>
+    public const int SmallestContextWindow = 2_000;
+
     public static async Task<ChatHarness> StartAsync(
         bool configure = true,
         TempDataDirectory? directory = null,
@@ -465,6 +468,9 @@ internal sealed class ChatHarness : IAsyncDisposable
         services.AddSingleton<Application.Tools.ISearchProvider>(Search);
         services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
         services.AddSingleton<Application.Ai.IEmbeddingClient>(Embeddings);
+
+        // The budget tests use small contexts so that a few short messages fill one; the app refuses them when saved.
+        services.AddSingleton(new Application.Models.ModelSettingsOptions { MinContextWindow = SmallestContextWindow });
         // Built by hand; a failed pass waits a moment, not minutes.
         services.AddSingleton(new Application.MeaningSearch.MeaningIndexOptions
         {

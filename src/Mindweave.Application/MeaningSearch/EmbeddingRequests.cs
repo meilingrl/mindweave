@@ -29,7 +29,7 @@ public sealed class EmbeddingRequests(IEmbeddingClient client, GenerationRequest
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(texts);
-        var key = await requests.ReadKeyAsync(model).ConfigureAwait(false);
+        var key = await requests.ReadKeyAsync(model, cancellationToken).ConfigureAwait(false);
         if (key.Error is { } keyError)
         {
             throw new ChatClientException(keyError, key.Detail ?? keyError.ToString());
