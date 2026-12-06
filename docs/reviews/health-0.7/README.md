@@ -94,7 +94,7 @@ Each finding ends with the challenger's strongest objection and a settled part: 
 | C4-2 | Done | d1c6b88 |
 | C4-3 | Done: P2-1 and P2-2, the read-back (D-050), the checked JSON values once, the shared rules once (`ExchangeRules`). Left: architecture §16 still says "one importer", a wording for you | 45f2747, 95260ae, 19d62b6 |
 | C2-2 | Done | f1760bf, 8aa6d89 |
-| C2-3 | Open | |
+| C2-3 | Open, with the agent line (2026-12-07) | |
 | C1-1 | Done | d8f59a7, 37225bd |
 | C1-6, C4-4 | Done | 3ce1483 |
 | C4-6 | Done (D-050) | cd03fbe |

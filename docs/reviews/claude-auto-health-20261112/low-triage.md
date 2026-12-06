@@ -111,57 +111,59 @@
 
 ## 需要设计、迁移或你的决定（待办）
 
+2026-12-07：44 条“待决定”逐条对照代码：26 条已解决，4 条转给性能线，6 条 1.0 前做，8 条 1.0 后。分类、理由和要你回答的问题见 [decision-rows-for-owner.md](decision-rows-for-owner.md)。
+
 | 编号 | 问题 | 处理 | 影响 | 状态 |
 |---|---|---|---|---|
 | storage-7 | Cascade-delete backups never rotated | Retention policy; owner chose manual cleanup page. | data | 已决定（2026-11-21）：不自动清理，用户可在 设置 › 数据与存储 › 备份 自行删除 |
-| gap-schema-3 | No-DDL format changes lack a version gate | Data-format version policy. | data | 待决定 |
-| gap-schema-5 | Restore from TooNew page strands newer data | Documented trade-off. | data | 待决定 |
-| gap-schema-6 | Restoring old backup duplicates upgrade backups | Backup policy. | data | 待决定 |
-| gap-schema-7 | One dangling row blocks all upgrades | FK-violation policy. | data | 待决定 |
-| dependencies-4 | Single-maintainer native renderer on untrusted output | Fuzzing / safe mode. | crash | 待决定 |
-| security-2 | No remove-key action; orphaned OS-store keys | New feature + store enumeration. | security | 待决定 |
-| dependencies-2 | No lock file / source mapping | Restore policy. | security | 待决定 |
-| dependencies-3 | Self-contained build bundles publisher's runtime patch | Release pipeline deferred. | security | 待决定 |
+| gap-schema-3 | No-DDL format changes lack a version gate | Data-format version policy. | data | 已解决 7bd9725：存储名按架构版本登记，不升版本就改名会让测试失败（D-048） |
+| gap-schema-5 | Restore from TooNew page strands newer data | Documented trade-off. | data | 已解决 7bd9725、cbce9d0：被恢复替换的数据库列出且可恢复，“版本较新”页面说明这一点 |
+| gap-schema-6 | Restoring old backup duplicates upgrade backups | Backup policy. | data | 已解决 7bd9725：恢复旧备份不再多做一份升级备份 |
+| gap-schema-7 | One dangling row blocks all upgrades | FK-violation policy. | data | 已解决 7bd9725：旧的悬空行不再阻止升级，只有新产生的才回滚（D-042） |
+| dependencies-4 | Single-maintainer native renderer on untrusted output | Fuzzing / safe mode. | crash | 已解决 3bdcc05：渲染器画不出的消息显示为纯文本并附说明；有畸形输入测试 |
+| security-2 | No remove-key action; orphaned OS-store keys | New feature + store enumeration. | security | 已解决 197bc78、5e40cae、0f3fe5d：移除密钥、移除全部密钥、启动时清理无人引用的密钥 |
+| dependencies-2 | No lock file / source mapping | Restore policy. | security | 1.0 后：版本都已固定，只用 nuget.org；D-042 说 1.0 时再看，届时建议“暂不” |
+| dependencies-3 | Self-contained build bundles publisher's runtime patch | Release pipeline deferred. | security | 已修 4110fa0（0.8.13）：两个发布命令都显示运行时版本，日用构建记入 release.txt；1.0 前还要把 global.json 升到当前补丁 |
 | repo-scripts-9 | Personal paths/email committed | History rewrite is owner's decision before going public. | security | 已修 ed4b68a（现有文件）；历史不改写（D-025） |
-| errors-9 | Exit-save failure offers only retry/return | "Quit anyway" changes architecture §12.3. | UX | 待决定 |
-| observability-7 | No diagnostics surface | D2 deferral. | UX | 待决定 |
+| errors-9 | Exit-save failure offers only retry/return | "Quit anyway" changes architecture §12.3. | UX | 已解决 7bd9725：重试失败后退出可选“不保存直接退出”，并说明会丢什么 |
+| observability-7 | No diagnostics surface | D2 deferral. | UX | 已解决 e75d480、2ca1194、ffb3cb2：失败块、设置 › 诊断、诊断包 |
 | gap-lifecycle-4 | SummaryDrafts not told of deleted node | Cross-service delete signal. | UX | 已解决 2026-11-15（0097623、8585c98）：没有另加删除通知，改为写入或退出保存时发现总结已删除就丢弃它的草稿，效果相同。 |
-| gap-schema-4 | Upgrade invisible | Phase reporting UX. | UX | 待决定 |
-| ai-client-8 | Summaries sent as mid-conversation system messages | Documented in s3-context.md; message-form choice. | UX | 待决定 |
-| gap-unprompted-6 | Stopped/failed requests omitted from cost totals | Deliberate (s7); UX decision. | UX | 待决定 |
-| gap-unprompted-7 | Single current price re-prices all history | Effective-dated prices need schema. | UX | 待决定 |
-| requirements-4 | Summaries share priority with user questions | Conflicts with §9.2 text; owner/doc on main. | UX | 待决定 |
-| requirements-6 | Planner may summarize latest exchange first | Planner policy. | UX | 待决定 |
-| gap-summary-7 | Network load writes per node; stale places after discard | Store method + dirty-layout policy. | UX | 待决定 |
-| gap-summary-9 | Same-name disambiguation never re-evaluated | Re-check policy. | UX | 待决定 |
-| gap-branch-anchor-5 | Table/list/code quotes lose structure | Quote format product choice. | UX | 待决定 |
-| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 待决定 |
-| a11y-i18n-6 | Every conversation row is a Tab stop | Keyboard model for sidebar. | UX | 待决定 |
-| a11y-i18n-7 | Multi-select rows distinguished by tint only | Owner-approved look 2026-11-05. | UX | 待决定 |
-| a11y-i18n-8 | No reduced-motion / high-contrast preference | Per-OS query + settings toggle. | UX | 待决定 |
-| a11y-i18n-9 | Thin screen-reader semantics in conversation | Announcement design. | UX | 待决定 |
-| performance-3 | Sidebar builds all rows eagerly | Virtualization changes template/selection/keyboard. | UX | 待决定 |
-| performance-5 | Page reload double-reads; hidden pages reload | Lazy reload policy. | UX | 待决定 |
-| performance-7 | Cascading delete copies whole DB; backups never pruned | D-005 decision; retention is owner's call. | UX | 待决定 |
-| performance-9 | Checkpoints rewrite whole answer each second | Storage format change. | UX | 待决定 |
-| cross-platform-4 | macOS no .app bundle/icon/signature | Packaging deferred. | UX | 待决定 |
-| cross-platform-7 | Windows second launch can't take foreground | Needs Windows test first. | UX | 待决定 |
-| gap-native-interop-1 | Keychain read blocks, no timeout | Security behaviour change. | UX | 待决定 |
-| storage-8 | data-model.md out of step with schema | Doc on main; owner approves. | dev | 待决定 |
-| architecture-4 | Optional ctor params blind ValidateOnBuild | Many test constructors. | dev | 待决定 |
-| architecture-5 | Restore/exit orchestration in Desktop VMs | Layering refactor. | dev | 待决定 |
-| architecture-8 | Per-caller interfaces grew to 19 | Pending owner decision in TRACK. | dev | 待决定 |
-| cross-platform-5 | Native credential stores lack coverage | Opt-in by design. | dev | 待决定 |
-| ci-build-7 | Builds not reproducible (SDK, lock files) | Dependency policy. | dev | 待决定 |
-| ci-build-9 | Gallery and perf budgets never run in CI | CI minutes choice. | dev | 待决定 |
+| gap-schema-4 | Upgrade invisible | Phase reporting UX. | UX | 已解决 7bd9725：启动时显示正在升级，完成后说明备份位置 |
+| ai-client-8 | Summaries sent as mid-conversation system messages | Documented in s3-context.md; message-form choice. | UX | 1.0 前做，不需决定：智能体线在做（与 C2-3 一起） |
+| gap-unprompted-6 | Stopped/failed requests omitted from cost totals | Deliberate (s7); UX decision. | UX | 已解决 ef6e8cf：没有报告用量的请求单独计数（需求 §10.6） |
+| gap-unprompted-7 | Single current price re-prices all history | Effective-dated prices need schema. | UX | 已解决 9774d40：你决定不改，费用标为估算 |
+| requirements-4 | Summaries share priority with user questions | Conflicts with §9.2 text; owner/doc on main. | UX | 已解决 3f91d76、f7797a6：需求 §9.2 和架构写明问题与总结按先来先做排队 |
+| requirements-6 | Planner may summarize latest exchange first | Planner policy. | UX | 1.0 前做，不需决定：转给智能体线 |
+| gap-summary-7 | Network load writes per node; stale places after discard | Store method + dirty-layout policy. | UX | 已解决 4fc8d17、19463c3：按节点布局已取消（D-035、D-038） |
+| gap-summary-9 | Same-name disambiguation never re-evaluated | Re-check policy. | UX | 1.0 后：不丢内容，改名即可；与 gap-unprompted-3 一起做一次小改动 |
+| gap-branch-anchor-5 | Table/list/code quotes lose structure | Quote format product choice. | UX | 1.0 后：模型仍拿到完整原回答；引用格式是以后的产品改动 |
+| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 1.0 前做，待你决定（A1）：四种颜色提到 4.5:1 以上，先看截图 |
+| a11y-i18n-6 | Every conversation row is a Tab stop | Keyboard model for sidebar. | UX | 1.0 后：等性能线的侧栏改造（performance-3） |
+| a11y-i18n-7 | Multi-select rows distinguished by tint only | Owner-approved look 2026-11-05. | UX | 已解决 31b33d1：选中的侧栏行带勾（0.8.8） |
+| a11y-i18n-8 | No reduced-motion / high-contrast preference | Per-OS query + settings toggle. | UX | 1.0 后：动画短且只是装饰；以后在设置里加开关 |
+| a11y-i18n-9 | Thin screen-reader semantics in conversation | Announcement design. | UX | 1.0 后：先做输入框提示和回答失败的朗读 |
+| performance-3 | Sidebar builds all rows eagerly | Virtualization changes template/selection/keyboard. | UX | 转给性能线 |
+| performance-5 | Page reload double-reads; hidden pages reload | Lazy reload policy. | UX | 转给性能线 |
+| performance-7 | Cascading delete copies whole DB; backups never pruned | D-005 decision; retention is owner's call. | UX | 转给性能线 |
+| performance-9 | Checkpoints rewrite whole answer each second | Storage format change. | UX | 转给性能线 |
+| cross-platform-4 | macOS no .app bundle/icon/signature | Packaging deferred. | UX | 1.0 前定，待你决定（A3）：先定 1.0 是否发布 macOS 版；自己的 Mac 已有签名的 .app |
+| cross-platform-7 | Windows second launch can't take foreground | Needs Windows test first. | UX | 已修 66e3321（0.8.13）：第二个进程发信号前调用 AllowSetForegroundWindow；还要在 Windows 手测 |
+| gap-native-interop-1 | Keychain read blocks, no timeout | Security behaviour change. | UX | 已解决 197bc78：每次密钥库调用 30 秒后放弃，给出可读提示 |
+| storage-8 | data-model.md out of step with schema | Doc on main; owner approves. | dev | 已解决 a9b8f1e：data-model.md 与架构规则一致；迁移表补到 v31（5a09755） |
+| architecture-4 | Optional ctor params blind ValidateOnBuild | Many test constructors. | dev | 已解决 9f33a9b 等：没有可选构造参数，组合测试强制（D-042） |
+| architecture-5 | Restore/exit orchestration in Desktop VMs | Layering refactor. | dev | 已解决 74797d4、a3c1c61：数据关闭前保存什么只有一份清单 |
+| architecture-8 | Per-caller interfaces grew to 19 | Pending owner decision in TRACK. | dev | 已解决 7bd9725：Desktop 用到的每个 Application 服务一个接口，测试强制 |
+| cross-platform-5 | Native credential stores lack coverage | Opt-in by design. | dev | 已解决 40bf3d7：真实密钥库在 Windows CI 和 macOS 完整测试里测试 |
+| ci-build-7 | Builds not reproducible (SDK, lock files) | Dependency policy. | dev | 已解决 e175d82：`global.json` 固定 SDK 段，分析级别固定 |
+| ci-build-9 | Gallery and perf budgets never run in CI | CI minutes choice. | dev | 已解决 40bf3d7：性能预算在每次推送 main 时运行；界面图库按你的选择仍手动 |
 | repo-scripts-2 | Codex review files untracked in stale worktree | Owner approved 2026-11-15: both files copied into the review folder, links made relative. | dev | 已解决 |
 | repo-scripts-4 | Stale worktree-wf branches/worktrees | Owner approved 2026-11-15: workflow branches, arch-review worktrees and leftover folders removed. | dev | 已解决 |
-| tests-7 | No coverage, no per-test timeout | New dependency/CI policy. | dev | 待决定 |
-| tests-10 | Application has no direct tests | Project structure decision. | dev | 待决定 |
-| storage-9 | Cross-row invariants only in app code | Composite FKs need a migration. | none | 待决定 |
-| gap-unprompted-3 | Same-name naming re-sends whole group, uncapped | Documented (§10.2); capping is owner's call. | none | 待决定 |
-| docs-8 | requirements §5.2 vs §8.2 on main | Shared docs on main; owner decides. | none | 待决定 |
-| docs-9 | Shipped features lack requirements register | Owner decides per feature. | none | 待决定 |
+| tests-7 | No coverage, no per-test timeout | New dependency/CI policy. | dev | 已解决 40bf3d7：卡住的测试会被结束并点名；不统计覆盖率，按你的选择 |
+| tests-10 | Application has no direct tests | Project structure decision. | dev | 已解决 5c809b1：所列辅助类有了直接测试 |
+| storage-9 | Cross-row invariants only in app code | Composite FKs need a migration. | none | 1.0 后：你 2026-11-25 决定等某次迁移动到这些表时再做 |
+| gap-unprompted-3 | Same-name naming re-sends whole group, uncapped | Documented (§10.2); capping is owner's call. | none | 1.0 后：与 gap-summary-9 一起做 |
+| docs-8 | requirements §5.2 vs §8.2 on main | Shared docs on main; owner decides. | none | 已解决 9ea2e6c：需求 §5.2 与 §8.2 一致 |
+| docs-9 | Shipped features lack requirements register | Owner decides per feature. | none | 已解决 ef6e8cf、4f44f04：已发布功能列入需求 §10.6 |
 
 ## 不值得做（附理由）
 
