@@ -224,6 +224,13 @@ public sealed partial class AnswerView : UserControl
     }
 
     /// <summary>
+    /// Highlights the paragraphs holding characters <paramref name="start"/> to <paramref name="end"/> of this answer's text (a
+    /// passage a search found); returns the top of the first relative to <paramref name="relativeTo"/>, or null when none is shown.
+    /// </summary>
+    internal double? RevealPassage(int start, int end, Visual relativeTo) =>
+        SourceAnchors.HighlightRange(_renderer, start, end, HighlightPaint()) is { } first ? SourceAnchors.TopOf(first, relativeTo) : null;
+
+    /// <summary>
     /// The highlight colours of the theme this answer is shown in: the tint, the text on it and the line under it. A
     /// lookup without the theme finds nothing in the theme dictionaries (the fallback used to be a bright khaki,
     /// unreadable under dark text colours, S7 round 4); a missing tint is transparent, a missing text colour or line none.

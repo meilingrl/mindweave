@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.6 · 2026-12-06
+
+- Added search by meaning, step 2: with a model for search by meaning chosen, the network's search box finds passages too; titles come as you type, passages after Enter, each with where it is and the words marked, and a line saying how they were found (requirements §10.11.3 item 6; direction A, your choice). With no such model the box finds titles only, as before
+- Added jumps from a passage to where it is, highlighted: a question or answer opens its conversation, a summary opens at the passage, an attachment opens in the viewer over the network page
+- Added the questions and answers of conversations to the index, long ones in parts, with the text of their quotes
+- Try: `scripts/daily.sh trial`, choose an embedding model under "Search by meaning", then type in the network's search box and press Enter
+- Not verified: a real embedding service; how the passages read on your own workspaces; a very large workspace; Windows, until CI runs on this push
+
 ## 0.8.5 · 2026-12-06
 
 - Windows: Added quoting from outside, as on macOS: Ctrl+Alt+Q quotes the selection of another application, read through UI Automation, into the box near the pointer; the rectangle, Mindweave's own overlay, takes over when nothing can be read or the application runs as administrator; text recognition uses Windows' own ([ask-anywhere-windows.md](design/ask-anywhere-windows.md), D-065, requirements v0.54 §10.11.1, architecture §18)

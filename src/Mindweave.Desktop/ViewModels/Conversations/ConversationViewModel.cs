@@ -127,6 +127,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _summaries.Changed += OnSummaryChanged;
         _recaps.Changed += OnRecapsChanged;
 
+        _passageFocus = route.Passage is { Message: not null } passage ? passage : null;
         Loaded = LoadFirstAsync(route.SourceOf, route.Ask is { } ask && ask.Conversation == Id ? ask : null);
     }
 
@@ -157,6 +158,8 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     internal Task Marking { get; private set; } = Task.CompletedTask;
 
     private BranchSource? _sourceFocus;
+
+    private PassageFocus? _passageFocus;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -319,6 +322,12 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     /// for this page (after back) restores the reading position instead.
     /// </summary>
     public BranchSource? TakeSourceFocus() => Interlocked.Exchange(ref _sourceFocus, null);
+
+    /// <summary>
+    /// The passage a search found that this page was opened to show (requirements §10.11.3, item 6). Taken once, as
+    /// <see cref="TakeSourceFocus"/> is.
+    /// </summary>
+    public PassageFocus? TakePassageFocus() => Interlocked.Exchange(ref _passageFocus, null);
 
     /// <summary>
     /// Creates a branch from a selection the view captured, then opens it unless the reader went elsewhere meanwhile. While

@@ -61,6 +61,13 @@ public sealed partial class MeaningSearchService(
     public Task<MeaningResult> ChunksAsync(WorkspaceId workspace, IReadOnlyCollection<ResourceId> resources, string query, int limit, CancellationToken cancellationToken) =>
         SearchAsync(workspace, query, limit, (model, stop) => store.ChunkVectorsAsync(resources, model, stop), cancellationToken);
 
+    /// <summary>
+    /// Everything of the workspace closest to <paramref name="query"/>: parts of its current summaries, of its questions and
+    /// answers (owner: the message), and its attachments' chunks (the user's search, requirements §10.11.3, item 6).
+    /// </summary>
+    public Task<MeaningResult> PassagesAsync(WorkspaceId workspace, string query, int limit, CancellationToken cancellationToken) =>
+        SearchAsync(workspace, query, limit, (model, stop) => store.WorkspaceVectorsAsync(workspace, model, stop), cancellationToken);
+
     private async Task<MeaningResult> SearchAsync(
         WorkspaceId workspace, string query, int limit, Func<string, CancellationToken, Task<IReadOnlyList<StoredEmbedding>>> load, CancellationToken cancellationToken)
     {

@@ -33,6 +33,7 @@ public class ViewTests
             typeof(ViewModels.Pages.McpServersPanel), typeof(ViewModels.Pages.McpServerItem), typeof(ViewModels.Pages.McpToolItem),
             typeof(FailureViewModel), typeof(DiagnosticPackageViewModel), typeof(ViewModels.Pages.RequestRowViewModel),
             typeof(ViewModels.Pages.ModelConnectionsViewModel), typeof(ViewModels.Conversations.ModelPicker),
+            typeof(ViewModels.Pages.NetworkSearch), typeof(ViewModels.Pages.TitleHit), typeof(ViewModels.Pages.PassageHit),
         };
         var hosted = typeof(ViewModelBase).Assembly.GetTypes()
             .Where(t => t is { IsAbstract: false, IsClass: true } && typeof(ViewModelBase).IsAssignableFrom(t))

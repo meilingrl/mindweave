@@ -68,6 +68,38 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     return pending;
                 }
 
+                // Questions and answers next (requirements §10.11.3, item 3): each whole, cut into parts by the index.
+                var messages = new List<(string Workspace, string Message, string Title)>();
+                using (var command = connection.Command(null, $"""
+                    SELECT c.workspace_id, m.id, coalesce(c.title, '')
+                    FROM message m JOIN conversation c ON c.id = m.conversation_id
+                    WHERE {SqlitePassageStore.Searchable}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)
+                    ORDER BY c.workspace_id, m.created_at, m.rowid
+                    LIMIT $limit;
+                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        messages.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+                    }
+                }
+
+                var texts = SqlitePassageStore.MessageTexts(connection, messages.Select(m => m.Message));
+                foreach (var message in messages)
+                {
+                    if (texts.TryGetValue(message.Message, out var text) && text.Length > 0)
+                    {
+                        pending.Add(new PendingContent(WorkspaceId.Parse(message.Workspace), EmbeddedKind.Message, message.Message, message.Title, text));
+                    }
+                }
+
+                if (pending.Count >= limit)
+                {
+                    return pending;
+                }
+
                 var chunks = new List<(string Workspace, string Resource, int Ordinal, int Start, int End)>();
                 using (var command = connection.Command(null, """
                     SELECT r.workspace_id, c.resource_id, c.ordinal, c.start_char, c.end_char
@@ -153,10 +185,15 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
         database.ReadAsync(
             connection =>
             {
-                var total = connection.Scalar<long>(null, "SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk);");
-                var done = connection.Scalar<long>(null, """
+                var total = connection.Scalar<long>(null, $"""
+                    SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk)
+                         + (SELECT count(*) FROM message m WHERE {SqlitePassageStore.Searchable});
+                    """);
+                var done = connection.Scalar<long>(null, $"""
                     SELECT (SELECT count(*) FROM summary_node n
                             WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = n.current_version_id AND e.model = $model))
+                         + (SELECT count(*) FROM message m
+                            WHERE {SqlitePassageStore.Searchable} AND EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model))
                          + (SELECT count(*) FROM resource_chunk c
                             WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model));
                     """, ("$model", model));
@@ -166,9 +203,11 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
 
     public Task<long> IndexedCharactersAsync(CancellationToken cancellationToken) =>
         database.ReadAsync(
-            connection => connection.Scalar<long>(null, """
+            connection => connection.Scalar<long>(null, $"""
                 SELECT ifnull((SELECT sum(length(v.title) + length(v.body)) FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id), 0)
-                     + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c), 0);
+                     + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c), 0)
+                     + ifnull((SELECT sum(length(b.text)) FROM message m JOIN message_block b ON b.message_id = m.id
+                               WHERE {SqlitePassageStore.Searchable} AND b.kind IN ('{SqlNames.TextBlockKind}', '{SqlNames.QuoteBlockKind}')), 0);
                 """),
             cancellationToken);
 
@@ -182,6 +221,30 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     WHERE n.workspace_id = $workspace AND e.model = $model;
                     """, ("$workspace", workspace.ToString()), ("$model", model));
                 return Read(command, EmbeddedKind.Summary);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<StoredEmbedding>> WorkspaceVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+        database.ReadAsync<IReadOnlyList<StoredEmbedding>>(
+            connection =>
+            {
+                // A summary's earlier versions are not searched, even before the builder's next pass deletes their vectors.
+                using var command = connection.Command(null, """
+                    SELECT CASE WHEN e.summary_version_id IS NOT NULL THEN 0 WHEN e.message_id IS NOT NULL THEN 1 ELSE 2 END,
+                           coalesce(e.summary_version_id, e.message_id, e.resource_id), e.part, e.start_char, e.end_char, e.vector
+                    FROM embedding e
+                    WHERE e.workspace_id = $workspace AND e.model = $model
+                      AND (e.summary_version_id IS NULL OR e.summary_version_id IN (SELECT current_version_id FROM summary_node));
+                    """, ("$workspace", workspace.ToString()), ("$model", model));
+                using var reader = command.ExecuteReader();
+                var list = new List<StoredEmbedding>();
+                while (reader.Read())
+                {
+                    var kind = reader.GetInt32(0) switch { 0 => EmbeddedKind.Summary, 1 => EmbeddedKind.Message, _ => EmbeddedKind.Chunk };
+                    list.Add(new StoredEmbedding(kind, reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), (byte[])reader.GetValue(5)));
+                }
+
+                return list;
             },
             cancellationToken);
 
