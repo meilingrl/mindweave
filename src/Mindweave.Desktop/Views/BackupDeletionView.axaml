@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:d="using:Mindweave.Desktop"
+             xmlns:sys="using:System"
+             x:Class="Mindweave.Desktop.Views.BackupDeletionView"
+             x:DataType="vm:BackupDeletionViewModel">
+  <!-- Deleting backups (2026-11-12): what is freed, that it cannot be undone, and what may be the only copy; 删除 in the
+       danger colour, 取消 the default and the primary. -->
+  <Border Classes="dialog">
+    <StackPanel Spacing="12">
+      <TextBlock Name="BackupDeleteTitle" Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
+      <TextBlock Name="BackupDeleteBody" Classes="dialog-body" Text="{Binding Body}" />
+      <ItemsControl Name="BackupDeleteWarnings" ItemsSource="{Binding Warnings}" IsVisible="{Binding Warnings.Count, Converter={x:Static d:Converters.IsPositive}}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="sys:String">
+            <Border Classes="notice warning">
+              <DockPanel>
+                <TextBlock Classes="notice-icon" Text="!" />
+                <TextBlock Text="{Binding}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Name="BackupDeleteProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <TextBlock Classes="notice-icon" Text="!" />
+          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </DockPanel>
+      </Border>
+      <TextBlock Classes="caption" Text="{x:Static t:UiText.BackupsDeleting}" IsVisible="{Binding IsBusy}" />
+      <StackPanel Classes="dialog-buttons">
+        <Button Name="BackupDeleteConfirm" Classes="secondary danger" Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding Title}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
+            <TextBlock Text="{x:Static t:UiText.Delete}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BackupDeleteCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

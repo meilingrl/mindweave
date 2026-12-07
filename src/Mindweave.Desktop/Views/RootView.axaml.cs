@@ -13,10 +13,6 @@ namespace Mindweave.Desktop.Views;
 /// </summary>
 public sealed partial class RootView : UserControl
 {
-    private ViewModels.WorkspaceDeletionViewModel? _deletion;
-    private ViewModels.ConversationDeletionViewModel? _conversationDeletion;
-    private ViewModels.BackupRestoreViewModel? _backupRestore;
-    private ViewModels.BackupDeletionViewModel? _backupDeletion;
     private TopLevel? _topLevel;
 
     private IInputElement? _focusBeforePrompt;
@@ -24,7 +20,6 @@ public sealed partial class RootView : UserControl
     public RootView()
     {
         InitializeComponent();
-        WorkspaceDeleteName.AddHandler(KeyDownEvent, OnDeleteNameKeyDown, RoutingStrategies.Tunnel);
 
         // Prompts are modal for the keyboard too (health check 2026-11-12, item 11).
         foreach (var scrim in Scrims)
@@ -244,110 +239,4 @@ public sealed partial class RootView : UserControl
 
     private static bool IsInside(IInputElement? element, Visual container) =>
         element is Visual visual && (ReferenceEquals(visual, container) || visual.GetVisualAncestors().Contains(container));
-
-    /// <summary>
-    /// Enter in the name box finishes the typed confirmation: it deletes once the name matches and otherwise does
-    /// nothing, so the default 取消 applies only with focus elsewhere and never throws the typed name away (round 4 review).
-    /// </summary>
-    private void OnDeleteNameKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        if (_deletion?.DeleteCommand is { } delete && delete.CanExecute(null))
-        {
-            delete.Execute(null);
-        }
-    }
-
-    /// <summary>
-    /// The dialogs that take the keyboard when they open are followed. The view takes the window's root view model
-    /// through the window, and loses it (so it stops listening) when it leaves the window.
-    /// </summary>
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        var root = DataContext as ViewModels.RootViewModel;
-        if (_deletion is not null)
-        {
-            _deletion.PropertyChanged -= OnDeletionChanged;
-        }
-
-        _deletion = root?.WorkspaceDeletion;
-        if (_deletion is not null)
-        {
-            _deletion.PropertyChanged += OnDeletionChanged;
-        }
-
-        if (_conversationDeletion is not null)
-        {
-            _conversationDeletion.PropertyChanged -= OnConversationDeletionChanged;
-        }
-
-        _conversationDeletion = root?.ConversationDeletion;
-        if (_conversationDeletion is not null)
-        {
-            _conversationDeletion.PropertyChanged += OnConversationDeletionChanged;
-        }
-
-        if (_backupRestore is not null)
-        {
-            _backupRestore.PropertyChanged -= OnBackupDialogChanged;
-        }
-
-        _backupRestore = root?.BackupRestore;
-        if (_backupRestore is not null)
-        {
-            _backupRestore.PropertyChanged += OnBackupDialogChanged;
-        }
-
-        if (_backupDeletion is not null)
-        {
-            _backupDeletion.PropertyChanged -= OnBackupDialogChanged;
-        }
-
-        _backupDeletion = root?.BackupDeletion;
-        if (_backupDeletion is not null)
-        {
-            _backupDeletion.PropertyChanged += OnBackupDialogChanged;
-        }
-    }
-
-    /// <summary>The backup dialogs take the keyboard when they open: 取消 has the focus, Enter and Esc cancel (2026-11-12).</summary>
-    private void OnBackupDialogChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(ViewModels.BackupRestoreViewModel.IsOpen))
-        {
-            return;
-        }
-
-        if (sender is ViewModels.BackupRestoreViewModel { IsOpen: true })
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => BackupRestoreCancel.Focus());
-        }
-        else if (sender is ViewModels.BackupDeletionViewModel { IsOpen: true })
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => BackupDeleteCancel.Focus());
-        }
-    }
-
-    /// <summary>The conversation delete dialog takes the keyboard when it opens: 取消 has the focus, Enter and Esc cancel.</summary>
-    private void OnConversationDeletionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ViewModels.ConversationDeletionViewModel.IsOpen) && _conversationDeletion?.IsOpen == true)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => ConversationDeleteCancel.Focus());
-        }
-    }
-
-    private void OnDeletionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ViewModels.WorkspaceDeletionViewModel.IsOpen) && _deletion?.IsOpen == true)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => WorkspaceDeleteName.Focus());
-        }
-    }
 }

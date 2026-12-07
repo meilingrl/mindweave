@@ -313,6 +313,7 @@ public class BackupRestoreUiTests
         var dialog = app.Root.BackupDeletion;
         page.DeleteCommand.Execute(page.Rows[0]);
         Assert.Equal([UiText.DeleteOnlyCopyOfConversations], dialog.Warnings);
+        window.UpdateLayout(); // the dialog is a view of its own, whose content is built when it is first laid out
 
         MakeReadOnly(app.Paths.BackupDirectory, true);
         try

@@ -1,10 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Mindweave.Desktop.ViewModels"
-             xmlns:d="using:Mindweave.Desktop"
              xmlns:t="using:Mindweave.Desktop.Text"
              xmlns:v="using:Mindweave.Desktop.Views"
-             xmlns:sys="using:System"
              x:Class="Mindweave.Desktop.Views.RootView"
              x:DataType="vm:RootViewModel">
   <!-- Everything the window shows (bilingual-ui.md §6.7): the root page and the prompts over it. A language switch puts a
@@ -25,80 +23,12 @@
     <!-- Restoring a backup in the app (2026-11-12): what it does, in short sentences; 恢复 is the primary, 取消 the default
          (Enter and Esc cancel, and it has the focus). The exit sequence's prompts below draw over it while it runs. -->
     <Border Name="BackupRestoreDialog" Classes="dialog-scrim" IsVisible="{Binding BackupRestore.IsOpen}">
-      <Border Classes="dialog wide">
-        <StackPanel Spacing="12" DataContext="{Binding BackupRestore}" x:DataType="vm:BackupRestoreViewModel">
-          <TextBlock Name="BackupRestoreTitle" Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
-          <ItemsControl Name="BackupRestorePoints" ItemsSource="{Binding Points}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="6" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="sys:String">
-                <DockPanel>
-                  <Ellipse DockPanel.Dock="Left" Classes="dialog-bullet" />
-                  <TextBlock Classes="dialog-body" Text="{Binding}" />
-                </DockPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Border Name="BackupRestoreProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-            </DockPanel>
-          </Border>
-          <StackPanel Classes="dialog-buttons">
-            <Button Name="BackupRestoreCancel" Classes="secondary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
-            <Button Name="BackupRestoreConfirm" Classes="primary" Content="{x:Static t:UiText.RestoreBackupConfirm}" Command="{Binding RestoreCommand}"
-                    AutomationProperties.Name="{Binding Title}" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
+      <v:BackupRestoreView DataContext="{Binding BackupRestore}" />
     </Border>
     <!-- Deleting backups (2026-11-12): what is freed, that it cannot be undone, and what may be the only copy; 删除 in the
          danger colour, 取消 the default and the primary. -->
     <Border Name="BackupDeleteDialog" Classes="dialog-scrim" IsVisible="{Binding BackupDeletion.IsOpen}">
-      <Border Classes="dialog">
-        <StackPanel Spacing="12" DataContext="{Binding BackupDeletion}" x:DataType="vm:BackupDeletionViewModel">
-          <TextBlock Name="BackupDeleteTitle" Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
-          <TextBlock Name="BackupDeleteBody" Classes="dialog-body" Text="{Binding Body}" />
-          <ItemsControl Name="BackupDeleteWarnings" ItemsSource="{Binding Warnings}" IsVisible="{Binding Warnings.Count, Converter={x:Static d:Converters.IsPositive}}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="6" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="sys:String">
-                <Border Classes="notice warning">
-                  <DockPanel>
-                    <TextBlock Classes="notice-icon" Text="!" />
-                    <TextBlock Text="{Binding}" />
-                  </DockPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Border Name="BackupDeleteProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-            </DockPanel>
-          </Border>
-          <TextBlock Classes="caption" Text="{x:Static t:UiText.BackupsDeleting}" IsVisible="{Binding IsBusy}" />
-          <StackPanel Classes="dialog-buttons">
-            <Button Name="BackupDeleteConfirm" Classes="secondary danger" Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding Title}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
-                <TextBlock Text="{x:Static t:UiText.Delete}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="BackupDeleteCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
+      <v:BackupDeletionView DataContext="{Binding BackupDeletion}" />
     </Border>
     <!-- Erasing deleted content for good (requirements §10.8), from the storage page. -->
     <Border Name="EraseDialog" Classes="dialog-scrim" IsVisible="{Binding Erase.IsOpen}">
@@ -156,62 +86,12 @@
     </Border>
     <!-- Round 4 · topic-delete: the workspace's name typed exactly enables 删除; 取消 is the default and the primary. -->
     <Border Name="WorkspaceDeleteDialog" Classes="dialog-scrim" IsVisible="{Binding WorkspaceDeletion.IsOpen}">
-      <Border Classes="dialog">
-        <StackPanel Spacing="12" DataContext="{Binding WorkspaceDeletion}" x:DataType="vm:WorkspaceDeletionViewModel">
-          <TextBlock Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
-          <TextBlock Name="WorkspaceDeleteContents" Classes="dialog-body" Text="{Binding Contents}" />
-          <StackPanel Spacing="6">
-            <TextBlock Classes="caption" Text="{Binding TypeNamePrompt}" TextWrapping="Wrap" />
-            <TextBox Name="WorkspaceDeleteName" Text="{Binding TypedName}" AutomationProperties.Name="{Binding TypeNamePrompt}" />
-          </StackPanel>
-          <Border Name="WorkspaceDeleteProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
-            </DockPanel>
-          </Border>
-          <TextBlock Classes="caption" Text="{x:Static t:UiText.WorkspaceDeleting}" IsVisible="{Binding IsDeleting}" />
-          <ProgressBar Name="WorkspaceDeleteProgress" IsVisible="{Binding BackupProgress.IsShown}" IsIndeterminate="{Binding BackupProgress.IsIndeterminate}" Value="{Binding BackupProgress.Value}" Minimum="0" Maximum="100" />
-          <StackPanel Classes="dialog-buttons">
-            <Button Name="WorkspaceDeleteConfirm" Classes="secondary danger" Content="{x:Static t:UiText.Delete}" Command="{Binding DeleteCommand}" />
-            <Button Name="WorkspaceDeleteCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
+      <v:WorkspaceDeletionView DataContext="{Binding WorkspaceDeletion}" />
     </Border>
     <!-- Deleting conversations with what goes along (requirements v0.12 §8.2): counts in one sentence, 改为归档 as the
          alternative, 删除 in the danger colour; 取消 is the default and the primary. -->
     <Border Name="ConversationDeleteDialog" Classes="dialog-scrim" IsVisible="{Binding ConversationDeletion.IsOpen}">
-      <Border Classes="dialog">
-        <StackPanel Spacing="12" DataContext="{Binding ConversationDeletion}" x:DataType="vm:ConversationDeletionViewModel">
-          <TextBlock Name="ConversationDeleteTitle" Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
-          <TextBlock Name="ConversationDeleteContents" Classes="dialog-body" Text="{Binding Contents}" />
-          <Border Name="ConversationDeleteProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <DockPanel>
-              <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
-            </DockPanel>
-          </Border>
-          <TextBlock Classes="caption" Text="{Binding DeletingText}" IsVisible="{Binding IsBusy}" />
-          <ProgressBar Name="ConversationDeleteProgress" IsVisible="{Binding BackupProgress.IsShown}" IsIndeterminate="{Binding BackupProgress.IsIndeterminate}" Value="{Binding BackupProgress.Value}" Minimum="0" Maximum="100" />
-          <StackPanel Classes="dialog-buttons">
-            <Button Name="ConversationDeleteArchive" Classes="secondary" Command="{Binding ArchiveInsteadCommand}" IsVisible="{Binding Scope.VisibleRoots.Count, FallbackValue=0, Converter={x:Static d:Converters.IsPositive}}"
-                    AutomationProperties.Name="{x:Static t:UiText.ArchiveInstead}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconArchive}" />
-                <TextBlock Text="{x:Static t:UiText.ArchiveInstead}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="ConversationDeleteConfirm" Classes="secondary danger" Command="{Binding DeleteCommand}" AutomationProperties.Name="{x:Static t:UiText.Delete}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconDelete}" />
-                <TextBlock Text="{x:Static t:UiText.Delete}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="ConversationDeleteCancel" Classes="primary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
+      <v:ConversationDeletionView DataContext="{Binding ConversationDeletion}" />
     </Border>
     <!-- The zoom after ⌘+ / ⌘− / ⌘0, for about a second and a half (requirements §10.12 item 4); never takes the focus. -->
     <Border Name="ZoomPercent" Classes="zoom-percent" Opacity="0" IsHitTestVisible="False" Focusable="False"
