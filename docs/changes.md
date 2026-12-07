@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.25 · 2026-12-08
+
+- Changed the CI test jobs' time limit from 20 to 30 minutes: the Windows desktop-2 shard took 15 to 19 minutes and was cancelled on 0.8.23 with no test failing; its class timings predate most classes, so the three shards are uneven
+- Try: nothing to try; CI shows it
+- Not verified: the full suite was not run again, since only the CI workflow changed (0.8.24's full run covers the same code); Linux and Windows, until CI runs on this push
+
 ## 0.8.24 · 2026-12-08
 
 - Fixed a recap test that archived a conversation while its branch's answer was still being written, which the archive refuses; it failed once on Linux CI on 0.8.22 and passed on rerun
