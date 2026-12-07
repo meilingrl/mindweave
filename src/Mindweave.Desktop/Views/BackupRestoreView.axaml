@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:sys="using:System"
+             x:Class="Mindweave.Desktop.Views.BackupRestoreView"
+             x:DataType="vm:BackupRestoreViewModel">
+  <!-- Restoring a backup in the app (2026-11-12): what it does, in short sentences; 恢复 is the primary, 取消 the default
+       (Enter and Esc cancel, and it has the focus). The exit sequence's prompts below draw over it while it runs. -->
+  <Border Classes="dialog wide">
+    <StackPanel Spacing="12">
+      <TextBlock Name="BackupRestoreTitle" Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
+      <ItemsControl Name="BackupRestorePoints" ItemsSource="{Binding Points}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="sys:String">
+            <DockPanel>
+              <Ellipse DockPanel.Dock="Left" Classes="dialog-bullet" />
+              <TextBlock Classes="dialog-body" Text="{Binding}" />
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Name="BackupRestoreProblem" Classes="notice error" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <TextBlock Classes="notice-icon" Text="!" />
+          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        </DockPanel>
+      </Border>
+      <StackPanel Classes="dialog-buttons">
+        <Button Name="BackupRestoreCancel" Classes="secondary" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
+        <Button Name="BackupRestoreConfirm" Classes="primary" Content="{x:Static t:UiText.RestoreBackupConfirm}" Command="{Binding RestoreCommand}"
+                AutomationProperties.Name="{Binding Title}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

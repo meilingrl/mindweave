@@ -19,6 +19,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.19 · 2026-12-07
+
+- Changed four faint colours to at least 4.5:1 contrast: placeholders now draw at full opacity in their own colour, the recommended question in an empty input is darker in dark mode, and the dark primary button's hover is darker than at rest (health check a11y-i18n-5; you passed the comparison sheets)
+- Changed the interface to draw Chinese in the answers' Simplified-Chinese faces, so a system in another display language no longer picks a Japanese or Traditional-Chinese face; Latin text stays Inter (cross-platform-9)
+- Changed the four dialogs drawn inside the main window into views of their own, with no change to the look (C1-5, step 2)
+- Documents: architecture §16 says one writer, one reading and shared rules, not "one importer" (confirmed by you); the review lists record your answers of 2026-12-07
+- Try: `scripts/daily.sh trial`, then look at the input box's placeholder in light and dark
+- Not verified: the interface's Chinese on Windows and Linux; Windows, until CI runs on this push
+
 ## 0.8.18 · 2026-12-07
 
 - Changed a follow-up to open pages an earlier search in the conversation found, without a card: addresses in an earlier answer's citation list, or in material the model reads again, are free; an address the model writes itself still asks (requirements v0.59 §10.4.5; confirmed by you)

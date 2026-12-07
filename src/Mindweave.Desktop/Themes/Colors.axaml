@@ -73,8 +73,9 @@
       <SolidColorBrush x:Key="FloatingBorder">#E2DFDC</SolidColorBrush>
       <BoxShadows x:Key="FloatingShadow">0 4 14 0 #1F000000</BoxShadows>
       <SolidColorBrush x:Key="TimestampText">#857F79</SolidColorBrush>
-      <!-- A suggestion drawn after typed text (ghost text, 2026-11-11): legible, clearly secondary to the text itself. -->
-      <SolidColorBrush x:Key="SuggestionGhostText">#948E88</SolidColorBrush>
+      <!-- A suggestion drawn after typed text (ghost text, 2026-11-11): legible, clearly secondary to the text itself; at
+           least 4.5:1 on a text box at rest, under the pointer and focused, as the placeholder (a11y-i18n-5, 2026-12-07). -->
+      <SolidColorBrush x:Key="SuggestionGhostText">#75706B</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
       <SolidColorBrush x:Key="BranchMark">#6A83F6</SolidColorBrush>
       <SolidColorBrush x:Key="BranchMarkHover">#2B47CC</SolidColorBrush>
@@ -128,9 +129,10 @@
       <SolidColorBrush x:Key="TextControlForeground">#1C1917</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundPointerOver">#1C1917</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundFocused">#1C1917</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#A8A29E</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#A8A29E</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#A8A29E</SolidColorBrush>
+      <!-- The placeholder, 4.5:1 or more on the box in each state (TextContrastTests) -->
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#75706B</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#75706B</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#75706B</SolidColorBrush>
       <!-- LiveMarkdown's own keys (its defaults assume a dark surface) -->
       <Color x:Key="ForegroundColor">#1C1917</Color>
       <Color x:Key="BorderColor">#E7E5E4</Color>
@@ -207,8 +209,9 @@
       <SolidColorBrush x:Key="SourceHighlightMark">#F5C451</SolidColorBrush>
       <SolidColorBrush x:Key="QuoteBar">#3A3D45</SolidColorBrush>
       <SolidColorBrush x:Key="AccentBrush">#5A72E6</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentHoverBrush">#6C83F2</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentPressedBrush">#4C63D2</SolidColorBrush>
+      <!-- Hover and press darken the fill, as in the light theme, so the white label keeps 4.5:1 or more (a11y-i18n-5) -->
+      <SolidColorBrush x:Key="AccentHoverBrush">#4F67D9</SolidColorBrush>
+      <SolidColorBrush x:Key="AccentPressedBrush">#4458C6</SolidColorBrush>
       <SolidColorBrush x:Key="OnAccentText">#FFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeAccentBackground">#26324D</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeAccentText">#C1C6FA</SolidColorBrush>
@@ -238,7 +241,7 @@
       <SolidColorBrush x:Key="FloatingBorder">#3A3D45</SolidColorBrush>
       <BoxShadows x:Key="FloatingShadow">0 6 18 0 #73000000</BoxShadows>
       <SolidColorBrush x:Key="TimestampText">#7E8492</SolidColorBrush>
-      <SolidColorBrush x:Key="SuggestionGhostText">#7F8696</SolidColorBrush>
+      <SolidColorBrush x:Key="SuggestionGhostText">#8A93A3</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
       <SolidColorBrush x:Key="BranchMark">#7286E6</SolidColorBrush>
       <SolidColorBrush x:Key="BranchMarkHover">#BDC9F2</SolidColorBrush>
@@ -287,9 +290,9 @@
       <SolidColorBrush x:Key="TextControlForeground">#E6E8EE</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundPointerOver">#E6E8EE</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundFocused">#E6E8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#737985</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#737985</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#737985</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#8A93A3</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#8A93A3</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#8A93A3</SolidColorBrush>
       <Color x:Key="ForegroundColor">#E6E8EE</Color>
       <Color x:Key="BorderColor">#2C2E33</Color>
       <Color x:Key="CardBackgroundColor">#1D1E22</Color>

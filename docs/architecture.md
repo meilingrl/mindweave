@@ -833,7 +833,7 @@ Product basis: requirements §10.4.7 (v0.57). The design, its reasons and the Me
 
 ## 16. Sharing, import and the manual backup (after the first release)
 
-Product basis: requirements §10.7 (v0.36). Sharing and the manual backup are one operation, export to a file and import from a file, on one exchange document, one writer and one importer; they differ in the selection, the filter and what import may do. Neither is the automatic backup of §12.2, which copies the database inside the data folder, and neither is sync, which would need a server (requirements §10.1). Reasons, the approaches considered and the increments are in [sharing.md](design/sharing.md).
+Product basis: requirements §10.7 (v0.36). Sharing and the manual backup are one operation, export to a file and import from a file, on one exchange document: one writer, one reading of the document's values and one set of shared import rules (the order conversations are taken in, which messages fit at their own numbers, where a branch may leave from). A share and a manual backup are each compared with the store in their own way, because import may do different things with them (§16.4); they also differ in the selection and the filter. Neither is the automatic backup of §12.2, which copies the database inside the data folder, and neither is sync, which would need a server (requirements §10.1). Reasons, the approaches considered and the increments are in [sharing.md](design/sharing.md).
 
 ### 16.1 Layers
 

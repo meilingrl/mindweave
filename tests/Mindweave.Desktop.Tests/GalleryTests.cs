@@ -44,7 +44,7 @@ namespace Mindweave.Desktop.Tests;
 /// MINDWEAVE_GALLERY_THEME=Dark renders the same scenes in the dark theme.
 /// </summary>
 [Trait("Category", "Gallery")]
-public class GalleryTests
+public partial class GalleryTests
 {
     private const string RootQuestion = "火车是怎么发明的？";
 
