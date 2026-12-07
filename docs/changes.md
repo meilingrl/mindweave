@@ -19,6 +19,14 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.23 · 2026-12-08
+
+- Changed an imported branch that arrives with no messages of its own: it shows its branch header and “返回来源” (Return to source), like a branch you make yourself, and a structure-only share shows the path in the header (you chose it and passed the screenshots); an empty imported root still shows only its input box
+- Changed the run-path tests: a wait that runs out says how long the test had run and when each step started and how long it took, to pin the Windows CI timeouts of 0.8.21
+- Documents: [sharing-import.md](design/sharing-import.md) §5 and §10 (2a point 12)
+- Try: `scripts/daily.sh trial`, import a share whose branch has no messages of its own, then open that branch: its header and “返回来源” show
+- Not verified: Windows, until CI runs on this push
+
 ## 0.8.22 · 2026-12-08
 
 - Fixed an open summary page not marking later content: “有后续” now shows as soon as the conversation, or a branch the summary covers, gets a new answer, without reopening the page; the conversation page's summary panel does the same for a covered branch of a branch

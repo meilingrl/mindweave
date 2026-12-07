@@ -293,7 +293,32 @@ public sealed class ImportUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task An_empty_received_conversation_shows_its_input_box_and_nothing_else()
+    public async Task An_empty_received_root_conversation_shows_its_input_box_and_nothing_else()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await app.StartWithWorkspaceAsync("历史");
+        await (await OpenAsync(app, Save())).ImportCommand.ExecuteAsync(null);
+
+        var page = await OpenConversationAsync(app, Root);
+        window.UpdateLayout();
+
+        Assert.True(page.IsUnexplored);
+        Assert.Empty(page.Messages);
+        Assert.False(page.IsBranch);
+        Assert.False(Find<Border>(window, "BranchHeader").IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "ReturnButton").IsEffectivelyVisible);
+        Assert.Equal(UiText.AskInReceivedPlaceholder, page.Composer.Placeholder);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), b => b.PlaceholderText == UiText.AskInReceivedPlaceholder);
+        Screenshots.Capture(window, "empty-received-root");
+    }
+
+    /// <summary>
+    /// The owner, 2026-12-08: an empty received branch shows where it sits, as an empty branch of the user's own does. A
+    /// structure-only share brings no sentence, so there is no quote and no way back.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task An_empty_received_branch_shows_where_it_sits_and_its_input_box()
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
@@ -305,10 +330,14 @@ public sealed class ImportUiTests : IDisposable
 
         Assert.True(page.IsUnexplored);
         Assert.Empty(page.Messages);
-        Assert.False(Find<Border>(window, "BranchHeader").IsEffectivelyVisible);
+        Assert.True(Find<Border>(window, "BranchHeader").IsEffectivelyVisible);
+        Assert.Equal(["火车起源"], page.Lineage.Select(l => l.Title));
+        Assert.False(Find<TextBlock>(window, "QuoteText").IsEffectivelyVisible);
         Assert.False(Find<Button>(window, "ReturnButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "ContinueInBranchButton").IsEffectivelyVisible);
         Assert.Equal(UiText.AskInReceivedPlaceholder, page.Composer.Placeholder);
         Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), b => b.PlaceholderText == UiText.AskInReceivedPlaceholder);
+        Screenshots.Capture(window, "empty-received-branch-outline");
     }
 
     /// <summary>Acceptance 2 (decision I4).</summary>

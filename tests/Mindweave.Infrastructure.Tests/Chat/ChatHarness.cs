@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -25,6 +27,9 @@ internal sealed class ChatHarness : IAsyncDisposable
     private readonly TempDataDirectory _dir;
     private readonly Core.Runs.RunLimits? _runLimits;
     private readonly bool _ownsDirectory;
+
+    // When the harness began, before its database opened: a wait that runs out says how long the test had been running.
+    private readonly long _builtAt = Stopwatch.GetTimestamp();
 
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
@@ -268,7 +273,7 @@ internal sealed class ChatHarness : IAsyncDisposable
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'; {await WhereItStoodAsync(message)}");
+                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}");
             }
 
             await Task.Delay(20);
@@ -341,18 +346,32 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// <summary>
     /// What a wait that ran out reports beside the answer (the run-path timeouts seen on Windows runners, 2026-12-04): whether
     /// storage was paused, how many tasks were unfinished, and the run's steps, so one failure says where the run stood.
+    /// Since 2026-12-08 it also says when: how long the harness had been up and the answer had existed, and each step's start
+    /// after the answer was made and how long it took (or has run so far). A whole test that was slow, a wait before the
+    /// first step, a gap between steps and one slow step then read differently (WebRunFlowTests on Windows CI, 0.8.21).
     /// </summary>
     private async Task<string> WhereItStoodAsync(Message? message)
     {
-        var steps = "no run";
-        if (message is not null
-            && (await Runs.RunsAsync(message.ConversationId, CancellationToken.None)).TryGetValue(message.Id, out var run))
+        var now = DateTimeOffset.UtcNow;
+        var up = Seconds(Stopwatch.GetElapsedTime(_builtAt));
+        if (message is null)
         {
-            steps = string.Join(", ", run.Steps.Select(s => $"{s.Kind} {s.State}")) + (run.LimitReached is { } limit ? $", limit {limit}" : string.Empty);
+            return $"harness up {up}; storage {(Health.IsBlocked ? "paused" : "taking writes")}, {Generation.UnfinishedCount} unfinished, steps: no run";
         }
 
-        return $"storage {(Health.IsBlocked ? "paused" : "taking writes")}, {Generation.UnfinishedCount} unfinished, steps: {steps}";
+        var steps = "no run";
+        if ((await Runs.RunsAsync(message.ConversationId, CancellationToken.None)).TryGetValue(message.Id, out var run))
+        {
+            steps = string.Join(", ", run.Steps.Select(s => $"{s.Kind} {s.State} +{Seconds(s.StartedAt - message.CreatedAt)} "
+                    + (s.FinishedAt is { } finished ? $"took {Seconds(finished - s.StartedAt)}" : $"{Seconds(now - s.StartedAt)} so far")))
+                + (run.LimitReached is { } limit ? $", limit {limit}" : string.Empty);
+        }
+
+        return $"harness up {up}, answer made {Seconds(now - message.CreatedAt)} ago; storage {(Health.IsBlocked ? "paused" : "taking writes")}, "
+            + $"{Generation.UnfinishedCount} unfinished, steps (start after the answer was made, time taken): {steps}";
     }
+
+    private static string Seconds(TimeSpan span) => span.TotalSeconds.ToString("0.000 s", CultureInfo.InvariantCulture);
 
     public async Task<Message?> GetMessageAsync(MessageId id)
     {
