@@ -126,10 +126,10 @@ public class RealMessagesTests
         TestContext.Current.SendDiagnosticMessage($"answer: {answer.Text}");
     }
 
-    /// <summary>A 16×16 red PNG, written here so the test carries no binary file.</summary>
+    /// <summary>A 64×64 red PNG, written here so the test carries no binary file (GPT-6 names a 16×16 square at random, 2026-12-07).</summary>
     private static byte[] RedSquare()
     {
-        const int size = 16;
+        const int size = 64;
         var raw = new MemoryStream();
         for (var y = 0; y < size; y++)
         {

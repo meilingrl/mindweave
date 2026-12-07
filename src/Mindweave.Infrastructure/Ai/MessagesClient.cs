@@ -13,11 +13,11 @@ namespace Mindweave.Infrastructure.Ai;
 /// <summary>
 /// The adapter for the Messages protocol (requirements §10.11.2, item 6; architecture §7.5): streaming text, tool calls,
 /// images, reasoning and token counts, as the Chat Completions adapter gives them. Written against the protocol's HTTP
-/// interface like that adapter, sharing its reader, time limits and error handling; nothing above it knows the protocol.
+/// interface like that adapter, on the same transport (<see cref="AiHttp"/>); nothing above it knows the protocol.
 /// <list type="bullet">
 /// <item>The service address is the base before <c>/messages</c> (<c>https://api.anthropic.com/v1</c>); the key goes in
 /// <c>x-api-key</c>.</item>
-/// <item>Leading system turns become <c>system</c>; a later one joins the user turn after it as text. Turns of one role in a
+/// <item>Leading system turns become <c>system</c>; a later one joins the user turn after it as text, before the question. Turns of one role in a
 /// row are joined, and every tool result goes back in one user turn, before any text of that turn.</item>
 /// <item>Reasoning: a model that declares reasoning output is asked to think adaptively with a readable summary, which is
 /// streamed as reasoning. The thinking blocks of a reply that asked for tools, with their signatures, travel with the calls
@@ -29,38 +29,15 @@ namespace Mindweave.Infrastructure.Ai;
 public sealed class MessagesClient(HttpClient http, ChatClientOptions options) : IChatClient
 {
     /// <summary>The protocol version asked for.</summary>
-    internal const string Version = ChatCompletionsClient.AnthropicVersion;
+    internal const string Version = "2023-06-01";
 
     /// <summary>The output limit sent when a request names none (the protocol requires one).</summary>
     internal const int DefaultOutputTokens = 32_000;
 
-    public async IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await using var events = StreamCoreAsync(request, apiKey, cancellationToken).GetAsyncEnumerator(cancellationToken);
-        while (true)
-        {
-            ChatStreamEvent item;
-            try
-            {
-                if (!await events.MoveNextAsync().ConfigureAwait(false))
-                {
-                    yield break;
-                }
-
-                item = events.Current;
-            }
-            catch (ChatClientException ex)
-            {
-                throw ChatCompletionsClient.Redacted(ex, apiKey);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                throw ChatCompletionsClient.Unexpected(ex, apiKey);
-            }
-
-            yield return item;
-        }
+        return AiHttp.Guarded(StreamCoreAsync(request, apiKey, cancellationToken), apiKey, cancellationToken);
     }
 
     /// <summary>The service's model list, as for Chat Completions on the same host.</summary>
@@ -70,12 +47,14 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     private async IAsyncEnumerable<ChatStreamEvent> StreamCoreAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var response = await SendAsync(request, apiKey, cancellationToken).ConfigureAwait(false);
-        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, ChatCompletionsClient.ProviderRequestId(response));
+        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, AiHttp.ProviderRequestId(response));
 
-        var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var reader = new SseReader(source);
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        reader.LineRead = () => idle.CancelAfter(options.IdleTimeout);
+        using var events = await AiHttp.Events.OpenAsync(response, options.IdleTimeout, cancellationToken).ConfigureAwait(false);
+        if (events.Whole is { } whole)
+        {
+            // A relay's error, or an endpoint that ignored stream (health check C2-3): its message, not an unfinished stream.
+            throw AiHttp.NotAStream(whole);
+        }
 
         var blocks = new Dictionary<int, Block>();
         int? input = null, cacheRead = null, cacheWrite = null, output = null;
@@ -83,8 +62,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         var completed = false;
         while (true)
         {
-            idle.CancelAfter(options.IdleTimeout);
-            var data = await ChatCompletionsClient.ReadAsync(reader, completed, idle.Token, cancellationToken).ConfigureAwait(false);
+            var data = await events.NextAsync(completed).ConfigureAwait(false);
             if (data is null)
             {
                 yield break;
@@ -165,7 +143,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                             "overloaded_error" or "api_error" => GenerationErrorKind.ServerError,
                             "rate_limit_error" => GenerationErrorKind.QuotaOrRateLimited,
                             "authentication_error" or "permission_error" => GenerationErrorKind.Unauthorized,
-                            var type when ChatCompletionsClient.IsModelNotFound(type) => GenerationErrorKind.ModelNotFound,
+                            var type when AiHttp.IsModelNotFound(type) => GenerationErrorKind.ModelNotFound,
                             _ => GenerationErrorKind.InvalidResponse,
                         },
                         $"Stream error: {message}");
@@ -198,11 +176,15 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: stop == "refusal", CallCutOff: cut && calls.Count > 0);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
+    /// <summary>The request, once more within a lower output limit when the service states one (the protocol requires a limit).</summary>
+    private Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken) =>
+        AiHttp.WithinOutputLimitAsync(request.Model.MaxOutputTokens ?? DefaultOutputTokens, required: true, limit => SendOnceAsync(request, limit!.Value, apiKey, cancellationToken));
+
+    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, int outputLimit, string apiKey, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{request.Model.BaseUrl.TrimEnd('/')}/messages"))
         {
-            Content = JsonContent.Create(Body(request)),
+            Content = JsonContent.Create(Body(request, outputLimit)),
         };
         if (apiKey.Length > 0)
         {
@@ -212,34 +194,13 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         message.Headers.Add("anthropic-version", Version);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
-        using var firstByte = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        firstByte.CancelAfter(options.FirstByteTimeout);
-        HttpResponseMessage? response = null;
-        try
-        {
-            response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, firstByte.Token).ConfigureAwait(false);
-            await ChatCompletionsClient.ThrowIfFailedAsync(response, firstByte.Token).ConfigureAwait(false);
-            return response;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Timeout, "The service did not start answering in time.");
-        }
-        catch (HttpRequestException ex)
-        {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Network, ChatCompletionsClient.Unreachable(request.Model.BaseUrl, ex), ex);
-        }
-        catch
-        {
-            response?.Dispose();
-            throw;
-        }
+        return await AiHttp.SendAsync(http, message, request.Model.BaseUrl, options.FirstByteTimeout, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The request body (internal for tests).</summary>
-    internal static JsonObject Body(ChatRequest request)
+    internal static JsonObject Body(ChatRequest request) => Body(request, request.Model.MaxOutputTokens ?? DefaultOutputTokens);
+
+    private static JsonObject Body(ChatRequest request, int outputLimit)
     {
         var system = new StringBuilder();
         var messages = new JsonArray();
@@ -267,9 +228,11 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             leading = false;
             var role = turn.Role == ChatRole.Assistant ? "assistant" : "user";
             var content = Content(turn);
-            if (pendingSystem is not null && role == "user")
+            if (pendingSystem is not null && turn.Role == ChatRole.User)
             {
-                content.Add(Text(pendingSystem));
+                // Before the question, where it stood (low finding ai-client-8): after it, a parent's summary read as
+                // the last thing asked.
+                content.Insert(0, Text(pendingSystem));
                 pendingSystem = null;
             }
 
@@ -303,7 +266,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
         var body = new JsonObject
         {
             ["model"] = request.Model.Model,
-            ["max_tokens"] = request.Model.MaxOutputTokens ?? DefaultOutputTokens,
+            ["max_tokens"] = outputLimit,
             ["stream"] = true,
             ["messages"] = messages,
         };
@@ -330,7 +293,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             {
                 ["name"] = t.Name,
                 ["description"] = t.Description,
-                ["input_schema"] = ChatCompletionsClient.SchemaOf(t),
+                ["input_schema"] = ToolSchema.Of(t),
             })]);
             body["tool_choice"] = new JsonObject { ["type"] = request.HasTools ? "auto" : "none" };
         }

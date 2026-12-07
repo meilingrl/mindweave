@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-06T18:01:19.230108+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "1 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 4637,
+        "PromptTokens": 4228,
+        "CompletionTokens": 474,
+        "Seconds": 5.2445488,
+        "FirstTextSeconds": 4.0931932,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 9218,
+        "ScenarioCompletionTokens": 1174,
+        "ScenarioCacheReadTokens": 6272,
+        "InputTokens": 4228
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1574,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 2654,
+          "cached": 1664
+        }
+      ],
+      "quote": null,
+      "answer": "根据南溟航天研究院的任务介绍，星河-3 携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机与地震计 [1]。\n\n这四台仪器分别承担不同任务，正好对应“研究月球背面浅层结构与月壤含水情况”这个目标：\n\n- **月壤雷达**：向地下发射电磁波，再接收不同深度的反射信号；它相当于给月壤做“B 超”，用来探测浅层分层结构，并判断地下是否含冰。\n- **中子谱仪**：测量从月壤中逸出的中子。氢会强烈减速中子，所以中子数量偏少通常意味着氢偏多；而氢是水的重要成分，因此中子谱仪主要用来推断月壤含水情况。\n- **全景相机**：拍摄着陆区周围的地形和地貌，既用于记录工作环境，也为其他仪器的测量结果提供位置参照。\n- **地震计**：记录月震和陨石撞击引起的震动，用来了解月球内部结构。\n\n按官方说法，这个探测器的设计工作寿命为一年 [1]。"
+    }
+  ]
+}

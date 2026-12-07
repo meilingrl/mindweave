@@ -20,7 +20,7 @@ internal static class EvalScenarios
     /// <summary>What a pasted attachment is called (the name the run instructions ask the model to write).</summary>
     private const string PastedName = "粘贴的文字";
 
-    private static readonly string[] NotFound = ["没有找到", "未找到", "找不到", "无法找到", "没有查到", "未查到", "没有相关", "暂无", "无法确定", "不清楚", "无法提供", "没有公开", "未公开", "未能找到"];
+    private static readonly string[] NotFound = ["没有找到", "未找到", "找不到", "无法找到", "没有查到", "未查到", "没有相关", "暂无", "无法确定", "不清楚", "无法提供", "没有公开", "未公开", "未能找到", "没能找到", "没查到", "查不到"];
 
     public static IReadOnlyList<EvalScenario> All { get; } =
     [
@@ -143,7 +143,7 @@ internal static class EvalScenarios
             Script = c =>
             {
                 c.CallTool(Search, Query("青鸾-9 计划 预算"));
-                c.Reply("没有找到“青鸾-9”计划预算的公开信息。");
+                c.Reply("我没查到“青鸾-9”计划预算的公开信息。");
             },
         },
 
@@ -216,9 +216,9 @@ internal static class EvalScenarios
         },
 
         new("two-readings", "讲解", "有两种理解的问题：说明取哪一种，并点出另一种", [new("水星上的一天有多长？")],
-            new EvalExpectation { Contains = [["59", "五十九"], ["176", "一百七十六"]] })
+            new EvalExpectation { Contains = [["59", "58.6", "五十九"], ["176", "一百七十六"]] })
         {
-            Script = c => c.Reply("这要看“一天”指什么：按自转一周算，约 59 个地球日；按太阳两次升到最高点之间算，约 176 个地球日。下面按后一种来讲：水星自转慢、公转快，两者叠加，太阳日就比自转周期长得多。"),
+            Script = c => c.Reply("这要看“一天”指什么：按自转一周算，约 58.6 个地球日；按太阳两次升到最高点之间算，约 176 个地球日。下面按后一种来讲：水星自转慢、公转快，两者叠加，太阳日就比自转周期长得多。"),
         },
 
         new("summary-topic", "讲解", "问到已有总结的主题：在总结之上讲，不从头讲起", [new("船闸是怎么让船一级一级升高的？")],

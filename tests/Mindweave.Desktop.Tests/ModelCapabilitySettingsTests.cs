@@ -35,6 +35,12 @@ public class ModelCapabilitySettingsTests
     [InlineData("https://api.anthropic.com/v1/", "claude-sonnet-5-5", true, true)]
     [InlineData("https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-vl-plus", true, true)]
     [InlineData("https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", true, false)]
+    // A workspace's own address and the international region: the same service (checked for real on a workspace, 2026-12-07).
+    [InlineData("https://llm-abc123.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", "qwen4-max", true, true)]
+    [InlineData("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/", "qwen-plus", true, false)]
+    [InlineData("https://llm-abc123.cn-beijing.maas.aliyuncs.com/api/v1", "qwen4-max", false, false)]
+    [InlineData("https://aliyuncs.com.relay.example/compatible-mode/v1", "qwen4-max", false, false)]
+    [InlineData("http://llm-abc123.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", "qwen4-max", false, false)]
     [InlineData("https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true, true)]
     [InlineData("https://api.siliconflow.cn/v1", "Pro/deepseek-ai/DeepSeek-V4-Pro", true, false)]
     [InlineData("https://api.siliconflow.cn/v1", "some-lab/unknown-model", false, false)]

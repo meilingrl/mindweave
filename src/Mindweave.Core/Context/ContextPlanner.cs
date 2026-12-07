@@ -63,7 +63,8 @@ public sealed record PlanOutcome(ContextPlan? Plan, ContextRejection? Rejection)
 /// Chooses what a request sends within a token budget (architecture §6.1). Required items — the current question,
 /// the branch's quoted first question, and the direct source answer with its question — are always sent as they
 /// are. Everything else is cut into chunks per conversation; when the raw material does not fit, chunks are
-/// replaced by summaries from the oldest on, reusable closed chunks before tails, until it fits.
+/// replaced by summaries from the oldest on (the conversations above first, each with its reusable closed chunks before
+/// its tail), until it fits.
 /// </summary>
 public static class ContextPlanner
 {
@@ -127,9 +128,12 @@ public static class ContextPlanner
         // 1. Older questions' attachments as summaries, oldest first.
         rest = layer.ReduceOlder(rest, restBudget);
 
-        // 2. Older conversation as summaries, as before, skipping a run whose summary would not be smaller.
+        // 2. Older conversation as summaries, skipping a run whose summary would not be smaller. Farthest from the question
+        // first: the conversations above in chain order, then this one; within each, reusable closed runs before its tail.
+        // The branch's newest exchange goes last (low finding requirements-6: closed runs of the whole chain went first, so
+        // a long last exchange was summarized while older background above was still sent whole).
         var summarized = new List<ContextChunk>();
-        foreach (var chunk in chunks.Where(c => c.Closed).Concat(chunks.Where(c => !c.Closed)))
+        foreach (var chunk in chunks.GroupBy(c => c.Key.Conversation).SelectMany(g => g.Where(c => c.Closed).Concat(g.Where(c => !c.Closed))))
         {
             if (rest <= restBudget)
             {

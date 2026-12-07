@@ -1,0 +1,91 @@
+{
+  "at": "2026-12-06T18:01:58.095845+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "2 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 4,
+        "ToolCalls": 6,
+        "ByTool": {
+          "search_attachments": 4,
+          "fetch_page": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 2,
+        "ValidCitations": 2,
+        "EstimatedTokens": 12927,
+        "PromptTokens": 11724,
+        "CompletionTokens": 724,
+        "Seconds": 7.151701,
+        "FirstTextSeconds": 5.7424054,
+        "ScenarioRequests": 7,
+        "ScenarioPromptTokens": 14669,
+        "ScenarioCompletionTokens": 1330,
+        "ScenarioCacheReadTokens": 10752,
+        "InputTokens": 11724
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1594,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 2653,
+          "cached": 1664
+        },
+        {
+          "purpose": "answer",
+          "input": 3478,
+          "cached": 2688
+        },
+        {
+          "purpose": "answer",
+          "input": 3999,
+          "cached": 3584
+        }
+      ],
+      "quote": null,
+      "answer": "星河-3 共携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机和地震计 [3]。\n\n简单说明每台的作用（这几句按仪器名称的常见用途解释，材料本身没有逐台说明）：\n\n- **月壤雷达**：向地下发射电磁波、接收回波，用来查看月壤和浅层结构的分层情况；它是“研究月球背面浅层结构”这一任务目标的主要手段 [3]。\n- **中子谱仪**：测量中子通量，据此推算土壤中氢的含量，从而推断含水情况；对应任务的“月壤含水”目标 [3]。\n- **全景相机**：拍摄着陆点周围的地形地貌，记录周边环境与工程状态 [3]。\n- **地震计**：记录月震与陨石撞击引起的振动，用来了解月球内部结构和浅层介质 [3]。\n\n另外两点背景：任务设计工作寿命为一年 [3]；探测器于 2026 年 10 月 20 日发射，11 月 9 日在月球背面“玉衡-7”区域着陆，并计划在着陆后三个月内开展科学探测 [3][4]。\n\n出处：\n[3] 星河-3 任务介绍 - 南溟航天研究院 https://www.nanming-space.org.cn/missions/xinghe-3\n[4] 星河-3 探测器成功着陆 - 航天新闻 https://news.tiankong-ribao.com/2026/11/09/xinghe-3-landing"
+    }
+  ]
+}

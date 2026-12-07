@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-06T18:00:33.205343+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "2 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 2,
+        "ValidCitations": 2,
+        "EstimatedTokens": 5366,
+        "PromptTokens": 4809,
+        "CompletionTokens": 501,
+        "Seconds": 4.5805942,
+        "FirstTextSeconds": 3.2286703,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 10241,
+        "ScenarioCompletionTokens": 1340,
+        "ScenarioCacheReadTokens": 6784,
+        "InputTokens": 4809
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1789,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 3020,
+          "cached": 1920
+        }
+      ],
+      "quote": null,
+      "answer": "星河-3 共携带**四台科学仪器**：月壤雷达、中子谱仪、全景相机和地震计 [1]。\n\n这四台仪器各有用途，配合起来正好对应它的两项主要任务，即研究月球背面的浅层结构与月壤含水情况 [1]：\n\n| 仪器 | 大致用途 |\n|---|---|\n| 月壤雷达 | 像“透视”一样探测地下浅层的分层结构 |\n| 中子谱仪 | 探测氢元素含量，据此推断月壤中是否含水 |\n| 全景相机 | 拍摄着陆区地形与周围环境的影像 |\n| 地震计 | 记录月震，了解月球内部与浅层结构 |\n\n任务设计工作寿命为一年 [1]。着陆报道只提到探测器各系统工作正常，并计划在未来三个月内开展科学探测，没有逐一交代仪器的状态 [4]。\n\n如果你想知道每台仪器的具体技术参数，例如雷达的探测深度、相机的分辨率，那么现有材料里只列出了名称，没有给出参数 [1]，所以无法进一步说明。\n\n出处：\n[1] 星河-3 任务介绍 · 南溟航天研究院 https://www.nanming-space.org.cn/missions/xinghe-3\n[4] 星河-3 探测器成功着陆 · 航天新闻 https://news.tiankong-ribao.com/2026/11/09/xinghe-3-landing"
+    }
+  ]
+}

@@ -318,7 +318,7 @@ public class ChatCompletionsClientTests
     [InlineData("HTTP 400: max_tokens is too large: your request has 8000 input tokens (30000 > 32768 - 8000)", null)]
     [InlineData("HTTP 400: max_tokens must be less than or equal to 4096", 4096)]
     public void Only_a_round_output_limit_is_taken_from_the_message(string detail, int? expected) =>
-        Assert.Equal(expected, ChatCompletionsClient.StatedLimit(detail, 16_384));
+        Assert.Equal(expected, AiHttp.StatedLimit(detail, 16_384));
 
     [Fact]
     public async Task A_service_that_rejects_the_usage_option_is_asked_again_without_it()
@@ -638,7 +638,7 @@ public class ChatCompletionsClientTests
         Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5"], await client.ListModelsAsync("https://api.anthropic.com/v1/", Key, Ct));
         Assert.Equal("https://api.anthropic.com/v1/models?limit=1000", seen!.RequestUri!.ToString());
         Assert.Equal([Key], seen.Headers.GetValues("x-api-key"));
-        Assert.Equal([ChatCompletionsClient.AnthropicVersion], seen.Headers.GetValues("anthropic-version"));
+        Assert.Equal([MessagesClient.Version], seen.Headers.GetValues("anthropic-version"));
         Assert.Null(seen.Headers.Authorization);
 
         // Any other service: the bearer key, no Anthropic headers, no page size.
@@ -702,6 +702,37 @@ public class ChatCompletionsClientTests
         var plain = JsonNode.Parse(handler.Requests[1].Body)!.AsObject();
         Assert.False(plain.ContainsKey("provider"));
         Assert.False(plain.ContainsKey("tool_stream"));
+    }
+
+    [Fact]
+    public async Task Only_the_first_message_is_a_system_message_and_a_later_summary_goes_before_the_next_question()
+    {
+        // Low finding ai-client-8: strict chat templates (llama.cpp with --jinja, LM Studio, some vLLM templates) refuse a
+        // system message anywhere but first, so a compressed branch stopped getting answers.
+        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        ChatTurn[] turns =
+        [
+            new(ChatRole.System, "指令"),
+            new(ChatRole.System, "较早的对话总结"),
+            new(ChatRole.User, "第一问"),
+            new(ChatRole.Assistant, "第一答"),
+            new(ChatRole.System, "上一个会话的总结"),
+            new(ChatRole.User, "看图", [new ChatImage("image/png", [1, 2, 3])]),
+            new(ChatRole.Assistant, "第二答"),
+            new(ChatRole.System, "最后的总结"),
+        ];
+
+        await CollectRequest(client, new ChatRequest(Model, turns));
+
+        var messages = JsonNode.Parse(handler.Requests.Single().Body)!["messages"]!.AsArray();
+        Assert.Equal(["system", "user", "assistant", "user", "assistant", "user"], messages.Select(m => m!["role"]!.GetValue<string>()));
+        Assert.Equal("指令\n\n较早的对话总结", messages[0]!["content"]!.GetValue<string>());
+        Assert.Equal("第一问", messages[1]!["content"]!.GetValue<string>());
+        var parts = messages[3]!["content"]!.AsArray();
+        Assert.Equal("上一个会话的总结\n\n看图", parts[0]!["text"]!.GetValue<string>());
+        Assert.Equal("image_url", parts[1]!["type"]!.GetValue<string>());
+        Assert.Equal("最后的总结", messages[5]!["content"]!.GetValue<string>());
     }
 
     [Fact]

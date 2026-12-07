@@ -30,11 +30,11 @@ public sealed class EmbeddingsClient(HttpClient http, ChatClientOptions options)
         }
         catch (ChatClientException ex)
         {
-            throw ChatCompletionsClient.Redacted(ex, apiKey);
+            throw AiHttp.Redacted(ex, apiKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw ChatCompletionsClient.Unexpected(ex, apiKey);
+            throw AiHttp.Unexpected(ex, apiKey);
         }
     }
 
@@ -81,7 +81,7 @@ public sealed class EmbeddingsClient(HttpClient http, ChatClientOptions options)
         }
         catch (HttpRequestException ex)
         {
-            throw new ChatClientException(GenerationErrorKind.Network, ChatCompletionsClient.Unreachable(model.BaseUrl, ex), ex);
+            throw new ChatClientException(GenerationErrorKind.Network, AiHttp.Unreachable(model.BaseUrl, ex), ex);
         }
 
         using (response)
@@ -90,8 +90,8 @@ public sealed class EmbeddingsClient(HttpClient http, ChatClientOptions options)
             bool cut;
             try
             {
-                await ChatCompletionsClient.ThrowIfFailedAsync(response, timeout.Token).ConfigureAwait(false);
-                (text, cut) = await ChatCompletionsClient.ReadAtMostAsync(response.Content, MaxBodyBytes, timeout.Token).ConfigureAwait(false);
+                await AiHttp.ThrowIfFailedAsync(response, timeout.Token).ConfigureAwait(false);
+                (text, cut) = await AiHttp.ReadAtMostAsync(response.Content, MaxBodyBytes, timeout.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -99,7 +99,7 @@ public sealed class EmbeddingsClient(HttpClient http, ChatClientOptions options)
             }
 
             var status = (int)response.StatusCode;
-            var id = ChatCompletionsClient.ProviderRequestId(response);
+            var id = AiHttp.ProviderRequestId(response);
             if (cut)
             {
                 throw Invalid("The response is larger than any batch of vectors.", status, id);

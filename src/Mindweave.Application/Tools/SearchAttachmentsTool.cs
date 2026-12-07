@@ -127,6 +127,7 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
         var chunk = chunks[part - 1];
         var name = NameOf(stored.Resource);
         var number = Number(scope, stored.Resource, part, chunk, text);
+        Shown(scope, stored.Resource, text[chunk.Start..chunk.End]);
         var body = new StringBuilder()
             .Append(T(
                 string.Create(CultureInfo.InvariantCulture, $"[{number}] \"{name}\" (resource {id}), part {part} of {chunks.Count}:\n\n"),
@@ -209,10 +210,12 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
                 var index = list.ToList().IndexOf(chunk) + 1;
                 var number = Number(scope, stored.Resource, index, chunk, text);
                 numbers.Add(number);
+                var excerpt = ToolArguments.Snippet(Unnumbered(stored.Resource, text[chunk.Start..chunk.End]), terms, ExcerptLength);
+                Shown(scope, stored.Resource, excerpt);
                 body.Append(T(
                         string.Create(CultureInfo.InvariantCulture, $"\n[{number}] \"{name}\" resource={id} part={index} (of {list.Count})\n"),
                         string.Create(CultureInfo.InvariantCulture, $"\n[{number}] 《{name}》 resource={id} part={index}（共 {list.Count} 部分）\n")))
-                    .Append(ToolArguments.Snippet(Unnumbered(stored.Resource, text[chunk.Start..chunk.End]), terms, ExcerptLength))
+                    .Append(excerpt)
                     .Append('\n');
                 findings.Add(new ToolFinding(ToolFindingKind.ResourcePart, id.ToString(), name, index));
             }
@@ -244,6 +247,26 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
 
         scope.Sources.Register(resource.Id, text, [source]);
         return number;
+    }
+
+    /// <summary>
+    /// Earlier web material shown to the model in this run (requirements v0.59, Q10): the page's own address and the
+    /// addresses in what was shown may be read without asking, as this run's search results may. They came from the search
+    /// service or a page, not from the model. Other material (attachments, third-party results) adds nothing here.
+    /// </summary>
+    private static void Shown(ToolScope scope, Resource resource, string shown)
+    {
+        if (scope.Web is not { } web || resource.Origin != ResourceOrigin.Web)
+        {
+            return;
+        }
+
+        if (resource.SourceUrl is { } page)
+        {
+            web.Allow(page);
+        }
+
+        web.AllowIn(shown);
     }
 
     /// <summary>Material an earlier run found keeps that run's [n] in its text; they are left out so the model cites this run's.</summary>

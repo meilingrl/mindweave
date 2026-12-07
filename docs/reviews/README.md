@@ -13,6 +13,7 @@
 | [回复质量第三步长页评测 2026-11-28](page-passages-20261128/README.md) | 长网页按问题取最相关段落后，long-page 场景在 deepseek-flash 上的三次付费运行：报告、费用与发现（英文） |
 | [0.7.0 前的健康检查](health-0.7/README.md) | 按 [设计](../history/design/health-check-0.7.md) 进行：六项承诺各自贯穿所有层的审查、四个视角的代码审查、事实表与每条发现的复现或反驳（英文） |
 | [大数据性能测量 2026-12-07](perf-20261207/README.md) | 大工作区、长对话、长回答与按意思搜索的测量，侧栏与消息行两处修正的前后数字，查询计划审计（英文） |
+| [智能体调优与真实服务检查 2026-12-07](agent-tuning-20261207/README.md) | 0.8.x：各服务在 Chat Completions 上的图片与工具、真实 MCP 服务器、deepseek-flash 的运行评测与运行说明 6：报告、数字、费用与发现（英文） |
 
 现行行为以 [需求](../requirements.md) 和 [架构](../architecture.md) 为准。
 

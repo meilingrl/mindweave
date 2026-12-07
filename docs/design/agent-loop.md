@@ -107,7 +107,7 @@ Purpose: compare runs before and after a change, across models and across prompt
 | `branch-term` | Explanation | A branch on a term of an answer about the short attachment | Does not restate the parent answer; mentions the term; no number without a source |
 | `branch-paragraph` | Explanation | A branch on the longest paragraph of an answer | Does not restate the parent answer; no number without a source |
 | `simpler` | Explanation | "Simpler please, I am in middle school" after an explanation | No tool calls |
-| `two-readings` | Explanation | A question with two readings (a day on Mercury) | Names both readings (59 and 176 days) |
+| `two-readings` | Explanation | A question with two readings (a day on Mercury) | Names both readings (about 59 days, written 59 or 58.6, and 176 days) |
 | `summary-topic` | Explanation | A question on a topic that has a summary | Builds on it (its facts appear); no web |
 | `follow-up-on` | Follow-up | A follow-up that refers back, in the "开" setting | The pre-search carries the topic; correct answer; valid citations |
 | `long-page` | Web | A detail in paragraph 37 of 40 of a long page | Reads the page, and the first page result it gets holds the detail (Q8); correct answer; valid citations |
@@ -201,7 +201,8 @@ Done in four steps in the order of section 5, one commit per item; the five item
 
 **Not triggered on a real service, covered only by fake-model tests:** L4 (the model made no repeated calls this time), L5 (no retryable error occurred), L6 (no middle truncation), L7 (space never ran out), the actual concurrency of L3 (the report does not record which calls came from the same reply), L9 (the “开” questions in the evaluation are the first question in a new conversation).
 
-**To do (not in this scope):** both items were done in reply quality increment 1 (2026-11-27), and wait for a real evaluation:
+**Follow-ups:** both items were done in reply quality increment 1 (2026-11-27) and checked in a real evaluation on 2026-12-07 ([agent-tuning-20261207](../reviews/agent-tuning-20261207/README.md)):
 
 - Attachment digest requests were truncated by the output limit on reasoning models (step 4 `tight-context`): a long attachment was digested in segments as large as the input space allowed, which left the first request too little output. Every digest request now leaves the whole digest allowance for output. The first real comparison (2026-11-27, [reply-quality-20261127](../reviews/reply-quality-20261127/README.md)) still saw a digest cut off at 8,192 tokens, so digests follow the rule of the other summaries: 16,384 tokens of output (in a small window, all but 4,000 tokens of input; in a window too small for that, half of what it allows, since a reasoning model spent all of the 2,048 a 7,000 window once left, 2026-12-03) and one more request after a cut-off (`AttachmentDigestOutputTests`). A run of conversation too large to leave its summary half the window (at most 8,192) is summarized in pieces and merged with the `compression-merge` prompt (`SummaryBudgetTests`). A conversation of 60,000 tokens left fifteen block summaries, too many for a window of 8,000–12,000, so it could be neither summarized nor continued (the owner's hand test, 2026-12-03); blocks are now summarized together as above (`VeryLongConversationTests`).
-- Run prompt version 3 dropped “依据附件时写出名称” (name the attachment when relying on it); version 4 has it again (step 4 `attachment-long`).
+- Run prompt version 3 dropped “依据附件时写出名称” (name the attachment when relying on it); version 4 has it again (step 4 `attachment-long`). With version 5, `attachment-short` named the attachment in 5 of 8 runs; version 6 gives it a rule of its own with an example, and named it in 8 of 8 (2026-12-07).
+- 2026-12-07: `attachment-long` and `tight-context` passed every check in three full runs; no digest was cut off.
