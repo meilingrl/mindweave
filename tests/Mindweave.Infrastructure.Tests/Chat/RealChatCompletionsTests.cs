@@ -89,7 +89,8 @@ public class RealChatCompletionsTests
             user,
             new ChatTurn(ChatRole.Assistant, first.Text) { ToolCalls = first.Calls, Reasoning = first.ToolReasoning },
             new ChatTurn(ChatRole.Tool, "Recorded: red.") { ToolCallId = call.Id },
-        ]) { Tools = [ColourTool] });
+        ])
+        { Tools = [ColourTool] });
 
         Report($"image+tool: call {call.Arguments}, reasoning with the call {first.ToolReasoning?.Length ?? 0} chars; then '{Short(second.Text)}', {first.Usage} / {second.Usage}");
         Assert.True(second.Completed, "The second request did not finish.");
@@ -108,7 +109,8 @@ public class RealChatCompletionsTests
         var reply = await SendAsync(new ChatRequest(Snapshot(),
         [
             new ChatTurn(ChatRole.User, "Using lookup_year, find both the year of the first steam locomotive run and the year the Liverpool and Manchester Railway opened. The two lookups do not depend on each other: ask for both now, in this reply."),
-        ]) { Tools = [YearTool] });
+        ])
+        { Tools = [YearTool] });
 
         Report($"independent calls: {reply.Calls.Count} in the first reply ({string.Join("; ", reply.Calls.Select(c => c.Arguments))}), deltas {reply.Deltas}, {reply.Usage}");
         Assert.NotEmpty(reply.Calls);
