@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.22 · 2026-12-08
+
+- Fixed an open summary page not marking later content: “有后续” now shows as soon as the conversation, or a branch the summary covers, gets a new answer, without reopening the page; the conversation page's summary panel does the same for a covered branch of a branch
+- Try: `scripts/daily.sh trial`, open a summary of a conversation with branches, then ask something in a covered branch: the open summary page shows “有后续”
+- Not verified: Windows, until CI runs on this push
+
 ## 0.8.21 · 2026-12-08
 
 - Fixed reasoning from Ollama and OpenRouter being dropped: Chat Completions reads the `reasoning` field when `reasoning_content` is absent, never both, so the reasoning fold shows for a local deepseek-r1; reasoning goes back with tool calls in the field it came in

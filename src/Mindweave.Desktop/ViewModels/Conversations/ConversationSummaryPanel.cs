@@ -22,6 +22,7 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
     private readonly Func<bool> _isDisposed;
     private readonly Application.Diagnostics.IFailureDetailsSource _failures;
     private (GenerationTaskId Id, GenerationTaskState State)? _failedTask;
+    private IReadOnlySet<ConversationId> _covered = new HashSet<ConversationId>();
 
     internal ConversationSummaryPanel(
         ConversationId conversation,
@@ -107,6 +108,12 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// The branches the summary's current version covers, at any depth (requirements §10.10.6): new content in one can turn on
+    /// “有后续” here, though the page does not show it. Read on any thread.
+    /// </summary>
+    internal IReadOnlySet<ConversationId> CoveredBranches => Volatile.Read(ref _covered);
+
     /// <summary>The storage pause started or ended; a refusal given because of a pause that just ended no longer applies.</summary>
     internal void OnStoragePauseChanged(bool paused)
     {
@@ -134,6 +141,7 @@ public sealed partial class ConversationSummaryPanel : ViewModelBase
         }
 
         SummaryNode = entry?.Node.Id;
+        Volatile.Write(ref _covered, entry is null ? new HashSet<ConversationId>() : entry.CoveredBranches.ToHashSet());
         SummaryEntryText = entry is null ? null : UiText.SummaryEntry(entry.Node.DisplayName);
         SummaryMarkersText = entry is null ? null : UiText.Markers(entry.Markers) is { Length: > 0 } markers ? markers : null;
         RunningSummary = task is { State: GenerationTaskState.Queued or GenerationTaskState.Running } ? task.Id : null;

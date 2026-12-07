@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
@@ -29,7 +30,14 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     private readonly SerialRefresh _load;
     private readonly UiThrottle _reload;
     private readonly ISummaryLinks _links;
+    private readonly IConversations _conversations;
     private SummaryDetail? _detail;
+
+    /// <summary>
+    /// The conversations whose new content can change the later-content mark: the source and the branches the current
+    /// version covers (requirements §10.10.6). Null until the first load, when any change reloads.
+    /// </summary>
+    private IReadOnlySet<ConversationId>? _watched;
     private SummaryVersionId? _shownId;
 
     /// <summary>
@@ -53,7 +61,8 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     private long _draftRevision;
     private SummaryVersionId _draftBaseline;
 
-    public SummaryViewModel(SummaryRoute route, PageContext context, ISummaries summaries, IUiDispatcher dispatcher, TimeProvider time, ISummaryExport exports, ISystemShell shell, ISummaryLinks links, TextWidth textWidth)
+    public SummaryViewModel(
+        SummaryRoute route, PageContext context, ISummaries summaries, IConversations conversations, IUiDispatcher dispatcher, TimeProvider time, ISummaryExport exports, ISystemShell shell, ISummaryLinks links, TextWidth textWidth)
         : base(route)
     {
         TextWidth = textWidth;
@@ -70,6 +79,12 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         _load = new SerialRefresh(LoadAsync);
         _reload = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(30), () => _ = _load.Request());
         _summaries.Changed += OnChanged;
+
+        // A finished answer or a new branch is stored content, not a summary change: the page kept for its route follows it
+        // too, so its later-content mark is not the one it had when it was made.
+        _conversations = conversations;
+        _conversations.ConversationChanged += OnConversationChanged;
+        _conversations.VisibilityChanged += OnVisibilityChanged;
         _links = links;
 
         // Jumping from a link opens the other summary, in the network section like every summary page.
@@ -544,6 +559,8 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     {
         _disposed = true;
         _summaries.Changed -= OnChanged;
+        _conversations.ConversationChanged -= OnConversationChanged;
+        _conversations.VisibilityChanged -= OnVisibilityChanged;
         _links.Changed -= OnLinksChanged;
     }
 
@@ -603,6 +620,28 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         }
     }
 
+    /// <summary>An answer finished, a question was asked or a branch was made in the source or a covered branch.</summary>
+    private void OnConversationChanged(object? sender, ConversationId conversation)
+    {
+        if (!_disposed && (Volatile.Read(ref _watched) is not { } watched || watched.Contains(conversation)))
+        {
+            _reload.Request();
+        }
+    }
+
+    /// <summary>
+    /// Archived, restored, deleted or imported: a branch under the source or a covered branch may have come or gone, which a
+    /// version with branches counts (§10.10.6). Rare enough to reload for any such version.
+    /// </summary>
+    private void OnVisibilityChanged(object? sender, IReadOnlyList<ConversationId> conversations)
+    {
+        // More than the source watched: the version covers branches.
+        if (!_disposed && (Volatile.Read(ref _watched) is not { } watched || watched.Count > 1 || conversations.Any(watched.Contains)))
+        {
+            _reload.Request();
+        }
+    }
+
     private async Task LoadAsync()
     {
         var detail = await _summaries.GetAsync(Node, CancellationToken.None);
@@ -612,6 +651,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         }
 
         _detail = detail;
+        Volatile.Write(ref _watched, detail is null ? [] : detail.Current.Branches.Select(b => b.Conversation).Prepend(detail.Node.Conversation).ToHashSet());
         if (detail is null)
         {
             Links.ClosePicker();

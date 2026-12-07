@@ -372,8 +372,12 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
     {
         var current = Head(connection, node.Current);
         var read = ReadStates(connection, null, [node.Current]).GetValueOrDefault(node.Current);
-        var later = LaterInBranches(connection, null, node.Conversation, node.Current);
-        return new(node, current, SummaryRules.Markers(node, current.ToSeq, read, LastFinishedSeq(connection, null, node.Conversation), later), SqliteArchive.IsHidden(connection, null, node.Conversation));
+        var covered = CoveredBranches(connection, null, node.Current);
+        var later = LaterInBranches(connection, null, node.Conversation, node.Current, covered);
+        return new(node, current, SummaryRules.Markers(node, current.ToSeq, read, LastFinishedSeq(connection, null, node.Conversation), later), SqliteArchive.IsHidden(connection, null, node.Conversation))
+        {
+            CoveredBranches = [.. covered.Select(b => b.Conversation)],
+        };
     }
 
     private static SummaryVersionHead Head(SqliteConnection connection, SummaryVersionId version)
@@ -418,7 +422,7 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
             ("$conv", node.Conversation.ToString())) > 0;
         return new(
             node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running,
-            LaterInBranches(connection, transaction, node.Conversation, node.Current));
+            LaterInBranches(connection, transaction, node.Conversation, node.Current, versions.Single(v => v.Id == node.Current).Branches));
     }
 
     private static int? LastFinishedSeq(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation) =>
@@ -444,11 +448,11 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
     /// <summary>
     /// Whether the version, made with branches, has later content in them (requirements §10.10.6; <see cref="SummaryRules.LaterInBranches"/>):
     /// a covered branch's finished messages after its range, or a visible branch under a covered conversation that the version
-    /// does not cover. One query that finds no rows for a version of the conversation alone.
+    /// does not cover. No query for a version of the conversation alone (<paramref name="covered"/> empty).
     /// </summary>
-    private static bool LaterInBranches(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation, SummaryVersionId version)
+    private static bool LaterInBranches(
+        SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation, SummaryVersionId version, IReadOnlyList<SummaryCoveredBranch> covered)
     {
-        var covered = CoveredBranches(connection, transaction, version);
         if (covered.Count == 0)
         {
             return false;

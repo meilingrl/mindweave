@@ -68,6 +68,76 @@ public class SummaryWithBranchesUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// A summary page already open (or kept for its route) follows new content: a finished answer in the conversation, in a
+    /// branch the version covers, or a new branch under a covered one turns on “有后续” and its note without leaving the page.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("alone", "conversation")]
+    [InlineData("with branches", "conversation")]
+    [InlineData("with branches", "covered branch")]
+    [InlineData("with branches", "new branch")]
+    public async Task An_open_summary_page_marks_later_content_when_it_arrives(string scope, string where)
+    {
+        CurrentLanguage.Set(UiLanguage.Chinese);
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var root = await WithBranchAsync(app, await app.StartWithConversationAsync(waitForTitle: true));
+        var branch = root.Messages[1].Branches.Single().Child;
+        await (scope == "alone" ? root.Summary.SummarizeCommand : root.Summary.SummarizeWithBranchesCommand).ExecuteAsync(null);
+        await UiWait.UntilAsync(() => root.Summary.HasSummary && root.Summary.RunningSummary is null);
+        var summary = await OpenSummaryAsync(app, root);
+        window.UpdateLayout();
+        var view = window.GetVisualDescendants().OfType<SummaryView>().Single();
+        Assert.False(summary.HasLaterContent);
+        Assert.False(Find<Control>(view, "LaterContentNote").IsEffectivelyVisible);
+        var markersBefore = summary.ShownMarkersText;
+
+        var conversations = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Application.Conversations.ConversationService>(app.Services);
+        var workspace = app.Workbench.CurrentWorkspace!.Id;
+        _ = where switch
+        {
+            "conversation" => await SummaryNetworkScenario.AskAsync(app, conversations, root.Id, workspace, "后来呢？"),
+            "covered branch" => await SummaryNetworkScenario.AskAsync(app, conversations, branch, workspace, "它跑多快？"),
+            _ => await SummaryNetworkScenario.BranchAsync(app, conversations, branch, "铁轨用什么做？"),
+        };
+
+        await UiWait.UntilAsync(() => summary.HasLaterContent);
+        Assert.Same(summary, app.Workbench.CurrentPage);
+        Assert.Equal(scope == "alone" ? UiText.LaterContentNote : UiText.LaterContentNoteWithBranches, summary.LaterContentNote);
+        Assert.NotEqual(markersBefore, summary.ShownMarkersText);
+        window.UpdateLayout();
+        Assert.True(Find<Control>(view, "LaterBadge").IsEffectivelyVisible);
+        var note = Find<TextBlock>(view, "LaterContentNote");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal(summary.LaterContentNote, note.Text);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The conversation page's summary entry follows its summary's branches at any depth: a finished answer in a covered
+    /// branch of a branch, which the page does not show, still turns on “有后续” there.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_conversation_page_marks_later_content_in_a_covered_branch_of_a_branch()
+    {
+        CurrentLanguage.Set(UiLanguage.Chinese);
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var root = await WithBranchAsync(app, await app.StartWithConversationAsync(waitForTitle: true));
+        var conversations = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Application.Conversations.ConversationService>(app.Services);
+        var deep = await SummaryNetworkScenario.BranchAsync(app, conversations, root.Messages[1].Branches.Single().Child, "谁造了第一台？");
+        root = await OpenAsync(app, root.Id);
+        await root.Summary.SummarizeWithBranchesCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => root.Summary.HasSummary && root.Summary.RunningSummary is null);
+        Assert.DoesNotContain(UiText.MarkerLater, root.Summary.SummaryMarkersText ?? string.Empty, StringComparison.Ordinal);
+
+        await SummaryNetworkScenario.AskAsync(app, conversations, deep, app.Workbench.CurrentWorkspace!.Id, "它跑多快？");
+        await UiWait.UntilAsync(() => root.Summary.SummaryMarkersText?.Contains(UiText.MarkerLater, StringComparison.Ordinal) == true);
+        Assert.Same(root, app.Workbench.CurrentPage);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_refusal_of_a_summary_with_branches_is_said_on_the_page_with_its_count()
     {
