@@ -31,7 +31,10 @@ jobs:
         # else (docs/design/testing.md). The number of desktop parts here is DESKTOP_SHARDS below.
         part: [rest, desktop-0, desktop-1, desktop-2]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The Windows desktop-2 shard took 15 to 19 minutes in December 2026 (its class timings are older than most classes)
+    # and was cancelled at 20 on 0.8.23; 30 leaves room until the timings are recorded again. A hang still ends sooner
+    # (--hang 300 below).
+    timeout-minutes: 30
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
