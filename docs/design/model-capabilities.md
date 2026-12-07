@@ -90,7 +90,7 @@ Sources: [Models](https://developers.openai.com/api/docs/models), [gpt-6.1-terra
 | `qwen-max／plus／flash／turbo*` | No | Yes | Tools, caching |
 | Hosted `kimi-k3`, `glm-5.3`, `deepseek-v4-pro` | As the original vendor | As the original vendor | The original vendor's rules |
 
-Thinking mode does not support `tool_choice: required`; the old compatibility page says "streaming cannot use tools", and the new function-calling page says the opposite (to verify). New workspace-specific addresses look like `https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`; they do not match the presets and are treated as unknown.
+Thinking mode does not support `tool_choice: required`; the old compatibility page says "streaming cannot use tools", and the new function-calling page says the opposite (to verify). New workspace-specific addresses look like `https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. Any https address on `*.aliyuncs.com` whose path is `/compatible-mode/v1` (a workspace, or another region such as `dashscope-intl`) gets this table's prefill: qwen4-max on a workspace address took tools, streamed tools and images (real check, 2026-12-07).
 Sources: [Function calling](https://help.aliyun.com/zh/model-studio/user-guide/qwen-function-calling), [qwen4-max](https://help.aliyun.com/zh/model-studio/qwen4-max), [Deep thinking](https://help.aliyun.com/zh/model-studio/deep-thinking), [Vision](https://help.aliyun.com/zh/model-studio/vision), [Context cache](https://help.aliyun.com/zh/model-studio/user-guide/context-cache), [Model list](https://help.aliyun.com/zh/model-studio/models), [OpenAI compatibility](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope), [Base URLs](https://help.aliyun.com/zh/model-studio/base-url).
 
 ### 3.7 OpenRouter (`https://openrouter.ai/api/v1`)
@@ -110,13 +110,13 @@ Sources: [OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility
 
 ## 4. To verify with real calls (paid; the user decides)
 
-1. DeepSeek `deepseek-flash`: images and tools in the same request; whether `deepseek-chat` is still usable.
-2. Kimi K3: base64 images.
-3. OpenAI GPT-6 terra / luna: tool behavior on Chat Completions.
-4. Model Studio: tool calls with `stream=true`.
-5. SiliconFlow: whether inferring by vendor prefix is accurate.
+Checked on 2026-12-07 with `RealChatCompletionsTests` (`scripts/real-api.sh test <profile> RealChatCompletions`, `MINDWEAVE_REAL_API_IMAGES=1`): a 64×64 image as a base64 data URL, an image and a tool in one request with the reasoning handed back, two independent calls in one streamed reply, and a whole run. Results in [agent-tuning-20261207](../reviews/agent-tuning-20261207/README.md).
 
-Each needs only one or two very short requests. If none is done, the prefill still works; only a few models may be marked wrongly, and the user can change them in settings.
+1. DeepSeek `deepseek-flash`: images and tools in the same request work, and the reasoning handed back is accepted. Not checked: whether `deepseek-chat` is still usable.
+2. Kimi K3 (`kimi-k3.1-pro`): base64 images work; two calls in one streamed reply come out whole.
+3. GPT-6 (`gpt-6.1-sol`) through the owner's relay, not OpenAI's own service: tool calls on Chat Completions work there, so the relay translates them; images work, but a 16×16 square was named at random. OpenAI's own service has no key and stays unchecked; the preset there stays as the documentation says.
+4. Model Studio (`qwen4-max`, on a workspace address): tool calls with `stream=true` work, two in one reply, and images work. Workspace and regional addresses now get this service's prefill (§3.6).
+5. Not checked: SiliconFlow, whether inferring by vendor prefix is accurate.
 
 ## 5. Conventions for stages 1 and 2 and agent-docs
 

@@ -10,8 +10,21 @@ namespace Mindweave.Application.Tools.Mcp;
 /// <summary>Timings of third-party servers (decision M11). Tests shorten them.</summary>
 public sealed class McpOptions
 {
-    /// <summary>Starting (the process, the handshake, listing tools) must finish within this.</summary>
+    /// <summary>Starting a server at an address (the connection, the handshake, listing tools) must finish within this.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Starting a local command (the process, the handshake, listing tools) must finish within this: a first <c>npx</c>
+    /// start downloads the server before it can answer (27 s for server-everything, 2026-12-07; requirements v0.59).
+    /// </summary>
+    public TimeSpan CommandStartTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>The start limit of <paramref name="server"/>.</summary>
+    public TimeSpan StartTimeoutFor(McpServerConfig server) =>
+        server?.Kind == McpServerKind.Command ? CommandStartTimeout : StartTimeout;
+
+    /// <summary>The longer of the two start limits.</summary>
+    public TimeSpan LongestStart => CommandStartTimeout > StartTimeout ? CommandStartTimeout : StartTimeout;
 
     /// <summary>One tool call must return within this.</summary>
     public TimeSpan CallTimeout { get; init; } = TimeSpan.FromSeconds(60);
@@ -324,7 +337,8 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             var known = secrets;
             var launch = new McpLaunch(server, secrets.Environment, secrets.HeaderValue, line => OnStandardError(server, entry, known, line));
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            limit.CancelAfter(_options.StartTimeout);
+            var startLimit = _options.StartTimeoutFor(server);
+            limit.CancelAfter(startLimit);
             IReadOnlyList<McpToolInfo> tools;
             try
             {
@@ -335,7 +349,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             {
                 throw new McpServerException(
                     McpFailureKind.Timeout,
-                    Seconds("The server didn’t finish starting and the handshake within {0}.", "服务器在 {0} 秒内没有完成启动与握手。", _options.StartTimeout));
+                    Seconds("The server didn’t finish starting and the handshake within {0}.", "服务器在 {0} 秒内没有完成启动与握手。", startLimit));
             }
 
             await _servers.ReconcileAsync(server.Id, tools, CancellationToken.None).ConfigureAwait(false);

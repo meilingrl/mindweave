@@ -51,8 +51,9 @@ public class AnswerPromptTests
     public void The_run_instructions_for_one_tool_stay_within_their_limit_in_both_languages()
     {
         // Version 4 added the stop, refine, search-term, source and attachment lines (Q6), and what the app is moved to the
-        // answer instructions.
-        const int limit = 560;
+        // answer instructions. Version 6 gave naming an attachment its own line with an example (2026-12-07: named in 8 of
+        // 8 real runs, against 5 of 8).
+        const int limit = 580;
         try
         {
             foreach (var language in new[] { UiLanguage.English, UiLanguage.Chinese })
@@ -159,7 +160,7 @@ public class AnswerPromptTests
     public void The_versions_moved_with_the_texts()
     {
         Assert.Equal(4, AnswerPrompt.Version);
-        Assert.Equal(5, RunPrompt.Version);
+        Assert.Equal(6, RunPrompt.Version);
         Assert.Equal(2, SummaryService.PromptVersion);
         Assert.StartsWith(PromptLibrary.Get("answer", UiLanguage.Chinese), AnswerPrompt.WithRun(PromptLibrary.Get("answer", UiLanguage.Chinese), "x"), StringComparison.Ordinal);
         Assert.Equal("x", AnswerPrompt.WithRun(string.Empty, "x"));

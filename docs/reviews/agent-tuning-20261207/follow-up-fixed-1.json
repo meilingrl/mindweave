@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-06T18:00:13.852449+00:00",
+  "model": "deepseek-flash @ api.deepseek.com",
+  "answerPrompt": 3,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "follow-up",
+      "category": "追问",
+      "failure": null,
+      "passed": 5,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": true,
+          "detail": "Complete"
+        },
+        {
+          "name": "包含 月壤雷达",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "包含 地震计",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": true,
+          "detail": "1 个编号"
+        },
+        {
+          "name": "追问的检索词带上主题",
+          "passed": true,
+          "detail": "没有再搜索"
+        }
+      ],
+      "metrics": {
+        "State": "Complete",
+        "ModelRequests": 2,
+        "ToolCalls": 2,
+        "ByTool": {
+          "search_attachments": 2
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 1,
+        "ValidCitations": 1,
+        "EstimatedTokens": 4730,
+        "PromptTokens": 4264,
+        "CompletionTokens": 394,
+        "Seconds": 3.9561919,
+        "FirstTextSeconds": 3.1486562,
+        "ScenarioRequests": 6,
+        "ScenarioPromptTokens": 9216,
+        "ScenarioCompletionTokens": 943,
+        "ScenarioCacheReadTokens": 6400,
+        "InputTokens": 4264
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": 1596,
+          "cached": 1024
+        },
+        {
+          "purpose": "answer",
+          "input": 2668,
+          "cached": 1792
+        }
+      ],
+      "quote": null,
+      "answer": "星河-3 共携带四台科学仪器 [1]：\n\n1. **月壤雷达**：向月面下发射电磁波，接收不同深度的反射信号，用来看清表层以下的分层结构。\n2. **中子谱仪**：探测月壤中逸出的中子，中子的能量分布能反推氢的含量，进而推测水的多少。\n3. **全景相机**：拍摄着陆区的四周影像，用于观察地形地貌和辅助巡视。\n4. **地震计**：记录月震和陨石撞击产生的振动，用来了解月球内部结构。\n\n这四台仪器都围绕同一个任务目标：研究月球背面的浅层结构与月壤含水情况，设计工作寿命为一年 [1]。\n\n一句话概括：雷达和中子谱仪分别用两种方法探测表层以下的结构和含水情况，相机负责记录表面情况，地震计用振动探测月球内部。"
+    }
+  ]
+}

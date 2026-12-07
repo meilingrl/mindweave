@@ -1,0 +1,29 @@
+[deepseek-flash] image: 'Red', reasoning 394 chars, Usage { PromptTokens = 227, CompletionTokens = 92, CacheReadTokens = 0, CacheWriteTokens =  }
+[deepseek-flash] independent calls: 2 in the first reply ({"event": "first steam locomotive run"}; {"event": "Liverpool and Manchester Railway opened"}), deltas 9, Usage { PromptTokens = 341, CompletionTokens = 96, CacheReadTokens = 0, CacheWriteTokens =  }
+[deepseek-flash] image+tool: call {"colour": "red"}, reasoning with the call 37 chars; then 'I recorded the colour as red.', Usage { PromptTokens = 509, CompletionTokens = 49, CacheReadTokens = 0, CacheWriteTokens =  } / Usage { PromptTokens = 574, CompletionTokens = 8, CacheReadTokens = 384, CacheWriteTokens =  }
+[deepseek-flash] run: Complete, 2 answer requests, tool calls 1, reasoning handed back True; '1804 [1]'  
+[kimi-k3.1-pro] image: 'Red', reasoning 275 chars, Usage { PromptTokens = 107, CompletionTokens = 74, CacheReadTokens = , CacheWriteTokens = 0 }
+[kimi-k3.1-pro] independent calls: 2 in the first reply ({"event":"first steam locomotive run"}; {"event":"Liverpool and Manchester Railway opened"}), deltas 0, Usage { PromptTokens = 215, CompletionTokens = 178, CacheReadTokens = , CacheWriteTokens = 0 }
+[kimi-k3.1-pro] run: Complete, 2 answer requests, tool calls 1, reasoning handed back True; '1804'  
+[gpt-6.1-sol] image: 'Pink', reasoning 0 chars, Usage { PromptTokens = 21, CompletionTokens = 23, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] independent calls: 2 in the first reply ({"event": "First steam locomotive run"}; {"event": "Opening of the Liverpool and Manchester Railway"}), deltas 0, Usage { PromptTokens = 95, CompletionTokens = 57, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] image+tool: call {"colour":"red"}, reasoning with the call 0 chars; then 'I recorded red.', Usage { PromptTokens = 76, CompletionTokens = 18, CacheReadTokens = , CacheWriteTokens =  } / Usage { PromptTokens = 109, CompletionTokens = 8, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] run: Complete, 2 answer requests, tool calls 1, reasoning handed back False; '1804'  
+[qwen4-max] image: 'Red', reasoning 86 chars, Usage { PromptTokens = 101, CompletionTokens = 24, CacheReadTokens = 0, CacheWriteTokens =  }
+[qwen4-max] independent calls: 2 in the first reply ({"event": "first steam locomotive run"}; {"event": "Liverpool and Manchester Railway opened"}), deltas 0, Usage { PromptTokens = 219, CompletionTokens = 71, CacheReadTokens = 0, CacheWriteTokens =  }
+[qwen4-max] image+tool: call {"colour": "red"}, reasoning with the call 62 chars; then 'I recorded the colour red.', Usage { PromptTokens = 267, CompletionTokens = 43, CacheReadTokens = 0, CacheWriteTokens =  } / Usage { PromptTokens = 326, CompletionTokens = 25, CacheReadTokens = 256, CacheWriteTokens =  }
+[qwen4-max] run: Complete, 2 answer requests, tool calls 1, reasoning handed back True; '1804 [1]'  
+[kimi-k3.1-pro] image: 'Blue', reasoning 275 chars, Usage { PromptTokens = 107, CompletionTokens = 68, CacheReadTokens = , CacheWriteTokens = 0 }
+[kimi-k3.1-pro] image+tool: call {"colour":"red"}, reasoning with the call 307 chars; then 'I recorded red.', Usage { PromptTokens = 204, CompletionTokens = 120, CacheReadTokens = , CacheWriteTokens = 0 } / Usage { PromptTokens = 355, CompletionTokens = 25, CacheReadTokens = , CacheWriteTokens = 256 }
+[gpt-6.1-sol] image: 'Gray', reasoning 0 chars, Usage { PromptTokens = 21, CompletionTokens = 26, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] image+tool: call {"colour":"red"}, reasoning with the call 0 chars; then 'I recorded red.', Usage { PromptTokens = 76, CompletionTokens = 18, CacheReadTokens = , CacheWriteTokens =  } / Usage { PromptTokens = 109, CompletionTokens = 8, CacheReadTokens = , CacheWriteTokens =  }
+[deepseek-flash] image: 'Blue', reasoning 219 chars, Usage { PromptTokens = 227, CompletionTokens = 50, CacheReadTokens = 0, CacheWriteTokens =  }
+[deepseek-flash] image+tool: call {"colour": "red"}, reasoning with the call 45 chars; then 'I recorded the colour as red.', Usage { PromptTokens = 509, CompletionTokens = 51, CacheReadTokens = 256, CacheWriteTokens =  } / Usage { PromptTokens = 576, CompletionTokens = 8, CacheReadTokens = 384, CacheWriteTokens =  }
+[qwen4-max] image: 'Blue', reasoning 105 chars, Usage { PromptTokens = 101, CompletionTokens = 28, CacheReadTokens = 0, CacheWriteTokens =  }
+[qwen4-max] image+tool: call {"colour": "red"}, reasoning with the call 62 chars; then 'I recorded the colour red.', Usage { PromptTokens = 267, CompletionTokens = 43, CacheReadTokens = 256, CacheWriteTokens =  } / Usage { PromptTokens = 326, CompletionTokens = 28, CacheReadTokens = 256, CacheWriteTokens =  }
+reasoning deltas 0, text 293 chars, usage Usage { PromptTokens = 4254, CompletionTokens = 54, CacheReadTokens = 3968, CacheWriteTokens =  }
+2 answer requests; thinking handed back: False
+[gpt-6.1-sol] image: 'Blue', reasoning 0 chars, Usage { PromptTokens = 24, CompletionTokens = 5, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] image+tool: call {"colour":"red"}, reasoning with the call 0 chars; then 'I recorded red.', Usage { PromptTokens = 79, CompletionTokens = 18, CacheReadTokens = , CacheWriteTokens =  } / Usage { PromptTokens = 112, CompletionTokens = 8, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] image: 'Blue', reasoning 0 chars, Usage { PromptTokens = 24, CompletionTokens = 5, CacheReadTokens = , CacheWriteTokens =  }
+[gpt-6.1-sol] image+tool: call {"colour":"red"}, reasoning with the call 0 chars; then 'I recorded red.', Usage { PromptTokens = 79, CompletionTokens = 18, CacheReadTokens = , CacheWriteTokens =  } / Usage { PromptTokens = 112, CompletionTokens = 8, CacheReadTokens = , CacheWriteTokens =  }

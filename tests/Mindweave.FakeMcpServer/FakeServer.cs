@@ -21,7 +21,8 @@ public sealed record FakeOptions(
     bool NoHandshake = false,
     bool StderrSecret = false,
     bool PidFile = false,
-    int StderrLines = 0)
+    int StderrLines = 0,
+    int SlowStartMs = 0)
 {
     public static FakeOptions Parse(IReadOnlyList<string> args)
     {
@@ -38,6 +39,7 @@ public sealed record FakeOptions(
                 "--stderr-secret" => options with { StderrSecret = true },
                 "--pid-file" => options with { PidFile = true },
                 "--stderr-lines" => options with { StderrLines = int.Parse(args[++i], CultureInfo.InvariantCulture) },
+                "--slow-start" => options with { SlowStartMs = int.Parse(args[++i], CultureInfo.InvariantCulture) },
                 _ => options,
             };
         }
@@ -250,6 +252,8 @@ public static class Program
             return 3;
         }
 
+        // Like a first npx start that downloads the package before the server can answer.
+        await Task.Delay(options.SlowStartMs);
         var server = new FakeServer(options);
         var output = Console.OpenStandardOutput();
         var gate = new SemaphoreSlim(1, 1);

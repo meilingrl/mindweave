@@ -1,5 +1,10 @@
 root = true
 
+# The checkout is LF on every platform (.gitattributes: eol=lf). Without this, Roslyn writes
+# Environment.NewLine (CRLF on Windows) where `dotnet format` re-emits a line break.
+[*.cs]
+end_of_line = lf
+
 # Folder = namespace in production code. Test helpers under Support/ share their test namespace on purpose.
 [src/**.cs]
 dotnet_style_namespace_match_folder = true

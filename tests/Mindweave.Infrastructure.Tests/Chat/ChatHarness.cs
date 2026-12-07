@@ -29,13 +29,13 @@ internal sealed class ChatHarness : IAsyncDisposable
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null)
     {
         _runLimits = runLimits;
         ActiveClient = client ?? Client;
         _dir = dir;
         _ownsDirectory = ownsDirectory;
-        _services = BuildServices(dir.Paths, ActiveClient, Credentials, wrapStore, databaseOptions, slots, storageRetry, tools);
+        _services = BuildServices(dir.Paths, ActiveClient, Credentials, wrapStore, databaseOptions, slots, storageRetry, tools, mcpOptions);
         Database = _services.GetRequiredService<SqliteDatabase>();
         Store = _services.GetRequiredService<SqliteConversationStore>();
         Settings = (SqliteModelSettingsStore)_services.GetRequiredService<IModelSettingsStore>();
@@ -208,6 +208,7 @@ internal sealed class ChatHarness : IAsyncDisposable
     public static Application.Tools.Mcp.McpOptions TestMcpOptions { get; } = new()
     {
         StartTimeout = TimeSpan.FromSeconds(20),
+        CommandStartTimeout = TimeSpan.FromSeconds(20),
         CallTimeout = TimeSpan.FromSeconds(3),
         Backoff = [TimeSpan.Zero],
     };
@@ -235,10 +236,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         int? slots = null,
         TimeSpan? storageRetry = null,
         IReadOnlyList<Application.Tools.ITool>? tools = null,
-        Core.Runs.RunLimits? runLimits = null)
+        Core.Runs.RunLimits? runLimits = null,
+        Application.Tools.Mcp.McpOptions? mcpOptions = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -469,7 +471,8 @@ internal sealed class ChatHarness : IAsyncDisposable
         SqliteDatabaseOptions? databaseOptions,
         int? slots,
         TimeSpan? storageRetry,
-        IReadOnlyList<Application.Tools.ITool>? tools)
+        IReadOnlyList<Application.Tools.ITool>? tools,
+        Application.Tools.Mcp.McpOptions? mcpOptions)
     {
         var services = new ServiceCollection();
         // Only what Notify.All writes when a subscriber throws is kept, and a test that leaves any fails (health check C1-1).
@@ -497,7 +500,7 @@ internal sealed class ChatHarness : IAsyncDisposable
         });
         services.AddSingleton<Application.Share.IShareMarkdown>(new PlainMarkdown()); // The app's own is in Desktop.
         services.AddSingleton(new StorageHealthOptions { RetryInterval = storageRetry ?? TimeSpan.FromMilliseconds(50) });
-        services.AddSingleton(TestMcpOptions);
+        services.AddSingleton(mcpOptions ?? TestMcpOptions);
         services.AddSingleton(new Application.AppEnvironment(
             paths.Channel, "1.2.3", paths.DataDirectory, paths.DatabasePath, paths.BackupDirectory, paths.LogDirectory, Sqlite.Migrations.MigrationCatalog.Default.LatestVersion, "abcdef1"));
 

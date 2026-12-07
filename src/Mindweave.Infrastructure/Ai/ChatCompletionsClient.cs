@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mindweave.Application.Ai;
-using Mindweave.Application.Diagnostics;
 using Mindweave.Core.Conversations;
 
 namespace Mindweave.Infrastructure.Ai;
@@ -27,8 +26,6 @@ public sealed class ChatClientOptions
 /// </summary>
 public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions options) : IChatClient
 {
-    private const int MaxErrorDetail = 500;
-
     public static HttpMessageHandler CreateHandler() => new SocketsHttpHandler
     {
         // The environment's proxy, but never for a server on this machine (P3-5).
@@ -40,72 +37,30 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         AutomaticDecompression = DecompressionMethods.All,
     };
 
-    public async IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await using var events = StreamCoreAsync(request, apiKey, cancellationToken).GetAsyncEnumerator(cancellationToken);
-        while (true)
-        {
-            ChatStreamEvent item;
-            try
-            {
-                if (!await events.MoveNextAsync().ConfigureAwait(false))
-                {
-                    yield break;
-                }
-
-                item = events.Current;
-            }
-            catch (ChatClientException ex)
-            {
-                throw Redacted(ex, apiKey);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Health check 2026-11-12: anything else (a response shape nobody foresaw, a defect here) would escape the
-                // callers' failure handling and leave the answer streaming; it leaves this client as a failed response.
-                throw Unexpected(ex, apiKey);
-            }
-
-            yield return item;
-        }
+        return AiHttp.Guarded(StreamCoreAsync(request, apiKey, cancellationToken), apiKey, cancellationToken);
     }
 
     private async IAsyncEnumerable<ChatStreamEvent> StreamCoreAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var response = await SendAsync(request, apiKey, cancellationToken).ConfigureAwait(false);
-        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, ProviderRequestId(response));
+        yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, AiHttp.ProviderRequestId(response));
 
         // A 200 that is not a stream (health check 2026-11-12, ai-client-5): a relay's error, or an endpoint that ignored
         // stream=true and sent the whole answer. Read it instead of reporting a stream that ended without finishing.
-        Stream source;
-        if (response.Content.Headers.ContentType?.MediaType is { } media && media.Contains("json", StringComparison.OrdinalIgnoreCase))
+        using var events = await AiHttp.Events.OpenAsync(response, options.IdleTimeout, cancellationToken).ConfigureAwait(false);
+        if (events.Whole is { } whole)
         {
-            var body = await ReadWholeAsync(response, cancellationToken).ConfigureAwait(false);
-
-            // Some relays stream events but label them as JSON (review 2026-11-13): those are read as a stream.
-            if (!LooksLikeEvents(body))
+            foreach (var item in ParseWhole(whole))
             {
-                foreach (var item in ParseWhole(body))
-                {
-                    yield return item;
-                }
-
-                yield break;
+                yield return item;
             }
 
-            source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(body));
-        }
-        else
-        {
-            source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            yield break;
         }
 
-        using var reader = new SseReader(source);
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        // Any line, a keep-alive comment included, shows the service is alive (health check 2026-11-12, ai-client-4).
-        reader.LineRead = () => idle.CancelAfter(options.IdleTimeout);
         var completed = false;
 
         // Tool calls arrive as fragments across many chunks (phase 2); they and the reasoning text are kept until the reply
@@ -114,8 +69,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         var reasoning = new System.Text.StringBuilder();
         while (true)
         {
-            idle.CancelAfter(options.IdleTimeout);
-            var data = await ReadAsync(reader, completed, idle.Token, cancellationToken).ConfigureAwait(false);
+            var data = await events.NextAsync(completed).ConfigureAwait(false);
             if (data is null || data == "[DONE]")
             {
                 if (!completed && calls.Any)
@@ -187,15 +141,6 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         yield return new ChatStreamEvent.Completed(Truncated: cut, Filtered: reason == "content_filter", CallCutOff: cut && calls.Any);
     }
 
-    /// <summary>
-    /// The reason a connection failed. For a server on this machine it says that nothing answers there (requirements §10.11.2,
-    /// the local server not running): the usual cause, and the fix is on this machine.
-    /// </summary>
-    internal static string Unreachable(string baseUrl, HttpRequestException ex) =>
-        Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) && uri.IsLoopback && ex.InnerException is System.Net.Sockets.SocketException
-            ? $"Nothing answers at {uri.Authority} on this computer; is the model server running? ({ex.Message})"
-            : ex.Message;
-
     /// <summary>What a server on this machine says about a model (<see cref="LocalModelDetails"/>); nothing for any other server.</summary>
     public Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken) =>
         LocalModelDetails.ReadAsync(http, baseUrl, apiKey, model, options.ModelListTimeout, cancellationToken);
@@ -208,11 +153,11 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
         catch (ChatClientException ex)
         {
-            throw Redacted(ex, apiKey);
+            throw AiHttp.Redacted(ex, apiKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw Unexpected(ex, apiKey);
+            throw AiHttp.Unexpected(ex, apiKey);
         }
     }
 
@@ -227,7 +172,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             // Anthropic's OpenAI-compatible layer covers chat completions only; its model list is Anthropic's own API, which
             // takes the key and a version header of its own and lists 20 models a page unless asked for more (2026-11-28).
             request.Headers.Add("x-api-key", apiKey);
-            request.Headers.Add("anthropic-version", AnthropicVersion);
+            request.Headers.Add("anthropic-version", MessagesClient.Version);
         }
         else
         {
@@ -240,9 +185,9 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            await ThrowIfFailedAsync(response, timeout.Token).ConfigureAwait(false);
+            await AiHttp.ThrowIfFailedAsync(response, timeout.Token).ConfigureAwait(false);
             // Read within a limit like every other body (low finding security-4).
-            var (listing, cut) = await ReadAtMostAsync(response.Content, MaxErrorBodyBytes * 16, timeout.Token).ConfigureAwait(false);
+            var (listing, cut) = await AiHttp.ReadAtMostAsync(response.Content, AiHttp.MaxErrorBodyBytes * 16, timeout.Token).ConfigureAwait(false);
             var json = cut ? throw new ChatClientException(GenerationErrorKind.InvalidResponse, "The model list is larger than any list could be.") : JsonNode.Parse(listing);
             return ((json as JsonObject)?["data"] as JsonArray)?
                 .Select(m => (m as JsonObject)?["id"] is JsonValue id && id.TryGetValue<string>(out var s) ? s : null)
@@ -258,16 +203,13 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
         catch (HttpRequestException ex)
         {
-            throw new ChatClientException(GenerationErrorKind.Network, Unreachable(baseUrl, ex), ex);
+            throw new ChatClientException(GenerationErrorKind.Network, AiHttp.Unreachable(baseUrl, ex), ex);
         }
         catch (JsonException ex)
         {
             throw new ChatClientException(GenerationErrorKind.InvalidResponse, "The model list is not valid JSON.", ex);
         }
     }
-
-    /// <summary>The version of Anthropic's own API asked for when listing its models.</summary>
-    internal const string AnthropicVersion = "2023-06-01";
 
     /// <summary>Anthropic's own service (its OpenAI-compatible layer lives under the same host).</summary>
     private static bool IsAnthropic(string baseUrl) =>
@@ -290,40 +232,16 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
                 // that does not know the option refuses the request before answering; it is sent again without it.
                 usage = false;
             }
-            catch (ChatClientException ex) when (ex.HttpStatus == 400 && max is not null && !limitLowered && NamesOutputLimit(ex.Message))
+            catch (ChatClientException ex) when (!limitLowered && AiHttp.RefusesOutputLimit(ex, max))
             {
                 // Health check 2026-11-12, item 8: internal requests ask for a large output allowance (D-015). A service
                 // whose limit is lower, or that does not take the parameter, refuses the request before answering
                 // anything; it is sent once more within the limit the service states, or without the parameter.
                 limitLowered = true;
-                max = StatedLimit(ex.Message, max.Value);
+                max = AiHttp.StatedLimit(ex.Message, max!.Value);
             }
         }
     }
-
-    private static bool NamesOutputLimit(string detail) =>
-        detail.Contains("max_tokens", StringComparison.OrdinalIgnoreCase)
-        || detail.Contains("max_completion_tokens", StringComparison.OrdinalIgnoreCase)
-        || detail.Contains("max_output_tokens", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The largest plausible limit named in the service's message below what was asked for, or null (leave the parameter
-    /// out). Output limits are multiples of 1,024; other numbers in such messages (model versions such as 1106, token
-    /// counts of the input) are not taken for one (review 2026-11-13).
-    /// </summary>
-    internal static int? StatedLimit(string detail, int asked)
-    {
-        // The status prefix ("HTTP 400: ") is not a limit.
-        var message = detail.IndexOf(": ", StringComparison.Ordinal) is var colon and >= 0 ? detail[(colon + 2)..] : detail;
-        var limits = System.Text.RegularExpressions.Regex.Matches(message, "[0-9]{3,7}")
-            .Select(m => int.TryParse(m.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0)
-            .Where(n => n >= MinStatedLimit && n < asked && n % 1024 == 0)
-            .ToList();
-        return limits.Count > 0 ? limits.Max() : null;
-    }
-
-    /// <summary>Numbers below this in an error message are not taken for an output limit.</summary>
-    private const int MinStatedLimit = 1024;
 
     private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, string apiKey, int? maxOutputTokens, bool includeUsage, CancellationToken cancellationToken)
     {
@@ -331,7 +249,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         {
             ["model"] = request.Model.Model,
             ["stream"] = true,
-            ["messages"] = new JsonArray(request.Turns.Select(MessageOf).ToArray()),
+            ["messages"] = new JsonArray([.. SystemFirst(request.Turns).Select(MessageOf)]),
         };
         if (request.HasTools)
         {
@@ -360,30 +278,53 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
-        using var firstByte = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        firstByte.CancelAfter(options.FirstByteTimeout);
-        HttpResponseMessage? response = null;
-        try
+        return await AiHttp.SendAsync(http, message, request.Model.BaseUrl, options.FirstByteTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The turns with one system message, first: the leading system turns joined, and a later one (a summary of older context)
+    /// put before the text of the next user turn, or sent as a user turn of its own when none follows. Strict chat templates
+    /// (llama.cpp with <c>--jinja</c>, LM Studio, some vLLM templates) refuse a system message anywhere else (low finding
+    /// ai-client-8); the Messages adapter places a later one the same way.
+    /// </summary>
+    internal static List<ChatTurn> SystemFirst(IReadOnlyList<ChatTurn> turns)
+    {
+        var sent = new List<ChatTurn>(turns.Count);
+        var leading = 0;
+        while (leading < turns.Count && turns[leading].Role == ChatRole.System)
         {
-            response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, firstByte.Token).ConfigureAwait(false);
-            await ThrowIfFailedAsync(response, firstByte.Token).ConfigureAwait(false);
-            return response;
+            leading++;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+
+        if (leading > 0)
         {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Timeout, "The service did not start answering in time.");
+            sent.Add(new ChatTurn(ChatRole.System, string.Join("\n\n", turns.Take(leading).Select(t => t.Content))));
         }
-        catch (HttpRequestException ex)
+
+        string? pending = null;
+        foreach (var turn in turns.Skip(leading))
         {
-            response?.Dispose();
-            throw new ChatClientException(GenerationErrorKind.Network, Unreachable(request.Model.BaseUrl, ex), ex);
+            if (turn.Role == ChatRole.System)
+            {
+                pending = pending is null ? turn.Content : pending + "\n\n" + turn.Content;
+            }
+            else if (pending is not null && turn.Role == ChatRole.User)
+            {
+                sent.Add(turn with { Content = pending + "\n\n" + turn.Content });
+                pending = null;
+            }
+            else
+            {
+                sent.Add(turn);
+            }
         }
-        catch
+
+        if (pending is not null)
         {
-            response?.Dispose();
-            throw;
+            sent.Add(new ChatTurn(ChatRole.User, pending));
         }
+
+        return sent;
     }
 
     private static JsonNode MessageOf(ChatTurn turn)
@@ -451,7 +392,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             {
                 ["name"] = t.Name,
                 ["description"] = t.Description,
-                ["parameters"] = SchemaOf(t),
+                ["parameters"] = ToolSchema.Of(t),
             },
         }).ToArray());
         body["tool_choice"] = "auto";
@@ -470,99 +411,13 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             host.Equals(domain, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static JsonNode SchemaOf(ChatTool tool)
-    {
-        if (string.IsNullOrWhiteSpace(tool.ParametersSchema))
-        {
-            return new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() };
-        }
-
-        try
-        {
-            return JsonNode.Parse(tool.ParametersSchema) as JsonObject
-                ?? throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The input schema of tool {tool.Name} is not a JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The input schema of tool {tool.Name} is not valid JSON.", ex);
-        }
-    }
-
-    internal static async Task<string?> ReadAsync(SseReader reader, bool afterCompletion, CancellationToken idle, CancellationToken user)
-    {
-        try
-        {
-            return await reader.ReadEventAsync(idle).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!user.IsCancellationRequested)
-        {
-            // Silence after the answer already finished is not an error; anything else is a stall.
-            return afterCompletion ? null : throw new ChatClientException(GenerationErrorKind.Timeout, "The stream stalled.");
-        }
-        catch (IOException ex)
-        {
-            // A dropped connection after the service said the answer is finished loses nothing (low finding ai-client-6).
-            return afterCompletion ? null : throw new ChatClientException(GenerationErrorKind.Network, ex.Message, ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            return afterCompletion ? null : throw new ChatClientException(GenerationErrorKind.Network, ex.Message, ex);
-        }
-        catch (InvalidDataException ex)
-        {
-            // A line or event larger than any answer could be (low finding security-4).
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, ex.Message, ex);
-        }
-    }
-
-    /// <summary>The whole body of a JSON answer, within the idle limit: a body that stalls after the headers is a timeout.</summary>
-    private async Task<string> ReadWholeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(options.IdleTimeout);
-        try
-        {
-            var (body, cut) = await ReadAtMostAsync(response.Content, MaxWholeBodyBytes, limit.Token).ConfigureAwait(false);
-            return cut ? throw new ChatClientException(GenerationErrorKind.InvalidResponse, "The response is larger than any answer could be.") : body;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new ChatClientException(GenerationErrorKind.Timeout, "The response stalled.");
-        }
-    }
-
-    private static bool LooksLikeEvents(string body)
-    {
-        var start = body.TrimStart();
-        return start.StartsWith("data:", StringComparison.Ordinal) || start.StartsWith(':') || start.StartsWith("event:", StringComparison.Ordinal);
-    }
-
     /// <summary>A whole JSON answer: an error, or a non-streamed completion turned into the events a stream would have sent.</summary>
     private static List<ChatStreamEvent> ParseWhole(string body)
     {
-        JsonNode? node;
-        try
-        {
-            node = JsonNode.Parse(body);
-        }
-        catch (JsonException ex)
-        {
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The service answered with invalid JSON instead of a stream: {Limit(body)}", ex);
-        }
-
-        if (node is not JsonObject obj)
-        {
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The service answered with JSON instead of a stream: {Limit(body)}");
-        }
-
-        if (obj["error"] is { } error)
-        {
-            throw StreamError(error);
-        }
-
+        var obj = AiHttp.WholeJson(body);
         if ((obj["choices"] as JsonArray)?.FirstOrDefault() is not JsonObject choice || choice["message"] is not JsonObject message)
         {
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The service answered with JSON that is neither a stream nor an answer: {Limit(body)}");
+            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"The service answered with JSON that is neither a stream nor an answer: {AiHttp.Limit(body)}");
         }
 
         var events = new List<ChatStreamEvent>();
@@ -635,7 +490,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         if (obj["error"] is { } error)
         {
-            throw StreamError(error);
+            throw AiHttp.StreamError(error);
         }
 
         JsonObject? choice = null;
@@ -803,142 +658,6 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
     }
 
-    internal static async Task ThrowIfFailedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        var status = (int)response.StatusCode;
-        if (status is >= 200 and < 300)
-        {
-            return;
-        }
-
-        if (status is >= 300 and < 400)
-        {
-            throw new ChatClientException(GenerationErrorKind.InvalidResponse, $"HTTP {status}: redirects are not followed; check the service address.", httpStatus: status)
-            {
-                ProviderRequestId = ProviderRequestId(response),
-            };
-        }
-
-        var (text, _) = await ReadAtMostAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false);
-        string detail;
-        string? code = null;
-        try
-        {
-            if (JsonNode.Parse(text) is JsonObject body && body["error"] is { } error)
-            {
-                detail = ErrorMessage(error);
-                code = ErrorCode(error);
-            }
-            else
-            {
-                detail = text;
-            }
-        }
-        catch (JsonException)
-        {
-            detail = text;
-        }
-
-        detail = $"HTTP {status}: {Limit(detail)}";
-        var kind = status switch
-        {
-            401 or 403 => GenerationErrorKind.Unauthorized,
-            402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
-            404 => GenerationErrorKind.ModelNotFound,
-            400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
-            400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
-            >= 500 => GenerationErrorKind.ServerError,
-            _ => GenerationErrorKind.InvalidResponse,
-        };
-        var wait = response.Headers.RetryAfter is { } retry
-            ? retry.Delta ?? (retry.Date is { } date ? date - DateTimeOffset.UtcNow : null)
-            : null;
-        throw new ChatClientException(kind, detail, httpStatus: status)
-        {
-            RetryAfter = wait is { } w && w > TimeSpan.Zero ? w : null,
-            ProviderRequestId = ProviderRequestId(response),
-        };
-    }
-
-    /// <summary>The message of an error node: OpenAI's <c>{"message": …}</c> object, or whatever else a relay sent, as text.</summary>
-    private static string ErrorMessage(JsonNode error) =>
-        error switch
-        {
-            JsonObject o when o["message"] is { } message => message is JsonValue v && v.TryGetValue<string>(out var s) ? s : message.ToJsonString(),
-            JsonValue v when v.TryGetValue<string>(out var s) => s,
-            _ => error.ToJsonString(),
-        };
-
-    /// <summary>
-    /// A service's own code for a model it does not have (owner's decision 2026-12-06): "model_not_found" (OpenAI and the
-    /// services that follow it), "not_found_error" (Anthropic). The address being wrong shows as HTTP 404 instead.
-    /// </summary>
-    internal static bool IsModelNotFound(string? code) => code is "model_not_found" or "not_found_error";
-
-    /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>
-    private static string? ErrorCode(JsonNode error) =>
-        error is JsonObject o
-            ? (o["code"] is JsonValue c && c.TryGetValue<string>(out var code) ? code : o["type"] is JsonValue t && t.TryGetValue<string>(out var type) ? type : null)
-            : null;
-
-    /// <summary>
-    /// An error the service sent inside a stream or as a whole JSON answer, after a success status (low finding ai-client-10):
-    /// its code says when it is the context limit or a used-up quota, neither of which a second try changes. Anything else
-    /// stays a service failure, which may well pass on a second try (a rate limit included).
-    /// </summary>
-    private static ChatClientException StreamError(JsonNode error) =>
-        new(
-            ErrorCode(error) switch
-            {
-                "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
-                "insufficient_quota" => GenerationErrorKind.QuotaOrRateLimited,
-                var code when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
-                _ => GenerationErrorKind.ServerError,
-            },
-            Limit(ErrorMessage(error)));
-
-    internal static ChatClientException Unexpected(Exception ex, string apiKey) =>
-        new(GenerationErrorKind.InvalidResponse, ScrubbedAndShort($"Unexpected failure reading the response: {ex.Message}", apiKey), ex);
-
-    /// <summary>Every failure leaving this client is scrubbed of the key it was called with (services echo keys).</summary>
-    internal static ChatClientException Redacted(ChatClientException ex, string apiKey) =>
-        new(ex.Kind, ScrubbedAndShort(ex.Message, apiKey), ex.InnerException, ex.HttpStatus) { RetryAfter = ex.RetryAfter, ProviderRequestId = ex.ProviderRequestId };
-
-    internal static string? ProviderRequestId(HttpResponseMessage response) =>
-        response.Headers.TryGetValues("x-request-id", out var values) || response.Headers.TryGetValues("request-id", out values)
-            ? values.FirstOrDefault() is { } id ? (id.Length > 128 ? id[..128] : id) : null
-            : null;
-
-    /// <summary>
-    /// A refusal whose text names the context limit, for services that send no code. "Maximum" alone is not enough (low
-    /// finding ai-client-10): "max_tokens exceeds the maximum allowed value" or "maximum number of messages" name a
-    /// parameter, not the context; a maximum number of tokens that is not the output limit is.
-    /// </summary>
-    private static bool LooksLikeContextLimit(string detail) =>
-        detail.Contains("context", StringComparison.OrdinalIgnoreCase)
-        || detail.Contains("too long", StringComparison.OrdinalIgnoreCase)
-        || (detail.Contains("maximum", StringComparison.OrdinalIgnoreCase) && detail.Contains("token", StringComparison.OrdinalIgnoreCase) && !NamesOutputLimit(detail));
-
-    /// <summary>
-    /// The text as it goes into a failure. Not cut here: a key straddling the cut would survive in part, since the scrub
-    /// matches whole keys (low finding security-3); failures are cut after scrubbing, as they leave this client.
-    /// </summary>
-    private static string Limit(string text) => text.Trim();
-
-    /// <summary>The failure's text, scrubbed of the key first and only then cut to a readable length.</summary>
-    private static string ScrubbedAndShort(string text, string apiKey)
-    {
-        var scrubbed = Redaction.Scrub(text, apiKey);
-        return scrubbed.Length > MaxErrorDetail + 40 ? scrubbed[..(MaxErrorDetail + 40)] + "…" : scrubbed;
-    }
-
-    /// <summary>Most of an error body worth reading; a larger one is cut (low finding security-4: bodies were read in full).</summary>
-    private const int MaxErrorBodyBytes = 64 * 1024;
-
-    /// <summary>The largest whole JSON answer read (a non-streamed completion of a very long answer stays well below).</summary>
-    private const int MaxWholeBodyBytes = 16 * 1024 * 1024;
-
-    /// <summary>Reads at most <paramref name="maxBytes"/> of the body as UTF-8; <paramref name="cut"/> says whether more was there.</summary>
     /// <summary>
     /// A turn's content: its text, or, with images (a model declaring image input, architecture §15.4), the text part followed
     /// by one <c>image_url</c> part per image as a base64 data URL (public URLs are refused by some services).
@@ -961,40 +680,5 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
 
         return parts;
-    }
-
-    internal static async Task<(string Text, bool Cut)> ReadAtMostAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
-    {
-        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var buffer = new byte[Math.Min(maxBytes + 1, 81920)];
-        using var collected = new MemoryStream();
-        int read;
-        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            collected.Write(buffer, 0, read);
-            if (collected.Length > maxBytes)
-            {
-                return (Decode(content, collected.GetBuffer(), maxBytes), true);
-            }
-        }
-
-        return (Decode(content, collected.GetBuffer(), (int)collected.Length), false);
-    }
-
-    /// <summary>As ReadAsStringAsync does (review 2026-11-14): the declared charset, else UTF-8, and a byte-order mark dropped.</summary>
-    private static string Decode(HttpContent content, byte[] bytes, int length)
-    {
-        System.Text.Encoding encoding;
-        try
-        {
-            encoding = content.Headers.ContentType?.CharSet is { Length: > 0 } charset ? System.Text.Encoding.GetEncoding(charset.Trim('"')) : System.Text.Encoding.UTF8;
-        }
-        catch (ArgumentException)
-        {
-            encoding = System.Text.Encoding.UTF8;
-        }
-
-        using var reader = new StreamReader(new MemoryStream(bytes, 0, length, writable: false), encoding, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
     }
 }

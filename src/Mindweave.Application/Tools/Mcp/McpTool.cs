@@ -158,7 +158,7 @@ public sealed class McpTool(McpServerConfig server, McpToolSetting setting, McpS
     public ToolRisk Risk => setting.Risk;
 
     /// <summary>Starting the server and the call each have their own limit (decision M11); this only backs them up.</summary>
-    public TimeSpan Timeout => options.StartTimeout + options.CallTimeout + TimeSpan.FromSeconds(5);
+    public TimeSpan Timeout => options.StartTimeoutFor(server) + options.CallTimeout + TimeSpan.FromSeconds(5);
 
     public string DeniedResult => McpMaterial.DeniedResult;
 

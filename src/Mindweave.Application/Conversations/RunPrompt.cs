@@ -22,9 +22,10 @@ public static class RunPrompt
     /// changes. Writing the English text (docs/design/bilingual-ui.md §5) left the Chinese text, and so the version, as it was.
     /// Version 4 (reply quality, Q6): the stop, refine, search-term and source lines, and naming an attachment without a
     /// number; what the app is moved to the answer instructions. Version 5 (search by meaning, step 3): the line for
-    /// search_conversations.
+    /// search_conversations. Version 6 (agent tuning, 2026-12-07): naming an attachment sent with the question is a line of
+    /// its own, with an example.
     /// </summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>What each built-in tool is for; a third-party tool is described by its own definition.</summary>
     private static string? UseOf(string tool) => tool switch
