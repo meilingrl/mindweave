@@ -88,7 +88,9 @@ public class RecapReturnUiTests
         Assert.Empty((await app.Services.GetRequiredService<IRecaps>().GetAsync(sibling, CancellationToken.None))!.Questions);
         await UiWait.UntilAsync(() => page.OpenQuestions.Select(q => q.Text).SequenceEqual(["早期火车有多快？"]));
 
-        // Archiving a conversation takes its questions off the page.
+        // Archiving a conversation takes its questions off the page. The question sent above is in a branch of root: archiving
+        // refuses an answer still running there, so it is waited for as stored first.
+        await UiWait.AnswersStoredAsync(app.Services.GetRequiredService<ConversationService>(), sibling);
         Assert.True((await app.Services.GetRequiredService<ConversationService>().ArchiveAsync(root, CancellationToken.None)).Archived);
         await UiWait.UntilAsync(() => page.OpenQuestions.Count == 0);
         window.Close();

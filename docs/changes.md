@@ -19,6 +19,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.24 · 2026-12-08
+
+- Fixed a recap test that archived a conversation while its branch's answer was still being written, which the archive refuses; it failed once on Linux CI on 0.8.22 and passed on rerun
+- Documents: STATUS.md corrected: the real-service checks ran on 2026-12-07 with the agent tuning (0.8.18), and your daily build is 0.8.17
+- Try: nothing to try; CI shows it
+- Not verified: Linux and Windows, until CI runs on this push
+
 ## 0.8.23 · 2026-12-08
 
 - Changed an imported branch that arrives with no messages of its own: it shows its branch header and “返回来源” (Return to source), like a branch you make yourself, and a structure-only share shows the path in the header (you chose it and passed the screenshots); an empty imported root still shows only its input box
