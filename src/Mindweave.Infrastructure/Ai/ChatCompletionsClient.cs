@@ -66,7 +66,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         // Tool calls arrive as fragments across many chunks (phase 2); they and the reasoning text are kept until the reply
         // finishes and then handed on whole, once.
         var calls = new ToolCallAccumulator();
-        var reasoning = new System.Text.StringBuilder();
+        var reasoning = new ReasoningAccumulator();
         while (true)
         {
             var data = await events.NextAsync(completed).ConfigureAwait(false);
@@ -93,7 +93,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             {
                 if (!completed)
                 {
-                    reasoning.Append(thought);
+                    reasoning.Append(thought, chunk.ReasoningField);
                 }
 
                 yield return new ChatStreamEvent.ReasoningDelta(thought);
@@ -130,7 +130,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
     /// requests reject it like one cut at the limit. Calls cut off at the limit (or by the filter) are not handed on: their
     /// arguments are not whole; the completion says one had started.
     /// </summary>
-    private static IEnumerable<ChatStreamEvent> Finish(string reason, ToolCallAccumulator calls, System.Text.StringBuilder reasoning)
+    private static IEnumerable<ChatStreamEvent> Finish(string reason, ToolCallAccumulator calls, ReasoningAccumulator reasoning)
     {
         var cut = reason is "length" or "content_filter";
         if (calls.Any && !cut)
@@ -369,10 +369,10 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
 
         // DeepSeek and Kimi refuse a tool loop whose earlier replies come back without their reasoning; OpenAI never
-        // returns any, so it never gets this field.
+        // returns any, so it never gets this field. It goes back in the field it came in (ReasoningAccumulator).
         if (turn.Role == ChatRole.Assistant && turn.Reasoning is { Length: > 0 } reasoning)
         {
-            message["reasoning_content"] = reasoning;
+            message[turn.ReasoningState == ReasoningField ? ReasoningField : ReasoningContentField] = reasoning;
         }
 
         return message;
@@ -421,11 +421,12 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
 
         var events = new List<ChatStreamEvent>();
-        var reasoning = new System.Text.StringBuilder();
-        if (message["reasoning_content"] is JsonValue thought && thought.TryGetValue<string>(out var t) && t.Length > 0)
+        var reasoning = new ReasoningAccumulator();
+        var (thought, field) = ReasoningOf(message);
+        if (thought is { Length: > 0 })
         {
-            reasoning.Append(t);
-            events.Add(new ChatStreamEvent.ReasoningDelta(t));
+            reasoning.Append(thought, field);
+            events.Add(new ChatStreamEvent.ReasoningDelta(thought));
         }
 
         if (message["content"] is JsonValue content && content.TryGetValue<string>(out var text) && text.Length > 0)
@@ -506,14 +507,14 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         // Reasoning models (Kimi, GLM; 2026-11-05) stream reasoning_content long before any content. It is passed on as it
         // arrives and kept for the tool calls of the reply, which some services need it back with.
-        var reasoning = delta?["reasoning_content"] is JsonValue thought && thought.TryGetValue<string>(out var t) ? t : null;
+        var (reasoning, reasoningField) = ReasoningOf(delta);
         var tools = ToolCallFragments(delta?["tool_calls"]);
         var finish = choice?["finish_reason"] is JsonValue reason && reason.TryGetValue<string>(out var r) ? r : null;
 
         // Usage comes on the last chunk (or a final chunk without choices); it is requested with stream_options.
         // Moonshot (Kimi) puts it inside the final choice instead (2026-11-05, real service).
         var usage = (obj["usage"] as JsonObject ?? choice?["usage"] as JsonObject) is { } counts ? UsageOf(counts) : null;
-        return new Chunk(text, reasoning, finish, usage, tools);
+        return new Chunk(text, reasoning, reasoningField, finish, usage, tools);
     }
 
     /// <summary>
@@ -560,7 +561,51 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
     }
 
     /// <summary>What one stream event carries.</summary>
-    private readonly record struct Chunk(string? Text, string? Reasoning, string? FinishReason, ChatStreamEvent.Usage? Usage, IReadOnlyList<ToolCallFragment>? ToolCalls);
+    private readonly record struct Chunk(string? Text, string? Reasoning, string ReasoningField, string? FinishReason, ChatStreamEvent.Usage? Usage, IReadOnlyList<ToolCallFragment>? ToolCalls);
+
+    /// <summary>The usual field for reasoning (DeepSeek, Kimi, GLM, Qwen).</summary>
+    private const string ReasoningContentField = "reasoning_content";
+
+    /// <summary>The field Ollama's compatibility layer and OpenRouter use instead.</summary>
+    private const string ReasoningField = "reasoning";
+
+    /// <summary>
+    /// The reasoning of a delta or a whole message, and the field it came in: <c>reasoning_content</c> when it has any,
+    /// otherwise <c>reasoning</c>. Never both: a relay that fills both with the same text would double it.
+    /// </summary>
+    private static (string? Text, string Field) ReasoningOf(JsonObject? holder)
+    {
+        var content = Text(holder?[ReasoningContentField]);
+        if (content is { Length: > 0 })
+        {
+            return (content, ReasoningContentField);
+        }
+
+        return Text(holder?[ReasoningField]) is { Length: > 0 } other ? (other, ReasoningField) : (content, ReasoningContentField);
+
+        static string? Text(JsonNode? value) => value is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    }
+
+    /// <summary>
+    /// The reasoning of one reply, kept for its tool calls, and the field it first came in. A reply whose reasoning came in
+    /// <c>reasoning</c> says so in <see cref="ChatStreamEvent.ToolCalls.ReasoningState"/>, so it goes back in that field;
+    /// <c>reasoning_content</c>, the usual one, needs no state.
+    /// </summary>
+    private sealed class ReasoningAccumulator
+    {
+        private readonly System.Text.StringBuilder _text = new();
+        private string? _field;
+
+        public void Append(string text, string field)
+        {
+            _field ??= field;
+            _text.Append(text);
+        }
+
+        public string? Text => _text.Length > 0 ? _text.ToString() : null;
+
+        public string? State => _field == ReasoningField ? ReasoningField : null;
+    }
 
     /// <summary>One piece of a tool call; <paramref name="Index"/> is null when the service gave none.</summary>
     private sealed record ToolCallFragment(int? Index, string? Id, string? Name, string? Arguments);
@@ -585,7 +630,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
             }
         }
 
-        public ChatStreamEvent.ToolCalls Build(System.Text.StringBuilder reasoning)
+        public ChatStreamEvent.ToolCalls Build(ReasoningAccumulator reasoning)
         {
             var used = new HashSet<string>(StringComparer.Ordinal);
             var calls = new List<ChatToolCall>(_calls.Count);
@@ -605,7 +650,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
                     : new ChatToolCall(unique, call.Name.ToString(), arguments, IsObject(arguments)));
             }
 
-            return new ChatStreamEvent.ToolCalls(calls, reasoning.Length > 0 ? reasoning.ToString() : null);
+            return new ChatStreamEvent.ToolCalls(calls, reasoning.Text) { ReasoningState = reasoning.State };
         }
 
         private void Add(ToolCallFragment fragment)

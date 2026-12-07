@@ -48,7 +48,7 @@ public sealed record ChatTurn(ChatRole Role, string Content, IReadOnlyList<ChatI
 
     /// <summary>
     /// What an adapter needs back with the tool calls of this turn to continue the same model's reasoning (the Messages
-    /// protocol's signed thinking blocks): opaque above the adapter, taken from <see cref="ChatStreamEvent.ToolCalls.ReasoningState"/>,
+    /// protocol's signed thinking blocks; for Chat Completions, the field the reasoning came in): opaque above the adapter, taken from <see cref="ChatStreamEvent.ToolCalls.ReasoningState"/>,
     /// held in memory for the run only (decision R10) and never sent to another model.
     /// </summary>
     public string? ReasoningState { get; init; }
