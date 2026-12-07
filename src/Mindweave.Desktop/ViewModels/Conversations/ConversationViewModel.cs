@@ -174,7 +174,10 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     [ObservableProperty]
     public partial string? SourceQuote { get; private set; }
 
-    /// <summary>The header says where this branch sits. An empty received conversation shows its input box and nothing else.</summary>
+    /// <summary>
+    /// The header says where this branch sits, for an empty received branch too (the owner, 2026-12-08). An empty received
+    /// root shows its input box and nothing else.
+    /// </summary>
     [ObservableProperty]
     public partial bool IsBranch { get; private set; }
 
@@ -837,7 +840,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         }
 
         IsUnexplored = IsReceived && content.Messages.Count == 0;
-        IsBranch = _source is not null && !IsUnexplored;
+        IsBranch = _source is not null;
         CanReturnToSource = _source?.SourceMessage is not null;
         ReturnHint = _source is { IsContinuation: true } ? UiText.ReturnToEndHint : UiText.ReturnToSourceHint;
         Composer.Placeholder = IsUnexplored ? UiText.AskInReceivedPlaceholder : IsReceived ? UiText.ContinueReceivedPlaceholder : UiText.AskPlaceholder;

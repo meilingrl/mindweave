@@ -126,7 +126,7 @@ A name from the file is stored as a title the user did not write (the automatic 
 - **After:** the app opens the first imported root conversation.
 - **The mark:** a conversation's details say which shared file it came from and when it was imported. There is no list of imports.
 - **A received conversation** shows its messages without the actions that would add to it (retry). Its input box says that the question continues in a conversation of the user's own; sending creates the continuation and opens it. A continuation's "return to where this left from" goes to the end of the received conversation.
-- **Empty conversations** are muted in the sidebar and hollow in the Mindweave page, with "not explored yet" in their details. Opening one shows the input box and nothing else; a branch without a source shows no "return to where this left from".
+- **Empty conversations** are muted in the sidebar and hollow in the Mindweave page, with "not explored yet" in their details. Opening one shows the input box, and for a branch its branch header (§10, 2a point 12); a branch without a source shows no "return to where this left from".
 - The dialog, the muted rows and the hollow dots wait for the owner's confirmation of their look.
 
 ## 6. Storage (one migration)
@@ -196,7 +196,7 @@ Each merge states how to try it, what was run and what was not verified.
 9. **"Everything is already here"** is said when every conversation of the file exists, in whatever workspace; the dialog then names the workspaces and offers only Close. A file that brings nothing only to the chosen workspace keeps its choice of workspaces, with Import unavailable.
 10. **A file dropped on an input box is an attachment**, as before. Anywhere else in the window one `.html` or `.htm` file is taken; more than one file, or another kind, is not. "Import…" offers the same kinds.
 11. **Links between conversations are not added by 2a.** A structure-only share has no summary to link; a link between two conversations that are both here is 2b's, with the rest of the links.
-12. **The page of an empty received conversation** has no branch header either. The user's own branch of one shows the path above it, without a sentence and without the way back.
+12. **The page of an empty received conversation** shows its branch header when it is a branch, as an empty branch of the user's own does (the owner, 2026-12-08): the path above it, and the sentence and "返回来源" when the file brought a source. An empty received root conversation has no header. The rest of the page stays as for any empty received conversation: the input box says that asking starts a conversation of the user's own, and there is no "new branch". The user's own branch of an empty received conversation shows the path above it, without a sentence and without the way back.
 
 ### Details settled while building 2b (builder's calls, 2026-11-26)
 
