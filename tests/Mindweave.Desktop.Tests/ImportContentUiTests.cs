@@ -261,26 +261,7 @@ public sealed class ImportContentUiTests : IDisposable
     [InlineData(false)]
     public async Task Returning_to_a_received_source_marks_the_sentence_only_with_an_anchor_this_app_can_use(bool usable)
     {
-        ExchangeDocument document;
-        ConversationId child;
-        await using (var sharer = DesktopHarness.Create())
-        {
-            var window = sharer.ShowWindow(1000, 700);
-            sharer.Client.Reply("蒸汽机车由**斯蒂芬森**改良。\n\n铁路随后在英国普及。");
-            var page = await sharer.StartWithConversationAsync(waitForTitle: true);
-            await UiWait.AnswersRenderedAsync(window);
-            await UiWait.UntilAsync(() => Answers(window) is [{ IsLayoutCurrent: true }]);
-            window.UpdateLayout();
-            var answer = Answers(window)[0];
-            var block = SourceAnchors.Blocks(answer.Renderer).Single(b => b.LayoutText.Contains("铁路随后", StringComparison.Ordinal));
-            (block.SelectionStart, block.SelectionEnd) = (0, "铁路随后".Length);
-            await page.CreateBranchAsync(answer.CaptureSelection()!);
-            child = Assert.IsType<ConversationViewModel>(sharer.Workbench.CurrentPage).Id;
-            var workspace = sharer.Workbench.CurrentWorkspace!.Id;
-            var source = await sharer.Services.GetRequiredService<IShares>().ReadAsync(workspace, CancellationToken.None);
-            document = await sharer.Services.GetRequiredService<IShareContents>().BuildAsync("火车", workspace, source, ShareSelection.Exploration(source.Parents, page.Id), SharedParts.Day, "0.7.0", CancellationToken.None);
-            window.Close();
-        }
+        var (document, child) = await ShareAnEmptyBranchAsync();
 
         var sent = document.Conversations.Single(c => c.Id == child);
         Assert.NotNull(sent.Content!.Source!.Anchor);
@@ -311,6 +292,48 @@ public sealed class ImportContentUiTests : IDisposable
         var again = await app.Services.GetRequiredService<IShares>().ReadAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None);
         var back = await app.Services.GetRequiredService<IShareContents>().BuildAsync("火车", app.Workbench.CurrentWorkspace!.Id, again, ShareSelection.Exploration(again.Parents, root.Id), SharedParts.Day, "0.7.0", CancellationToken.None);
         Assert.Equal(document.Conversations.Single(c => c.Id == child).Content!.Source, back.Conversations.Single(c => c.Id == child).Content!.Source);
+    }
+
+    /// <summary>
+    /// The owner, 2026-12-08: a received branch nobody asked in shows where it sits and the way back, as an empty branch of
+    /// the user's own does. The rest stays as for any empty received conversation (§10, 2a point 12).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task An_empty_received_branch_shows_its_header_and_returns_to_its_source()
+    {
+        var (document, child) = await ShareAnEmptyBranchAsync();
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1000, 700);
+        await app.StartWithWorkspaceAsync("历史");
+        await ImportAsync(app, document);
+        var branch = await OpenConversationAsync(app, child);
+        window.UpdateLayout();
+
+        Assert.True(branch.IsUnexplored);
+        Assert.Empty(branch.Messages);
+        Assert.True(Find<Border>(window, "BranchHeader").IsEffectivelyVisible);
+        var parent = Assert.Single(branch.Lineage);
+        var quote = Find<TextBlock>(window, "QuoteText");
+        Assert.Equal((true, "铁路随后"), (quote.IsEffectivelyVisible, quote.Text));
+        var back = Find<Button>(window, "ReturnButton");
+        Assert.True(back.IsEffectivelyVisible);
+        Assert.Equal(UiText.ReturnToSourceHint, ToolTip.GetTip(back));
+
+        // Still unexplored: asking starts a branch of the user's own, so there is no "new branch" beside it.
+        Assert.Equal(UiText.AskInReceivedPlaceholder, branch.Composer.Placeholder);
+        Assert.False(Find<Button>(window, "ContinueInBranchButton").IsEffectivelyVisible);
+        Screenshots.Capture(window, "empty-received-branch");
+
+        Assert.True(back.Command!.CanExecute(back.CommandParameter));
+        back.Command.Execute(back.CommandParameter);
+        var root = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await root.Loaded;
+        await CurrentView(window).Restored;
+
+        Assert.Equal(parent.Id, root.Id);
+        Assert.Null(root.SourceNotice);
+        Assert.Single(CurrentView(window).GetVisualDescendants().OfType<MarkdownTextBlock>(), b => b.Highlights.TryGetValue("branch-source", out _));
+        Screenshots.Capture(window, "empty-received-branch-returned");
     }
 
     /// <summary>§4: an anchor from a file can say anything; returning then goes to the answer, and sharing again works.</summary>
@@ -396,6 +419,28 @@ public sealed class ImportContentUiTests : IDisposable
         var source = await app.Services.GetRequiredService<IShares>().ReadAsync(workspace, CancellationToken.None);
         var back = await app.Services.GetRequiredService<IShareContents>().BuildAsync("深", workspace, source, ShareSelection.Exploration(source.Parents, root.Id), SharedParts.Day, "0.7.0", CancellationToken.None);
         Assert.Contains("深处", SharePage.Format(back, app.Services.GetRequiredService<IShareMarkdown>()), StringComparison.Ordinal);
+    }
+
+    /// <summary>The sharer makes a branch from a sentence, asks nothing in it, and shares the exploration with content.</summary>
+    private static async Task<(ExchangeDocument Document, ConversationId Child)> ShareAnEmptyBranchAsync()
+    {
+        await using var sharer = DesktopHarness.Create();
+        var window = sharer.ShowWindow(1000, 700);
+        sharer.Client.Reply("蒸汽机车由**斯蒂芬森**改良。\n\n铁路随后在英国普及。");
+        var page = await sharer.StartWithConversationAsync(waitForTitle: true);
+        await UiWait.AnswersRenderedAsync(window);
+        await UiWait.UntilAsync(() => Answers(window) is [{ IsLayoutCurrent: true }]);
+        window.UpdateLayout();
+        var answer = Answers(window)[0];
+        var block = SourceAnchors.Blocks(answer.Renderer).Single(b => b.LayoutText.Contains("铁路随后", StringComparison.Ordinal));
+        (block.SelectionStart, block.SelectionEnd) = (0, "铁路随后".Length);
+        await page.CreateBranchAsync(answer.CaptureSelection()!);
+        var child = Assert.IsType<ConversationViewModel>(sharer.Workbench.CurrentPage).Id;
+        var workspace = sharer.Workbench.CurrentWorkspace!.Id;
+        var source = await sharer.Services.GetRequiredService<IShares>().ReadAsync(workspace, CancellationToken.None);
+        var document = await sharer.Services.GetRequiredService<IShareContents>().BuildAsync("火车", workspace, source, ShareSelection.Exploration(source.Parents, page.Id), SharedParts.Day, "0.7.0", CancellationToken.None);
+        window.Close();
+        return (document, child);
     }
 
     private async Task<ImportViewModel> OpenAsync(DesktopHarness app, ExchangeDocument document)
