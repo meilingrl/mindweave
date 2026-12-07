@@ -20,14 +20,22 @@ public class InterfaceFontsTests
 
     /// <summary>
     /// A Han character in the interface font, under a Japanese culture where a system fallback would pick a Japanese
-    /// face, comes from the first face of the list this machine has (PingFang SC on macOS, Microsoft YaHei UI on Windows).
+    /// face, comes from the first face of the list this machine has (PingFang SC on macOS, Microsoft YaHei UI on Windows,
+    /// Noto Sans CJK SC on Linux).
     /// </summary>
+    /// <remarks>
+    /// Whether a face is here is asked of the face itself: a name the system lacks still gives a typeface, the default
+    /// one under its own family name, and once asked for it is also listed in <see cref="FontManager.SystemFonts"/>
+    /// (CI on Linux and Windows, 0.8.19), so that list cannot tell.
+    /// </remarks>
     [AvaloniaFact]
     public void A_chinese_character_the_interface_font_lacks_comes_from_the_first_installed_chinese_face()
     {
         var fonts = FontManager.Current;
-        var installed = fonts.SystemFonts.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var first = InterfaceFonts.Chinese.FirstOrDefault(installed.Contains);
+        var first = InterfaceFonts.Chinese.FirstOrDefault(name =>
+            fonts.TryGetGlyphTypeface(new Typeface(name), out var face)
+            && string.Equals(face.FamilyName, name, StringComparison.OrdinalIgnoreCase)
+            && face.CharacterToGlyphMap.ContainsGlyph('骨'));
         Assert.SkipWhen(first is null, "None of the Chinese faces is installed here.");
         Assert.True(fonts.TryMatchCharacter('骨', FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, new FontFamily("fonts:Inter#Inter"), CultureInfo.GetCultureInfo("ja-JP"), out var typeface));
         Assert.Equal(first, typeface.FontFamily.Name, StringComparer.OrdinalIgnoreCase);

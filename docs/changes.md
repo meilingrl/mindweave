@@ -19,6 +19,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.20 · 2026-12-07
+
+- Fixed the interface font test, which expected the Mac's PingFang SC on every machine; CI on 0.8.19 showed the app choosing Microsoft YaHei UI on Windows and Noto Sans CJK SC on Linux, as intended
+- Try: nothing to try; CI on Linux and Windows shows it
+- Not verified: Linux and Windows, until CI runs on this push
+
 ## 0.8.19 · 2026-12-07
 
 - Changed four faint colours to at least 4.5:1 contrast: placeholders now draw at full opacity in their own colour, the recommended question in an empty input is darker in dark mode, and the dark primary button's hover is darker than at rest (health check a11y-i18n-5; you passed the comparison sheets)
