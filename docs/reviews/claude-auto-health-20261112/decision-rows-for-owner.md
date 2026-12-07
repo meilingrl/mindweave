@@ -4,6 +4,16 @@ Source: the 44 rows marked 待决定 in "需要设计、迁移或你的决定（
 
 In short: of the 44 rows, 26 are already solved, 4 go to the performance line, 6 are worth doing before 1.0.0 and 8 can wait. Two of the six need your answer (A1, A3); the other four need none (B), and two of those are done in 0.8.13. A2, A4 and A5 are the three questions from the code findings.
 
+## Your answers (2026-12-07)
+
+- **A1 contrast:** yes. Done in a787508, with TextContrastTests; the dark suggestion colour (4.3:1 on the input) was raised with the placeholder, as the same kind of text.
+- **A2 Chinese font across the interface:** yes. Done in b7dd808: Chinese everywhere comes from the answers' list, Latin stays Inter. On macOS nothing changes; it shows on Windows and Linux.
+- **A3 Mac build for others:** 1.0.0 does not ship a notarized macOS build; other people install it through GitHub.
+- **A4 C1-5 step 2:** yes. Done in 641bb5e; the dialogs are pixel-identical before and after.
+- **A5 architecture §16:** approved. Reworded in 0e5fc6d.
+
+The look of A1 and A2 counts as done once you confirm the screenshots.
+
 ## A. Your answers needed (recommendation first)
 
 1. **Contrast of a few colours (a11y-i18n-5).** Main text passes easily (about 17:1). Four colours fail: the light placeholder in every text box (2.5:1), the light recommended question in the composer (3.2:1), the dark primary button's hover, which is lighter than at rest (3.4:1), and the dark placeholder (3.6:1). **Recommend:** raise those four to at least 4.5:1 (light placeholder and ghost text about #7A746F, dark placeholder about #8A93A3, dark hover darker than rest, about #4F67D9), add one contrast test, and leave the near misses (4.0 to 4.8:1). You see before/after screenshots first. Size S.

@@ -92,7 +92,7 @@ Each finding ends with the challenger's strongest objection and a settled part: 
 | C2-1 | Done: the failed request, then the composing state | aa162c3, 3a8fdd7 |
 | C3-4 | Done | 1730c9a |
 | C4-2 | Done | d1c6b88 |
-| C4-3 | Done: P2-1 and P2-2, the read-back (D-050), the checked JSON values once, the shared rules once (`ExchangeRules`). Left: architecture §16 still says "one importer", a wording for you | 45f2747, 95260ae, 19d62b6 |
+| C4-3 | Done: P2-1 and P2-2, the read-back (D-050), the checked JSON values once, the shared rules once (`ExchangeRules`), and architecture §16 reworded (confirmed by you, 2026-12-07) | 45f2747, 95260ae, 19d62b6, 0e5fc6d |
 | C2-2 | Done | f1760bf, 8aa6d89 |
 | C2-3 | Open, with the agent line (2026-12-07) | |
 | C1-1 | Done | d8f59a7, 37225bd |
@@ -102,7 +102,7 @@ Each finding ends with the challenger's strongest objection and a settled part: 
 | C3-6 | Done | c4d4833 |
 | C1-4 | Done | 0f3fe5d |
 | C4-5, C3-3 | Done | 42dbeb9 |
-| C1-5 | Step 1 done: one list of the window's dialogs, which the language switch asks. Step 2, the four inline dialogs as views of their own, changes no behaviour and waits for your look | 220d8b0 |
+| C1-5 | Done: one list of the window's dialogs, which the language switch asks; the four inline dialogs are views of their own, pixel-identical before and after | 220d8b0, 641bb5e |
 | C3-1 | Open, with the performance line | |
 | C3-2 | Done | 6727a48 |
 | C3-5 | Done | a24d926, a536559 |

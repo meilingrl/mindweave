@@ -8,7 +8,7 @@
 
 修完后另做了一次独立审查，确认的 10 处问题已在同一分支改正并补了测试（编码与 BOM、模型列表限长、请求号限长、Network 页删除后留在原区、只有 `.restoring` 才阻止新建数据库、失败升级保留刚做的备份、保留 ZWNJ、管道权限异常、日志写入器释放、关机时入队的竞态、Linux 打开器回退）。
 
-2026-12-07：快速修复表逐条对照当时的代码，没有“待做”了。还没做的两条：gap-branch-anchor-8 转给性能线，cross-platform-9 会改变界面字体，等你看过再定。
+2026-12-07：快速修复表逐条对照当时的代码，没有“待做”了。还没做的两条：gap-branch-anchor-8 转给性能线，cross-platform-9 会改变界面字体，等你看过再定（你当天同意，已修 b7dd808）。
 
 ## 快速修复（限时一天，按影响排序处理）
 
@@ -75,7 +75,7 @@
 | maintainability-7 | GenerationCoordinator._live never pruned | Same as performance-8. | UX | 已修 449f141 |
 | cross-platform-3 | Relaunch during shutdown acked then exits | Don't ack once releasing. | UX | 已修 9460caf |
 | cross-platform-8 | Trailing separator in data-dir override | TrimEndingDirectorySeparator. | UX | 已修 6c43cee |
-| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 待你决定（2026-12-07）：全界面的中文字体都会变，先看截图 |
+| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 已修 b7dd808：全界面的中文都按回答的简体中文字体列表取字形，拉丁字母仍是 Inter（你 2026-12-07 同意；样子待你看截图确认） |
 | dependencies-6 | RenderProfile hard-codes LiveMarkdown version | Test profile matches assembly version. | UX | 已修 b16b001 |
 | gap-native-interop-7 | Disk probe misclassifies read-only/quota on Unix | Map EROFS/EDQUOT per OS. | UX | 已修 801b65d |
 | concurrency-8 | Debounce timers fire after dispose | Disposed flag in continuations. | dev | 已修 b72bc84 |
@@ -137,7 +137,7 @@
 | gap-summary-7 | Network load writes per node; stale places after discard | Store method + dirty-layout policy. | UX | 已解决 4fc8d17、19463c3：按节点布局已取消（D-035、D-038） |
 | gap-summary-9 | Same-name disambiguation never re-evaluated | Re-check policy. | UX | 1.0 后：不丢内容，改名即可；与 gap-unprompted-3 一起做一次小改动 |
 | gap-branch-anchor-5 | Table/list/code quotes lose structure | Quote format product choice. | UX | 1.0 后：模型仍拿到完整原回答；引用格式是以后的产品改动 |
-| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 1.0 前做，待你决定（A1）：四种颜色提到 4.5:1 以上，先看截图 |
+| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 已修 a787508：占位文字、推荐问题和深色主按钮悬停都到 4.5:1 以上，TextContrastTests 检查（你 2026-12-07 同意；样子待你看截图确认） |
 | a11y-i18n-6 | Every conversation row is a Tab stop | Keyboard model for sidebar. | UX | 1.0 后：等性能线的侧栏改造（performance-3） |
 | a11y-i18n-7 | Multi-select rows distinguished by tint only | Owner-approved look 2026-11-05. | UX | 已解决 31b33d1：选中的侧栏行带勾（0.8.8） |
 | a11y-i18n-8 | No reduced-motion / high-contrast preference | Per-OS query + settings toggle. | UX | 1.0 后：动画短且只是装饰；以后在设置里加开关 |
@@ -146,7 +146,7 @@
 | performance-5 | Page reload double-reads; hidden pages reload | Lazy reload policy. | UX | 转给性能线 |
 | performance-7 | Cascading delete copies whole DB; backups never pruned | D-005 decision; retention is owner's call. | UX | 转给性能线 |
 | performance-9 | Checkpoints rewrite whole answer each second | Storage format change. | UX | 转给性能线 |
-| cross-platform-4 | macOS no .app bundle/icon/signature | Packaging deferred. | UX | 1.0 前定，待你决定（A3）：先定 1.0 是否发布 macOS 版；自己的 Mac 已有签名的 .app |
+| cross-platform-4 | macOS no .app bundle/icon/signature | Packaging deferred. | UX | 已决定（2026-12-07）：1.0 不发布经过公证的 macOS 版，别人从 GitHub 安装；自己的 Mac 已有签名的 .app |
 | cross-platform-7 | Windows second launch can't take foreground | Needs Windows test first. | UX | 已修 66e3321（0.8.13）：第二个进程发信号前调用 AllowSetForegroundWindow；还要在 Windows 手测 |
 | gap-native-interop-1 | Keychain read blocks, no timeout | Security behaviour change. | UX | 已解决 197bc78：每次密钥库调用 30 秒后放弃，给出可读提示 |
 | storage-8 | data-model.md out of step with schema | Doc on main; owner approves. | dev | 已解决 a9b8f1e：data-model.md 与架构规则一致；迁移表补到 v31（5a09755） |
