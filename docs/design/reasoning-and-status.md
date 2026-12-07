@@ -13,7 +13,7 @@ Basis: the user's plan of 2026-11-20, step 1 (how reasoning is presented and how
 | Several rounds | The reasoning of each model request in a run is joined in order, separated by a blank line |
 | Memory | Only in the answer in progress (`LiveAnswer`); at most the last 20,000 characters are kept, and earlier parts are dropped, with “…” marked at the start |
 | Not saved | Not written to the database and not put into the answer's blocks, so it does not go into branches, summaries, titles, context, exports or sharing; no migration needed. Cleared when the answer ends |
-| Sending back | R10 is unchanged: within the same run it is sent back to the service with the tool calls (`reasoning_content`), regardless of display |
+| Sending back | R10 is unchanged: within the same run it is sent back to the service with the tool calls (in Chat Completions, in the field it came in: `reasoning_content`, or `reasoning`), regardless of display |
 | Switching pages | When the user leaves while an answer is in progress and comes back, the reasoning received so far is still read from `LiveAnswer` |
 
 ## 2. One set of statuses

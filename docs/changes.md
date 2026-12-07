@@ -19,6 +19,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.21 · 2026-12-08
+
+- Fixed reasoning from Ollama and OpenRouter being dropped: Chat Completions reads the `reasoning` field when `reasoning_content` is absent, never both, so the reasoning fold shows for a local deepseek-r1; reasoning goes back with tool calls in the field it came in
+- Documents: architecture §15.12 and the run, reasoning and capability designs name both fields (confirmed by you); the Windows hand test of 0.8.19 passed
+- Try: on a machine with Ollama, ask a thinking model such as deepseek-r1 a question: the reasoning fold shows
+- Not verified: a real Ollama run; whether Ollama and OpenRouter accept reasoning sent back with tool calls; Windows, until CI runs on this push
+
 ## 0.8.20 · 2026-12-07
 
 - Fixed the interface font test, which expected the Mac's PingFang SC on every machine; CI on 0.8.19 showed the app choosing Microsoft YaHei UI on Windows and Noto Sans CJK SC on Linux, as intended

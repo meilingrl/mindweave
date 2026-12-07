@@ -912,6 +912,90 @@ public class ChatCompletionsClientTests
         Assert.Equal(GenerationErrorKind.InvalidResponse, error.Kind);
     }
 
+    [Fact]
+    public async Task Reasoning_in_the_reasoning_field_is_read_as_ollama_streams_it()
+    {
+        // Ollama's compatibility layer (and OpenRouter) put the reasoning in delta.reasoning, with an empty content beside it.
+        var sse = Chunk("{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"用户要\"}")
+            + Chunk("{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"代码。\"}")
+            + Chunk("{\"role\":\"assistant\",\"content\":\"```python\\n\"}")
+            + Chunk("{\"role\":\"assistant\",\"content\":\"print(1)\\n```\"}")
+            + "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+
+        var events = await Collect(Client(_ => Sse(sse)));
+
+        Assert.Equal(["用户要", "代码。"], events.OfType<ChatStreamEvent.ReasoningDelta>().Select(e => e.Text));
+        Assert.Equal("```python\nprint(1)\n```", string.Concat(events.OfType<ChatStreamEvent.TextDelta>().Select(e => e.Text)));
+        Assert.Equal(new ChatStreamEvent.Completed(false), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
+    }
+
+    [Fact]
+    public async Task A_whole_answer_with_reasoning_in_the_reasoning_field_is_read()
+    {
+        const string body = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"答\",\"reasoning\":\"想想\"},\"finish_reason\":\"stop\"}]}";
+
+        var events = await Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") }));
+
+        Assert.Equal(new ChatStreamEvent.ReasoningDelta("想想"), Assert.Single(events.OfType<ChatStreamEvent.ReasoningDelta>()));
+        Assert.Equal("答", Assert.Single(events.OfType<ChatStreamEvent.TextDelta>()).Text);
+    }
+
+    [Fact]
+    public async Task Reasoning_sent_in_both_fields_is_read_once_from_reasoning_content()
+    {
+        // A relay that copies the reasoning into both fields: reasoning_content wins, the other is never added to it.
+        var sse = Chunk("{\"reasoning_content\":\"要查\",\"reasoning\":\"要查\"}")
+            + Chunk("{\"reasoning_content\":\"笔记。\",\"reasoning\":\"笔记。\"}")
+            + Chunk("{\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"{}\"}}]}")
+            + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n";
+        const string body = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"reasoning_content\":\"想想\",\"reasoning\":\"想想\","
+            + "\"tool_calls\":[{\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"f\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}";
+
+        var streamed = await Collect(Client(_ => Sse(sse)));
+        var whole = await Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") }));
+
+        Assert.Equal(["要查", "笔记。"], streamed.OfType<ChatStreamEvent.ReasoningDelta>().Select(e => e.Text));
+        var calls = Assert.Single(streamed.OfType<ChatStreamEvent.ToolCalls>());
+        Assert.Equal(("要查笔记。", (string?)null), (calls.Reasoning, calls.ReasoningState));
+        Assert.Equal(new ChatStreamEvent.ReasoningDelta("想想"), Assert.Single(whole.OfType<ChatStreamEvent.ReasoningDelta>()));
+        var wholeCalls = Assert.Single(whole.OfType<ChatStreamEvent.ToolCalls>());
+        Assert.Equal(("想想", (string?)null), (wholeCalls.Reasoning, wholeCalls.ReasoningState));
+    }
+
+    [Theory]
+    [InlineData("reasoning", true)]
+    [InlineData("reasoning_content", true)]
+    [InlineData("reasoning", false)]
+    [InlineData("reasoning_content", false)]
+    public async Task Reasoning_goes_back_with_the_tool_calls_in_the_field_it_came_in(string field, bool streamed)
+    {
+        // First request: the reasoning and a call, streamed or whole. Second request: the run hands both back (as
+        // AnswerRunner does: Reasoning and ReasoningState from the ToolCalls event onto the assistant turn).
+        var sse = Chunk($"{{\"{field}\":\"先搜索。\"}}")
+            + Chunk("{\"tool_calls\":[{\"index\":0,\"id\":\"call_a\",\"function\":{\"name\":\"search_notes\",\"arguments\":\"{}\"}}]}")
+            + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n";
+        var body = $"{{\"choices\":[{{\"message\":{{\"role\":\"assistant\",\"content\":null,\"{field}\":\"先搜索。\","
+            + "\"tool_calls\":[{\"id\":\"call_a\",\"type\":\"function\",\"function\":{\"name\":\"search_notes\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}";
+        var first = await CollectRequest(
+            Client(_ => streamed ? Sse(sse) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") }),
+            new ChatRequest(Model, [new ChatTurn(ChatRole.User, "找笔记")]) { Tools = Tools });
+        var asked = Assert.Single(first.OfType<ChatStreamEvent.ToolCalls>());
+
+        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        ChatTurn[] turns =
+        [
+            new(ChatRole.User, "找笔记"),
+            new(ChatRole.Assistant, string.Empty) { ToolCalls = asked.Calls, Reasoning = asked.Reasoning, ReasoningState = asked.ReasoningState },
+            new(ChatRole.Tool, "两条结果") { ToolCallId = "call_a" },
+        ];
+        await CollectRequest(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()), new ChatRequest(Model, turns) { Tools = Tools });
+
+        var sent = JsonNode.Parse(handler.Requests.Single().Body)!["messages"]![1]!.AsObject();
+        var other = field == "reasoning" ? "reasoning_content" : "reasoning";
+        Assert.Equal("先搜索。", sent[field]!.GetValue<string>());
+        Assert.False(sent.ContainsKey(other));
+    }
+
     private static string Chunk(string delta) => $"data: {{\"choices\":[{{\"delta\":{delta}}}]}}\n\n";
 
     private static async Task<List<ChatStreamEvent>> CollectRequest(ChatCompletionsClient client, ChatRequest request)

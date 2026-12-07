@@ -105,7 +105,7 @@ Sources: [Chat API](https://docs.siliconflow.cn/cn/api-reference/chat-completion
 
 ### 3.9 Ollama (`http://localhost:11434/v1`)
 
-The compatibility layer supports images (**base64 only**) and `tools` (`tool_choice` is not supported), but this depends on the models installed locally. The native `POST /api/show` returns `capabilities` (`vision`, `tools`, `thinking`). The current prefill is all off; later it can read `/api/show`. It runs locally and is free, so it can be verified directly.
+The compatibility layer supports images (**base64 only**) and `tools` (`tool_choice` is not supported), but this depends on the models installed locally. The native `POST /api/show` returns `capabilities` (`vision`, `tools`, `thinking`). A thinking model thinks by default and its reasoning comes in `reasoning` (`delta.reasoning` when streamed, `message.reasoning` otherwise), not `reasoning_content`; the adapter reads either (2026-12-07). The current prefill is all off; later it can read `/api/show`. It runs locally and is free, so it can be verified directly.
 Sources: [OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility.md), [Context length](https://docs.ollama.com/context-length), [API](https://github.com/ollama/ollama/blob/main/docs/api.md).
 
 ## 4. To verify with real calls (paid; the user decides)
