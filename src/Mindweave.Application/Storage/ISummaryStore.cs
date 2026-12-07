@@ -14,7 +14,14 @@ public sealed record SummaryVersionHead(SummaryVersionId Id, int Seq, string Tit
 /// A node with its current version's head and what its markers need, for lists and the conversation header.
 /// <paramref name="SourceArchived"/>: the source conversation is hidden by an archive (the node stays, marked).
 /// </summary>
-public sealed record SummaryEntry(SummaryNode Node, SummaryVersionHead Current, SummaryMarkers Markers, bool SourceArchived = false);
+public sealed record SummaryEntry(SummaryNode Node, SummaryVersionHead Current, SummaryMarkers Markers, bool SourceArchived = false)
+{
+    /// <summary>
+    /// The branches the current version covers (requirements §10.10.6); empty for a version of the conversation alone. Their
+    /// new content can turn on the later-content marker, so a page that shows it follows them.
+    /// </summary>
+    public IReadOnlyList<ConversationId> CoveredBranches { get; init; } = [];
+}
 
 /// <summary>
 /// Everything a summary page shows for one node. <paramref name="LaterInBranches"/>: the current version covers branches and

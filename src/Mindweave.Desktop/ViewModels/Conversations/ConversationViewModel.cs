@@ -115,10 +115,11 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
             ModelPicker = new ModelPicker(models, dispatcher),
         };
         Composer.Waiting = new Quotes.WaitingQuotesOffer(pendingQuotes, dispatcher, Composer);
-        _conversations.ConversationChanged += OnConversationChanged;
-        _conversations.ModelChanged += OnModelChanged;
         // Before the first storage state is taken: a page opened while storage is paused tells the summary part at once.
         Summary = new ConversationSummaryPanel(Id, summaries, _navigator, () => IsStorageBlocked, () => _disposed, failures);
+        _conversations.ConversationChanged += OnConversationChanged;
+        _conversations.VisibilityChanged += OnVisibilityChanged;
+        _conversations.ModelChanged += OnModelChanged;
         _storage.Changed += OnStorageStateChanged;
         IsStorageBlocked = _storage.IsBlocked;
         Composer.IsStoragePaused = IsStorageBlocked;
@@ -611,6 +612,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         _disposed = true;
         UpdateTicking();
         _conversations.ConversationChanged -= OnConversationChanged;
+        _conversations.VisibilityChanged -= OnVisibilityChanged;
         _conversations.ModelChanged -= OnModelChanged;
         Composer.WebSearch?.Dispose();
         Composer.ModelPicker?.Dispose();
@@ -773,8 +775,21 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     private void OnConversationChanged(object? sender, ConversationId changed)
     {
         // Raised on worker threads; the throttle marshals the reload to the UI thread. Ancestors (titles shown
-        // above) and branches (entries under answers) count as this page's content.
-        if (!_disposed && (changed == Id || Volatile.Read(ref _related).Contains(changed)))
+        // above) and branches (entries under answers) count as this page's content, and so do the branches its summary
+        // covers at any depth: their new content or new branches can turn on the summary's “有后续” (§10.10.6).
+        if (!_disposed && (changed == Id || Volatile.Read(ref _related).Contains(changed) || Summary.CoveredBranches.Contains(changed)))
+        {
+            _reload.Request();
+        }
+    }
+
+    /// <summary>
+    /// Archived, restored, deleted or imported. A branch under one the summary covers may have come or gone without a change
+    /// to any conversation this page follows, and the summary counts it (§10.10.6); rare enough to reload for any.
+    /// </summary>
+    private void OnVisibilityChanged(object? sender, IReadOnlyList<ConversationId> changed)
+    {
+        if (!_disposed && Summary.CoveredBranches.Count > 0)
         {
             _reload.Request();
         }
