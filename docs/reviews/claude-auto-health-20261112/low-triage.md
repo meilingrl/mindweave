@@ -75,7 +75,7 @@
 | maintainability-7 | GenerationCoordinator._live never pruned | Same as performance-8. | UX | 已修 449f141 |
 | cross-platform-3 | Relaunch during shutdown acked then exits | Don't ack once releasing. | UX | 已修 9460caf |
 | cross-platform-8 | Trailing separator in data-dir override | TrimEndingDirectorySeparator. | UX | 已修 6c43cee |
-| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 已修 b7dd808：全界面的中文都按回答的简体中文字体列表取字形，拉丁字母仍是 Inter（你 2026-12-07 同意；样子待你看截图确认） |
+| cross-platform-9 | Only answer text pins a Chinese font | Apply CJK font list app-wide. | UX | 已修 b7dd808：全界面的中文都按回答的简体中文字体列表取字形，拉丁字母仍是 Inter（你 2026-12-07 同意，看过前后对比截图后认可：“Looks good”） |
 | dependencies-6 | RenderProfile hard-codes LiveMarkdown version | Test profile matches assembly version. | UX | 已修 b16b001 |
 | gap-native-interop-7 | Disk probe misclassifies read-only/quota on Unix | Map EROFS/EDQUOT per OS. | UX | 已修 801b65d |
 | concurrency-8 | Debounce timers fire after dispose | Disposed flag in continuations. | dev | 已修 b72bc84 |
@@ -137,7 +137,7 @@
 | gap-summary-7 | Network load writes per node; stale places after discard | Store method + dirty-layout policy. | UX | 已解决 4fc8d17、19463c3：按节点布局已取消（D-035、D-038） |
 | gap-summary-9 | Same-name disambiguation never re-evaluated | Re-check policy. | UX | 1.0 后：不丢内容，改名即可；与 gap-unprompted-3 一起做一次小改动 |
 | gap-branch-anchor-5 | Table/list/code quotes lose structure | Quote format product choice. | UX | 1.0 后：模型仍拿到完整原回答；引用格式是以后的产品改动 |
-| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 已修 a787508、46c4425：占位文字（改为不透明绘制）、推荐问题和深色主按钮悬停都到 4.5:1 以上，TextContrastTests 按实际绘制检查（你 2026-12-07 同意；样子待你看截图确认） |
+| a11y-i18n-5 | Light-theme text colours fail WCAG AA | Palette change needs owner approval vs prototypes. | UX | 已修 a787508、46c4425：占位文字（改为不透明绘制）、推荐问题和深色主按钮悬停都到 4.5:1 以上，TextContrastTests 按实际绘制检查（你 2026-12-07 同意，看过前后对比截图后认可：“Looks good”） |
 | a11y-i18n-6 | Every conversation row is a Tab stop | Keyboard model for sidebar. | UX | 1.0 后：等性能线的侧栏改造（performance-3） |
 | a11y-i18n-7 | Multi-select rows distinguished by tint only | Owner-approved look 2026-11-05. | UX | 已解决 31b33d1：选中的侧栏行带勾（0.8.8） |
 | a11y-i18n-8 | No reduced-motion / high-contrast preference | Per-OS query + settings toggle. | UX | 1.0 后：动画短且只是装饰；以后在设置里加开关 |

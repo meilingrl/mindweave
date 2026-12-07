@@ -12,7 +12,7 @@ In short: of the 44 rows, 26 are already solved, 4 go to the performance line, 6
 - **A4 C1-5 step 2:** yes. Done in 641bb5e; the dialogs are pixel-identical before and after.
 - **A5 architecture §16:** approved. Reworded in 0e5fc6d.
 
-The look of A1 and A2 counts as done once you confirm the screenshots.
+You approved the before/after comparison sheets for A1, A2 and A4 ("Looks good", 2026-12-07), so their look is confirmed.
 
 ## A. Your answers needed (recommendation first)
 
