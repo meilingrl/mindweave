@@ -6,7 +6,7 @@ In short: of the 44 rows, 26 are already solved, 4 go to the performance line, 6
 
 ## Your answers (2026-12-07)
 
-- **A1 contrast:** yes. Done in a787508, with TextContrastTests; the dark suggestion colour (4.3:1 on the input) was raised with the placeholder, as the same kind of text.
+- **A1 contrast:** yes. Done in a787508 and 46c4425, with TextContrastTests. Fluent drew the placeholder at half opacity (1.5:1 light, 1.9:1 dark as drawn), so it is now drawn at full opacity in its new colour; the dark suggestion colour (4.3:1 on the input) was raised with the placeholder, as the same kind of text.
 - **A2 Chinese font across the interface:** yes. Done in b7dd808: Chinese everywhere comes from the answers' list, Latin stays Inter. On macOS nothing changes; it shows on Windows and Linux.
 - **A3 Mac build for others:** 1.0.0 does not ship a notarized macOS build; other people install it through GitHub.
 - **A4 C1-5 step 2:** yes. Done in 641bb5e; the dialogs are pixel-identical before and after.
