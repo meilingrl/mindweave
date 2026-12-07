@@ -22,6 +22,6 @@ public static class TestAppBuilder
         Views.WeavingIndicator.Animates = false;
         // Nothing fades or slides: every frame and every layout read shows a settled state.
         Views.Motion.Enabled = false;
-        return AppBuilder.Configure<App>().UseSkia().WithInterFont().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        return AppBuilder.Configure<App>().UseSkia().WithInterfaceFonts().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 }

@@ -82,7 +82,7 @@ internal static class Program
     {
         try
         {
-            AppBuilder.Configure(() => new App(startupFailure: message)).UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);
+            AppBuilder.Configure(() => new App(startupFailure: message)).UsePlatformDetect().WithInterfaceFonts().StartWithClassicDesktopLifetime(args);
         }
 #pragma warning disable CA1031 // Even the window failed: the console line written before is all there is.
         catch (Exception)
@@ -94,10 +94,10 @@ internal static class Program
     }
 
     /// <summary>Used by the Avalonia previewer; the real entry point passes a host.</summary>
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterfaceFonts();
 
     private static AppBuilder BuildAvaloniaApp(AppHost host) =>
-        AppBuilder.Configure(() => new App(host)).UsePlatformDetect().WithInterFont();
+        AppBuilder.Configure(() => new App(host)).UsePlatformDetect().WithInterfaceFonts();
 
 #pragma warning disable CA1848 // Crash path: a plain call is clearer than a source-generated delegate.
     private static void LogCrash(AppSession session, Exception? exception)
