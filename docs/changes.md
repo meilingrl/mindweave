@@ -19,6 +19,21 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.18 · 2026-12-07
+
+- Changed a follow-up to open pages an earlier search in the conversation found, without a card: addresses in an earlier answer's citation list, or in material the model reads again, are free; an address the model writes itself still asks (requirements v0.59 §10.4.5; confirmed by you)
+- Changed a local MCP command to have 2 minutes to start, since a first `npx` start may download the server; an address keeps 30 seconds (requirements v0.59 §10.4.6; confirmed by you)
+- Changed the capability presets: a Model Studio workspace or regional address gets the DashScope prefill, so tools and images are on there
+- Changed the run instructions to version 6: naming an attachment sent with the question is a line of its own
+- Changed the AI clients' transport to one place for the three protocols, with tests for refusals, redirects and stalls (health check C2-3)
+- Fixed a long branch stopping on strict local servers (llama.cpp with `--jinja`, LM Studio, some vLLM templates): the conversation sends one system message, first (ai-client-8)
+- Fixed a tight context budget summarizing a branch's newest exchange while older background was still sent whole: background is summarized first (requirements-6)
+- Fixed Messages and Responses: a whole JSON error body fails with its message, and a refused output limit is sent once more (C2-3)
+- Fixed the code format check failing on a Windows checkout, which asked for Windows line ends
+- Documents: the agent tuning review with real services (the agent evaluation 86 of 86 checks, MCP with real servers); D-066, no notarized macOS build for 1.0.0
+- Try: `scripts/daily.sh trial`, then ask a question that searches the web, and a follow-up about the same pages
+- Not verified: a strict local server with a long branch; a real first `npx` start in the app; Windows, until CI runs on this push
+
 ## 0.8.17 · 2026-12-07
 
 - Fixed two tests that failed only on Windows CI: the anchor tests compare a restored range with its quote in the stored form, since Windows lays out line breaks as "\r\n" (the app restored the right range); and tests that read an answer's request record wait for it, since a failed answer is stored a moment before its record

@@ -455,3 +455,9 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
   3. No Ctrl+C fallback when an application does not give its selection: the rectangle takes over, as on macOS. Reconsider if daily use finds too many applications that do not answer.
 - **Hand test passed.** You passed all 12 hand tests on the Windows machine at 2781f16 on 2026-12-06 ("ALL PASS"); the Windows-only tests passed there too. Two screens with different scales and an AltGr layout were not available, so those stay unchecked.
 - **Confirmed.** You accepted requirements v0.54 (§10.11.1) and architecture §18.1 and §18.3 with "Yes, merge it" on 2026-12-06.
+
+## D-066 No notarized macOS build for 1.0.0 (you, 2026-12-07)
+
+- **Why.** You judged the macOS build not ready to give to other people ("not good enough yet").
+- **What it means.** 1.0.0 has no Apple Developer ID and is not notarized. Other people install and use Mindweave through GitHub. Your own daily build stays as it is: a locally signed `Mindweave.app`.
+- **Reconsider** when the macOS build is meant for other people; that needs a paid Developer ID and notarization.
