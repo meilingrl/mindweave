@@ -11,6 +11,7 @@
 #   scripts/mailbox.sh done ID                    move a handled message out of to-mac/ into done/
 #   scripts/mailbox.sh status                     counts per folder; shows whether Windows has picked up tasks
 #   scripts/mailbox.sh wait ID [SECONDS]          poll until a reply to ID arrives in to-mac/ (default 3600 s)
+#                                                 exit 1 no reply yet, 3 the mailbox could not be read, 4 unreachable
 #
 # Environment: MINDWEAVE_WIN_HOST (default win-home), MINDWEAVE_WIN_SOCKS (default 127.0.0.1:7898),
 # MINDWEAVE_MAILBOX (default E:/mindweave-mailbox).
@@ -99,13 +100,27 @@ case "$cmd" in
     ;;
   wait)
     valid_id "${1:-}"
+    # A check that fails is never read as "no reply" (low finding repo-scripts-8): an error on Windows ends the wait at
+    # once (exit 3); a machine that cannot be reached is waited for, as it may wake, and named at the deadline (exit 4).
     deadline=$(( $(date +%s) + ${2:-3600} ))
+    unreachable=""
     while :; do
-      found="$(remote "Get-ChildItem (Join-Path \$Box 'to-mac') -Filter *.md -File | Where-Object { \$_.Name -notlike '.*' -and (Select-String -LiteralPath \$_.FullName -Pattern '^re: $1\s*$' -Quiet) } | Sort-Object Name | ForEach-Object BaseName" | tr -d '\r' || true)"
-      if [[ -n "$found" ]]; then echo "$found"; exit 0; fi
-      (( $(date +%s) < deadline )) || { echo "no reply to $1 yet" >&2; exit 1; }
+      status=0
+      found="$(remote "Get-ChildItem (Join-Path \$Box 'to-mac') -Filter *.md -File | Where-Object { \$_.Name -notlike '.*' -and (Select-String -LiteralPath \$_.FullName -Pattern '^re: $1\s*$' -Quiet) } | Sort-Object Name | ForEach-Object BaseName" | tr -d '\r')" || status=$?
+      if [[ $status -eq 0 && -n "$found" ]]; then echo "$found"; exit 0; fi
+      if [[ $status -eq 255 ]]; then
+        unreachable="${unreachable:-$(date +%H:%M)}"
+      elif [[ $status -ne 0 ]]; then
+        echo "the mailbox could not be read (exit $status); see the error above" >&2; exit 3
+      else
+        unreachable=""
+      fi
+      if (( $(date +%s) >= deadline )); then
+        [[ -n "$unreachable" ]] && { echo "the mailbox on $HOST has been unreachable since $unreachable; no reply to $1 seen" >&2; exit 4; }
+        echo "no reply to $1 yet" >&2; exit 1
+      fi
       sleep 60
     done
     ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

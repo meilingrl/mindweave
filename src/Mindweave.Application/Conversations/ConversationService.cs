@@ -731,6 +731,22 @@ public sealed partial class ConversationService : IConversations
     }
 
     /// <summary>
+    /// A workspace delete committed by <see cref="Workspaces.WorkspaceDeletionService"/>: its conversations are forgotten as
+    /// a conversation delete's are (gap-lifecycle-5), each gets <see cref="Deleted"/>, and <see cref="VisibilityChanged"/>
+    /// covers all. No parent outside the workspace needs telling: a branch never crosses workspaces.
+    /// </summary>
+    internal void NotifyWorkspaceDeleted(IReadOnlyList<ConversationId> conversations)
+    {
+        foreach (var id in conversations)
+        {
+            _titler.Forget([id]);
+            Notify.All(Deleted, this, id, _logger);
+        }
+
+        NotifyVisibility(conversations);
+    }
+
+    /// <summary>
     /// Conversations arrived by import. The first stands for all that are new (a list is read whole, and no page shows any of
     /// them yet); each that was here and gained a branch, messages or a source is named. <see cref="VisibilityChanged"/> covers
     /// all: an identity that was deleted before may be back, in another workspace than it was in.
@@ -1140,7 +1156,7 @@ public sealed partial class ConversationService : IConversations
     /// The run's web state when web search applies to this question (requirements §10.4.5): the switch is not 关 (the page's
     /// choice, or the default when a caller gives none) and a search key is set. The addresses in the user's questions and
     /// attachments along the frozen chain may be read without asking (Q10, decision W9), and so may those in the citation
-    /// lists of earlier answers, which the model sees as text and which came from search results and pages (v0.57); never
+    /// lists of earlier answers, which the model sees as text and which came from search results and pages (v0.59); never
     /// in what arrived by import, which someone else wrote (decision I3). Null: no web tools.
     /// </summary>
     private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, int firstSource, CancellationToken cancellationToken)

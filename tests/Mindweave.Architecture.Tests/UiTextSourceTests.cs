@@ -14,6 +14,14 @@ public partial class UiTextSourceTests
     /// <summary>Text that is the same in both languages on purpose: a language's own name.</summary>
     private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "简体中文" };
 
+    /// <summary>
+    /// Members of UiText that read Chinese rather than show it, with a character literal: (file, member, reason).
+    /// </summary>
+    private static readonly (string File, string Member, string Reason)[] ReadsChinese =
+    [
+        ("UiText.Runs.cs", "ToolStatus", "finds the full-width colon a Chinese step summary separates its object with"),
+    ];
+
     [Fact]
     public void English_arguments_have_no_Chinese()
     {
@@ -53,7 +61,7 @@ public partial class UiTextSourceTests
                     continue;
                 }
 
-                if (!IsInSecondArgumentOfT(token))
+                if (!IsInSecondArgumentOfT(token) && !ReadsChinese.Any(r => r.File == file && r.Member == ChineseTextTests.MemberOf(token)))
                 {
                     problems.Add($"{file}:{token.GetLocation().GetLineSpan().StartLinePosition.Line + 1} Chinese outside T(english, chinese): {text}");
                 }
@@ -280,13 +288,13 @@ public partial class UiTextSourceTests
     }
 
     /// <summary>
-    /// The literal text in an expression: string literals and the text parts of interpolated strings. Character
-    /// literals are left out: they are parsing (a full-width colon a summary may contain), not text shown.
+    /// The literal text in an expression: string and character literals and the text parts of interpolated strings.
     /// </summary>
     private static IEnumerable<string> Texts(SyntaxNode node) => node.DescendantTokens().Where(IsText).Select(t => t.ValueText);
 
     internal static bool IsText(SyntaxToken token) =>
         token.IsKind(SyntaxKind.StringLiteralToken) || token.IsKind(SyntaxKind.InterpolatedStringTextToken)
+        || token.IsKind(SyntaxKind.CharacterLiteralToken)
         || token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
         || token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken);
 

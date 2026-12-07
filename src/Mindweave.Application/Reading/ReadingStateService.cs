@@ -50,6 +50,7 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     // One open obligation per draft storage refused; resolved when that draft's newest value is saved.
     private readonly Dictionary<(ConversationId, ViewerSlotKey), StorageObligation> _draftObligations = [];
     private bool _scheduled;
+    private int _disposed;
 
     public ReadingStateService(IReadingStateStore store, IClock clock, ILogger<ReadingStateService> logger, ReadingStateOptions options, StorageHealth health, IWorkspaceState workspaceState)
     {
@@ -358,7 +359,11 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
         }
     }
 
-    public void Dispose() => _flushing.Dispose();
+    public void Dispose()
+    {
+        Volatile.Write(ref _disposed, 1);
+        _flushing.Dispose();
+    }
 
     /// <summary>
     /// Writes one new-exploration draft (an empty one removes it); storage refusing it is reported like any draft. A draft
@@ -415,7 +420,29 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
             _scheduled = true;
         }
 
-        _ = Task.Delay(SaveDelay).ContinueWith(_ => FlushAsync(), TaskScheduler.Default).Unwrap();
+        _ = FlushLaterAsync();
+    }
+
+    /// <summary>
+    /// The trailing flush of a change. Nothing once this was disposed meanwhile (an in-app restore ends the session while the
+    /// process runs on; its exit flush already wrote the values): the gate is gone (concurrency-8).
+    /// </summary>
+    private async Task FlushLaterAsync()
+    {
+        await Task.Delay(SaveDelay).ConfigureAwait(false);
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await FlushAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0)
+        {
+            // Disposed while it started.
+        }
     }
 
     /// <summary>

@@ -28,6 +28,12 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     /// <summary>Runs whose approval was decided, waiting for a slot again: served before any queue (architecture §15.5).</summary>
     private readonly LinkedList<(Running Run, TaskCompletionSource Slot)> _resuming = new();
     private readonly ConcurrentDictionary<MessageId, LiveAnswer> _live = new();
+
+    // Answers that ended, waiting to leave _live once no terminal write is kept unsaved (performance-8). Guarded by _gate.
+    private readonly List<LiveAnswer> _ended = [];
+
+    // The exit's cancellation of queued work, still writing; a later stop waits for it too (gap-lifecycle-3).
+    private Task _cancellingQueued = Task.CompletedTask;
     private readonly StorageHealth _health;
     private readonly TerminalWrites _writes;
     private readonly AnswerRunner _answers;
@@ -62,6 +68,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         {
             // Accepted work never sent waits while storage is blocked (D2) and starts once it recovers.
             Pump();
+            ReleaseEnded();
             RaiseChanged();
         };
     }
@@ -144,6 +151,10 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         }
     }
 
+    /// <summary>
+    /// The live state of an answer the coordinator owns: from when it is queued until its run has ended and its terminal
+    /// write has landed. Null for any other answer; its stored state is then the newest.
+    /// </summary>
     public LiveAnswer? Observe(MessageId answer) => _live.GetValueOrDefault(answer);
 
     public bool HasUnfinishedAnswer(ConversationId conversation)
@@ -186,7 +197,37 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         }
     }
 
-    private static bool IsLive(AnswerWork answer) => answer.Live.Snapshot().State is MessageState.Pending or MessageState.Streaming;
+    private static bool IsLive(AnswerWork answer) => answer.Live.State is MessageState.Pending or MessageState.Streaming;
+
+    /// <summary>
+    /// An answer's run has ended (or it was cancelled before it ran): its live state is let go, so a long session does not
+    /// keep every answer's text (performance-8). While any terminal write is kept unsaved, the stored state may still be
+    /// older than the live one, so ended answers are let go only once none is (a page reads the live state of an answer
+    /// whose stored state is unfinished).
+    /// </summary>
+    private void ReleaseEnded(LiveAnswer? ended = null)
+    {
+        lock (_gate)
+        {
+            if (ended is not null)
+            {
+                _ended.Add(ended);
+            }
+
+            if (_writes.HoldsUnsaved)
+            {
+                return;
+            }
+
+            foreach (var live in _ended)
+            {
+                // Only this instance: a retry may already have put a new live answer under the same id.
+                _live.TryRemove(KeyValuePair.Create(live.MessageId, live));
+            }
+
+            _ended.Clear();
+        }
+    }
 
     /// <summary>
     /// Queues work whose task row is already stored; once shutdown has begun (an exit started while the row was being
@@ -438,19 +479,23 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     }
 
     /// <summary>
-    /// Exit sequence step 3 (architecture §12.3): close the entry, cancel queued work, stop running work keeping
-    /// received text, and wait up to <paramref name="wait"/> for the stopped tasks to write their terminal states. An
-    /// answer that does not acknowledge in time keeps its last checkpoint and is marked interrupted on the next start.
-    /// Returns false when something was still running at the deadline. Unlike <see cref="ShutdownAsync"/>, failed
+    /// Exit sequence step 3 (architecture §12.3): close the entry, stop running work keeping received text, cancel queued
+    /// work, and wait up to <paramref name="wait"/> for the stopped tasks to write their terminal states and the queued
+    /// ones their cancellation. Running work is stopped first, so it does not go on streaming (and billing) while the
+    /// writer is busy, and the queued cancellations are under the same bound (gap-lifecycle-3). An answer that does not
+    /// acknowledge in time keeps its last checkpoint and is marked interrupted on the next start; a queued one is marked
+    /// interrupted the same way. Returns false when something was still running or writing at the deadline. Unlike <see cref="ShutdownAsync"/>, failed
     /// terminal writes stay queued for retry and the entry can be opened again with <see cref="Reopen"/>.
     /// </summary>
     public async Task<bool> StopForExitAsync(TimeSpan wait)
     {
         List<GenerationWork> queued;
         List<Running> running;
+        Task cancellingQueued;
         lock (_gate)
         {
-            // Re-entrant: a second call finds nothing queued (the entry is closed) and only waits again.
+            // Re-entrant: a second call finds nothing queued (the entry is closed) and only waits again, also for the
+            // queued cancellations an earlier call started.
             _closed = true;
             queued = [.. _userQueue, .. _backgroundQueue, .. _idleQueue];
             _userQueue.Clear();
@@ -459,21 +504,28 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             running = [.. _running.Values];
         }
 
-        foreach (var work in queued)
-        {
-            await CancelQueuedAsync(work).ConfigureAwait(false);
-        }
-
         foreach (var r in running)
         {
             await r.Cancellation.CancelAsync().ConfigureAwait(false);
         }
 
-        var all = Task.WhenAll(running.Select(r => r.Completion));
+        // Each cancellation is a write; started on its own, so a busy writer delays neither this call nor its bound.
+        var started = queued.Count > 0 ? Task.Run(() => CancelAllQueuedAsync(queued)) : null;
+        lock (_gate)
+        {
+            if (started is not null)
+            {
+                _cancellingQueued = Task.WhenAll(_cancellingQueued, started);
+            }
+
+            cancellingQueued = _cancellingQueued;
+        }
+
+        var all = Task.WhenAll(running.Select(r => r.Completion).Append(cancellingQueued));
         var acknowledged = await Task.WhenAny(all, Task.Delay(wait)).ConfigureAwait(false) == all;
         if (!acknowledged)
         {
-            LogStopTimedOut(_logger, running.Count(r => !r.Completion.IsCompleted));
+            LogStopTimedOut(_logger, running.Count(r => !r.Completion.IsCompleted) + (cancellingQueued.IsCompleted ? 0 : 1));
         }
 
         RaiseChanged();
@@ -525,6 +577,15 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         _writes.Dispose();
     }
 
+    /// <summary>Cancels work an exit took off the queues, one after another (each is one write).</summary>
+    private async Task CancelAllQueuedAsync(List<GenerationWork> queued)
+    {
+        foreach (var work in queued)
+        {
+            await CancelQueuedAsync(work).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Cancels work taken off a queue before it started: a queued answer becomes cancelled; a title, summary or naming
     /// task's row becomes cancelled, then a title is reported abandoned (asked for again after the next answer) and anything
@@ -536,6 +597,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         {
             case AnswerWork answer:
                 await _answers.CancelQueuedAsync(answer).ConfigureAwait(false);
+                ReleaseEnded(answer.Live);
                 break;
             case TransientWork transient:
                 // No row to finish: only its caller is told.
@@ -701,7 +763,13 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             switch (running.Work)
             {
                 case AnswerWork answer:
-                    await _answers.RunAsync(answer, running.Cancellation.Token).ConfigureAwait(false);
+                    // One language from the run's first request to its last: its instructions are built once, and a switch
+                    // halfway must not mix in the other language (docs/design/bilingual-ui.md §13).
+                    using (Languages.CurrentLanguage.Hold())
+                    {
+                        await _answers.RunAsync(answer, running.Cancellation.Token).ConfigureAwait(false);
+                    }
+
                     break;
                 case TitleWork title:
                     await _tasks.RunTitleAsync(title, running.Cancellation.Token).ConfigureAwait(false);
@@ -738,6 +806,11 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             {
                 _running.Remove(running.Work.Id);
                 closed = _closed;
+            }
+
+            if (running.Work is AnswerWork ended)
+            {
+                ReleaseEnded(ended.Live);
             }
 
             // A key replaced while this task ran may be free now (D2 §2.3). Not during an exit: the data is about to close,

@@ -15,7 +15,7 @@ public sealed class McpOptions
 
     /// <summary>
     /// Starting a local command (the process, the handshake, listing tools) must finish within this: a first <c>npx</c>
-    /// start downloads the server before it can answer (27 s for server-everything, 2026-12-07; requirements v0.57).
+    /// start downloads the server before it can answer (27 s for server-everything, 2026-12-07; requirements v0.59).
     /// </summary>
     public TimeSpan CommandStartTimeout { get; init; } = TimeSpan.FromMinutes(2);
 

@@ -238,6 +238,7 @@ public class MessagesClientTests
     [InlineData(401, """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}""", GenerationErrorKind.Unauthorized)]
     [InlineData(429, """{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}""", GenerationErrorKind.QuotaOrRateLimited)]
     [InlineData(529, """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""", GenerationErrorKind.ServerError)]
+    [InlineData(404, """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""", GenerationErrorKind.ModelNotFound)]
     public async Task A_refused_request_fails_with_the_services_reason_and_its_request_id(int status, string error, GenerationErrorKind kind)
     {
         var handler = new Recorder(_ => new HttpResponseMessage((HttpStatusCode)status)
@@ -262,6 +263,18 @@ public class MessagesClientTests
         var ex = await Assert.ThrowsAsync<ChatClientException>(() => CollectAsync(new MessagesClient(new HttpClient(handler), new ChatClientOptions()), new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "问")])));
 
         Assert.Equal(GenerationErrorKind.ServerError, ex.Kind);
+    }
+
+    [Fact]
+    public async Task A_missing_model_named_in_the_stream_is_told_as_not_found()
+    {
+        var handler = new Recorder(_ => Stream(Sse(
+            """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
+            """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""")));
+
+        var ex = await Assert.ThrowsAsync<ChatClientException>(() => CollectAsync(new MessagesClient(new HttpClient(handler), new ChatClientOptions()), new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "问")])));
+
+        Assert.Equal(GenerationErrorKind.ModelNotFound, ex.Kind);
     }
 
     [Fact]

@@ -95,7 +95,27 @@ public class ConversationFlowTests
         Assert.Equal(MessageState.Stopped, answer.State);
         Assert.Equal("蒸汽机最早", answer.Text);
         Assert.Equal("stopped", await h.TaskStateAsync(answer.Id));
-        Assert.Equal(MessageState.Stopped, h.Conversations.Observe(answer.Id)!.Snapshot().State);
+    }
+
+    /// <summary>
+    /// Low findings performance-8 and maintainability-7: once an answer's run has ended and its terminal write has landed,
+    /// the coordinator lets its live state go; the stored answer is the newest from then on.
+    /// </summary>
+    [Fact]
+    public async Task An_answer_that_ended_and_was_saved_is_no_longer_held_in_memory()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var held = h.Client.Hold("蒸汽机");
+        var stopped = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        Assert.NotNull(h.Conversations.Observe(stopped.Answer!.Value));
+        await h.Conversations.StopAsync(stopped.Answer!.Value);
+
+        var completed = await h.Conversations.StartAsync(h.Workspace, "再问", Ct);
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(completed.Answer!.Value)).State);
+
+        await ChatHarness.UntilAsync(() => h.Conversations.Observe(stopped.Answer!.Value) is null && h.Conversations.Observe(completed.Answer!.Value) is null);
+        Assert.Equal(MessageState.Stopped, (await h.GetMessageAsync(stopped.Answer!.Value))!.State);
     }
 
     [Fact]

@@ -25,6 +25,7 @@ This directory records the choices that the handoff document lets implementers r
 | [Third-party tools (agent platform phase 4, MCP)](mcp.md) | This phase's new decisions M1–M18 (accepted by the user 2026-11-19), the MCP client package, server settings and keys, starting and restarting processes, enabling tools and definition snapshots, approval cards, untrusted results, the fake server for tests |
 | [Run loop improvements](agent-loop.md) | A walkthrough of the run loop, the problems found P1–P10, improvements L1–L12 (run prompt, budget line, concurrent read-only calls, retry, leaving room, eviction by citation, material index, local citations, evaluation); implemented and merged 2026-11-20; §8 lists what is left |
 | [Reply quality](reply-quality.md) | Approved 2026-11-26 (D-043), built (0.6.37 to 0.6.39): answer instructions for every answer with a branch part, the personal note, the titles of matching summaries, stop and refine rules, the best-matching passages of a long page, summaries by concept, the evaluation with cost and time; no suggested questions under an answer, no quiz or guided mode; three increments |
+| [Charts in answers (agent platform phase 5)](charts.md) | The app draws Mermaid blocks itself (requirements §10.4.7, architecture §15.15): why its own reader, layout and drawing rather than a web view, the subset read for flowcharts, sequence diagrams, mind maps, timelines, pie and bar or line charts, the limits, each layout, the view with copy, save and the text toggle, the line in the answer instructions |
 
 ## Network
 

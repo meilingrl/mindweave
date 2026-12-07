@@ -595,7 +595,7 @@ public class BranchUiTests
         var highlighted = Assert.Single(HighlightedBlocks(window));
         Assert.True(highlighted.Highlights.TryGetValue("branch-source", out var highlight));
         var range = Assert.Single(highlight!.Ranges);
-        Assert.Equal(quote, highlighted.LayoutText.Substring(range.Start, range.Length));
+        Assert.Equal(quote, ShownText.Of(highlighted, range.Start, range.Length));
         var top = highlighted.TranslatePoint(default, Scroller(window))!.Value.Y;
         Assert.InRange(top, -highlighted.Bounds.Height, Scroller(window).Viewport.Height);
 

@@ -86,13 +86,17 @@ public sealed partial class GuardedPageFetcher : IWebPageFetcher
         _proxied = proxy is null ? null : proxied;
     }
 
-    /// <summary>The production reader: its own guarded handler and the system resolver.</summary>
-    public static GuardedPageFetcher Create(IEnumerable<ITextExtractor> extractors, TimeProvider? time = null)
+    /// <summary>
+    /// The production reader: its own guarded handler and the system resolver. <paramref name="makeClient"/> makes its
+    /// clients on the handlers given, so their owner disposes them (the session's, architecture-7).
+    /// </summary>
+    public static GuardedPageFetcher Create(IEnumerable<ITextExtractor> extractors, TimeProvider? time = null, Func<HttpMessageHandler, HttpClient>? makeClient = null)
     {
-        var http = new HttpClient(CreateHandler(ResolveAsync)) { Timeout = Timeout.InfiniteTimeSpan };
+        makeClient ??= static handler => new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        var http = makeClient(CreateHandler(ResolveAsync));
         // The same proxy model requests and Tavily use: HTTP(S)_PROXY and NO_PROXY when set, else the system's settings.
         var proxy = HttpClient.DefaultProxy;
-        var proxied = new HttpClient(CreateProxiedHandler(proxy)) { Timeout = Timeout.InfiniteTimeSpan };
+        var proxied = makeClient(CreateProxiedHandler(proxy));
         return new GuardedPageFetcher(http, ResolveAsync, extractors, time, proxy: proxy, proxied: proxied);
     }
 

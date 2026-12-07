@@ -80,7 +80,7 @@ have added 1 (two-readings) and 1 (no-info) to the first, and 1 (no-info) to the
   this run's search results were free). It opened the address from the earlier answer's citation list or from the stored
   search result; the evaluation refuses every card, so the answer lacked the instruments the page lists. That happened in
   4 of 6 recorded runs (2026-11-27 twice, and twice here), in every one where the first question had not read the page.
-  Proposed in requirements v0.57 for the owner to confirm, and built: addresses from this conversation's earlier search
+  Proposed in requirements v0.59, confirmed by the owner on 2026-12-07, and built: addresses from this conversation's earlier search
   results and pages are free when the app shows them to the model again (an earlier answer's citation list, or what
   `search_attachments` shows of that material). With it, follow-up passed 6 of 6; in run 6 of those the model opened both
   pages without a card. Addresses the model writes itself still ask (`WebRunFlowTests`).
@@ -102,7 +102,7 @@ have added 1 (two-readings) and 1 (no-info) to the first, and 1 (no-info) to the
 | A real model with `server-everything` (deepseek-flash, kimi-k3.1-pro, qwen4-max) | each called `everything__echo` and `everything__get-sum` by the names given; the side-effect call was denied; each answered without asking again and said the sum was its own, not the tool's |
 
 **The 30-second start limit is too tight for a first `npx` start**: 27 s here on a fast connection, with the machine under
-load. Proposed in requirements v0.57 for the owner to confirm, and built: a local command has 2 minutes to start; an
+load. Proposed in requirements v0.59, confirmed by the owner on 2026-12-07, and built: a local command has 2 minutes to start; an
 address keeps 30 seconds (`McpServerTests`).
 
 ## 4. Health-check fixes added to this line

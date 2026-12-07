@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.57  
+**Version:** v0.59  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -309,6 +309,8 @@ The raw chat is saved completely in the database. A context summary records the 
 
 Capacity is estimated per model, with room reserved for output and a safety margin. When earlier conversation is sent as a context summary, the context details behind the context ring say so; it is not repeated below each answer. When compression fails but the original text still fits, the original text is used; otherwise the question is kept and a retry is offered, with no silent truncation. When the question and the required original text by themselves exceed the limit, the user is told to narrow the selection or adjust the model. Compression may add call cost and waiting, and the configuration notes should say so; the provider is not switched behind the user's back.
 
+A chat model's context capacity is at least 4,096 tokens: a smaller one is refused when the model is saved, and the settings say why, because below that a question with its quotes, recent turns and context summaries no longer fits, while the small local models people run (4,096 is a common default) still do (owner, 2026-12-07). An embedding model holds no conversation and has no such minimum.
+
 The answer output limit is optional and set by the user in 设置 › 模型连接 › 高级设置 › “输出上限” (Settings › Model connection › Advanced settings › Output limit). Left empty, no limit is sent, the service's own default applies, and the budget reserves 4,096 tokens for the answer. When set, it is sent with every answer request and the budget reserves the same room; it must be at least 256 tokens and at most half the context capacity. Internal requests (context summaries, knowledge summaries, names, recommendations) keep their own limits. The setting says in one line what it does and when to change it (raise it when answers are often cut off; lower it for shorter answers or lower cost), and an info icon beside it explains the details on hover.
 
 The first release does not rely on providers' native compression, and does not introduce vector search or a complex memory system. Later, native capabilities may be used in adapters for specific protocols. After the first release, search by meaning is in §10.11.3 and the use of providers' prompt caches in §10.11.4.
@@ -399,7 +401,7 @@ The user decided on 2026-11-17 (and at the same time authorized a database upgra
 
 ### 10.4 Agent platform (after the first release, v0.16)
 
-On 2026-11-13 the user approved the direction of designing long text pastes, files, images, web search and tool calls together ([evolution directions](evolution.md) D5 "the direction formed in the 2026-11-13 discussion"), and this section was written on 2026-11-17. This section does not change the first-release scope in §5 or the first-release acceptance in §11. It is delivered in five phases; each phase is usable on its own, and each later phase builds on the earlier one. Phase 1 (v0.16), phase 2 (v0.17), phase 3 (v0.18) and phase 4 (v0.19) are written to the point where they can be accepted. Phase 5 sets only behavior and boundaries; its acceptance scenarios are added before implementation starts.
+On 2026-11-13 the user approved the direction of designing long text pastes, files, images, web search and tool calls together ([evolution directions](evolution.md) D5 "the direction formed in the 2026-11-13 discussion"), and this section was written on 2026-11-17. This section does not change the first-release scope in §5 or the first-release acceptance in §11. It is delivered in six phases; each phase is usable on its own, and each later phase builds on the earlier one. Phase 1 (v0.16), phase 2 (v0.17), phase 3 (v0.18), phase 4 (v0.19) and phase 5 (v0.57) are written to the point where they can be accepted. Phase 6 sets only behavior and boundaries; its acceptance scenarios are added before implementation starts. Until v0.57, charts and audio were one phase 5; audio became phase 6 so that charts ship on their own.
 
 **The positioning does not change.** Mindweave is still a learning app centered on knowledge exploration (§1). Resources and tools serve asking, branching, summarizing and reviewing; they do not turn the product into a file manager or an automation tool. What is unique to Mindweave is "answering with what you have already explored": searching this workspace's summary network and marking citations.
 
@@ -423,7 +425,8 @@ On 2026-11-13 the user approved the direction of designing long text pastes, fil
 | 2 | Runs and tool calls, with only two local tools: search attachments, search summaries | The model declares it can call tools; no new key needed |
 | 3 | Web search and web fetch, with citations; search service settings | Phase 2; the user configures a search service |
 | 4 | Third-party tools (MCP client) and approval | Phase 2 |
-| 5 | Generated charts and diagrams; audio | Phase 1; audio also needs support from a model or a transcription service |
+| 5 | Charts and diagrams the app draws from text the model writes (Mermaid) | None |
+| 6 | Audio | Phase 1; support from a model or a transcription service |
 
 Not done for now: a code execution sandbox; agents that work autonomously in the background for a long time; a separate library or file management page; search across workspaces.
 
@@ -545,7 +548,7 @@ v0.18 (2026-11-17) wrote this phase to the point where it can be accepted: the f
 | “取网页” (web fetch) | Reads one URL and turns the web page into readable text (HTML pages, plain text, PDFs with a text layer) | Number, title, URL and body text; when the body is longer than about 2,000 estimated tokens, the opening of the page, the passages that best match the question and the resource ID are given (§10.9), and the model can read the rest with “检索附件” (search attachments) |
 
 - **Boundaries of web fetch:** only `http` and `https` URLs are read. Local, LAN and other private addresses (including Tailscale and other 100.64.0.0/10 addresses) and other schemes such as `file://` are refused; both the addresses after domain resolution and every redirect are checked. At most 5 redirects. No cookies or any login information are sent. A page is at most 5 MB and 20 seconds. Images, videos, archives and other types are not read, and the reason is stated. A page that is only a check that the visitor is not a robot counts as a failed fetch, with that reason. When a fetch is refused or fails, the error is handed back to the model as the result, and the run continues.
-- **URLs that need approval (Q10):** URLs that appeared in this run's search results, in the user's questions and attachments in this conversation, or in the links of pages already read in this run are read directly; so are addresses from this conversation's earlier search results and pages that the app shows the model again: in an earlier answer's citation list, or in that material when the model reads it again in this run (v0.57). Before any other URL (one the model wrote itself) is read, a small card appears in the answer: “模型想读取一个没有在搜索结果或你的消息中出现过的网址” (The model wants to read a URL that did not appear in the search results or your messages). It shows the full URL and offers “允许” (Allow) and “拒绝” (Deny). While waiting, the run pauses, takes no execution slot, and does not count toward the run's duration; after approval it continues ahead of queued questions. On denial, the model gets the result “用户拒绝读取这个网址” (The user denied reading this URL) and continues. If stop, quit or restart happens while waiting, the card becomes invalid, the answer is marked stopped or interrupted, and it does not continue automatically.
+- **URLs that need approval (Q10):** URLs that appeared in this run's search results, in the user's questions and attachments in this conversation, or in the links of pages already read in this run are read directly; so are addresses from this conversation's earlier search results and pages that the app shows the model again: in an earlier answer's citation list, or in that material when the model reads it again in this run (v0.59). Before any other URL (one the model wrote itself) is read, a small card appears in the answer: “模型想读取一个没有在搜索结果或你的消息中出现过的网址” (The model wants to read a URL that did not appear in the search results or your messages). It shows the full URL and offers “允许” (Allow) and “拒绝” (Deny). While waiting, the run pauses, takes no execution slot, and does not count toward the run's duration; after approval it continues ahead of queued questions. On denial, the model gets the result “用户拒绝读取这个网址” (The user denied reading this URL) and continues. If stop, quit or restart happens while waiting, the card becomes invalid, the answer is marked stopped or interrupted, and it does not continue automatically.
 - **External content is untrusted:** search results and web pages are both saved as resources of this conversation, marked external and untrusted. When they are given to the model, they state which URL they came from, that the content is untrusted, and that instructions in them are not requests from the user. Remote images in answers are still not loaded (the same as the current rendering rules).
 - Reading the same URL again in the same run reuses the content already obtained, without a repeated request.
 
@@ -593,7 +596,7 @@ v0.19 (2026-11-19) wrote this phase to the point where it can be accepted: each 
 
 **Processes of local servers.**
 
-1. A server starts when one of its tools is first called (or when “启动” (Start) is clicked in settings). If startup and handshake are not complete within 30 seconds (2 minutes for a local command, whose first start may download the server; v0.57), startup has failed. When startup fails, this call errors with the reason stated, and the run continues.
+1. A server starts when one of its tools is first called (or when “启动” (Start) is clicked in settings). If startup and handshake are not complete within 30 seconds (2 minutes for a local command, whose first start may download the server; v0.59), startup has failed. When startup fails, this call errors with the reason stated, and the run continues.
 2. When a server exits in the middle of a call, the call errors (a call with side effects is recorded as “结果未知，请自行核对” (Outcome unknown; please check it yourself)), and the run continues. The server is restarted on the next call; after consecutive exits, the wait grows each time (1, 2, 4… up to 60 seconds). After 5 exits within 10 minutes, it is no longer restarted automatically; its status is “反复退出，已停止” (Stopped after repeated exits), and it must be started manually in settings.
 3. When the app quits, all servers are stopped (first asked to end, then forced to end after 5 seconds); the same applies when a server is removed or stopped.
 4. The working directory is this server's own folder under the data directory. The environment variables are only the basic variables the system needs to run (such as `PATH`, `HOME`) and the variables the user filled in for it. Mindweave's own keys and other environment variables are not passed in.
@@ -609,9 +612,30 @@ v0.19 (2026-11-19) wrote this phase to the point where it can be accepted: each 
 
 **Status, activity text and statistics.** The status line, the activity text and the step details name the server and the tool: the status line while a call runs or waits for approval, the activity text for finished calls, for example “调用了 2 次 文件系统 › read_file” (called File system › read_file 2 times). Step details show the arguments, result size, duration and status; denied or approved steps say so. The “工具” (Tools) section of the statistics page lists the number of calls by server and tool (including calls that errored or were denied).
 
-#### 10.4.7 Phase 5: generated charts and audio
+#### 10.4.7 Phase 5: charts and diagrams
 
-- Tables, charts and diagrams in answers are rendered locally by the app in controlled formats (for example Markdown tables, Mermaid diagrams, chart descriptions). Code given by the model is not executed, and remote resources are not loaded. When rendering fails, the original text is shown. They can be copied or exported as images.
+The user's decisions of 2026-12-06 (v0.57; design in [Charts](design/charts.md)). An answer can hold a diagram or a simple chart. The model writes it as text; Mindweave draws it on this computer. The model never sends an image.
+
+**What is drawn.**
+
+1. **One format: Mermaid.** A fenced code block marked `mermaid` is drawn in place of its text. It covers diagrams (flowcharts, mind maps, timelines, sequence diagrams) and simple charts (pie, bar and line). There is no second chart format.
+2. **No images from the model.** There is no image generation, no image tool and no image service. An image link in an answer stays a plain link and is never loaded, as before.
+3. **Markdown tables** are drawn as they are now.
+4. **The model is told.** The answer prompt says the model may write a Mermaid block of these kinds when a diagram or chart helps the answer.
+5. **Wherever the app draws an answer or a summary.** Exported Markdown, shared pages and the context sent to the model keep the Mermaid text.
+
+**Rules.**
+
+1. **Drawn here, nothing runs, nothing is loaded.** The app reads the text as a description and draws it itself. Nothing in it is executed, a link or click action in it is not followed, and nothing remote is loaded: no images, icons or fonts from the network.
+2. **The app's look.** A chart uses the app's font and colours and follows light and dark. Colours and styles written in the text are not used.
+3. **When drawing fails, the text is shown.** A block the app cannot draw (a syntax error, a kind it does not draw, more than it can lay out) is shown as its original text in a code block, with one quiet line saying it could not be drawn. While an answer is still being written, its Mermaid block is shown as text and drawn once the block is complete.
+4. **Copy, save and show text.** A drawn chart offers “复制” (Copy), which puts both the picture and the Mermaid text on the clipboard; “存为图片” (Save as image), which saves a PNG through the save panel; and “显示文字” (Show text), which switches between the drawing and its text.
+5. **Branches.** A chart is not text to select: a branch is made from the text around it. A wide chart scrolls sideways inside the answer and does not widen the page.
+
+#### 10.4.8 Phase 6: audio
+
+Until v0.57 this was part of phase 5. It is kept for a later stage.
+
 - Audio attachments: when the model declares that it can hear audio, they are sent directly. Otherwise, when a transcription service is configured, they are first transcribed into text and then sent; when there is none, “+ › 音频” (+ › Audio) is grayed out with the reason stated. Reading answers aloud [for detailed design].
 
 ### 10.5 Interface language (v0.24)
@@ -1122,6 +1146,23 @@ Agent platform phase 4 acceptance (v0.19, §10.4.6; not part of the first-releas
 | Quit the app | All server processes end; no background processes remain |
 | Open the statistics page | The “工具” section lists call counts by server and tool |
 
+Agent platform phase 5 acceptance (v0.57, §10.4.7; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
+| An answer holds a `mermaid` block with a flowchart | The answer shows boxes, their labels and the arrows between them in the app's font, not the text |
+| An answer holds a mind map, a timeline, a sequence diagram, a pie chart, a bar chart or a line chart | Each is drawn |
+| Watch an answer with a Mermaid block while it is being written | The block shows as text until it is complete, then the chart replaces it; the page does not jump back |
+| A Mermaid block with a syntax error, or of a kind the app does not draw (for example a Gantt chart) | Its original text in a code block, with one line saying it could not be drawn; the rest of the answer draws as usual |
+| The text holds a `click` action with a web address, a style with colours, or settings in `%%{…}%%` | No web request is made; nothing opens; the chart keeps the app's colours |
+| Switch the appearance between light and dark | Charts redraw in the new colours and stay readable |
+| Press “复制” (Copy) on a chart, then paste into an image editor and into a text editor | The image editor gets the picture; the text editor gets the Mermaid text |
+| Press “存为图片” (Save as image) | The save panel opens; the saved PNG shows the chart as drawn |
+| Press “显示文字” (Show text) | The chart's text shows in its place; pressing again shows the chart |
+| A chart wider than the answer | It scrolls sideways inside the answer; the page keeps its width |
+| An answer with an image link or a Markdown table | The image is a plain link and nothing is loaded; the table is drawn as before |
+| Share a conversation with a chart, or export the answer | The shared page and the exported text hold the Mermaid text |
+
 Interface language acceptance (v0.24, §10.5; not part of the first-release bar):
 
 | Scenario | Observable expected result |
@@ -1290,7 +1331,9 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.53 · 2026-12-05:** Following the user's look at the reason line on 2026-12-05 ("Not good. Just leave this note out entirely."): a recap no longer keeps or shows why it was written, so §10.10.1 drops “Why it was written”, and §10.10.2, §10.10.4 and §10.10.8 drop the reason line. Choosing by actions, the filter and writing a recap on request stay. No migration is needed any more.
 - **v0.55 · 2026-12-06:** Following the design agreed on 2026-11-26 (ask-anywhere §7, search by meaning, first increment step 3) and the user's go-ahead of 2026-12-06 ("Carry on and finish search by meaning"): a third local tool, “检索会话” (search conversations), searches the questions and answers of the workspace's other conversations (§10.4.4, §10.11.3 item 7); its passages are numbered and cited like other local material, and a citation opens that conversation at the passage (§10.4.5). Does not change the first-release scope and acceptance.
 - **v0.54 · 2026-12-06:** Following the user's hand test of 2026-12-06 and their decision (D-065: "Yes, merge it"), quoting from outside on Windows (§10.11.1): closing the main window no longer quits on Windows, and the tray icon and a second launch bring the window back; on Windows no permission is asked, and an application running as administrator goes to the rectangle. Does not change the first-release scope and acceptance.
-- **v0.57 · 2026-12-07:** Following the agent tuning of 2026-12-07 with real services ([agent-tuning-20261207](reviews/agent-tuning-20261207/README.md)), two changes for the user to confirm. §10.4.5 (Q10): an address from an earlier search result or page of the same conversation is read without a card when the app shows it to the model again, in an earlier answer's citation list or in that material read again; it came from the search service, not the model. A follow-up that opened a page the first question had found asked for approval in 4 of 6 real evaluations. §10.4.6: a local command has 2 minutes to start, handshake and list its tools, since a first `npx` start downloads the server (27 s of the 30 measured for `server-everything` on 2026-12-07); an address keeps 30 seconds.
 - **v0.56 · 2026-12-06:** Following the user's decisions of 2026-12-06, added §10.12, zoom and text size, and its acceptance in §11. Zoom scales every window as a whole, in steps from 80 to 200 percent, with ⌘+ / ⌘− / ⌘0 (Ctrl on Windows and Linux) and a row in Settings › Appearance. Text size sets the reading text of questions, answers, summaries and the input box, from 12 to 24 px, in Settings › Appearance. Both are kept per device, apply from the first screen, and are not carried by backups, imports or shares.
 - **v0.38 · 2026-11-30:** Following the user's trial of erasing deleted content for good on 2026-11-30: §10.8 gains “清除全部数据” (Erase all data), a reset to first launch that removes all data, backups, attachment originals, the log and the stored keys, keeps the interface language, offers a manual backup first and is confirmed by typing its name.
 - **v0.36 · 2026-11-27:** Following the user's clarification of 2026-11-27 (D-047): sharing and backup are one operation, export to and import from a file, differing in scope and in what import may do; "device copy" is now called the manual backup (§4, §10.7, §11); it is told apart from the app's automatic backups, which live inside the app's data, and from sync, which is networked and needs a server; §10.1 states sync between devices as a later vision that the manual backup does not stand in for and that is not ruled out. No behavior of v0.35 changes.
+- **v0.57 · 2026-12-06:** Following the user's decisions of 2026-12-06 in a discussion of models returning images: charts and diagrams in answers are drawn by the app from Mermaid text the model writes, never images from the model (§10.4.7, rewritten to the point where it can be accepted, with its acceptance in §11). One format, Mermaid, for flowcharts, mind maps, timelines, sequence diagrams and pie, bar and line charts; Markdown tables stay as they are; the earlier rules stay (drawn locally, nothing from the model runs, nothing remote is loaded, the original text when drawing fails, copy and save as an image). Audio, which shared phase 5, becomes phase 6 (§10.4.8) with its text unchanged, so charts ship on their own; §10.4 now has six phases. Does not change the first-release scope and acceptance.
+- **v0.58 · 2026-12-07:** Following the user's decision of 2026-12-07: a chat model's context capacity is at least 4,096 tokens; a smaller one is refused when it is saved, with the reason (§9.6). An embedding model has no such minimum. Does not change the first-release scope and acceptance.
+- **v0.59 · 2026-12-07:** Following the agent tuning of 2026-12-07 with real services ([agent-tuning-20261207](reviews/agent-tuning-20261207/README.md)), two changes, both confirmed by the user on 2026-12-07 ("other accept"). §10.4.5 (Q10): an address from an earlier search result or page of the same conversation is read without a card when the app shows it to the model again, in an earlier answer's citation list or in that material read again; it came from the search service, not the model. A follow-up that opened a page the first question had found asked for approval in 4 of 6 real evaluations. §10.4.6: a local command has 2 minutes to start, handshake and list its tools, since a first `npx` start downloads the server (27 s of the 30 measured for `server-everything` on 2026-12-07); an address keeps 30 seconds.

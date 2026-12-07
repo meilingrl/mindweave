@@ -309,7 +309,7 @@ public class WebRunFlowTests
     }
 
     /// <summary>
-    /// A follow-up opens pages an earlier question's search found (requirements v0.57, Q10): one the earlier answer cites,
+    /// A follow-up opens pages an earlier question's search found (requirements v0.59, Q10): one the earlier answer cites,
     /// whose address the model sees in that answer's citation list, and one it reads again in the stored search result.
     /// Both addresses came from the search service, not the model, so neither asks (agent tuning 2026-12-07: the real
     /// follow-up evaluation asked here in 4 of 6 runs). An address the model writes itself still asks.

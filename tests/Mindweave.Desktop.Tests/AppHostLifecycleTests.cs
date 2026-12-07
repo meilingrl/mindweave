@@ -77,6 +77,35 @@ public class AppHostLifecycleTests
         Assert.False(window.IsVisible);
     }
 
+    /// <summary>cross-platform-3: once the exit is releasing, a second start is told this instance is quitting.</summary>
+    [AvaloniaFact]
+    public async Task A_second_launch_during_the_final_release_is_told_the_app_is_quitting()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        var instance = SingleInstance.TryAcquire(app.Paths);
+        Assert.NotNull(instance);
+        var host = app.HandOverToHost(instance);
+        var brought = 0;
+        host.ListenForSecondStart(() => Interlocked.Increment(ref brought));
+        try
+        {
+            Assert.Equal(SecondaryLaunchResult.Activated, await SingleInstance.SignalPrimaryAsync(app.Paths, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+            Assert.True(app.Root.Exit.InterceptClose());
+            await app.Root.Exit.Running;
+            Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
+
+            Assert.Equal(SecondaryLaunchResult.PrimaryExiting, await SingleInstance.SignalPrimaryAsync(app.Paths, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await host.DisposeAsync();
+        }
+
+        Assert.Equal(1, Volatile.Read(ref brought));
+    }
+
     [AvaloniaFact]
     public async Task The_host_does_not_wait_again_for_a_task_the_exit_already_gave_up_on()
     {

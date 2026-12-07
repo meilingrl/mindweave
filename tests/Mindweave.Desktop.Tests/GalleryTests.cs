@@ -796,6 +796,16 @@ public class GalleryTests
         return page;
     }
 
+    [Fact]
+    public void Scenes_of_two_working_copies_or_two_themes_live_apart()
+    {
+        var root = Scene.Root("/work/a", ThemeVariant.Light);
+
+        Assert.Equal(root, Scene.Root("/work/a", ThemeVariant.Light));
+        Assert.NotEqual(root, Scene.Root("/work/b", ThemeVariant.Light));
+        Assert.NotEqual(root, Scene.Root("/work/a", ThemeVariant.Dark));
+    }
+
     [AvaloniaFact]
     public async Task G24_recovery_after_a_failed_upgrade()
     {
@@ -2362,7 +2372,19 @@ public class GalleryTests
 
         public DesktopHarness App { get; }
 
-        public static string Directory(string name) => Path.Combine(Path.GetTempPath(), "mindweave-gallery", name);
+        public static string Directory(string name) =>
+            Path.Combine(Root(IconResourceTests.RepositoryRoot(), Theme), name);
+
+        /// <summary>
+        /// The folder a gallery run keeps its scenes in (low finding tests-9): one per working copy and theme, so two
+        /// worktrees, or the light and dark runs side by side, never delete each other's data. Fixed for one working copy
+        /// and theme, so a run's pages stay the same from run to run.
+        /// </summary>
+        public static string Root(string repository, ThemeVariant theme)
+        {
+            var key = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(repository))))[..12];
+            return Path.Combine(Path.GetTempPath(), "mindweave-gallery", $"{key}-{theme}");
+        }
 
         public static Scene Create(string name, Action<IServiceCollection>? overrides = null, bool fresh = true)
         {

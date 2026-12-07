@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Mindweave.Application.Storage;
 using Mindweave.Desktop.Services;
 
 namespace Mindweave.Desktop.Tests;
@@ -40,5 +41,51 @@ public class SerialRefreshTests
         Assert.Equal(3, gates.Count);
         gates[2].SetResult();
         await fourth;
+    }
+
+    /// <summary>
+    /// A page that reloads while its session ends (the database closed before the page is let go: an exit, a restore,
+    /// erasing) meets closed storage. That is expected there (StorageClosedException), not a failed read: it is not
+    /// reported, so the shell does not say a page could not load, and a queued request still runs. CI 2026-12-07 (0.8.14):
+    /// another test's network page, reloading after its harness closed the database, was reported in a test watching.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_refresh_that_meets_closed_storage_is_not_reported()
+    {
+        var runs = 0;
+        SerialRefresh? refresh = null;
+        refresh = new SerialRefresh(async () =>
+        {
+            await Task.Yield();
+            if (++runs == 1)
+            {
+                throw new StorageClosedException();
+            }
+        });
+
+        var reported = new List<Exception>();
+        void OnFailed(object? sender, Exception e)
+        {
+            if (ReferenceEquals(sender, refresh))
+            {
+                reported.Add(e);
+            }
+        }
+
+        SerialRefresh.Failed += OnFailed;
+        try
+        {
+            var first = refresh.Request();
+            var second = refresh.Request();
+            await first;
+            await second;
+        }
+        finally
+        {
+            SerialRefresh.Failed -= OnFailed;
+        }
+
+        Assert.Equal(2, runs);
+        Assert.Empty(reported);
     }
 }

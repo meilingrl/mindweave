@@ -48,6 +48,37 @@ public class CompositionTests
         }
     }
 
+    /// <summary>
+    /// architecture-7: the file log and the HTTP clients a session makes end with it. Handed to the container as ready
+    /// instances, they outlived every in-app restore (an open log file, a connection pool each).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_end_of_a_session_disposes_its_file_log_and_http_clients()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "mindweave-desktop-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var root = CompositionRoot.BuildRoot(new AppPaths("test", directory), new DesktopHarness.RecordingShell());
+            var log = Assert.Single(root.GetServices<Microsoft.Extensions.Logging.ILoggerProvider>().OfType<Infrastructure.Logging.FileLoggerProvider>());
+            root.GetRequiredService<Application.Ai.IChatClient>();
+            root.GetRequiredService<Application.Tools.IWebPageFetcher>();
+            var clients = root.GetRequiredService<SessionHttpClients>();
+            Assert.Equal(3, clients.Count);
+
+            await root.DisposeAsync();
+
+            Assert.True(log.IsDisposed);
+            Assert.Equal(0, clients.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public async Task Every_registered_service_resolves()
     {
@@ -116,6 +147,26 @@ public class CompositionTests
             Assert.All(instances, i => Assert.NotNull(i));
             Assert.NotEmpty(instances);
         }
+    }
+
+    /// <summary>
+    /// Every dialog of the window is in the one list the language switch asks before it rebuilds the view (health check
+    /// C1-5): a dialog the root holds implements <see cref="IWindowDialog"/> and is registered as one, so a new dialog
+    /// cannot be left out of the busy check by a missed name, as the diagnostic package was.
+    /// </summary>
+    [Fact]
+    public void Every_dialog_the_root_holds_is_a_window_dialog_in_the_list()
+    {
+        var held = typeof(RootViewModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(p => p.PropertyType)
+            .Where(t => t.GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Instance)?.PropertyType == typeof(bool))
+            .ToList();
+        var listed = CompositionRoot.ViewRegistrations().Count(d => d.ServiceType == typeof(IWindowDialog));
+
+        Assert.Equal(10, held.Count);
+        Assert.All(held, t => Assert.True(typeof(IWindowDialog).IsAssignableFrom(t), $"{t.Name} is not an IWindowDialog"));
+        Assert.Equal(held.ToHashSet(), CompositionRoot.WindowDialogs.ToHashSet());
+        Assert.Equal(held.Count, listed);
     }
 
     /// <summary>

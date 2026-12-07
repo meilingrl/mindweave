@@ -85,12 +85,12 @@ public class TransportTests
     {
         // C2-3, the first gap: the Messages and Responses adapters read such a body as a stream, found no event, and ended
         // as a stream closed without finishing, with the relay's message lost.
-        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"error":{"message":"上游余额不足","type":"insufficient_quota"}}"""));
+        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"error":{"message":"上游暂时不可用","type":"upstream_error"}}"""));
 
         var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
 
         Assert.Equal(GenerationErrorKind.ServerError, failure.Kind);
-        Assert.Contains("上游余额不足", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("上游暂时不可用", failure.Message, StringComparison.Ordinal);
     }
 
     [Theory]

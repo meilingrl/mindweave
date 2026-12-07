@@ -19,6 +19,61 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.8.17 · 2026-12-07
+
+- Fixed two tests that failed only on Windows CI: the anchor tests compare a restored range with its quote in the stored form, since Windows lays out line breaks as "\r\n" (the app restored the right range); and tests that read an answer's request record wait for it, since a failed answer is stored a moment before its record
+- Try: nothing to try; CI on Windows shows it
+- Not verified: Windows, until CI runs on this push
+
+## 0.8.16 · 2026-12-07
+
+- Added performance cases for large data: start-up, a workspace switch, a sidebar reload and the summary network page on 1,210 rows; opening 200 stored turns; a 100k answer at a new width; search by meaning over 14,000 parts; and an audit of how SQLite runs every statement the app issues
+- Changed the sidebar to build only the rows in view: on 1,210 rows start-up fell from 5.2 s to 0.4 s and a workspace switch from 3.8 s to 0.3 s under load (health check performance-3); Page Up and Page Down now move the focus to a row in view
+- Changed the conversation page to build a message's parts only when they first show: opening 200 stored turns fell from 6.0 s to 1.8 s (C3-1)
+- Fixed a page refresh that met closed storage as the session ended being reported as a failed read (seen in CI on 0.8.14)
+- Documents: the measured-performance review, with the baselines recorded on a quiet machine and two known misses: a 100k answer at a new width (about 127 ms) and the render step after opening 200 turns (about 116 ms)
+- Try: `scripts/daily.sh trial`, then switch between workspaces and open your longest conversation
+- Not verified: a real window with a large workspace; whether Page Up and Page Down should keep the focus on the row scrolled away (your decision); Windows, until CI runs on this push
+
+## 0.8.15 · 2026-12-07
+
+- Fixed a branch's stored anchor differing between Windows and macOS: Windows lays out a code block's lines and a paragraph's line breaks with "\r\n", so an anchor saved on one platform did not restore on the other; anchors now keep "\n" on every platform, and those a Windows build stored before still restore there
+- Documents: the 44 parked rows of the low-level health check are sorted for 1.0.0, with the questions for you ([decision-rows-for-owner.md](reviews/claude-auto-health-20261112/decision-rows-for-owner.md))
+- Try: on Windows, make a branch from a line inside a code block and reopen the conversation: the same lines are highlighted
+- Not verified: Windows hardware, and a branch made on one platform restored on the other; a reading position saved by an earlier Windows build may land a few lines off once; Windows, until CI runs on this push
+
+## 0.8.14 · 2026-12-07
+
+- Added return and review increment 4, 延伸 (Extend): a selected dot with a summary or a recap offers “延伸” in the summary network's details; one click asks for up to 3 recommended nodes beside the dot, based on its summary or recap and avoiding its open questions; a second click replaces them (requirements §10.10.5; migration v32 lets a recommendation record its dot)
+- Changed the legend's dotted line to name a summary or a conversation as a recommended node's basis
+- Documents: architecture §11 places nodes asked for with 延伸 near their dot (confirmed by you)
+- Try: `scripts/daily.sh trial`, then in the summary network select a dot with a summary or recap and click “延伸”
+- Not verified: migration v32 on your data, until your trial; 延伸 with a real model; Windows, until CI runs on this push
+
+## 0.8.13 · 2026-12-07
+
+- Added a refusal of a chat model whose context window is below 4,096 tokens, with the reason in the model settings (requirements v0.58 §9.6; confirmed by you)
+- Added a failure of its own for a model name or address the service does not know (HTTP 404 and the services' own codes), on every protocol, streaming or not; migration v31 lets it be stored
+- Changed `scripts/daily.sh rollback` to go back to the older build, whose own page restores the backup (health check P1-3); your first real rollback is yours to run
+- Changed the scripts and CI: the mailbox wait reads failures correctly (PowerShell side not yet run on Windows), `windows.sh` stops on a failed clean-up and stamps the commit on publish, `package-source.sh` keeps a package only when every check passes, builds record the .NET runtime they carry, and CI keeps a failed run's test results
+- Changed the structure, with no change in behaviour: the import rules a share and a manual backup share live once (C4-3), the window's dialogs are one list the language switch asks (C1-5), a session's HTTP clients and file log end with it
+- Fixed an answer that could stay shown as streaming, with no text, after it had finished, when the page read it at the moment its live state was let go
+- Fixed exit: running work stops first, a file write that does not finish no longer holds the exit, a closing sequence inside a close hook posts its shutdown, a relaunch while the app quits waits and starts, and a stop while the key store waits ends the task at once
+- Fixed runs: one language from a run's first request to its last, English follow-ups that refer back search with their context, and refusals and stream errors are classified by the service's own code
+- Fixed smaller points from the health checks: finished answers are let go from memory, one unfinished summary task per conversation is checked in the write, a selection's anchor is stored compactly, the conversation list reads only the start of the first question, exports escape Markdown in titles, statistics count days in the machine's zone, a data-folder override ending in a separator is the same folder, and on Windows a second launch brings the running window to the front
+- Documents: the low-level health check's rows all carry their true status; the run guide, the data model's tables up to v31 and notes under D-016 and D-024 are current
+- Try: `scripts/daily.sh trial`, then in Settings change a model's name to one that does not exist and ask something: the answer says the model or address was not found
+- Not verified: migration v31 on your data, until your trial; the PowerShell mailbox fixes and the second launch on Windows hardware; a real rollback; Windows, until CI runs on this push
+
+## 0.8.12 · 2026-12-07
+
+- Added charts in answers: a `mermaid` block is drawn by the app itself, in the app's font and colours, for flowcharts, sequence diagrams, mind maps, timelines, pie, bar and line charts; nothing in it runs and nothing remote is loaded; a block it cannot draw shows its text with one quiet line (requirements v0.57 §10.4.7, architecture §15.15; confirmed by you)
+- Added Copy (the picture and the text), Save as image (PNG) and Show text on a drawn chart; a wide chart scrolls sideways inside the answer
+- Changed the answer instructions to version 4: the model may write a Mermaid block when a diagram or chart helps
+- Documents: requirements §10.4.8 keeps audio as phase 6, for later
+- Try: `scripts/daily.sh trial`, then ask for a flowchart or a pie chart, or paste a ```mermaid block into a question
+- Not verified: a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel; Windows, until CI runs on this push
+
 ## 0.8.11 · 2026-12-07
 
 - Added return and review increment 5, a summary with branches: on a conversation with branches, “总结” (Summarize) offers this conversation only or with all its branches, and a sidebar row offers “连同分支一起总结”; branches with a summary or recap are shortened when the whole does not fit, and a refusal says why (requirements §10.10.6, R8; migration v30 records the branches each version covers)

@@ -30,7 +30,7 @@ public static class SummaryMarkdown
     public static string Format(SummaryExportDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var text = new StringBuilder().Append("# ").Append(OneLine(document.Title)).Append('\n');
+        var text = new StringBuilder().Append("# ").Append(Plain(document.Title)).Append('\n');
         if (document.Source is { } source)
         {
             text.Append("\n> ").Append(SourceLine(source)).Append('\n');
@@ -52,7 +52,7 @@ public static class SummaryMarkdown
     /// <summary>The source note, in the interface language at the time of the export.</summary>
     private static string SourceLine(ExportSource source)
     {
-        var name = OneLine(source.ConversationName);
+        var name = Plain(source.ConversationName);
         var edited = source.Origin == SummaryOrigin.Edited;
         return T(
             string.Create(
@@ -66,6 +66,28 @@ public static class SummaryMarkdown
                 source.VersionSeq,
                 edited ? "手改" : "生成",
                 source.CreatedAt));
+    }
+
+    /// <summary>
+    /// Text the app shows as plain text (a title, a conversation name), as one line with what Markdown would read as markup
+    /// escaped, so it reads the same in any Markdown viewer (gap-summary-5): <c>List&lt;T&gt;</c> is no tag, <c>__init__</c>
+    /// no emphasis, a closing <c>#</c> stays.
+    /// </summary>
+    private static string Plain(string text)
+    {
+        var line = OneLine(text);
+        var escaped = new StringBuilder(line.Length);
+        foreach (var c in line)
+        {
+            if (c is '\\' or '`' or '*' or '_' or '[' or ']' or '<' or '>' or '&' or '#' or '|' or '~')
+            {
+                escaped.Append('\\');
+            }
+
+            escaped.Append(c);
+        }
+
+        return escaped.ToString();
     }
 
     /// <summary>A heading or a quote line must stay one line, or the rest would fall out of it.</summary>

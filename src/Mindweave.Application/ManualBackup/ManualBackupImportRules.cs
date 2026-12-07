@@ -97,7 +97,7 @@ public static class ManualBackupImportRules
         var plans = new Dictionary<ConversationId, ManualBackupConversationPlan>();
         var ordered = new List<ManualBackupConversationPlan>();
         var parents = document.Conversations.ToDictionary(c => c.Id, c => c.Parent);
-        foreach (var conversation in ParentsFirst(document))
+        foreach (var conversation in ExchangeRules.ParentsFirst(document))
         {
             var chain = Chain(conversation.Id, parents);
             var plan = stored.Conversations.TryGetValue(conversation.Id, out var held)
@@ -195,23 +195,24 @@ public static class ManualBackupImportRules
 
     /// <summary>
     /// A received conversation is read-only everywhere, so a package only brings more of it (docs/design/sharing-import.md
-    /// §2): each message at its own number, and below a number that is here only an attempt that another answer replaced.
+    /// §2): each message at its own number, as <see cref="ExchangeRules.FitAtOwnNumbers"/> says.
     /// </summary>
     private static (ManualBackupFit, JoinedLine?) AtOwnNumbers(ManualBackupStoredConversation held, List<ExchangeMessage> arriving)
     {
-        var numbers = held.Messages.Select(m => m.Seq).ToHashSet();
-        var last = held.Messages.Count > 0 ? held.Messages.Max(m => m.Seq) : -1;
-        var merged = held.Messages.Select(m => (m.Seq, m.Id, m.Role, IsNew: false)).Concat(arriving.Select(m => (m.Seq, m.Id, m.Role, IsNew: true))).OrderBy(m => m.Seq).ToList();
-        var fits = arriving.All(m => !numbers.Contains(m.Seq))
-            && merged.Zip(merged.Skip(1)).All(p => !p.First.IsNew || p.First.Seq > last || (p.First.Role == MessageRole.Assistant && p.Second.Role == MessageRole.Assistant));
-        return fits ? (ManualBackupFit.Appends, new JoinedLine([.. merged.Select(m => (m.Id, m.Seq))], Renumbered: false)) : (ManualBackupFit.Unfit, null);
+        if (!ExchangeRules.FitAtOwnNumbers(held.Messages.Select(m => (m.Seq, m.Role)), arriving.Select(m => (m.Seq, m.Role))))
+        {
+            return (ManualBackupFit.Unfit, null);
+        }
+
+        var merged = held.Messages.Select(m => (m.Id, m.Seq)).Concat(arriving.Select(m => (m.Id, m.Seq))).OrderBy(m => m.Seq);
+        return (ManualBackupFit.Appends, new JoinedLine([.. merged], Renumbered: false));
     }
 
     /// <summary>The parent holds the message after the import, here already or arriving, and a sentence is an answer's.</summary>
     private static bool CanLeaveFrom(ExchangeBranchSource source, ManualBackupConversationPlan parent, ManualBackupStored stored) =>
         parent.Fit != ManualBackupFit.Unfit
         && (stored.Messages.TryGetValue(source.Message, out var of) ? of == parent.Conversation.Id : parent.Arriving.Any(m => m.Id == source.Message))
-        && (source.Quote is null || parent.Conversation.Content!.Messages.FirstOrDefault(m => m.Id == source.Message)?.Role == MessageRole.Assistant);
+        && ExchangeRules.CanLeaveFrom(source, parent.Conversation.Content!.Messages.FirstOrDefault(m => m.Id == source.Message)?.Role);
 
     /// <summary>The material the messages refer to is not here, or is the conversation's own or one it branched from.</summary>
     private static bool MaterialFits(IReadOnlySet<ConversationId> chain, IEnumerable<ExchangeMessage> messages, ManualBackupStored stored) =>
@@ -230,24 +231,4 @@ public static class ManualBackupImportRules
 
     private static ManualBackupConversationPlan Nothing(ExchangeConversation conversation, WorkspaceId workspace, ManualBackupFit fit) =>
         new(conversation, workspace, fit, [], null, [], false, false, false, false);
-
-    /// <summary>The document's conversations, each after its parent, otherwise in the document's order.</summary>
-    private static IEnumerable<ExchangeConversation> ParentsFirst(ExchangeDocument document)
-    {
-        var byId = document.Conversations.ToDictionary(c => c.Id);
-        var given = new HashSet<ConversationId>(byId.Count);
-        var path = new Stack<ExchangeConversation>();
-        foreach (var conversation in document.Conversations)
-        {
-            for (ExchangeConversation? at = conversation; at is not null && given.Add(at.Id); at = at.Parent is { } up ? byId.GetValueOrDefault(up) : null)
-            {
-                path.Push(at);
-            }
-
-            while (path.TryPop(out var next))
-            {
-                yield return next;
-            }
-        }
-    }
 }

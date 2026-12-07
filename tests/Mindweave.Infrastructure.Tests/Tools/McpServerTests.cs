@@ -200,7 +200,7 @@ public class McpServerTests
     }
 
     /// <summary>
-    /// A local command has its own, longer start limit (requirements v0.57): a first npx start downloads the server first,
+    /// A local command has its own, longer start limit (requirements v0.59): a first npx start downloads the server first,
     /// which took 27 s of the 30 allowed for server-everything (2026-12-07). Here the general limit is 1 s and the start 2 s.
     /// </summary>
     [Fact]

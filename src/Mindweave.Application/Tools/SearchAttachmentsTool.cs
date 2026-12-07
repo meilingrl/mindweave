@@ -250,7 +250,7 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
     }
 
     /// <summary>
-    /// Earlier web material shown to the model in this run (requirements v0.57, Q10): the page's own address and the
+    /// Earlier web material shown to the model in this run (requirements v0.59, Q10): the page's own address and the
     /// addresses in what was shown may be read without asking, as this run's search results may. They came from the search
     /// service or a page, not from the model. Other material (attachments, third-party results) adds nothing here.
     /// </summary>

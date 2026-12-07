@@ -18,7 +18,12 @@ internal sealed class AppHost(SingleInstance instance, AppSession session) : IAs
     public AppSession Session { get; } = session;
 
     /// <summary>A second start of the application brings this one forward through <paramref name="bringToFront"/>.</summary>
-    public void ListenForSecondStart(Action bringToFront) => Instance.StartListening(bringToFront);
+    /// <summary>
+    /// A second start brings the window forward; once the exit is releasing it is told this instance is quitting instead
+    /// (cross-platform-3), so it waits for the lock and starts on its own.
+    /// </summary>
+    public void ListenForSecondStart(Action bringToFront) =>
+        Instance.StartListening(bringToFront, () => Session.RootViewModel.Exit.Stage == ExitStage.Releasing);
 
     /// <summary>
     /// Runs the desktop lifetime's loop (<paramref name="runUiLoop"/>), then releases everything. The database closes only
@@ -55,6 +60,7 @@ internal sealed class AppHost(SingleInstance instance, AppSession session) : IAs
     /// </remarks>
     public async ValueTask DisposeAsync()
     {
+        Instance.StopAnswering();
         try
         {
             var (root, view) = (Session.Root, Session.View);

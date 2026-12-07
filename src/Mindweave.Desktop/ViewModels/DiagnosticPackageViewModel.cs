@@ -12,7 +12,7 @@ namespace Mindweave.Desktop.ViewModels;
 /// both on; the one line on what the log can hold; Save through the app-modal file panel. From the recovery page it lists
 /// the summary and the logs only. Nothing is written until Save, and a failed save leaves no file.
 /// </summary>
-public sealed partial class DiagnosticPackageViewModel(IDiagnosticPackage package, ISystemShell shell, TimeProvider time) : ViewModelBase
+public sealed partial class DiagnosticPackageViewModel(IDiagnosticPackage package, ISystemShell shell, TimeProvider time) : ViewModelBase, IWindowDialog
 {
     private int _opened;
 

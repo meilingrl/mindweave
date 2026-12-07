@@ -68,7 +68,7 @@ public sealed record AdoptCheck(bool BaselineChanged, SummaryVersion Current, Su
 /// Summary use cases (S4): accepting a summary (frozen coverage, one unfinished task and one candidate per
 /// conversation), saving it only on success, version operations, reading state, and two-level naming.
 /// </summary>
-public sealed class SummaryService : ISummaries
+public sealed partial class SummaryService : ISummaries
 {
     /// <summary>Output cap for a summary; reasoning models spend hidden reasoning against it (D-015).</summary>
     public const int SummaryOutputTokens = 16_384;
@@ -311,6 +311,11 @@ public sealed class SummaryService : ISummaries
         {
             return Reject(SummarizeRejection.ConversationMissing);
         }
+        catch (SummaryRefusedException ex) when (ex.Reason is SummaryRefusal.TaskRunning or SummaryRefusal.HasCandidate)
+        {
+            // Another request got its task in between the checks above and this write (requirements-7).
+            return Reject(ex.Reason == SummaryRefusal.HasCandidate ? SummarizeRejection.HasCandidate : SummarizeRejection.SummaryInProgress);
+        }
         catch (StorageWriteException ex)
         {
             _health.Report(ex);
@@ -374,7 +379,7 @@ public sealed class SummaryService : ISummaries
         {
             if (result.NewCurrent is { } current && current != detail.Node.Current)
             {
-                await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
+                await CheckNameAfterCommitAsync(node, cancellationToken).ConfigureAwait(false);
             }
 
             Notify.All(Changed, this, detail.Node.Conversation, _logger);
@@ -443,7 +448,7 @@ public sealed class SummaryService : ISummaries
                 node, generation, revision, () => _summaries.SaveEditAsync(node, baseline, title.Trim(), body.Trim(), _clock.UtcNow, cancellationToken)).ConfigureAwait(false);
 
             // After the draft's gate is released: naming may write and schedule work of its own.
-            await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
+            await CheckNameAfterCommitAsync(node, cancellationToken).ConfigureAwait(false);
             if (before is not null)
             {
                 Notify.All(Changed, this, before.Node.Conversation, _logger);
@@ -658,9 +663,33 @@ public sealed class SummaryService : ISummaries
             async () =>
             {
                 await operation().ConfigureAwait(false);
-                await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
+                await CheckNameAfterCommitAsync(node, cancellationToken).ConfigureAwait(false);
             },
             cancellationToken);
+
+    /// <summary>
+    /// The name check after a change of the current version has committed: best effort (gap-summary-6). The user's
+    /// operation is stored whatever happens here, so a failure must not report it as not stored, nor keep the change from
+    /// being announced. A storage failure is reported to storage health; the name follows at the next change.
+    /// </summary>
+    private async Task CheckNameAfterCommitAsync(SummaryNodeId node, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _naming.CheckNameAsync(node, cancellationToken).ConfigureAwait(false);
+        }
+        catch (StorageWriteException ex)
+        {
+            _health.Report(ex);
+            LogNameCheckFailed(_logger, ex, node);
+        }
+#pragma warning disable CA1031 // Best effort after the commit: the user's change is stored; a failure is logged.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            LogNameCheckFailed(_logger, ex, node);
+        }
+    }
 
     private static async Task<bool> Done(Task operation)
     {
@@ -669,4 +698,7 @@ public sealed class SummaryService : ISummaries
     }
 
     private static SummarizeOutcome Reject(SummarizeRejection rejection) => new(rejection, null);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The name check of summary node {Node} failed after its change was stored")]
+    private static partial void LogNameCheckFailed(ILogger logger, Exception exception, SummaryNodeId node);
 }

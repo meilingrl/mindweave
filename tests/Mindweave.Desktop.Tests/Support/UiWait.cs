@@ -134,6 +134,25 @@ internal static class UiWait
             line);
 
     /// <summary>
+    /// Waits until a finished answer's request is recorded. A plain answer's record is written just after its end state
+    /// is stored (AnswerRunner finishes the answer, then records the request), so a failure's details, which read the
+    /// record once when first opened, and the request list on 诊断 wait for this, not for the Failed state (Windows CI
+    /// 2026-12-06).
+    /// </summary>
+    public static Task RecordedAsync(
+        Application.Diagnostics.IRequestList requests,
+        MessageId answer,
+        int timeoutMs = 5000,
+        [CallerFilePath] string? file = null,
+        [CallerLineNumber] int line = 0) =>
+        UntilAsync(
+            () => requests.RecentAsync(DateTimeOffset.UnixEpoch, failuresOnly: false, 100, CancellationToken.None).Result.Any(r => r.Answer == answer),
+            timeoutMs,
+            $"request of answer {answer} recorded",
+            file,
+            line);
+
+    /// <summary>
     /// Waits until the answer at <paramref name="index"/> is shown from storage in <paramref name="state"/>. An answer
     /// that ends shows its end state in the live row first; the row is replaced by the stored one only after the
     /// terminal write and a page reload. A control taken from the live row and clicked while that reload lands is gone

@@ -104,6 +104,14 @@ public interface IRecommendations
 
     /// <summary>隐藏推荐 / 显示推荐: display only, remembered per workspace; while hidden nothing is prepared by itself.</summary>
     Task SetNodesHiddenAsync(WorkspaceId workspace, bool hidden, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// “延伸” (Extend) on a dot (requirements §10.10.5): one request for up to 3 recommended nodes beside it, based on its
+    /// summary, or on its recap when it has no summary. A second 延伸 on the same dot is a new batch for it, which replaces
+    /// its pending ones once it arrives; while one runs for the dot, asking again joins it. Never throws for a refused or
+    /// failed request.
+    /// </summary>
+    Task<RecommendationOutcome> ExtendAsync(WorkspaceId workspace, ConversationId dot, CancellationToken cancellationToken);
 }
 
 /// <summary>How long after 新探索 opens the background looks, and the clock it waits on (tests stand it still).</summary>
@@ -130,6 +138,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
     private readonly IRecommendationStore _store;
     private readonly IConversationStore _conversations;
+    private readonly IRecapStore _recaps;
     private readonly ModelSettingsService _models;
     private readonly StorageHealth _health;
     private readonly GenerationCoordinator _generation;
@@ -141,6 +150,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     private readonly BackgroundTasks _work;
     private readonly Lock _gate = new();
     private readonly Dictionary<(WorkspaceId, RecommendationKind), Run> _running = [];
+    private readonly Dictionary<(WorkspaceId, ConversationId), Run> _extending = [];
     private readonly Dictionary<WorkspaceId, Task> _tails = [];
     private readonly Dictionary<(WorkspaceId, RecommendationKind), RecommendationOutcome> _failures = [];
     private readonly Dictionary<(WorkspaceId, RecommendationKind), string> _tried = [];
@@ -158,6 +168,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     public RecommendationService(
         IRecommendationStore store,
         IConversationStore conversations,
+        IRecapStore recaps,
         ModelSettingsService models,
         StorageHealth health,
         GenerationCoordinator generation,
@@ -169,6 +180,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         _store = store;
         _conversations = conversations;
+        _recaps = recaps;
         _models = models;
         _health = health;
         _generation = generation;
@@ -252,12 +264,13 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         await _store.SetStateAsync(recommendation.Id, RecommendationState.Ignored, RecommendationText.Normalize(recommendation.Question), _clock.UtcNow, cancellationToken).ConfigureAwait(false);
         Notify.All(Changed, this, recommendation.Workspace, _logger);
 
-        // An ignored node's slot stays empty (§10.3.2); an ignored question may leave none to show (§10.3.1).
+        // An ignored node's slot stays empty (§10.3.2); an ignored question may leave none to show (§10.3.1). A node asked
+        // for with 延伸 holds no slot (§10.10.5).
         if (recommendation.Kind == RecommendationKind.Question)
         {
             Arm(recommendation.Workspace, RecommendationKind.Question, opened: false);
         }
-        else
+        else if (!recommendation.IsExtension)
         {
             await SpendNodeSlotAsync(recommendation.Workspace).ConfigureAwait(false);
         }
@@ -272,7 +285,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         {
             Arm(recommendation.Workspace, RecommendationKind.Question, opened: false);
         }
-        else
+        else if (!recommendation.IsExtension)
         {
             await SpendNodeSlotAsync(recommendation.Workspace).ConfigureAwait(false);
         }
@@ -280,10 +293,17 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
     public async Task MarkUsedAsync(WorkspaceId workspace, RecommendationId id, CancellationToken cancellationToken)
     {
-        // Used keeps the question as it is; only an ignored row is reduced to its normalized form.
+        // Used keeps the question as it is; only an ignored row is reduced to its normalized form. One asked for with 延伸
+        // holds no slot.
+        var rows = await _store.ListAsync(workspace, RecommendationKind.Node, cancellationToken).ConfigureAwait(false);
+        var extension = rows.Any(r => r.Id == id && r.IsExtension);
         if (await _store.SetStateAsync(id, RecommendationState.Used, "-", _clock.UtcNow, cancellationToken).ConfigureAwait(false))
         {
-            await SpendNodeSlotAsync(workspace).ConfigureAwait(false);
+            if (!extension)
+            {
+                await SpendNodeSlotAsync(workspace).ConfigureAwait(false);
+            }
+
             Notify.All(Changed, this, workspace, _logger);
         }
     }
@@ -304,7 +324,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
                 timer!.Dispose();
             }
 
-            runs = [.. _running.Where(r => r.Key.Item1 == workspace).Select(r => r.Value)];
+            runs = [.. _running.Where(r => r.Key.Item1 == workspace).Select(r => r.Value), .. _extending.Where(r => r.Key.Item1 == workspace).Select(r => r.Value)];
             foreach (var key in _failures.Keys.Where(k => k.Item1 == workspace).ToList())
             {
                 _failures.Remove(key);

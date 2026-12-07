@@ -143,11 +143,17 @@ public sealed class DesktopHarness : IAsyncDisposable
     /// <summary>Simulates quitting and launching again on the same data directory.</summary>
     public async Task RestartAsync()
     {
+        await ExitForRestartAsync();
+        await StartAsync();
+    }
+
+    /// <summary>The first half of <see cref="RestartAsync"/>: quits and makes the next session, which <see cref="StartAsync"/> launches.</summary>
+    public async Task ExitForRestartAsync()
+    {
         await Root.Exit.Running;
         await Workbench.LastLocationSave;
         await EndSessionAsync();
         Session = NewSession();
-        await StartAsync();
     }
 
     /// <summary>Hands the services to the real <see cref="AppHost"/>, which then tears them down instead of the harness.</summary>

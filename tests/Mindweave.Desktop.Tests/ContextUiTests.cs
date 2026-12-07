@@ -165,6 +165,17 @@ public class ContextUiTests
         Assert.True(model.StatusIsError);
         Assert.Equal(UiText.SettingsProblem(ModelSettingsProblem.InvalidContextWindow), model.Status);
 
+        // Owner's decision 2026-12-06: a chat model with a smaller context is refused, and the settings say why.
+        model.ContextWindow = "4,095";
+        await model.SaveCommand.ExecuteAsync(null);
+        Assert.True(model.StatusIsError);
+        Assert.Equal(UiText.SettingsProblem(ModelSettingsProblem.ContextWindowTooSmall), model.Status);
+        Assert.Contains(ModelSettingsInput.MinContextWindow.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), model.Status, StringComparison.Ordinal);
+
+        model.ContextWindow = "4,096";
+        await model.SaveCommand.ExecuteAsync(null);
+        Assert.False(model.StatusIsError);
+
         model.ContextWindow = "128,000";
         await model.SaveCommand.ExecuteAsync(null);
         Assert.False(model.StatusIsError);
@@ -172,6 +183,22 @@ public class ContextUiTests
         var reopened = new ModelSettingsViewModel(app.Services.GetRequiredService<ModelSettingsService>());
         await reopened.Loaded;
         Assert.Equal("128000", reopened.ContextWindow);
+    }
+
+    /// <summary>An embedding model holds no conversation: its smaller context is saved as given.</summary>
+    [AvaloniaFact]
+    public async Task An_embedding_model_is_saved_with_a_context_below_the_chat_minimum()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+
+        var models = app.Services.GetRequiredService<ModelSettingsService>();
+        await models.SaveAsync(
+            new ModelSettingsInput("fake", "https://fake.example/v1", "embed", "sk-test", ContextWindowTokens: 1_024) { Kind = Core.Models.ModelKind.Embedding },
+            CancellationToken.None);
+
+        var saved = Assert.Single(await models.ListAsync(CancellationToken.None), m => m.Model == "embed");
+        Assert.Equal(1_024, saved.Capabilities.ContextWindowTokens);
     }
 
     private static Task SmallModelAsync(DesktopHarness app) =>

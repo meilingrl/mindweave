@@ -119,6 +119,29 @@ public class MessageListReconcilerTests
         Assert.False(items[3].HasAttachmentNote);
     }
 
+    /// <summary>
+    /// A page that read an answer while it was still streaming, but asked for its live state only after the run had ended
+    /// and the coordinator had let it go, holds a view of the stored checkpoint with nothing live behind it. Once storage
+    /// holds the answer as finished, that view is replaced like a live one; kept, it would stream forever.
+    /// </summary>
+    [Fact]
+    public void An_answer_read_unfinished_without_its_live_state_is_replaced_once_stored_as_finished()
+    {
+        var question = Message(1, MessageRole.User);
+        var finished = Message(2, MessageRole.Assistant);
+        var checkpoint = finished with { Blocks = ContentBlocks.FromText(string.Empty), State = MessageState.Streaming, CompletedAt = null };
+        var items = new ObservableCollection<MessageItemViewModel>();
+
+        MessageListReconciler.Reconcile(items, Content(question, checkpoint), [], new HashSet<ConversationId>(), false, Create);
+        Assert.Equal(MessageState.Streaming, items[1].State);
+        Assert.False(items[1].IsLive);
+
+        MessageListReconciler.Reconcile(items, Content(question, finished), [], new HashSet<ConversationId>(), false, Create);
+
+        Assert.Equal(MessageState.Complete, items[1].State);
+        Assert.True(items[1].CanBranch);
+    }
+
     private static MessageItemViewModel Create(Message message) => new(message, null, new InlineDispatcher());
 
     private static Conversation Stored() =>

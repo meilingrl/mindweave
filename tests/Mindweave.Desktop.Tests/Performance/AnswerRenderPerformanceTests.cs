@@ -39,6 +39,144 @@ public class AnswerRenderPerformanceTests
         Stream([1_000, 3_000], appends: 2, enforce: false);
         await StreamInAppAsync([3_000], appends: 2, enforce: false);
         await OpenAsync(3_000, runs: 1, enforce: false);
+        Reflow(3_000, runs: 1, enforce: false);
+        await OpenStoredTurnsAsync(turns: 4, characters: 500, runs: 1, enforce: false);
+    }
+
+    /// <summary>
+    /// A finished answer already shown: laid out again at another width (the window resized, the side panel opened) and
+    /// scrolled through by a wheel's worth at a time, each step laid out and drawn.
+    /// </summary>
+    private static void Reflow(int characters, int runs, bool enforce)
+    {
+        var markdown = LongMarkdown.Generate(characters);
+        var message = new Message(MessageId.New(), ConversationId.New(), 1, MessageRole.Assistant, ContentBlocks.FromText(markdown), MessageState.Complete, 1, null, null, null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+        var widths = new List<TimeSpan>();
+        var scrolls = new List<TimeSpan>();
+        for (var run = 0; run < runs; run++)
+        {
+            var answer = new AnswerView();
+            var scroller = new ScrollViewer { Content = answer };
+            var window = new Window { Width = 1000, Height = 700, Content = scroller };
+            window.Show();
+            answer.DataContext = new MessageItemViewModel(message, null, new AvaloniaUiDispatcher());
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose();
+            Settle();
+
+            foreach (var width in new[] { 820.0, 1000.0 })
+            {
+                var watch = Stopwatch.StartNew();
+                window.Width = width;
+                window.UpdateLayout();
+                window.CaptureRenderedFrame()?.Dispose();
+                widths.Add(watch.Elapsed);
+            }
+
+            // Wheel steps of 150 px through the first 30,000 px (all of a 30k answer; a good part of a 100k one).
+            var steps = new List<TimeSpan>();
+            var end = Math.Min(scroller.Extent.Height - scroller.Viewport.Height, 30_000);
+            for (var offset = 150.0; offset <= end; offset += 150)
+            {
+                var watch = Stopwatch.StartNew();
+                scroller.Offset = new Avalonia.Vector(0, offset);
+                window.UpdateLayout();
+                window.CaptureRenderedFrame()?.Dispose();
+                steps.Add(watch.Elapsed);
+            }
+
+            Assert.True(steps.Count > 2, "The answer was too short to scroll.");
+            scrolls.Add(Percentile95(steps));
+            window.Close();
+        }
+
+        var width2 = Median(widths);
+        var scroll = Median(scrolls);
+        Report($"reflow {Size(characters)}: a new width laid out and drawn in {Ms(width2)} (median of {widths.Count}); a 150 px scroll step laid out and drawn in {Ms(scroll)} (95th percentile, median of {scrolls.Count})");
+        if (enforce)
+        {
+            // Dragging the window's edge and turning the wheel are direct reactions.
+            // Past its class on the development Mac even when quiet (126.6 ms, 2026-12-07, docs/reviews/perf-20261207):
+            // recorded so the baseline still flags a slowdown, reported rather than failed until it is worked on.
+            Known(PerfCase.Check($"answer: new width at {Size(characters)}", width2, PerfMoment.Direct));
+            Assert.Null(PerfCase.Check($"answer: scroll step at {Size(characters)}", scroll, PerfMoment.Direct));
+        }
+    }
+
+    /// <summary>
+    /// Opening a conversation of <paramref name="turns"/> stored turns (written through the store, not asked one by one),
+    /// from the sidebar until placed, and the render steps after it.
+    /// </summary>
+    private static async Task OpenStoredTurnsAsync(int turns, int characters, int runs, bool enforce)
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
+        var workspace = await app.StartWithWorkspaceAsync("性能");
+        await app.ConfigureModelAsync();
+        var store = app.Services.GetRequiredService<Application.Storage.IConversationStore>();
+        var longOne = await PerfSeed.FillAsync(store, workspace.Id, new PerfShape(1, turns, characters, 0, 0), CancellationToken.None);
+        var other = await AskAsync(app, "短问题", "短回答。");
+        await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 2);
+
+        var samples = new List<TimeSpan>();
+        var steps = new List<TimeSpan>();
+        for (var run = 0; run <= runs; run++)
+        {
+            await OpenFromSidebarAsync(app, window, other);
+            Settle();
+            var start = Stopwatch.GetTimestamp();
+            var page = await OpenFromSidebarAsync(app, window, longOne);
+            var view = window.GetVisualDescendants().OfType<ConversationView>().Single();
+            var elapsed = Stopwatch.GetElapsedTime(start, view.RestoredTimestamp);
+            await view.Rendered;
+            Assert.Equal(turns * 2, page.Messages.Count);
+            if (run > 0)
+            {
+                samples.Add(elapsed);
+                steps.Add(Percentile95([.. view.RenderSteps.Select(t => Stopwatch.GetElapsedTime(0, t))]));
+            }
+        }
+
+        // A change to the shown page (here its title) reloads it in place (performance-5): from the change until the page
+        // shows it. Reported only; it includes the write and the page's 30 ms throttle.
+        var reloads = new List<TimeSpan>();
+        var shown = (ConversationViewModel)app.Workbench.CurrentPage!;
+        var service = app.Services.GetRequiredService<Application.Conversations.ConversationService>();
+        for (var run = 0; run <= runs; run++)
+        {
+            Settle();
+            var title = $"改名 {run}";
+            var start = Stopwatch.GetTimestamp();
+            await service.RenameAsync(longOne, title, CancellationToken.None);
+            await UiWait.UntilAsync(() => shown.DisplayTitle == title);
+            if (run > 0)
+            {
+                reloads.Add(Stopwatch.GetElapsedTime(start));
+            }
+        }
+
+        window.Close();
+        var median = Median(samples);
+        var step = Median(steps);
+        Report($"open {turns} stored turns of {Size(characters)} from the sidebar: placed after {Ms(median)} (median of {samples.Count}); render steps {Ms(step)} (95th percentile); reloaded after a change in {Ms(Median(reloads))}");
+        if (enforce)
+        {
+            Assert.Null(PerfCase.Check($"conversation: open {turns} turns", median, PerfMoment.Opening));
+
+            // Past its class on the development Mac even when quiet (116.3 ms at 200 turns against 39 ms at 60, 2026-12-07,
+            // docs/reviews/perf-20261207): recorded so the baseline still flags a slowdown, reported rather than failed until
+            // it is worked on.
+            Known(PerfCase.Check($"conversation: render step after opening {turns} turns", step, PerfMoment.Direct));
+        }
+    }
+
+    /// <summary>A case known to be past its class: written to the output, not failed (see where it is used).</summary>
+    private static void Known(string? past)
+    {
+        if (past is not null)
+        {
+            Report("Known, not yet worked on: " + past);
+        }
     }
 
     [AvaloniaFact]
@@ -49,6 +187,24 @@ public class AnswerRenderPerformanceTests
         Show(3_000, runs: 1, enforce: false); // warm-up: JIT, fonts, styles
         Show(30_000, runs: 5, enforce: true);
         Show(100_000, runs: 5, enforce: true);
+    }
+
+    [AvaloniaFact]
+    [Trait("Category", "Performance")]
+    public void A_long_answer_lays_out_again_and_scrolls_within_budget()
+    {
+        Assert.SkipUnless(Full, "Run through scripts/perf.sh.");
+        Show(3_000, runs: 1, enforce: false); // warm-up
+        Reflow(100_000, runs: 5, enforce: true);
+    }
+
+    [AvaloniaFact]
+    [Trait("Category", "Performance")]
+    public async Task Opening_a_very_long_conversation_stays_within_budget()
+    {
+        // 200 turns of 2,500 characters (500,000 in all), stored directly: the longest conversation of the storage cases.
+        Assert.SkipUnless(Full, "Run through scripts/perf.sh.");
+        await OpenStoredTurnsAsync(turns: 200, characters: 2_500, runs: 3, enforce: true);
     }
 
     [AvaloniaFact]

@@ -18,12 +18,14 @@ public class CatchPolicyTests
     private static readonly Dictionary<string, string> QuietOnPurpose = new(StringComparer.Ordinal)
     {
         ["Mindweave.Application/Recommendations/RecommendationService.cs::RecommendationService.ExecuteAfterAsync"] = "Waits for the previous request, whose own run logs its outcome.",
+        ["Mindweave.Application/Recommendations/RecommendationService.Extend.cs::RecommendationService.ExtendAfterAsync"] = "Waits for the previous request, whose own run logs its outcome.",
         ["Mindweave.Application/Recommendations/RecommendationService.cs::RecommendationService.ForgetAsync"] = "Waits for the run, which logged its failure; forgetting must finish.",
         ["Mindweave.Application/Storage/StorageHealth.cs::StorageHealth.RecoverAsync"] = "A failed check is counted (low finding observability-6): the pause's first failure was logged, its counts are when it ends.",
         ["Mindweave.Desktop/Program.cs::Program.ShowStartupFailure"] = "Even the startup failure window failed; the console line written before is all there is.",
         ["Mindweave.Desktop/Services/UiExceptionGuard.cs::UiExceptionGuard.OnRefreshFailed"] = "The failure is logged before the notice; between two sessions the shell may be gone.",
         ["Mindweave.Desktop/Services/UiExceptionGuard.cs::UiExceptionGuard.OnUnhandledException"] = "The exception is logged before the notice; between two sessions the shell may be gone.",
         ["Mindweave.Infrastructure/Hosting/SingleInstance.cs::SingleInstance.ListenAsync"] = "Started before the application's logger exists; the listener must keep serving.",
+        ["Mindweave.Infrastructure/Hosting/SingleInstance.cs::SingleInstance.IsExiting"] = "Runs in the listener, which has no logger; a check that fails answers as before: bring the window to the front.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider..ctor"] = "The logger itself: logging must never stop the application.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider.Write"] = "The logger itself: logging must never stop the application.",
         ["Mindweave.Infrastructure/Logging/FileLoggerProvider.cs::FileLoggerProvider.Prune"] = "The logger itself: logging must never stop the application.",

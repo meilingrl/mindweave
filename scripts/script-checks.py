@@ -231,11 +231,11 @@ class DailyBuildTests(unittest.TestCase):
         self.git("commit", "-q", "-m", version)
         return self.git("rev-parse", "HEAD")
 
-    def release(self, name, commit):
+    def release(self, name, commit, schema=1):
         """A made-up build whose program lists the data it was given."""
         folder = f"builds/releases/{name}"
         self.write(f"{folder}/Mindweave", f'#!/bin/sh\ncd "$MINDWEAVE_DATA_DIR" && find . -type f | sort > "{self.path("seen")}"\n', executable=True)
-        self.write(f"{folder}/release.txt", f"commit={commit}\nsubject=t\nschema=1\n")
+        self.write(f"{folder}/release.txt", f"commit={commit}\nsubject=t\nschema={schema}\n")
         return f"releases/{name}"
 
     def daily(self, *arguments):
@@ -256,6 +256,21 @@ class DailyBuildTests(unittest.TestCase):
         self.assertEqual("2.0.0", self.version())
         self.daily("rollback")
         self.assertEqual("1.0.0", self.version())
+
+    def test_rollback_after_an_upgrade_goes_to_the_older_build_and_names_its_way_back(self):
+        # Health check 0.7 P1-3: the newer build's restore upgrades a restored backup again, so rollback cannot wait for
+        # the data to be older. The older build does not write to newer data; its own page restores the backup.
+        os.symlink(self.release("old", self.first, schema=1), self.path("builds", "previous"))
+        os.symlink(self.release("new", self.second, schema=2), self.path("builds", "current"))
+        self.daily("app")
+        os.makedirs(self.path("data"), exist_ok=True)
+        subprocess.run(["sqlite3", self.path("data", "mindweave.db"), "PRAGMA user_version=2; CREATE TABLE t (x);"], check=True)
+        said = self.daily("rollback")
+        self.assertEqual("1.0.0", self.version())
+        self.assertIn("数据来自更新版本的 Mindweave", said)
+        self.assertIn("scripts/daily.sh rollback", said)
+        self.daily("rollback")
+        self.assertEqual("2.0.0", self.version())
 
     def test_the_launcher_shows_the_icon_its_build_brings(self):
         os.symlink(self.release("old", self.first), self.path("builds", "previous"))
@@ -300,6 +315,98 @@ class DailyBuildTests(unittest.TestCase):
         self.daily("trial", "current")
         with open(self.path("seen"), encoding="utf-8") as f:
             self.assertEqual(["./mindweave.db"], f.read().split())
+
+
+# Stands in for ssh: notes each call; the PowerShell clean-up fails as when a running test host holds a file.
+FAKE_SSH = """#!/bin/sh
+echo call >> "$FAKE_SSH_LOG"
+case "$*" in
+  *-EncodedCommand*) echo "Remove-Item: the file is in use" >&2; exit 1 ;;
+esac
+cat > /dev/null
+exit 0
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "windows.sh is driven from macOS")
+class WindowsSyncTests(unittest.TestCase):
+    """Low finding repo-scripts-7: a sync whose remote clean-up fails stops there and says so, without sending again."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = os.path.join(self.dir.name, "repo")
+        os.makedirs(os.path.join(self.repo, "scripts"))
+        with open(os.path.join(SCRIPTS, "windows.sh"), encoding="utf-8") as f:
+            script = f.read()
+        with open(os.path.join(self.repo, "scripts", "windows.sh"), "w", encoding="utf-8") as f:
+            f.write(script)
+        with open(os.path.join(self.repo, "a.txt"), "w", encoding="utf-8") as f:
+            f.write("a")
+        bin_dir = os.path.join(self.dir.name, "bin")
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, "ssh"), "w", encoding="utf-8") as f:
+            f.write(FAKE_SSH)
+        os.chmod(os.path.join(bin_dir, "ssh"), 0o755)
+        self.log = os.path.join(self.dir.name, "ssh.log")
+        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env = dict(own, PATH=bin_dir + os.pathsep + own["PATH"], FAKE_SSH_LOG=self.log,
+                        MINDWEAVE_WIN_LAN_HOST="", MINDWEAVE_WIN_SOCKS="", MINDWEAVE_WIN_HOST="fake")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, env=self.env, check=True)
+
+    def test_a_failed_clean_up_stops_the_sync_and_names_itself(self):
+        done = subprocess.run(["bash", "scripts/windows.sh", "sync"], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("could not clear", done.stderr)
+        with open(self.log, encoding="utf-8") as f:
+            self.assertEqual(1, len(f.read().split()), "the clean-up is not followed by a transfer or sent again")
+
+
+# Stands in for ssh in mailbox.sh: fails every call with the exit code in FAKE_SSH_EXIT.
+FAKE_SSH_FAILING = """#!/bin/sh
+echo call >> "$FAKE_SSH_LOG"
+echo "fake ssh failed" >&2
+exit "$FAKE_SSH_EXIT"
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "mailbox.sh is driven from macOS")
+class MailboxWaitTests(unittest.TestCase):
+    """Low finding repo-scripts-8: a wait whose checks fail never reports "no reply yet"."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = os.path.join(self.dir.name, "repo")
+        os.makedirs(os.path.join(self.repo, "scripts"))
+        with open(os.path.join(SCRIPTS, "mailbox.sh"), encoding="utf-8") as f:
+            script = f.read()
+        with open(os.path.join(self.repo, "scripts", "mailbox.sh"), "w", encoding="utf-8") as f:
+            f.write(script)
+        bin_dir = os.path.join(self.dir.name, "bin")
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, "ssh"), "w", encoding="utf-8") as f:
+            f.write(FAKE_SSH_FAILING)
+        os.chmod(os.path.join(bin_dir, "ssh"), 0o755)
+        self.log = os.path.join(self.dir.name, "ssh.log")
+        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env = dict(own, PATH=bin_dir + os.pathsep + own["PATH"], FAKE_SSH_LOG=self.log, MINDWEAVE_WIN_SOCKS="", MINDWEAVE_WIN_HOST="fake")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, env=self.env, check=True)
+
+    def wait(self, ssh_exit, seconds):
+        env = dict(self.env, FAKE_SSH_EXIT=str(ssh_exit))
+        return subprocess.run(["bash", "scripts/mailbox.sh", "wait", "20261206-120000-m-task", str(seconds)],
+                              cwd=self.repo, env=env, capture_output=True, text=True, timeout=120)
+
+    def test_an_error_on_windows_ends_the_wait_at_once(self):
+        done = self.wait(1, 3600)
+        self.assertEqual(3, done.returncode, done.stderr)
+        self.assertIn("could not be read", done.stderr)
+
+    def test_an_unreachable_machine_is_named_at_the_deadline(self):
+        done = self.wait(255, 0)
+        self.assertEqual(4, done.returncode, done.stderr)
+        self.assertIn("unreachable since", done.stderr)
 
 
 if __name__ == "__main__":

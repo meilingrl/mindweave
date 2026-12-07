@@ -117,9 +117,18 @@ internal static class AiHttp
 
         var (text, _) = await ReadAtMostAsync(response.Content, MaxErrorBodyBytes, cancellationToken).ConfigureAwait(false);
         string detail;
+        string? code = null;
         try
         {
-            detail = JsonNode.Parse(text) is JsonObject body && body["error"] is { } error ? ErrorMessage(error) : text;
+            if (JsonNode.Parse(text) is JsonObject body && body["error"] is { } error)
+            {
+                detail = ErrorMessage(error);
+                code = ErrorCode(error);
+            }
+            else
+            {
+                detail = text;
+            }
         }
         catch (JsonException)
         {
@@ -131,7 +140,9 @@ internal static class AiHttp
         {
             401 or 403 => GenerationErrorKind.Unauthorized,
             402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
-            400 or 413 when LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
+            404 => GenerationErrorKind.ModelNotFound,
+            400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
+            400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
             >= 500 => GenerationErrorKind.ServerError,
             _ => GenerationErrorKind.InvalidResponse,
         };
@@ -168,7 +179,7 @@ internal static class AiHttp
 
         if (obj["error"] is { } error)
         {
-            throw new ChatClientException(GenerationErrorKind.ServerError, Limit(ErrorMessage(error)));
+            throw StreamError(error);
         }
 
         return obj;
@@ -193,6 +204,34 @@ internal static class AiHttp
             _ => error.ToJsonString(),
         };
 
+    /// <summary>
+    /// A service's own code for a model it does not have (owner's decision 2026-12-06): "model_not_found" (OpenAI and the
+    /// services that follow it), "not_found_error" (Anthropic). The address being wrong shows as HTTP 404 instead.
+    /// </summary>
+    internal static bool IsModelNotFound(string? code) => code is "model_not_found" or "not_found_error";
+
+    /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>
+    private static string? ErrorCode(JsonNode error) =>
+        error is JsonObject o
+            ? (o["code"] is JsonValue c && c.TryGetValue<string>(out var code) ? code : o["type"] is JsonValue t && t.TryGetValue<string>(out var type) ? type : null)
+            : null;
+
+    /// <summary>
+    /// An error the service sent inside a stream or as a whole JSON answer, after a success status (low finding ai-client-10):
+    /// its code says when it is the context limit or a used-up quota, neither of which a second try changes. Anything else
+    /// stays a service failure, which may well pass on a second try (a rate limit included).
+    /// </summary>
+    internal static ChatClientException StreamError(JsonNode error) =>
+        new(
+            ErrorCode(error) switch
+            {
+                "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
+                "insufficient_quota" => GenerationErrorKind.QuotaOrRateLimited,
+                var code when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
+                _ => GenerationErrorKind.ServerError,
+            },
+            Limit(ErrorMessage(error)));
+
     internal static ChatClientException Unexpected(Exception ex, string apiKey) =>
         new(GenerationErrorKind.InvalidResponse, ScrubbedAndShort($"Unexpected failure reading the response: {ex.Message}", apiKey), ex);
 
@@ -207,10 +246,12 @@ internal static class AiHttp
 
     /// <summary>A refused request that names the output limit, when one was sent.</summary>
     internal static bool RefusesOutputLimit(ChatClientException ex, int? sent) =>
-        ex.HttpStatus == 400 && sent is not null
-        && (ex.Message.Contains("max_tokens", StringComparison.OrdinalIgnoreCase)
-            || ex.Message.Contains("max_completion_tokens", StringComparison.OrdinalIgnoreCase)
-            || ex.Message.Contains("max_output_tokens", StringComparison.OrdinalIgnoreCase));
+        ex.HttpStatus == 400 && sent is not null && NamesOutputLimit(ex.Message);
+
+    private static bool NamesOutputLimit(string detail) =>
+        detail.Contains("max_tokens", StringComparison.OrdinalIgnoreCase)
+        || detail.Contains("max_completion_tokens", StringComparison.OrdinalIgnoreCase)
+        || detail.Contains("max_output_tokens", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Sends with the output limit <paramref name="asked"/>, and once more when the service refuses it: within the limit
@@ -254,10 +295,15 @@ internal static class AiHttp
         return limits.Count > 0 ? limits.Max() : null;
     }
 
+    /// <summary>
+    /// A refusal whose text names the context limit, for services that send no code. "Maximum" alone is not enough (low
+    /// finding ai-client-10): "max_tokens exceeds the maximum allowed value" or "maximum number of messages" name a
+    /// parameter, not the context; a maximum number of tokens that is not the output limit is.
+    /// </summary>
     private static bool LooksLikeContextLimit(string detail) =>
         detail.Contains("context", StringComparison.OrdinalIgnoreCase)
         || detail.Contains("too long", StringComparison.OrdinalIgnoreCase)
-        || detail.Contains("maximum", StringComparison.OrdinalIgnoreCase);
+        || (detail.Contains("maximum", StringComparison.OrdinalIgnoreCase) && detail.Contains("token", StringComparison.OrdinalIgnoreCase) && !NamesOutputLimit(detail));
 
     /// <summary>
     /// The text as it goes into a failure. Not cut here: a key straddling the cut would survive in part, since the scrub

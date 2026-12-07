@@ -71,7 +71,14 @@
       </Border>
     </StackPanel>
     <ScrollViewer Classes="autohide" Margin="0,0,0,4" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl Name="ConversationList" ItemsSource="{Binding Items}">
+      <!-- Only the rows in view are built (the sidebar of a large workspace, measured 2026-12-07): 1,200 rows took
+           seconds to build at once. VisibleRows leaves out the rows a fold hides. -->
+      <ItemsControl Name="ConversationList" ItemsSource="{Binding VisibleRows}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <v:ConversationRowsPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="cv:ConversationItemViewModel">
             <!-- A row a fold above it hides is not drawn (requirements §6.1 folding). -->

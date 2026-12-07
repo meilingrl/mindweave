@@ -511,11 +511,17 @@ public class RecommendedQuestionsUiTests
         public Task<int?> AddBatchAsync(Core.Workspaces.WorkspaceId workspace, RecommendationKind kind, RecommendationBatch batch, bool replacePending, CancellationToken cancellationToken) =>
             inner.AddBatchAsync(workspace, kind, batch, replacePending, cancellationToken);
 
+        public Task<int?> AddExtensionAsync(Core.Workspaces.WorkspaceId workspace, Core.Conversations.ConversationId dot, Core.Summaries.SummaryNodeId? basis, RecommendationBatch batch, CancellationToken cancellationToken) =>
+            inner.AddExtensionAsync(workspace, dot, basis, batch, cancellationToken);
+
         public Task<int> RemovePendingAsync(Core.Workspaces.WorkspaceId workspace, RecommendationKind kind, IReadOnlyCollection<RecommendationId> ids, CancellationToken cancellationToken) =>
             inner.RemovePendingAsync(workspace, kind, ids, cancellationToken);
 
         public Task<RecommendationBases> ListBasesAsync(Core.Workspaces.WorkspaceId workspace, int limit, int bodyChars, CancellationToken cancellationToken) =>
             inner.ListBasesAsync(workspace, limit, bodyChars, cancellationToken);
+
+        public Task<RecommendationBasis?> SummaryOfAsync(Core.Conversations.ConversationId conversation, int bodyChars, CancellationToken cancellationToken) =>
+            inner.SummaryOfAsync(conversation, bodyChars, cancellationToken);
     }
 
     /// <summary>The network scenario's workspace with three questions made (by 换一批's request, as the fake answers it).</summary>

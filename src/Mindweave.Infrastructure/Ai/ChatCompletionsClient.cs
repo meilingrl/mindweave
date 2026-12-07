@@ -490,7 +490,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
 
         if (obj["error"] is { } error)
         {
-            throw new ChatClientException(GenerationErrorKind.ServerError, AiHttp.Limit(AiHttp.ErrorMessage(error)));
+            throw AiHttp.StreamError(error);
         }
 
         JsonObject? choice = null;
