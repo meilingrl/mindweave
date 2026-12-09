@@ -30,7 +30,7 @@ public static class SummaryRules
 
     /// <summary>
     /// Splits generated output into title, optional short title and body: the first non-empty line, with an optional
-    /// "标题：" or "Title:" prefix and Markdown heading marks removed, is the title; a following "短名：" or "Short name:" line,
+    /// "标题：", "標題：" or "Title:" prefix (<see cref="ConversationRules.TitlePrefixes"/>) and Markdown heading marks removed, is the title; a following "短名：" or "Short name:" line,
     /// if any, is the network label; the rest is the body. Null when title or body is empty. English markers are matched
     /// in any case (docs/design/bilingual-ui.md §5: the output is read whichever language the prompt was in).
     /// </summary>
@@ -44,7 +44,7 @@ public static class SummaryRules
             return null;
         }
 
-        var title = Clean(StripPrefix(lines[first].Trim().TrimStart('#').Trim(), "标题：", "标题:", "Title:", "Title："));
+        var title = Clean(StripPrefix(lines[first].Trim().TrimStart('#').Trim(), ConversationRules.TitlePrefixes));
         var rest = first + 1;
         string? shortTitle = null;
         var next = Array.FindIndex(lines, rest, l => l.Trim().Length > 0);

@@ -70,6 +70,7 @@ public class ConversationRulesTests
     [Theory]
     [InlineData("“蒸汽机的发明”。", "蒸汽机的发明")]
     [InlineData("标题：火车历史\n解释……", "火车历史")]
+    [InlineData("標題: 火車歷史", "火車歷史")]
     [InlineData("**Steam engines**", "Steam engines")]
     [InlineData("题目分析的方法", "题目分析的方法")]
     [InlineData("Title: \"Steam\".", "Steam")]

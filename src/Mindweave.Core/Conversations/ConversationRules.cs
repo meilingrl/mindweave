@@ -22,7 +22,11 @@ public static partial class ConversationRules
     /// </summary>
     public static readonly Text.TextLimit TitleLimit = new(MaxTitleLength, 12);
 
-    private static readonly string[] TitlePrefixes = ["标题：", "标题:", "Title:", "Title："];
+    /// <summary>
+    /// Labels a model may put before a generated title, stripped from conversation and summary titles alike. A personal
+    /// note asking for traditional characters makes the model write "標題：" (real-service check 2026-12-08, F2).
+    /// </summary>
+    internal static readonly string[] TitlePrefixes = ["标题：", "标题:", "標題：", "標題:", "Title:", "Title："];
     private static readonly char[] TitleTrailing = ['。', '.', '！', '!', '？', '?', '：', ':', '；', ';', '，', ','];
 
     /// <summary>
