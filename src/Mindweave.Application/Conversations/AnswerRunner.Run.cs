@@ -244,10 +244,14 @@ internal sealed partial class AnswerRunner
             }
             else if (timedOut)
             {
-                if (final || text.Length > 0)
+                if (final || (wrote && calls == 0))
                 {
-                    // The last request ran out of time, or a middle one was cut while it wrote: what it wrote stays as the
-                    // answer, marked incomplete. Asking again would start a second answer after the broken one (P4-2).
+                    // The last request ran out of time, or one was cut while it wrote with nothing found yet: what it wrote
+                    // stays as the answer, marked incomplete; asking again would only start the same answer once more. After
+                    // tool results the last request is still sent,
+                    // whatever the cut one wrote: a stream gives no tool call before it finishes, so its text may be a line
+                    // before a call, not an answer, and the results must be answered from (P4-2 of 2026-12-02 and of
+                    // health 1.0). What it wrote stays in the answer, not sent again, as for a middle round cut at its length.
                     verdict = new RunEnding(
                         MessageState.Stopped,
                         GenerationErrorKind.Timeout,
@@ -341,7 +345,8 @@ internal sealed partial class AnswerRunner
             retried = false;
             if (timedOut || last is not null)
             {
-                // To the last request: the duration was reached before this one wrote anything, or it brought no answer.
+                // To the last request: the duration was reached after tool results or before this one wrote anything, or it
+                // brought no answer.
                 lastLine ??= last;
                 continue;
             }

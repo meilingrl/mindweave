@@ -17,7 +17,7 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <summary>
 /// How a run ends after a reply (health check batch 3, promise P4: a run always ends in a state the user can read and
 /// continue). The request's record, the step and the answer come from one decision (C2-1); a request cut by the run's time
-/// limit while writing leaves one answer (P4-2); a reply with no text of its own is not an answer (P4-3). Through the real
+/// limit goes to the last request after tool results, and before them leaves what it wrote as the answer (P4-2); a reply with no text of its own is not an answer (P4-3). Through the real
 /// store, coordinator and tools, with the fake provider.
 /// </summary>
 public class RunEndingTests
@@ -140,21 +140,25 @@ public class RunEndingTests
     // P4-2: the run's time limit while a request writes.
 
     [Fact]
-    public async Task An_answering_round_cut_off_at_the_run_duration_leaves_one_answer_not_a_broken_one_and_then_another()
+    public async Task An_answering_round_cut_off_at_the_run_duration_after_tool_results_keeps_what_it_wrote_and_the_last_request_answers_after_it()
     {
+        // The runner cannot tell the start of an answer from a line before a call, so after tool results it asks the last
+        // request either way (question 18 (b)): the broken start stays, and the answer follows it.
         await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: ShortRun);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         var writing = h.Client.Hold(Opening, "这使得");
-        h.Client.Reply(Opening, "这使得工厂不再依赖水力。"); // What a request after the cut would write: the answer again.
+        const string Whole = Opening + "这使得工厂不再依赖水力。";
+        h.Client.Reply(Whole);
 
         var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.True(writing.Started.Task.IsCompleted);
-        Assert.Equal(1, answer.Text.Split(Opening).Length - 1);
-        Assert.Equal((MessageState.Stopped, GenerationErrorKind.Timeout, Opening + "这使得"), (answer.State, answer.ErrorKind, answer.Text));
-        Assert.Equal(2, h.Client.Requests.Count(FakeChatClient.IsAnswer));
+        Assert.Equal(MessageState.Complete, answer.State);
+        Assert.StartsWith(Opening + "这使得", answer.Text, StringComparison.Ordinal);
+        Assert.EndsWith(Whole, answer.Text, StringComparison.Ordinal);
+        Assert.Equal(2, answer.Text.Split(Opening).Length - 1);
         var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
-        Assert.Equal([RunStepState.Completed, RunStepState.Completed, RunStepState.Stopped], run.Steps.Select(s => s.State));
+        Assert.Equal([RunStepState.Completed, RunStepState.Completed, RunStepState.Stopped, RunStepState.Completed], run.Steps.Select(s => s.State));
     }
 
     [Fact]
@@ -184,6 +188,25 @@ public class RunEndingTests
         var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
         Assert.Equal(RunLimit.Duration, run.LimitReached);
         Assert.False(h.Client.Requests.Where(FakeChatClient.IsAnswer).Last().HasTools);
+    }
+
+    [Fact]
+    public async Task A_round_cut_off_at_the_run_duration_after_its_lead_line_and_before_its_call_still_goes_to_the_last_request()
+    {
+        await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: ShortRun);
+        h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"), Lead);
+        var calling = h.Client.HoldCalling([new ChatToolCall("call_x", SearchAttachmentsTool.ToolName, Query("信号灯"), true)], "我再查一下信号灯。");
+        h.Client.Reply(Answer);
+
+        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
+
+        Assert.True(calling.Started.Task.IsCompleted);
+        Assert.Equal((MessageState.Complete, (GenerationErrorKind?)null, true), (answer.State, answer.ErrorKind, answer.Text.EndsWith(Answer, StringComparison.Ordinal)));
+        var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
+        Assert.Equal(RunLimit.Duration, run.LimitReached);
+        var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
+        Assert.Equal(3, requests.Count);
+        Assert.False(requests[^1].HasTools);
     }
 
     private static async Task<(ConversationId Conversation, Message Answer)> AskWithAttachmentAsync(ChatHarness h, string question, int timeoutMs = 5000)
