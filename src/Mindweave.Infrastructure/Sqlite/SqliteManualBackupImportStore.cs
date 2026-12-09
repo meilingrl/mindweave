@@ -246,8 +246,9 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
 
         /// <summary>
         /// Numbers the line anew (V2): first out of the way, then each message to its place. Whatever names a place in it by
-        /// number follows the message it meant: the context of the branches below it, and its summaries' coverage, which ends
-        /// before the first message a version did not know. Its context summaries are made again when needed.
+        /// number follows the message it meant: the context of the branches below it, and what its summaries and its recap
+        /// cover, which ends before the first message a version or the recap did not know. Its context summaries are made again
+        /// when needed.
         /// </summary>
         private void Renumber(ConversationId conversation, IReadOnlyList<LineEntry> held, JoinedLine line)
         {
@@ -285,6 +286,12 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
             {
                 connection.Execute(transaction, "UPDATE generation_task SET summary_to_seq = $to WHERE id = $t;",
                     ("$t", task), ("$to", line.Coverage(held, int.Parse(to, System.Globalization.CultureInfo.InvariantCulture))));
+            }
+
+            // Its recap (requirements §10.10): the next one reads on from where it ends, so it reads the arriving turns.
+            if (connection.Scalar<long?>(transaction, "SELECT covers_seq FROM recap WHERE conversation_id = $id;", id) is { } covers)
+            {
+                connection.Execute(transaction, "UPDATE recap SET covers_seq = $to WHERE conversation_id = $id;", id, ("$to", line.Coverage(held, (int)covers)));
             }
 
             connection.Execute(transaction, "DELETE FROM context_summary WHERE conversation_id = $id;", id);

@@ -198,6 +198,58 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         Assert.Equal(stateB, await ManualBackupImportFlowTests.StateAsync(b));
     }
 
+    [Fact]
+    public async Task A_join_that_renumbers_moves_the_recap_to_the_last_message_it_read()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        await using var b = await ChatHarness.StartAsync();
+        foreach (var h in new[] { a, b })
+        {
+            h.Client.Titles.FailNext(Core.Conversations.GenerationErrorKind.Unauthorized, 1000);
+        }
+
+        // Both start with Q1 / A1.
+        a.Client.Reply("A1");
+        var started = await a.Conversations.StartAsync(a.Workspace, "Q1?", Ct);
+        await a.WaitForAnswerAsync(started.Answer!.Value);
+        var root = started.Conversation;
+        await a.TitleEndedAsync(root);
+        var package = Path.Combine(_dir, "start.mwbackup");
+        await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("start", package, null), null, Ct);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(b, package), Ct)).Status);
+
+        // The other device asks first; this one asks later and writes a recap covering its own A3.
+        await AskOnceAsync(b, root, "Q2?", "A2");
+        var a3 = await AskOnceAsync(a, root, "Q3?", "A3");
+        Assert.Equal(3, a3.Seq);
+        var recaps = a.Get<Application.Storage.IRecapStore>();
+        Assert.True(await recaps.SaveAsync(root, new Application.Storage.RecapDraft(["Point"], ["Open question?"]), a3.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+
+        var fromB = Path.Combine(_dir, "b.mwbackup");
+        await ManualBackupFlowTests.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b", fromB, null), null, Ct);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(a).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(a, fromB), Ct)).Status);
+        var messages = await a.Store.GetMessagesAsync(root, Ct);
+        Assert.Equal(["Q1?", "A1", "Q2?", "A2", "Q3?", "A3"], messages.Select(m => m.Text));
+        Assert.Equal(Enumerable.Range(0, 6), messages.Select(m => m.Seq));
+
+        // The last message it read before the first it did not know is A1, so the next recap reads the arriving turn.
+        var recap = (await recaps.GetAsync(root, Ct))!;
+        Assert.Equal(1, recap.CoversSeq);
+        Assert.True(recap.IsOlder);
+        var input = Application.Recaps.RecapPrompt.SelectInput("name", messages, recap, [])!;
+        Assert.Equal(["Q2?", "A2", "Q3?", "A3"], input.Turns.Select(t => t.Text));
+    }
+
+    private static async Task<Message> AskOnceAsync(ChatHarness side, ConversationId conversation, string question, string reply)
+    {
+        side.Client.Reply(reply);
+        var sent = await side.Conversations.AskAsync(conversation, question, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        var answer = await side.WaitForAnswerAsync(sent.Answer!.Value);
+        await side.TitleEndedAsync(conversation);
+        return answer;
+    }
+
     private static async Task AskAsync(ChatHarness side, ConversationId conversation, Log log)
     {
         side.Client.Reply($"Answer {log.Count}");
