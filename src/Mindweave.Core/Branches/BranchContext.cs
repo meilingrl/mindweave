@@ -23,7 +23,7 @@ public static class BranchContext
     /// Ancestors from root to parent, then the conversation itself. Each segment keeps the latest attempt with text per
     /// question (<see cref="ConversationRules.SelectContext"/>), of the messages that stand (<see cref="Standing"/>); an
     /// ancestor's last message (the next level's source answer) is always kept when it has text, because the branch is
-    /// about it. An answer that did
+    /// about it, and so is the question of its turn even if taken back later in the parent. An answer that did
     /// not complete is followed by a line saying it was cut off. The first question of every branch segment is prefixed
     /// with its quote, so the model knows which passage the follow-up refers to.
     /// </summary>
@@ -45,14 +45,16 @@ public static class BranchContext
 
     /// <summary>
     /// The messages of the chain that stand, segment by segment, ancestors first (requirements §6.2): what the context is
-    /// assembled from, and all that a run may reach or a search may be told. Questions taken back and their attempts are out
-    /// (<see cref="ConversationRules.Standing"/>).
+    /// assembled from, and all that a run may reach or a search may be told. Questions taken back and their attempts are out,
+    /// except that an ancestor keeps the turn its range ends in (<see cref="ConversationRules.Standing"/>, frozen range).
     /// </summary>
     public static IEnumerable<(ContextSegment Segment, IReadOnlyList<Message> Messages)> Standing(IReadOnlyList<ContextSegment> ancestors, ContextSegment own)
     {
         ArgumentNullException.ThrowIfNull(ancestors);
         ArgumentNullException.ThrowIfNull(own);
-        return ancestors.Append(own).Select(s => (s, ConversationRules.Standing(s.Messages)));
+        return ancestors
+            .Select(a => (a, ConversationRules.Standing(a.Messages, frozenRange: true)))
+            .Append((own, ConversationRules.Standing(own.Messages)));
     }
 
     /// <summary>The text sent for a branch's first question: the quoted passage, then the question.</summary>
@@ -66,7 +68,7 @@ public static class BranchContext
 
     private static void AddSegment(List<ContextItem> items, ContextSegment segment, bool keepSource, IModelPhrases phrases)
     {
-        var selected = ConversationRules.SelectContext(segment.Messages).ToList();
+        var selected = ConversationRules.SelectContext(segment.Messages, frozenRange: keepSource).ToList();
         if (keepSource && segment.Messages.Count > 0 && segment.Messages[^1] is { Role: MessageRole.Assistant } source
             && !selected.Contains(source) && !string.IsNullOrWhiteSpace(source.Text))
         {

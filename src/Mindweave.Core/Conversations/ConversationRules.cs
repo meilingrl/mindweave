@@ -30,10 +30,37 @@ public static partial class ConversationRules
     /// readable, folded, but nothing that reads the conversation as history takes them: the context, summaries, recaps,
     /// shares.
     /// </summary>
-    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered)
+    /// <param name="ordered">The messages, in order.</param>
+    /// <param name="frozenRange">
+    /// The messages are an ancestor's range frozen for a branch, which ends in the turn the next level left from. That turn
+    /// stands, whole, even when its question was taken back after the branch was made: a branch's context is fixed when it
+    /// is made (§6.2), so an action in the parent does not change what it sends. No earlier turn of the range can be taken
+    /// back after the branch, since only the last question may be.
+    /// </param>
+    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered, bool frozenRange = false)
     {
         ArgumentNullException.ThrowIfNull(ordered);
-        return ordered.Any(m => m.IsTakenBack) ? [.. ordered.Where(m => !TakenBackTurns(ordered).Contains(m.Id))] : ordered;
+        if (!ordered.Any(m => m.IsTakenBack))
+        {
+            return ordered;
+        }
+
+        var takenBack = TakenBackTurns(ordered);
+        var lastTurn = frozenRange ? LastIndexOfQuestion(ordered) : ordered.Count;
+        return [.. ordered.Where((m, i) => i >= lastTurn || !takenBack.Contains(m.Id))];
+    }
+
+    private static int LastIndexOfQuestion(IReadOnlyList<Message> ordered)
+    {
+        for (var i = ordered.Count - 1; i >= 0; i--)
+        {
+            if (ordered[i].Role == MessageRole.User)
+            {
+                return i;
+            }
+        }
+
+        return ordered.Count;
     }
 
     /// <summary>Every message of a turn taken back: the question and the answers after it, until the next question.</summary>
@@ -74,14 +101,15 @@ public static partial class ConversationRules
     /// <summary>
     /// Messages sent as history: every user question, followed by the latest attempt at answering it that has text,
     /// however it ended (decision D-051: the model gets the text the user sees). An attempt with no text leaves the one
-    /// before it in place, as a share shows it; two attempts at one question are never both sent.
+    /// before it in place, as a share shows it; two attempts at one question are never both sent. Only messages that stand
+    /// are sent (<see cref="Standing"/>, with <paramref name="frozenRange"/>).
     /// </summary>
-    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered)
+    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered, bool frozenRange = false)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new List<Message>(ordered.Count);
         Message? latestAnswer = null;
-        foreach (var message in Standing(ordered))
+        foreach (var message in Standing(ordered, frozenRange))
         {
             if (message.Role == MessageRole.User)
             {

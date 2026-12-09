@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
@@ -111,6 +112,30 @@ public class TakeBackFlowTests
         Assert.Equal([file], ContentBlocks.AttachmentsOf(messages[^2].Blocks).Select(a => a.Resource));
         Assert.Equal([file], ContentBlocks.AttachmentsOf(messages[2].Blocks).Select(a => a.Resource));
         Assert.Empty(await h.Resources.GetDraftAsync(draft, Ct));
+    }
+
+    /// <summary>
+    /// Health check P5-1, case 1: a branch's context is frozen when it is made (§6.2), so a take-back in the parent
+    /// afterwards leaves the turn it left from whole in what the branch sends: the question goes with the answer.
+    /// </summary>
+    [Fact]
+    public async Task A_branch_from_an_attempt_taken_back_does_not_send_the_answer_without_its_question()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(root, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var stored = await h.Store.GetMessagesAsync(root, Ct);
+        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(stored[^1], "半句"), Ct)).Child;
+
+        Assert.NotNull(await h.Conversations.TakeBackAsync(root, stored[^2].Id, new DraftSlot(h.Workspace, root, "main"), Ct));
+        await h.AskAsync(child, "这半句是什么意思？");
+
+        var phrases = Mindweave.Application.Languages.ModelPhrases.Current;
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, "蒸汽机车谁造的？", "半句话\n\n" + phrases.AnswerCutOff, BranchContext.QuotedQuestion("半句", "这半句是什么意思？", phrases)],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
     }
 
     /// <summary>Health check P5-1, case 2: 新建分支 after a take-back leaves from the last message that stands.</summary>
