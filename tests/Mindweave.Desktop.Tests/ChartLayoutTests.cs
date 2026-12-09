@@ -23,6 +23,31 @@ public class ChartLayoutTests
     }
 
     [Theory]
+    [InlineData("A {0}> B", '-')]
+    [InlineData("A {0}> B", '=')]
+    [InlineData("A -{0}-> B", '.')]
+    [InlineData("A -- t {0}> B", '-')]
+    [InlineData("A {0} B", '~')]
+    public void A_very_long_link_is_refused_or_kept_small(string link, char dash)
+    {
+        var text = "graph TD\n" + link.Replace("{0}", new string(dash, 2000), StringComparison.Ordinal);
+        var (chart, error) = MermaidReader.Read(text);
+        if (chart is null)
+        {
+            Assert.Equal(ChartProblem.TooLarge, error!.Problem);
+            return;
+        }
+
+        var scene = ChartLayout.Lay(chart, ChartSamples.FixedMeasure.Measure);
+        Assert.InRange(scene.Size.Height, 40, 4000);
+        if (dash != '~')
+        {
+            var points = scene.Items.OfType<LineItem>().Single().Points.Count;
+            Assert.True(points < 400, $"The link has {points} points.");
+        }
+    }
+
+    [Theory]
     [InlineData("flowchart TD")]
     [InlineData("flowchart LR")]
     [InlineData("flowchart BT")]

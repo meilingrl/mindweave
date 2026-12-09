@@ -59,7 +59,7 @@ A tree by indentation; the first node is the root and a second root fails. Shape
 
 ## 4. Limits
 
-A block larger than these is not drawn and says it is too large: 20,000 characters; flowcharts 150 nodes and 300 links; sequence diagrams 20 participants and 300 steps; mind maps 200 nodes; timelines 60 periods and 300 events; pie charts 40 slices; bar and line charts 100 categories and 10 series. They keep layout time small on the UI thread; a chart in an answer is read for explanation, and anything larger is unreadable at the column's width anyway.
+A block larger than these is not drawn and says it is too large: 20,000 characters; flowcharts 150 nodes, 300 links and a link length of 5 (`-->` is length 1 and each extra dash, dot, equals sign or tilde adds 1, so `------>` is 5); sequence diagrams 20 participants and 300 steps; mind maps 200 nodes; timelines 60 periods and 300 events; pie charts 40 slices; bar and line charts 100 categories and 10 series. They keep layout time small on the UI thread; a chart in an answer is read for explanation, and anything larger is unreadable at the column's width anyway. A link's length multiplies the layers it crosses, and with them the layout's work, so it has a limit of its own: Mermaid documents lengths 1 to 3, and at 5 the heaviest flowcharts tried within the other limits still lay out in under a second (0.7 s on the development Mac, 2026-12-10, against 0.3 s with links of length 1).
 
 ## 5. Layout
 

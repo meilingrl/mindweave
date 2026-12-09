@@ -54,8 +54,8 @@ internal static class MermaidReader
     }
 }
 
-/// <summary>Thrown by a reader when the chart has more parts than the app lays out (docs/design/charts.md §4).</summary>
-internal sealed class ChartTooLargeException() : Exception("The chart has more parts than the app lays out.")
+/// <summary>Thrown by a reader when the chart has more parts, or longer links, than the app lays out (docs/design/charts.md §4).</summary>
+internal sealed class ChartTooLargeException() : Exception("The chart is larger than the app lays out.")
 {
     /// <summary>Throws when <paramref name="count"/> is over <paramref name="limit"/>.</summary>
     public static void Check(int count, int limit)
