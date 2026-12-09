@@ -14,3 +14,4 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 | 5 | glm | embedding-3 | 24 | 3,110 | 0 | 1.00 / — | 0.0031 | 0.0287 |
 | 5 | dashscope | text-embedding-v4 | 24 (1 refused) | 2,249 | 0 | 1.00 / — | 0.0022 | 0.0309 |
 | 6 | default | deepseek-flash | 14 (the drawing half made none) | 13,029 | 11,940 | 0.30 / 1.20 | 0.0182 | 0.0491 |
+| 7 | default | deepseek-flash | 10 | 33,215 | 1,789 | 0.30 / 1.20 | 0.0121 | 0.0612 |
