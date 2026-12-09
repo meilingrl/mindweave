@@ -1,0 +1,69 @@
+# Release material for 1.0.0 · 2026-12-09
+
+Four documents were drafted for people who will use Mindweave 1.0.0. Each was then reviewed by an independent reader. This folder keeps one table per document and the questions only the owner can settle.
+
+## What was drafted
+
+| File | What it is |
+| --- | --- |
+| [docs/install.md](../../install.md) | Installing Mindweave from GitHub on macOS and Windows, first open, permissions, updating, where the data lives, and removing it |
+| [docs/user-guide.md](../../user-guide.md) | A guide for someone who has never used Mindweave: one section per task, with steps and the controls named as the English interface shows them |
+| [docs/release-notes-1.0.0.md](../../release-notes-1.0.0.md) | What 1.0.0 does, platforms, known limits and upgrading; marked as a draft until the owner sets the version and date |
+| [README.zh-CN.md](../../../README.zh-CN.md) | A Chinese version of the repository README |
+
+## How each was reviewed
+
+An independent reader, not the drafter, checked every claim against the code, the UI text (`UiText`, the views) and the designs. Control names were checked against what the product shows, in both languages. The Chinese README was compared with the English README line by line, and its terms with the glossary in [architecture §2.3](../../architecture.md).
+
+Each problem was checked against its evidence before the page changed. A problem was either fixed in the draft or left for the owner. None was refuted.
+
+| File | Claims checked | Problems | Fixed | For the owner | Table |
+| --- | --- | --- | --- | --- | --- |
+| docs/install.md | 112 | 19 | 17 | 2, and 10 notes moved out of the page | [install.md](install.md) |
+| docs/user-guide.md | 240 | 30 | 25 | 5 (6 questions: one fix leaves its tooltip to the owner) | [user-guide.md](user-guide.md) |
+| docs/release-notes-1.0.0.md | 131 | 30 | 24 | 6 | [release-notes.md](release-notes.md) |
+| README.zh-CN.md | not counted | 14 | 7 | 7 | [readme-zh.md](readme-zh.md) |
+
+The install page had a "Not decided yet" section that named development tooling. It was taken out of the page, so it does not ship. Its ten notes are kept in [install.md](install.md), under "Notes moved out of install.md".
+
+The README.zh-CN table first said 8 fixed and 6 for the owner. Its rows say 7 and 7; the summary line was corrected to match.
+
+## For the owner
+
+Gathered from the four tables. An item raised in more than one table appears once.
+
+**How 1.0.0 ships**
+
+1. **Is there a macOS download?** D-066 can mean a download that is not notarized, or no macOS download at all. The install page and the release notes assume a download. The Chinese README says there is no ready-made package and to build with the .NET SDK (from the run guide). One answer settles all three. (install 1; readme-zh)
+2. **Which Macs, and which minimum versions.** No source supports Intel, and whether `osx-x64` ships is open. No minimum macOS is set for release builds (start at login needs 13; the daily Info.plist says 12.0). Windows 10 and Windows on Arm are not addressed. (install notes 4, 5; release notes)
+3. **Sign the macOS release with a stable self-signed certificate?** It would keep the Accessibility permission and keychain access across updates. It means keeping a signing key. (install 2)
+4. **How a release is built.** Nothing publishes a release yet: no workflow or script builds, packages or uploads one. There is no release app bundle or bundle id, no fixed asset names and no checksums. The Windows build is a zip with no installer or code signing. (install notes 1, 2, 3, 6, 7)
+5. **Linux wording.** "Not supported" or "no build". (release notes)
+
+**Product text shown to everyone**
+
+6. **The Erase all data dialog names the daily build.** `UiText.EraseAllNotReached` says the erase does not reach "the copies the daily build's script keeps" (日常构建脚本保留的副本). A release build shows this to everyone, against the rule that builds for others present only as Mindweave. It needs a UI text change before 1.0.0. (install note 8; user guide 3; release notes)
+7. **New conversation or New exploration.** The sidebar button says New conversation (新会话). Other texts say New exploration (新探索). Pick one; the documents will follow. (user guide 5; release notes)
+8. **Skip introduction tooltip.** It says the button creates a workspace; it only goes to the workspace step. (user guide 1)
+9. **Settings › Quoting on Windows.** The section shows on Windows. Its button uses the macOS name **Open System Settings**, and the two permission rows show as allowed. Decide the Windows label and whether the guide covers it. (user guide 2)
+10. **Data folder path.** A release build keeps its data in `…/Mindweave/release/`. The guide prints the parent folder. Print the full path, which names the channel, or point to **Data folder** in Settings. (user guide 4)
+11. **"Claude" as a provider name.** Keep "Anthropic (Claude)" and "Claude shows its reasoning"? They name Anthropic's models, as the UI does. (user guide 6)
+
+**Release notes**
+
+12. **"Upgrading" in the first release.** A reader has no earlier release. Say that first-time users can skip it, or drop it. (release notes)
+13. **"Not in 1.0.0".** The phrase suggests an account, sync and a free trial come later. Sync is only a direction, and the trial has no schedule. (release notes)
+
+**The two READMEs**
+
+14. **README.md must catch up, or the Chinese must go back.** The Chinese README now has three changes the English one lacks: the interface starts in English and where to switch; what using the app takes; and that the Messages check was blocked. AGENTS.md "Language and writing" rule 6 wants the two to change in the same commit. README.md is the owner's to change. (readme-zh)
+15. **Terms and wording in both READMEs.** 总结网络 never shows in the app (it says Mindweave): keep it, or gloss it once. One word for the owner (用户 or 项目所有者). 正文间距, or 正文排版. A marker such as （英文） on links to English-only documents. (readme-zh)
+16. **What the READMEs point to.** The pointer to `docs/reviews/README.md` is dead in the source package. The folder `claude-design-readiness-20261024-172436` carries an agent name. Linked documents one click away carry development and agent names (evolution.md is a living document; the rest are frozen). Four more prototypes the owner judged from are not listed. (readme-zh)
+17. **Links to the new pages.** Neither README nor the run guide links to the install page or the user guide yet. The release notes link to the install page. (install note 9)
+18. **This folder in the source package.** The notes moved out of install.md name development tooling (the daily build, its bundle id and script). Whether this batch gets an `export-ignore` line in `.gitattributes` is open. (install)
+
+## What was not verified
+
+No claim was checked in a running app. The screen and the test suite were in use by other lines of work, so every check was made by reading code, UI resources and designs. The owner's read-through of the four documents in the app is the check that remains.
+
+The steps for a blocked first open on macOS and Windows follow the systems' own behaviour. They have not been tried with a Mindweave download, because no release build exists yet.
