@@ -41,6 +41,22 @@ public sealed class PendingQuoteTests
     }
 
     [Fact]
+    public async Task A_quote_or_note_over_the_limit_is_not_kept_cut_as_if_it_were_whole()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var quotes = h.Get<PendingQuotes>();
+        var text = new string('x', QuoteBlock.MaxText) + "THE END";
+        var note = new string('n', QuoteBlock.MaxNote) + "NOTE END";
+
+        var outcome = await quotes.AddAsync(text, Safari, note, Ct);
+
+        var kept = quotes.Quotes.SingleOrDefault();
+        Assert.False(
+            outcome == PendingQuoteOutcome.Kept && kept is not null && (kept.Text != text || kept.Note != note),
+            $"Outcome {outcome}, but the kept text has {kept?.Text.Length} of {text.Length} characters and the note {kept?.Note?.Length} of {note.Length}.");
+    }
+
+    [Fact]
     public async Task Waiting_quotes_and_a_composers_quotes_share_the_table_without_touching_each_other()
     {
         await using var h = await ChatHarness.StartAsync();

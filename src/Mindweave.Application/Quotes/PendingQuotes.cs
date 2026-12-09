@@ -21,6 +21,12 @@ public enum PendingQuoteOutcome
 
     /// <summary>The list is full; one must be sent or removed first.</summary>
     Full,
+
+    /// <summary>
+    /// It waits with the others, but cut: its text was over <see cref="QuoteBlock.MaxText"/> or its note over
+    /// <see cref="QuoteBlock.MaxNote"/>, and only the first part of each is kept. The box said so before it was kept.
+    /// </summary>
+    Cut,
 }
 
 /// <summary>
@@ -61,7 +67,8 @@ public sealed partial class PendingQuotes(
 
     /// <summary>
     /// Keeps a quote taken from another application, after the others. <paramref name="text"/> longer than
-    /// <see cref="QuoteBlock.MaxText"/> is cut to it, and the note to <see cref="QuoteBlock.MaxNote"/>.
+    /// <see cref="QuoteBlock.MaxText"/> is cut to it, and the note to <see cref="QuoteBlock.MaxNote"/>; the outcome is then
+    /// <see cref="PendingQuoteOutcome.Cut"/>, never <see cref="PendingQuoteOutcome.Kept"/>.
     /// </summary>
     public async Task<PendingQuoteOutcome> AddAsync(string text, QuoteSource from, string? note, CancellationToken cancellationToken)
     {
@@ -81,9 +88,9 @@ public sealed partial class PendingQuotes(
             }
 
             var quote = new QuoteBlock(_quotes.Count + 1, Cut(text, QuoteBlock.MaxText), NoteOf(note)) { From = from };
-            return await WriteAsync([.. _quotes, quote], cancellationToken).ConfigureAwait(false)
-                ? PendingQuoteOutcome.Kept
-                : PendingQuoteOutcome.NotSaved;
+            return !await WriteAsync([.. _quotes, quote], cancellationToken).ConfigureAwait(false) ? PendingQuoteOutcome.NotSaved
+                : IsCut(text, note) ? PendingQuoteOutcome.Cut
+                : PendingQuoteOutcome.Kept;
         }
         finally
         {
@@ -94,7 +101,8 @@ public sealed partial class PendingQuotes(
     /// <summary>
     /// Keeps a picture taken from the screen, after the others: its resource first, then the quote that refers to it. A
     /// picture that cannot be kept, or a quote that cannot be saved, leaves nothing behind. The recognized text is cut to
-    /// <see cref="QuoteBlock.MaxText"/>. A picture whose resource is dropped later goes with the next clean-up of resources.
+    /// <see cref="QuoteBlock.MaxText"/> and the note to <see cref="QuoteBlock.MaxNote"/>, as for a text quote, and the outcome
+    /// is then <see cref="PendingQuoteOutcome.Cut"/>. A picture whose resource is dropped later goes with the next clean-up of resources.
     /// </summary>
     public async Task<PendingQuoteOutcome> AddPictureAsync(
         Core.Workspaces.WorkspaceId workspace, byte[] png, string recognizedText, QuoteSource from, string? note, CancellationToken cancellationToken)
@@ -142,7 +150,7 @@ public sealed partial class PendingQuotes(
             var quote = new QuoteBlock(_quotes.Count + 1, Cut(recognizedText.Trim(), QuoteBlock.MaxText), NoteOf(note)) { From = from, Picture = picture };
             if (await WriteAsync([.. _quotes, quote], cancellationToken).ConfigureAwait(false))
             {
-                return PendingQuoteOutcome.Kept;
+                return IsCut(recognizedText.Trim(), note) ? PendingQuoteOutcome.Cut : PendingQuoteOutcome.Kept;
             }
 
             await ReleaseQuietlyAsync(picture).ConfigureAwait(false);
@@ -240,6 +248,12 @@ public sealed partial class PendingQuotes(
         return a.Text == b.Text && a.From == b.From && a.Picture?.Resource == b.Picture?.Resource;
     }
 
+    /// <summary>Whether keeping cuts a quote's text: it is over <see cref="QuoteBlock.MaxText"/>.</summary>
+    public static bool IsTextCut(string? text) => text?.Length > QuoteBlock.MaxText;
+
+    /// <summary>Whether keeping cuts a note: once trimmed, it is over <see cref="QuoteBlock.MaxNote"/>.</summary>
+    public static bool IsNoteCut(string? note) => note?.Trim().Length > QuoteBlock.MaxNote;
+
     public void Dispose() => _gate.Dispose();
 
     private async Task<bool> WriteAsync(IReadOnlyList<QuoteBlock> quotes, CancellationToken cancellationToken)
@@ -297,7 +311,11 @@ public sealed partial class PendingQuotes(
     private static string? NoteOf(string? note) =>
         string.IsNullOrWhiteSpace(note) ? null : Cut(note.Trim(), QuoteBlock.MaxNote);
 
-    private static string Cut(string text, int max) => text.Length <= max ? text : text[..max];
+    private static bool IsCut(string text, string? note) => IsTextCut(text) || IsNoteCut(note);
+
+    /// <summary>The first <paramref name="max"/> characters, or one fewer so as not to split a surrogate pair.</summary>
+    private static string Cut(string text, int max) =>
+        text.Length <= max ? text : text[..(char.IsHighSurrogate(text[max - 1]) ? max - 1 : max)];
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Storage is paused; the waiting quotes stay as they were")]
     private static partial void LogBlocked(ILogger logger);

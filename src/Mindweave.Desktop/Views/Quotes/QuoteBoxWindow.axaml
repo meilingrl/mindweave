@@ -41,6 +41,8 @@
       <StackPanel Spacing="8" IsVisible="{Binding Keeps}">
         <TextBox Name="QuoteBoxNote" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
                  AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" TextWrapping="Wrap" MaxHeight="96" />
+        <TextBlock Name="QuoteBoxCut" Classes="warning" TextWrapping="Wrap" FontSize="12" Text="{Binding CutNotice}"
+                   IsVisible="{Binding CutNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="caption" Foreground="{DynamicResource MutedText}" FontSize="11" Text="{x:Static t:UiText.QuoteBoxHint}" />
       </StackPanel>
 

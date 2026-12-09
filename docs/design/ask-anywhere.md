@@ -177,6 +177,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 | No model is configured | Quotes are kept; Send is off with the reason |
 | The target conversation was deleted or archived meanwhile | The target returns to a new exploration |
 | Saving fails | The quote is not kept and the box says so; the selection stays in the other application |
+| The selection, a picture's recognized text or the note is over a quote's limit (20,000 characters; 2,000 for a note) | The box says, before Return, that only the first part is kept; Return keeps that part. The panel's note field takes no more than the limit |
 
 #### Acceptance scenarios
 

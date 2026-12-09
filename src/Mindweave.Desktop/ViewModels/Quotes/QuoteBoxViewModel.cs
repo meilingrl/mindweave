@@ -33,7 +33,10 @@ public enum QuoteBoxKind
 /// </summary>
 public sealed partial class QuoteBoxViewModel : ViewModelBase
 {
-    /// <summary>How much of a long selection the box shows; the whole of it is kept.</summary>
+    /// <summary>
+    /// How much of a long selection the box shows; all of it is kept up to a quote's limit, and <see cref="CutNotice"/> says
+    /// when the selection is over that.
+    /// </summary>
     public const int ShownLength = 600;
 
     private readonly string? _text;
@@ -136,6 +139,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     /// <summary>The text recognized in the picture, on a few lines; while recognizing, or when there is none, what the box says instead.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RecognizedLine))]
+    [NotifyPropertyChangedFor(nameof(CutNotice))]
     public partial string RecognizedText { get; private set; } = string.Empty;
 
     [ObservableProperty]
@@ -149,7 +153,13 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     public string? SourceLine => _from is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CutNotice))]
     public partial string Note { get; set; } = string.Empty;
+
+    /// <summary>What Return would cut (requirements §10.11.1: nothing is cut silently); null while nothing is over its limit.</summary>
+    public string? CutNotice => Keeps
+        ? UiText.QuoteCut(PendingQuotes.IsTextCut(IsPicture ? RecognizedText : _text), IsPicture, PendingQuotes.IsNoteCut(Note))
+        : null;
 
     /// <summary>Why the quote was not kept, or what to do next; null while there is nothing to say.</summary>
     [ObservableProperty]
@@ -184,8 +194,9 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         switch (outcome)
         {
             case PendingQuoteOutcome.Kept:
+            case PendingQuoteOutcome.Cut: // The box said what is cut before Return.
             case PendingQuoteOutcome.Empty:
-                Closed?.Invoke(this, outcome == PendingQuoteOutcome.Kept);
+                Closed?.Invoke(this, outcome != PendingQuoteOutcome.Empty);
                 break;
             case PendingQuoteOutcome.Full:
                 Message = UiText.QuoteListFull;

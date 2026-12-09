@@ -120,6 +120,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         Notice = outcome switch
         {
             PendingQuoteOutcome.Kept or PendingQuoteOutcome.Empty => null,
+            PendingQuoteOutcome.Cut => UiText.QuoteCut(textCut: true, picture: true, noteCut: false),
             PendingQuoteOutcome.Full => UiText.QuoteListFull,
             _ => UiText.PictureNotSaved,
         };

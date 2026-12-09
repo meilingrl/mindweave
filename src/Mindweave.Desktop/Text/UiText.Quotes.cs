@@ -17,6 +17,23 @@ public static partial class UiText
     public static string QuoteListFull => T(
         "20 quotes are already waiting. Send or remove some first.",
         "已有 20 条引用在等待，请先发送或移除一些。");
+    /// <summary>
+    /// What keeping cuts, said in the box before Return: the selection or a picture's recognized text over a quote's limit,
+    /// the note over a note's; null when nothing is cut.
+    /// </summary>
+    public static string? QuoteCut(bool textCut, bool picture, bool noteCut)
+    {
+        var text = Limit(Core.Conversations.QuoteBlock.MaxText);
+        var note = Limit(Core.Conversations.QuoteBlock.MaxNote);
+        var textLine = !textCut ? null
+            : picture ? T($"Only the first {text} characters of the recognized text are kept.", $"识别出的文字只保留前 {text} 字。")
+            : T($"Only the first {text} characters of the selection are kept.", $"选中的文字只保留前 {text} 字。");
+        var noteLine = noteCut ? T($"Only the first {note} characters of the note are kept.", $"批注只保留前 {note} 字。") : null;
+        return textLine is null ? noteLine : noteLine is null ? textLine : textLine + T(" ", "") + noteLine;
+
+        static string Limit(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
     public static string NothingSelected(string application) => T(
         $"No selected text could be read from {application}. Select some text and press the shortcut again.",
         $"没能从 {application} 读到选中的文字。请选中文字后再按快捷键。");
