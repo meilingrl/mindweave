@@ -211,7 +211,7 @@ internal sealed class OutsideQuoting : IDisposable
         };
         if (toRectangle)
         {
-            await CaptureAsync(reading.From);
+            await CaptureAsync();
             return;
         }
 
@@ -220,7 +220,7 @@ internal sealed class OutsideQuoting : IDisposable
         {
             // The explanation was answered: from now on the shortcut goes straight to the rectangle.
             _ = view.GetRequiredService<IQuoteSettings>().SetAccessAskedAsync(CancellationToken.None);
-            await CaptureQuietlyAsync(reading.From);
+            await CaptureQuietlyAsync();
         };
         ShowBox(box, () =>
         {
@@ -236,9 +236,10 @@ internal sealed class OutsideQuoting : IDisposable
 
     /// <summary>
     /// The rectangle: the system's own selection, then the box with the picture, or why there is none. A second press while
-    /// the rectangle is up does nothing.
+    /// the rectangle is up does nothing. The picture names no application or window: the rectangle can be drawn over any
+    /// window on any screen, and nothing learns which, so the one in front at the press is not claimed.
     /// </summary>
-    private async Task CaptureAsync(QuoteSource? from)
+    private async Task CaptureAsync()
     {
         var view = _view();
         var capture = view.GetRequiredService<IScreenCapture>();
@@ -283,14 +284,14 @@ internal sealed class OutsideQuoting : IDisposable
 
         var workspace = view.GetRequiredService<Workbench>().CurrentWorkspace?.Id ?? default;
         var recognition = view.GetRequiredService<ITextRecognizer>().RecognizeAsync(png, CancellationToken.None);
-        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, from, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
+        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
     }
 
-    private async Task CaptureQuietlyAsync(QuoteSource? from)
+    private async Task CaptureQuietlyAsync()
     {
         try
         {
-            await CaptureAsync(from);
+            await CaptureAsync();
         }
 #pragma warning disable CA1031 // As a press that fails: nothing is shown.
         catch (Exception ex)

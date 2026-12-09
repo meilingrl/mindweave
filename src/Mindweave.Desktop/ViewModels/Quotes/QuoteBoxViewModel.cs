@@ -70,8 +70,8 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         _from = from;
     }
 
-    private QuoteBoxViewModel(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
-        : this(QuoteBoxKind.Picture, null, from)
+    private QuoteBoxViewModel(byte[] picture, Task<string> recognition, WorkspaceId workspace, IPendingQuotes quotes)
+        : this(QuoteBoxKind.Picture, null, ScreenSource.Current)
     {
         _picture = picture;
         _recognition = recognition;
@@ -90,14 +90,15 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
 
     /// <summary>
     /// The box for a picture taken from the screen: shown at once, with its text once recognized. Return keeps it in
-    /// <paramref name="workspace"/> (the one in use), after the recognition has finished.
+    /// <paramref name="workspace"/> (the one in use), after the recognition has finished, as from the screen
+    /// (<see cref="ScreenSource"/>).
     /// </summary>
-    public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
+    public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, WorkspaceId workspace, IPendingQuotes quotes)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(recognition);
         ArgumentNullException.ThrowIfNull(quotes);
-        return new(picture, recognition, from, workspace, quotes);
+        return new(picture, recognition, workspace, quotes);
     }
 
     /// <summary>Why a picture needs the screen recording permission, before the system asks.</summary>
@@ -178,7 +179,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         }
 
         var outcome = IsPicture
-            ? await _quotes!.AddPictureAsync(_workspace, _picture!, await RecognizedAsync(), _from ?? Unnamed, Note, CancellationToken.None)
+            ? await _quotes!.AddPictureAsync(_workspace, _picture!, await RecognizedAsync(), _from!, Note, CancellationToken.None)
             : await _quotes!.AddAsync(_text!, _from!, Note, CancellationToken.None);
         switch (outcome)
         {
@@ -217,9 +218,6 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         RectangleWanted?.Invoke(this, EventArgs.Empty);
         Closed?.Invoke(this, false);
     }
-
-    /// <summary>A picture from an application with no name (the desktop, a system overlay) still says it is from the screen.</summary>
-    private static QuoteSource Unnamed => new(UiText.ScreenSourceName, null);
 
     /// <summary>The recognized text; empty when recognition was stopped or failed (the picture is kept without text).</summary>
     private async Task<string> RecognizedAsync()
