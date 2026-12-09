@@ -1,4 +1,5 @@
 using System.Text;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Context;
@@ -38,13 +39,15 @@ public static class BranchedSummary
     private const int QuoteLength = 200;
 
     /// <summary>
-    /// The branch's material: what is finished in it up to now, questions and complete answers only (a failed or stopped answer
-    /// adds nothing a summary keeps), without a question taken back (D-061).
+    /// The branch's material: what is finished in it up to now, every question and the complete answers with text (a failed or
+    /// stopped answer adds nothing a summary keeps), without a question taken back (D-061). A question made only of quotes or
+    /// attachments is a question like any other.
     /// </summary>
     public static IReadOnlyList<Message> Covered(IReadOnlyList<Message> messages, int? toSeq) =>
         toSeq is not { } to
             ? []
-            : [.. ConversationRules.Standing(messages).Where(m => m.Seq <= to && (m.Role == MessageRole.User || m.State == MessageState.Complete) && m.Text.Trim().Length > 0)];
+            : [.. ConversationRules.Standing(messages).Where(m => m.Seq <= to
+                && (m.Role == MessageRole.User || (m.State == MessageState.Complete && !string.IsNullOrWhiteSpace(m.Text))))];
 
     /// <summary>The last “question” of a summary with branches: the branches, then the instruction. Never stored.</summary>
     public static string Request(IReadOnlyList<BranchMaterial> branches, IReadOnlySet<ConversationId> shortened)
@@ -117,9 +120,13 @@ public static class BranchedSummary
             text.Append(T("(No answer yet.)", "（还没有回答。）")).Append('\n');
         }
 
+        // Each message as the conversation's own messages are written (BranchContext): a question's quotes with their notes,
+        // its attachments (already their digest or opening), and an answer's sources list.
+        var phrases = ModelPhrases.Current;
         foreach (var message in messages)
         {
-            text.Append(message.Role == MessageRole.User ? T("Q: ", "问：") : T("A: ", "答：")).Append(message.Text.Trim()).Append('\n');
+            text.Append(message.Role == MessageRole.User ? T("Q: ", "问：") : T("A: ", "答："))
+                .Append(ContentBlocks.ContextTextOf(message.Blocks, phrases).Trim()).Append('\n');
         }
 
         return text.ToString().TrimEnd();

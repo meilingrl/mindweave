@@ -636,8 +636,10 @@ public sealed partial class SummaryService : ISummaries
                 shortCovers = recap.CoversSeq;
             }
 
+            // Its attachments as the conversation's own: named, with the digest or the opening (requirements §10.4.3).
+            var covered = await WithAttachmentNotesAsync(BranchedSummary.Covered(messages, toSeq), cancellationToken).ConfigureAwait(false);
             material.Add(new BranchMaterial(
-                branch, numbers[branch.Id], numbers.TryGetValue(branch.Parent, out var parent) ? parent : null, BranchedSummary.Covered(messages, toSeq), toSeq, shortText, shortCovers));
+                branch, numbers[branch.Id], numbers.TryGetValue(branch.Parent, out var parent) ? parent : null, covered, toSeq, shortText, shortCovers));
         }
 
         return (material, null);

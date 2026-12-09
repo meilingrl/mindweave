@@ -1,4 +1,5 @@
 using Mindweave.Application.Ai;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
@@ -191,6 +192,40 @@ public class SummaryWithBranchesFlowTests
         var all = await h.ConversationDeletion.InspectAsync([root], Ct);
         Assert.True((await h.ConversationDeletion.DeleteAsync(all, Ct)).IsDeleted);
         Assert.Equal(0, await h.CountAsync("summary_version_branch"));
+    }
+
+    [Fact]
+    public async Task A_branch_question_goes_with_its_quotes_and_notes_and_a_quote_only_question_is_kept()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, answer, "蒸汽机车");
+        await AskQuotingAsync(h, branch, new Question("") { Quotes = [new QuoteBlock(0, "轨距是 1435 毫米。", "这个数字从哪来？")] }, "回答一");
+        await AskQuotingAsync(h, branch, new Question("[1] 为什么重要？") { Quotes = [new QuoteBlock(0, "标准轨距", null)] }, "回答二");
+        var paste = (await h.ResourceService.AttachPasteAsync(new DraftSlot(h.Workspace, branch, "main"), "开头的话。" + new string('长', 2_000), Ct)).Resource!;
+        await AskQuotingAsync(h, branch, new Question("") { Attachments = [paste.Resource.Id] }, "回答三");
+
+        await SummarizeWithBranchesAsync(h, root);
+
+        // Fixed replies: the fake's default reply echoes its prompt, which would carry the quotes in through the answers.
+        var request = h.Client.Requests.Single(FakeChatClient.IsKnowledgeSummary);
+        var branches = request.Turns.Where(t => t.Role != ChatRole.System).Select(t => t.Content).Last();
+        var lines = branches.Split('\n');
+        Assert.Equal(lines.Count(l => l.StartsWith("答：", StringComparison.Ordinal)), lines.Count(l => l.StartsWith("问：", StringComparison.Ordinal)));
+        Assert.Contains("轨距是 1435 毫米。", branches, StringComparison.Ordinal);
+        Assert.Contains("这个数字从哪来？", branches, StringComparison.Ordinal);
+        Assert.Contains("标准轨距", branches, StringComparison.Ordinal);
+        // An attachment goes as its name and opening, as in the conversation's own messages (requirements §10.4.3).
+        Assert.Contains("[附件：粘贴的文字]（开头）\n开头的话。", branches, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('长', 400), branches, StringComparison.Ordinal);
+    }
+
+    private static async Task AskQuotingAsync(ChatHarness h, ConversationId id, Question question, string reply)
+    {
+        h.Client.Reply(reply);
+        var sent = await h.Conversations.AskAsync(id, question, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
     }
 
     private static async Task<SummaryNodeId> SummarizeWithBranchesAsync(ChatHarness h, ConversationId conversation)
