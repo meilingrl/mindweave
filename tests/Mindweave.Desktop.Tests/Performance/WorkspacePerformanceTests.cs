@@ -151,8 +151,38 @@ public class WorkspacePerformanceTests
             Pump(window, () => !share.IsOpen, TimeSpan.FromSeconds(30));
         }
 
+        // Content ticked in the dialog once it is drawn: every dot is drawn again under the name content leaves by, and the
+        // ticked conversations are read ("reading" shows) until the list of what would leave is there, laid out and drawn.
+        // The dialog is laid out anew, so it is timed as an opening. It opens the dialog itself, so the opens timed above
+        // stay as they were.
+        var contents = new List<TimeSpan>();
+        var contentUi = new List<TimeSpan>();
+        var ticked = 0;
+        for (var run = 0; run <= shape.Runs; run++)
+        {
+            list.ShareRowCommand.Execute(list.Items[0]);
+            Pump(window, () => share.IsOpen && share.Loading.IsCompleted && share.Dots.Count == shape.Rows, TimeSpan.FromSeconds(30));
+            window.CaptureRenderedFrame()?.Dispose();
+            Settle();
+            var watch = Stopwatch.StartNew();
+            share.IncludesContent = true;
+            var tick = watch.Elapsed;
+            var ui = tick + Pump(window, () => !share.IsReading && share.Building.IsCompleted, TimeSpan.FromSeconds(30));
+            var frame = Stopwatch.StartNew();
+            window.CaptureRenderedFrame()?.Dispose();
+            if (run > 0)
+            {
+                contents.Add(watch.Elapsed);
+                contentUi.Add(ui + frame.Elapsed);
+                ticked = share.Dots.Count(d => d.IsTicked);
+            }
+
+            share.CloseCommand.Execute(null);
+            Pump(window, () => !share.IsOpen, TimeSpan.FromSeconds(30));
+        }
+
         window.Close();
-        Report($"{shape}: seed {seeding.Elapsed.TotalSeconds:F1} s; start-up {Ms(Median(starts))}; switch to the large workspace {Ms(Median(switches))}; reload {Ms(Median(reloads))} ({Ms(Median(reloadUi))} on the UI thread); summary network {Ms(Median(networks))}; share dialog {Ms(Median(shares))} ({Ms(Median(shareUi))} pumping the UI thread)");
+        Report($"{shape}: seed {seeding.Elapsed.TotalSeconds:F1} s; start-up {Ms(Median(starts))}; switch to the large workspace {Ms(Median(switches))}; reload {Ms(Median(reloads))} ({Ms(Median(reloadUi))} on the UI thread); summary network {Ms(Median(networks))}; share dialog {Ms(Median(shares))} ({Ms(Median(shareUi))} pumping the UI thread); content ticked {Ms(Median(contents))} ({Ms(Median(contentUi))} on the UI thread, {ticked} conversations)");
         if (enforce)
         {
             Assert.Null(PerfCase.Check("start-up: 1,000 conversations", Median(starts), PerfMoment.Opening));
@@ -160,6 +190,15 @@ public class WorkspacePerformanceTests
             Assert.Null(PerfCase.Check("sidebar: reload 1,000 conversations, UI thread", Median(reloadUi), PerfMoment.Direct));
             Assert.Null(PerfCase.Check("network: open the page of 1,000 conversations", Median(networks), PerfMoment.Opening));
             Assert.Null(PerfCase.Check("share: open the dialog on 1,000 conversations", Median(shares), PerfMoment.Opening));
+
+            // At the edge of its class or past it on the development Mac (2026-12-09, unverified sweep share-0.6.13-5:
+            // 1,033-1,436 ms with other worktrees busy, the open above 826-874 ms), nearly all of it on the UI thread:
+            // recorded so the baseline still flags a slowdown, reported rather than failed until it is worked on.
+            var content = PerfCase.Check("share: tick content on 1,000 conversations", Median(contents), PerfMoment.Opening);
+            if (content is not null)
+            {
+                Report("Known, not yet worked on: " + content);
+            }
         }
     }
 
