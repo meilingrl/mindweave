@@ -56,6 +56,8 @@ public class ChineseTextTests
         ("Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs", "ParseCandidates", "skips a model's lead-in line ending in a Chinese colon"),
         ("Mindweave.Infrastructure/Platform/WindowsTextRecognizer.cs", "IsWide", "the character ranges that tell recognized Chinese text from Latin"),
         ("Mindweave.Infrastructure/Ai/AiHttp.cs", "ModelNotFoundText", "recognizes the Chinese text a service refuses an unknown model with"),
+        ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "NameLabels", "quotes a summary's name inside text a model wrote in Chinese, whatever the interface language"),
+        ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "LabelInText", "accepts the Chinese marks a model puts around a summary's label"),
     ];
 
     [Fact]

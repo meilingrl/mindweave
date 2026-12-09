@@ -80,6 +80,26 @@ public class RecommendationTests
         Assert.Equal([reason, null], items.Select(i => i.Reason));
     }
 
+    /// <summary>
+    /// The labels are the prompt's, not the user's (real-service check F1, 2026-12-08): a reason or a question that names
+    /// one says the summary's name instead, in the quotes of the text's language. A label no listed summary has stays.
+    /// </summary>
+    [Fact]
+    public void A_label_in_a_reason_or_a_question_is_shown_as_the_summarys_name()
+    {
+        var input = Input(("S1", "蒸汽机"), ("S2", "锅炉"));
+        var output = """
+            [{"question":"S2里的火管为什么容易结垢？","reason":"延伸S2未展开的锅炉机制","basis":"S2"},
+             {"question":"How did the condenser change S1?","reason":"Builds on S1, unlike S7","basis":"S1"}]
+            """;
+
+        var items = RecommendationPrompt.Parse(output, input, new RecommendationAsk(RecommendationKind.Node, 2), new HashSet<string>());
+
+        Assert.Equal(["《锅炉》里的火管为什么容易结垢？", "How did the condenser change “蒸汽机”?"], items.Select(i => i.Question));
+        Assert.Equal(["延伸《锅炉》未展开的锅炉机制", "Builds on “蒸汽机”, unlike S7"], items.Select(i => i.Reason));
+        Assert.Equal([Node(2), Node(1)], items.Select(i => i.Basis));
+    }
+
     [Fact]
     public void A_JSON_answer_with_unescaped_quotes_is_read_by_its_fields_and_never_as_lines_of_JSON()
     {

@@ -191,7 +191,8 @@ public static partial class LinkSuggestionPrompt
     /// The valid pairs in the output, in its order, at most <see cref="MaxPairs"/>: a JSON array (possibly in a code fence or
     /// after a lead-in), JSON read by its fields when it does not parse, or else one pair per line ("S1 | S3 | 对比 | 理由").
     /// A pair is kept only when both labels name listed summaries, they differ, neither branched from the other (directly
-    /// or further down), the pair (in either order) is not in <paramref name="avoid"/> and not repeated. A note is trimmed and dropped (the pair kept) when longer than 16
+    /// or further down), the pair (in either order) is not in <paramref name="avoid"/> and not repeated. A label in a note
+    /// or a reason is replaced by its summary's name. A note is trimmed and dropped (the pair kept) when longer than 16
     /// characters; a reason is trimmed and shortened to <see cref="MaxReasonLength"/>.
     /// </summary>
     public static IReadOnlyList<NewLinkSuggestion> Parse(string output, LinkSuggestionInput input, IEnumerable<(SummaryNodeId A, SummaryNodeId B)> avoid)
@@ -221,7 +222,7 @@ public static partial class LinkSuggestionPrompt
                 continue;
             }
 
-            items.Add(new NewLinkSuggestion(pair.A, pair.B, CleanNote(rawNote), CleanReason(rawReason)));
+            items.Add(new NewLinkSuggestion(pair.A, pair.B, CleanNote(Named(rawNote, input)), CleanReason(Named(rawReason, input))));
             if (items.Count == MaxPairs)
             {
                 break;
@@ -242,6 +243,10 @@ public static partial class LinkSuggestionPrompt
         var note = SummaryLinkNote.Normalize(EnclosingMarks.Strip(ConversationRules.Shorten(raw, 200)).Trim());
         return note is null || SummaryLinkNote.IsTooLong(note) ? null : note;
     }
+
+    /// <summary>A note or reason with each summary's label replaced by its name (<see cref="RecommendationPrompt.NameLabels"/>).</summary>
+    private static string? Named(string? raw, LinkSuggestionInput input) =>
+        raw is null ? null : RecommendationPrompt.NameLabels(raw, input.Summaries);
 
     private static string? CleanReason(string? raw)
     {

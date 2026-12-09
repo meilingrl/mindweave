@@ -65,6 +65,26 @@ public class LinkSuggestionTests
         Assert.Null(LinkSuggestionPrompt.CleanNote(new string('例', 17)));
     }
 
+    /// <summary>
+    /// The labels are the prompt's, not the user's (real-service check F1, 2026-12-08): a reason or a note that names one
+    /// says the summary's name instead, in the quotes of the text's language. A label no listed summary has stays.
+    /// </summary>
+    [Fact]
+    public void A_label_in_a_reason_or_a_note_is_shown_as_the_summarys_name()
+    {
+        var output = """
+            [{"a":"S3","b":"S2","note":"S2的原因","reason":"S3把无砟轨道列为高铁快的原因，[S2]说明其稳定、少维护的优势。"},
+             {"a":"S1","b":"S4","note":"contrast","reason":"S1 explains the boiler that S4 and S9 leave out"}]
+            """;
+
+        var items = LinkSuggestionPrompt.Parse(output, Input(4), []);
+
+        Assert.Equal(
+            ["《总结3》把无砟轨道列为高铁快的原因，《总结2》说明其稳定、少维护的优势。", "“总结1” explains the boiler that “总结4” and S9 leave out"],
+            items.Select(i => i.Reason));
+        Assert.Equal(["《总结2》的原因", "contrast"], items.Select(i => i.Note));
+    }
+
     [Fact]
     public void A_summary_is_never_paired_with_one_on_its_own_line_of_descent_but_separate_branches_and_explorations_are()
     {

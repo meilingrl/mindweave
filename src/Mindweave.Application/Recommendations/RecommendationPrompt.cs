@@ -223,7 +223,8 @@ public static partial class RecommendationPrompt
     /// The usable items in the output, in its order, at most <paramref name="ask"/>'s count: a JSON array (possibly in a
     /// code fence or after a lead-in), or else one item per line ("问题 | 理由 | S2"). A question is one line of a sensible
     /// length; a reason too long is dropped; a basis label not in <paramref name="input"/> is none, and for a node an item
-    /// without a basis is dropped. Repeats of <paramref name="avoid"/> (normalized) and of each other are dropped.
+    /// without a basis is dropped. Repeats of <paramref name="avoid"/> (normalized) and of each other are dropped. A label
+    /// in a question or a reason is replaced by its summary's name (<see cref="NameLabels"/>).
     /// </summary>
     public static IReadOnlyList<NewRecommendation> Parse(string output, RecommendationInput input, RecommendationAsk ask, IReadOnlySet<string> avoid)
     {
@@ -236,7 +237,7 @@ public static partial class RecommendationPrompt
         var items = new List<NewRecommendation>();
         foreach (var (rawQuestion, rawReason, rawBasis) in FromJson(output) ?? FromJsonFields(output) ?? FromLines(output))
         {
-            var question = CleanQuestion(rawQuestion);
+            var question = CleanQuestion(rawQuestion is null ? null : NameLabels(rawQuestion, input.Summaries));
             if (question is null || !seen.Add(RecommendationText.Normalize(question)))
             {
                 continue;
@@ -254,6 +255,12 @@ public static partial class RecommendationPrompt
                 reason = null;
             }
 
+            // Measured as the model wrote it; a summary's name may make it longer, so it is shortened rather than dropped.
+            if (reason is not null)
+            {
+                reason = ConversationRules.Shorten(NameLabels(reason, input.Summaries), ReasonLimit);
+            }
+
             items.Add(new NewRecommendation(question, reason, basis));
             if (items.Count == ask.Count)
             {
@@ -262,6 +269,25 @@ public static partial class RecommendationPrompt
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with each label of a listed summary ("S3", "[S3]", "《S3》") replaced by that summary's name,
+    /// in 《》 when the text has CJK characters and in “” otherwise. The labels are the prompt's, not the user's (real-service
+    /// check F1, 2026-12-08), and a model sometimes writes them into what is shown. A label no listed summary has stays.
+    /// </summary>
+    public static string NameLabels(string text, IReadOnlyList<RecommendationSource> summaries)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(summaries);
+        if (summaries.Count == 0)
+        {
+            return text;
+        }
+
+        var cjk = TextLimit.HasCjk(text);
+        return LabelInText().Replace(text, m =>
+            summaries.FirstOrDefault(s => s.Label == "S" + m.Groups[1].Value) is { } s ? (cjk ? $"《{s.Name}》" : $"“{s.Name}”") : m.Value);
     }
 
     private static string? CleanQuestion(string? raw)
@@ -344,6 +370,10 @@ public static partial class RecommendationPrompt
     /// <summary>"S2", "延伸自：S2", "Basis: S2", "extends S2", "[S2]" as a basis label.</summary>
     [GeneratedRegex(@"^\s*(?:延伸自|依据|basis|extends(?:\s+from)?)?\s*[:：]?\s*\[?\s*[Ss]\s*(\d{1,2})\s*\]?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex BasisLabel();
+
+    /// <summary>A summary's label inside text ("S3", "[S3]", "《S3》", "“S3”"), not part of a longer word or number.</summary>
+    [GeneratedRegex(@"(?<![A-Za-z0-9])[\[《“「]?S(\d{1,3})[\]》”」]?(?![A-Za-z0-9])")]
+    private static partial Regex LabelInText();
 
     /// <summary>"理由：" before a reason.</summary>
     [GeneratedRegex(@"^(?:推荐理由|理由|reason)\s*[:：]\s*", RegexOptions.IgnoreCase)]
