@@ -15,6 +15,7 @@ using Mindweave.Application.Resources;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
 using Mindweave.Testing;
@@ -187,6 +188,35 @@ public class AttachmentUiTests
         window.UpdateLayout();
         Screenshots.Capture(window, $"attachments-06-sent-question-{theme.ToLowerInvariant()}");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_sent_attachment_whose_original_is_gone_shows_original_missing_when_the_page_opens_again()
+    {
+        // §10.4.3: the chip of a sent attachment says 原件缺失 once its original is gone. The page marks it after it loads.
+        await using var app = DesktopHarness.Create();
+        await OpenNewExplorationAsync(app, "Light", images: false);
+        var composer = Composer(app);
+        Assert.True(composer.TryTakePaste(LongArticle, 0));
+        await UiWait.UntilAsync(() => composer.Attachments is [{ IsReady: true }]);
+        composer.Text = "讲讲";
+        await composer.SendCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].State == MessageState.Complete);
+        var sent = (ConversationViewModel)app.Workbench.CurrentPage!;
+        var chip = Assert.Single(sent.Messages[0].Attachments);
+        Assert.False(chip.IsOriginalMissing);
+
+        var stored = await app.Services.GetRequiredService<IResources>().GetAsync(chip.Resource!.Value, CancellationToken.None);
+        var path = app.Services.GetRequiredService<Infrastructure.Resources.FileResourceBlobStore>().PathOf(stored!.Resource.Hash);
+        var bytes = File.ReadAllBytes(path);
+        bytes[^1] ^= 0xFF;
+        File.WriteAllBytes(path, bytes);
+
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(sent.Id)));
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[0].Attachments is [{ IsOriginalMissing: true }]);
+        Assert.Contains(UiText.OriginalMissing, page.Messages[0].Attachments[0].Detail, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
