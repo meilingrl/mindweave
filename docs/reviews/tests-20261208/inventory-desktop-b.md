@@ -34,4 +34,4 @@ No test of these is in `slow-tests.csv` (all under 1 s). Each figure is the clas
 - `NavigationTests` still calls itself "the course navigation path", and `RecoveryTests` has no summary at all.
 - `RecoveryTests.Exit_on_the_recovery_page_asks_the_shell_to_quit` writes the database file twice (bytes, then text); the first write is a leftover.
 - `MarkdownRenderingTests.Math_2_…` and `Math_3_…` each end by asserting the profile lists that `RenderProfileTests.Every_profile_a_build_wrote_is_still_tried` already guards.
-- `ReleaseChannelTests` uses a channel named `daily`; the real channels are `release`, `dev` and `claude-auto`.
+- `ReleaseChannelTests` uses a channel named `daily`; the real channels are `release`, `dev` and the owner's daily channel.
