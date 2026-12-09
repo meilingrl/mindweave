@@ -64,6 +64,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
 
     private readonly IPreferenceStore _store;
     private readonly ICredentialStore _credentials;
+    private readonly RetiredCredentials _retired;
     private readonly IReadOnlyList<ISearchProvider> _providers;
     private readonly IClock _clock;
     private readonly KnownSecrets _secrets;
@@ -72,6 +73,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
     public WebSearchSettingsService(
         IPreferenceStore store,
         ICredentialStore credentials,
+        RetiredCredentials retired,
         IEnumerable<ISearchProvider> providers,
         IClock clock,
         KnownSecrets secrets,
@@ -83,6 +85,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         _logger = logger;
         _store = store;
         _credentials = credentials;
+        _retired = retired;
         _providers = [.. providers];
         if (_providers.Count == 0)
         {
@@ -123,7 +126,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         await _credentials.WriteAsync(reference, key.Trim(), cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(old).ConfigureAwait(false);
+        await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
     }
 
@@ -131,7 +134,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
     {
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, string.Empty, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(old).ConfigureAwait(false);
+        await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
     }
 
@@ -203,21 +206,4 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         WebSearchMode.Off => "off",
         _ => "auto",
     };
-
-    /// <summary>The old key is deleted once the new reference is stored; a locked store leaves it (it is unreachable either way).</summary>
-    private async Task RetireAsync(string? reference)
-    {
-        if (string.IsNullOrEmpty(reference))
-        {
-            return;
-        }
-
-        try
-        {
-            await _credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (CredentialUnavailableException)
-        {
-        }
-    }
 }

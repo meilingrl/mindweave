@@ -82,16 +82,32 @@ public static class CredentialStores
     /// <summary>
     /// A call the system does not answer in time fails as <see cref="CredentialUnavailableException"/>, which every caller
     /// already treats as a locked store. The native call cannot be taken back: it goes on in the background and its result is
-    /// dropped. A write that lands after that leaves an item nothing refers to; a delete is retried, since the reference stays
-    /// retired.
+    /// dropped. A write that lands after that is deleted again: its caller saw it fail and stores no reference to it, so
+    /// nothing would ever name it or sweep it (health check P3-2). A delete is retried, since the reference stays retired.
     /// </summary>
     private sealed class LimitedCredentialStore(ICredentialStore inner, TimeSpan wait, TimeProvider time) : ICredentialStore
     {
         public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken) =>
             LimitAsync(inner.ReadAsync(reference, cancellationToken), cancellationToken);
 
-        public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken) =>
-            LimitAsync(inner.WriteAsync(reference, secret, cancellationToken), cancellationToken);
+        public async Task WriteAsync(string reference, string secret, CancellationToken cancellationToken)
+        {
+            var call = inner.WriteAsync(reference, secret, cancellationToken);
+            try
+            {
+                await LimitAsync(call, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is CredentialUnavailableException or OperationCanceledException)
+            {
+                // Abandoned, not failed: if it lands later, nothing names it. A delete that fails then is only observed.
+                _ = call.ContinueWith(
+                        _ => Observe(inner.DeleteAsync(reference, CancellationToken.None)),
+                        CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                throw;
+            }
+        }
 
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) =>
             LimitAsync(inner.DeleteAsync(reference, cancellationToken), cancellationToken);

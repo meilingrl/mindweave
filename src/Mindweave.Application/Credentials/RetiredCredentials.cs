@@ -4,11 +4,11 @@ using Mindweave.Application.Storage;
 namespace Mindweave.Application.Credentials;
 
 /// <summary>
-/// Model keys that were replaced or removed, waiting to be deleted from the system's key store once no unfinished task uses
-/// them (MW-C15). The list is cleaned when settings are saved, at start-up and when a task ends (D2 §2.3; until 2026-11-27
-/// only a save cleaned it, so a key retired while a task ran stayed until the next save). Every change to the list goes
-/// through one gate, so a cleanup running in the background never drops a reference a save has just added. Deletes only;
-/// never reads a key.
+/// Keys that were replaced or removed, waiting to be deleted from the system's key store: a model key once no unfinished task
+/// uses it (MW-C15), and any other key the store did not delete when its reference was dropped (health check P3-2). The list
+/// is cleaned when settings are saved, at start-up and when a task ends (D2 §2.3; until 2026-11-27 only a save cleaned it, so
+/// a key retired while a task ran stayed until the next save). Every change to the list goes through one gate, so a cleanup
+/// running in the background never drops a reference a save has just added. Deletes only; never reads a key.
 /// </summary>
 public sealed partial class RetiredCredentials(
     IModelSettingsStore settings,
@@ -42,6 +42,29 @@ public sealed partial class RetiredCredentials(
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Deletes the item of a reference just dropped that no task holds (the web search key, an MCP server's secrets). A key
+    /// store that is locked or does not answer leaves it retired, for the next cleanup: nothing names it any more, so no
+    /// start-up sweep would delete it (health check P3-2).
+    /// </summary>
+    public async Task DeleteDroppedAsync(string? reference)
+    {
+        if (string.IsNullOrEmpty(reference))
+        {
+            return;
+        }
+
+        try
+        {
+            await credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (CredentialUnavailableException ex)
+        {
+            LogCleanupDeferred(logger, ex);
+            await RetireAsync(reference, CancellationToken.None).ConfigureAwait(false);
         }
     }
 

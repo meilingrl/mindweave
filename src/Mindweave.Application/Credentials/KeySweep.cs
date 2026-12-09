@@ -13,7 +13,8 @@ namespace Mindweave.Application.Credentials;
 /// The key store is the channel's, shared by every data folder of the channel (a preview from a task worktree, a run on
 /// <c>MINDWEAVE_DATA_DIR</c>, a database file put back by hand). So each sweep records in this database the references it saw
 /// referred to (<see cref="SeenKey"/>), and only those can ever go: a sweep never deletes an item another folder made
-/// (health check P3-2). An item referred to only between two starts is not recorded; the holders delete what they replace.
+/// (health check P3-2). An item referred to only between two starts is not recorded, so a holder never leaves a reference it
+/// drops to the sweep: it deletes the item, or retires it when the key store does not delete it then (<see cref="RetiredCredentials"/>).
 /// A save writes its item before it stores the reference, so an item written after the sweep began may not be referred to yet:
 /// it is kept. The connection's reference is read before the unfinished tasks', so a task accepted in between uses a key that is
 /// either the one read or a newer item. After restoring an older backup, a key entered later was never seen by that data and

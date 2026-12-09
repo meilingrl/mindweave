@@ -21,7 +21,7 @@ public partial class SeamTests
             "GenerationRequests.cs",
             "ModelSettingsService.cs",
 
-            // Deletes replaced model keys once nothing uses them (D2 §2.3); never reads one.
+            // Deletes replaced or dropped keys once nothing uses them (D2 §2.3); never reads one.
             "RetiredCredentials.cs",
 
             // Lists this channel's items and deletes those nothing refers to, or all of them (D2 §2.3); never reads one.

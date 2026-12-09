@@ -350,13 +350,11 @@ public sealed partial class ModelSettingsService(
 
         // A saved key belongs to the service it was saved for: another host needs its own key.
         var credentialRef = connection is not null && ServiceAddress.SameService(connection.BaseUrl, baseUrl) ? connection.CredentialRef : null;
-        string? replaced = null;
 
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
             var newRef = $"{connectionId}/{Guid.CreateVersion7():D}";
             await credentials.WriteAsync(newRef, input.NewApiKey.Trim(), cancellationToken).ConfigureAwait(false);
-            replaced = connection?.CredentialRef;
             credentialRef = newRef;
         }
 
@@ -401,9 +399,13 @@ public sealed partial class ModelSettingsService(
                 .ConfigureAwait(false);
         }
 
-        if (!string.IsNullOrEmpty(replaced) && replaced != credentialRef)
+        // The connection's key, when the save no longer names it: replaced by a typed key, or dropped for another service that
+        // needs none (a server on this machine). It is deleted at the cleanup below, or when the last task using it ends. No
+        // start-up sweep would delete it, since none may have seen it referred to (health check P3-2). Once the save is
+        // stored the reference is gone, so a cancellation does not skip this.
+        foreach (var replaced in siblings.Select(m => m.CredentialRef).Where(r => r.Length > 0 && r != credentialRef).Distinct(StringComparer.Ordinal))
         {
-            await retired.RetireAsync(replaced, cancellationToken).ConfigureAwait(false);
+            await retired.RetireAsync(replaced, CancellationToken.None).ConfigureAwait(false);
         }
 
         Notify.All(Changed, this, logger);

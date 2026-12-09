@@ -246,6 +246,32 @@ public class KeySweepTests
     }
 
     /// <summary>
+    /// Health check P3-2: a web search key and an MCP server's secrets, dropped in the run they were saved in while the key
+    /// store does not answer, go at the next start. No sweep saw them referred to, so the retired list is what holds them.
+    /// </summary>
+    [Fact]
+    public async Task Keys_the_store_did_not_delete_when_they_were_dropped_go_at_the_next_start()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+        await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
+        var server = await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
+        Assert.Equal(3, h.Credentials.Items.Count);
+
+        h.Credentials.Unavailable = true;
+        await h.WebSearch.RemoveKeyAsync(Ct);
+        await h.Mcp.RemoveAsync(server.Id, Ct);
+        h.Credentials.Unavailable = false;
+        h.Credentials.Written.Clear();
+
+        var sweep = h.Get<KeySweep>();
+        sweep.SweepSoon();
+        await sweep.Latest;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
     /// Health check C1-4: one key of each holder (a connection, web search, an MCP server, an unfinished task) is kept by the
     /// sweep and known to the scrub of the diagnostic package.
     /// </summary>

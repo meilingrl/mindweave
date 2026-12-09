@@ -77,6 +77,25 @@ public class ModelSettingsTests
         Assert.Equal("sk-openai", Assert.Single(h.Credentials.Items).Value);
     }
 
+    /// <summary>
+    /// Health check P3-2: the Ollama preset over a saved connection in the same run (another service, the key field left
+    /// empty) drops the reference. The key goes at that save: no later start would, since no sweep ever saw it referred to.
+    /// </summary>
+    [Fact]
+    public async Task A_key_dropped_for_a_server_on_this_machine_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var old = (await h.Models.GetAsync(Ct))!.CredentialRef;
+        Assert.False(string.IsNullOrEmpty(old));
+        Assert.True(h.Credentials.Items.ContainsKey(old));
+
+        // The Ollama preset in the same run: another service, key field left empty.
+        await h.Models.SaveAsync(new ModelSettingsInput("Ollama", "http://localhost:11434/v1", "qwen3:8b", null), Ct);
+
+        Assert.Equal(string.Empty, (await h.Models.GetAsync(Ct))!.CredentialRef);
+        Assert.Empty(h.Credentials.Items);
+    }
+
     [Fact]
     public async Task A_replaced_key_is_kept_while_an_unfinished_task_uses_it_then_deleted()
     {

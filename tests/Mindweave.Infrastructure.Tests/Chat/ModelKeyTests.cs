@@ -239,6 +239,27 @@ public class ModelKeyTests
         }
     }
 
+    /// <summary>
+    /// Health check P3-2: a write that lands after the wait (the user unlocks the keychain late) is deleted again. Its caller
+    /// saw it fail and stored no reference to it, so nothing would ever name it or sweep it.
+    /// </summary>
+    [Fact]
+    public async Task A_write_that_lands_after_the_wait_is_deleted_again()
+    {
+        var time = new ManualTime();
+        var late = new LateWrites();
+        var store = CredentialStores.Limited(late, CredentialStores.AnswerWait, time);
+
+        var write = store.WriteAsync("r", "s", Ct);
+        time.Advance(CredentialStores.AnswerWait);
+        await Assert.ThrowsAsync<CredentialUnavailableException>(() => write);
+
+        late.Land();
+
+        await ChatHarness.UntilAsync(() => late.Landed);
+        await ChatHarness.UntilAsync(() => late.Items.Items.IsEmpty);
+    }
+
     [Fact]
     public async Task A_key_store_that_answers_in_time_is_passed_through()
     {
@@ -263,5 +284,30 @@ public class ModelKeyTests
         public Task DeleteAsync(string reference, CancellationToken cancellationToken) => new TaskCompletionSource().Task;
 
         public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => new TaskCompletionSource<IReadOnlyList<StoredCredential>>().Task;
+    }
+
+    /// <summary>A memory store whose writes land only when <see cref="Land"/> is called, as a keychain waiting for the user.</summary>
+    private sealed class LateWrites : ICredentialStore
+    {
+        private readonly TaskCompletionSource _landing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public MemoryCredentialStore Items { get; } = new();
+
+        public bool Landed { get; private set; }
+
+        public void Land() => _landing.SetResult();
+
+        public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken) => Items.ReadAsync(reference, cancellationToken);
+
+        public async Task WriteAsync(string reference, string secret, CancellationToken cancellationToken)
+        {
+            await _landing.Task.ConfigureAwait(false);
+            await Items.WriteAsync(reference, secret, cancellationToken).ConfigureAwait(false);
+            Landed = true;
+        }
+
+        public Task DeleteAsync(string reference, CancellationToken cancellationToken) => Items.DeleteAsync(reference, cancellationToken);
+
+        public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => Items.ListAsync(cancellationToken);
     }
 }

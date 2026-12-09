@@ -101,7 +101,12 @@ public interface IMcpServers
     event EventHandler? Changed;
 }
 
-public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore credentials, IMcpConnector connector, Microsoft.Extensions.Logging.ILogger<McpServerSettings> logger) : IMcpServers, IDisposable
+public sealed class McpServerSettings(
+    IPreferenceStore store,
+    ICredentialStore credentials,
+    RetiredCredentials retired,
+    IMcpConnector connector,
+    Microsoft.Extensions.Logging.ILogger<McpServerSettings> logger) : IMcpServers, IDisposable
 {
     public const string Key = "mcp.servers";
 
@@ -272,18 +277,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             _gate.Release();
         }
 
-        if (removed.Credential is { } reference)
-        {
-            try
-            {
-                await credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (CredentialUnavailableException)
-            {
-                // A locked store keeps it; it is unreachable without the setting either way.
-            }
-        }
-
+        await retired.DeleteDroppedAsync(removed.Credential).ConfigureAwait(false);
         connector.DeleteWorkingDirectory(id);
         Notify.All(Changed, this, logger);
     }
