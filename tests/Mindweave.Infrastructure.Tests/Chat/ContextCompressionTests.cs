@@ -45,6 +45,12 @@ public class ContextCompressionTests
         Assert.Equal(14, (await h.Store.GetMessagesAsync(conversation, Ct)).Count);
         Assert.Contains(answer.Id, await h.Summaries.CompressedAnswersAsync(conversation, Ct));
         Assert.Equal(2, (await TracesAsync(h, answer.Id, 2)).Count);
+
+        // A later question reuses the stored summary: no new summary request, and still one summary stored.
+        var summaries = h.Client.Requests.Count(FakeChatClient.IsSummary);
+        await h.AskAsync(conversation, "第二次" + Tipping);
+        Assert.Equal(summaries, h.Client.Requests.Count(FakeChatClient.IsSummary));
+        Assert.Single(await h.Summaries.ListAsync([conversation], Ct));
     }
 
     [Fact]
@@ -70,20 +76,6 @@ public class ContextCompressionTests
         Assert.Equal("答", (await h.WaitForAnswerAsync(sent.Answer!.Value)).Text);
         var summary = Assert.Single(await h.Summaries.ListAsync([conversation], Ct));
         Assert.StartsWith("摘要：", summary.Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_later_question_reuses_the_stored_summary()
-    {
-        await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
-        await h.AskAsync(conversation, "第一次" + Tipping);
-        var summaries = h.Client.Requests.Count(FakeChatClient.IsSummary);
-
-        await h.AskAsync(conversation, "第二次" + Tipping);
-
-        Assert.Equal(summaries, h.Client.Requests.Count(FakeChatClient.IsSummary));
-        Assert.Single(await h.Summaries.ListAsync([conversation], Ct));
     }
 
     [Fact]
