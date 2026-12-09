@@ -73,13 +73,17 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
 
                 var conversation = new Conversation(child, parentConversation.WorkspaceId, null, TitleSource.None, at, at);
                 SqliteConversationStore.InsertConversation(connection, transaction, conversation);
-                if (messages.Count == 0)
+
+                // It leaves from the last message that stands: a turn taken back is no longer sent (§6.2), so the range ends
+                // before it, and a parent whose every question was taken back is continued as an empty one.
+                var standing = ConversationRules.Standing(messages);
+                if (standing.Count == 0)
                 {
                     InsertWithoutSource(connection, transaction, child, parent, at);
                     return conversation;
                 }
 
-                var last = messages.MaxBy(m => m.Seq)!;
+                var last = standing.MaxBy(m => m.Seq)!;
                 connection.Execute(transaction,
                     "INSERT INTO branch_source (child_id, parent_id, source_message_id, created_at) VALUES ($child, $parent, $message, $at);",
                     ("$child", child.ToString()), ("$parent", parent.ToString()), ("$message", last.Id.ToString()), ("$at", at.Ms()));

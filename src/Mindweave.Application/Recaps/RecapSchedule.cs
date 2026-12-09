@@ -11,7 +11,7 @@ namespace Mindweave.Application.Recaps;
 /// <param name="Archived">Archived or hidden by an archive: no new recap.</param>
 /// <param name="LastAnswerAt">When its last answer finished, in any final state; null while none has.</param>
 /// <param name="LastReadAt">When its reading position last moved; null when it was never read.</param>
-/// <param name="LastCompleteSeq">The sequence number of its last complete answer; null when there is none.</param>
+/// <param name="LastCompleteSeq">The sequence number of its last complete answer that stands (§6.2); null when there is none.</param>
 /// <param name="RecapCoversSeq">The last message its recap covers; null when it has no recap.</param>
 /// <param name="Actions">What the user did with it (D-060): what makes it due and orders it.</param>
 public sealed record RecapCandidate(

@@ -21,8 +21,9 @@ public static class BranchContext
 {
     /// <summary>
     /// Ancestors from root to parent, then the conversation itself. Each segment keeps the latest attempt with text per
-    /// question (<see cref="ConversationRules.SelectContext"/>); an ancestor's last message (the next level's source
-    /// answer) is always kept when it has text, because the branch is about it. An answer that did
+    /// question (<see cref="ConversationRules.SelectContext"/>), of the messages that stand (<see cref="Standing"/>); an
+    /// ancestor's last message (the next level's source answer) is always kept when it has text, because the branch is
+    /// about it. An answer that did
     /// not complete is followed by a line saying it was cut off. The first question of every branch segment is prefixed
     /// with its quote, so the model knows which passage the follow-up refers to.
     /// </summary>
@@ -40,6 +41,18 @@ public static class BranchContext
 
         AddSegment(items, own, keepSource: false, phrases);
         return items;
+    }
+
+    /// <summary>
+    /// The messages of the chain that stand, segment by segment, ancestors first (requirements §6.2): what the context is
+    /// assembled from, and all that a run may reach or a search may be told. Questions taken back and their attempts are out
+    /// (<see cref="ConversationRules.Standing"/>).
+    /// </summary>
+    public static IEnumerable<(ContextSegment Segment, IReadOnlyList<Message> Messages)> Standing(IReadOnlyList<ContextSegment> ancestors, ContextSegment own)
+    {
+        ArgumentNullException.ThrowIfNull(ancestors);
+        ArgumentNullException.ThrowIfNull(own);
+        return ancestors.Append(own).Select(s => (s, ConversationRules.Standing(s.Messages)));
     }
 
     /// <summary>The text sent for a branch's first question: the quoted passage, then the question.</summary>

@@ -975,9 +975,7 @@ public sealed partial class ConversationService : IConversations
     {
         try
         {
-            var questions = own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
-            var previous = questions.Count > 1 ? questions[^2] : null;
-            var query = Tools.WebRun.SummaryQuery(question, conversation.Title, own.Quote, previous);
+            var query = Tools.WebRun.SummaryQuery(question, conversation.Title, own.Quote, PreviousQuestion(own));
             return await _matching.MatchesAsync(conversation.WorkspaceId, query, [.. ancestors.Select(a => a.Conversation), conversation.Id], cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -985,6 +983,16 @@ public sealed partial class ConversationService : IConversations
             LogSummarySearchFailed(_logger, ex, conversation.Id);
             return [];
         }
+    }
+
+    /// <summary>
+    /// The question before the one asked, as the follow-up rule reads it (L9): of the questions that stand, so one taken back
+    /// never goes into a search (requirements §6.2). Null when the one asked is the first.
+    /// </summary>
+    private static string? PreviousQuestion(ContextSegment own)
+    {
+        var questions = ConversationRules.Standing(own.Messages).Where(m => m.Role == MessageRole.User).ToList();
+        return questions.Count > 1 ? ContentBlocks.TypedTextOf(questions[^2].Blocks) : null;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The personal note could not be read; the request goes without it")]
@@ -1110,7 +1118,7 @@ public sealed partial class ConversationService : IConversations
     /// <summary>
     /// Whether this answer is a run (requirements §10.4.4): the model declares tool calls, 使用工具 is on, and some tool has
     /// something to find (decision R5). The tools may reach the resources the frozen chain refers to: attachments with text
-    /// and earlier tool results. Null: a single request, exactly as before.
+    /// and earlier tool results, of the messages that stand (§6.2). Null: a single request, exactly as before.
     /// </summary>
     private async Task<RunPlan?> RunPlanAsync(
         Conversation conversation, ContextInputs inputs, ModelSnapshot model, SendOptions? options, string question, CancellationToken cancellationToken)
@@ -1121,7 +1129,7 @@ public sealed partial class ConversationService : IConversations
             return null;
         }
 
-        var resources = inputs.Ancestors.Append(inputs.Own)
+        var resources = BranchContext.Standing(inputs.Ancestors, inputs.Own)
             .SelectMany(segment => segment.Messages)
             .SelectMany(m => m.Blocks)
             .Select(b => b switch
@@ -1157,7 +1165,7 @@ public sealed partial class ConversationService : IConversations
     /// choice, or the default when a caller gives none) and a search key is set. The addresses in the user's questions and
     /// attachments along the frozen chain may be read without asking (Q10, decision W9), and so may those in the citation
     /// lists of earlier answers, which the model sees as text and which came from search results and pages (v0.59); never
-    /// in what arrived by import, which someone else wrote (decision I3). Null: no web tools.
+    /// in what arrived by import, which someone else wrote (decision I3), nor in a question taken back (§6.2). Null: no web tools.
     /// </summary>
     private async Task<Tools.WebRun?> WebRunAsync(Conversation conversation, ContextInputs inputs, SendOptions? options, string question, int firstSource, CancellationToken cancellationToken)
     {
@@ -1167,8 +1175,8 @@ public sealed partial class ConversationService : IConversations
             return null;
         }
 
-        var own = inputs.Ancestors.Append(inputs.Own)
-            .Where(segment => !segment.IsReceived)
+        var own = BranchContext.Standing(inputs.Ancestors, inputs.Own)
+            .Where(segment => !segment.Segment.IsReceived)
             .SelectMany(segment => segment.Messages)
             .ToList();
         var texts = own
@@ -1187,9 +1195,7 @@ public sealed partial class ConversationService : IConversations
         // L9: a short question, or one that points back, searches with what it is about; the 开 search uses it, and so does
         // the matching of a long page's paragraphs in any setting (Q8).
         var title = conversation.Title;
-        var questions = inputs.Own.Messages.Where(m => m.Role == MessageRole.User).Select(m => ContentBlocks.TypedTextOf(m.Blocks)).ToList();
-        var previous = questions.Count > 1 ? questions[^2] : null;
-        var preSearch = Tools.WebRun.PreSearchQuery(question ?? string.Empty, title, inputs.Own.Quote, previous);
+        var preSearch = Tools.WebRun.PreSearchQuery(question ?? string.Empty, title, inputs.Own.Quote, PreviousQuestion(inputs.Own));
         return new Tools.WebRun(mode, question ?? string.Empty, texts) { PreSearch = preSearch, FirstSource = firstSource };
     }
 

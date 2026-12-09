@@ -113,6 +113,26 @@ public class TakeBackFlowTests
         Assert.Empty(await h.Resources.GetDraftAsync(draft, Ct));
     }
 
+    /// <summary>Health check P5-1, case 2: 新建分支 after a take-back leaves from the last message that stands.</summary>
+    [Fact]
+    public async Task A_new_branch_after_a_take_back_does_not_send_the_attempt_taken_back()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(root, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(root, Ct))[^2];
+        await h.Store.TakeBackAsync(root, question.Id, DateTimeOffset.UtcNow, null, Ct);
+
+        var child = (await h.Conversations.ContinueInBranchAsync(root, Ct)).Child;
+        await h.AskAsync(child, "三");
+
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, "三"],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
+    }
+
     [Fact]
     public async Task A_completed_answer_s_question_cannot_be_taken_back()
     {

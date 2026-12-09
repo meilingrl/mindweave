@@ -23,8 +23,9 @@ public interface IBranchStore
     Task<Conversation> CreateAsync(ConversationId parent, ConversationId child, BranchSelection selection, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates a continuation of <paramref name="parent"/>: a child that left from its last message with no sentence, and may
-    /// use all of it (with its own frozen ancestor ranges). Of an empty parent it is a branch with its parent only. Throws
+    /// Creates a continuation of <paramref name="parent"/>: a child that left from its last message that stands (not in a turn
+    /// taken back) with no sentence, and may use all of it (with its own frozen ancestor ranges). Of a parent with no message
+    /// that stands it is a branch with its parent only. Throws
     /// <see cref="BranchRejectedException"/> when the parent is missing or hidden, or an answer in it has not finished.
     /// </summary>
     Task<Conversation> ContinueAsync(ConversationId parent, ConversationId child, DateTimeOffset at, CancellationToken cancellationToken);

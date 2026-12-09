@@ -11,6 +11,12 @@ namespace Mindweave.Infrastructure.Sqlite;
 /// <summary>Recaps and their questions left open (migration v25); cascades remove them with their conversation.</summary>
 internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
 {
+    /// <summary>
+    /// A complete answer, <c>message m</c>, counts for a recap only when it stands: a recap leaves a question taken back and
+    /// its attempts out (D-061), so such an answer neither makes a recap older nor makes one due.
+    /// </summary>
+    private static readonly string CompleteAnswerStands = SqliteConversationStore.AnswerStands("m");
+
     public Task<IReadOnlyDictionary<ConversationId, RecapActions>> ActionsAsync(WorkspaceId workspace, TimeSpan comeBackGap, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyDictionary<ConversationId, RecapActions>>(
             connection =>
@@ -65,13 +71,15 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         database.ReadAsync<IReadOnlyList<RecapTimes>>(
             connection =>
             {
-                // A final answer has its completion time; a question alone has none, so the rest counts from the answer.
-                using var command = connection.Command(null, """
+                // A final answer has its completion time; a question alone has none, so the rest counts from the answer. Only a
+                // complete answer that stands makes a recap due again: one taken back is never recapped (§6.2).
+                using var command = connection.Command(null, $"""
                     SELECT c.id,
                            (SELECT MAX(m.completed_at) FROM message m
                             WHERE m.conversation_id = c.id AND m.role = 'assistant' AND m.state NOT IN ('pending', 'streaming')),
                            (SELECT MAX(r.updated_at) FROM reading_position r WHERE r.conversation_id = c.id),
-                           (SELECT MAX(m.seq) FROM message m WHERE m.conversation_id = c.id AND m.role = 'assistant' AND m.state = 'complete'),
+                           (SELECT MAX(m.seq) FROM message m
+                            WHERE m.conversation_id = c.id AND m.role = 'assistant' AND m.state = 'complete' AND {CompleteAnswerStands}),
                            (SELECT p.covers_seq FROM recap p WHERE p.conversation_id = c.id)
                     FROM conversation c
                     WHERE c.workspace_id = $ws AND EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = c.id);
@@ -172,8 +180,8 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
         }
 
-        var later = connection.Scalar<long>(null, """
-            SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers;
+        var later = connection.Scalar<long>(null, $"""
+            SELECT count(*) FROM message m WHERE m.conversation_id = $c AND m.role = 'assistant' AND m.state = 'complete' AND m.seq > $covers AND {CompleteAnswerStands};
             """, id, ("$covers", coversSeq)) > 0;
         return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
     }
@@ -261,9 +269,10 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                     return false;
                 }
 
-                // It moved on while the request ran: a newer complete answer, or a recap that already covers more.
-                if (connection.Scalar<long>(transaction, """
-                    SELECT (SELECT count(*) FROM message WHERE conversation_id = $c AND role = 'assistant' AND state = 'complete' AND seq > $covers)
+                // It moved on while the request ran: a newer complete answer that stands, or a recap that already covers more.
+                if (connection.Scalar<long>(transaction, $"""
+                    SELECT (SELECT count(*) FROM message m
+                            WHERE m.conversation_id = $c AND m.role = 'assistant' AND m.state = 'complete' AND m.seq > $covers AND {CompleteAnswerStands})
                          + (SELECT count(*) FROM recap WHERE conversation_id = $c AND covers_seq > $covers);
                     """, c, covers) > 0)
                 {

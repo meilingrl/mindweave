@@ -71,7 +71,10 @@ public sealed record ConversationRecap(
 {
     public bool HasOpenQuestions => Questions.Count > 0;
 
-    /// <summary>The conversation has complete answers after what the recap covers: the details say it is older (§10.10.1).</summary>
+    /// <summary>
+    /// The conversation has complete answers that stand (none taken back, §6.2) after what the recap covers: the details say
+    /// it is older (§10.10.1).
+    /// </summary>
     public bool IsOlder { get; init; }
 }
 

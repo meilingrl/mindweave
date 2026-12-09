@@ -362,6 +362,30 @@ public class RecapTests
         Assert.Equal(answer.Seq, (await service.GetAsync(single, Ct))!.CoversSeq);
     }
 
+    /// <summary>
+    /// Health check P9-5: a complete answer whose question was taken back (regenerated, the new attempt failed) is not newer
+    /// than a recap. The recap of what stands is saved and is not older, and the automatic check does not count that answer.
+    /// </summary>
+    [Fact]
+    public async Task A_complete_answer_in_a_turn_taken_back_does_not_make_the_recap_older()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, answer) = await h.RootWithAnswerAsync("火车多快");
+        await h.AskAsync(conversation, "为什么");
+        var messages = await h.Store.GetMessagesAsync(conversation, Ct);
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var again = await h.Conversations.RetryAsync(conversation, messages[^1].Id, Ct);
+        await h.WaitForAnswerAsync(again.Answer!.Value);
+        await h.Store.TakeBackAsync(conversation, messages[^2].Id, DateTimeOffset.UtcNow, null, Ct);
+        var service = Service(h, new MovingClock(answer.CompletedAt!.Value + TimeSpan.FromMinutes(1)));
+
+        Assert.True((await service.WriteNowAsync(h.Workspace, conversation, Ct)).IsWritten);
+        var recap = (await service.GetAsync(conversation, Ct))!;
+        Assert.Equal(answer.Seq, recap.CoversSeq);
+        Assert.False(recap.IsOlder);
+        Assert.Equal(answer.Seq, (await h.Get<IRecapStore>().TimesAsync(h.Workspace, Ct)).Single(t => t.Conversation == conversation).LastCompleteSeq);
+    }
+
     [Fact]
     public async Task A_recap_asked_for_does_not_count_against_the_limit_per_day()
     {
