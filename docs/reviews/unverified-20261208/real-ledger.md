@@ -11,3 +11,5 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 | 3 | default | deepseek-flash | 5 (2 refused) | 588 | 532 | 0.30 / 1.20 | 0.0008 | 0.0131 |
 | 3 | claude-official, kimi, glm, dashscope | claude-opus-5-5, kimi-k3.1-pro, glm-5.3, qwen4-max | 11, all refused (HTTP 401, 400 or 404) | 0 | 0 | — | 0.0000 | 0.0131 |
 | 4 | default | deepseek-flash | 10 (2 reported by the probe; the two existing RealApiTests cases, about 8 requests, do not print tokens, so estimated high at 8,000 in / 7,000 out) | 9,352 | 8,065 | 0.30 / 1.20 | 0.0125 | 0.0256 |
+| 5 | glm | embedding-3 | 24 | 3,110 | 0 | 1.00 / — | 0.0031 | 0.0287 |
+| 5 | dashscope | text-embedding-v4 | 24 (1 refused) | 2,249 | 0 | 1.00 / — | 0.0022 | 0.0309 |

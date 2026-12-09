@@ -57,13 +57,15 @@ internal static class RealProbe
         RunLimits? runLimits = null,
         CacheLifetime? cacheLifetime = null,
         string? key = null,
-        string? model = null)
+        string? model = null,
+        IEmbeddingClient? embeddings = null)
     {
         Gate();
         return await ChatHarness.StartAsync(
             client: client ?? Client(),
             tools: tools,
             runLimits: runLimits,
+            embeddings: embeddings,
             model: new ModelSettingsInput("real", Url!, model ?? Model!, key ?? Key!, contextWindow, capabilities ?? Capabilities(), maxOutputTokens)
             {
                 Protocol = Protocol,
