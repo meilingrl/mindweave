@@ -80,7 +80,7 @@ public static class Vectors
 /// <summary>
 /// Merges rankings by rank, not by score (architecture §18.4): each list adds 1 / (<see cref="K"/> + rank) for every item it
 /// holds (reciprocal rank fusion), so a keyword score and a cosine never have to be put on one scale. Ties keep the order of
-/// the first list, then of the next.
+/// the first list, then of the next. The one use of a score is <see cref="Lead"/>: a clear winner by meaning comes first.
 /// </summary>
 public static class RankFusion
 {
@@ -105,5 +105,53 @@ public static class RankFusion
         }
 
         return [.. scores.OrderByDescending(s => s.Value).ThenBy(s => first[s.Key]).Select(s => s.Key)];
+    }
+
+    /// <summary>
+    /// How much closer in meaning (cosine) the closest item must be than each item the merge put above it to come first. On
+    /// the real-service check of 2026-12-08 the right part scored 0.528 or more and parts about something else at most 0.384,
+    /// on both services; a clear lead is well inside that gap.
+    /// </summary>
+    public const double ClearLead = 0.15;
+
+    /// <summary>
+    /// <paramref name="merged"/>, with the closest item by meaning first when it leads clearly (<see cref="ClearLead"/>) over every
+    /// item the merge put above it. Rank alone cannot see such a lead: an item that any keyword list holds, even for one very
+    /// common word, gets two shares and comes above an item found by meaning alone. <paramref name="byMeaning"/> is best first;
+    /// an item without a score of its own was beyond its reach and counts as close as its last.
+    /// </summary>
+    public static IReadOnlyList<T> Lead<T>(IReadOnlyList<T> merged, IReadOnlyList<(T Item, double Score)> byMeaning)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(merged);
+        ArgumentNullException.ThrowIfNull(byMeaning);
+        if (byMeaning.Count == 0)
+        {
+            return merged;
+        }
+
+        var (best, top) = byMeaning[0];
+        var scores = new Dictionary<T, double>();
+        foreach (var (item, score) in byMeaning)
+        {
+            scores.TryAdd(item, score);
+        }
+
+        var floor = byMeaning[^1].Score;
+        var comparer = EqualityComparer<T>.Default;
+        for (var i = 0; i < merged.Count; i++)
+        {
+            if (comparer.Equals(merged[i], best))
+            {
+                return i == 0 ? merged : [best, .. merged.Where(m => !comparer.Equals(m, best))];
+            }
+
+            if (top - scores.GetValueOrDefault(merged[i], floor) < ClearLead)
+            {
+                return merged;
+            }
+        }
+
+        return merged;
     }
 }

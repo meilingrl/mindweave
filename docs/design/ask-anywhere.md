@@ -302,7 +302,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 
 **Building and keeping current.** After the setting is turned on, the index is built in the background, with progress shown in settings; it can be interrupted and continues later. New content is added after it is saved: a finished answer, an adopted summary version, an extracted attachment. Choosing a different model builds the index again, because vectors of two models cannot be compared.
 
-**Searching.** A search runs by keyword and by meaning and merges the two rankings. The words searched for are sent to the embedding model once per search. What is not indexed yet is still found by keyword.
+**Searching.** A search runs by keyword and by meaning and merges the two rankings. The closest part by meaning comes first when it is clearly closer (by 0.15 in cosine) than everything the merge put above it, so a weak keyword match on a common word does not push a strong meaning match down (F7 of the real-service check, 2026-12-08). The words searched for are sent to the embedding model once per search. What is not indexed yet is still found by keyword.
 
 **For the user.** The existing title search also finds passages. Titles come first and at once, as today. Below them come passages by meaning: the passage, where it is (conversation, summary or attachment), and a jump to that place.
 

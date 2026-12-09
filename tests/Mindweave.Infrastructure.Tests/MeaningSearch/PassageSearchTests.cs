@@ -137,6 +137,25 @@ public class PassageSearchTests
     }
 
     [Fact]
+    public async Task A_clear_winner_by_meaning_comes_before_weak_keyword_matches_on_common_pairs()
+    {
+        // The real-service check of 2026-12-08 (F7): two parts that share only 一次 and 用了 with the question came above the
+        // battery part, which meaning ranked first by a clear lead.
+        await using var h = await ChatHarness.StartAsync();
+        h.Embeddings.Meanings.Add(["手机", "电池"]);
+        await AskAsync(h, "说说番茄工作法", "工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。");
+        await AskAsync(h, "说说标准轨距", "1435 毫米的轨距沿用了英国矿山马车的轮距。");
+        var (battery, _, _) = await AskAsync(h, "说说锂电池", "锂电池反复充放电使电极材料结构变化，满充满放和高温都会加速容量衰减。");
+        await ChooseEmbeddingAsync(h);
+        Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+        var found = await SearchAsync(h, "手机用了两年为什么充一次电用不了多久？");
+
+        Assert.Equal(MeaningOutcome.Used, found.Outcome);
+        Assert.Equal(battery, found.Passages[0].Conversation);
+    }
+
+    [Fact]
     public async Task Summaries_and_attachments_are_found_with_where_they_are()
     {
         await using var h = await ChatHarness.StartAsync();

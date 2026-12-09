@@ -94,7 +94,7 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
         }
 
         var keywordIds = byKeyword.Select(m => m.ToString()).ToList();
-        var merged = RankFusion.Merge(keywordIds, [.. parts.Keys]).Take(MaxHits * 2).ToList();
+        var merged = RankFusion.Lead(RankFusion.Merge(keywordIds, [.. parts.Keys]), [.. found.Hits.Select(h => (h.Owner, h.Score))]).Take(MaxHits * 2).ToList();
         var texts = await passages.MessagesAsync([.. merged.Select(MessageId.Parse)], cancellationToken).ConfigureAwait(false);
         var keywordHits = keywordIds.ToHashSet(StringComparer.Ordinal);
         var shown = merged

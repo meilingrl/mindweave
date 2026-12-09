@@ -104,7 +104,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
         var parts = byMeaning.Hits.GroupBy(h => h.Owner).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var byVector = byMeaning.Hits.Select(h => h.Owner).Distinct(StringComparer.Ordinal).ToList();
         var documentsById = documents.ToDictionary(d => d.Entry.Current.Id.ToString(), StringComparer.Ordinal);
-        var scored = MeaningSearch.RankFusion.Merge(byKeyword, byVector)
+        var scored = MeaningSearch.RankFusion.Lead(MeaningSearch.RankFusion.Merge(byKeyword, byVector), [.. byMeaning.Hits.Select(h => (h.Owner, h.Score))])
             .Where(documentsById.ContainsKey)
             .Take(MaxHits)
             .Select(id => documentsById[id])

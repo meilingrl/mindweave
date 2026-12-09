@@ -116,7 +116,8 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         keywordKeys.UnionWith(messageKeys);
         keywordKeys.UnionWith(chunkKeys);
         keywordKeys.UnionWith(summaryHits);
-        var merged = RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]);
+        var merged = RankFusion.Lead(
+            RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]), [.. found.Hits.Select(h => (KeyOf(h), h.Score))]);
 
         // Read what the best of them say. Both halves hold only what can be read here (attachments, not tool results), so a
         // key is skipped only when its content was deleted meanwhile; nothing past these is read.
