@@ -31,3 +31,14 @@ One row per item and step, in the order the steps ran ([real-plan.md](real-plan.
 | cache-0.6.47-2 | 9 | claude-official | failed (not run) | Not reached: the run before the 6-minute wait failed at its first request | real-output/step09.txt |
 | connections-0.6.42-4 | 10 | anthropic (relay), claude-official | failed (not run) | One request through the relay over Messages, and a retry: "HTTP 404" with nginx's HTML page; the profile's address is https://api.pinaic.com with no /v1, and the app posts to {address}/messages. The relay's model list: HTTP 403 GROUP_DELETED. claude-official refuses the key (step 3). With no Messages service that accepts a request, the request-limit case and the four flows over Messages were not run | real-output/step10.txt |
 | replyq-0.6.37-1 (stable start) | 11 | dashscope | mixed | Three questions in one conversation on qwen4-max: prompts of 223, 350 and 461 tokens; read from the cache 0, 0 and 256. The second request read nothing although its start repeated the first; only the third read a 256-token block. With prompts this short the stable start barely reaches the provider's cache unit, so this shows the cache is reported and read, not how much a longer start saves | real-output/step11.txt |
+| model-4 | — | — | not run | Not allowed in this round: D-031, the English-prompt run (the owner chose daily use over a paid run) | — |
+| responses-0.6.52-1 | — | — | not run | No service can show it: the only Responses service with a key is the relay, which strips images (and now refuses the key, step 8) | — |
+| responses-0.6.52-2 | — | — | not run | Not allowed: needs installing Ollama | — |
+| responses-0.6.52-3 | — | — | not run | Not allowed: no OpenAI key | — |
+| connections-0.6.42-2 | — | — | not run | Not allowed: needs installing a local server | — |
+| reasoning-0.8.21-1 | — | — | not run | Not allowed: needs installing Ollama | — |
+| reasoning-0.8.21-2 | — | — | not run | Not allowed: needs installing Ollama | — |
+| reasoning-0.8.21-3 | — | — | not run | Not allowed: no OpenRouter key | — |
+| agent-0.8.18-1 | — | — | not run | Not allowed: needs installing llama.cpp | — |
+| agent-0.8.18-2 | — | — | not run | Not allowed: needs installing LM Studio | — |
+| uipoints-0.5.11-2 | — | — | not run | Left to daily use: what is left is the page staying put in a real window | — |
