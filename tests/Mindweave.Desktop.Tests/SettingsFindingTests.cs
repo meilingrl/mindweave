@@ -174,7 +174,15 @@ public class SettingsFindingTests
         }
     }
 
-    public static TheoryData<double, string> Looks => new() { { 1100, "Light" }, { 1100, "Dark" }, { 720, "Light" }, { 720, "Dark" } };
+    /// <summary>
+    /// Both widths in light always; dark only when screenshots are asked for. No assertion here reads a colour and the themes
+    /// set no size or margin, so a dark row would only repeat the light one; a key missing in one theme is caught by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<double, string> Looks =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR"))
+            ? new() { { 1100, "Light" }, { 720, "Light" } }
+            : new() { { 1100, "Light" }, { 1100, "Dark" }, { 720, "Light" }, { 720, "Dark" } };
 
     /// <summary>
     /// A row that leads to its own page hangs its highlight left of the text, so its words line up with the plain rows: the
