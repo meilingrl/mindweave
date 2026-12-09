@@ -76,6 +76,14 @@ public class ConversationDeleteFlowTests
         Assert.Equal(3, (await h.ConversationDeletion.InspectAsync([other], Ct)).Conversations.Count);
         Assert.Equal(2, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM summary_node;"), Ct));
         Assert.False(h.Health.IsBlocked);
+
+        // The cascade was backed up first: the copy still holds both trees (3 and 2 would mean it was made after).
+        var backup = Assert.Single(h.Database.ListBackups());
+        Assert.Equal((outcome.BackupPath, BackupReason.BeforeConversationDelete), (backup.Path, backup.Reason));
+        Assert.EndsWith("-before-conversation-delete.db", backup.Path, StringComparison.Ordinal);
+        using var copy = SqliteConnections.OpenReadOnly(backup.Path);
+        Assert.Equal(6, copy.Scalar<long>(null, "SELECT count(*) FROM conversation;"));
+        Assert.Equal(4, copy.Scalar<long>(null, "SELECT count(*) FROM summary_node;"));
     }
 
     [Fact]
@@ -135,23 +143,6 @@ public class ConversationDeleteFlowTests
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM summary_node;"), Ct));
         Assert.Single(h.Database.ListBackups());
         Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
-    }
-
-    [Fact]
-    public async Task A_cascading_delete_is_backed_up_first_and_the_backup_holds_the_whole_scope()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-
-        var outcome = await h.DeleteAsync(root);
-
-        Assert.Equal(ConversationDeleteStatus.Deleted, outcome.Status);
-        var backup = Assert.Single(h.Database.ListBackups());
-        Assert.Equal((outcome.BackupPath, BackupReason.BeforeConversationDelete), (backup.Path, backup.Reason));
-        Assert.EndsWith("-before-conversation-delete.db", backup.Path, StringComparison.Ordinal);
-        using var copy = SqliteConnections.OpenReadOnly(backup.Path);
-        Assert.Equal(3, copy.Scalar<long>(null, "SELECT count(*) FROM conversation;"));
-        Assert.Equal(2, copy.Scalar<long>(null, "SELECT count(*) FROM summary_node;"));
     }
 
     [Fact]
