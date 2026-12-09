@@ -117,32 +117,6 @@ public class RunEvalTests
     }
 
     [Fact]
-    public async Task The_previous_edition_runs_without_the_answer_instructions_and_with_run_instructions_3()
-    {
-        // The fake service of each harness stays readable after the harness is gone.
-        var clients = new List<Testing.FakeChatClient>();
-        async Task<ChatHarness> Recording(int? window)
-        {
-            var h = await StartScripted(window);
-            clients.Add(h.Client);
-            return h;
-        }
-
-        var current = await EvalRunner.RunAsync(EvalScenarios.Find("web-auto"), Recording, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Current);
-        var previous = await EvalRunner.RunAsync(EvalScenarios.Find("web-auto"), Recording, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Previous);
-
-        Assert.True(current.Checks.All(c => c.Passed) && previous.Checks.All(c => c.Passed));
-        var systems = clients.Select(c => c.Requests.First(Testing.FakeChatClient.IsAnswer).Turns[0].Content).ToList();
-        Assert.StartsWith(Application.Conversations.AnswerPrompt.For(false) + "\n\n关于工具与材料：", systems[0], StringComparison.Ordinal);
-        Assert.StartsWith("你是 Mindweave 中回答用户提问的助手。", systems[1], StringComparison.Ordinal);
-        Assert.DoesNotContain("核心意思", systems[1], StringComparison.Ordinal);
-        Assert.True(previous.Metrics!.InputTokens < current.Metrics!.InputTokens);
-
-        // The edition held only while its scenario ran.
-        Assert.NotEqual(string.Empty, Application.Conversations.AnswerPrompt.For(false));
-    }
-
-    [Fact]
     public async Task The_summary_scenario_measures_the_summary_with_its_gist_and_terms()
     {
         var result = await EvalRunner.RunAsync(EvalScenarios.Find("summary-jumps"), StartScripted, TimeSpan.FromSeconds(20), scripted: true, Ct);
@@ -185,14 +159,30 @@ public class RunEvalTests
     [Fact]
     public async Task The_side_by_side_report_has_both_editions_their_costs_and_times_and_the_hints()
     {
+        // The fake service of each harness stays readable after the harness is gone.
+        var clients = new List<Testing.FakeChatClient>();
+        async Task<ChatHarness> Recording(int? window)
+        {
+            var h = await StartScripted(window);
+            clients.Add(h.Client);
+            return h;
+        }
+
         var ids = new[] { "no-tool-fact", "branch-paragraph", "summary-jumps" };
         var previous = new List<EvalResult>();
         var current = new List<EvalResult>();
         foreach (var id in ids)
         {
-            previous.Add(await EvalRunner.RunAsync(EvalScenarios.Find(id), StartScripted, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Previous));
-            current.Add(await EvalRunner.RunAsync(EvalScenarios.Find(id), StartScripted, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Current));
+            previous.Add(await EvalRunner.RunAsync(EvalScenarios.Find(id), Recording, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Previous));
+            current.Add(await EvalRunner.RunAsync(EvalScenarios.Find(id), Recording, TimeSpan.FromSeconds(20), scripted: true, Ct, EvalEdition.Current));
         }
+
+        // The previous edition answers without the answer instructions; the current one opens with them, then the run instructions.
+        Assert.True(previous[0].Checks.All(c => c.Passed) && current[0].Checks.All(c => c.Passed));
+        var systems = clients.Take(2).Select(c => c.Requests.First(Testing.FakeChatClient.IsAnswer).Turns[0].Content).ToList();
+        Assert.StartsWith("你是 Mindweave 中回答用户提问的助手。", systems[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("核心意思", systems[0], StringComparison.Ordinal);
+        Assert.StartsWith(Application.Conversations.AnswerPrompt.For(false) + "\n\n关于工具与材料：", systems[1], StringComparison.Ordinal);
 
         var judged = new Dictionary<string, EvalJudgement>(StringComparer.Ordinal)
         {
@@ -227,6 +217,9 @@ public class RunEvalTests
         // The answer instructions cost input on every answer: the current edition sends more.
         var input = current[0].Metrics!.InputTokens - previous[0].Metrics!.InputTokens;
         Assert.InRange(input, 150, 400);
+
+        // The edition held only while its scenario ran.
+        Assert.NotEqual(string.Empty, Application.Conversations.AnswerPrompt.For(false));
 
         var json = EvalComparison.JsonOf(first, second, "scripted", DateTimeOffset.UnixEpoch, judged, null);
         Assert.Contains("\"id\": \"summary-jumps\"", json, StringComparison.Ordinal);
