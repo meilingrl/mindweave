@@ -131,7 +131,7 @@ public sealed class RealConversationProbe : IDisposable
         var seed = new UsageSeed(h.Database);
         var summarized = await seed.ConversationAsync(h.Workspace, DateTimeOffset.UtcNow.AddHours(-3));
         await seed.QuestionAsync(summarized, DateTimeOffset.UtcNow.AddHours(-3));
-        await SummaryAsync(h, summarized, "无砟轨道", "无砟轨道用混凝土整体道床代替碎石道砟，轨道几何更稳定、维护更少，是高速铁路的基础。轨道板之间用沥青砂浆调整层找平。");
+        await RealProbe.SeedSummaryAsync(h, summarized, "无砟轨道", "无砟轨道用混凝土整体道床代替碎石道砟，轨道几何更稳定、维护更少，是高速铁路的基础。轨道板之间用沥青砂浆调整层找平。");
         var recapped = await seed.ConversationAsync(h.Workspace, DateTimeOffset.UtcNow.AddHours(-2));
         await seed.QuestionAsync(recapped, DateTimeOffset.UtcNow.AddHours(-2));
         await h.Conversations.RenameAsync(recapped, "蒸汽机车的锅炉", Ct);
@@ -147,26 +147,6 @@ public sealed class RealConversationProbe : IDisposable
         await RealProbe.UsageAsync(h, "conversation, extend");
         Assert.Equal(3, offer.Extensions.Count(n => n.ExtendsDot == summarized));
         Assert.Equal(3, offer.Extensions.Count(n => n.ExtendsDot == recapped));
-    }
-
-    private static async Task SummaryAsync(ChatHarness h, ConversationId conversation, string title, string body)
-    {
-        var node = Core.Summaries.SummaryNodeId.New();
-        var version = Guid.NewGuid().ToString("D");
-        var at = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds();
-        await h.Database.WriteAsync(
-            (c, t) =>
-            {
-                c.Execute(t, """
-                    INSERT INTO summary_node (id, workspace_id, conversation_id, current_version_id, base_title, display_name, name_source, created_at, updated_at)
-                    VALUES ($id, $ws, $conv, $version, $title, $title, 'base', $at, $at);
-                    """, ("$id", node.ToString()), ("$ws", h.Workspace.ToString()), ("$conv", conversation.ToString()), ("$version", version), ("$title", title), ("$at", at));
-                return c.Execute(t, """
-                    INSERT INTO summary_version (id, node_id, seq, title, body, to_seq, origin, created_at)
-                    VALUES ($id, $node, 1, $title, $body, 0, 'generated', $at);
-                    """, ("$id", version), ("$node", node.ToString()), ("$title", title), ("$body", body), ("$at", at));
-            },
-            Ct);
     }
 
     /// <summary>Characters that differ between the two scripts, counted on each side.</summary>

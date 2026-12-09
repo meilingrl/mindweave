@@ -5,6 +5,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Ai;
+using Mindweave.Infrastructure.Sqlite;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -83,6 +84,28 @@ internal static class RealProbe
         }
 
         return (sent.Conversation, answer);
+    }
+
+    /// <summary>A summary written straight into the schema, as the existing link-suggestion check does: no request.</summary>
+    public static async Task<Core.Summaries.SummaryNodeId> SeedSummaryAsync(ChatHarness h, ConversationId conversation, string title, string body)
+    {
+        var node = Core.Summaries.SummaryNodeId.New();
+        var version = Guid.NewGuid().ToString("D");
+        var at = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds();
+        await h.Database.WriteAsync(
+            (c, t) =>
+            {
+                c.Execute(t, """
+                    INSERT INTO summary_node (id, workspace_id, conversation_id, current_version_id, base_title, display_name, name_source, created_at, updated_at)
+                    VALUES ($id, $ws, $conv, $version, $title, $title, 'base', $at, $at);
+                    """, ("$id", node.ToString()), ("$ws", h.Workspace.ToString()), ("$conv", conversation.ToString()), ("$version", version), ("$title", title), ("$at", at));
+                return c.Execute(t, """
+                    INSERT INTO summary_version (id, node_id, seq, title, body, to_seq, origin, created_at)
+                    VALUES ($id, $node, 1, $title, $body, 0, 'generated', $at);
+                    """, ("$id", version), ("$node", node.ToString()), ("$title", title), ("$body", body), ("$at", at));
+            },
+            Ct);
+        return node;
     }
 
     /// <summary>Summarizes and waits as long as a real service takes; returns the task as it ended (completed or failed).</summary>
