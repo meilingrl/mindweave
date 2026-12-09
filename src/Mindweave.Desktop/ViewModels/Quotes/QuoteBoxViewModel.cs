@@ -46,6 +46,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     private readonly Action? _openSystemSettings;
     private readonly byte[]? _picture;
     private readonly Task<string>? _recognition;
+    private readonly Task<bool>? _seesImages;
     private readonly WorkspaceId _workspace;
 
     /// <summary>The box for what reading the selection found: the text, or why there is none.</summary>
@@ -73,11 +74,12 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         _from = from;
     }
 
-    private QuoteBoxViewModel(byte[] picture, Task<string> recognition, WorkspaceId workspace, IPendingQuotes quotes)
+    private QuoteBoxViewModel(byte[] picture, Task<string> recognition, Task<bool> seesImages, WorkspaceId workspace, IPendingQuotes quotes)
         : this(QuoteBoxKind.Picture, null, ScreenSource.Current)
     {
         _picture = picture;
         _recognition = recognition;
+        _seesImages = seesImages;
         _workspace = workspace;
         _quotes = quotes;
         IsRecognizing = !recognition.IsCompleted;
@@ -94,14 +96,16 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     /// <summary>
     /// The box for a picture taken from the screen: shown at once, with its text once recognized. Return keeps it in
     /// <paramref name="workspace"/> (the one in use), after the recognition has finished, as from the screen
-    /// (<see cref="ScreenSource"/>).
+    /// (<see cref="ScreenSource"/>). <paramref name="seesImages"/> is whether the current model can view images: a picture
+    /// with no text is then kept but marked as not sendable to it.
     /// </summary>
-    public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, WorkspaceId workspace, IPendingQuotes quotes)
+    public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, Task<bool> seesImages, WorkspaceId workspace, IPendingQuotes quotes)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(recognition);
+        ArgumentNullException.ThrowIfNull(seesImages);
         ArgumentNullException.ThrowIfNull(quotes);
-        return new(picture, recognition, workspace, quotes);
+        return new(picture, recognition, seesImages, workspace, quotes);
     }
 
     /// <summary>Why a picture needs the screen recording permission, before the system asks.</summary>
@@ -144,7 +148,19 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RecognizedLine))]
+    [NotifyPropertyChangedFor(nameof(NotSendableReason))]
     public partial bool IsRecognizing { get; private set; }
+
+    /// <summary>The current model can view images; until it is read, nothing is marked on a guess.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotSendableReason))]
+    public partial bool ModelSeesImages { get; private set; } = true;
+
+    /// <summary>
+    /// Why the picture, kept, cannot go to the current model: no text was recognized and the model cannot view images
+    /// (requirements §10.11.1). Null otherwise, and while recognizing.
+    /// </summary>
+    public string? NotSendableReason => IsPicture && !IsRecognizing && RecognizedText.Length == 0 && !ModelSeesImages ? UiText.PictureNotSendable : null;
 
     public string RecognizedLine => IsRecognizing ? UiText.PictureRecognizing
         : RecognizedText.Length == 0 ? UiText.PictureNoText
@@ -249,6 +265,17 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     private async Task ShowRecognizedAsync()
     {
         RecognizedText = (await RecognizedAsync()).Trim();
+        try
+        {
+            ModelSeesImages = await _seesImages!;
+        }
+#pragma warning disable CA1031 // A mark: when the settings cannot be read, sending says what is wrong.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(ex);
+        }
+
         IsRecognizing = false;
     }
 

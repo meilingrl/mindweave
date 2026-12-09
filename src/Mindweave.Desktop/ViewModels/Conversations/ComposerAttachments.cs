@@ -25,6 +25,7 @@ public sealed partial class Composer : ViewModels.Quotes.IQuotePictureSource
     private readonly ComposerAttachmentServices? _attachments;
     private AttachmentChip? _lastConversion;
     private string? _textAtConversion;
+    private bool _imagesKnown;
 
     public ObservableCollection<AttachmentChip> Attachments { get; } = [];
 
@@ -59,7 +60,10 @@ public sealed partial class Composer : ViewModels.Quotes.IQuotePictureSource
     /// <summary>Raised when 转为文字 put text into the input: where the caret goes (after the inserted text).</summary>
     public event EventHandler<int>? TextInserted;
 
-    /// <summary>Reads whether the active model can see images; again whenever the model changes.</summary>
+    /// <summary>
+    /// Reads whether the active model can see images; again whenever the model changes. A picture quote with no text is
+    /// marked as not sendable to a model that cannot (requirements §10.11.1).
+    /// </summary>
     public async Task RefreshCapabilitiesAsync()
     {
         if (_attachments is null)
@@ -68,7 +72,15 @@ public sealed partial class Composer : ViewModels.Quotes.IQuotePictureSource
         }
 
         CanAttachImages = await _attachments.Models.ActiveModelHasAsync(ModelCapability.ImageInput, CancellationToken.None);
+        _imagesKnown = true;
+        foreach (var quote in Quotes)
+        {
+            quote.ModelSeesImages = ModelSeesImages;
+        }
     }
+
+    /// <summary>Whether a picture quote can go as a picture: true until the model was read, so nothing is marked on a guess.</summary>
+    private bool ModelSeesImages => !_imagesKnown || CanAttachImages;
 
     /// <summary>Shows the draft's stored attachments (after a restart, or when the page opens).</summary>
     public async Task LoadDraftAttachmentsAsync()

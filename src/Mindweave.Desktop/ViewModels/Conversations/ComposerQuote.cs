@@ -57,6 +57,19 @@ public sealed partial class ComposerQuote : ViewModelBase
     [ObservableProperty]
     public partial string Note { get; set; }
 
+    /// <summary>
+    /// The current model can view images; the list holding the quote sets it, and leaves it on while it does not know
+    /// (requirements §10.11.1: only a picture with no text, for a model that cannot view images, is marked).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotSendableReason), nameof(IsNotSendable))]
+    public partial bool ModelSeesImages { get; set; } = true;
+
+    /// <summary>Why the quote cannot go to the current model: a picture with no recognized text it cannot view. Null otherwise.</summary>
+    public string? NotSendableReason => IsPicture && string.IsNullOrWhiteSpace(_quote.Text) && !ModelSeesImages ? UiText.PictureNotSendable : null;
+
+    public bool IsNotSendable => NotSendableReason is not null;
+
     /// <summary>For a quote from outside: the application and window it came from.</summary>
     public string? SourceLine => _quote.From is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;
 
