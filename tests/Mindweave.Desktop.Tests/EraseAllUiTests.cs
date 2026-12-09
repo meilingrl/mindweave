@@ -51,7 +51,7 @@ public class EraseAllUiTests
         Assert.Equal(1, dialog.Plan!.Keys);
         Assert.Equal(2, dialog.Plan.Contents.Backups);
         Assert.Contains(UiText.EraseAllKeys(1), dialog.Goes);
-        Assert.Equal(UiText.EraseAllNotReached, Find<TextBlock>(window, "EraseAllNotReached").Text);
+        Assert.Equal(UiText.EraseAllNotReached(scriptKeepsCopies: false), Find<TextBlock>(window, "EraseAllNotReached").Text);
         var cancel = Find<Button>(window, "EraseAllCancel");
         Assert.True(cancel.IsDefault && cancel.IsCancel);
         Dispatcher.UIThread.RunJobs();
@@ -157,6 +157,34 @@ public class EraseAllUiTests
         Assert.True(app.Root.ManualBackup.IsOpen);
         Assert.True(dialog.IsOpen);
         window.Close();
+    }
+
+    /// <summary>
+    /// A build for others presents itself only as Mindweave (release item 6): the notice names the copies the daily build's
+    /// script keeps only in a build that script stamped; every other build's notice has no such clause.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Only_a_build_the_daily_script_stamped_names_its_copies()
+    {
+        Assert.False(NamesDailyBuild(await NoticeAsync(null)));
+        Assert.True(NamesDailyBuild(await NoticeAsync(s => s.AddSingleton(new EraseAllOptions { ScriptKeepsCopies = true }))));
+    }
+
+    private static bool NamesDailyBuild(string notice) =>
+        notice.Contains("daily build", StringComparison.Ordinal) || notice.Contains("日常构建", StringComparison.Ordinal);
+
+    private static async Task<string> NoticeAsync(Action<IServiceCollection>? overrides)
+    {
+        await using var app = DesktopHarness.Create(overrides);
+        var window = app.ShowWindow(1100, 1000);
+        await app.StartWithWorkspaceAsync("火车");
+        var dialog = app.Root.EraseAll;
+        dialog.Open();
+        await dialog.Loading;
+        window.UpdateLayout();
+        var notice = Find<TextBlock>(window, "EraseAllNotReached").Text ?? "";
+        window.Close();
+        return notice;
     }
 
     [AvaloniaFact]

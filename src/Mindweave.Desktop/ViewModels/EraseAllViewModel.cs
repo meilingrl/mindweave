@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Credentials;
@@ -15,6 +16,25 @@ namespace Mindweave.Desktop.ViewModels;
 public interface IInAppReset
 {
     Task EraseAllAsync();
+}
+
+/// <summary>
+/// What the build says about copies kept outside Mindweave. The daily build's script, which is not packaged, stamps its
+/// builds with the build property <c>MindweaveScriptKeepsCopies</c> (Mindweave.Desktop.csproj); no other build has it.
+/// </summary>
+public sealed class EraseAllOptions
+{
+    private const string StampKey = "MindweaveScriptKeepsCopies";
+
+    /// <summary>The script that made this build keeps copies of the data, which an erase does not reach.</summary>
+    public bool ScriptKeepsCopies { get; init; }
+
+    public static EraseAllOptions Read(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        var stamp = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == StampKey)?.Value;
+        return new EraseAllOptions { ScriptKeepsCopies = string.Equals(stamp, "true", StringComparison.OrdinalIgnoreCase) };
+    }
 }
 
 /// <summary>Where nothing can replace the session (services built without a host): a reset is refused.</summary>
@@ -38,9 +58,11 @@ public sealed partial class EraseAllViewModel : ViewModelBase, IWindowDialog, ID
     private readonly ManualBackupViewModel _manualBackup;
     private TaskCompletionSource _handedOver = new();
 
-    public EraseAllViewModel(IEraseAll eraseAll, ExitCoordinator exit, IInAppReset reset, BackupRequests requests, ManualBackupViewModel manualBackup)
+    public EraseAllViewModel(IEraseAll eraseAll, ExitCoordinator exit, IInAppReset reset, BackupRequests requests, ManualBackupViewModel manualBackup, EraseAllOptions options)
     {
         ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(options);
+        NotReached = UiText.EraseAllNotReached(options.ScriptKeepsCopies);
         _eraseAll = eraseAll;
         _exit = exit;
         _reset = reset;
@@ -62,6 +84,9 @@ public sealed partial class EraseAllViewModel : ViewModelBase, IWindowDialog, ID
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EraseCommand))]
     public partial EraseAllPlan? Plan { get; private set; }
+
+    /// <summary>What the erase does not reach.</summary>
+    public string NotReached { get; }
 
     /// <summary>What goes, one line each.</summary>
     public ObservableCollection<string> Goes { get; } = [];

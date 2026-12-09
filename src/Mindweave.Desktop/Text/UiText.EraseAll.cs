@@ -41,9 +41,17 @@ public static partial class UiText
             string.Format(Culture, "{0} Mindweave saved in the system’s key store", Plural(count, "key", "keys")),
             string.Format(CultureInfo.CurrentCulture, "Mindweave 保存在系统钥匙串中的 {0} 个密钥", count));
 
-    public static string EraseAllNotReached => T(
-        "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, files you shared or exported, or the copies the daily build’s script keeps. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
-        "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹、你分享或导出的文件，以及日常构建脚本保留的副本。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。");
+    /// <summary>
+    /// What the erase does not reach. The copies the daily build's script keeps are named only in a build that script
+    /// stamped (<see cref="ViewModels.EraseAllOptions"/>); a build for others presents itself only as Mindweave.
+    /// </summary>
+    public static string EraseAllNotReached(bool scriptKeepsCopies) => scriptKeepsCopies
+        ? T(
+            "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, files you shared or exported, or the copies the daily build’s script keeps. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
+            "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹、你分享或导出的文件，以及日常构建脚本保留的副本。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。")
+        : T(
+            "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, or files you shared or exported. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
+            "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹，以及你分享或导出的文件。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。");
 
     public static string EraseAllSaveBackupFirst => T("Save a manual backup first…", "先保存手动备份…");
 
