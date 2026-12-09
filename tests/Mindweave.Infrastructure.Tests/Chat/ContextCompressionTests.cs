@@ -28,6 +28,10 @@ public class ContextCompressionTests
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
         var conversation = await LongConversationAsync(h, turns: 6);
 
+        // While the conversation fits, nothing is summarized: no summary request and no compressed answer so far.
+        Assert.Equal(0, h.Client.Requests.Count(FakeChatClient.IsSummary));
+        Assert.Empty(await h.Summaries.CompressedAnswersAsync(conversation, Ct));
+
         var answer = await h.AskAsync(conversation, "最后的问题" + Tipping);
 
         var request = h.Client.Requests.Last(FakeChatClient.IsAnswer);
@@ -181,18 +185,6 @@ public class ContextCompressionTests
         Assert.Equal(SendRejection.QuestionTooLargeForModel, refusedStart.Rejection);
         Assert.Equal(2, (await h.Store.GetMessagesAsync(conversation, Ct)).Count);
         Assert.Single(await h.Conversations.ListAsync(h.Workspace, Ct));
-    }
-
-    [Fact]
-    public async Task A_conversation_that_fits_is_never_summarized()
-    {
-        await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 3);
-
-        var answer = await h.AskAsync(conversation, "问");
-
-        Assert.Equal(0, h.Client.Requests.Count(FakeChatClient.IsSummary));
-        Assert.DoesNotContain(answer.Id, await h.Summaries.CompressedAnswersAsync(conversation, Ct));
     }
 
     [Fact]
