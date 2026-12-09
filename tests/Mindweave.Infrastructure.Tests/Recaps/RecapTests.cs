@@ -323,6 +323,9 @@ public class RecapTests
 
         // After a later answer it is offered again; a failure saves nothing and says how it failed.
         await h.AskAsync(single, "为什么");
+        var older = (await service.GetAsync(single, Ct))!; // Kept, and marked older (§10.10.1).
+        Assert.Equal(recap.KeyPoints, older.KeyPoints);
+        Assert.True(older.IsOlder);
         h.Client.Recaps.FailNext(GenerationErrorKind.Network);
         Assert.Equal(RecapRequestOutcome.Refused(RecapRequestProblem.Failed, GenerationErrorKind.Network), await service.WriteNowAsync(h.Workspace, single, Ct));
         Assert.Equal(answer.Seq, (await service.GetAsync(single, Ct))!.CoversSeq);
