@@ -18,7 +18,8 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <c>MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b dotnet test --filter
 /// "Category=RealApi&amp;FullyQualifiedName~RealLocalServer"</c>. A local server is free; no key is read or sent.
 /// Checks of the unverified sweep of 2026-12-08: connections-0.6.42-2, reasoning-0.8.21-1 and -2, which protocols the
-/// server speaks, and agent-0.8.18-1 (a long branch on a strict chat template, llama.cpp with <c>--jinja</c>).
+/// server speaks, and agent-0.8.18-1 and -2 (a long branch on a strict chat template: llama.cpp with <c>--jinja</c>, and
+/// LM Studio at <c>http://127.0.0.1:1234/v1</c>).
 /// </summary>
 [Trait("Category", "RealApi")]
 public class RealLocalServerTests
@@ -213,7 +214,8 @@ public class RealLocalServerTests
     /// the tool, so their run's later requests carry tool steps after the summaries. Every request the product sends (answers,
     /// summaries, titles) must be taken by the server. Last, a control: one of those requests in the shape sent before 0.8.18
     /// (the system summary in place) must be refused by the same server, or the check proves nothing.
-    /// The server needs a context of at least 16,384: <c>llama-server --jinja -c 16384</c>.
+    /// The server needs a context of at least 16,384: <c>llama-server --jinja -c 16384</c>, or in LM Studio
+    /// <c>lms load qwen3.5-4b -c 16384 --parallel 1</c> and <c>lms server start</c> (agent-0.8.18-2).
     /// </summary>
     [Fact]
     public async Task A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template()
