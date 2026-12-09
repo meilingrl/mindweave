@@ -30,6 +30,30 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
         var known = Values;
         return new BilingualText(Redaction.Scrub(text.English, known), Redaction.Scrub(text.Chinese, known));
     }
+
+    /// <summary>
+    /// A tool's result with every text in it scrubbed as above: text, embedded text, a link's name and address, and the types
+    /// and media types the server named. An image's bytes are kept as they are.
+    /// </summary>
+    public McpCallResult Scrub(McpCallResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var known = Values;
+        string Clean(string text) => Redaction.Scrub(text, known);
+        string? CleanOrNull(string? text) => text is null ? null : Clean(text);
+        return result with
+        {
+            Content = [.. result.Content.Select(item => item switch
+            {
+                McpContent.Text text => new McpContent.Text(Clean(text.Value)),
+                McpContent.Image image => new McpContent.Image(image.Data, Clean(image.MediaType)),
+                McpContent.ResourceLink link => new McpContent.ResourceLink(Clean(link.Uri), CleanOrNull(link.Name), CleanOrNull(link.MediaType)),
+                McpContent.Embedded embedded => new McpContent.Embedded(Clean(embedded.Uri), CleanOrNull(embedded.Body), CleanOrNull(embedded.MediaType)),
+                McpContent.Other other => new McpContent.Other(Clean(other.Type)),
+                _ => item,
+            })],
+        };
+    }
 }
 
 /// <summary>
