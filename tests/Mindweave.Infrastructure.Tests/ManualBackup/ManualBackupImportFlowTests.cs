@@ -138,6 +138,42 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
     }
 
+    /// <summary>
+    /// A covered branch whose line is joined: the other device asked in it first, so the line is numbered anew. On both
+    /// devices the summary then covers the branch up to the message before that earlier question, the summary's row stored
+    /// here and the one arriving alike.
+    /// </summary>
+    [Fact]
+    public async Task A_covered_branch_whose_line_is_joined_is_covered_up_to_the_other_devices_question()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (root, answer) = await a.RootWithAnswerAsync("How did trains begin?");
+        var branch = await a.BranchAsync(root, answer, "trains");
+        await a.AskAsync(branch, "Who built the first?");
+        await using var b = await ChatHarness.StartAsync();
+        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+
+        // Asked there first, then here, then summarized here with its branches.
+        var there = await b.AskAsync(branch, "Asked there?");
+        await a.AskAsync(branch, "Asked here?");
+        Assert.True((await a.SummaryService.SummarizeAsync(root, Application.Summaries.SummaryScope.WithBranches, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await a.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
+        var node = (await a.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        Assert.Equal(3, Assert.Single((await a.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+        var fromA = await SaveAsync(a, "a2");
+        var fromB = await SaveAsync(b, "b");
+
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(a).ImportAsync(await ReadAsync(a, fromB), Ct)).Status);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, fromA), Ct)).Status);
+
+        var line = await a.Store.GetMessagesAsync(branch, Ct);
+        Assert.Equal(line.Select(m => (m.Id, m.Seq)), (await b.Store.GetMessagesAsync(branch, Ct)).Select(m => (m.Id, m.Seq)));
+        var beforeThere = line.Single(m => m.Id == there.Id).Seq - 2;
+        Assert.Equal(1, beforeThere);
+        Assert.Equal(beforeThere, Assert.Single((await a.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+        Assert.Equal(beforeThere, Assert.Single((await b.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+    }
+
     /// <summary>A question taken back (D-061) travels with its mark, and its time; saved again, the document is as it was.</summary>
     [Fact]
     public async Task A_question_taken_back_arrives_still_taken_back()
