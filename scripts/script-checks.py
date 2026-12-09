@@ -14,6 +14,7 @@ where the code page is real; CI runs these checks there.
 On macOS they also run daily.sh (not in the source package) in a throw-away repository with made-up builds and data.
 Every folder it uses is a temporary one, and its call that tells Launch Services about a bundle is taken out.
 """
+import json
 import os
 import plistlib
 import re
@@ -198,6 +199,43 @@ class CiShardTests(unittest.TestCase):
         desktop = [part.strip() for part in parts.group(1).split(",") if part.strip().startswith("desktop-")]
         expected = [f"desktop-{n}" for n in range(int(shards.group(1)))]
         self.assertEqual(expected, desktop, "the desktop parts of the matrix and DESKTOP_SHARDS in ci.yml disagree")
+
+
+class PerfBaselineTests(unittest.TestCase):
+    """Health check finding P6-3: on a machine with a baseline, a case the run did not compare with it (a baseline case
+    renamed, skipped or dropped, or a measured case with no entry) was only printed, and compare stayed green."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        os.makedirs(os.path.join(self.dir.name, "scripts"))
+        os.makedirs(os.path.join(self.dir.name, "tests", "perf-baselines"))
+        with open(os.path.join(SCRIPTS, "perf-baseline.py"), encoding="utf-8") as f:
+            script = f.read()
+        self.script = os.path.join(self.dir.name, "scripts", "perf-baseline.py")
+        with open(self.script, "w", encoding="utf-8") as f:
+            f.write(script)
+        cases = {"打开: 一": {"ms": 10.0, "moment": "Opening"}, "打开: 二": {"ms": 10.0, "moment": "Opening"}}
+        with open(os.path.join(self.dir.name, "tests", "perf-baselines", "mac.json"), "w", encoding="utf-8") as f:
+            json.dump({"machine": "mac", "cases": cases}, f, ensure_ascii=False)
+
+    def compare(self, machine, *results):
+        path = os.path.join(self.dir.name, "results.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps({"case": name, "ms": 10.0, "moment": "Opening"}, ensure_ascii=False) + "\n" for name in results)
+        env = dict(os.environ, MINDWEAVE_PERF_MACHINE=machine, GITHUB_STEP_SUMMARY="", PYTHONIOENCODING="utf-8")
+        done = subprocess.run([sys.executable, "-I", self.script, "compare", path], env=env, capture_output=True, text=True, encoding="utf-8")
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_case_left_uncompared_with_the_baseline_fails(self):
+        self.assertEqual(0, self.compare("mac", "打开: 一", "打开: 二")[0])
+        code, out = self.compare("mac", "打开: 一")
+        self.assertNotEqual(0, code, f"a baseline case that was not measured fails\n{out}")
+        self.assertNotEqual(2, code, f"and is not measured again as a slowdown would be\n{out}")
+        self.assertIn("打开: 二", out)
+        code, out = self.compare("mac", "打开: 一", "打开: 二", "打开: 三")
+        self.assertNotEqual(0, code, f"a measured case with no entry in the baseline fails\n{out}")
+        self.assertEqual(0, self.compare("runner", "打开: 一")[0], "with no baseline for the machine only the classes apply")
 
 
 MIGRATIONS = """
