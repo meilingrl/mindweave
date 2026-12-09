@@ -94,14 +94,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         var bodies = terms.Count == 0
             ? new Dictionary<SummaryVersionId, string>()
             : await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
-        var summaryHits = entries
-            .Select(e => (Entry: e, Score: terms.Count(t => Has(e.Current.Title, t) || Has(bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty, t))))
-            .Where(s => s.Score > 0)
-            .OrderByDescending(s => s.Score)
-            .ThenByDescending(s => s.Entry.Node.UpdatedAt)
-            .Take(Candidates)
-            .Select(s => SummaryKey(s.Entry.Current.Id.ToString()))
-            .ToList();
+        List<string> summaryHits = [.. SummaryRanking.ByKeyword(terms, entries, bodies).Take(Candidates).Select(e => SummaryKey(e.Current.Id.ToString()))];
 
         var found = await closeInMeaning.ConfigureAwait(false);
         var closest = new Dictionary<string, MeaningHit>(StringComparer.Ordinal);
@@ -181,8 +174,6 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         EmbeddedKind.Summary => SummaryKey(hit.Owner),
         _ => ChunkKey(hit.Owner, hit.Part),
     };
-
-    private static bool Has(string text, string term) => text.Contains(term, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The excerpt of <paramref name="text"/> (which starts at <paramref name="offset"/> of its owner's text): from a little

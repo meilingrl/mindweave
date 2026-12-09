@@ -11,8 +11,8 @@ namespace Mindweave.Application.Tools;
 
 /// <summary>
 /// 检索总结 (requirements §10.4.4, architecture §15.6 <c>search_summaries</c>): keyword search over the current versions of
-/// the workspace's saved summaries (archived conversations' included), titles weighing more than bodies. Scored in memory
-/// with the attachments' search terms (decision R3: a workspace holds tens to hundreds of summaries; no index to keep in step).
+/// the workspace's saved summaries (archived conversations' included), with the terms and the ranking of the user's search
+/// (<see cref="SearchTerms.QueryTerms"/>, <see cref="MeaningSearch.SummaryRanking"/>): titles weigh more than bodies.
 /// With a model for search by meaning (requirements §10.11.3, item 7) the same words are also searched by meaning, and the two
 /// rankings are merged by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
     {
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
-        var terms = ToolArguments.Terms(query);
+        var terms = SearchTerms.QueryTerms(query);
         var byMeaning = await meaning.SummariesAsync(scope.Workspace, query, MaxHits * 4, cancellationToken).ConfigureAwait(false);
         if (terms.Count == 0 && byMeaning.Hits.Count == 0)
         {
@@ -85,20 +85,8 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
         var entries = await summaries.ListAsync(scope.Workspace, cancellationToken).ConfigureAwait(false);
         var bodies = await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
 
-        // Each term counts once per place it appears, weighted by how rare it is across the summaries; title matches weigh triple.
         var documents = entries.Select(e => (Entry: e, Title: e.Current.Title, Body: bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty)).ToList();
-        var frequency = terms.ToDictionary(t => t, t => documents.Count(d => Has(d.Title, t) || Has(d.Body, t)), StringComparer.Ordinal);
-        var byKeyword = documents
-            .Select(d => (d.Entry, Score: terms.Sum(t =>
-            {
-                var weight = Math.Log(1 + ((double)documents.Count / Math.Max(1, frequency[t])));
-                return weight * ((Has(d.Title, t) ? 3 : 0) + Math.Min(3, Count(d.Body, t)));
-            })))
-            .Where(d => d.Score > 0)
-            .OrderByDescending(d => d.Score)
-            .ThenByDescending(d => d.Entry.Node.UpdatedAt)
-            .Select(d => d.Entry.Current.Id.ToString())
-            .ToList();
+        var byKeyword = MeaningSearch.SummaryRanking.ByKeyword(terms, entries, bodies).Select(e => e.Current.Id.ToString()).ToList();
 
         // By meaning: the best part of each summary, in the order of its best part.
         var parts = byMeaning.Hits.GroupBy(h => h.Owner).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
@@ -165,17 +153,4 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
 
     private static ToolOutput Nothing(string query, MeaningSearch.MeaningOutcome outcome) => new(
         T($"Searching for \"{query}\" found no relevant summaries.", $"检索“{query}”没有找到相关的总结。"), T("Nothing found", "没有找到") + MeaningNote(outcome), ResourceProvenance.Workspace, []);
-
-    private static bool Has(string text, string term) => text.Contains(term, StringComparison.OrdinalIgnoreCase);
-
-    private static int Count(string text, string term)
-    {
-        var count = 0;
-        for (var at = text.IndexOf(term, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(term, at + term.Length, StringComparison.OrdinalIgnoreCase))
-        {
-            count++;
-        }
-
-        return count;
-    }
 }

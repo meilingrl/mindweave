@@ -156,6 +156,28 @@ public class PassageSearchTests
     }
 
     [Fact]
+    public async Task A_summary_with_the_words_in_its_title_comes_before_a_newer_one_with_them_in_its_body()
+    {
+        // C4-2: the user's search ranks summaries by keyword as 检索总结 does, titles weighing more than bodies.
+        await using var h = await ChatHarness.StartAsync();
+        var titled = await SummarizedAsync(h, "标题：蒸汽机车\n\n讲火车头的构造。");
+        var mentioned = await SummarizedAsync(h, "标题：铁路旅行\n\n乘坐蒸汽机车的感受。");
+
+        var found = await SearchAsync(h, "蒸汽机车");
+
+        Assert.Equal([titled, mentioned], found.Passages.Where(p => p.Kind == PassageKind.Summary).Select(p => p.Summary!.Value));
+    }
+
+    private static async Task<Core.Summaries.SummaryNodeId> SummarizedAsync(ChatHarness h, string summary)
+    {
+        h.Client.Knowledge.Replies.Enqueue(summary);
+        var (conversation, _, _) = await AskAsync(h, "说说这个", "好的。");
+        Assert.True((await h.SummaryService.SummarizeAsync(conversation, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await h.SummaryService.ForConversationAsync(conversation, Ct) is not null);
+        return (await h.SummaryService.ForConversationAsync(conversation, Ct))!.Node.Id;
+    }
+
+    [Fact]
     public async Task Summaries_and_attachments_are_found_with_where_they_are()
     {
         await using var h = await ChatHarness.StartAsync();

@@ -369,7 +369,10 @@ public static class ToolArguments
         return (start > 0 ? "…" : string.Empty) + flat[start..end].Trim() + (end < flat.Length ? "…" : string.Empty);
     }
 
-    /// <summary>The distinct plain terms of a query as a person reads them: words and CJK pairs (see <see cref="SearchTerms"/>).</summary>
-    public static IReadOnlyList<string> Terms(string query) =>
-        [.. SearchTerms.Of(query).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal)];
+    /// <summary>
+    /// The distinct plain terms of a text as a person reads them: words and CJK pairs, and a lone CJK character (see
+    /// <see cref="SearchTerms"/>). For matching a sentence to its source; a search takes <see cref="SearchTerms.QueryTerms"/>.
+    /// </summary>
+    public static IReadOnlyList<string> Terms(string text) =>
+        [.. SearchTerms.Of(text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal)];
 }

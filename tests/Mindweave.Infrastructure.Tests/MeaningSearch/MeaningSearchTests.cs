@@ -222,6 +222,24 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task Searching_summaries_finds_by_keyword_what_the_users_search_finds_for_a_lone_cjk_character()
+    {
+        // C4-2: a lone CJK character such as 的 is in nearly every summary, so the user's search leaves it out; the tool counted it.
+        await using var h = await ChatHarness.StartAsync();
+        var study = await SummaryAsync(h, "学习方法", "间隔重复是一种学习的方法。");
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳的午后。");
+
+        foreach (var (query, expected) in new[] { ("学习 的 方法", new[] { study.Node.Id }), ("的", Array.Empty<Core.Summaries.SummaryNodeId>()) })
+        {
+            var byTool = (await SearchSummariesAsync(h, query)).Findings.Select(f => f.Id);
+            var byUser = (await h.Get<PassageSearch>().SearchAsync(h.Workspace, query, Ct)).Passages.Where(p => p.Kind == PassageKind.Summary).Select(p => p.Summary!.Value);
+            Assert.Equal(expected, byUser);
+            Assert.Equal(byUser.Select(s => s.Value.ToString("D")), byTool);
+        }
+    }
+
+    [Fact]
     public async Task A_passage_found_by_meaning_alone_is_returned_from_the_attachment()
     {
         await using var h = await ChatHarness.StartAsync();
