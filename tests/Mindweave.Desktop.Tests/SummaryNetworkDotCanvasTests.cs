@@ -82,26 +82,6 @@ public class SummaryNetworkDotCanvasTests
     }
 
     [AvaloniaFact]
-    public async Task One_conversation_opens_centred_at_zoom_one_in_the_spatial_view()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var conversations = app.Services.GetRequiredService<ConversationService>();
-        await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？");
-        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-
-        var opening = CanvasOf(window).Current;
-
-        var only = Assert.Single(network.Nodes);
-        Assert.Equal(1, opening.Zoom);
-        Assert.Equal(only.X, opening.CenterX, 6);
-        Assert.Equal(only.Y, opening.CenterY, 6);
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public async Task The_opening_view_follows_the_dots_until_the_reader_moves_the_view()
     {
         await using var app = DesktopHarness.Create();
@@ -112,7 +92,13 @@ public class SummaryNetworkDotCanvasTests
         var conversation = await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？");
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         var canvas = CanvasOf(window);
-        _ = canvas.Current;
+
+        // One conversation opens centred on its dot at zoom 1 in the spatial view.
+        var first = canvas.Current;
+        var only = Assert.Single(network.Nodes);
+        Assert.Equal(1, first.Zoom);
+        Assert.Equal(only.X, first.CenterX, 6);
+        Assert.Equal(only.Y, first.CenterY, 6);
 
         async Task RetitleAsync(string title)
         {
