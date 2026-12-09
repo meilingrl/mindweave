@@ -34,6 +34,20 @@ public static partial class UiText
     public static string MeaningSearchTurnOn => T("Turn on", "开启");
     public static string MeaningSearchKeepOff => T("Cancel", "取消");
 
+    /// <summary>
+    /// Before a save moves the connection of the model for search by meaning to another service elsewhere (requirements
+    /// §10.11.3, item 2; health check P8-3): the statement for the new address.
+    /// </summary>
+    public static string MeaningSearchMoveConsent(string model, string connection, string host, long characters) =>
+        T($"Search by meaning uses {model} on this connection. ", $"语义检索使用这个连接上的 {model}。") + MeaningSearchConsent(connection, host, characters);
+    public static string SaveKeepingMeaningSearch => T("Save and keep it on", "保存并保持开启");
+    public static string SaveTurningMeaningSearchOff => T("Save and turn it off", "保存并关闭语义检索");
+
+    /// <summary>After a save that moved the model for search by meaning to <paramref name="host"/> without the user's yes.</summary>
+    public static string MeaningSearchTurnedOff(string host) => T(
+        $"Saved. Search by meaning is off, since its model is now at {host}, not on this computer. To turn it on there, choose it again under Search by meaning on this page.",
+        $"已保存。语义检索已关闭，因为它的模型现在在 {host}，不在这台电脑上。要在那里开启，请在本页的“语义检索”中再次选择它。");
+
     /// <summary>The index's state under the setting.</summary>
     public static string? MeaningIndexStatus(MeaningIndexState state)
     {

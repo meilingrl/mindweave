@@ -65,6 +65,13 @@ public sealed record ModelSettingsInput(
     public ModelKind Kind { get; init; } = ModelKind.Chat;
 
     /// <summary>
+    /// The address whose statement (requirements §10.11.3, item 2) the user confirmed for this save. A save that moves the
+    /// connection of the model for search by meaning to another service elsewhere turns the setting off, unless this is that
+    /// service: the statement made when the model was chosen named the old address, or none (health check P8-3).
+    /// </summary>
+    public string? MeaningSearchStatedFor { get; init; }
+
+    /// <summary>
     /// The smallest context window a chat model is saved with (owner's decision 2026-12-06, set at 4,096 on 2026-12-07):
     /// below it a question with its quotes, recent turns and context summaries no longer fits, while the small local models
     /// people run (4,096 is a common default) still do. The one place of this number.
@@ -105,6 +112,13 @@ public static class ServiceAddress
     /// </summary>
     public static bool IsOnThisMachine(string? baseUrl) =>
         Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback;
+
+    /// <summary>
+    /// Moving a connection from <paramref name="savedBaseUrl"/> to <paramref name="baseUrl"/> sends what went to it to another
+    /// service, not on this machine: one that a statement made for the saved address did not name.
+    /// </summary>
+    public static bool MovesElsewhere(string? savedBaseUrl, string? baseUrl) =>
+        !SameService(savedBaseUrl, baseUrl) && !IsOnThisMachine(baseUrl);
 }
 
 /// <summary>What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.</summary>
@@ -351,6 +365,14 @@ public sealed partial class ModelSettingsService(
         // A saved key belongs to the service it was saved for: another host needs its own key.
         var credentialRef = connection is not null && ServiceAddress.SameService(connection.BaseUrl, baseUrl) ? connection.CredentialRef : null;
 
+        // The model for search by meaning goes where its connection goes, whichever of its models is saved. Before text goes to
+        // a service elsewhere, Settings state it (requirements §10.11.3, item 2); unless the user confirmed that statement for
+        // the new address, the setting is turned off (health check P8-3).
+        var embedding = connection is null ? null : await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false);
+        var turnsMeaningSearchOff = embedding is not null && embedding.ConnectionId == connectionId
+                                    && ServiceAddress.MovesElsewhere(embedding.BaseUrl, baseUrl)
+                                    && !ServiceAddress.SameService(input.MeaningSearchStatedFor, baseUrl);
+
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
             var newRef = $"{connectionId}/{Guid.CreateVersion7():D}";
@@ -389,6 +411,16 @@ public sealed partial class ModelSettingsService(
             CacheLifetime = input.CacheLifetime,
             Kind = existing?.Kind ?? input.Kind,
         };
+
+        if (turnsMeaningSearchOff)
+        {
+            // Off before the address is written, so no pass of the index reads the new address with the setting still on. A
+            // save that fails after this leaves it off, which sends nothing.
+            await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
+            var host = Host(baseUrl);
+            LogMeaningSearchTurnedOff(logger, host);
+        }
+
         await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
 
         // The connection's other models share its name, address and key: they are written with it.
@@ -726,6 +758,9 @@ public sealed partial class ModelSettingsService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A model connection was removed, with {Models} models")]
     private static partial void LogConnectionRemoved(ILogger logger, int models);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Search by meaning was turned off: its model's connection moved to {Host}, which no confirmed statement named")]
+    private static partial void LogMeaningSearchTurnedOff(ILogger logger, string host);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection test to {Host}, model {Model}: {Outcome}, status {Status}, {Milliseconds} ms")]
     private static partial void LogTested(ILogger logger, string host, string model, string outcome, int? status, long milliseconds);

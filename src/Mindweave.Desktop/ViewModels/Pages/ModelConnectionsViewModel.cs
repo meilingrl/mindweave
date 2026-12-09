@@ -187,6 +187,9 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
     private string? _savedEmbedding;
     private EmbeddingChoice? _awaitingConsent;
 
+    /// <summary>The address the statement waiting for consent names.</summary>
+    private string? _consentFor;
+
     partial void OnEmbeddingChanged(EmbeddingChoice? value)
     {
         if (!_showingEmbedding && value is not null)
@@ -226,6 +229,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
             }
 
             _awaitingConsent = choice;
+            _consentFor = model.BaseUrl;
             MeaningConsent = UiText.MeaningSearchConsent(model.ConnectionName, Conversations.ModelPicker.HostOf(model.BaseUrl), characters);
             return;
         }
@@ -441,7 +445,14 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         Background = BackgroundChoices.FirstOrDefault(c => c.ModelConfigId == background) ?? BackgroundChoices[0];
         _showingBackground = false;
 
-        // A choice waiting for consent stays on screen while the list is read again.
+        // A choice waiting for consent stays on screen while the list is read again, unless its model's connection moved to
+        // another service since: the statement names the address it was made for (health check P8-3).
+        if (_awaitingConsent is { } waiting && !all.Any(m => m.ModelConfigId == waiting.ModelConfigId && ServiceAddress.SameService(m.BaseUrl, _consentFor)))
+        {
+            _awaitingConsent = null;
+            MeaningConsent = null;
+        }
+
         _savedEmbedding = embedding;
         _showingEmbedding = true;
         EmbeddingChoices = [new EmbeddingChoice(null, UiText.MeaningSearchOff), .. all.Where(m => m.Kind == Core.Models.ModelKind.Embedding).Select(m => new EmbeddingChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];

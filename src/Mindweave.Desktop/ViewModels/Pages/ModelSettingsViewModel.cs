@@ -57,9 +57,19 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// <summary>The address the fetched models came from; a different host drops them.</summary>
     private string? _modelsFrom;
 
-    public ModelSettingsViewModel(IModelSettings settings)
+    /// <summary>
+    /// For the amount the statement before a move names. Without it (first-run onboarding, where no model for search by
+    /// meaning is chosen yet) a save that moves that model elsewhere turns search by meaning off and says so.
+    /// </summary>
+    private readonly Application.MeaningSearch.IMeaningIndex? _index;
+
+    /// <summary>The address the statement waiting for the user's answer (<see cref="MeaningMoveQuestion"/>) was made for.</summary>
+    private string? _meaningStatedFor;
+
+    public ModelSettingsViewModel(IModelSettings settings, Application.MeaningSearch.IMeaningIndex? index = null)
     {
         _settings = settings;
+        _index = index;
         Loaded = LoadAsync();
     }
 
@@ -118,6 +128,8 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
         RemovalQuestion = null;
+        MeaningMoveQuestion = null;
+        _meaningStatedFor = null;
         Status = null;
         Failure = null;
         DropModels();
@@ -415,8 +427,19 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscoverCommand), nameof(TestCommand), nameof(RemoveKeyCommand), nameof(ConfirmKeyRemovalCommand),
-        nameof(RemoveConnectionCommand), nameof(RemoveModelCommand), nameof(ConfirmRemovalCommand))]
+        nameof(RemoveConnectionCommand), nameof(RemoveModelCommand), nameof(ConfirmRemovalCommand),
+        nameof(SaveKeepingMeaningSearchCommand), nameof(SaveTurningMeaningSearchOffCommand))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// The statement shown before a save that moves the connection of the model for search by meaning to another service
+    /// elsewhere (requirements §10.11.3, item 2): the save waits for the user's answer, keep it on there or turn it off.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingMeaningMove))]
+    public partial string? MeaningMoveQuestion { get; private set; }
+
+    public bool IsConfirmingMeaningMove => MeaningMoveQuestion is not null;
 
     /// <summary>The saved connection names a key (found or not), so 移除密钥 is offered (D2 §2.3).</summary>
     [ObservableProperty]
@@ -546,11 +569,79 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task SaveAsync() => RunAsync(async () =>
     {
+        _ = TakeMeaningMoveAnswer();
+        if (await MeaningMoveStatementAsync() is { } statement)
+        {
+            // Nothing is saved until the user answers.
+            MeaningMoveQuestion = statement;
+            return;
+        }
+
+        await SaveFormAsync(meaningSearchStatedFor: null);
+    });
+
+    /// <summary>The user's yes to the statement before the move: saved, and search by meaning goes on at the new address.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task SaveKeepingMeaningSearchAsync() => RunAsync(() => SaveFormAsync(TakeMeaningMoveAnswer()));
+
+    /// <summary>The user's no: saved, and search by meaning is turned off.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task SaveTurningMeaningSearchOffAsync() => RunAsync(() =>
+    {
+        _ = TakeMeaningMoveAnswer();
+        return SaveFormAsync(meaningSearchStatedFor: null);
+    });
+
+    /// <summary>The address the waiting statement was made for; the question closes.</summary>
+    private string? TakeMeaningMoveAnswer()
+    {
+        var stated = _meaningStatedFor;
+        _meaningStatedFor = null;
+        MeaningMoveQuestion = null;
+        return stated;
+    }
+
+    /// <summary>
+    /// The statement of requirements §10.11.3, item 2, when this save would move the connection of the model for search by
+    /// meaning to another service elsewhere (health check P8-3); null otherwise, or when the amount cannot be read: the save
+    /// then turns search by meaning off and says so.
+    /// </summary>
+    private async Task<string?> MeaningMoveStatementAsync()
+    {
+        var baseUrl = ModelSettingsService.NormalizeBaseUrl(BaseUrl);
+        if (_index is null || Target.ConnectionId is not { } connection
+            || await _settings.GetEmbeddingAsync(CancellationToken.None) is not { } embedding
+            || embedding.ConnectionId != connection || !ServiceAddress.MovesElsewhere(embedding.BaseUrl, baseUrl))
+        {
+            return null;
+        }
+
+        long characters;
+        try
+        {
+            characters = await _index.IndexedCharactersAsync(CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Without the amount there is no statement: the save turns search by meaning off and says so.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(swallowed);
+            return null;
+        }
+
+        _meaningStatedFor = baseUrl;
+        var host = Conversations.ModelPicker.HostOf(baseUrl);
+        return UiText.MeaningSearchMoveConsent(embedding.Model, Name.Trim() is { Length: > 0 } name ? name : new Uri(baseUrl).Host, host, characters);
+    }
+
+    private async Task SaveFormAsync(string? meaningSearchStatedFor)
+    {
         var declared = _capabilities
             .With(ModelCapability.ToolCalls, DeclaresToolCalls)
             .With(ModelCapability.ImageInput, DeclaresImageInput);
         var wasCurrent = _saved is not null && EditsSavedModel
                          && (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == Target.ModelConfigId;
+        var meaningSearch = await _settings.GetEmbeddingAsync(CancellationToken.None);
         var saved = await _settings.SaveAsync(
             new ModelSettingsInput(
                 Name,
@@ -560,16 +651,21 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
                 ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit))
-            { Protocol = Protocol, CacheLifetime = CacheLifetime, Kind = Kind },
+            { Protocol = Protocol, CacheLifetime = CacheLifetime, Kind = Kind, MeaningSearchStatedFor = meaningSearchStatedFor },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
         ApiKey = string.Empty;
         await LoadAsync();
         var isCurrent = (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == saved.ModelConfigId;
-        Report(saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved : isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved, isError: false);
+        var turnedOff = meaningSearch?.ConnectionId == saved.ConnectionId && await _settings.GetEmbeddingAsync(CancellationToken.None) is null;
+        Report(
+            turnedOff ? UiText.MeaningSearchTurnedOff(Conversations.ModelPicker.HostOf(saved.BaseUrl))
+            : saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved
+            : isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved,
+            isError: false);
         Saved?.Invoke(this, EventArgs.Empty);
-    });
+    }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task DiscoverAsync() => RunAsync(async () =>
@@ -675,6 +771,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     partial void OnBaseUrlChanged(string value)
     {
+        // A statement before a move names the address it was made for.
+        MeaningMoveQuestion = null;
+        _meaningStatedFor = null;
+
         // Models fetched from another host do not belong to this one, however the address changed.
         if (_modelsFrom is not null && !ServiceAddress.SameService(_modelsFrom, value))
         {

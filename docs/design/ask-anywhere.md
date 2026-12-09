@@ -336,6 +336,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 | A very large workspace | Building takes long; progress is shown; search works on what is done |
 | The model is changed | The old vectors are deleted and the index is built again |
 | The connection of the embedding model is removed | The setting returns to empty and the vectors are deleted; search is by keyword again |
+| A save moves the connection of the embedding model to another service, not on this machine (whichever of its models is saved) | Before the save, the form states what will be sent to the new address. With the user's yes the index is built there. Otherwise the save turns the setting off and says why; so does a save that could not ask first (onboarding). A statement waiting in the setting's row is withdrawn once its model's connection moves |
 | A stored vector does not fit the current model, or is damaged | That piece is indexed again |
 | The setting is empty | Everything works as today |
 

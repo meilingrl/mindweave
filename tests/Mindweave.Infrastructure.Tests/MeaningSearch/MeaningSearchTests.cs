@@ -351,6 +351,33 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task Moving_the_chosen_local_model_to_an_address_elsewhere_sends_nothing_there_unstated()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        var local = await AddEmbeddingAsync(h);
+        await BuiltAsync(h);
+        Assert.True(await RowsAsync(h) > 0);
+
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://embed.example/v1", "bge-m3", "sk-embed") { Kind = ModelKind.Embedding },
+            ModelTarget.Existing(local), Ct);
+        await h.MeaningIndex.BuildAsync(Ct);
+
+        Assert.DoesNotContain(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://embed.example/v1");
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
+
+        // Chosen again, it moves on with the user's yes to the statement for the next address.
+        await h.Models.SetEmbeddingAsync(local.ModelConfigId, Ct);
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://other.example/v1", "bge-m3", "sk-other") { Kind = ModelKind.Embedding, MeaningSearchStatedFor = "https://other.example/v1" },
+            ModelTarget.Existing(local), Ct);
+        await BuiltAsync(h);
+
+        Assert.Contains(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://other.example/v1");
+    }
+
+    [Fact]
     public async Task Removing_the_connection_turns_search_by_meaning_off_and_its_vectors_go()
     {
         await using var h = await ChatHarness.StartAsync();

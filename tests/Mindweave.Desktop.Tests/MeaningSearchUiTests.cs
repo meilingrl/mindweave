@@ -133,8 +133,9 @@ public class MeaningSearchUiTests
 
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~MeaningSearchUiTests.Gallery</c>):
-    /// meaning-1-setting (chosen, index ready), meaning-2-consent (a model elsewhere, before it is turned on) and
-    /// meaning-3-form (adding an embedding model), in each theme and language.
+    /// meaning-1-setting (chosen, index ready), meaning-2-consent (a model elsewhere, before it is turned on),
+    /// meaning-3-form (adding an embedding model), meaning-4-move (the statement before a save moves the chosen model
+    /// elsewhere) and meaning-5-turned-off (that save, declined), in each theme and language.
     /// </summary>
     [AvaloniaTheory]
     [Trait("Category", "Gallery")]
@@ -190,6 +191,18 @@ public class MeaningSearchUiTests
             settings.Model.IsEmbeddingKind = true;
             ShowAt("ModelFormHeading", 40);
             Screenshots.Capture(window, $"meaning-3-form-{look}");
+
+            await settings.Model.ShowAsync(ModelTarget.Existing(local));
+            settings.Model.Name = "SiliconFlow";
+            settings.Model.BaseUrl = "https://api.siliconflow.cn/v1";
+            settings.Model.ApiKey = "sk-test";
+            await settings.Model.SaveCommand.ExecuteAsync(null);
+            Assert.True(settings.Model.IsConfirmingMeaningMove);
+            ShowAt("MeaningMoveConfirm", 420);
+            Screenshots.Capture(window, $"meaning-4-move-{look}");
+            await settings.Model.SaveTurningMeaningSearchOffCommand.ExecuteAsync(null);
+            ShowAt("ModelStatus", 420);
+            Screenshots.Capture(window, $"meaning-5-turned-off-{look}");
             window.Close();
         }
         finally
