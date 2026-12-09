@@ -188,8 +188,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         null or RecapRequestProblem.UpToDate => null,
         RecapRequestProblem.NothingToRecap => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: false),
         RecapRequestProblem.NotConfigured => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
-        RecapRequestProblem.Failed when outcome.Error is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured
-            => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
+        RecapRequestProblem.Failed => HintNote.Failed(UiText.RecapNotWritten(outcome), outcome.Error),
         _ => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: true, NeedsSettings: false),
     };
 

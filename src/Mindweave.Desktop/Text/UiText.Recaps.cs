@@ -1,3 +1,4 @@
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Core.Conversations;
@@ -45,8 +46,8 @@ public static partial class UiText
         RecapRequestProblem.NothingToRecap => T("Nothing to recap yet: the conversation has no finished answer.", "还没有可回顾的内容：这段会话还没有完成的回答。"),
         RecapRequestProblem.NotConfigured => T("No model is set up yet. Connect a model to write a recap.", "还没有配置模型，连接模型后才能写回顾。"),
         RecapRequestProblem.StoragePaused => RowStoragePaused,
-        RecapRequestProblem.Failed when outcome.Error is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable
-            => T($"Couldn’t write the recap: {ErrorKind(outcome.Error.Value)}. Check the API key in Settings.", $"没能写回顾：{ErrorKind(outcome.Error.Value)}，请在设置中检查 API 密钥。"),
+        RecapRequestProblem.Failed when outcome.Error is { } fixable && TransientResult.FixedInSettings(fixable)
+            => T($"Couldn’t write the recap: {ErrorKind(fixable)}. {FailureAdvice(fixable)}", $"没能写回顾：{ErrorKind(fixable)}。{FailureAdvice(fixable)}"),
         RecapRequestProblem.Failed when outcome.Error is { } kind => T($"Couldn’t write the recap: {ErrorKind(kind)}.", $"没能写回顾：{ErrorKind(kind)}。"),
         RecapRequestProblem.Unusable => T("The answer had no usable key point. Try again.", "回答里没有可用的要点，请重试。"),
         RecapRequestProblem.MovedOn => T("A new answer came while it was being written. Write it again.", "写的时候会话有了新回答，请再写一次。"),

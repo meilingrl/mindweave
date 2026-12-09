@@ -65,7 +65,7 @@ public static partial class UiText
             "No model is set up yet. Connect a model to get recommended questions.",
             "还没有配置模型，连接模型后才能推荐问题。"),
         RecommendationProblem.Credentials => error is { } k
-            ? T($"Couldn’t recommend questions: {ErrorKind(k)}. Check the API key in Settings.", $"没能推荐问题：{ErrorKind(k)}，请在设置中检查 API 密钥。")
+            ? T($"Couldn’t recommend questions: {ErrorKind(k)}. {FailureAdvice(k)}", $"没能推荐问题：{ErrorKind(k)}。{FailureAdvice(k)}")
             : T("The API key can’t be used. Check it in Settings.", "API 密钥无法使用，请在设置中检查。"),
         RecommendationProblem.NoContent => T(
             "This workspace has no conversation titles or summaries to base questions on yet.",

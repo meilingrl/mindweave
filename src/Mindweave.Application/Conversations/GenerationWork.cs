@@ -245,6 +245,15 @@ public abstract record TransientResult
 
     /// <summary>The service failed, or its output was cut off or empty (<see cref="GenerationErrorKind.InvalidResponse"/>).</summary>
     public sealed record Failed(GenerationErrorKind Kind, string Detail) : TransientResult;
+
+    /// <summary>
+    /// Whether a failure of <paramref name="kind"/> is fixed only in the model connection in 设置, so a page offers the way
+    /// there and not 重试 (health check C4-3): no model or key set up, a key the service refuses, or a model or address it
+    /// does not have. A locked key store is not one of them: unlocked, the same request works. The one rule for every
+    /// request asked outside a conversation (recommendations, link suggestions, recaps, workspace names).
+    /// </summary>
+    public static bool FixedInSettings(GenerationErrorKind kind) =>
+        kind is GenerationErrorKind.NotConfigured or GenerationErrorKind.Unauthorized or GenerationErrorKind.ModelNotFound;
 }
 
 /// <summary>Idle work gave its slot up to user or background work that would otherwise have waited; it may be asked again later.</summary>

@@ -574,6 +574,31 @@ public class LinkSuggestionsUiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task A_model_not_found_points_to_the_settings_and_a_locked_key_store_to_retry()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        await SettledAsync(network);
+
+        // A second try does not find the model: the model connection in the settings is where it is fixed.
+        app.Client.LinkSuggestions.FailNext(GenerationErrorKind.ModelNotFound);
+        await network.Suggestions!.SuggestCommand.ExecuteAsync(null);
+        window.UpdateLayout();
+        Assert.True(Find<Button>(window, "LinkSuggestionsSettingsButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "RetryLinkSuggestionsButton").IsEffectivelyVisible);
+
+        // A locked key store: unlocked, the same request works, so 重试 and not the settings.
+        app.Client.LinkSuggestions.FailNext(GenerationErrorKind.CredentialUnavailable);
+        await network.Suggestions.SuggestCommand.ExecuteAsync(null);
+        window.UpdateLayout();
+        Assert.True(Find<Button>(window, "RetryLinkSuggestionsButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "LinkSuggestionsSettingsButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
     /// <summary>Asks through the toolbar's menu with the model naming these pairs (by short names), and waits for them on the network.</summary>
     internal static async Task SuggestAsync(DesktopHarness app, Window window, SummaryNetworkHomeViewModel network, params (string A, string B, string? Note, string? Reason)[] pairs)
     {

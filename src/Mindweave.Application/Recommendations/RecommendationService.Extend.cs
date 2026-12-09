@@ -102,7 +102,8 @@ public sealed partial class RecommendationService
                 _tails.Remove(workspace);
             }
 
-            // A refused key hides what is stored until a request gets through again or the model is saved.
+            // A failure fixed only in the settings (a refused key, a model not found) hides what is stored until a request gets
+            // through again or the model is saved.
             if (outcome.Problem == RecommendationProblem.Credentials)
             {
                 _credentialsRefused = true;

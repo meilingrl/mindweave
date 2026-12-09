@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mindweave.Application.Conversations;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
 
@@ -157,7 +158,15 @@ public static partial class UiText
 
     public static string HideNameChipsName => T("Hide suggested names", "收起建议名称");
 
-    /// <summary>The service failed (or the workspace could not be read: <paramref name="kind"/> null).</summary>
-    public static string SuggestionsFailed(GenerationErrorKind? kind) =>
-        kind is { } k ? T($"Couldn’t get suggestions: {ErrorKind(k)}.", $"没能得到建议：{ErrorKind(k)}。") : T("Couldn’t get suggestions. Try again.", "没能得到建议，请重试。");
+    /// <summary>
+    /// The service failed (or the workspace could not be read: <paramref name="kind"/> null); what to check when the model
+    /// connection is where it is fixed (<see cref="TransientResult.FixedInSettings"/>).
+    /// </summary>
+    public static string SuggestionsFailed(GenerationErrorKind? kind) => kind switch
+    {
+        { } fixable when TransientResult.FixedInSettings(fixable)
+            => T($"Couldn’t get suggestions: {ErrorKind(fixable)}. {FailureAdvice(fixable)}", $"没能得到建议：{ErrorKind(fixable)}。{FailureAdvice(fixable)}"),
+        { } k => T($"Couldn’t get suggestions: {ErrorKind(k)}.", $"没能得到建议：{ErrorKind(k)}。"),
+        null => T("Couldn’t get suggestions. Try again.", "没能得到建议，请重试。"),
+    };
 }

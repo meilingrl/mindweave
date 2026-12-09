@@ -246,9 +246,13 @@ public sealed partial class LinkSuggestionsPanel : ObservableObject
             return;
         }
 
-        Note = UiText.LinkSuggestionsProblemText(problem, outcome.Error);
-        NoteCanRetry = problem is RecommendationProblem.Failed or RecommendationProblem.StoragePaused;
-        NoteNeedsSettings = problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials;
+        var text = UiText.LinkSuggestionsProblemText(problem, outcome.Error);
+        var note = problem is RecommendationProblem.Failed or RecommendationProblem.Credentials
+            ? HintNote.Failed(text, outcome.Error)
+            : new HintNote(text, CanRetry: problem is RecommendationProblem.StoragePaused, NeedsSettings: problem is RecommendationProblem.NotConfigured);
+        Note = note.Text;
+        NoteCanRetry = note.CanRetry;
+        NoteNeedsSettings = note.NeedsSettings;
     }
 
     private void ClearNote()

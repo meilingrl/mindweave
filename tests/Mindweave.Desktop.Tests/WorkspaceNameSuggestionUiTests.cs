@@ -544,6 +544,27 @@ public class WorkspaceNameSuggestionUiTests
     }
 
     [AvaloniaFact]
+    public async Task A_refused_key_points_to_the_settings_with_no_retry_as_on_the_other_pages()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedAsync(app);
+        var page = await OpenPageAsync(app, window);
+        var row = page.Rows[0];
+        row.BeginRenameCommand.Execute(null);
+        window.UpdateLayout();
+
+        app.Client.WorkspaceNames.FailNext(GenerationErrorKind.Unauthorized);
+        UiInput.Click(window, Rows<Button>(window, "SuggestNamesButton")[0]);
+        await page.Suggesting;
+        window.UpdateLayout();
+        Assert.Equal(UiText.SuggestionsFailed(GenerationErrorKind.Unauthorized), Rows<Avalonia.Controls.TextBlock>(window, "SuggestionProblemText")[0].Text);
+        Assert.True(Rows(window, "SuggestSettingsButton")[0].IsEffectivelyVisible);
+        Assert.False(Rows(window, "RetrySuggestButton")[0].IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task An_empty_workspace_cannot_ask_and_says_why()
     {
         await using var app = DesktopHarness.Create();

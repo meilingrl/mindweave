@@ -655,8 +655,9 @@ public sealed partial class WorkspaceRowViewModel : ObservableObject, IDisposabl
                 ShowSuggestionProblem(UiText.SuggestionsUnavailable, retry: false);
                 break;
             default:
-                // A missing key is fixed in the settings; anything else may work on a second try.
-                ShowSuggestionProblem(UiText.SuggestionsFailed(result.Error), retry: true, settings: result.Error == GenerationErrorKind.NotConfigured);
+                // A missing or refused key or a model not found is fixed in the settings; anything else may work on a second try.
+                var note = HintNote.Failed(UiText.SuggestionsFailed(result.Error), result.Error);
+                ShowSuggestionProblem(note.Text, note.CanRetry, note.NeedsSettings);
                 break;
         }
     }

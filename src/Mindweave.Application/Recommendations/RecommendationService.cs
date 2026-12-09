@@ -22,7 +22,10 @@ public enum RecommendationProblem
     /// <summary>No model is configured; nothing was sent.</summary>
     NotConfigured,
 
-    /// <summary>The key is missing, unreadable or refused by the service.</summary>
+    /// <summary>
+    /// The request failed in a way fixed only in the model connection (<see cref="TransientResult.FixedInSettings"/>): the
+    /// key is missing or refused, or the service has no such model. A locked key store is <see cref="Failed"/>.
+    /// </summary>
     Credentials,
 
     /// <summary>Storage is paused, and with it every new AI request; nothing was sent.</summary>
@@ -609,7 +612,8 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
                 _failures[(workspace, kind)] = outcome;
             }
 
-            // A refused key hides what is stored until a request gets through again or the model is saved.
+            // A failure fixed only in the settings (a refused key, a model not found) hides what is stored until a request gets
+            // through again or the model is saved.
             if (outcome.Problem == RecommendationProblem.Credentials)
             {
                 _credentialsRefused = true;
@@ -716,7 +720,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         TransientResult.Refused { Reason: TransientRefusal.StoragePaused } => RecommendationOutcome.Refused(RecommendationProblem.StoragePaused),
         TransientResult.Refused => RecommendationOutcome.Refused(RecommendationProblem.Unavailable),
-        TransientResult.Failed { Kind: GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured } failed
+        TransientResult.Failed failed when TransientResult.FixedInSettings(failed.Kind)
             => RecommendationOutcome.Refused(RecommendationProblem.Credentials, failed.Kind),
         TransientResult.Failed failed => RecommendationOutcome.Refused(RecommendationProblem.Failed, failed.Kind),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result, "Not a refusal."),
