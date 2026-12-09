@@ -42,6 +42,20 @@ public class SummaryMarkdownTests
     }
 
     /// <summary>
+    /// Health check 1.0 P9-2, the second case and the label's detail: the source note says what the version's label says
+    /// about branches read as their summary or recap, branches deleted since, and earlier messages read as context summaries.
+    /// </summary>
+    [Fact]
+    public void The_source_note_states_the_coverage_detail_the_version_label_states()
+    {
+        var branched = SummaryMarkdown.Format(new SummaryExportDocument("质能关系", "正文", Source with { Branches = new(3, 1, 1) }));
+        var compressed = SummaryMarkdown.Format(new SummaryExportDocument("质能关系", "正文", Source with { FromContextSummaries = true }));
+
+        Assert.Contains("> 来源会话：火车是怎么发明的 · 覆盖到第 4 条消息 · 含 3 个分支（1 个按总结或回顾读入，1 个已删除） · 第 2 版（手改）", branched, StringComparison.Ordinal);
+        Assert.Contains("> 来源会话：火车是怎么发明的 · 覆盖到第 4 条消息 · 较早的对话按压缩摘要读入 · 第 2 版（手改）", compressed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Low finding gap-summary-5: the app shows titles and conversation names as plain text, so the file escapes what
     /// Markdown would read as markup in them; the body stays verbatim.
     /// </summary>

@@ -72,7 +72,14 @@ public sealed partial class SummaryExportService : ISummaryExport
         if (sourceName is not null)
         {
             var name = await ConversationNameAsync(detail.Node, sourceName, cancellationToken).ConfigureAwait(false);
-            source = new ExportSource(name, saved.ToSeq + 1, saved.Seq, saved.Origin, saved.CreatedAt.ToLocalTime());
+            source = new ExportSource(
+                name,
+                saved.ToSeq + 1,
+                saved.Seq,
+                saved.Origin,
+                saved.CreatedAt.ToLocalTime(),
+                ExportBranches.Of(saved.Branches),
+                saved.MadeFromContextSummaries);
         }
 
         return new SummaryExportDocument(saved.Title, saved.Body, source);

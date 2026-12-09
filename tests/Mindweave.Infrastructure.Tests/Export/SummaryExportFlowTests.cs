@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Export;
 using Mindweave.Application.Storage;
+using Mindweave.Application.Summaries;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Export;
@@ -48,6 +49,28 @@ public sealed class SummaryExportFlowTests : IDisposable
         {
             Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>Health check 1.0 P9-2: the source note says what the version's label in the app says, its branches included.</summary>
+    [Fact]
+    public async Task A_version_with_branches_says_in_its_source_note_that_it_covers_them()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, answer, "蒸汽机车");
+        await h.AskAsync(branch, "蒸汽机车谁造的？");
+        var outcome = await h.SummaryService.SummarizeAsync(root, SummaryScope.WithBranches, Ct);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        await ChatHarness.UntilAsync(async () =>
+            await h.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed } s && s.Id == outcome.Task);
+        var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        var detail = (await h.SummaryService.GetAsync(node, Ct))!;
+        Assert.True(detail.Current.CoversBranches);
+
+        await Service(h).ExportAsync(node, detail.Node.Current, sourceName: NameOf, Local(Target), Ct);
+
+        var quote = (await File.ReadAllLinesAsync(Target, Ct)).Single(l => l.StartsWith("> ", StringComparison.Ordinal));
+        Assert.Contains("含 1 个分支", quote, StringComparison.Ordinal);
     }
 
     [Fact]
