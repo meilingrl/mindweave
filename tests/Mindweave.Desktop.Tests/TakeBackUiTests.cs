@@ -1,10 +1,15 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using LiveMarkdown.Avalonia;
 using Mindweave.Application.Languages;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
+using Mindweave.Desktop.Markdown;
 using Mindweave.Desktop.Text;
 using Mindweave.Desktop.ViewModels.Conversations;
+using Mindweave.Desktop.Views.Conversations;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -109,6 +114,59 @@ public sealed class TakeBackUiTests
         await UiWait.UntilAsync(() => page.Messages[2].IsTakenBack);
         Assert.Equal("蒸汽机车谁造的", page.Composer.Text);
         window.Close();
+    }
+
+    /// <summary>
+    /// A branch made from an attempt stays readable after its question is taken back (§6.2): going back to its source opens
+    /// the folded line, so the passage is shown, not the closed line 「已撤回的提问」 (ch04-06-G4).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Going_back_to_a_source_in_a_turn_taken_back_opens_the_turn()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
+        var page = await FailedAsync(app);
+        await CurrentView(window).Restored;
+        await UiWait.AnswersRenderedAsync(window);
+        var attempt = CurrentView(window).GetVisualDescendants().OfType<AnswerView>().Single(a => a.DataContext == page.Messages[3]);
+        var block = SourceAnchors.Blocks(attempt.Renderer).Single(b => b.LayoutText.Contains("蒸汽机车", StringComparison.Ordinal));
+        var start = block.LayoutText.IndexOf("蒸汽机车", StringComparison.Ordinal);
+        (block.SelectionStart, block.SelectionEnd) = (start, start + "蒸汽机车".Length);
+        Assert.True(await page.CreateBranchAsync(Assert.IsType<BranchSelection>(attempt.CaptureSelection())));
+        var child = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        Assert.NotEqual(page.Id, child.Id);
+        await child.Loaded;
+
+        app.Workbench.GoBack();
+        var parent = await ShownAsync(app, window, page.Id);
+        parent.TakeBackCommand.Execute(parent.Messages[2]);
+        await UiWait.UntilAsync(() => parent.Messages[2].IsTakenBack);
+
+        app.ShellPage.Conversations.OpenCommand.Execute(app.ShellPage.Conversations.Items.Single(i => i.Id == child.Id));
+        var branch = await ShownAsync(app, window, child.Id);
+        branch.ReturnToSourceCommand.Execute(null);
+        var source = await ShownAsync(app, window, page.Id);
+
+        Assert.True(source.Messages[2].TakenBack!.IsOpen);
+        Assert.True(source.Messages[3].ShowsContent);
+        Assert.Null(source.SourceNotice);
+        var highlighted = Assert.Single(CurrentView(window).GetVisualDescendants().OfType<MarkdownTextBlock>(), b => b.Highlights.TryGetValue("branch-source", out _));
+        Assert.True(highlighted.IsEffectivelyVisible);
+        var scroller = Scroller(window);
+        var top = highlighted.TranslatePoint(default, scroller)!.Value.Y;
+        Assert.InRange(top, -highlighted.Bounds.Height, scroller.Viewport.Height);
+        Screenshots.Capture(window, "take-back-source-opened");
+        window.Close();
+    }
+
+    private static async Task<ConversationViewModel> ShownAsync(DesktopHarness app, Window window, ConversationId id)
+    {
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel page && page.Id == id);
+        var current = (ConversationViewModel)app.Workbench.CurrentPage!;
+        await current.Loaded;
+        await UiWait.UntilAsync(() => CurrentView(window).DataContext == current && CurrentView(window).Restored.IsCompleted);
+        window.UpdateLayout();
+        return current;
     }
 
     /// <summary>A conversation whose first question was answered and whose second failed after half a sentence.</summary>
