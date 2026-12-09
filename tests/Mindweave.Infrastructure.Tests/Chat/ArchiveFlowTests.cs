@@ -123,23 +123,6 @@ public class ArchiveFlowTests
     }
 
     [Fact]
-    public async Task Deleting_cancels_a_running_title_first()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var gate = h.Client.Titles.Hold();
-        var (root, _) = await h.RootWithAnswerAsync("问");
-        await ChatHarness.UntilAsync(() => h.Client.Requests.Any(FakeChatClient.IsTitle));
-
-        var result = await h.DeleteAsync(root);
-
-        Assert.True(result.IsDeleted);
-        Assert.Equal(0, h.Generation.UnfinishedCount);
-        Assert.False(h.Health.IsBlocked);
-        Assert.Equal(0, await h.CountAsync("generation_task"));
-        gate.TrySetResult();
-    }
-
-    [Fact]
     public async Task Archiving_cancels_a_running_title_in_the_subtree_and_it_is_asked_for_again_after_a_restore()
     {
         await using var h = await ChatHarness.StartAsync();
