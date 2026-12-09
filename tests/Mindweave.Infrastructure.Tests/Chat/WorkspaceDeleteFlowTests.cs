@@ -172,7 +172,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations, h.Get<Application.Quotes.PendingQuotes>());
 
         var outcome = await deletion.DeleteAsync(h.Workspace, Ct);
 
@@ -213,7 +213,7 @@ public class WorkspaceDeleteFlowTests
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,
-            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations);
+            h.Recommendations, h.Links, h.LinkSuggestions, h.Blobs, h.Reading, h.Conversations, h.Get<Application.Quotes.PendingQuotes>());
 
         await Assert.ThrowsAsync<StorageWriteException>(() => deletion.DeleteAsync(h.Workspace, Ct));
 

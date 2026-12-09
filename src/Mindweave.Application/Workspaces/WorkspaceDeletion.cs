@@ -59,7 +59,8 @@ public sealed partial class WorkspaceDeletionService(
     SummaryLinks.LinkSuggestionService suggestions,
     IResourceBlobStore blobs,
     Reading.ReadingStateService reading,
-    ConversationService conversations) : IWorkspaceDeletion
+    ConversationService conversations,
+    Quotes.PendingQuotes quotes) : IWorkspaceDeletion
 {
     public Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         store.InspectAsync(workspace, cancellationToken);
@@ -153,6 +154,10 @@ public sealed partial class WorkspaceDeletionService(
 
         // Its unsent first question went with the commit; what was typed and not yet written goes too.
         await reading.ForgetNewDraftAsync(workspace).ConfigureAwait(false);
+
+        // The pictures kept while it was in use went with its resources, and their waiting quotes with them (v15 and v24
+        // cascades); the waiting list lets them go too. A composer elsewhere that quotes one saves its draft without it.
+        await quotes.ForgetGonePicturesAsync().ConfigureAwait(false);
 
         // Its resources went with it; their originals go too, the backup just made keeps its own copies (architecture §15.2).
         await Resources.ResourceService.SweepQuietlyAsync(blobs, logger).ConfigureAwait(false);

@@ -126,7 +126,9 @@ public sealed partial class PendingQuotes(
             {
                 picture = await pictures.KeepAsync(workspace, png, Cut(recognizedText.Trim(), QuoteBlock.MaxText), cancellationToken).ConfigureAwait(false);
             }
-            catch (StorageWriteException failure)
+#pragma warning disable CA1031 // Storage refusing it, or the workspace deleted while the box was open: not kept, and the box says so.
+            catch (Exception failure) when (failure is not OperationCanceledException)
+#pragma warning restore CA1031
             {
                 LogNotSaved(logger, failure);
                 return PendingQuoteOutcome.NotSaved;
@@ -166,6 +168,42 @@ public sealed partial class PendingQuotes(
         {
             var next = change(_quotes).Select((q, i) => q with { Number = i + 1, Note = NoteOf(q.Note) }).ToList();
             return next.SequenceEqual(_quotes) || await WriteAsync(next, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Lets go of the quotes whose picture is gone. A workspace that is deleted takes the pictures kept while it was in use, and
+    /// their stored quotes with them; the list follows, so it no longer offers them. Nothing is written. A failed look is
+    /// logged and the list stays as it is; the store leaves such a quote out when it next writes the list.
+    /// </summary>
+    public async Task ForgetGonePicturesAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var rest = new List<QuoteBlock>(_quotes.Count);
+            foreach (var quote in _quotes)
+            {
+                if (quote.Picture is null || await pictures.GetAsync(quote.Picture.Resource, CancellationToken.None).ConfigureAwait(false) is not null)
+                {
+                    rest.Add(quote with { Number = rest.Count + 1 });
+                }
+            }
+
+            if (rest.Count < _quotes.Count)
+            {
+                Publish(rest);
+            }
+        }
+#pragma warning disable CA1031 // Called after a delete that has already happened; see summary.
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            LogNotForgotten(logger, failure);
         }
         finally
         {
@@ -224,6 +262,13 @@ public sealed partial class PendingQuotes(
             health.Report(failure);
             return false;
         }
+#pragma warning disable CA1031 // Any other refusal of the write: the list stays as it was, and the box says the quote is not kept.
+        catch (Exception failure) when (failure is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            LogNotSaved(logger, failure);
+            return false;
+        }
 
         Publish(numbered);
         return true;
@@ -262,4 +307,7 @@ public sealed partial class PendingQuotes(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The picture of a quote that was not kept stays until the next clean-up of resources")]
     private static partial void LogNotReleased(ILogger logger, Exception failure);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The waiting quotes could not be checked for pictures that are gone; they stay as they were")]
+    private static partial void LogNotForgotten(ILogger logger, Exception failure);
 }

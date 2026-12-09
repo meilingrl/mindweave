@@ -39,7 +39,8 @@ internal sealed class SqlitePendingQuoteStore(SqliteDatabase database) : IPendin
                     var quote = quotes[i] with { Number = i + 1 };
                     connection.Execute(transaction, """
                         INSERT INTO pending_quote (id, conversation_id, slot_key, ordinal, text, data, resource_id, created_at)
-                        VALUES ($id, NULL, NULL, $ordinal, $text, $data, $resource, $at);
+                        SELECT $id, NULL, NULL, $ordinal, $text, $data, $resource, $at
+                        WHERE $resource IS NULL OR EXISTS (SELECT 1 FROM resource WHERE id = $resource);
                         """,
                         ("$id", Guid.NewGuid().ToString("N")), ("$ordinal", i), ("$text", quote.Text), ("$data", QuoteJson.Write(quote)),
                         ("$resource", QuoteJson.ResourceOf(quote)), ("$at", at.Ms()));
