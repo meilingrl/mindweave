@@ -70,11 +70,15 @@ public class CutOffPagesTests
         await whole("onboarding");
     });
 
+    /// <summary>
+    /// The new-exploration page with its first recommended question at its longest, beside two of usual length (one with a
+    /// basis line, one without), then the explore home.
+    /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
     public Task New_conversation(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        await GalleryTests.OpenRecommendationsAsync(app, window);
+        await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
         await whole("new-conversation");
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore));
         await whole("explore-home");
@@ -375,14 +379,6 @@ public class CutOffPagesTests
         await ArchiveAsync(app, seed.Root);
         Assert.Equal(ConversationRules.MaxTitleLength, (await OpenArchivedAsync(app)).Items[0].Title.Length);
         await whole("longest-archived");
-    });
-
-    [AvaloniaTheory]
-    [MemberData(nameof(Looks))]
-    public Task Longest_recommended_question(Look language) => InAsync(language, async (app, window, whole) =>
-    {
-        await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
-        await whole("longest-recommended");
     });
 
     [AvaloniaTheory]
