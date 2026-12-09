@@ -10,6 +10,9 @@ namespace Mindweave.Desktop.Text;
 public static partial class UiText
 {
     public static string NewConversation => ConversationNames.NewConversation;
+
+    /// <summary>The action and the page that start a root conversation (glossary: new exploration); an untitled conversation is still <see cref="NewConversation"/>.</summary>
+    public static string NewExploration => T("New exploration", "新探索");
     public static string ConversationMissing => T("Conversation not found", "会话不存在");
     public static string AskPlaceholder => T("Ask a question…", "提问…");
     public static string Send => T("Send", "发送");

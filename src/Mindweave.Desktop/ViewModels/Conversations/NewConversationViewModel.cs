@@ -150,7 +150,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
     /// <summary>Shown while no model is connected (2026-11-17); its action is <see cref="OpenSettingsCommand"/>.</summary>
     public ModelConnectionNote ModelNote { get; }
 
-    public override string Title => UiText.NewConversation;
+    public override string Title => UiText.NewExploration;
 
     /// <summary>The recommended questions shown under the input, in order; the first is also the placeholder.</summary>
     public ObservableCollection<RecommendedQuestionViewModel> Recommendations { get; } = [];

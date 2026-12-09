@@ -17,10 +17,10 @@
           <!-- Workspaces (2026-11-10): the switcher, its menu and the new-workspace form (SidebarHeader). -->
           <v:SidebarHeader Name="Header" />
           <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4,0,8" />
-          <Button Name="NewConversationButton" Classes="nav" Command="{Binding Conversations.NewCommand}" AutomationProperties.Name="{x:Static t:UiText.NewConversation}">
+          <Button Name="NewConversationButton" Classes="nav" Command="{Binding Conversations.NewCommand}" AutomationProperties.Name="{x:Static t:UiText.NewExploration}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconPlus}" />
-              <TextBlock Text="{x:Static t:UiText.NewConversation}" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static t:UiText.NewExploration}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <!-- The text takes the rest of the line, so a chosen entry's bold text always has room. -->
