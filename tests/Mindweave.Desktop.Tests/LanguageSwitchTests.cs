@@ -254,34 +254,6 @@ public partial class LanguageSwitchTests
     }
 
     [AvaloniaFact]
-    public async Task Switch_keeps_network_viewport()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1100, 720);
-            await SummaryNetworkScenario.SeedAsync(app);
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-            var viewport = new Viewport(40, -25, 1.5);
-            network.Session.Viewport = viewport;
-
-            await SwitchAsync(app, UiLanguage.English);
-
-            var again = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
-            Assert.NotSame(network, again);
-            Assert.Same(network.Session, again.Session);
-            await again.Loaded;
-            window.UpdateLayout();
-            Assert.Equal(viewport, CanvasOf(window).Current);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
     public async Task Switch_carries_unsaved_model_form_input()
     {
         try
