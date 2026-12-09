@@ -6,7 +6,7 @@ Audited commit: `0bb7a90` (version 0.9.0). Design: [health-check-0.7.md](../../h
 
 1. **Facts** by the scripts of the 0.7 batch, at the audited commit ([facts/](facts/)). The clone report was not refreshed: the detector is not installed and was not downloaded.
 2. **Fifteen reviewers**, reading only: eleven promises (P1 to P11) and four code lenses (C1 to C4), with the caps of the design.
-3. **A second reader per finding**, who got the finding without the reviewer's reasoning and tried to refute it. 51 findings: 50 stand, 34 of them in a corrected form, and 1 was refuted (C4-4).
+3. **A second reader per finding**, who got the finding without the reviewer's reasoning and tried to refute it. 51 findings: 50 stand, 38 of them in a corrected form, and 1 was refuted (C4-4).
 4. **A reproduction per testable promise finding**: a failing test, or for the safety net a mutation that stays green. 36 of 36 reproduced, run with filtered tests in throwaway worktrees. P10-1 has no test: it is about how the build reaches another person.
 5. **The session's own reading.** It checked P2-1 and P10-2 against the files, and ran P1-1's recorded test again itself: it fails on the same assertion. It did not read the other findings against the code line by line; they rest on the reviewer, the second reader and the recorded reproduction in each file under [repro/](repro/).
 
@@ -119,7 +119,7 @@ Several findings are a product choice before they are a fix (P1-1, P2-1, P2-3, P
 
 ## Code findings
 
-A code finding is not reproduced by a test. Its check is the challenger of step 3, who argued the opposite; in 12 of 13 a different shape than first proposed survived, and the finding's file gives the settled shape, its size and whether it breaks a rule written in `architecture.md`.
+A code finding is not reproduced by a test. Its check is the challenger of step 3, who argued the opposite; in all 13 that stay, a different shape than first proposed survived, and the finding's file gives the settled shape, its size and whether it breaks a rule written in `architecture.md`.
 
 | | Finding | Challenger | Report |
 | --- | --- | --- | --- |
