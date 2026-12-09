@@ -117,21 +117,6 @@ public class RunEvalTests
     }
 
     [Fact]
-    public async Task The_summary_scenario_measures_the_summary_with_its_gist_and_terms()
-    {
-        var result = await EvalRunner.RunAsync(EvalScenarios.Find("summary-jumps"), StartScripted, TimeSpan.FromSeconds(20), scripted: true, Ct);
-
-        Assert.Null(result.Failure);
-        var o = result.Observation!;
-        Assert.Equal("潮汐锁定与月球的两面", o.Summary!.Title);
-        Assert.Equal(["总结完成", "开头是一两句要点", "列出关键术语"], result.Checks.Select(c => c.Name));
-        Assert.Equal("2 个术语", result.Checks[2].Detail);
-        Assert.Single(o.Requests);
-        Assert.NotNull(result.Metrics!.FirstTextSeconds);
-        Assert.Equal(0, result.Metrics.ToolCalls);
-    }
-
-    [Fact]
     public async Task A_branch_scenario_branches_from_a_passage_of_the_answer_it_got_and_catches_a_restated_parent()
     {
         var scenario = EvalScenarios.Find("branch-term");
@@ -183,6 +168,16 @@ public class RunEvalTests
         Assert.StartsWith("你是 Mindweave 中回答用户提问的助手。", systems[0], StringComparison.Ordinal);
         Assert.DoesNotContain("核心意思", systems[0], StringComparison.Ordinal);
         Assert.StartsWith(Application.Conversations.AnswerPrompt.For(false) + "\n\n关于工具与材料：", systems[1], StringComparison.Ordinal);
+
+        // The summary scenario measures the summary, with its gist and terms, in one request and no tool call.
+        var summary = current[2];
+        Assert.Null(summary.Failure);
+        Assert.Equal("潮汐锁定与月球的两面", summary.Observation!.Summary!.Title);
+        Assert.Equal(["总结完成", "开头是一两句要点", "列出关键术语"], summary.Checks.Select(c => c.Name));
+        Assert.Equal("2 个术语", summary.Checks[2].Detail);
+        Assert.Single(summary.Observation.Requests);
+        Assert.NotNull(summary.Metrics!.FirstTextSeconds);
+        Assert.Equal(0, summary.Metrics.ToolCalls);
 
         var judged = new Dictionary<string, EvalJudgement>(StringComparer.Ordinal)
         {
