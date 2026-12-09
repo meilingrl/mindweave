@@ -85,6 +85,18 @@ internal static class RealProbe
         return (sent.Conversation, answer);
     }
 
+    /// <summary>Summarizes and waits as long as a real service takes; returns the task as it ended (completed or failed).</summary>
+    public static async Task<Application.Storage.SummaryTaskStatus> SummarizeAsync(ChatHarness h, ConversationId conversation)
+    {
+        var outcome = await h.SummaryService.SummarizeAsync(conversation, Ct);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        Application.Storage.SummaryTaskStatus? task = null;
+        await ChatHarness.UntilAsync(
+            async () => (task = await h.SummaryService.LatestTaskAsync(conversation, Ct)) is { State: not (Application.Storage.GenerationTaskState.Queued or Application.Storage.GenerationTaskState.Running) } done && done.Id == outcome.Task,
+            300_000);
+        return task!;
+    }
+
     /// <summary>A line for the run's record: the test output and the file <c>MINDWEAVE_REAL_REPORT</c> names.</summary>
     public static void Report(string line)
     {
@@ -140,5 +152,19 @@ internal static class RealProbe
         }
 
         Report($"USAGE {label}: {last}");
+    }
+
+    /// <summary>Passes requests through and keeps them, to see what the app sent.</summary>
+    public sealed class Recorder(IChatClient inner) : IChatClient
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<ChatRequest> Requests { get; } = new();
+
+        public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
+        {
+            Requests.Enqueue(request);
+            return inner.StreamAsync(request, apiKey, cancellationToken);
+        }
+
+        public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken) => inner.ListModelsAsync(baseUrl, apiKey, cancellationToken);
     }
 }

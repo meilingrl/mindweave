@@ -7,3 +7,4 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 | Step | Profile | Model | Requests | Input tokens | Output tokens | Price used | Cost USD | Running total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | default | deepseek-flash | 4 | 2,823 | 1,825 | 0.30 / 1.20 | 0.0030 | 0.0030 |
+| 2 | default | deepseek-flash | 17 (14 reported; about 3 in a first personal-note run whose test stopped before it read the counts, estimated high at 2,000 in / 1,500 out; 2 cases failed at the TLS handshake before any request, not billed) | 10,955 | 5,029 | 0.30 / 1.20 | 0.0093 | 0.0123 |
