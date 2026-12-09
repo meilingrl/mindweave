@@ -1,0 +1,123 @@
+=== step step10, profile anthropic, filter RealMessagesTests.An_answer_streams, protocol messages, 2026-12-09T13:35:24Z, exit 1, 8 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.70]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.07]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.17]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.53]     Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [FAIL]
+[xUnit.net 00:00:03.53]       Mindweave.Application.Ai.ChatClientException : HTTP 404: <html>
+[xUnit.net 00:00:03.53]       <head><title>404 Not Found</title></head>
+[xUnit.net 00:00:03.53]       <body>
+[xUnit.net 00:00:03.53]       <center><h1>404 Not Found</h1></center>
+[xUnit.net 00:00:03.53]       <hr><center>nginx/1.28.3 (Ubuntu)</center>
+[xUnit.net 00:00:03.53]       </body>
+[xUnit.net 00:00:03.53]       </html>
+[xUnit.net 00:00:03.53]       Stack Trace:
+[xUnit.net 00:00:03.53]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs(82,0): at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext()
+[xUnit.net 00:00:03.53]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs(68,0): at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext()
+[xUnit.net 00:00:03.53]            at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+[xUnit.net 00:00:03.53]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs(44,0): at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens()
+[xUnit.net 00:00:03.53]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs(44,0): at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens()
+[xUnit.net 00:00:03.53]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:03.54]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [2 s]
+  Error Message:
+   Mindweave.Application.Ai.ChatClientException : HTTP 404: <html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.28.3 (Ubuntu)</center>
+</body>
+</html>
+  Stack Trace:
+     at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs:line 82
+   at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs:line 68
+   at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+   at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs:line 44
+   at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs:line 44
+--- End of stack trace from previous location ---
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 3.6986 Seconds
+
+=== step step10, profile anthropic, filter The_service_lists_models, protocol from profile, 2026-12-09T13:35:29Z, exit 1, 5 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.17]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.62]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.73]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.02]     Mindweave.Infrastructure.Tests.Chat.RealApiTests.The_service_lists_models [FAIL]
+[xUnit.net 00:00:03.02]       Mindweave.Application.Ai.ChatClientException : HTTP 403: {"code":"GROUP_DELETED","message":"API Key 所属分组已删除"}
+[xUnit.net 00:00:03.02]       Stack Trace:
+[xUnit.net 00:00:03.02]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/ChatCompletionsClient.cs(156,0): at Mindweave.Infrastructure.Ai.ChatCompletionsClient.ListModelsAsync(String baseUrl, String apiKey, CancellationToken cancellationToken)
+[xUnit.net 00:00:03.02]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs(114,0): at Mindweave.Infrastructure.Tests.Chat.RealApiTests.The_service_lists_models()
+[xUnit.net 00:00:03.02]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:03.03]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealApiTests.The_service_lists_models [2 s]
+  Error Message:
+   Mindweave.Application.Ai.ChatClientException : HTTP 403: {"code":"GROUP_DELETED","message":"API Key 所属分组已删除"}
+  Stack Trace:
+     at Mindweave.Infrastructure.Ai.ChatCompletionsClient.ListModelsAsync(String baseUrl, String apiKey, CancellationToken cancellationToken) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/ChatCompletionsClient.cs:line 156
+   at Mindweave.Infrastructure.Tests.Chat.RealApiTests.The_service_lists_models() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs:line 114
+--- End of stack trace from previous location ---
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 3.2366 Seconds
+
+=== step step10, profile anthropic, filter RealMessagesTests.An_answer_streams, protocol messages, 2026-12-09T13:35:46Z, exit 1, 3 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.14]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.52]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.62]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.06]     Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [FAIL]
+[xUnit.net 00:00:02.06]       Mindweave.Application.Ai.ChatClientException : HTTP 404: <html>
+[xUnit.net 00:00:02.06]       <head><title>404 Not Found</title></head>
+[xUnit.net 00:00:02.06]       <body>
+[xUnit.net 00:00:02.06]       <center><h1>404 Not Found</h1></center>
+[xUnit.net 00:00:02.06]       <hr><center>nginx/1.28.3 (Ubuntu)</center>
+[xUnit.net 00:00:02.06]       </body>
+[xUnit.net 00:00:02.06]       </html>
+[xUnit.net 00:00:02.06]       Stack Trace:
+[xUnit.net 00:00:02.06]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs(82,0): at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext()
+[xUnit.net 00:00:02.06]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs(68,0): at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext()
+[xUnit.net 00:00:02.06]            at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+[xUnit.net 00:00:02.06]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs(44,0): at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens()
+[xUnit.net 00:00:02.06]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs(44,0): at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens()
+[xUnit.net 00:00:02.06]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:02.07]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [1 s]
+  Error Message:
+   Mindweave.Application.Ai.ChatClientException : HTTP 404: <html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.28.3 (Ubuntu)</center>
+</body>
+</html>
+  Stack Trace:
+     at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs:line 82
+   at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+MoveNext() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/src/Mindweave.Infrastructure/Ai/AiHttp.cs:line 68
+   at Mindweave.Infrastructure.Ai.AiHttp.Guarded(IAsyncEnumerable`1 source, String apiKey, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+   at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs:line 44
+   at Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealMessagesTests.cs:line 44
+--- End of stack trace from previous location ---
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 2.2424 Seconds
+
