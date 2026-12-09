@@ -15,6 +15,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
+using Mindweave.Desktop.ViewModels;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -100,6 +101,13 @@ public class ShareContentGalleryTests
                 await share.SaveCommand.ExecuteAsync(null);
                 Assert.False(share.NoticeIsError, share.Notice);
                 Assert.True(File.Exists(target));
+
+                // S6: the root's summary was written with its branches, so it stays home once one of them is unticked.
+                share.Dots.Single(d => d.Name == "Standard gauge").IsTicked = false;
+                await share.Building;
+                Assert.Contains(new ShareReadableRow(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(0, ["History of trains"])), share.Readable);
+                await SettleAsync(window);
+                Screenshots.Capture(window, "share-content-dialog-summary-left-out-" + look);
             }
         }
         finally
@@ -170,7 +178,7 @@ public class ShareContentGalleryTests
         await AskAsync(gauge, "Standard gauge", "How far apart are the rails?", "On most railways **1,435 mm**.");
 
         app.Client.Knowledge.Replies.Enqueue("Title: How railways began\nShort name: History of trains\n\nRailways came before locomotives.\n\n- wooden wagonways\n- $F = ma$ and **steam**");
-        Assert.True((await app.Services.GetRequiredService<SummaryService>().SummarizeAsync(root, CancellationToken.None)).Accepted);
+        Assert.True((await app.Services.GetRequiredService<SummaryService>().SummarizeAsync(root, SummaryScope.WithBranches, CancellationToken.None)).Accepted);
         await UiWait.UntilAsync(() => app.Services.GetRequiredService<SummaryService>().ForConversationAsync(root, CancellationToken.None).Result is not null);
         return root;
     }

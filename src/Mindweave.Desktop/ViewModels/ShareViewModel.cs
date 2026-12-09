@@ -569,13 +569,18 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>What was said first; a row only for what is there.</summary>
+    /// <summary>What was said first; a row only for what is there, or for a summary left out (S6).</summary>
     private static IEnumerable<ShareReadableRow> RowsOf(ExchangeDocument document)
     {
         if (document.Kind == ExchangeDocument.ContentKind)
         {
             yield return new(UiText.ShareMessagesLabel, UiText.ShareMessagesDetail(document.Questions, document.EarlierAnswers));
-            if (document.Summaries > 0)
+            var leftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id)).Select(c => c.Name ?? UiText.UntitledConversation).ToList();
+            if (leftOut.Count > 0)
+            {
+                yield return new(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(document.Summaries, leftOut));
+            }
+            else if (document.Summaries > 0)
             {
                 yield return new(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(document.Summaries));
             }

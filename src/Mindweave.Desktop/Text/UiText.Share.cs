@@ -52,6 +52,14 @@ public static partial class UiText
         Plural(count, "summary", "summaries") + " in full, current version",
         string.Format(CultureInfo.InvariantCulture, "{0} 篇的全文（当前版本）", count));
 
+    /// <summary>S6: a summary written with branches stays home while they are not all ticked. <paramref name="count"/> may be 0.</summary>
+    public static string ShareSummariesDetail(int count, IReadOnlyList<string> leftOut) => T(
+        (count == 0 ? "" : ShareSummariesDetail(count) + ". ")
+            + (leftOut.Count == 1 ? "The summary of " + Names(leftOut) + " is left out: it was" : "The summaries of " + Names(leftOut) + " are left out: they were")
+            + " written with branches that aren’t all ticked.",
+        (count == 0 ? "" : ShareSummariesDetail(count) + "。")
+            + Names(leftOut) + "的总结不包含在内：" + (leftOut.Count == 1 ? "它" : "它们") + "是连同分支一起总结的，而那些分支没有全部勾选。");
+
     /// <summary>S7: the names of the attachments, never what is in them.</summary>
     public static string ShareAttachmentsLabel => T("Attachment names", "附件名称");
 

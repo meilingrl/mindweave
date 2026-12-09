@@ -118,7 +118,7 @@ The user chooses when sharing whether the share carries the conversation content
 | Stopped answers | Kept, marked incomplete |
 | Failed answers with no text | Left out |
 | A question taken back (D-061) | Left out with its attempts; a branch that left from one of them starts after the message before |
-| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out |
+| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out. A version written with branches ([return-and-review.md](return-and-review.md) R8) was made from what was said in them, so it is left out while any of those branches that still exists is unticked (S7). Its conversation keeps the mark that it has a summary, and the dialog names each summary left out (health check P2-1, 2026-12-10) |
 
 A device copy always carries everything; this choice applies to shares.
 
@@ -144,7 +144,7 @@ Kept in a share with content:
 | --- | --- |
 | Web citations | Number, page title and real URL |
 | Citations of the user's own material | Only its kind ("an attachment", "a summary"); a title only if that summary is itself in the share |
-| Summary links between two shared conversations | The line always; the note only with content |
+| Summary links between two shared conversations | The line always; the note only with content, and only while both summaries are in the share: a note from an accepted link suggestion was written from them (S6) |
 | Dates and times | As the app shows them |
 
 The share dialog lists what will leave before the file is saved.
@@ -237,7 +237,7 @@ Opened from "Share…" on a conversation's menu in the sidebar and on a dot in t
 - the conversations of the workspace as the timeline's dots with ticks, starting with the exploration it was opened from (S1). Unticking a conversation unticks its branches; ticking a branch ticks its ancestors;
 - the choice "include conversation content", off unless chosen (S6);
 - the share's title, editable;
-- the list of what will leave: counts of conversations and questions, and with content, the attachment names and the number of web citations (S7);
+- the list of what will leave: counts of conversations and questions, and with content, the attachment names, the number of web citations (S7) and the name of each conversation whose summary is left out (S6);
 - the line saying a saved file is a snapshot and cannot be called back (S10);
 - Save, which opens the save dialog with the suggested name.
 

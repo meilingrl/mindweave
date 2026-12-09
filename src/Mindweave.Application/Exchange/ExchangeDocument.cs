@@ -66,6 +66,12 @@ public sealed record ExchangeDocument(
     /// <summary>In a manual backup: the stored material its messages refer to.</summary>
     public IReadOnlyList<ExchangeResource> Resources { get; init; } = [];
 
+    /// <summary>
+    /// In a share with content: the conversations, in order, whose summary stays home because it was written with branches
+    /// that are not all ticked (S6). The dialog names them; no writer writes it.
+    /// </summary>
+    public IReadOnlyList<ConversationId> SummariesLeftOut { get; init; } = [];
+
     public int Explorations => Conversations.Count(c => c.Parent is null);
 
     public int Questions => Conversations.Sum(c => c.Questions);
@@ -84,7 +90,8 @@ public sealed record ExchangeDocument(
 
     public int LinkNotes => Links.Count(l => l.Note is not null);
 
-    public int Summaries => Conversations.Count(c => c.HasSummary);
+    /// <summary>The summaries whose text is in it (with content).</summary>
+    public int Summaries => Conversations.Count(c => c.Content?.Summary is not null);
 
     private IEnumerable<ExchangeMessage> Messages => Conversations.SelectMany(c => c.Content?.Messages ?? []);
 
@@ -123,6 +130,7 @@ public sealed record ExchangeDocument(
         var structure = Structure(title, there, selection, madeAt, appVersion);
         var names = there.Conversations.ToDictionary(c => c.Id, c => c.ContentName);
         var filter = new ShareContentFilter(contents, structure.Conversations.Select(c => c.Id).ToHashSet());
+        var leftOut = filter.SummariesLeftOut.ToHashSet();
         return structure with
         {
             Kind = ContentKind,
@@ -133,11 +141,12 @@ public sealed record ExchangeDocument(
                 {
                     Name = names[c.Id],
                     Questions = content.Messages.Count(m => m.Role == MessageRole.User),
-                    HasSummary = content.Summary is not null,
+                    HasSummary = content.Summary is not null || leftOut.Contains(c.Id),
                     Content = content,
                 };
             })],
             Links = [.. filter.Links()],
+            SummariesLeftOut = [.. structure.Conversations.Select(c => c.Id).Where(leftOut.Contains)],
         };
     }
 
@@ -149,6 +158,7 @@ public sealed record ExchangeDocument(
         {
             Conversations = [.. Conversations.Where(c => !left.Contains(c.Id))],
             Links = [.. Links.Where(l => !left.Contains(l.A) && !left.Contains(l.B))],
+            SummariesLeftOut = [.. SummariesLeftOut.Where(c => !left.Contains(c))],
         };
     }
 
