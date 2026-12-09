@@ -12,7 +12,7 @@ public enum EmbeddedKind
     /// <summary>A question or answer, or a part of one; the owner is the message.</summary>
     Message,
 
-    /// <summary>A chunk of a resource's text; the owner is the resource and the part is the chunk's ordinal.</summary>
+    /// <summary>A chunk of an attachment's text; the owner is the resource and the part is the chunk's ordinal.</summary>
     Chunk,
 }
 
@@ -30,7 +30,7 @@ public sealed record EmbeddedPiece(EmbeddedKind Kind, string Owner, int Part, in
 /// <summary>A stored vector as read for a search (little-endian float32 bytes, decoded by the caller).</summary>
 public sealed record StoredEmbedding(EmbeddedKind Kind, string Owner, int Part, int Start, int End, byte[] Vector);
 
-/// <summary>How much of the indexed content has vectors of the current model: whole summaries, questions and answers, and chunks.</summary>
+/// <summary>How much of the indexed content has vectors of the current model: whole summaries, questions and answers, and attachments' chunks.</summary>
 public readonly record struct EmbeddingProgress(int Done, int Total);
 
 /// <summary>
@@ -39,10 +39,16 @@ public readonly record struct EmbeddingProgress(int Done, int Total);
 /// </summary>
 public interface IEmbeddingStore
 {
-    /// <summary>Deletes every vector not made by <paramref name="model"/> (all of them when null), and those of summary versions no longer current.</summary>
+    /// <summary>
+    /// Deletes every vector not made by <paramref name="model"/> (all of them when null), and those of content no longer
+    /// searched: a summary version no longer current, a question taken back, a resource that is not an attachment.
+    /// </summary>
     Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken);
 
-    /// <summary>Up to <paramref name="limit"/> pieces of content without a vector of <paramref name="model"/>: summaries first, then questions and answers, then chunks.</summary>
+    /// <summary>
+    /// Up to <paramref name="limit"/> pieces of content without a vector of <paramref name="model"/>: summaries first, then
+    /// questions and answers, then attachments' chunks (requirements §10.11.3, item 3: no tool result, no draft not yet sent).
+    /// </summary>
     Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken);
 
     /// <summary>
@@ -64,10 +70,10 @@ public interface IEmbeddingStore
 
     /// <summary>
     /// Every vector of <paramref name="model"/> in the workspace: its current summaries, its questions and answers (owner: the
-    /// message), and its attachments' chunks (owner: the resource; part: the ordinal).
+    /// message), and its attachments' chunks (owner: the resource; part: the ordinal). Nothing that is no longer searched.
     /// </summary>
     Task<IReadOnlyList<StoredEmbedding>> WorkspaceVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken);
 
-    /// <summary>The vectors of <paramref name="model"/> of these resources' chunks (owner: the resource; part: the ordinal).</summary>
+    /// <summary>The vectors of <paramref name="model"/> of these resources' chunks, attachments only (owner: the resource; part: the ordinal).</summary>
     Task<IReadOnlyList<StoredEmbedding>> ChunkVectorsAsync(IReadOnlyCollection<ResourceId> resources, string model, CancellationToken cancellationToken);
 }

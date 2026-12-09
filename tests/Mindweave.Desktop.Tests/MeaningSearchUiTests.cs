@@ -131,6 +131,43 @@ public class MeaningSearchUiTests
         Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
     }
 
+    [AvaloniaTheory]
+    [InlineData(UiLanguage.English, "conversation")]
+    [InlineData(UiLanguage.Chinese, "会话")]
+    public async Task The_statement_before_a_model_elsewhere_is_turned_on_names_the_conversations_it_sends(UiLanguage language, string conversations)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            await app.StartWithWorkspaceAsync("火车");
+            await app.ConfigureModelAsync();
+            app.ShellPage.Conversations.NewCommand.Execute(null);
+            var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
+            draft.Composer.Text = "火车是怎么发明的？";
+            await draft.Composer.SendCommand.ExecuteAsync(null);
+            var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+            await page.Loaded;
+            await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].CanBranch);
+
+            var embedding = await AddEmbeddingAsync(app, "https://embed.example/v1", "sk-embed");
+            var settings = await OpenSettingsAsync(app);
+            var connections = settings.Connections!;
+            connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
+            await connections.EmbeddingSaved;
+            var consent = connections.MeaningConsent!;
+
+            // No summary and no attachment: everything counted is the conversation's question and answer.
+            Assert.NotEqual(UiText.MeaningSearchConsent("Embed", "embed.example", 0), consent);
+            Assert.Contains(conversations, consent, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~MeaningSearchUiTests.Gallery</c>):
     /// meaning-1-setting (chosen, index ready), meaning-2-consent (a model elsewhere, before it is turned on),
@@ -154,10 +191,19 @@ public class MeaningSearchUiTests
             var window = app.ShowWindow(1100, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
             var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
             var workspace = await app.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
+            await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000), CancellationToken.None);
+
+            // A long attachment sent with a question, so the statement counts tens of thousands of characters.
             var pasted = await app.Services.GetRequiredService<Application.Resources.ResourceService>().AttachPasteAsync(
                 DraftSlot.NewExploration(workspace.Id), string.Join("\n\n", Enumerable.Repeat("第一段讲铁路的修建，第二段讲蒸汽机的发明。", 600)), CancellationToken.None);
             Assert.True(pasted.IsCreated);
-            await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000), CancellationToken.None);
+            var conversations = app.Services.GetRequiredService<Application.Conversations.ConversationService>();
+            var sent = await conversations.StartAsync(workspace.Id, "这份材料讲了什么？", [pasted.Resource!.Resource.Id], null, CancellationToken.None);
+            await UiWait.UntilAsync(() => conversations.LoadAsync(sent.Conversation, CancellationToken.None).Result!.Messages.All(m => m.IsFinished));
+            var marks = app.Services.GetRequiredService<Application.Conversations.ConversationMarksService>();
+            await UiWait.UntilAsync(() => marks.IsUnread(sent.Conversation));
+            marks.MarkSeen(sent.Conversation);
+            await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
             var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
             var remote = await Models(app).SaveAsync(new ModelSettingsInput("OpenAI", "https://api.openai.com/v1", "text-embedding-3-small", "sk-test") { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
             var settings = await OpenSettingsAsync(app);

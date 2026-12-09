@@ -44,7 +44,7 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | C1 connections and protocols | No platform work | No platform work | The same content, but to whichever connection the task uses. Each request must say which |
 | C2 prompt caching | No platform work | No platform work | Nothing new. Providers keep the cached prefix for minutes to hours on their side |
 | D1 local models | Through a local server the user installs: nothing to build per platform. Built-in inference: Metal, and a model file of several GB | Through a local server: the same. Built-in: CUDA, Vulkan or DirectML, and the same model file | Nothing. Getting a model is a download, once |
-| D2 search by meaning | A small embedding model on the machine (about 100 to 500 MB), or the local server's embedding endpoint | The same | Nothing with a local model. With a provider's embedding service, the text of every summary and chunk leaves |
+| D2 search by meaning | A small embedding model on the machine (about 100 to 500 MB), or the local server's embedding endpoint | The same | Nothing with a local model. With a provider's embedding service, the text of every summary, conversation and attachment leaves |
 
 ## 4. Where this touches the other discussions (proposed boundaries, for the owner to settle)
 

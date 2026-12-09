@@ -2,6 +2,7 @@ using System.Text.Json;
 using Mindweave.Application.MeaningSearch;
 using Mindweave.Application.Models;
 using Mindweave.Application.Resources;
+using Mindweave.Application.Runs;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
@@ -47,8 +48,14 @@ public class MeaningSearchTests
         return (await h.SummaryService.ForConversationAsync(sent.Conversation, Ct))!;
     }
 
-    private static async Task<ResourceId> PasteAsync(ChatHarness h, string text) =>
-        (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!.Resource.Id;
+    /// <summary>An attachment: <paramref name="text"/> pasted and sent with a question (the index holds no draft not yet sent).</summary>
+    private static async Task<ResourceId> PasteAsync(ChatHarness h, string text)
+    {
+        var pasted = (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!.Resource.Id;
+        var sent = await h.Conversations.StartAsync(h.Workspace, "看看这份材料", [pasted], null, Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        return pasted;
+    }
 
     private static Task<ToolOutput> SearchSummariesAsync(ChatHarness h, string query) =>
         h.Get<IEnumerable<ITool>>().OfType<SearchSummariesTool>().Single()
@@ -152,6 +159,50 @@ public class MeaningSearchTests
         Assert.Equal(sent, recorded);
         var report = await h.Get<Application.Statistics.IUsageStatistics>().LoadAsync(null, Application.Statistics.UsagePeriod.Daily, Ct);
         Assert.Contains(report.Usage.ByPurpose, p => p.Purpose == Application.Statistics.UsagePurpose.MeaningSearch && p.Counts.Input > 0 && p.Counts.Requests > 0);
+    }
+
+    [Fact]
+    public async Task A_pass_sends_no_text_of_a_tool_result_and_the_vectors_of_what_is_no_longer_searched_go()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var (page, _) = await h.Get<RunServices>().StoreResultAsync(
+            new ToolScope(h.Workspace, conversation, []), "网页",
+            new ToolOutput("抓取的网页：蒸汽机的发明。", "", ResourceProvenance.External, []) { Origin = ResourceOrigin.Web }, Ct);
+        await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), "草稿里的材料：铁路的修建。", Ct);
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var failed = await h.Conversations.AskAsync(conversation, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[^2].Id;
+        await AddEmbeddingAsync(h);
+
+        await BuiltAsync(h);
+
+        // Summaries, questions and answers, and attachments are searched (requirements §10.11.3, item 3): not a fetched page,
+        // nor the attachment of a draft never sent.
+        Assert.Contains(h.Embeddings.Texts, t => t.Contains("火车是怎么发明的？", StringComparison.Ordinal));
+        Assert.DoesNotContain(h.Embeddings.Texts, t => t.Contains("抓取的网页", StringComparison.Ordinal) || t.Contains("草稿里的材料", StringComparison.Ordinal));
+
+        // What is no longer searched keeps no vector past the next pass, and none is read before it: a question taken back,
+        // and a fetched page an earlier version indexed (written here by hand). Keyword search still finds the page.
+        Task<long> VectorsOf(string column, string owner) =>
+            h.Database.ReadAsync(c => c.Scalar<long>(null, $"SELECT count(*) FROM embedding WHERE {column} = $owner;", ("$owner", owner)), CancellationToken.None);
+        Assert.True(await VectorsOf("message_id", question.ToString()) > 0);
+        await h.Conversations.TakeBackAsync(conversation, question, null, Ct);
+        await h.Database.WriteAsync(
+            (c, t) => c.Execute(t, """
+                INSERT INTO embedding (workspace_id, resource_id, part, start_char, end_char, model, vector, created_at)
+                SELECT workspace_id, $page, 0, 0, 5, model, vector, created_at FROM embedding LIMIT 1;
+                """, ("$page", page.ToString())),
+            CancellationToken.None);
+        var close = await h.MeaningSearch.PassagesAsync(h.Workspace, "railway", 100, Ct);
+        Assert.DoesNotContain(close.Hits, hit => hit.Owner == question.ToString() || hit.Owner == page.ToString());
+        Assert.Equal("找到 1 段", (await SearchAttachmentsAsync(h, page, "蒸汽机")).Detail);
+
+        await BuiltAsync(h);
+
+        Assert.Equal(0, await VectorsOf("message_id", question.ToString()));
+        Assert.Equal(0, await VectorsOf("resource_id", page.ToString()));
     }
 
     [Fact]
@@ -473,7 +524,7 @@ public class MeaningSearchTests
         var chunkRows = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None);
         Assert.True(chunkRows > 0);
 
-        await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM resource WHERE id = $id;", ("$id", resource.ToString())), CancellationToken.None);
+        await h.DeleteAsync((await h.Resources.GetAsync(resource, Ct))!.Resource.ConversationId!.Value);
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None));
 
         // A new version of the summary: the old version's vectors go and the new one is indexed.

@@ -22,8 +22,13 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                     AND length(trim(sb.text)) > 0)
         """;
 
-    /// <summary>A resource that is an attachment of some message, as a condition on <c>resource r</c>.</summary>
-    private const string Attached = $"EXISTS (SELECT 1 FROM message_block ab WHERE ab.resource_id = r.id AND ab.kind = '{SqlNames.AttachmentBlockKind}')";
+    /// <summary>
+    /// A resource that is an attachment of some message, as a condition on the resource's ID in <paramref name="resource"/>:
+    /// the only resources searched and indexed (requirements §10.11.3, item 3). A tool result, an attachment of a draft not yet
+    /// sent and a quoted picture are not.
+    /// </summary>
+    internal static string Attached(string resource) =>
+        $"EXISTS (SELECT 1 FROM message_block ab WHERE ab.resource_id = {resource} AND ab.kind = '{SqlNames.AttachmentBlockKind}')";
 
     public Task<IReadOnlyList<MessageId>> FindMessagesAsync(WorkspaceId workspace, IReadOnlyList<string> terms, IReadOnlyCollection<MessageId> excluded, int limit, CancellationToken cancellationToken)
     {
@@ -77,7 +82,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                 using var command = connection.Command(null, $"""
                     SELECT c.resource_id, c.ordinal
                     FROM resource_chunk_fts f JOIN resource_chunk c ON c.rowid = f.rowid JOIN resource r ON r.id = c.resource_id
-                    WHERE resource_chunk_fts MATCH $query AND r.workspace_id = $workspace AND {Attached}
+                    WHERE resource_chunk_fts MATCH $query AND r.workspace_id = $workspace AND {Attached("r.id")}
                     ORDER BY bm25(resource_chunk_fts), c.resource_id, c.ordinal
                     LIMIT $limit;
                     """, ("$query", ftsQuery), ("$workspace", workspace.ToString()), ("$limit", limit));
@@ -138,7 +143,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                 {
                     using var command = connection.Command(null, $"""
                         SELECT r.name, d.text FROM resource r JOIN resource_derivative d ON d.resource_id = r.id AND d.kind = 'text'
-                        WHERE r.id = $id AND {Attached};
+                        WHERE r.id = $id AND {Attached("r.id")};
                         """, ("$id", resource.Key.ToString()));
                     using var reader = command.ExecuteReader();
                     if (!reader.Read() || reader.IsDBNull(1))

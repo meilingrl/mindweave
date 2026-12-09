@@ -118,6 +118,25 @@ public class PassageSearchTests
     }
 
     [Fact]
+    public async Task A_stored_tool_result_does_not_take_the_place_of_an_answer_found_by_meaning()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _, answer) = await AskAsync(h, "说说生活", "小猫在窗台上晒太阳。");
+        // A fetched page about the cat, long enough for more than 16 chunks; it is never attached, so the search never shows it.
+        var page = string.Join("\n\n", Enumerable.Range(0, 20).Select(i => $"第{i}节：小猫。" + new string('字', 850)));
+        await h.Get<Application.Runs.RunServices>().StoreResultAsync(
+            new Application.Tools.ToolScope(h.Workspace, conversation, []), "网页",
+            new Application.Tools.ToolOutput(page, "", Core.Resources.ResourceProvenance.External, []) { Origin = Core.Resources.ResourceOrigin.Web }, Ct);
+        await ChooseEmbeddingAsync(h);
+        Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+        var found = await SearchAsync(h, "kitten");
+
+        Assert.Equal(MeaningOutcome.Used, found.Outcome);
+        Assert.Contains(found.Passages, p => p.Message == answer);
+    }
+
+    [Fact]
     public async Task Summaries_and_attachments_are_found_with_where_they_are()
     {
         await using var h = await ChatHarness.StartAsync();

@@ -30,7 +30,7 @@ public enum MeaningIndexPhase
 }
 
 /// <summary>
-/// The index's state: how many summaries, questions and answers, and chunks have vectors of <paramref name="Model"/> out of how many there are, and,
+/// The index's state: how many summaries, questions and answers, and attachments' chunks have vectors of <paramref name="Model"/> out of how many there are, and,
 /// when paused, why (<paramref name="Error"/> and the service's <paramref name="Detail"/>).
 /// </summary>
 public sealed record MeaningIndexState(MeaningIndexPhase Phase, int Done, int Total, string? Model = null, GenerationErrorKind? Error = null, string? Detail = null)
@@ -82,11 +82,13 @@ public sealed class MeaningIndexOptions
 }
 
 /// <summary>
-/// Builds and keeps the index for search by meaning (requirements §10.11.3, item 4; architecture §18.4). A background loop of
-/// the lowest priority: each embedding request takes a slot of the generation coordinator at idle priority, so it starts only
-/// when no other work waits and gives its slot up as soon as some does. It works in rounds of a few pieces, writes each
-/// round's vectors at once, and so continues after a restart where it stopped. Another model's vectors are deleted first;
-/// with no model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
+/// Builds and keeps the index for search by meaning (requirements §10.11.3, item 4; architecture §18.4). It holds what item 3
+/// lists and nothing else: summaries, questions and answers, and attachments; never a tool result or a draft not yet sent. A
+/// background loop of the lowest priority: each embedding request takes a slot of the generation coordinator at idle priority,
+/// so it starts only when no other work waits and gives its slot up as soon as some does. It works in rounds of a few pieces,
+/// writes each round's vectors at once, and so continues after a restart where it stopped. Another model's vectors are
+/// deleted first, with those of content no longer searched (a question taken back, a summary's earlier version); with no
+/// model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
 /// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
 /// first, so a pass that finds it changed sends nothing more to the model it started with and begins again. New content is
 /// added when work ends (an answer, a summary) and in a periodic look.
@@ -317,7 +319,7 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 
     /// <summary>
     /// The pieces of one content: a summary in parts of about a chunk each (architecture §15.2's chunker), each sent with the
-    /// summary's title; a chunk as it is, with its resource's name. The title helps a short part find its meaning.
+    /// summary's title; an attachment's chunk as it is, with the attachment's name. The title helps a short part find its meaning.
     /// </summary>
     private static IEnumerable<Piece> Cut(PendingContent content) => content.Kind switch
     {

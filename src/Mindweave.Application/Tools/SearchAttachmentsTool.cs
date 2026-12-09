@@ -14,8 +14,9 @@ namespace Mindweave.Application.Tools;
 /// 检索附件 (requirements §10.4.4, architecture §15.6 <c>search_attachments</c>): keyword search over the chunks of the
 /// resources in scope (attachments and earlier tool results of the conversation's frozen chain), or reading one part of one
 /// of them. A search returns short excerpts with each part's handle; reading returns that part's whole text. With a model for
-/// search by meaning (requirements §10.11.3, item 7) the chunks are also searched by meaning, and the two rankings are merged
-/// by rank; the step details say so, or say that search by meaning was not available.
+/// search by meaning (requirements §10.11.3, item 7) the attachments' chunks are also searched by meaning (the index holds no
+/// tool results, item 3), and the two rankings are merged by rank; the step details say so, or say that search by meaning was
+/// not available.
 /// </summary>
 public sealed partial class SearchAttachmentsTool(IResourceStore resources, MeaningSearch.MeaningSearchService meaning) : ITool
 {

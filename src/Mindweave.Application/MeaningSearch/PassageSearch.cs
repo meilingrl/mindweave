@@ -118,7 +118,8 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         keywordKeys.UnionWith(summaryHits);
         var merged = RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]);
 
-        // Read what the best of them say; one deleted meanwhile is skipped, and the next takes its place.
+        // Read what the best of them say. Both halves hold only what can be read here (attachments, not tool results), so a
+        // key is skipped only when its content was deleted meanwhile; nothing past these is read.
         var wanted = merged.Take(MaxPassages * 2).ToList();
         var messageTexts = await passages.MessagesAsync(
                 [.. wanted.Where(k => k.StartsWith('m')).Select(k => MessageId.Parse(k[2..]))], cancellationToken)

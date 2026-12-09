@@ -23,14 +23,17 @@ public static partial class UiText
     public static string MeaningSearchLabel => T("Search by meaning", "语义检索");
     public static string MeaningSearchOff => T("Off: by keyword only", "关闭：只按关键词");
     public static string MeaningSearchHint => T(
-        "With an embedding model, searching summaries and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
-        "选了向量模型后，检索总结和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
+        "With an embedding model, searching summaries, conversations and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
+        "选了向量模型后，检索总结、会话和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
     public static string MeaningSearchSaveFailed => T("The model for search by meaning couldn’t be saved.", "语义检索的模型未能保存。");
 
-    /// <summary>What turning it on with a model elsewhere sends, asked before anything is sent (requirements §10.11.3, item 2).</summary>
+    /// <summary>
+    /// What turning it on with a model elsewhere sends, asked before anything is sent (requirements §10.11.3, items 2 and 3):
+    /// everything the index holds, which is summaries, conversations and attachments.
+    /// </summary>
     public static string MeaningSearchConsent(string connection, string host, long characters) => T(
-        $"{connection} ({host}) is not on this computer. To build the index, the text of all summaries and attachments in every workspace, about {Characters(characters)}, is sent there once. After that, each new piece of content and the words of each search are sent there.",
-        $"{connection}（{host}）不在这台电脑上。建立索引时，所有工作区的总结和附件的文字（约 {Characters(characters)}）会发送到那里一次；之后发送每段新内容和每次检索的词。");
+        $"{connection} ({host}) is not on this computer. To build the index, the text of all summaries, conversations and attachments in every workspace, about {Characters(characters)}, is sent there once. After that, each new piece of content and the words of each search are sent there.",
+        $"{connection}（{host}）不在这台电脑上。建立索引时，所有工作区的总结、会话和附件的文字（约 {Characters(characters)}）会发送到那里一次；之后发送每段新内容和每次检索的词。");
     public static string MeaningSearchTurnOn => T("Turn on", "开启");
     public static string MeaningSearchKeepOff => T("Cancel", "取消");
 
