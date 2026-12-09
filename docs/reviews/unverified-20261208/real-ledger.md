@@ -6,3 +6,4 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 
 | Step | Profile | Model | Requests | Input tokens | Output tokens | Price used | Cost USD | Running total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | default | deepseek-flash | 4 | 2,823 | 1,825 | 0.30 / 1.20 | 0.0030 | 0.0030 |

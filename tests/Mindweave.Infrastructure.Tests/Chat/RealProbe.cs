@@ -1,0 +1,144 @@
+using Mindweave.Application.Ai;
+using Mindweave.Application.Models;
+using Mindweave.Application.Tools;
+using Mindweave.Core.Conversations;
+using Mindweave.Core.Models;
+using Mindweave.Core.Runs;
+using Mindweave.Infrastructure.Ai;
+
+namespace Mindweave.Infrastructure.Tests.Chat;
+
+/// <summary>
+/// What the real-service probes of 2026-12-09 share (docs/reviews/unverified-20261208/real-plan.md): the profile from the
+/// environment <c>scripts/real-api.sh</c> sets, a harness on the real client, a report line, and the tokens every request of
+/// a harness used, for the cost ledger. Probes observe and report; their assertions are only what the check is about.
+/// </summary>
+internal static class RealProbe
+{
+    public static readonly string? Url = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_URL");
+    public static readonly string? Model = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_MODEL");
+    public static readonly string? Key = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_KEY");
+    public static readonly string? ProtocolName = Environment.GetEnvironmentVariable("MINDWEAVE_REAL_API_PROTOCOL");
+
+    public static ChatProtocol Protocol => ProtocolName switch
+    {
+        "messages" => ChatProtocol.Messages,
+        "responses" => ChatProtocol.Responses,
+        _ => ChatProtocol.ChatCompletions,
+    };
+
+    public static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public static void Gate(string? protocol = null) =>
+        Assert.SkipWhen(
+            Key is null || Url is null || Model is null || (protocol is not null && (ProtocolName ?? "chat_completions") != protocol),
+            $"Run through scripts/real-api.sh test{(protocol is null ? string.Empty : $" with a profile whose protocol is {protocol}")}.");
+
+    /// <summary>Billed cases of a probe that also has free ones run only when asked for.</summary>
+    public static bool Billed => Environment.GetEnvironmentVariable("MINDWEAVE_REAL_PROBE_BILLED") == "1";
+
+    public static IChatClient Client()
+    {
+        var http = new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan };
+        return new ProtocolChatClient(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()), new ResponsesClient(http, new ChatClientOptions()));
+    }
+
+    /// <summary>The capabilities the probes declare: tools and reasoning on, as Settings would set them for these models.</summary>
+    public static ModelCapabilities Capabilities(bool caching = false) =>
+        ModelCapabilities.DefaultsFor(Protocol) with { ToolCalls = true, ReasoningOutput = true, PromptCaching = caching };
+
+    public static async Task<ChatHarness> StartAsync(
+        IChatClient? client = null,
+        ModelCapabilities? capabilities = null,
+        int? maxOutputTokens = null,
+        int? contextWindow = null,
+        IReadOnlyList<ITool>? tools = null,
+        RunLimits? runLimits = null,
+        CacheLifetime? cacheLifetime = null,
+        string? key = null,
+        string? model = null)
+    {
+        Gate();
+        return await ChatHarness.StartAsync(
+            client: client ?? Client(),
+            tools: tools,
+            runLimits: runLimits,
+            model: new ModelSettingsInput("real", Url!, model ?? Model!, key ?? Key!, contextWindow, capabilities ?? Capabilities(), maxOutputTokens)
+            {
+                Protocol = Protocol,
+                CacheLifetime = cacheLifetime ?? CacheLifetime.OneHour,
+            });
+    }
+
+    public static async Task<(ConversationId Conversation, Message Answer)> AskAsync(ChatHarness h, ConversationId? conversation, string question, bool mustComplete = true)
+    {
+        var sent = conversation is { } id
+            ? await h.Conversations.AskAsync(id, question, Ct)
+            : await h.Conversations.StartAsync(h.Workspace, question, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        var answer = await h.WaitForAnswerAsync(sent.Answer!.Value, timeoutMs: 240_000);
+        if (mustComplete)
+        {
+            Assert.True(answer.State == MessageState.Complete, $"{answer.State}: {answer.ErrorKind} {answer.ErrorDetail}");
+        }
+
+        return (sent.Conversation, answer);
+    }
+
+    /// <summary>A line for the run's record: the test output and the file <c>MINDWEAVE_REAL_REPORT</c> names.</summary>
+    public static void Report(string line)
+    {
+        line = $"[{Model}] {line}";
+        TestContext.Current.SendDiagnosticMessage(line);
+        TestContext.Current.TestOutputHelper?.WriteLine(line);
+        if (Environment.GetEnvironmentVariable("MINDWEAVE_REAL_REPORT") is { Length: > 0 } file)
+        {
+            lock (typeof(RealProbe))
+            {
+                File.AppendAllText(file, line + Environment.NewLine);
+            }
+        }
+    }
+
+    public static string Short(string text, int length = 160) =>
+        (text.Length <= length ? text : text[..length] + "…").ReplaceLineEndings(" ");
+
+    /// <summary>
+    /// Every request the harness recorded, summed for the ledger: count, input and output tokens as the service reported them,
+    /// the cache's part, and how many requests reported nothing. Waits until background work (titles) has ended and the
+    /// records stop changing.
+    /// </summary>
+    public static async Task UsageAsync(ChatHarness h, string label)
+    {
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0, 240_000);
+        Task<string> ReadAsync() => h.Database.ReadAsync(
+            c =>
+            {
+                using var command = Sqlite.SqliteCommands.Command(c, null, """
+                    SELECT count(*), coalesce(sum(prompt_tokens), 0), coalesce(sum(completion_tokens), 0),
+                           coalesce(sum(cache_read_tokens), 0), coalesce(sum(cache_write_tokens), 0),
+                           coalesce(sum(prompt_tokens IS NULL), 0), coalesce(group_concat(outcome, ','), '')
+                    FROM ai_request;
+                    """);
+                using var reader = command.ExecuteReader();
+                reader.Read();
+                var outcomes = reader.GetString(6).Split(',', StringSplitOptions.RemoveEmptyEntries).GroupBy(o => o).Select(g => $"{g.Key} {g.Count()}");
+                return $"requests {reader.GetInt64(0)}, in {reader.GetInt64(1)}, out {reader.GetInt64(2)}, cache read {reader.GetInt64(3)}, cache written {reader.GetInt64(4)}, unreported {reader.GetInt64(5)}; {string.Join(", ", outcomes)}";
+            },
+            CancellationToken.None);
+        var last = await ReadAsync();
+        for (var i = 0; i < 20; i++)
+        {
+            await Task.Delay(250);
+            var now = await ReadAsync();
+            if (now == last && i >= 3)
+            {
+                break;
+            }
+
+            last = now;
+        }
+
+        Report($"USAGE {label}: {last}");
+    }
+}
