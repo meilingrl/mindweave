@@ -270,12 +270,13 @@ public class ConversationDeleteFlowTests
 
     /// <summary>
     /// D-050 (health check C4-6): the delete's own transaction fails with a storage error. Only a full disk drops the backup
-    /// made for it; after an I/O error or corruption it may be the only sound copy, so it stays.
+    /// made for it; after an I/O error or corruption it may be the only sound copy, so it stays. One dropped and one kept row
+    /// show the conversation delete follows <c>BackupBeforeDelete.Drops</c>; the corruption row lives in
+    /// <see cref="WorkspaceDeleteFlowTests"/>, which runs every kind against the same rule.
     /// </summary>
     [Theory]
     [InlineData(13, false)] // SQLITE_FULL
     [InlineData(10, true)] // SQLITE_IOERR
-    [InlineData(11, true)] // SQLITE_CORRUPT
     public async Task A_storage_error_in_the_delete_keeps_the_backup_unless_the_disk_is_full(int sqliteCode, bool kept)
     {
         await using var h = await ChatHarness.StartAsync();
