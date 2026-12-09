@@ -114,6 +114,52 @@ public sealed class DiagnosticPackageLeftOutTests : IDisposable
     }
 
     /// <summary>
+    /// Health check 1.0, finding P2-4: a local MCP server that echoes its calls to standard error. The question's text goes
+    /// to the server as a tool argument, the server prints it, and the app logs the line; the package must still hold no
+    /// conversation text. What a server wrote to standard error is left out of the package, and stays in the local log. The
+    /// same goes for the lines the MCP library adds to a failed start's reason.
+    /// </summary>
+    [Fact]
+    public async Task Conversation_text_a_local_MCP_server_echoes_to_standard_error_is_in_no_file_of_the_package()
+    {
+        const string Marker = "QUARTZ-MARKER-5512";
+        const string BrokenLine = "fatal: cannot start";
+        await using var h = await ChatHarness.StartAsync();
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 " + Marker, Ct);
+        await h.SettleAsync(sent.Conversation);
+        var server = await h.Mcp.AddAsync(Mindweave.Testing.FakeMcp.Command("notes", flags: ["--stderr-calls"]), Ct);
+        var broken = await h.Mcp.AddAsync(Mindweave.Testing.FakeMcp.Command("broken", flags: ["--exit-at-start"]), Ct);
+
+        // The app's own manager with the app's own file logger: the model calls echo with the question's words; a second
+        // server prints a line and exits as it starts.
+        using (var log = new LoggerFactory([new FileLoggerProvider(h.Paths.LogDirectory, TimeProvider.System, h.Secrets)]))
+        {
+            await using var manager = new McpServerManager(h.Get<IMcpConnector>(), h.Mcp, ChatHarness.TestMcpOptions, h.Get<IClock>(), log.CreateLogger<McpServerManager>());
+            var tools = await manager.StartAsync(server.Id, Ct);
+            var echo = await h.Mcp.EnableToolAsync(server.Id, tools.Single(t => t.Name == "echo"), Ct);
+            server = (await h.Mcp.GetAsync(server.Id, Ct))!;
+            await manager.CallAsync(server, echo, System.Text.Json.JsonSerializer.SerializeToElement(new { text = Marker }), Ct);
+            await ChatHarness.UntilAsync(() => manager.StatusOf(server.Id).StandardError.Any(l => l.Contains(Marker, StringComparison.Ordinal)), 10_000);
+            await Assert.ThrowsAsync<McpServerException>(() => manager.StartAsync(broken.Id, Ct));
+        }
+
+        var local = string.Concat(Directory.GetFiles(h.Paths.LogDirectory).Select(File.ReadAllText));
+        Assert.Contains("MCP server notes (stderr): call echo: " + Marker, local, StringComparison.Ordinal);
+        Assert.Contains("stderr tail:", local, StringComparison.OrdinalIgnoreCase);
+
+        var entries = Read(await SaveAsync(h, new DiagnosticChoice()));
+
+        var logs = string.Concat(entries.Where(e => e.Key.StartsWith("logs/", StringComparison.Ordinal)).Select(e => e.Value));
+        Assert.Contains("MCP server notes (stderr): [left out]", logs, StringComparison.Ordinal);
+        Assert.Contains("MCP server broken could not start", logs, StringComparison.Ordinal);
+        foreach (var (name, text) in entries)
+        {
+            Assert.False(text.Contains(Marker, StringComparison.Ordinal), $"{name} holds conversation text:\n{text}");
+            Assert.False(text.Contains(BrokenLine, StringComparison.Ordinal), $"{name} holds what a server wrote to standard error:\n{text}");
+        }
+    }
+
+    /// <summary>
     /// What the app writes no longer names these, but a log can hold lines written before, and the run loop logs a failed
     /// tool with its exception. The package masks a known server's command line in every entry about MCP, leaves other
     /// text alone, and, with hosts left out, replaces the host of every address.

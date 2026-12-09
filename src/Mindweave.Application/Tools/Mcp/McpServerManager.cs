@@ -564,6 +564,10 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
         public McpServerStatus Status() => new(State, Error, [.. StandardError], Connection is null ? null : Tools);
     }
 
+    /// <summary>
+    /// The diagnostic package finds these lines by this shape and leaves their text out, and keeps the note below by its words
+    /// (<see cref="DiagnosticPackageService"/>): a change here is a change there.
+    /// </summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "MCP server {Server} (stderr): {Line}")]
     private static partial void LogStandardError(ILogger logger, string server, string line);
 

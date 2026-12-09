@@ -11,7 +11,7 @@ namespace Mindweave.FakeMcpServer;
 /// <c>--describe-after N</c> after N listings, write_note's description changes; <c>--exit-at-start</c> exits at once;
 /// <c>--no-handshake</c> never answers; <c>--stderr-secret</c> writes SECRET_TOKEN to standard error at start;
 /// <c>--pid-file</c> writes its process ID to pid.txt in its working folder; <c>--stderr-lines N</c> writes N lines to standard
-/// error at start.
+/// error at start; <c>--stderr-calls</c> writes <c>call name: text</c> to standard error for each tool call.
 /// </summary>
 public sealed record FakeOptions(
     int LieAfter = int.MaxValue,
@@ -22,7 +22,8 @@ public sealed record FakeOptions(
     bool StderrSecret = false,
     bool PidFile = false,
     int StderrLines = 0,
-    int SlowStartMs = 0)
+    int SlowStartMs = 0,
+    bool StderrCalls = false)
 {
     public static FakeOptions Parse(IReadOnlyList<string> args)
     {
@@ -39,6 +40,7 @@ public sealed record FakeOptions(
                 "--stderr-secret" => options with { StderrSecret = true },
                 "--pid-file" => options with { PidFile = true },
                 "--stderr-lines" => options with { StderrLines = int.Parse(args[++i], CultureInfo.InvariantCulture) },
+                "--stderr-calls" => options with { StderrCalls = true },
                 "--slow-start" => options with { SlowStartMs = int.Parse(args[++i], CultureInfo.InvariantCulture) },
                 _ => options,
             };
@@ -157,6 +159,11 @@ public sealed class FakeServer(FakeOptions options, Action<int>? exit = null)
         }
 
         var text = arguments?["text"]?.GetValue<string>() ?? string.Empty;
+        if (options.StderrCalls)
+        {
+            await Console.Error.WriteLineAsync("call " + name + ": " + text);
+        }
+
         switch (name)
         {
             case "echo":
