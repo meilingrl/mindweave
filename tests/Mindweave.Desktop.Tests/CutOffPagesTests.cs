@@ -86,16 +86,6 @@ public class CutOffPagesTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
-    public Task Conversation(Look language) => InAsync(language, async (app, window, whole) =>
-    {
-        var page = await UiPointsGalleryTests.AskWithSourcesAsync(app, window);
-        page.Messages[1].ToggleCitationsCommand.Execute(null);
-        page.Messages[1].ToggleActivityCommand.Execute(null);
-        await whole("conversation");
-    });
-
-    [AvaloniaTheory]
-    [MemberData(nameof(Looks))]
     public Task Summary(Look language) => InAsync(language, async (app, window, whole) =>
     {
         var seed = await GalleryTests.SeedAsync(app, summaries: true);
@@ -381,6 +371,10 @@ public class CutOffPagesTests
         await whole("longest-archived");
     });
 
+    /// <summary>
+    /// The conversation page's scene: an answer with its citations and activity open, its first source at its longest beside
+    /// one of usual length, then the statistics page with the longest tool name.
+    /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
     public Task Longest_source_and_tool(Look language) => InAsync(language, async (app, window, whole) =>
