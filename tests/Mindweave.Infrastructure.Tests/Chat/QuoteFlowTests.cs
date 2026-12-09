@@ -199,6 +199,33 @@ public sealed class QuoteFlowTests : IDisposable
         Assert.Equal("Why [1]?", arrived.Text);
     }
 
+    /// <summary>
+    /// Health 1.0 P2-2: a quote's anchor has no size check on the way in, while the readers refuse an anchor over
+    /// <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. A sent question must not make the manual backup unreadable: the
+    /// quote travels with its text and its answer, without the anchor.
+    /// </summary>
+    [Fact]
+    public async Task A_quote_with_a_long_anchor_does_not_make_the_manual_backup_unreadable()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (id, answer) = await StartAsync(h);
+        var quote = new QuoteBlock(0, "a gauge of 1435 mm", null)
+        {
+            Passage = new QuotedPassage(answer.Id, 0, new string('x', Core.Branches.BranchRules.MaxAnchorLength + 1), 1, "test-profile"),
+        };
+        await AskAsync(h, id, new Question("Why [1]?") { Quotes = [quote] }, "Because of carts.");
+        var backups = ManualBackupFlowTests.Backups(h, Infrastructure.ManualBackup.ManualBackupReader.ReadBackAsync);
+        var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
+        var path = Path.Combine(_dir, "long.mwbackup");
+
+        var saved = await backups.SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+
+        Assert.True(saved.NotReadBack is null, $"{saved.NotReadBack}: {saved.ReadBackReason}");
+        var read = await new Infrastructure.ManualBackup.ManualBackupReader().ReadAsync(path, Ct);
+        var kept = read.File!.Workspaces.SelectMany(w => w.Conversations).SelectMany(c => c.Content?.Messages ?? []).SelectMany(m => m.Stored?.Blocks ?? []).OfType<QuoteBlock>().Single();
+        Assert.Equal(("a gauge of 1435 mm", answer.Id, ""), (kept.Text, kept.Passage!.Message, kept.Passage.AnchorJson));
+    }
+
     /// <summary>D-054: the quotes in a conversation's input box survive quitting, in order, with their notes and passages.</summary>
     [Fact]
     public async Task A_composers_quotes_are_kept_in_order_and_replaced_whole()

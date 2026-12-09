@@ -97,7 +97,10 @@ internal static class ExchangeJson
     /// <summary>
     /// Writes a quote's fields into the object being written, in the form <see cref="Quote(JsonElement)"/> reads. A picture quote
     /// names its picture only <paramref name="withPicture"/> (a manual backup, which carries the material); elsewhere (a shared
-    /// file) it is its recognized text, or a line that says a picture was left out.
+    /// file) it is its recognized text, or a line that says a picture was left out. A passage's anchor over the readers' limit
+    /// (<see cref="Passage"/>) travels empty: a quote's anchor, unlike a branch's, is not checked when it is sent, and one such
+    /// quote would make the whole file unreadable (health 1.0 P2-2). The quote keeps its text and its answer; going to it falls
+    /// back to the answer, as for any anchor that cannot be used.
     /// </summary>
     public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote, bool withPicture = false)
     {
@@ -139,7 +142,7 @@ internal static class ExchangeJson
             json.WriteStartObject("anchor");
             json.WriteNumber("version", passage.AnchorFormatVersion);
             json.WriteString("profile", passage.RenderProfile);
-            json.WriteString("data", passage.AnchorJson);
+            json.WriteString("data", passage.AnchorJson.Length <= Core.Branches.BranchRules.MaxAnchorLength ? passage.AnchorJson : string.Empty);
             json.WriteEndObject();
             json.WriteEndObject();
         }
