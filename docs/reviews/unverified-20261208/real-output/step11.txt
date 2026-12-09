@@ -1,0 +1,19 @@
+=== step step11, profile dashscope, filter RealStableStartProbe, protocol from profile, 2026-12-09T13:36:43Z, exit 0, 19 s
+--- report lines
+[qwen4-max] stable start: '用两三句话说说潮汐锁定是什么。': prompt 223, read from cache 0, output 122 | '月球为什么总是同一面朝向地球？用两三句话回答。': prompt 350, read from cache 0, output 163 | '水星也被潮汐锁定了吗？用两三句话回答。': prompt 461, read from cache 256, output 263
+[qwen4-max] USAGE stable start: requests 4, in 1216, out 639, cache read 256, cache written 0, unreported 0; completed 4
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:02.16]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.51]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.60]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:18.10]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealStableStartProbe.Later_questions_read_the_stable_start_from_the_cache [15 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 18.2818 Seconds
+

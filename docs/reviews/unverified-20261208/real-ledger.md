@@ -18,3 +18,4 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 | 8 | anthropic (relay, chat_completions) | claude-sonnet-5-5 | 11, all refused (HTTP 403 GROUP_DELETED), 10 in the run and 1 in a retry | 0 | 0 | 3.00 / 15.00 | 0.0000 | 0.0612 |
 | 9 | claude-official (messages) | claude-opus-5-5 | 1, refused (HTTP 401) | 0 | 0 | 4.00 / 20.00 | 0.0000 | 0.0612 |
 | 10 | anthropic (relay; messages, then chat_completions for the model list) | claude-sonnet-5-5 | 3, all refused (HTTP 404 twice over Messages, HTTP 403 for the model list) | 0 | 0 | 3.00 / 15.00 | 0.0000 | 0.0612 |
+| 11 | dashscope | qwen4-max | 4 | 1,216 | 639 | 15.00 / 75.00 (unknown-model rate) | 0.0662 | 0.1274 |
