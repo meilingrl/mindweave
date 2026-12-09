@@ -8,3 +8,5 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | default | deepseek-flash | 4 | 2,823 | 1,825 | 0.30 / 1.20 | 0.0030 | 0.0030 |
 | 2 | default | deepseek-flash | 17 (14 reported; about 3 in a first personal-note run whose test stopped before it read the counts, estimated high at 2,000 in / 1,500 out; 2 cases failed at the TLS handshake before any request, not billed) | 10,955 | 5,029 | 0.30 / 1.20 | 0.0093 | 0.0123 |
+| 3 | default | deepseek-flash | 5 (2 refused) | 588 | 532 | 0.30 / 1.20 | 0.0008 | 0.0131 |
+| 3 | claude-official, kimi, glm, dashscope | claude-opus-5-5, kimi-k3.1-pro, glm-5.3, qwen4-max | 11, all refused (HTTP 401, 400 or 404) | 0 | 0 | — | 0.0000 | 0.0131 |
