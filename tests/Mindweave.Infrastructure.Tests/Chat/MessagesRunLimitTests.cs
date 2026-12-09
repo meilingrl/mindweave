@@ -73,6 +73,24 @@ public class MessagesRunLimitTests
         Assert.Equal("瓦特改良了蒸汽机。", answer.Text);
     }
 
+    /// <summary>Every tool of the run is withdrawn after three failures in a row and no limit is reached; the next request still keeps the tool history.</summary>
+    [Fact]
+    public async Task A_run_on_Messages_whose_every_tool_is_withdrawn_answers_from_the_results_it_has()
+    {
+        // {"part": 1} has no query, so search_attachments fails each time and is withdrawn after the third call.
+        var service = new MessagesService { ToolInput = "{\"part\": 1}" };
+        using var http = new HttpClient(service);
+        await using var h = await ChatHarness.StartAsync(client: Client(http), model: Claude);
+
+        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+
+        Assert.True(
+            answer.State == MessageState.Complete,
+            $"The answer ended as {answer.State}: {answer.ErrorKind} {answer.ErrorDetail}\nRequests of the run, in order:\n{service.Log()}");
+        Assert.Equal("瓦特改良了蒸汽机。", answer.Text);
+        Assert.DoesNotContain(service.Runs, r => r.Status == 400);
+    }
+
     private static ProtocolChatClient Client(HttpClient http) =>
         new(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()));
 
@@ -95,6 +113,9 @@ public class MessagesRunLimitTests
 
         /// <summary>The model answers once the request carries this many tool results; null: it searches whenever it may.</summary>
         public int? AnswersAfterResults { get; init; }
+
+        /// <summary>The input of each tool call the model makes.</summary>
+        public string ToolInput { get; init; } = "{\"query\":\"蒸汽机\"}";
 
         /// <summary>The requests that belong to a run (they define tools or carry tool blocks), in order.</summary>
         public List<(bool DefinesTools, int ToolUses, int ToolResults, int Status)> Runs { get; } = [];
@@ -147,7 +168,7 @@ public class MessagesRunLimitTests
                 return Stream(
                     """{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}""",
                     "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_" + id + "\",\"name\":\"search_attachments\",\"input\":{}}}",
-                    """{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"蒸汽机\"}"}}""",
+                    "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":" + JsonValue.Create(ToolInput).ToJsonString() + "}}",
                     """{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":30}}""",
                     """{"type":"message_stop"}""");
             }
