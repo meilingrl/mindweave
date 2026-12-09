@@ -21,11 +21,13 @@ public class ThirdPartyNoticesTests
     }
 
     /// <summary>
-    /// Every package the desktop app restores has a section at the version it restores (health check 2026-12-08, P6-4):
-    /// a package added or raised without running the script would otherwise ship with no notice or an old one.
+    /// The package sections are the packages the desktop app restores, each at the version it restores (health check
+    /// 2026-12-08, P6-4): a package added or raised without running the script would otherwise ship with no notice or an
+    /// old one, and a package dropped would keep a notice for a library the app no longer ships. The sections that are not
+    /// packages are the preamble, the files kept in the repository (KaTeX) and the standard licence texts.
     /// </summary>
     [Fact]
-    public void Every_restored_package_has_a_section_at_its_version()
+    public void The_package_sections_are_the_restored_packages_at_their_versions()
     {
         var assets = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop", "obj", "project.assets.json");
         if (!File.Exists(assets))
@@ -34,14 +36,19 @@ public class ThirdPartyNoticesTests
         }
 
         using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(assets));
-        var heads = Sections().Select(section => section.Split('\n')[0]).ToHashSet(StringComparer.Ordinal);
-        var missing = json.RootElement.GetProperty("libraries").EnumerateObject()
+        var packages = json.RootElement.GetProperty("libraries").EnumerateObject()
             .Where(library => library.Value.GetProperty("type").GetString() == "package")
             .Select(library => library.Name.Replace('/', ' '))
-            .Where(package => !heads.Contains(package))
-            .ToList();
-        Assert.True(missing.Count == 0,
-            "No section at this version (run python3 scripts/third-party-notices.py): " + string.Join(", ", missing));
+            .ToHashSet(StringComparer.Ordinal);
+        var heads = Sections().Skip(1).Select(section => section.Split('\n')[0])
+            .Where(head => !head.StartsWith("KaTeX ", StringComparison.Ordinal)
+                           && !head.StartsWith("Standard licence text: ", StringComparison.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
+        const string Run = " (run python3 scripts/third-party-notices.py): ";
+        var missing = packages.Where(package => !heads.Contains(package)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0, "No section at this version" + Run + string.Join(", ", missing));
+        var extra = heads.Where(head => !packages.Contains(head)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(extra.Count == 0, "A section for no restored package" + Run + string.Join(", ", extra));
     }
 
     [Theory]
