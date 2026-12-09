@@ -14,7 +14,7 @@
 | [0.7.0 前的健康检查](health-0.7/README.md) | 按 [设计](../history/design/health-check-0.7.md) 进行：六项承诺各自贯穿所有层的审查、四个视角的代码审查、事实表与每条发现的复现或反驳（英文） |
 | [大数据性能测量 2026-12-07](perf-20261207/README.md) | 大工作区、长对话、长回答与按意思搜索的测量，侧栏与消息行两处修正的前后数字，查询计划审计（英文） |
 | [智能体调优与真实服务检查 2026-12-07](agent-tuning-20261207/README.md) | 0.8.x：各服务在 Chat Completions 上的图片与工具、真实 MCP 服务器、deepseek-flash 的运行评测与运行说明 6：报告、数字、费用与发现（英文） |
-| [未验证项分组 2026-12-08](unverified-20261208/items.md) | `STATUS.md`（`0bb7a90`）“Not verified yet”一节拆成的 153 个单项，各归一组：Mac 上的自动测试、真实 macOS 窗口、真实模型或嵌入服务、只有你或 Windows／Linux 硬件（英文） |
+| [未验证项清查 2026-12-08](unverified-20261208/README.md) | `STATUS.md`（`0bb7a90`）“Not verified yet”一节拆成的 156 个单项，各归一组；Mac 上自动测试一组的结果（新增测试 13、已有覆盖 10、受阻 5），真实 macOS 窗口的手测清单、真实服务的命令清单、给 Windows 测试者的信箱任务（未发送）和只有你能做的项；合并时可移出的条目（英文） |
 
 现行行为以 [需求](../requirements.md) 和 [架构](../architecture.md) 为准。
 
