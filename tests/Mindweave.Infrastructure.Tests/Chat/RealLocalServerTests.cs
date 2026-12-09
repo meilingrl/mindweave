@@ -17,8 +17,8 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// "Add a server on this computer" entry fills in, and the capabilities and context the server itself reports. Opt-in:
 /// <c>MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b dotnet test --filter
 /// "Category=RealApi&amp;FullyQualifiedName~RealLocalServer"</c>. A local server is free; no key is read or sent.
-/// Checks of the unverified sweep of 2026-12-08: connections-0.6.42-2, reasoning-0.8.21-1 and -2, and which protocols the
-/// server speaks.
+/// Checks of the unverified sweep of 2026-12-08: connections-0.6.42-2, reasoning-0.8.21-1 and -2, which protocols the
+/// server speaks, and agent-0.8.18-1 (a long branch on a strict chat template, llama.cpp with <c>--jinja</c>).
 /// </summary>
 [Trait("Category", "RealApi")]
 public class RealLocalServerTests
@@ -205,6 +205,105 @@ public class RealLocalServerTests
         Assert.True(outcomes[ChatProtocol.ChatCompletions], "Chat Completions did not answer.");
     }
 
+    /// <summary>
+    /// agent-0.8.18-1 (low finding ai-client-8): a long branch on a server whose chat template takes a system message only
+    /// first (llama.cpp with <c>--jinja</c> and a Qwen3.5 template, which raises "System message must be at the beginning").
+    /// A small declared window makes the planner summarize: the parent's older turns, then the branch's own older runs, which
+    /// stand after the parent's source answer, so the product's turns carry a system summary in the middle. Two questions need
+    /// the tool, so their run's later requests carry tool steps after the summaries. Every request the product sends (answers,
+    /// summaries, titles) must be taken by the server. Last, a control: one of those requests in the shape sent before 0.8.18
+    /// (the system summary in place) must be refused by the same server, or the check proves nothing.
+    /// The server needs a context of at least 16,384: <c>llama-server --jinja -c 16384</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template()
+    {
+        Gate();
+        const int window = 8_000;
+        var capture = new Capture();
+        var http = Http(capture);
+        var recorder = new Recorder(new ProtocolChatClient(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()), new ResponsesClient(http, new ChatClientOptions())));
+        var tool = new RecordingYearTool();
+        await using var h = await ChatHarness.StartAsync(
+            client: recorder,
+            tools: [tool],
+            model: new ModelSettingsInput("local", Url!, Model!, null, window, ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true }));
+
+        var states = new List<string?>();
+        async Task<(ConversationId Conversation, Message Answer)> Ask(ConversationId? conversation, string question)
+        {
+            var sent = conversation is { } id ? await h.Conversations.AskAsync(id, question, Ct) : await h.Conversations.StartAsync(h.Workspace, question, Ct);
+            Assert.True(sent.Accepted, sent.Rejection?.ToString());
+            var answer = await h.WaitForAnswerAsync(sent.Answer!.Value, timeoutMs: 900_000);
+            var compressed = await h.Summaries.CompressedAnswersAsync(sent.Conversation, Ct);
+            Report($"asked '{Short(question)}': {answer.State}, {answer.Text.Length} chars, compressed {compressed.Contains(answer.Id)}, requests so far {capture.Bodies.Count} {answer.ErrorKind} {answer.ErrorDetail}");
+            states.Add(answer.State == MessageState.Complete ? null : $"'{Short(question)}': {answer.State} {answer.ErrorKind} {answer.ErrorDetail}");
+            return (sent.Conversation, answer);
+        }
+
+        var (root, _) = await Ask(null, "In about 350 words, describe how the boilers of early steam locomotives worked.");
+        await Ask(root, "In about 350 words, describe the Rainhill Trials of 1829.");
+        var (_, source) = await Ask(root, "In about 350 words, describe how early railways changed coal transport.");
+
+        var quote = source.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).First(l => l.Length >= 40 && !l.StartsWith('#'));
+        quote = quote[..Math.Min(quote.Length, 120)];
+        var branch = await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(source, quote), Ct);
+        Assert.True(branch.Accepted, branch.Rejection?.ToString());
+        var child = branch.Child;
+        await Ask(child, "In about 350 words, explain this passage in more detail.");
+        await Ask(child, "In about 350 words, compare canal and railway costs for coal in that period.");
+        await Ask(child, "In about 350 words, describe the miners and wagon drivers whose work changed.");
+        await Ask(child, "Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year and one sentence about it.");
+        await Ask(child, "In about 350 words, describe how coal prices in cities changed.");
+        var (_, last) = await Ask(child, "Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.");
+
+        // What the product built (before the adapter) and what crossed the wire.
+        var requests = recorder.Requests.ToList();
+        var answers = requests.Where(Testing.FakeChatClient.IsAnswer).ToList();
+        string Kind(ChatRequest r) => Testing.FakeChatClient.IsAnswer(r) ? "answer" : Testing.FakeChatClient.IsSummary(r) ? "context summary" : Testing.FakeChatClient.IsTitle(r) ? "title" : "other";
+        Report($"product requests by kind: {string.Join(", ", requests.GroupBy(Kind).Select(g => $"{g.Key} x{g.Count()}"))}");
+        foreach (var (request, output) in recorder.Requests.Zip(recorder.Outputs).Where(p => !Testing.FakeChatClient.IsAnswer(p.First)))
+        {
+            Report($"{Kind(request)}: asked at most {request.Model.MaxOutputTokens} tokens; replied {output.Text.Length} chars, cut off {output.Truncated}, '{Short(output.Text)}'");
+        }
+
+        Report($"answers that did not complete: {string.Join("; ", states.OfType<string>())}");
+        int Middle(ChatRequest r) => r.Turns.SkipWhile(t => t.Role == ChatRole.System).Count(t => t.Role == ChatRole.System);
+        var withMiddle = answers.Where(r => Middle(r) > 0).ToList();
+        var withBoth = withMiddle.Where(r => r.Turns.Any(t => t.Role == ChatRole.Tool)).ToList();
+        var statuses = capture.Statuses.GroupBy(s => (int)s).Select(g => $"HTTP {g.Key} x{g.Count()}");
+        var wireMiddle = capture.Bodies.Where(b => b.Contains("\"messages\"", StringComparison.Ordinal)).Count(b =>
+            JsonNode.Parse(b)!["messages"]!.AsArray().OfType<JsonObject>().Skip(1).Any(m => (string?)m["role"] == "system"));
+        Report($"product requests {requests.Count} ({answers.Count} answers, {requests.Count - answers.Count} others: summaries, titles); answers with a system summary in the middle before the adapter {withMiddle.Count} (most {(withMiddle.Count == 0 ? 0 : withMiddle.Max(Middle))}), of them with tool steps {withBoth.Count}; tool calls {tool.Calls}");
+        Report($"on the wire: {capture.Bodies.Count} requests, {string.Join(", ", statuses)}; bodies with a system message after the first {wireMiddle}");
+        foreach (var (status, error) in capture.Statuses.Zip(capture.Errors).Where(p => p.First != System.Net.HttpStatusCode.OK))
+        {
+            Report($"refused: HTTP {(int)status}: {Short(error ?? string.Empty)}");
+        }
+
+        Report($"last answer: '{Short(last.Text)}'");
+        Assert.All(states, s => Assert.Null(s));
+        Assert.All(capture.Statuses, s => Assert.Equal(System.Net.HttpStatusCode.OK, s));
+        Assert.Equal(0, wireMiddle);
+        Assert.True(tool.Calls > 0, "The tool was not called.");
+        Assert.NotEmpty(withMiddle);
+        Assert.NotEmpty(withBoth);
+
+        // Control: the request with the most summaries in the middle and no tool turns, in the shape sent before 0.8.18.
+        var old = withMiddle.Where(r => r.Turns.All(t => t.Role != ChatRole.Tool && t.ToolCalls is null)).MaxBy(Middle) ?? withMiddle.MaxBy(Middle)!;
+        var messages = new JsonArray([.. old.Turns.Where(t => t.Role != ChatRole.Tool && t.ToolCalls is null).Select(t => (JsonNode)new JsonObject
+        {
+            ["role"] = t.Role switch { ChatRole.System => "system", ChatRole.User => "user", _ => "assistant" },
+            ["content"] = t.Content,
+        })]);
+        var body = new JsonObject { ["model"] = Model, ["max_tokens"] = 1, ["messages"] = messages };
+        using var raw = Http();
+        using var control = await raw.PostAsync(Url!.TrimEnd('/') + "/chat/completions", new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json"), Ct);
+        var said = await control.Content.ReadAsStringAsync(Ct);
+        Report($"control, the old shape ({messages.Count} messages, roles {string.Join(" ", messages.Select(m => (string?)m!["role"]))}): HTTP {(int)control.StatusCode}: {Short(said)}");
+        Assert.False(control.IsSuccessStatusCode, "The server took the old shape too, so this check shows nothing about the fix.");
+    }
+
     private static ModelSnapshot Snapshot(ChatProtocol protocol = ChatProtocol.ChatCompletions) => new(
         "local", Url!, protocol, Model!, "local", 8_192,
         ModelCapabilities.DefaultsFor(protocol) with { ToolCalls = true, ReasoningOutput = true });
@@ -266,11 +365,29 @@ public class RealLocalServerTests
 
         public List<System.Net.HttpStatusCode> Statuses { get; } = [];
 
+        /// <summary>The body of each refused response, null for an accepted one.</summary>
+        public List<string?> Errors { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Bodies.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
+            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
             var response = await base.SendAsync(request, cancellationToken);
-            Statuses.Add(response.StatusCode);
+            string? error = null;
+            if (!response.IsSuccessStatusCode)
+            {
+                error = await response.Content.ReadAsStringAsync(cancellationToken);
+                var type = response.Content.Headers.ContentType;
+                response.Content = new StringContent(error);
+                response.Content.Headers.ContentType = type;
+            }
+
+            lock (Bodies)
+            {
+                Bodies.Add(body);
+                Statuses.Add(response.StatusCode);
+                Errors.Add(error);
+            }
+
             return response;
         }
     }
@@ -281,16 +398,69 @@ public class RealLocalServerTests
 
         public System.Collections.Concurrent.ConcurrentQueue<string> KeysSent { get; } = new();
 
+        /// <summary>What each request got back, in the order of <see cref="Requests"/>.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<Output> Outputs { get; } = new();
+
         public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
         {
-            Requests.Enqueue(request);
+            var output = new Output();
+            lock (Requests)
+            {
+                Requests.Enqueue(request);
+                Outputs.Enqueue(output);
+            }
+
             KeysSent.Enqueue(apiKey);
-            return inner.StreamAsync(request, apiKey, cancellationToken);
+            return Watch(inner.StreamAsync(request, apiKey, cancellationToken), output);
+        }
+
+        private static async IAsyncEnumerable<ChatStreamEvent> Watch(IAsyncEnumerable<ChatStreamEvent> events, Output output)
+        {
+            await foreach (var item in events)
+            {
+                switch (item)
+                {
+                    case ChatStreamEvent.TextDelta d:
+                        output.Append(d.Text);
+                        break;
+                    case ChatStreamEvent.Completed c:
+                        output.Truncated = c.Truncated;
+                        break;
+                }
+
+                yield return item;
+            }
         }
 
         public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken) => inner.ListModelsAsync(baseUrl, apiKey, cancellationToken);
 
         public Task<ModelDetails?> DescribeModelAsync(string baseUrl, string apiKey, string model, CancellationToken cancellationToken) => inner.DescribeModelAsync(baseUrl, apiKey, model, cancellationToken);
+    }
+
+    private sealed class Output
+    {
+        private readonly System.Text.StringBuilder _text = new();
+
+        public string Text
+        {
+            get
+            {
+                lock (_text)
+                {
+                    return _text.ToString();
+                }
+            }
+        }
+
+        public bool? Truncated { get; set; }
+
+        public void Append(string text)
+        {
+            lock (_text)
+            {
+                _text.Append(text);
+            }
+        }
     }
 
     private sealed class RecordingYearTool : ITool
