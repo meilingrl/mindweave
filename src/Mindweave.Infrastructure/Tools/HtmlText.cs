@@ -357,16 +357,26 @@ internal static class HtmlText
             }
         }
 
+        // The tokens from the last h1 tried up to blankTo hold no text. An h1 is tried only on the tokens after them, so
+        // nested h1s and the overlapping windows of unclosed ones cost one pass, not the square of their count.
+        var blankTo = 0;
         for (var i = 0; i < tokens.Count; i++)
         {
             if (tokens[i].Kind == Kind.Start && tokens[i].Name == "h1")
             {
                 var end = match[i] < 0 ? Math.Min(tokens.Count, i + 50) : match[i];
-                var heading = Collapse(Render(tokens, match, i + 1, end, skipRemoved: false));
-                if (heading.Length > 0)
+                var from = Math.Max(i + 1, blankTo);
+                if (from >= end)
                 {
-                    return Short(heading);
+                    continue;
                 }
+
+                if (Collapse(Render(tokens, match, from, end, skipRemoved: false)).Length > 0)
+                {
+                    return Short(Collapse(Render(tokens, match, i + 1, end, skipRemoved: false)));
+                }
+
+                blankTo = end;
             }
         }
 
@@ -399,7 +409,7 @@ internal static class HtmlText
         return builder.ToString();
     }
 
-    /// <summary>The longest <c>article</c> with enough text, else the longest such <c>main</c>, else the whole page.</summary>
+    /// <summary>The longest outermost <c>article</c> with enough text, else the longest such <c>main</c>, else the whole page.</summary>
     private static string MainText(List<Token> tokens, int[] match)
     {
         string? best = null;
@@ -423,7 +433,11 @@ internal static class HtmlText
         return Render(tokens, match, 0, tokens.Count, skipRemoved: true);
     }
 
-    /// <summary>Matched start tags of <paramref name="name"/> that are not inside a dropped element.</summary>
+    /// <summary>
+    /// Matched start tags of <paramref name="name"/> that are not inside a dropped element nor inside another of the same
+    /// name. The outer one holds all of the inner one's text, so the inner one would not be kept anyway, and nesting costs
+    /// one pass, not its square.
+    /// </summary>
     private static List<int> VisibleStarts(List<Token> tokens, int[] match, string name)
     {
         var starts = new List<int>();
@@ -441,6 +455,7 @@ internal static class HtmlText
                 if (token.Name == name)
                 {
                     starts.Add(i);
+                    i = match[i];
                 }
             }
         }

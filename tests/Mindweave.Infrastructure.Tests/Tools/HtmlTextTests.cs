@@ -17,6 +17,9 @@ public class HtmlTextTests
         Assert.Equal("Steam & power", HtmlText.Extract("<title>\n Steam &amp; power </title><h1>Heading</h1>", Page).Title);
         Assert.Equal("OG title", HtmlText.Extract("<title> </title><meta property=\"og:title\" content=\"OG title\"><h1>Heading</h1>", Page).Title);
         Assert.Equal("The heading", HtmlText.Extract("<body><header><h1>The <em>heading</em></h1></header><p>x</p></body>", Page).Title);
+        Assert.Equal("Second", HtmlText.Extract("<h1><h1> </h1></h1><h1>Second</h1>", Page).Title);
+        var breaks = string.Concat(Enumerable.Repeat("<br>", 30)); // Unclosed h1s are read 50 tokens on: these windows overlap.
+        Assert.Equal("Late", HtmlText.Extract("<h1>" + breaks + "<h1>" + breaks + "Late", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<p>no title at all</p>", Page).Title);
     }
 
@@ -166,5 +169,20 @@ public class HtmlTextTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
         Assert.Contains("Paragraph text & more link", text, StringComparison.Ordinal);
         Assert.Single(links);
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData("article")]
+    [InlineData("h1")]
+    public void Deeply_nested_elements_finish_quickly(string name)
+    {
+        const int Depth = 30_000; // under 0.5 MB, a tenth of the size limit
+        var html = string.Concat(Enumerable.Repeat($"<{name}>", Depth)) + string.Concat(Enumerable.Repeat($"</{name}>", Depth));
+        var watch = Stopwatch.StartNew();
+
+        HtmlText.Extract(html, Page);
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
     }
 }
