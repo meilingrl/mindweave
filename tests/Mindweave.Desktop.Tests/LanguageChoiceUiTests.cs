@@ -63,8 +63,9 @@ public class LanguageChoiceUiTests
         }
     }
 
+    /// <summary>Choosing on the first step rebuilds it in the new language, and the keyboard stays on the choice (review M5).</summary>
     [AvaloniaFact]
-    public async Task Choosing_on_onboarding_rebuilds_the_first_step()
+    public async Task Choosing_on_onboarding_rebuilds_the_first_step_and_keeps_the_focus()
     {
         try
         {
@@ -91,6 +92,15 @@ public class LanguageChoiceUiTests
             Assert.True(Find<RadioButton>(window, "OnboardingEnglish").IsChecked);
             Screenshots.Capture(window, "language-04-onboarding-en");
             Assert.Equal("en", File.ReadAllText(Path.Combine(app.Paths.DataDirectory, "language")).Trim());
+
+            // Review M5: after the rebuild the keyboard is where it was, on the language chosen, not on Next.
+            await UiWait.UntilAsync(() =>
+            {
+                window.UpdateLayout();
+                return Find<RadioButton>(window, "OnboardingEnglish").IsFocused;
+            });
+            Assert.True(Find<RadioButton>(window, "OnboardingEnglish").IsChecked);
+            Assert.False(Find<Button>(window, "NextButton").IsFocused);
 
             // Later steps have no choice.
             again.NextCommand.Execute(null);
@@ -154,36 +164,6 @@ public class LanguageChoiceUiTests
             await Switch(app).Running;
             Assert.Equal((UiLanguage.Chinese, UiLanguage.Chinese, 2), (CurrentLanguage.Value, choice.Stored, Switch(app).Rebuilds));
             Assert.Equal([UiLanguage.English, UiLanguage.Chinese], choice.Writes);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    /// <summary>Review M5: after the first step is rebuilt, the keyboard is where it was, on the language chosen.</summary>
-    [AvaloniaFact]
-    public async Task Onboarding_choice_keeps_the_keyboard_focus()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1000, 720);
-            await app.StartAsync();
-            window.UpdateLayout();
-            UiInput.Click(window, Find<RadioButton>(window, "OnboardingEnglish"));
-            await Switch(app).Running;
-
-            Assert.Equal(UiLanguage.English, CurrentLanguage.Value);
-            Assert.IsType<OnboardingViewModel>(app.Root.Current);
-            await UiWait.UntilAsync(() =>
-            {
-                window.UpdateLayout();
-                return Find<RadioButton>(window, "OnboardingEnglish").IsFocused;
-            });
-            Assert.True(Find<RadioButton>(window, "OnboardingEnglish").IsChecked);
-            Assert.False(Find<Button>(window, "NextButton").IsFocused);
             window.Close();
         }
         finally
