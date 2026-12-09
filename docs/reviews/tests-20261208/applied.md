@@ -1,0 +1,3 @@
+| Id | Outcome | What changed | Break check: change and result | Commit |
+| --- | --- | --- | --- | --- |
+| infra-chat-a-1 | applied | Merged `LinkSuggestionTests.Ignore_all_ignores_every_pending_suggestion_at_once` into `Ignore_all_ignores_only_the_suggestions_asked_about_not_ones_stored_after_or_of_another_workspace`: its own two checks (offer empty afterwards, a second call returns 0) moved to the survivor's end | `break;` after the first update in `SqliteLinkSuggestionStore.IgnoreAllAsync`: survivor red at line 393 (expected 2, actual 1); dropping `AND state = 'pending'`: merged test red (expected 0, actual 2) | this commit |
