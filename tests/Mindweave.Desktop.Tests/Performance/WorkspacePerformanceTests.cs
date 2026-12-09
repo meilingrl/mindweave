@@ -19,9 +19,9 @@ namespace Mindweave.Desktop.Tests.Performance;
 
 /// <summary>
 /// A large workspace in the whole app, each moment a case of the performance run (D-051, PerfCase; docs/evolution.md D4, E6):
-/// start-up, the sidebar on a switch of workspace and on a reload, and the summary network page. The data is a heavy
-/// year of use: 1,000 conversations in one workspace with a chain of ten branch levels and one conversation with 200
-/// direct branches, and twenty more workspaces of 50 conversations each. The full-size run is opt-in (MINDWEAVE_PERF=1, see
+/// start-up, the sidebar on a switch of workspace and on a reload, the summary network page and the share dialog. The data
+/// is a heavy year of use: 1,000 conversations in one workspace with a chain of ten branch levels and one conversation with
+/// 200 direct branches, and twenty more workspaces of 50 conversations each. The full-size run is opt-in (MINDWEAVE_PERF=1, see
 /// scripts/perf.sh); the smoke run keeps the seed and every measured path working and asserts no times.
 /// </summary>
 public class WorkspacePerformanceTests
@@ -130,14 +130,36 @@ public class WorkspacePerformanceTests
             }
         }
 
+        // The share dialog, from a row's "Share…" until every conversation of the large workspace is a dot, laid out and drawn.
+        var share = app.Root.Share;
+        var shares = new List<TimeSpan>();
+        var shareUi = new List<TimeSpan>();
+        for (var run = 0; run <= shape.Runs; run++)
+        {
+            Settle();
+            var watch = Stopwatch.StartNew();
+            list.ShareRowCommand.Execute(list.Items[0]);
+            var ui = Pump(window, () => share.IsOpen && share.Loading.IsCompleted && share.Dots.Count == shape.Rows, TimeSpan.FromSeconds(30));
+            window.CaptureRenderedFrame()?.Dispose();
+            if (run > 0)
+            {
+                shares.Add(watch.Elapsed);
+                shareUi.Add(ui);
+            }
+
+            share.CloseCommand.Execute(null);
+            Pump(window, () => !share.IsOpen, TimeSpan.FromSeconds(30));
+        }
+
         window.Close();
-        Report($"{shape}: seed {seeding.Elapsed.TotalSeconds:F1} s; start-up {Ms(Median(starts))}; switch to the large workspace {Ms(Median(switches))}; reload {Ms(Median(reloads))} ({Ms(Median(reloadUi))} on the UI thread); summary network {Ms(Median(networks))}");
+        Report($"{shape}: seed {seeding.Elapsed.TotalSeconds:F1} s; start-up {Ms(Median(starts))}; switch to the large workspace {Ms(Median(switches))}; reload {Ms(Median(reloads))} ({Ms(Median(reloadUi))} on the UI thread); summary network {Ms(Median(networks))}; share dialog {Ms(Median(shares))} ({Ms(Median(shareUi))} pumping the UI thread)");
         if (enforce)
         {
             Assert.Null(PerfCase.Check("start-up: 1,000 conversations", Median(starts), PerfMoment.Opening));
             Assert.Null(PerfCase.Check("sidebar: switch to 1,000 conversations", Median(switches), PerfMoment.Opening));
             Assert.Null(PerfCase.Check("sidebar: reload 1,000 conversations, UI thread", Median(reloadUi), PerfMoment.Direct));
             Assert.Null(PerfCase.Check("network: open the page of 1,000 conversations", Median(networks), PerfMoment.Opening));
+            Assert.Null(PerfCase.Check("share: open the dialog on 1,000 conversations", Median(shares), PerfMoment.Opening));
         }
     }
 

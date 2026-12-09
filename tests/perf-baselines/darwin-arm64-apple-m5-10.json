@@ -1,7 +1,7 @@
 {
   "machine": "darwin-arm64-apple-m5-10",
   "recorded": "2026-12-07",
-  "reason": "First baseline 2026-12-02 (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet. 2026-12-03: the render step after opening 60 turns is measured at its 95th percentile, median of three opens (33.1 ms, three runs 31.5-35.3); it was the longest single step (63.91 ms). 2026-12-07 (perf-20261207): new cases for a workspace of 1,210 rows, 200 stored turns, a 100k answer laid out again and scrolled, and search by meaning; the sidebar builds only the rows in view and message rows build their parts when first shown, so opening 60 turns is faster (730 -> 316 ms). Two new cases are past their class and are recorded, not failed: a 100k answer at a new width (126.6 ms) and the render step after opening 200 turns (116.3 ms). Existing cases measured slower than before were left at their earlier time: none of them is on a path this round changed",
+  "reason": "First baseline 2026-12-02 (D-051, health check M-1): development Mac, Release, cases one at a time, machine quiet. 2026-12-03: the render step after opening 60 turns is measured at its 95th percentile, median of three opens (33.1 ms, three runs 31.5-35.3); it was the longest single step (63.91 ms). 2026-12-07 (perf-20261207): new cases for a workspace of 1,210 rows, 200 stored turns, a 100k answer laid out again and scrolled, and search by meaning; the sidebar builds only the rows in view and message rows build their parts when first shown, so opening 60 turns is faster (730 -> 316 ms). Two new cases are past their class and are recorded, not failed: a 100k answer at a new width (126.6 ms) and the render step after opening 200 turns (116.3 ms). Existing cases measured slower than before were left at their earlier time: none of them is on a path this round changed. 2026-12-09 (unverified sweep share-0.6.13-4): a new case, the share dialog opened on 1,210 rows, added by hand as the faster of three runs of its test alone (Release, machine quiet: 823-843 ms). With other worktrees busy it took 1,245-1,266 ms, past its class, while the other cases of its test were 1.9 to 3.6 times their baseline",
   "cases": {
     "answer: new width at 100k": {
       "ms": 126.63,
@@ -49,6 +49,10 @@
     },
     "search by meaning: 1,000 long conversations at 1,024 dimensions": {
       "ms": 52.12,
+      "moment": "Opening"
+    },
+    "share: open the dialog on 1,000 conversations": {
+      "ms": 823.2,
       "moment": "Opening"
     },
     "sidebar: reload 1,000 conversations, UI thread": {
