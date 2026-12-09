@@ -104,6 +104,7 @@ public class ConversationDeleteFlowTests
         var rootNode = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
         var ids = await IdsOfScopeAsync(h, child);
         Assert.DoesNotContain(root.ToString(), ids);
+        var rootMessages = (await h.Store.GetMessagesAsync(root, Ct)).Count;
 
         // Subscribed only now: making the sibling already told the root its branch list changed.
         var deleted = new List<ConversationId>();
@@ -125,6 +126,7 @@ public class ConversationDeleteFlowTests
         Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
         var contextIds = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM context_summary WHERE id = $id;", ("$id", shared.Id.ToString())), Ct);
         Assert.Equal(1, contextIds);
+        Assert.Equal(rootMessages, (await h.Store.GetMessagesAsync(root, Ct)).Count);
         Assert.NotNull(await h.SummaryService.GetAsync(rootNode, Ct));
         Assert.Equal([sibling], (await h.Conversations.ListBranchesAsync(root, Ct)).Select(b => b.Child));
         Assert.NotNull(await h.Store.GetAsync(sibling, Ct));

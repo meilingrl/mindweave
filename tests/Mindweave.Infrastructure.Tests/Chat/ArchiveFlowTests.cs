@@ -5,7 +5,6 @@ using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Reading;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
@@ -121,50 +120,6 @@ public class ArchiveFlowTests
         Assert.Empty(h.Database.ListBackups());
         held.Finish();
         await h.WaitForAnswerAsync(running.Answer!.Value);
-    }
-
-    [Fact]
-    public async Task Deleting_a_branch_with_retries_and_regenerations_leaves_no_row_behind()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var (root, rootAnswer) = await h.RootWithAnswerAsync("根");
-        var child = await h.BranchAsync(root, rootAnswer, "甲");
-        h.Client.Fail(GenerationErrorKind.ServerError);
-        var failed = await h.AskAsync(child, "子问");
-        var retried = await h.RetryAsync(child, failed.Id);
-        var regenerated = await h.RetryAsync(child, retried.Id);
-        Assert.Equal(retried.Id, regenerated.Supersedes);
-
-        // The first answer that completes asks for a title after it reports itself, so no answer left running is not yet
-        // every row: wait for the title too, or the archive below cancels it before its row is written.
-        await ChatHarness.UntilAsync(async () => h.Generation.UnfinishedCount == 0
-            && await h.Store.GetAsync(child, Ct) is { TitleSource: not TitleSource.None });
-        h.Reading.SetDraft(child, ViewerSlotKey.Primary, "没发出去的草稿");
-        h.Reading.SetPosition(child, ViewerSlotKey.Primary, new ReadingPosition(regenerated.Id, 0, null, 1));
-        await h.Reading.FlushAsync();
-        await new SqliteLocationStore(h.Database, new SystemClock()).SetLastAsync(new PageLocation(h.Workspace, "explore", PageLocation.ConversationKey(child)), Ct);
-        Assert.True((await h.Conversations.ArchiveAsync(child, Ct)).Archived);
-
-        var ids = await IdsOfAsync(h, child);
-        Assert.True(ids.Count > 8, "the conversation, its messages and tasks");
-        var rootMessages = (await h.Store.GetMessagesAsync(root, Ct)).Count;
-
-        var result = await h.DeleteAsync(child);
-
-        Assert.True(result.IsDeleted);
-        Assert.Equal(root, result.Scope.ParentOf[child]);
-        Assert.False(result.Scope.IsCascade);
-        Assert.Null(result.BackupPath);
-        Assert.Empty(h.Database.ListBackups());
-        Assert.Empty(await ReferencesAsync(h, ids));
-        Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
-        Assert.Null((await new SqliteLocationStore(h.Database, new SystemClock()).GetLastAsync(Ct))!.ContentKey);
-        Assert.Equal(rootMessages, (await h.Store.GetMessagesAsync(root, Ct)).Count);
-        Assert.Empty(await h.Conversations.ListBranchesAsync(root, Ct));
-
-        // The parent has no dependants any more and can go as well.
-        Assert.True((await h.DeleteAsync(root)).IsDeleted);
-        Assert.Empty(await h.Conversations.ListAsync(h.Workspace, Ct));
     }
 
     [Fact]
@@ -406,70 +361,6 @@ public class ArchiveFlowTests
 
     private static Task<string?> TitleStateAsync(ChatHarness h, ConversationId conversation) =>
         h.Database.ReadAsync(c => c.Scalar<string>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND conversation_id = $id;", ("$id", conversation.ToString())), CancellationToken.None);
-
-    /// <summary>The conversation's own identities: itself, its messages and its tasks.</summary>
-    private static Task<HashSet<string>> IdsOfAsync(ChatHarness h, ConversationId conversation) =>
-        h.Database.ReadAsync(
-            c =>
-            {
-                var ids = new HashSet<string>(StringComparer.Ordinal) { conversation.ToString() };
-                foreach (var sql in new[] { "SELECT id FROM message WHERE conversation_id = $id;", "SELECT id FROM generation_task WHERE conversation_id = $id;" })
-                {
-                    using var command = c.Command(null, sql, ("$id", conversation.ToString()));
-                    using var reader = command.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        ids.Add(reader.GetString(0));
-                    }
-                }
-
-                return ids;
-            },
-            CancellationToken.None);
-
-    /// <summary>Every "table.column" in the whole schema that still holds one of <paramref name="ids"/> (or the page key).</summary>
-    private static Task<List<string>> ReferencesAsync(ChatHarness h, HashSet<string> ids) =>
-        h.Database.ReadAsync(
-            c =>
-            {
-                var values = ids.Concat(ids.Select(id => "conversation:" + id)).ToList();
-                var tables = new List<string>();
-                using (var command = c.Command(null, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%';"))
-                using (var reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        tables.Add(reader.GetString(0));
-                    }
-                }
-
-                var hits = new List<string>();
-                foreach (var table in tables)
-                {
-                    var columns = new List<string>();
-                    using (var info = c.Command(null, $"SELECT name FROM pragma_table_info('{table}') WHERE type = 'TEXT';"))
-                    using (var reader = info.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            columns.Add(reader.GetString(0));
-                        }
-                    }
-
-                    foreach (var column in columns)
-                    {
-                        var names = values.Select((_, i) => $"$v{i}").ToArray();
-                        var parameters = values.Select((v, i) => ($"$v{i}", (object?)v)).ToArray();
-                        if (c.Scalar<long>(null, $"SELECT count(*) FROM {table} WHERE {column} IN ({string.Join(", ", names)});", parameters) > 0)
-                        {
-                            hits.Add($"{table}.{column}");
-                        }
-                    }
-                }
-
-                return hits;
-            },
-            CancellationToken.None);
 
     private static Task<long> TotalRowsAsync(ChatHarness h) =>
         h.Database.ReadAsync(
