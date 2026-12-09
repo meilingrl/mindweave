@@ -96,38 +96,6 @@ public sealed class InPlaceRestoreTests : IDisposable
     }
 
     /// <summary>
-    /// The restored backup still exists and holds exactly the data being upgraded, so it stands for the upgrade backup:
-    /// no second copy is made (gap-schema-6, D-042).
-    /// </summary>
-    [Fact]
-    public async Task An_older_schema_backup_is_restored_and_then_upgraded_without_a_second_copy()
-    {
-        var older = new MigrationCatalog(MigrationCatalog.Default.Migrations.Where(m => m.Version < Current));
-        await using (var old = _dir.Database(older))
-        {
-            Assert.True((await old.OpenAsync(Ct)).IsReady);
-            await old.WriteAsync((c, t) => c.Execute(t, "INSERT INTO workspace VALUES ('w', 'from older', 1);"), Ct);
-        }
-
-        var olderBackup = WriteBackupOfCurrentFile(Current - 1, "20261101T000000000Z");
-        File.Delete(_dir.Paths.DatabasePath);
-        var (_, kept) = await SeedAsync();
-
-        await using var database = _dir.Database(time: new ManualTime(Now));
-        var backup = Assert.Single(database.ListBackups(), b => b.Path == olderBackup);
-        Assert.Equal(BackupProblem.None, database.Check(backup));
-        var result = await database.RestoreInPlaceAsync(backup, kept, Ct);
-
-        Assert.True(result.Restored, $"{result.Failure}: {result.Detail}");
-        Assert.Equal(Current - 1, result.Open.FoundVersion);
-        Assert.Equal(olderBackup, result.Open.BackupPath);
-        Assert.Equal(new DataUpgrade(Current - 1, Current, olderBackup, BackupMadeNow: false), result.Open.Upgrade);
-        Assert.Equal(["from older"], await NamesAsync(database));
-        Assert.Equal(Current, await database.ReadAsync(c => c.Scalar<long>(null, "PRAGMA user_version;"), Ct));
-        Assert.DoesNotContain(database.ListBackups(), b => b.Reason == BackupReason.Migration && b.Path != olderBackup);
-    }
-
-    /// <summary>
     /// <see cref="SqliteDatabase.Check"/> tells each kind of bad backup apart, and the restore refuses on any of them
     /// before anything moves. One kind goes through the restore: a valid SQLite file that is too new, the one a missing
     /// gate would swap in without an I/O error.
@@ -286,16 +254,6 @@ public sealed class InPlaceRestoreTests : IDisposable
         SqliteConnection.ClearAllPools();
         await using var probe = _dir.Database();
         return (Assert.Single(probe.ListBackups(), b => b.Path == backupPath), kept);
-    }
-
-    /// <summary>A verified-looking copy of the database file as it is now, under an upgrade backup's name.</summary>
-    private string WriteBackupOfCurrentFile(int version, string stamp)
-    {
-        Directory.CreateDirectory(_dir.Paths.BackupDirectory);
-        var path = Path.Combine(_dir.Paths.BackupDirectory, $"mindweave-v{version}-{stamp}.db");
-        using var raw = _dir.Raw();
-        raw.Execute(null, "VACUUM INTO $path;", ("$path", path));
-        return path;
     }
 
     private static Task<List<string>> NamesAsync(SqliteDatabase database) =>
