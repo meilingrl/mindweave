@@ -104,8 +104,9 @@
         </WrapPanel>
         <TextBlock Name="ShownLabel" Classes="meta" Margin="4,0,0,0" Text="{Binding ShownLabel}" TextWrapping="Wrap" />
       </WrapPanel>
+      <!-- The badge is the node's mark (§7.1); the note says "since this version", so it is about the version on screen (P9-4). -->
       <TextBlock Name="LaterContentNote" Classes="meta" Margin="0,-4,0,0" Text="{Binding LaterContentNote}" TextWrapping="Wrap"
-                 IsVisible="{Binding HasLaterContent}" />
+                 IsVisible="{Binding ShownHasLaterContent}" />
 
       <!-- One action bar: exactly one primary (back to the source conversation, or 采用 while the candidate is on screen), the rest quiet. -->
       <WrapPanel Name="ActionBar" Orientation="Horizontal">

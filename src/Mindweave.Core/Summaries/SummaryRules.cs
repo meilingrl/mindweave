@@ -199,8 +199,16 @@ public static class SummaryRules
     public static SummaryMarkers Markers(SummaryNode node, int currentToSeq, SummaryReadState? currentRead, int? lastFinishedSeq, bool laterInBranches = false)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(currentRead is not { IsRead: true }, node.Pending is not null, laterInBranches || (lastFinishedSeq is { } last && last > currentToSeq));
+        return new(currentRead is not { IsRead: true }, node.Pending is not null, HasLaterContent(currentToSeq, lastFinishedSeq, laterInBranches));
     }
+
+    /// <summary>
+    /// Whether a version ending at <paramref name="toSeq"/> misses later content: a finished message of the conversation after
+    /// it or, for a version with branches, <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the
+    /// current version (requirements §7.1); the summary page's note asks it of the version on screen.
+    /// </summary>
+    public static bool HasLaterContent(int toSeq, int? lastFinishedSeq, bool laterInBranches) =>
+        laterInBranches || (lastFinishedSeq is { } last && last > toSeq);
 
     /// <summary>
     /// Whether a version with branches has later content in them (requirements §10.10.6): a covered branch that still exists

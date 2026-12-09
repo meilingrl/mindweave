@@ -420,9 +420,11 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
         var running = connection.Scalar<long>(transaction,
             "SELECT count(*) FROM generation_task WHERE conversation_id = $conv AND kind = 'summary' AND state IN ('queued', 'running');",
             ("$conv", node.Conversation.ToString())) > 0;
-        return new(
-            node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running,
-            LaterInBranches(connection, transaction, node.Conversation, node.Current, versions.Single(v => v.Id == node.Current).Branches));
+        // Each version with branches, not the current one alone: the page's note is about the version on screen (P9-4).
+        return new(node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running)
+        {
+            LaterInBranches = versions.Where(v => LaterInBranches(connection, transaction, node.Conversation, v.Id, v.Branches)).Select(v => v.Id).ToHashSet(),
+        };
     }
 
     private static int? LastFinishedSeq(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation) =>
