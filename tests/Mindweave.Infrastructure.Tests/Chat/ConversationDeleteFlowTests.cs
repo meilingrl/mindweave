@@ -105,10 +105,21 @@ public class ConversationDeleteFlowTests
         var ids = await IdsOfScopeAsync(h, child);
         Assert.DoesNotContain(root.ToString(), ids);
 
+        // Subscribed only now: making the sibling already told the root its branch list changed.
+        var deleted = new List<ConversationId>();
+        var changed = new List<ConversationId>();
+        IReadOnlyList<ConversationId>? hidden = null;
+        h.Conversations.Deleted += (_, id) => deleted.Add(id);
+        h.Conversations.ConversationChanged += (_, id) => changed.Add(id);
+        h.Conversations.VisibilityChanged += (_, gone) => hidden = gone;
+
         var outcome = await h.DeleteAsync(child);
 
         Assert.Equal(ConversationDeleteStatus.Deleted, outcome.Status);
         Assert.Equal([child, grandchild], outcome.Scope.Conversations);
+        Assert.Equal([child, grandchild], deleted);
+        Assert.Contains(root, changed);
+        Assert.Equal([child, grandchild], hidden);
         Assert.Equal(root, outcome.Scope.ParentOf[child]);
         Assert.Empty(await WorkspaceSeed.ReferencesAsync(h.Database, ids));
         Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
@@ -349,26 +360,6 @@ public class ConversationDeleteFlowTests
         gate.TrySetResult();
         await ChatHarness.StaysAsync(() => !h.Health.IsBlocked, 100);
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM generation_task;"), Ct));
-    }
-
-    [Fact]
-    public async Task Every_deleted_conversation_is_announced_and_the_parent_hears_its_branch_list_changed()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-        var (child, grandchild) = await ChildrenAsync(h, root);
-        var deleted = new List<ConversationId>();
-        var changed = new List<ConversationId>();
-        IReadOnlyList<ConversationId>? hidden = null;
-        h.Conversations.Deleted += (_, id) => deleted.Add(id);
-        h.Conversations.ConversationChanged += (_, id) => changed.Add(id);
-        h.Conversations.VisibilityChanged += (_, ids) => hidden = ids;
-
-        Assert.True((await h.DeleteAsync(child)).IsDeleted);
-
-        Assert.Equal([child, grandchild], deleted);
-        Assert.Contains(root, changed);
-        Assert.Equal([child, grandchild], hidden);
     }
 
     private static Application.Conversations.ConversationDeletionService Deletion(ChatHarness h, IDatabaseBackup backup) =>
