@@ -87,8 +87,9 @@ public sealed class MeaningIndexOptions
 /// when no other work waits and gives its slot up as soon as some does. It works in rounds of a few pieces, writes each
 /// round's vectors at once, and so continues after a restart where it stopped. Another model's vectors are deleted first;
 /// with no model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
-/// makes it wait; either way it goes on by itself, and at once when the setting changes. New content is added when work
-/// ends (an answer, a summary) and in a periodic look.
+/// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
+/// first, so a pass that finds it changed sends nothing more to the model it started with and begins again. New content is
+/// added when work ends (an answer, a summary) and in a periodic look.
 /// </summary>
 public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 {
@@ -225,7 +226,10 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
                     var (embedded, wait) = await EmbedAsync(model, workspace.Key, [.. batch.Select(p => p.Text)], progress, stop).ConfigureAwait(false);
                     if (embedded is null)
                     {
-                        return wait;
+                        // No wait: the setting no longer names the model read above (turned off, another model chosen, its
+                        // connection changed or lost its key). Nothing more goes to it; the pass begins again with the setting
+                        // as it is now, which deletes the vectors that no longer fit.
+                        return wait ?? await PassAsync(stop).ConfigureAwait(false);
                     }
 
                     vectors.AddRange(embedded);
@@ -248,22 +252,37 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     /// <summary>
     /// One request in an idle slot. Returns the vectors, or null with how long to wait: the provider's limit makes building wait
     /// (and say so); a failure pauses it with the reason, longer each time. A slot given up to other work is asked for again.
+    /// Null with no wait: the setting no longer names <paramref name="model"/>, and nothing was sent.
     /// </summary>
     private async Task<(float[][]? Vectors, TimeSpan? Wait)> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, EmbeddingProgress progress, CancellationToken stop)
     {
         while (true)
         {
             float[][]? vectors = null;
+            var changed = false;
             try
             {
                 var refusal = await _generation.RunInSlotAsync(
                         model,
                         GenerationPriority.Idle,
-                        async slot => vectors = await _requests.EmbedAsync(model, workspace, texts, slot).ConfigureAwait(false),
+                        async slot =>
+                        {
+                            // Each request reads the setting once it has its slot, after any wait for other work: the user may
+                            // have turned search by meaning off or chosen another model meanwhile (health check P8-1).
+                            if (await _models.GetSnapshotAsync(ModelRole.Embedding, slot).ConfigureAwait(false) != model)
+                            {
+                                changed = true;
+                                return;
+                            }
+
+                            vectors = await _requests.EmbedAsync(model, workspace, texts, slot).ConfigureAwait(false);
+                        },
                         stop)
                     .ConfigureAwait(false);
                 switch (refusal)
                 {
+                    case null when changed:
+                        return (null, null);
                     case null:
                         _rateWait = TimeSpan.Zero;
                         return (vectors, null);

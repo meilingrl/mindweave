@@ -378,6 +378,34 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task Turning_the_setting_off_during_a_pass_sends_nothing_more()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        await AddEmbeddingAsync(h, url: "https://embed.example/v1", key: "sk-embed");
+        var index = h.Create<MeaningIndex>(new MeaningIndexOptions { BuildAtStart = false, PiecesPerRound = 1 });
+        try
+        {
+            // One piece per round: the summary, the question and the answer take three rounds, three requests.
+            var gate = h.Embeddings.Hold();
+            var build = index.BuildAsync(Ct);
+            await ChatHarness.UntilAsync(() => h.Embeddings.Requests.Count == 1);
+
+            // The user chooses Off while the first request is in flight; that one request may still finish.
+            await h.Models.SetEmbeddingAsync(null, Ct);
+            gate.TrySetResult();
+            await build;
+
+            Assert.Single(h.Embeddings.Requests);
+            Assert.Equal(MeaningIndexPhase.Off, index.State.Phase);
+        }
+        finally
+        {
+            index.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task Removing_the_connection_turns_search_by_meaning_off_and_its_vectors_go()
     {
         await using var h = await ChatHarness.StartAsync();
