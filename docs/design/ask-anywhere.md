@@ -334,6 +334,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 | The embedding request for a search fails | Keyword and title results are shown, with a line saying that search by meaning was not available |
 | The provider limits the rate | Building slows down and waits; it does not fail |
 | A very large workspace | Building takes long; progress is shown; search works on what is done |
+| The service refuses the text of one content every time (too long for the model, filtered, refused as invalid, or a vector that cannot be used) | The refused request is sent again one text at a time. The content whose text is refused is set aside until the app starts again, the rest is saved, and building goes on; settings count what was set aside, and it is found by keyword. When nothing in a pass is taken, the service is refusing everything: building pauses with the reason |
 | The model is changed | The old vectors are deleted and the index is built again |
 | The setting is turned off, or another model is chosen, while the index is being built | Nothing more goes to the model the building started with: a request already sent may finish, and no further one is sent. Building begins again with the setting as it is now |
 | The connection of the embedding model is removed | The setting returns to empty and the vectors are deleted; search is by keyword again |

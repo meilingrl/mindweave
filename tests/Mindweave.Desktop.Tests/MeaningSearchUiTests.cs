@@ -170,7 +170,8 @@ public class MeaningSearchUiTests
 
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~MeaningSearchUiTests.Gallery</c>):
-    /// meaning-1-setting (chosen, index ready), meaning-2-consent (a model elsewhere, before it is turned on),
+    /// meaning-1-setting (chosen, index ready), meaning-1-set-aside (ready, one question the service refused set aside),
+    /// meaning-2-consent (a model elsewhere, before it is turned on),
     /// meaning-3-form (adding an embedding model), meaning-4-move (the statement before a save moves the chosen model
     /// elsewhere) and meaning-5-turned-off (that save, declined), in each theme and language.
     /// </summary>
@@ -224,6 +225,21 @@ public class MeaningSearchUiTests
             await UiWait.UntilAsync(() => connections.MeaningIndexStatus is not null);
             ShowAt("MeaningSearchRow", 300);
             Screenshots.Capture(window, $"meaning-1-setting-{look}");
+
+            // A question whose text the service refuses every time (health check P8-5), not its answer (the fake echoes the
+            // question): set aside and counted under the setting.
+            app.Embeddings.Refuse = texts => texts.Any(t => t.EndsWith("服务不接受。", StringComparison.Ordinal) && !t.Contains("答：", StringComparison.Ordinal))
+                ? new Application.Ai.ChatClientException(Core.Conversations.GenerationErrorKind.ContextTooLong, "HTTP 400: the input is longer than the model allows", httpStatus: 400)
+                : null;
+            var refused = await conversations.StartAsync(workspace.Id, "这一段服务不接受。", CancellationToken.None);
+            await UiWait.UntilAsync(() => marks.IsUnread(refused.Conversation));
+            marks.MarkSeen(refused.Conversation);
+            var index = app.Services.GetRequiredService<Application.MeaningSearch.IMeaningIndex>();
+            await UiWait.UntilAsync(() => index.State is { Phase: Application.MeaningSearch.MeaningIndexPhase.Ready, SetAside: 1 } && connections.MeaningIndexStatus == UiText.MeaningIndexStatus(index.State));
+            await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
+            app.Embeddings.Refuse = null;
+            ShowAt("MeaningSearchRow", 300);
+            Screenshots.Capture(window, $"meaning-1-set-aside-{look}");
 
             connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == remote.ModelConfigId);
             await connections.EmbeddingSaved;

@@ -58,15 +58,25 @@ public static partial class UiText
         var progress = T(
             string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} of {state.Total:N0} pieces"),
             string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} / {state.Total:N0} 段"));
+
+        // Content whose text the service refused (health check P8-5): set aside until the next start, found by keyword.
+        var setAside = state.SetAside > 0
+            ? T(
+                string.Create(CultureInfo.InvariantCulture, $" The service refused {state.SetAside:N0} of them; until Mindweave starts again they are found by keyword only."),
+                string.Create(CultureInfo.InvariantCulture, $"其中 {state.SetAside:N0} 段服务不接受；在 Mindweave 下次启动前，它们只按关键词查找。"))
+            : string.Empty;
         return state.Phase switch
         {
-            MeaningIndexPhase.Building => T($"Building the index: {progress}.", $"正在建立索引：{progress}。"),
+            MeaningIndexPhase.Building => T($"Building the index: {progress}.", $"正在建立索引：{progress}。") + setAside,
             MeaningIndexPhase.Waiting => T(
                 $"The service asked to slow down; building waits and goes on by itself. {progress}.",
-                $"服务要求放慢，建立索引会等待后自动继续。{progress}。"),
+                $"服务要求放慢，建立索引会等待后自动继续。{progress}。") + setAside,
             MeaningIndexPhase.Paused => T(
                 $"Building paused: {(state.Error is { } e ? ErrorKind(e) : "unknown error")}. It goes on by itself later; until then search uses what is indexed, and keywords for the rest. {progress}.",
-                $"建立索引已暂停：{(state.Error is { } c ? ErrorKind(c) : "未知错误")}。稍后会自动继续；在此之前，检索使用已建立的部分，其余按关键词。{progress}。"),
+                $"建立索引已暂停：{(state.Error is { } c ? ErrorKind(c) : "未知错误")}。稍后会自动继续；在此之前，检索使用已建立的部分，其余按关键词。{progress}。") + setAside,
+            MeaningIndexPhase.Ready when state.SetAside > 0 => T(
+                $"The index is ready: {progress}.{setAside} New content is added once it is saved.",
+                $"索引已就绪：{progress}。{setAside}新内容保存后会加入。"),
             MeaningIndexPhase.Ready => T(
                 string.Create(CultureInfo.InvariantCulture, $"The index is ready: {state.Total:N0} pieces. New content is added once it is saved."),
                 string.Create(CultureInfo.InvariantCulture, $"索引已就绪：共 {state.Total:N0} 段。新内容保存后会加入。")),

@@ -330,6 +330,35 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task A_text_the_service_always_refuses_does_not_stop_the_index_for_the_content_behind_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
+        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
+        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+        h.Embeddings.Refuse = texts => texts.Any(t => t.Contains("服务不接受", StringComparison.Ordinal))
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.ContextTooLong, "HTTP 400: the input is longer than the model allows", httpStatus: 400)
+            : null;
+
+        for (var i = 0; i < 4; i++)
+        {
+            await h.MeaningIndex.BuildAsync(Ct);
+        }
+
+        var state = h.MeaningIndex.State;
+        var requests = h.Embeddings.Requests.Select(r => r.Texts.Count + " texts, steam text included: " + r.Texts.Any(t => t.Contains("蒸汽机的发明", StringComparison.Ordinal)));
+        Assert.True(
+            await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None) > 0,
+            $"No attachment piece indexed. Done {state.Done} of {state.Total}, {state.Phase} {state.Error}; requests: {string.Join("; ", requests)}");
+        Assert.True(state.Done > 0);
+
+        // Found by sending the refused request's texts one at a time; set aside and counted, and not sent again in this run.
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 1, 1), (state.Phase, state.Done, state.SetAside));
+        Assert.Equal(1 + state.Total, h.Embeddings.Requests.Count);
+    }
+
+    [Fact]
     public async Task The_running_builder_goes_on_by_itself_after_a_failure_and_adds_new_content()
     {
         await using var h = await ChatHarness.StartAsync();

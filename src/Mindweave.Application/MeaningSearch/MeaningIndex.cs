@@ -31,9 +31,10 @@ public enum MeaningIndexPhase
 
 /// <summary>
 /// The index's state: how many summaries, questions and answers, and attachments' chunks have vectors of <paramref name="Model"/> out of how many there are, and,
-/// when paused, why (<paramref name="Error"/> and the service's <paramref name="Detail"/>).
+/// when paused, why (<paramref name="Error"/> and the service's <paramref name="Detail"/>). <paramref name="SetAside"/> of
+/// those without a vector were refused by the service and are not sent again in this run of the app (health check P8-5).
 /// </summary>
-public sealed record MeaningIndexState(MeaningIndexPhase Phase, int Done, int Total, string? Model = null, GenerationErrorKind? Error = null, string? Detail = null)
+public sealed record MeaningIndexState(MeaningIndexPhase Phase, int Done, int Total, string? Model = null, GenerationErrorKind? Error = null, string? Detail = null, int SetAside = 0)
 {
     public static MeaningIndexState Off { get; } = new(MeaningIndexPhase.Off, 0, 0);
 }
@@ -90,8 +91,11 @@ public sealed class MeaningIndexOptions
 /// deleted first, with those of content no longer searched (a question taken back, a summary's earlier version); with no
 /// model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
 /// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
-/// first, so a pass that finds it changed sends nothing more to the model it started with and begins again. New content is
-/// added when work ends (an answer, a summary) and in a periodic look.
+/// first, so a pass that finds it changed sends nothing more to the model it started with and begins again. A request the
+/// service refuses for its text (too long, filtered, a vector that cannot be used) is sent again one text at a time, and the
+/// content whose text it refuses is set aside for this run of the app, so it does not stop the content behind it; but when
+/// nothing in a pass is taken, the service is refusing everything and building pauses. New content is added when work ends
+/// (an answer, a summary) and in a periodic look.
 /// </summary>
 public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 {
@@ -177,6 +181,14 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     private TimeSpan _pause = TimeSpan.Zero;
     private TimeSpan _rateWait = TimeSpan.Zero;
 
+    /// <summary>
+    /// Content whose text the service refused, set aside for this run of the app and for <see cref="_setAsideFor"/> (health
+    /// check P8-5): a later pass does not send it again, so it does not stop the content behind it. Nothing is stored about it,
+    /// so the next start tries it again. Read and written only inside a pass.
+    /// </summary>
+    private readonly HashSet<ContentKey> _setAside = [];
+    private ModelSnapshot? _setAsideFor;
+
     private async Task<TimeSpan?> PassAsync(CancellationToken stop)
     {
         var chosen = await _models.GetEmbeddingAsync(stop).ConfigureAwait(false);
@@ -203,60 +215,145 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
             return null;
         }
 
+        if (_setAsideFor != model)
+        {
+            // Another model, or its connection changed: what the last one refused gets a new chance.
+            _setAside.Clear();
+            _setAsideFor = model;
+        }
+
+        // Until the service takes some text in this pass, a refusal may be the service's, not the text's: such content is
+        // skipped for the rest of the pass and set aside once the service takes something. When it takes nothing, building
+        // pauses with the reason, as for any other failure.
+        var taken = false;
+        var suspects = new HashSet<ContentKey>();
+        var refusedTexts = 0;
+        ChatClientException? lastRefusal = null;
         while (true)
         {
             stop.ThrowIfCancellationRequested();
-            var pending = await _store.PendingAsync(identity, _options.PiecesPerRound, stop).ConfigureAwait(false);
-            if (pending.Count == 0)
+            var pending = await _store.PendingAsync(identity, _options.PiecesPerRound + _setAside.Count + suspects.Count, stop).ConfigureAwait(false);
+            var round = pending.Where(p => !_setAside.Contains(KeyOf(p)) && !suspects.Contains(KeyOf(p))).Take(_options.PiecesPerRound).ToList();
+            if (round.Count == 0)
             {
+                if (suspects.Count > 0)
+                {
+                    return Paused(lastRefusal!, model, progress);
+                }
+
+                // All that is left of the set-aside content was read above; content deleted meanwhile is no longer counted.
+                _setAside.IntersectWith(pending.Select(KeyOf));
                 _pause = TimeSpan.Zero;
-                SetState(new MeaningIndexState(MeaningIndexPhase.Ready, progress.Done, progress.Total, model.Model));
+                SetState(new MeaningIndexState(MeaningIndexPhase.Ready, progress.Done, progress.Total, model.Model, SetAside: _setAside.Count));
                 return null;
             }
 
             if (State.Phase is not MeaningIndexPhase.Paused and not MeaningIndexPhase.Waiting || progress.Done != State.Done)
             {
-                SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model));
+                SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model, SetAside: _setAside.Count));
             }
 
-            foreach (var workspace in pending.GroupBy(p => p.Workspace))
+            foreach (var workspace in round.GroupBy(p => p.Workspace))
             {
                 var pieces = workspace.SelectMany(Cut).ToList();
-                var vectors = new List<float[]>(pieces.Count);
-                foreach (var batch in pieces.Chunk(Math.Max(1, _options.TextsPerRequest)))
+                var vectors = new float[]?[pieces.Count];
+                var refused = new HashSet<ContentKey>();
+                foreach (var batch in Enumerable.Range(0, pieces.Count).Chunk(Math.Max(1, _options.TextsPerRequest)))
                 {
-                    var (embedded, wait) = await EmbedAsync(model, workspace.Key, [.. batch.Select(p => p.Text)], progress, stop).ConfigureAwait(false);
-                    if (embedded is null)
+                    var sent = await EmbedAsync(model, workspace.Key, [.. batch.Select(i => pieces[i].Text)], progress, stop).ConfigureAwait(false);
+                    if (sent.Refusal is null)
                     {
-                        // No wait: the setting no longer names the model read above (turned off, another model chosen, its
-                        // connection changed or lost its key). Nothing more goes to it; the pass begins again with the setting
-                        // as it is now, which deletes the vectors that no longer fit.
-                        return wait ?? await PassAsync(stop).ConfigureAwait(false);
+                        if (sent.Vectors is null)
+                        {
+                            // No wait: the setting no longer names the model read above (turned off, another model chosen, its
+                            // connection changed or lost its key). Nothing more goes to it; the pass begins again with the setting
+                            // as it is now, which deletes the vectors that no longer fit.
+                            return sent.Wait ?? await PassAsync(stop).ConfigureAwait(false);
+                        }
+
+                        for (var k = 0; k < batch.Length; k++)
+                        {
+                            vectors[batch[k]] = sent.Vectors[k];
+                        }
+
+                        taken = true;
+                        continue;
                     }
 
-                    vectors.AddRange(embedded);
+                    // A request is refused whole: its texts go one at a time, to find those the service refuses.
+                    foreach (var i in batch)
+                    {
+                        var one = batch.Length == 1 ? sent : await EmbedAsync(model, workspace.Key, [pieces[i].Text], progress, stop).ConfigureAwait(false);
+                        if (one.Vectors is { } vector)
+                        {
+                            vectors[i] = vector[0];
+                            taken = true;
+                        }
+                        else if (one.Refusal is { } refusal)
+                        {
+                            refused.Add(pieces[i].Content);
+                            lastRefusal = refusal;
+                            refusedTexts++;
+                        }
+                        else
+                        {
+                            return one.Wait ?? await PassAsync(stop).ConfigureAwait(false);
+                        }
+                    }
+
+                    if (!taken && refusedTexts >= Math.Max(1, _options.TextsPerRequest))
+                    {
+                        // A request's worth of texts refused one by one and none taken: the service refuses everything.
+                        return Paused(lastRefusal!, model, progress);
+                    }
                 }
 
-                await _store.SaveAsync(
-                        identity,
-                        workspace.Key,
-                        [.. pieces.Select((p, i) => new EmbeddedPiece(p.Kind, p.Owner, p.Part, p.Start, p.End, vectors[i]))],
-                        _clock.UtcNow,
-                        stop)
-                    .ConfigureAwait(false);
+                if (taken)
+                {
+                    var before = _setAside.Count;
+                    _setAside.UnionWith(suspects);
+                    _setAside.UnionWith(refused);
+                    suspects.Clear();
+                    if (_setAside.Count > before)
+                    {
+                        LogSetAside(_logger, lastRefusal!.Kind, _setAside.Count - before);
+                    }
+                }
+                else
+                {
+                    suspects.UnionWith(refused);
+                }
+
+                // The other content is saved; of refused content nothing is, so it stays pending for the next start.
+                var kept = Enumerable.Range(0, pieces.Count).Where(i => !refused.Contains(pieces[i].Content)).ToList();
+                if (kept.Count > 0)
+                {
+                    await _store.SaveAsync(
+                            identity,
+                            workspace.Key,
+                            [.. kept.Select(i => new EmbeddedPiece(pieces[i].Kind, pieces[i].Owner, pieces[i].Part, pieces[i].Start, pieces[i].End, vectors[i]!))],
+                            _clock.UtcNow,
+                            stop)
+                        .ConfigureAwait(false);
+                }
             }
 
             progress = await _store.ProgressAsync(identity, stop).ConfigureAwait(false);
-            SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model));
+            SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model, SetAside: _setAside.Count));
         }
     }
 
+    /// <summary>The result of one request: its vectors; or how long to wait; or the service's refusal of its text.</summary>
+    private readonly record struct Sent(float[][]? Vectors, TimeSpan? Wait, ChatClientException? Refusal);
+
     /// <summary>
-    /// One request in an idle slot. Returns the vectors, or null with how long to wait: the provider's limit makes building wait
-    /// (and say so); a failure pauses it with the reason, longer each time. A slot given up to other work is asked for again.
-    /// Null with no wait: the setting no longer names <paramref name="model"/>, and nothing was sent.
+    /// One request in an idle slot. Returns the vectors, or how long to wait: the provider's limit makes building wait (and
+    /// say so); a failure pauses it with the reason, longer each time. A slot given up to other work is asked for again. A
+    /// failure that may be about the texts sent (too long, filtered, refused as invalid, a vector that cannot be used) is
+    /// returned as the refusal, and the caller decides. No vectors, no wait and no refusal: the setting no longer names
+    /// <paramref name="model"/>, and nothing was sent.
     /// </summary>
-    private async Task<(float[][]? Vectors, TimeSpan? Wait)> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, EmbeddingProgress progress, CancellationToken stop)
+    private async Task<Sent> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, EmbeddingProgress progress, CancellationToken stop)
     {
         while (true)
         {
@@ -284,38 +381,65 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
                 switch (refusal)
                 {
                     case null when changed:
-                        return (null, null);
+                        return default;
                     case null:
                         _rateWait = TimeSpan.Zero;
-                        return (vectors, null);
+                        return new Sent(vectors, null, null);
                     case TransientRefusal.Preempted:
                         continue;
                     default:
                         // An exit closed the coordinator, or storage paused: try again later, quietly.
-                        return (null, _options.FirstPause);
+                        return new Sent(null, _options.FirstPause, null);
                 }
             }
             catch (ChatClientException ex) when (ex.Kind == GenerationErrorKind.QuotaOrRateLimited && ex.HttpStatus == 429)
             {
                 _rateWait = ex.RetryAfter ?? Next(_rateWait, _options.FirstRateWait, _options.LongestRateWait);
-                SetState(new MeaningIndexState(MeaningIndexPhase.Waiting, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message));
-                return (null, _rateWait);
+                SetState(new MeaningIndexState(MeaningIndexPhase.Waiting, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message, _setAside.Count));
+                return new Sent(null, _rateWait, null);
+            }
+            catch (ChatClientException ex) when (MayBeAboutTheText(ex))
+            {
+                return new Sent(null, null, ex);
             }
             catch (ChatClientException ex)
             {
-                _pause = Next(_pause, _options.FirstPause, _options.LongestPause);
-                LogPaused(_logger, ex.Kind, (int)_pause.TotalSeconds);
-                SetState(new MeaningIndexState(MeaningIndexPhase.Paused, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message));
-                return (null, _pause);
+                return new Sent(null, Paused(ex, model, progress), null);
             }
         }
+    }
+
+    /// <summary>
+    /// A failure that one text can cause while others pass: the text is too long for the model, a filter refused it, the service
+    /// refused the request as invalid (a 4xx it names no other cause for), or a vector came back that cannot be used. Not a
+    /// redirect, which is about the address.
+    /// </summary>
+    private static bool MayBeAboutTheText(ChatClientException ex) => ex.Kind switch
+    {
+        GenerationErrorKind.ContextTooLong or GenerationErrorKind.ContentFiltered => true,
+        GenerationErrorKind.InvalidResponse => ex.HttpStatus is not (>= 300 and < 400),
+        _ => false,
+    };
+
+    /// <summary>Building pauses with the reason, longer each time; it goes on by itself.</summary>
+    private TimeSpan Paused(ChatClientException ex, ModelSnapshot model, EmbeddingProgress progress)
+    {
+        _pause = Next(_pause, _options.FirstPause, _options.LongestPause);
+        LogPaused(_logger, ex.Kind, (int)_pause.TotalSeconds);
+        SetState(new MeaningIndexState(MeaningIndexPhase.Paused, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message, _setAside.Count));
+        return _pause;
     }
 
     private static TimeSpan Next(TimeSpan last, TimeSpan first, TimeSpan longest) =>
         last <= TimeSpan.Zero ? first : TimeSpan.FromTicks(Math.Min(longest.Ticks, last.Ticks * 2));
 
-    /// <summary>A piece to embed: its owner, part and characters in the owner's text, and the text sent for it.</summary>
-    private sealed record Piece(EmbeddedKind Kind, string Owner, int Part, int Start, int End, string Text);
+    /// <summary>One content as the pending list names it: a summary version, a message, or an attachment's chunk.</summary>
+    private readonly record struct ContentKey(EmbeddedKind Kind, string Owner, int Part);
+
+    private static ContentKey KeyOf(PendingContent content) => new(content.Kind, content.Owner, content.Part);
+
+    /// <summary>A piece to embed: its content, its owner, part and characters in the owner's text, and the text sent for it.</summary>
+    private sealed record Piece(ContentKey Content, EmbeddedKind Kind, string Owner, int Part, int Start, int End, string Text);
 
     /// <summary>
     /// The pieces of one content: a summary in parts of about a chunk each (architecture §15.2's chunker), each sent with the
@@ -323,8 +447,8 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     /// </summary>
     private static IEnumerable<Piece> Cut(PendingContent content) => content.Kind switch
     {
-        EmbeddedKind.Chunk => [new Piece(content.Kind, content.Owner, content.Part, content.Start, content.Start + content.Text.Length, WithTitle(content.Title, content.Text))],
-        _ => ResourceChunker.Split(content.Text).Select(c => new Piece(content.Kind, content.Owner, c.Ordinal, c.Start, c.End, WithTitle(content.Title, content.Text[c.Start..c.End]))),
+        EmbeddedKind.Chunk => [new Piece(KeyOf(content), content.Kind, content.Owner, content.Part, content.Start, content.Start + content.Text.Length, WithTitle(content.Title, content.Text))],
+        _ => ResourceChunker.Split(content.Text).Select(c => new Piece(KeyOf(content), content.Kind, content.Owner, c.Ordinal, c.Start, c.End, WithTitle(content.Title, content.Text[c.Start..c.End]))),
     };
 
     private static string WithTitle(string title, string text) => title.Length == 0 ? text : $"{title}\n\n{text}";
@@ -403,6 +527,9 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Building the index for search by meaning paused ({Error}); it continues in {Seconds} s")]
     private static partial void LogPaused(ILogger logger, GenerationErrorKind error, int seconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The embedding service refused the text of {Count} contents ({Error}); they are set aside until the next start")]
+    private static partial void LogSetAside(ILogger logger, GenerationErrorKind error, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A pass of the index for search by meaning failed")]
     private static partial void LogPassFailed(ILogger logger, Exception exception);
