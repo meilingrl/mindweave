@@ -512,6 +512,34 @@ public sealed class ImportContentFlowTests : IDisposable
         Assert.All(before.Split('\n'), line => Assert.Contains(line, after, StringComparison.Ordinal));
     }
 
+    /// <summary>§7: a file of exactly the size limit, its answers near the longest text, is read and arrives whole.</summary>
+    [Fact]
+    public async Task A_file_of_the_largest_size_arrives_whole()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        const string Unit = "Rails came before steam, 铁路早于蒸汽。 ";
+        var longest = string.Concat(Enumerable.Repeat(Unit, (ImportLimits.MaxTextLength / Unit.Length) - 1));
+        List<ExchangeMessage> said = [.. Enumerable.Range(0, 8).SelectMany(i => new[] { SharedParts.Question(2 * i, $"Part {i}?"), SharedParts.Answer((2 * i) + 1, $"{i}. {longest}") })];
+        ExchangeDocument With(int rest, int pad) => SharedParts.Document(SharedParts.Conversation(
+            null, "A long one", null, [.. said, SharedParts.Question(16, "And the rest?" + new string('x', pad)), SharedParts.Answer(17, new string('轨', rest))]));
+
+        // A character of an answer is six bytes, three in the data block and three drawn; one of a question is one byte.
+        var room = ImportLimits.MaxFileBytes - SharePage.Encode(With(1, 0), new PlainMarkdown()).LongLength;
+        var document = With(1 + (int)(room / 6), (int)(room % 6));
+        var bytes = SharePage.Encode(document, new PlainMarkdown());
+        Assert.Equal(ImportLimits.MaxFileBytes, bytes.LongLength);
+        var path = Path.Combine(_dir, "large.html");
+        await File.WriteAllBytesAsync(path, bytes, Ct);
+
+        var read = await new SharedFileReader().ReadAsync(path, Ct);
+        Assert.Null(read.Refusal);
+        var result = await Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct);
+
+        var sent = document.Conversations.Single();
+        Assert.Equal([sent.Id], result.Created);
+        Assert.Equal(sent.Content!.Messages.Select(m => m.Text), (await h.Store.GetMessagesAsync(sent.Id, Ct)).Select(m => m.Text));
+    }
+
     [Fact]
     public async Task An_import_that_fails_partway_imports_nothing()
     {
