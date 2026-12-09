@@ -12,8 +12,8 @@ namespace Mindweave.Desktop.Tests;
 
 /// <summary>
 /// The summary network across a language switch: the view shown, the pan and zoom and the selected dot
-/// live in the workspace's network session, a root service, so the rebuilt page comes back to them; the page's own
-/// listening to the conversations stops with the old view.
+/// live in the workspace's network session, a root service, so the rebuilt page comes back to them. That the old
+/// page lets go of the root services is guarded by <see cref="Switch_leaves_root_handler_counts_unchanged"/>.
 /// </summary>
 public partial class LanguageSwitchTests
 {
@@ -50,32 +50,6 @@ public partial class LanguageSwitchTests
             Assert.Equal(dot, again.Selected?.Conversation);
             LegendCard.Toggle(window);
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Solid line: branch" && t.IsEffectivelyVisible);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Switch_leaves_no_handler_of_the_network_page_behind()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1100, 720);
-            await SummaryNetworkPageTests.SeedAsync(app);
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-            await network.Loaded;
-            var before = ViewRebuildTests.HandlerCounts(app.Session.Root);
-
-            await SwitchAsync(app, UiLanguage.English);
-            var again = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
-            await again.Loaded;
-
-            // One page listens, as before: the old page let go of the conversations' changes it listened to.
-            ViewRebuildTests.AssertSame(before, ViewRebuildTests.HandlerCounts(app.Session.Root));
             window.Close();
         }
         finally
