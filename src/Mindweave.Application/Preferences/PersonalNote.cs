@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Mindweave.Application.Storage;
 
 namespace Mindweave.Application.Preferences;
@@ -78,4 +79,27 @@ public sealed class PersonalNoteService(IPreferenceStore store) : IPersonalNote,
     /// <summary>The text with line breaks as <c>\n</c>; only spaces count as no note.</summary>
     private static string Normalize(string? note) =>
         string.IsNullOrWhiteSpace(note) ? string.Empty : note.ReplaceLineEndings("\n");
+}
+
+/// <summary>The one read of the note that answers and summaries make (health check C2-5).</summary>
+public static partial class PersonalNoteReading
+{
+    /// <summary>The note, or empty when it cannot be read: the request goes on without it, and the failure is logged.</summary>
+    public static async Task<string> ReadOrEmptyAsync(this IPersonalNote note, ILogger logger, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        ArgumentNullException.ThrowIfNull(logger);
+        try
+        {
+            return await note.GetAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogUnread(logger, ex);
+            return string.Empty;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The personal note could not be read; the request goes without it")]
+    private static partial void LogUnread(ILogger logger, Exception exception);
 }

@@ -26,6 +26,7 @@ internal sealed class ChatHarness : IAsyncDisposable
 {
     private readonly TempDataDirectory _dir;
     private readonly Core.Runs.RunLimits? _runLimits;
+    private readonly Func<IPreferenceStore, IPreferenceStore>? _wrapPreferences;
     private readonly bool _ownsDirectory;
 
     // When the harness began, before its database opened: a wait that runs out says how long the test had been running.
@@ -34,9 +35,10 @@ internal sealed class ChatHarness : IAsyncDisposable
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null)
     {
         _runLimits = runLimits;
+        _wrapPreferences = wrapPreferences;
         ActiveClient = client ?? Client;
         _dir = dir;
         _ownsDirectory = ownsDirectory;
@@ -242,10 +244,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         TimeSpan? storageRetry = null,
         IReadOnlyList<Application.Tools.ITool>? tools = null,
         Core.Runs.RunLimits? runLimits = null,
-        Application.Tools.Mcp.McpOptions? mcpOptions = null)
+        Application.Tools.Mcp.McpOptions? mcpOptions = null,
+        Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, wrapPreferences);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -552,6 +555,12 @@ internal sealed class ChatHarness : IAsyncDisposable
         {
             services.Replace(ServiceDescriptor.Singleton<Application.Preferences.IToolSettings>(sp =>
                 new FixedLimits(sp.GetRequiredService<Application.Preferences.ToolSettingsService>(), limits)));
+        }
+
+        // A preference store that fails for some keys.
+        if (_wrapPreferences is { } wrapPreferences)
+        {
+            services.Replace(ServiceDescriptor.Singleton<IPreferenceStore>(sp => wrapPreferences(new SqlitePreferenceStore(sp.GetRequiredService<SqliteDatabase>()))));
         }
 
         // Replaced after: the services write through the (possibly wrapped) store, while Store stays the real one.

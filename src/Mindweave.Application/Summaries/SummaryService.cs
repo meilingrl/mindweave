@@ -3,6 +3,7 @@ using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
@@ -226,8 +227,9 @@ public sealed partial class SummaryService : ISummaries
 
         var toSeq = messages.Where(m => m.IsFinished).Max(m => m.Seq);
         var covered = messages.Where(m => m.Seq <= toSeq).ToList();
-        // The personal note goes with every summary request too, marked as the user's own preferences (requirements §10.9).
-        var note = Conversations.AnswerPrompt.NotePart(await _personalNote.GetAsync(cancellationToken).ConfigureAwait(false));
+        // The personal note goes with every summary request too, marked as the user's own preferences (requirements §10.9);
+        // one that cannot be read is left out, as for an answer.
+        var note = Conversations.AnswerPrompt.NotePart(await _personalNote.ReadOrEmptyAsync(_logger, cancellationToken).ConfigureAwait(false));
         var system = new List<ChatTurn> { new(ChatRole.System, note.Length == 0 ? PromptLibrary.Get("summary") : PromptLibrary.Get("summary") + "\n\n" + note) };
         if (await BackgroundAsync(conversation, cancellationToken).ConfigureAwait(false) is { } background)
         {

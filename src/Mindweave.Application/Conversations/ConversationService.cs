@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Context;
@@ -931,7 +932,7 @@ public sealed partial class ConversationService : IConversations
         var matches = forQuestion ? await MatchingAsync(conversation, ancestors, segment, question, cancellationToken).ConfigureAwait(false) : [];
         var inputs = new ContextInputs(ancestors, segment, candidates)
         {
-            Instructions = AnswerPrompt.Opening(await PersonalNoteAsync(cancellationToken).ConfigureAwait(false)),
+            Instructions = AnswerPrompt.Opening(await _personalNote.ReadOrEmptyAsync(_logger, cancellationToken).ConfigureAwait(false)),
             Note = AnswerPrompt.RequestPart(branch, matches),
         };
         var outcome = Plan(inputs);
@@ -949,20 +950,6 @@ public sealed partial class ConversationService : IConversations
         return (outcome, inputs, known);
 
         PlanOutcome Plan(ContextInputs planned) => planned.Plan(budget, key => known.TryGetValue(key, out var tokens) ? tokens : null);
-    }
-
-    /// <summary>The personal note (requirements §10.9); one that cannot be read is left out, and the answer goes on.</summary>
-    private async Task<string> PersonalNoteAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _personalNote.GetAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogPersonalNoteUnread(_logger, ex);
-            return string.Empty;
-        }
     }
 
     /// <summary>
@@ -994,9 +981,6 @@ public sealed partial class ConversationService : IConversations
         var questions = ConversationRules.Standing(own.Messages).Where(m => m.Role == MessageRole.User).ToList();
         return questions.Count > 1 ? ContentBlocks.TypedTextOf(questions[^2].Blocks) : null;
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The personal note could not be read; the request goes without it")]
-    private static partial void LogPersonalNoteUnread(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The search for matching summaries and recaps failed for conversation {ConversationId}; the answer goes without them")]
     private static partial void LogSummarySearchFailed(ILogger logger, Exception exception, ConversationId conversationId);
