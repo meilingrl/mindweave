@@ -200,6 +200,23 @@ public class ChatCompletionsClientTests
         Assert.Equal(kind, error.Kind);
     }
 
+    /// <summary>
+    /// Real-service check F3 (2026-12-08): DeepSeek and GLM refuse an unknown model with HTTP 400 and no model_not_found
+    /// code; their text says so. The messages are as recorded; the codes around them are what each service sends for any
+    /// refused request. A model's missing feature is not a missing model.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"error\":{\"message\":\"The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed mindweave-no-such-model.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"code\":\"1211\",\"message\":\"模型不存在，请检查模型代码。\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"The model `mindweave-no-such-model` does not exist.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"This model does not support image input.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.InvalidResponse)]
+    public async Task A_refusal_whose_text_says_the_model_does_not_exist_is_model_not_found(string body, GenerationErrorKind kind)
+    {
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
+
+        Assert.Equal(kind, error.Kind);
+    }
+
     /// <summary>Low finding ai-client-10: an error sent after a success status keeps what its code says.</summary>
     [Theory]
     [InlineData("data: {\"error\":{\"message\":\"too long\",\"code\":\"context_length_exceeded\"}}\n\n", GenerationErrorKind.ContextTooLong)]

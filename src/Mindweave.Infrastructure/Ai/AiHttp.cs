@@ -12,7 +12,7 @@ namespace Mindweave.Infrastructure.Ai;
 /// refused request, the guard that scrubs every failure of the key, the reader of a stream's events within the idle limit,
 /// and the second try after a refused output limit. What a body or an event means is each protocol's own.
 /// </summary>
-internal static class AiHttp
+internal static partial class AiHttp
 {
     private const int MaxErrorDetail = 500;
 
@@ -142,6 +142,7 @@ internal static class AiHttp
             402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
             404 => GenerationErrorKind.ModelNotFound,
             400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
+            >= 400 and < 500 when SaysModelNotFound(detail) => GenerationErrorKind.ModelNotFound,
             400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
             >= 500 => GenerationErrorKind.ServerError,
             _ => GenerationErrorKind.InvalidResponse,
@@ -209,6 +210,17 @@ internal static class AiHttp
     /// services that follow it), "not_found_error" (Anthropic). The address being wrong shows as HTTP 404 instead.
     /// </summary>
     internal static bool IsModelNotFound(string? code) => code is "model_not_found" or "not_found_error";
+
+    /// <summary>
+    /// A refusal whose text says the model does not exist, for services that send no code for it (real-service check F3,
+    /// 2026-12-08): DeepSeek's "The supported API model names are …, but you passed …" and GLM's 模型不存在, both with HTTP
+    /// 400; also "The model `x` does not exist", "model not found" and "unknown model". A model that lacks a feature ("this
+    /// model does not support …") is not a missing model.
+    /// </summary>
+    internal static bool SaysModelNotFound(string detail) => ModelNotFoundText().IsMatch(detail);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bmodel\b[^.\n]{0,100}?\b(?:does not exist|doesn't exist|not exist|not found)|\b(?:unknown|no such) model\b|\bsupported (?:API )?model names\b|模型不存在", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex ModelNotFoundText();
 
     /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>
     private static string? ErrorCode(JsonNode error) =>

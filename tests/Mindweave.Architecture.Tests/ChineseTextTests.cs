@@ -55,6 +55,7 @@ public class ChineseTextTests
         ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
         ("Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs", "ParseCandidates", "skips a model's lead-in line ending in a Chinese colon"),
         ("Mindweave.Infrastructure/Platform/WindowsTextRecognizer.cs", "IsWide", "the character ranges that tell recognized Chinese text from Latin"),
+        ("Mindweave.Infrastructure/Ai/AiHttp.cs", "ModelNotFoundText", "recognizes the Chinese text a service refuses an unknown model with"),
     ];
 
     [Fact]
