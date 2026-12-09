@@ -36,27 +36,22 @@ public sealed class MarkdownImageTests : IDisposable
     public async Task An_image_in_model_text_is_never_fetched(bool streaming)
     {
         var markdown = $"前文。\n\n![图](http://127.0.0.1:{Port}/p.png?d=SECRET)\n\n后文 ![内联](http://127.0.0.1:{Port}/q.png)。";
-
-        var (window, renderer) = await RenderAsync(markdown, streaming);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(0, Volatile.Read(ref _connections));
-        Assert.All(Images(renderer), image => Assert.Null(image.Source));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task A_local_file_image_is_not_loaded()
-    {
+        // The full parse also gets an image of a local file that exists, so a loaded one would show as a non-null Source
+        // with no connection. A missing file would leave Source null even if the image were loaded.
         var file = Path.Combine(Path.GetTempPath(), $"mindweave-image-{Guid.NewGuid():N}.png");
         await File.WriteAllBytesAsync(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), TestContext.Current.CancellationToken);
         try
         {
-            var (window, renderer) = await RenderAsync($"![本地]({new Uri(file).AbsoluteUri})", streaming: false);
+            if (!streaming)
+            {
+                markdown += $"\n\n![本地]({new Uri(file).AbsoluteUri})";
+            }
+
+            var (window, renderer) = await RenderAsync(markdown, streaming);
             await Task.Delay(500, TestContext.Current.CancellationToken);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
+            Assert.Equal(0, Volatile.Read(ref _connections));
             Assert.All(Images(renderer), image => Assert.Null(image.Source));
             window.Close();
         }
