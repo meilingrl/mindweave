@@ -54,6 +54,12 @@ public interface IScreenCapture
     /// <summary>Whether this platform can take a picture of the screen at all.</summary>
     bool IsAvailable { get; }
 
+    /// <summary>
+    /// Whether the system asks the user's permission for it (macOS: screen recording). Where it does not (Windows), Settings
+    /// shows no permission row.
+    /// </summary>
+    bool AsksPermission { get; }
+
     /// <summary>Whether the system allows it now. On macOS a permission given while Mindweave runs counts after it restarts.</summary>
     bool IsAllowed { get; }
 

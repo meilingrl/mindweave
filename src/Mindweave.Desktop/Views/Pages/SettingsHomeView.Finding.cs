@@ -107,14 +107,16 @@ public sealed partial class SettingsHomeView
             foreach (var item in section.GetLogicalDescendants().OfType<Control>().Where(c => c is SettingRow || c.Classes.Contains("settings-block")))
             {
                 var shows = all || Matches(words, WordsOf(item));
-                found |= shows;
                 if (item is SettingRow row)
                 {
+                    // A row not offered here (its IsVisible) is not found either.
                     row.IsFound = shows;
+                    found |= shows && row.IsVisible;
                 }
                 else
                 {
                     item.IsVisible = shows;
+                    found |= shows;
                 }
             }
 

@@ -187,22 +187,18 @@ public static partial class UiText
         : T(
             "macOS waits for you to allow it in System Settings › General › Login Items.",
             "需要在系统设置 › 通用 › 登录项中允许。");
+
+    /// <summary>The button beside starting at login while the system waits: Windows calls its app Settings.</summary>
+    public static string OpenLoginItems => OperatingSystem.IsWindows() ? T("Open Settings", "打开设置") : AccessOpenSettings;
     public static string PermissionReading => T("Read selected text", "读取选中的文字");
     public static string PermissionScreen => T("Take pictures of the screen", "截取屏幕区域");
-    public static string PermissionReadingInfo => OperatingSystem.IsWindows()
-        ? T(
-            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your PC until you send a question.",
-            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台电脑。")
-        : T(
-            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
-            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
-    public static string PermissionScreenInfo => OperatingSystem.IsWindows()
-        ? T(
-            "Mindweave takes only the rectangle you drag, and nothing leaves your PC until you send a question.",
-            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台电脑。")
-        : T(
-            "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
-            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
+    // The two permission rows show only where the system asks for the permission (macOS).
+    public static string PermissionReadingInfo => T(
+        "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
+    public static string PermissionScreenInfo => T(
+        "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
     public static string PermissionAllowed => T("Allowed", "已允许");
     public static string PermissionNotAllowed => T("Not allowed", "未允许");
     public static string ReadingNotAllowedCaption => T(

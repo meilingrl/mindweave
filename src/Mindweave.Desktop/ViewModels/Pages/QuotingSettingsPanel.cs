@@ -8,9 +8,9 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 
 /// <summary>
 /// 设置 › 引用 (requirements §10.11.1): the shortcut, starting at login, and the two permissions quoting from outside needs,
-/// with how to grant each. Shown only where quoting from outside exists (macOS). The permissions and the login item are the
-/// system's: they are read again whenever the page comes back into view (<see cref="Refresh"/>), since the user changes them
-/// in System Settings.
+/// with how to grant each. Shown only where quoting from outside exists (macOS and Windows); a permission row only where the
+/// system asks for that permission (macOS). The permissions and the login item are the system's: they are read again whenever
+/// the page comes back into view (<see cref="Refresh"/>), since the user changes them in the system's settings.
 /// </summary>
 public sealed partial class QuotingSettingsPanel : ViewModelBase, IDisposable
 {
@@ -37,7 +37,7 @@ public sealed partial class QuotingSettingsPanel : ViewModelBase, IDisposable
         Refresh();
     }
 
-    /// <summary>Quoting from outside exists here (macOS): otherwise the section is not shown.</summary>
+    /// <summary>Quoting from outside exists here (macOS, Windows): otherwise the section is not shown.</summary>
     public bool IsShown => _shortcut.IsAvailable;
 
     // The shortcut
@@ -82,6 +82,12 @@ public sealed partial class QuotingSettingsPanel : ViewModelBase, IDisposable
     public string? LoginCaption => !CanStartAtLogin ? UiText.StartAtLoginUnavailable : LoginNeedsApproval ? UiText.StartAtLoginNeedsApproval : null;
 
     // The permissions
+
+    /// <summary>The system asks the user's permission to read the selection (macOS); otherwise the row is not shown.</summary>
+    public bool ShowsReadingPermission => _reader.AsksPermission;
+
+    /// <summary>The system asks the user's permission to take pictures of the screen (macOS); otherwise the row is not shown.</summary>
+    public bool ShowsScreenPermission => _capture.AsksPermission;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ReadingState), nameof(ReadingCaption))]

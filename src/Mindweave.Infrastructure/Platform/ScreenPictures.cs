@@ -23,6 +23,8 @@ public static class ScreenPictures
     {
         public bool IsAvailable => false;
 
+        public bool AsksPermission => false;
+
         public bool IsAllowed => false;
 
         public void AskToAllow()
@@ -53,6 +55,8 @@ internal sealed partial class MacScreenCapture(ILogger logger) : IScreenCapture
     private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
     public bool IsAvailable => true;
+
+    public bool AsksPermission => true;
 
     public bool IsAllowed => CGPreflightScreenCaptureAccess();
 

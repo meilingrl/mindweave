@@ -295,6 +295,8 @@ public partial class OutsideQuoteUiTests
 
         public bool IsAvailable { get; init; } = true;
 
+        public bool AsksPermission => true;
+
         public bool IsAllowed => Allowed;
 
         public void AskToAllow() => Asked++;

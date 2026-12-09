@@ -197,6 +197,40 @@ public class QuotingSettingsUiTests
         Assert.Equal(LoginItemState.Off, login.State);
     }
 
+    /// <summary>
+    /// Windows asks no permission to read the selection or take a rectangle: the two permission rows are not shown, where they
+    /// would only say "allowed", and finding a setting does not find them. The button beside starting at sign-in names the
+    /// system's own settings app, as its line does.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Where_the_system_asks_no_permission_the_rows_are_not_shown()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out _, out var login, out var reader, out var capture));
+        reader.AsksPermission = false;
+        reader.IsAllowed = true;
+        capture.AsksPermission = false;
+        login.Approves = false;
+        var (window, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+        await OpenSettingsAsync(app, window);
+
+        Find<CheckBox>(window, "StartAtLoginToggle").IsChecked = true;
+        ShowSection(window);
+        Assert.True(Find<StackPanel>(window, "QuotingSection").IsEffectivelyVisible);
+        Assert.False(Find<SettingRow>(window, "ReadingPermissionRow").IsVisible);
+        Assert.False(Find<SettingRow>(window, "ScreenPermissionRow").IsVisible);
+        Assert.Equal(OperatingSystem.IsWindows() ? "打开设置" : "打开系统设置", Find<Button>(window, "LoginItemsButton").Content);
+        Screenshots.Capture(window, "settings-quoting-no-permissions");
+
+        // Finding a setting does not find a row that is not offered.
+        Find<TextBox>(window, "FindSettingsBox").Text = UiText.PermissionReading;
+        await UiWait.SettledAsync(() =>
+        {
+            Assert.True(Find<TextBlock>(window, "NothingFound").IsVisible);
+            Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
+        });
+    }
+
     [AvaloniaFact]
     public async Task A_build_that_cannot_start_at_login_says_why()
     {
@@ -337,6 +371,8 @@ public class QuotingSettingsUiTests
 
     private sealed class FakeReader : ISelectionReader
     {
+        public bool AsksPermission { get; set; } = true;
+
         public bool IsAvailable => true;
 
         public bool IsAllowed { get; set; }
@@ -362,6 +398,8 @@ public class QuotingSettingsUiTests
 
     private sealed class FakeCapture : IScreenCapture
     {
+        public bool AsksPermission { get; set; } = true;
+
         public bool IsAvailable => true;
 
         public bool IsAllowed { get; set; } = true;

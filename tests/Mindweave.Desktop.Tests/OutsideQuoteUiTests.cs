@@ -481,6 +481,8 @@ public partial class OutsideQuoteUiTests
 
         public bool IsAvailable => true;
 
+        public bool AsksPermission => true;
+
         public bool IsAllowed => Next.Failure != SelectionFailure.NotAllowed;
 
         public void AskToAllow() => Asked++;
