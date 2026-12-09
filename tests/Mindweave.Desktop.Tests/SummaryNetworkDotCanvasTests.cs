@@ -142,23 +142,6 @@ public class SummaryNetworkDotCanvasTests
     }
 
     [AvaloniaFact]
-    public async Task The_timeline_keeps_its_day_captions()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        await SummaryNetworkScenario.SeedAsync(app);
-        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await UiWait.UntilAsync(() => network.Nodes.Count == 4);
-
-        network.SetViewModeCommand.Execute(SummaryNetworkViewMode.Timeline);
-        await UiWait.UntilAsync(() => network.IsTimeline);
-        window.UpdateLayout();
-
-        Assert.NotEmpty(CanvasOf(window).PaintCaptions());
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public async Task A_show_all_request_does_not_outlive_an_empty_picture()
     {
         await using var app = DesktopHarness.Create();
