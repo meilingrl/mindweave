@@ -352,7 +352,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     /// <summary>
     /// §6, health 1.0 P2-3: a newer Mindweave may add a block kind or a stored name within the format's version (architecture
     /// §16.2), so a name this version does not know, wherever the reader meets one, comes from a newer Mindweave and not from
-    /// damage. A name the format has for another place stays damage.
+    /// damage. A name the format has for another place stays damage, and so does a string no writer makes a name of.
     /// </summary>
     [Fact]
     public async Task A_value_from_a_later_version_is_refused_as_a_newer_format()
@@ -378,6 +378,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
             ("version of a document", document, json => json["version"] = 2),
             ("kind in the manifest", ManualBackupPackage.ManifestEntry, json => json["kind"] = "later"),
             ("kind of a share", document, json => json["kind"] = ExchangeDocument.ContentKind),
+            ("block kind that is no name", document, json => Question(json)["blocks"]![0]!["type"] = ""),
         };
         var refused = new List<string>();
         var reasons = new List<string>();
@@ -390,7 +391,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
             reasons.Add($"{name}: {read.Refusal} ({read.Reason})");
         }
 
-        string[] expected = [.. edits[..^1].Select(e => $"{e.Name}: {ImportRefusal.NewerFormat}"), $"kind of a share: {ImportRefusal.Damaged}"];
+        string[] expected = [.. edits[..^2].Select(e => $"{e.Name}: {ImportRefusal.NewerFormat}"), .. edits[^2..].Select(e => $"{e.Name}: {ImportRefusal.Damaged}")];
         Assert.True(expected.SequenceEqual(refused), string.Join('\n', reasons));
         Assert.Equal(before, await StateAsync(b));
     }

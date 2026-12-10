@@ -199,7 +199,7 @@ public sealed class SharedFileReader : ISharedFileReader
             {
                 "question" => MessageRole.User,
                 "answer" => MessageRole.Assistant,
-                _ => throw new NewerFormatException("A message's role this version does not know."),
+                var other => throw Unknown(other, "A message's role this version does not know."),
             },
             Instant(message.GetProperty("at")),
             Text(message.GetProperty("state")) switch
@@ -209,7 +209,7 @@ public sealed class SharedFileReader : ISharedFileReader
                 "interrupted" => MessageState.Interrupted,
                 "failed" => MessageState.Failed,
                 "cancelled" => throw new FormatException("A shared message is finished and has text."),
-                _ => throw new NewerFormatException("A message's state this version does not know."),
+                var other => throw Unknown(other, "A message's state this version does not know."),
             },
             Body(message.GetProperty("text")))
         {
@@ -249,7 +249,7 @@ public sealed class SharedFileReader : ISharedFileReader
             "attachment" => CitationKind.Attachment,
             "summary" => CitationKind.Summary,
             "material" => CitationKind.Material,
-            _ => throw new NewerFormatException("A kind of citation this version does not know."),
+            var other => throw Unknown(other, "A kind of citation this version does not know."),
         };
         var number = Number(citation.GetProperty("number"));
         return new ExchangeCitation(

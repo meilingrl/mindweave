@@ -136,7 +136,7 @@ It extends sharing-import.md §2. Everything is matched by identity; what is her
 | An original in the package does not match its hash | It is treated as missing; the rest is imported, and the dialog says so |
 | The disk fills while saving or importing | Saving leaves no file. Importing imports nothing |
 | The app's own reader refuses the package just written | The package is kept, and the dialog says it could not be read back; the log has the reason. The read-back runs on the temporary file before it is moved into place, without hashing the originals again (D-050, health check C4-3) |
-| The copy is from a newer Mindweave: a higher format version, or a block kind or stored name this version does not know (architecture §16.2) | Refused, saying the app must be updated; nothing changes. A name the format has for another place (a share's kind) is damage |
+| The copy is from a newer Mindweave: a higher format version, or a block kind or stored name this version does not know (architecture §16.2) | Refused, saying the app must be updated; nothing changes. A name the format has for another place (a share's kind) is damage, and so is a string not in a name's form (§9, 3a point 2) |
 | The package is damaged or not a manual backup | Refused; nothing changes |
 | An answer is being generated in a conversation that would gain messages | The dialog asks the user to finish or stop it first |
 | The devices' clocks disagree | The order of V2's line follows the clocks; nothing is lost |
@@ -190,7 +190,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
    - a resource: id, conversation, hash, media_type, size, origin, name, source_url, provenance, created_at, `text`, `text_truncated`, `text_producer`, and `original`: `present`, `missing` or `damaged`;
    - a summary link: `id`, `origin`, `at`.
 
-   Stored values are named by their code names in lower case with words joined by `_` (`local_read`); a test pins them, since a renamed member would change the format.
+   Stored values are named by their code names in lower case with words joined by `_` (`local_read`); a test pins them, since a renamed member would change the format. Every name the format chooses from (a block's type, a stored value, a role, a state, a citation's or a document's kind) has that form: lower-case letters and digits from a letter on, words joined by `_`. A reader takes an unknown name of that form as a newer Mindweave's (§6), and a string of any other form, an empty one included, as damage (review of 2026-12-11).
 3. **Messages.** Every finished question and answer and every attempt, a failed one included. While an answer is being written, the copy goes up to the last finished answer, as a share does (sharing.md §9).
 4. **Held back beyond §1's table**, because each can hold what §1 keeps home: the detail of an answer's error and of a step's error (it can name a connection's address; the kind travels); the request record a model step names (a usage record); the host a step went to; how far a summary version was read and where (a reading position; only whether and how it was read travels).
 5. **Material.** What the copied messages' blocks and runs refer to; a draft's attachments are not. Its extracted text travels with the extractor's name. Model-written digests, scaled images and chunks are made again from the original and the text. An original missing or damaged here is recorded as `missing`; one that does not match its hash while it is copied, as `damaged`. Neither fails the save.

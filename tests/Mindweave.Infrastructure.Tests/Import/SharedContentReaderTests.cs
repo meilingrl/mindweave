@@ -71,6 +71,7 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"seq\":3", "\"seq\":-3" },
         { "\"seq\":3", "\"seq\":2147483647" },
         { "\"seq\":3", "\"seq\":\"3\"" },
+        { "\"role\":\"answer\"", "\"role\":\"Answer\"" },
         { "\"state\":\"interrupted\"", "\"state\":\"cancelled\"" },
         { "\"state\":\"failed\"", "\"state\":null" },
         { "\"text\":\"So [1][2].\"", "\"text\":\" \"" },
@@ -111,7 +112,8 @@ public sealed class SharedContentReaderTests : IDisposable
     /// <summary>
     /// Health 1.0 P2-3: a newer Mindweave may add a name within the format's version (architecture §16.2), so a kind of
     /// document, a role, a state or a kind of citation this version does not know comes from a newer Mindweave, not from damage.
-    /// A name the format has for another place stays damage (a cancelled answer, in <see cref="Damage"/>).
+    /// A name the format has for another place stays damage (a cancelled answer, in <see cref="Damage"/>), and so does a string
+    /// no writer makes a name of (a role in capitals).
     /// </summary>
     [Theory]
     [InlineData("\"kind\":\"content\"", "\"kind\":\"later\"")]

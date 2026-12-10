@@ -12,15 +12,33 @@ namespace Mindweave.Infrastructure.Import;
 /// The checked reading of the exchange document's values (architecture §16, seam E5; health check C4-3): the one place where the
 /// limits on numbers, texts, names, identities and times are enforced, for both readers (a share and a manual backup). A value
 /// out of its limits is damage: it throws <see cref="FormatException"/>, and the reader refuses the file with that reason. A
-/// name the format chooses from that this version does not know is not damage: it throws <see cref="NewerFormatException"/>.
+/// name the format chooses from that this version does not know is not damage: it throws <see cref="NewerFormatException"/>
+/// (<see cref="Unknown"/>).
 /// </summary>
 internal static class ExchangeJson
 {
     /// <summary>A document's kind: one this version does not know is a newer Mindweave's.</summary>
-    public static string Kind(JsonElement value) =>
-        Text(value) is (ExchangeDocument.StructureKind or ExchangeDocument.ContentKind or ExchangeDocument.DeviceKind) and var kind
+    public static string Kind(JsonElement value)
+    {
+        var kind = Text(value);
+        return kind is ExchangeDocument.StructureKind or ExchangeDocument.ContentKind or ExchangeDocument.DeviceKind
             ? kind
-            : throw new NewerFormatException("A kind of document this version does not know.");
+            : throw Unknown(kind, "A kind of document this version does not know.");
+    }
+
+    /// <summary>
+    /// The form of every name the format chooses from, as the writers make them (docs/design/sharing-backup.md §9, 3a point 2):
+    /// lower-case letters and digits from a letter on, words joined by "_".
+    /// </summary>
+    public static bool IsName(string text) =>
+        text.Length > 0 && char.IsAsciiLetterLower(text[0]) && text.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+
+    /// <summary>
+    /// What a reader throws for a name the format chooses from that this version does not know: a newer Mindweave's when it has
+    /// a name's form (<see cref="IsName"/>), damage when it has none, since no writer makes such a name.
+    /// </summary>
+    public static FormatException Unknown(string name, string message) =>
+        IsName(name) ? new NewerFormatException(message) : new FormatException("A name is not in the form the format gives names.");
 
     public static int Number(JsonElement value, int most = ImportLimits.MaxNumber) =>
         value.GetInt32() is var number && number >= 0 && number <= most ? number : throw new FormatException("A number is out of range.");
@@ -188,6 +206,7 @@ internal static class ExchangeJson
 /// A name the exchange format chooses from (a block's kind, a stored value, a message's role or state, a citation's or a
 /// document's kind) that this version does not know. A newer Mindweave may add one within a format version (architecture
 /// §16.2), so both readers refuse the file as made by a newer Mindweave, not as damaged. A name the format has for another
-/// place is damage, an ordinary <see cref="FormatException"/>.
+/// place, or a string not in a name's form (<see cref="ExchangeJson.IsName"/>), is damage: an ordinary
+/// <see cref="FormatException"/>.
 /// </summary>
 internal sealed class NewerFormatException(string message) : FormatException(message);

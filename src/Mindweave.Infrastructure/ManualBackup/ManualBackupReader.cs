@@ -342,7 +342,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         {
             "question" => MessageRole.User,
             "answer" => MessageRole.Assistant,
-            _ => throw new NewerFormatException("A message's role this version does not know."),
+            var other => throw Unknown(other, "A message's role this version does not know."),
         };
         var blocks = message.GetProperty("blocks");
         if (blocks.GetArrayLength() > ImportLimits.MaxNumber)
@@ -371,7 +371,7 @@ public sealed class ManualBackupReader : IManualBackupReader
                 "interrupted" => MessageState.Interrupted,
                 "cancelled" => MessageState.Cancelled,
                 "failed" => MessageState.Failed,
-                _ => throw new NewerFormatException("A message's state this version does not know."),
+                var other => throw Unknown(other, "A message's state this version does not know."),
             },
             Body(message.GetProperty("text")))
         {
@@ -433,12 +433,12 @@ public sealed class ManualBackupReader : IManualBackupReader
                 "attachment" => CitationKind.Attachment,
                 "summary" => CitationKind.Summary,
                 "material" => CitationKind.Material,
-                _ => throw new NewerFormatException("A kind of citation this version does not know."),
+                var other => throw Unknown(other, "A kind of citation this version does not know."),
             },
             Target = Optional(block, "target"),
         },
         "quote" => Quote(block, material),
-        _ => throw new NewerFormatException("A block of a kind this version does not know."),
+        var other => throw Unknown(other, "A block of a kind this version does not know."),
     };
 
     private static ExchangeBranchSource Source(JsonElement source)
@@ -524,7 +524,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             }
         }
 
-        throw new NewerFormatException("A stored value this version does not know.");
+        throw Unknown(name, "A stored value this version does not know.");
     }
 
     private static Uri Address(JsonElement value) =>
