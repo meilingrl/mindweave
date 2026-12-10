@@ -177,7 +177,8 @@ public sealed class PictureQuoteTests : IDisposable
 
     /// <summary>
     /// Health check P7-1, a composer's form: a picture taken into a composer stays where it was kept until it is sent, so a
-    /// composer may quote a picture of another workspace. Once that workspace is deleted, the composer's quotes are still saved.
+    /// composer may quote a picture of another workspace. Once that workspace is deleted, the draft held in memory lets it go,
+    /// so the page opened again does not show it (V10), and a composer that still holds it still saves its other quotes.
     /// </summary>
     [Fact]
     public async Task A_composer_quoting_a_picture_of_a_deleted_workspace_still_saves_its_other_quotes()
@@ -198,8 +199,9 @@ public sealed class PictureQuoteTests : IDisposable
         Assert.True(await quotes.ChangeAsync(_ => [], Ct));
 
         Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(other, Ct)).Status);
+        Assert.Empty(await h.Reading.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct));
 
-        // The composer still holds the picture quote when a text quote is added after it.
+        // A composer still holds the picture quote when a text quote is added after it.
         h.Reading.SetDraftQuotes(sent.Conversation, ViewerSlotKey.Primary, [picture, new QuoteBlock(2, "A later quote", null) { From = Preview }]);
         Assert.True(await h.Reading.FlushAsync());
         Assert.Equal(["A later quote"], (await h.ReadingStore.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct)).Select(q => q.Text));
