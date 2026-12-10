@@ -175,7 +175,7 @@ The owner's trial of §2.4 showed that it is not the reset they had in mind. §2
   - What stays: the interface language, so first-launch setup speaks it.
 - **The dialog.**
   - It lists what goes, with the sizes.
-  - It lists what it does not reach: Time Machine or File History, synced folders, shared or exported files, and the copies `scripts/daily.sh` keeps in `MINDWEAVE_DAILY_BACKUP_DIR`.
+  - It lists what it does not reach: Time Machine or File History, synced folders, shared or exported files, and copies that other programs or scripts keep (such as the copies `scripts/daily.sh` keeps in `MINDWEAVE_DAILY_BACKUP_DIR`). The text names no script: it ships in release builds.
   - A button “先保存手动备份…” (Save a manual backup first…) opens the manual backup's dialog. Once that is saved, the user comes back to this dialog.
   - The erase button works only after the user types “清除全部数据” or “Erase all data”, in the interface language, as deleting a workspace asks for its name.
   - 取消 is the default.

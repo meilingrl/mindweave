@@ -1,0 +1,37 @@
+# protocols-ollama, 2026-12-10 00:26:02 +0800, ollama 0.40.21, commit 2e90d85 + working tree
+# env: MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_PROTOCOL=
+# dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~RealLocalServerTests.Which_protocols"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.86]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.23]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.33]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:06:47.47]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.Which_protocols_the_server_speaks [6 m 46 s]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 6.7943 Minutes
+# exit 0 after 412 s
+# --- what the checks reported (MINDWEAVE_REAL_REPORT)
+[qwen3:4b] ChatCompletions: answer 'Hello how are you today' (completed True, reasoning 8299 chars, Usage { PromptTokens = 16, CompletionTokens = 2199, CacheReadTokens = 3, CacheWriteTokens =  }); tool request: 1 calls (lookup_year {"event":"first steam locomotive run"}), reasoning with them 3745 chars, state 9 chars
+[qwen3:4b] Responses: answer 'The phrase "Hello there how are you" consists of exactly five words and is a natural, common way to greet someone in English. It starts with "Hello" (the greeti…' (completed True, reasoning 15231 chars, Usage { PromptTokens = 16, CompletionTokens = 4292, CacheReadTokens = 1, CacheWriteTokens =  }); tool request: 1 calls (lookup_year {"event":"first steam locomotive run"}), reasoning with them 4108 chars, state 9104 chars
+[qwen3:4b] Messages: answer 'Hello! How are you today?' (completed True, reasoning 1808 chars, Usage { PromptTokens = 16, CompletionTokens = 474, CacheReadTokens = 1, CacheWriteTokens =  }); tool request: 1 calls (lookup_year {"event":"first steam locomotive run"}), reasoning with them 4836 chars, state 5337 chars
+# --- ollama server log: the endpoints this run reached
+[GIN] 2026/12/10 - 00:27:16 | 200 |     1m0s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/12/10 - 00:27:51 | 200 |   35.07s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/12/10 - 00:31:05 | 200 |    3m10s |       127.0.0.1 | POST     "/v1/responses"
+[GIN] 2026/12/10 - 00:31:48 | 200 |   43.08s |       127.0.0.1 | POST     "/v1/responses"
+[GIN] 2026/12/10 - 00:32:08 | 200 |   20.42s |       127.0.0.1 | POST     "/v1/messages"
+[GIN] 2026/12/10 - 00:32:54 | 200 |   45.79s |       127.0.0.1 | POST     "/v1/messages"

@@ -1,0 +1,135 @@
+agent-0.8.18-2: a strict local server (LM Studio) with a long branch. 2026-12-10.
+
+Server: LM Studio 0.4.30 (Homebrew cask lm-studio), run headless: the llmster daemon 0.1.5-1 from LM Studio's own installer
+(https://lmstudio.ai/install.sh, sha512 checked by the installer, LMS_NO_MODIFY_PATH=1), LM Studio's llama.cpp runtime
+llama.cpp-mac-arm64-apple-metal-advsimd 2.86.1 (lms runtime get llama.cpp). The LM Studio window was never opened.
+  ~/.lmstudio/bin/lms daemon up
+  ~/.lmstudio/bin/lms import -l -y --user-repo unsloth/Qwen3.5-4B-GGUF <the GGUF of agent-0.8.18-1>
+  ~/.lmstudio/bin/lms load qwen3.5-4b -c 16384 --parallel 1 -y
+  ~/.lmstudio/bin/lms server start -p 1234
+Model: the same file as agent-0.8.18-1, unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf (symbolic link into ~/.lmstudio/models),
+with LM Studio's own settings for it: its embedded chat template, reasoning on (LM Studio's default; replies carry
+reasoning_content), LM Studio's default sampling. No max_tokens is sent for answers.
+Check: RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template
+  MSBUILDDISABLENODEREUSE=1 MINDWEAVE_REAL_API_URL=http://127.0.0.1:1234/v1 MINDWEAVE_REAL_API_MODEL=qwen3.5-4b dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~A_long_branch_with_summaries"
+Declared context window 8,000 (the server has 16,384), chosen to force summaries within a few questions (artificial setup).
+Before loading: load average 5.66, memory free 79%. During the run other lines pushed the load to 22 and free memory to 33%.
+
+== Manual probe of LM Studio's template, before the run (curl to /v1/chat/completions, max_tokens 1)
+system, user, assistant, system, user -> HTTP 400:
+  {"error":"Engine protocol predict request returned 500: {\"error\":{\"code\":500,\"message\":\"...While executing CallExpression at line 85, column 32 in source: ...first %}  {{- raise_exception('System message must be at the beginnin... Error: Jinja Exception: System message must be at the beginning.\",\"type\":\"server_error\"}}"}
+system, user -> HTTP 200 (content "", reasoning_content "Thinking", finish_reason length)
+So LM Studio runs the template strictly and refuses a system message after the first, with HTTP 400 (llama.cpp gives 500).
+
+== Run 1: LM Studio defaults (reasoning on). FAILED on the last answer, 24 min 51 s (load up to 22 from other lines)
+[qwen3.5-4b] asked 'In about 350 words, describe how the boilers of early steam locomotives worked.': Complete, 671 chars, compressed False, requests so far 3  
+[qwen3.5-4b] asked 'In about 350 words, describe the Rainhill Trials of 1829.': Complete, 878 chars, compressed False, requests so far 11  
+[qwen3.5-4b] asked 'In about 350 words, describe how early railways changed coal transport.': Complete, 676 chars, compressed False, requests so far 12  
+[qwen3.5-4b] asked 'In about 350 words, explain this passage in more detail.': Complete, 1136 chars, compressed False, requests so far 14  
+[qwen3.5-4b] asked 'In about 350 words, compare canal and railway costs for coal in that period.': Complete, 603 chars, compressed False, requests so far 17  
+[qwen3.5-4b] asked 'In about 350 words, describe the miners and wagon drivers whose work changed.': Complete, 778 chars, compressed True, requests so far 21  
+[qwen3.5-4b] asked 'Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year and one sentence about it.': Complete, 98 chars, compressed True, requests so far 25  
+[qwen3.5-4b] asked 'In about 350 words, describe how coal prices in cities changed.': Complete, 571 chars, compressed True, requests so far 28  
+[qwen3.5-4b] asked 'Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.': Failed, 0 chars, compressed False, requests so far 30 CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。
+[qwen3.5-4b] product requests by kind: answer x22, title x2, context summary x6
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 5350 tokens; replied 635 chars, cut off False, '1. **背景与已确认的事实**：    - 早期蒸汽机车锅炉年代：19 世纪初（约 1804 年 Trevithick 机车）。    - Rainhill Trials 时间：1829 年 7 月 22 日，地点曼彻斯雨水山附近。    - 参赛单位/机车：大西部铁路与北英国公司各提交一台；Rocket（乔治·斯蒂…'
+[qwen3.5-4b] context summary: asked at most 4391 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 4391 tokens; replied 623 chars, cut off False, '1. 背景与已确认的事实（含具体名称、数字、年代）： - 时期为 19 世纪中期，约 1800-1850 年及 1840s。地点涉及英国曼彻斯特、南威尔士、北英格兰及纽卡斯尔矿区。 - 数据：纽卡斯尔日运量从 2 吨增至 60 吨；铁路单位成本降至£2-£2.5（原运河£3.5-£5）；1840s 铁路里程增至 3,2…'
+[qwen3.5-4b] context summary: asked at most 4272 tokens; replied 583 chars, cut off False, '1. 背景与已确认的事实 - 时间：19世纪中叶（约1800-1850年），关键数据集中于1840年代。 - 地点：英国（南威尔士、北英格兰、曼彻斯特）。 - 实体：理查德·Trevithick，蒸汽机车，Great Western Railway，运河。 - 数据：纽卡斯尔运量从2吨增至60吨；单位成本£3.5-£5…'
+[qwen3.5-4b] context summary: asked at most 3760 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 3760 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] answers that did not complete: 'Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.': Failed CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。
+[qwen3.5-4b] product requests 30 (22 answers, 8 others: summaries, titles); answers with a system summary in the middle before the adapter 4 (most 1), of them with tool steps 2; tool calls 3
+[qwen3.5-4b] on the wire: 30 requests, HTTP 200 x30; bodies with a system message after the first 0
+[qwen3.5-4b] last answer: ''
+(The control, the old shape through the probe, did not run: it comes after the assertion that failed. The manual probe above is the control for this server.)
+
+== Server log (~/.lmstudio/server-logs/2026-12/2026-12-10.1.log)
+template errors in the whole log: 2 lines, all at 02:29:29 (the manual probe: the runtime's error and LM Studio's wrapped error of the same request); none during the run (02:29:53 to 02:54:45)
+chat completion requests in the log: 32 (2 from the manual probe, 30 from the run)
+The second question (Rainhill Trials) took 8 answer requests: the model called the built-in search_attachments 7 times with new queries (conversations of 6, 7, 10, 13, 16, 19, 22 and 25 messages; the app notes counted down the tool rounds left) until the run reached its limit, then answered as the last request asked. Its request bodies (LM Studio logs them) show the order system, user, assistant, user, then assistant (tool call), tool, user (app note) repeated: no system message after the first. With llama.cpp the same question took 1 request.
+Request lines, time, messages in the conversation, and tokens in the slot when it ended:
+02:29:29 request, 5 messages
+02:29:29 request, 2 messages
+    ended, n_tokens 19
+02:29:53 request, 2 messages
+    ended, n_tokens 1010
+02:29:59 request, 6 messages
+    ended, n_tokens 1630
+02:30:16 request, 2 messages
+02:30:16 request, 4 messages
+    ended, n_tokens 1489
+    ended, n_tokens 1892
+02:30:54 request, 7 messages
+    ended, n_tokens 2030
+02:30:59 request, 10 messages
+    ended, n_tokens 2388
+02:31:06 request, 13 messages
+    ended, n_tokens 3034
+02:31:14 request, 16 messages
+    ended, n_tokens 3854
+02:31:27 request, 19 messages
+    ended, n_tokens 4481
+02:31:34 request, 22 messages
+    ended, n_tokens 4918
+02:31:52 request, 25 messages
+    ended, n_tokens 5698
+02:32:45 request, 6 messages
+    ended, n_tokens 2888
+02:33:05 request, 8 messages
+    ended, n_tokens 3467
+02:33:23 request, 11 messages
+    ended, n_tokens 5158
+02:34:08 request, 2 messages
+02:34:08 request, 10 messages
+    ended, n_tokens 1801
+    ended, n_tokens 4095
+02:35:03 request, 13 messages
+    ended, n_tokens 4318
+02:35:40 request, 2 messages
+    ended, n_tokens 5957
+02:39:06 request, 8 messages
+    ended, n_tokens 4221
+02:39:34 request, 13 messages
+    ended, n_tokens 4699
+02:39:53 request, 17 messages
+    ended, n_tokens 4819
+02:40:33 request, 2 messages
+    ended, n_tokens 6344
+02:43:34 request, 2 messages
+    ended, n_tokens 5712
+02:46:10 request, 5 messages
+    ended, n_tokens 3119
+02:46:16 request, 8 messages
+    ended, n_tokens 3251
+02:46:22 request, 2 messages
+    ended, n_tokens 6002
+02:48:56 request, 5 messages
+    ended, n_tokens 3390
+02:49:13 request, 9 messages
+    ended, n_tokens 4736
+02:49:39 request, 2 messages
+    ended, n_tokens 6204
+02:52:11 request, 2 messages
+    ended, n_tokens 6204
+
+-- console
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:24:52.98]     Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template [FAIL]
+  Failed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template [24 m 51 s]
+  Error Message:
+   Assert.All() Failure: 1 out of 9 items in the collection did not pass.
+[8]: Item:  "'Use the lookup_year tool again for the first stea"···
+     Error: Assert.Null() Failure: Value is not null
+            Expected: null
+            Actual:   "'Use the lookup_year tool again for the first stea"···
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs:line 285
+   at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs:line 304
+--- End of stack trace from previous location ---
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 24 m 51 s - Mindweave.Infrastructure.Tests.dll (net10.0)

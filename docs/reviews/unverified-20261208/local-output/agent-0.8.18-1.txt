@@ -1,0 +1,134 @@
+agent-0.8.18-1: a strict local server (llama.cpp with --jinja) with a long branch. 2026-12-10.
+
+Server: llama.cpp 1.1.1 (build b12977-1579b0254, Homebrew), llama-server --jinja -c 16384 -np 1 -t 4 --port 8091
+Model: unsloth/Qwen3.5-4B-GGUF, Qwen3.5-4B-Q4_K_M.gguf (2,740,937,888 bytes, sha256 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4)
+Its chat template raises 'System message must be at the beginning.' for a system message anywhere but first (confirmed in /props).
+Check: RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template
+  MINDWEAVE_REAL_API_URL=http://127.0.0.1:8091/v1 MINDWEAVE_REAL_API_MODEL=qwen3.5-4b dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~A_long_branch_with_summaries"
+Declared context window 8,000 (runs 3 and 4; 10,000 in runs 1 and 2): smaller than the server's 16,384, chosen to force summaries within a few questions.
+
+== Manual probe of the template, before the runs (curl)
+system, user, assistant, system, user -> HTTP 500: Jinja Exception: System message must be at the beginning.
+system, user -> HTTP 200
+
+== Run 4: server with --reasoning off (Qwen's sampling: --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5). PASSED, 4.9 min
+[qwen3.5-4b] asked 'In about 350 words, describe how the boilers of early steam locomotives worked.': Complete, 2518 chars, compressed False, requests so far 2  
+[qwen3.5-4b] asked 'In about 350 words, describe the Rainhill Trials of 1829.': Complete, 3360 chars, compressed False, requests so far 3  
+[qwen3.5-4b] asked 'In about 350 words, describe how early railways changed coal transport.': Complete, 2387 chars, compressed False, requests so far 4  
+[qwen3.5-4b] asked 'In about 350 words, explain this passage in more detail.': Complete, 3302 chars, compressed False, requests so far 6  
+[qwen3.5-4b] asked 'In about 350 words, compare canal and railway costs for coal in that period.': Complete, 1640 chars, compressed True, requests so far 8  
+[qwen3.5-4b] asked 'In about 350 words, describe the miners and wagon drivers whose work changed.': Complete, 2903 chars, compressed True, requests so far 9  
+[qwen3.5-4b] asked 'Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year and one sentence about it.': Complete, 227 chars, compressed True, requests so far 12  
+[qwen3.5-4b] asked 'In about 350 words, describe how coal prices in cities changed.': Complete, 2908 chars, compressed True, requests so far 14  
+[qwen3.5-4b] asked 'Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.': Complete, 1240 chars, compressed True, requests so far 18  
+[qwen3.5-4b] product requests by kind: answer x10, title x2, context summary x6
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 14 chars, cut off False, '早期蒸汽机车锅炉工作原理描述'
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 16 chars, cut off False, '详细解释早期铁路如何革新煤炭运输'
+[qwen3.5-4b] context summary: asked at most 4683 tokens; replied 899 chars, cut off False, '1. **背景与已确认的事实**    - 早期蒸汽机车锅炉通过燃烧（煤炭或木材）产生热量，加热水生成高压蒸汽推动活塞；核心挑战是平衡压力与安全。    - Rainhill Trials（雨山试验）发生于 1829 年，由 Manchester and Liverpool Railway 组织，地点在英格兰曼彻斯特附…'
+[qwen3.5-4b] context summary: asked at most 4014 tokens; replied 869 chars, cut off False, '1. **背景与已确认的事实**    - 讨论主题：19 世纪中期（Mid-19th century）英国煤炭运输方式变革，对比运河（Canals）与铁路（Railways）。    - 核心数据：蒸汽机车牵引力超过 100 吨；运河载重 30–50 吨；铁路速度达 20–30 英里/小时。    - 成本数据：运河…'
+[qwen3.5-4b] context summary: asked at most 3888 tokens; replied 675 chars, cut off False, '1. **背景与已确认的事实**    - 对话围绕 19 世纪煤炭运输方式从运河/马车向铁路的转型展开。    - 关键数据：蒸汽机车单列可拉运超过 100 吨货物；运河运力为 30–50 吨；蒸汽机车时速可达 20–30 英里；成本方面，运河每吨英里约£1–2，铁路降至£0.50 以下。    - 历史事件：180…'
+[qwen3.5-4b] context summary: asked at most 3854 tokens; replied 931 chars, cut off False, '1. **背景与已确认的事实**    - 对话主题围绕工业革命时期铁路运输如何改变煤炭运输、成本及社会结构展开。    - 核心对比对象为马车（horse-drawn wagons）、运河船（canal boats）与蒸汽机车（steam locomotives）。    - 关键数据：蒸汽机车载重可达 100+ 吨…'
+[qwen3.5-4b] context summary: asked at most 5719 tokens; replied 410 chars, cut off False, '1. **背景与已确认的事实**    - 工业革命期间，铁路引入后煤炭价格暴跌。    - 南威尔士煤矿到曼彻斯特或伦敦的运输成本：运河为每吨英里£1-£2，陆路马车超£3。    - 蒸汽火车载重常超100吨，时速可达30英里/小时，铁路运费降至£0.50以下/吨英里。    - 伦敦和曼彻斯特煤炭价格在一十年内下…'
+[qwen3.5-4b] context summary: asked at most 5724 tokens; replied 583 chars, cut off False, '背景与已确认的事实 1. 工业革命时期铁路使煤炭运输成本骤降，伦敦与曼彻斯特价格十年内跌幅约 50%。 2. 南威尔士至曼彻斯特/伦敦：运河运费£1–2/吨英里，马车超£3，铁路降至£0.50以下。 3. 蒸汽机车载重常超 100 吨，时速可达 30 英里；首台于 1804 年在 Merthyr Tydfil 成功运行…'
+[qwen3.5-4b] answers that did not complete: 
+[qwen3.5-4b] product requests 18 (10 answers, 8 others: summaries, titles); answers with a system summary in the middle before the adapter 4 (most 1), of them with tool steps 1; tool calls 1
+[qwen3.5-4b] on the wire: 18 requests, HTTP 200 x18; bodies with a system message after the first 0
+[qwen3.5-4b] last answer: 'The first successful public run of a steam locomotive occurred in **1804** when Richard Trevithick demonstrated his "Puffing Devil" at the Ironworks Association…'
+[qwen3.5-4b] control, the old shape (6 messages, roles system user assistant user system user): HTTP 500: {"error":{"code":500,"message":"\n------------\nWhile executing CallExpression at line 85, column 32 in source:\n...first %}↵            {{- raise_exception('Sy…
+
+-- console
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+/Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.15]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.56]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.66]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:04:54.39]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template [4 m 53 s]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 4.9102 Minutes
+
+== Run 3: llama.cpp's default, reasoning on (llama.cpp gives Qwen3.5 enable_thinking), same sampling. FAILED on answers, not on the template, 24.4 min under load 30-40
+[qwen3.5-4b] asked 'In about 350 words, describe how the boilers of early steam locomotives worked.': Complete, 567 chars, compressed False, requests so far 1  
+[qwen3.5-4b] asked 'In about 350 words, describe the Rainhill Trials of 1829.': Complete, 585 chars, compressed False, requests so far 6  
+[qwen3.5-4b] asked 'In about 350 words, describe how early railways changed coal transport.': Complete, 701 chars, compressed False, requests so far 7  
+[qwen3.5-4b] asked 'In about 350 words, explain this passage in more detail.': Complete, 741 chars, compressed False, requests so far 9  
+[qwen3.5-4b] asked 'In about 350 words, compare canal and railway costs for coal in that period.': Complete, 1053 chars, compressed False, requests so far 12  
+[qwen3.5-4b] asked 'In about 350 words, describe the miners and wagon drivers whose work changed.': Complete, 778 chars, compressed False, requests so far 14  
+[qwen3.5-4b] asked 'Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year and one sentence about it.': Failed, 0 chars, compressed False, requests so far 17 CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。
+[qwen3.5-4b] asked 'In about 350 words, describe how coal prices in cities changed.': Complete, 664 chars, compressed True, requests so far 25  
+[qwen3.5-4b] asked 'Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.': Failed, 0 chars, compressed False, requests so far 27 CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。
+[qwen3.5-4b] product requests by kind: answer x19, title x2, context summary x6
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] title: asked at most 1024 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 5662 tokens; replied 433 chars, cut off False, '1. **背景与已确认事实**：锅炉原理涉及热力学循环、火箱、烟道及汽缸。时间：19 世纪工业革命期间，1827 年委托设计，1829 年举行雷恩维尔试验，1830 年铁路开通。实体：利物浦和曼彻斯特铁路公司，火箭号（Robert Stephenson 设计），行动号（George Stephenson 设计）。其他参…'
+[qwen3.5-4b] context summary: asked at most 4522 tokens; replied 483 chars, cut off True, '1. 背景与已确认的事实（含具体名称、数字、年代）； - 时间：19 世纪中叶（约 1830s-1850s）。 - 地点：英国曼彻斯特、约克郡、达勒姆。 - 设备："Rocket"（火箭号）机车，蒸汽驱动提升设备。 - 数据：运河运费£1.50-2.00/吨 (1830s)，铁路£0.40-0.60/吨 (1830s)…'
+[qwen3.5-4b] context summary: asked at most 4522 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 4475 tokens; replied 496 chars, cut off False, '1. 背景与已确认的事实：    - 时间：19 世纪中叶（约 1820-1850 年代），英国工业革命高峰期。    - 地点：曼彻斯特、约克郡、达勒姆。    - 技术："火箭号" (Rocket) 为早期机车代表；运河冬季封冻，铁路全天候运行。    - 成本：1830s 运河£1.50-2.00/吨，铁路£0.…'
+[qwen3.5-4b] context summary: asked at most 3838 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] context summary: asked at most 3838 tokens; replied 0 chars, cut off True, ''
+[qwen3.5-4b] answers that did not complete: 'Use the lookup_year tool to find the year of the first steam locomotive run, then answer with that year and one sentence about it.': Failed CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。; 'Use the lookup_year tool again for the first steam locomotive run, and say how many years before the Rainhill Trials it was.': Failed CompressionFailed 压缩较早的对话时服务没有返回完整摘要（达到输出上限被截断），已尝试 2 次。
+[qwen3.5-4b] product requests 27 (19 answers, 8 others: summaries, titles); answers with a system summary in the middle before the adapter 7 (most 1), of them with tool steps 6; tool calls 3
+[qwen3.5-4b] on the wire: 27 requests, HTTP 200 x27; bodies with a system message after the first 0
+[qwen3.5-4b] last answer: ''
+
+-- console
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+/Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.18]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.23]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.43]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:24:21.27]     Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template [FAIL]
+[xUnit.net 00:24:21.27]       Assert.All() Failure: 2 out of 9 items in the collection did not pass.
+[xUnit.net 00:24:21.27]       [6]: Item:  "'Use the lookup_year tool to find the year of the "···
+[xUnit.net 00:24:21.27]            Error: Assert.Null() Failure: Value is not null
+[xUnit.net 00:24:21.27]                   Expected: null
+[xUnit.net 00:24:21.27]                   Actual:   "'Use the lookup_year tool to find the year of the "···
+[xUnit.net 00:24:21.27]       [8]: Item:  "'Use the lookup_year tool again for the first stea"···
+[xUnit.net 00:24:21.27]            Error: Assert.Null() Failure: Value is not null
+[xUnit.net 00:24:21.27]                   Expected: null
+[xUnit.net 00:24:21.27]                   Actual:   "'Use the lookup_year tool again for the first stea"···
+[xUnit.net 00:24:21.27]       Stack Trace:
+[xUnit.net 00:24:21.28]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs(285,0): at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template()
+[xUnit.net 00:24:21.28]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs(304,0): at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template()
+[xUnit.net 00:24:21.28]         --- End of stack trace from previous location ---
+[xUnit.net 00:24:21.29]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template [24 m 19 s]
+  Error Message:
+   Assert.All() Failure: 2 out of 9 items in the collection did not pass.
+[6]: Item:  "'Use the lookup_year tool to find the year of the "···
+     Error: Assert.Null() Failure: Value is not null
+            Expected: null
+            Actual:   "'Use the lookup_year tool to find the year of the "···
+[8]: Item:  "'Use the lookup_year tool again for the first stea"···
+     Error: Assert.Null() Failure: Value is not null
+            Expected: null
+            Actual:   "'Use the lookup_year tool again for the first stea"···
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs:line 285
+   at Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_long_branch_with_summaries_and_tool_steps_is_taken_by_a_strict_template() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/Chat/RealLocalServerTests.cs:line 304
+--- End of stack trace from previous location ---
+
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 24.3598 Minutes
+
+-- direct check of the reasoning: a title-like request with max_tokens 300 on the reasoning-on server
+finish length; content ''; reasoning_content 1,222 chars
+
+== Runs 1 and 2 (earlier test version, window 10,000, reasoning on; run 1 with llama.cpp's default sampling)
+Run 1: 10 questions; the last answer stopped at the 5-minute run limit after the model wrote ~7,750 tokens (6,737 chars). The server logged no template error. The test process then exited with code 1 before the summary lines were written.
+Run 2: 20 requests on the wire, HTTP 200 x20, none with a system message after the first; but no answer had a summary in the middle (the window left room for the branch), so the case was not reached. One answer failed: CompressionFailed (summary cut off at its output limit, tried 2 times). The test process again exited with code 1 after the failed assertion.
+Run 2 lines:
+[qwen3.5-4b] product requests by kind: answer x15, title x2, context summary x3
+[qwen3.5-4b] product requests 20 (15 answers, 5 others: summaries, titles); answers with a system summary in the middle before the adapter 0 (most 0), of them with tool steps 0; tool calls 5
+[qwen3.5-4b] on the wire: 20 requests, HTTP 200 x20; bodies with a system message after the first 0
+
+Server logs of all four runs: the only template exceptions are the manual curl probes and run 4's control request.
