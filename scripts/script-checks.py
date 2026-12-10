@@ -12,7 +12,8 @@ The output side fails on every system without the fix. The reading side (the cla
 where the code page is real; CI runs these checks there.
 
 On macOS they also run daily.sh (not in the source package) in a throw-away repository with made-up builds and data.
-Every folder it uses is a temporary one, and its call that tells Launch Services about a bundle is taken out.
+Every folder it uses is a temporary one, and its call that tells Launch Services about a bundle is taken out. They run
+release.sh the same way: its refusals before building, and its check of a made-up release. Nothing is built.
 """
 import os
 import plistlib
@@ -407,6 +408,156 @@ class MailboxWaitTests(unittest.TestCase):
         done = self.wait(255, 0)
         self.assertEqual(4, done.returncode, done.stderr)
         self.assertIn("unreachable since", done.stderr)
+
+
+# Stands in for dotnet in release.sh: notes that it was called and fails, so a check that reaches a build says so.
+FAKE_DOTNET = """#!/bin/sh
+echo "$*" >> "$FAKE_DOTNET_LOG"
+exit 1
+"""
+
+RELEASE_ID = "io.github.meilingrl.mindweave"
+STAMP = b"\x00MindweaveChannel\x07release\x00"
+
+
+@unittest.skipUnless(sys.platform == "darwin", "release.sh runs on macOS only")
+class ReleaseScriptTests(unittest.TestCase):
+    """scripts/release.sh in a throw-away repository: what it refuses before building, and its check of a made-up release.
+    Nothing is built and no keychain is read: the signing keychain it is given does not exist."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = self.path("repo")
+        with open(os.path.join(SCRIPTS, "release.sh"), encoding="utf-8") as f:
+            self.write("repo/scripts/release.sh", f.read())
+        self.write("repo/Directory.Build.props", "<Project><PropertyGroup><Version>1.2.3</Version></PropertyGroup></Project>")
+        self.write("repo/.gitignore", "artifacts/\n")
+        self.write("bin/dotnet", FAKE_DOTNET, executable=True)
+        self.dotnet_log = self.path("dotnet.log")
+        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        self.env = dict(own, PATH=self.path("bin") + os.pathsep + own["PATH"], FAKE_DOTNET_LOG=self.dotnet_log,
+                        TMPDIR=self.path("tmp"), MINDWEAVE_RELEASE_SIGNING_KEYCHAIN=self.path("no.keychain-db"))
+        os.makedirs(self.path("tmp"))
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "1.2.3")
+
+    def path(self, *parts):
+        return os.path.join(self.dir.name, *parts)
+
+    def write(self, name, content, executable=False):
+        path = self.path(*name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(content if isinstance(content, bytes) else content.encode("utf-8"))
+        if executable:
+            os.chmod(path, 0o755)
+        return path
+
+    def git(self, *arguments):
+        command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                   "-c", "tag.gpgsign=false", *arguments]
+        return subprocess.run(command, cwd=self.repo, env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+
+    def release(self, *arguments):
+        return subprocess.run(["bash", os.path.join(self.repo, "scripts", "release.sh"), *arguments], cwd=self.repo,
+                              env=self.env, capture_output=True, text=True, timeout=120)
+
+    def assert_refused(self, done, words):
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn(words, done.stderr)
+        self.assertFalse(os.path.exists(self.dotnet_log), "nothing is built after a refusal")
+        self.assertFalse(os.path.exists(self.path("repo", "artifacts")), "nothing is written after a refusal")
+
+    def test_without_a_command_it_shows_its_use(self):
+        done = self.release()
+        self.assertEqual(64, done.returncode)
+        self.assertIn("scripts/release.sh build", done.stdout)
+
+    def test_an_unknown_argument_is_refused(self):
+        self.assert_refused(self.release("build", "--notarize"), "unknown argument --notarize")
+
+    def test_a_tree_with_changes_or_untracked_files_is_refused(self):
+        self.write("repo/Directory.Build.props", "<Project><PropertyGroup><Version>1.2.4</Version></PropertyGroup></Project>")
+        self.assert_refused(self.release("build", "--version", "1.2.4"), "not clean")
+        self.git("checkout", "--", "Directory.Build.props")
+        self.write("repo/notes.txt", "untracked")
+        self.assert_refused(self.release("build", "--version", "1.2.3", "--unsigned"), "not clean")
+
+    def test_an_untagged_commit_needs_its_version_named(self):
+        self.assert_refused(self.release("build"), "is not tagged v1.2.3")
+        self.assert_refused(self.release("build", "--version", "1.2.4"), "does not match Directory.Build.props (1.2.3)")
+
+    def test_a_missing_certificate_stops_before_building_and_says_how_to_make_it(self):
+        self.git("tag", "v1.2.3")
+        self.assert_refused(self.release("build"), "scripts/release.sh signing")
+
+    def made_up(self, unsigned=True, bundle_id=RELEASE_ID, windows_extra=None):
+        """A made-up release as build leaves it: an arm64 program in a bundle signed ad hoc, a Windows folder, checksums."""
+        suffix = "-unsigned" if unsigned else ""
+        out = self.path("repo", "artifacts", "release", "1.2.3" + suffix)
+        os.makedirs(out)
+        app = self.path("mac", "Mindweave.app")
+        program = self.write("mac/Mindweave.app/Contents/MacOS/Mindweave", "")
+        subprocess.run(["clang", "-arch", "arm64", "-x", "c", "-o", program, "-"], input=b"int main(void) { return 0; }\n", check=True)
+        self.write("mac/Mindweave.app/Contents/MacOS/Mindweave.dll", STAMP)
+        self.write("mac/Mindweave.app/Contents/Resources/Mindweave.icns", "icon")
+        with open(os.path.join(app, "Contents", "Info.plist"), "wb") as f:
+            plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleName": "Mindweave", "CFBundleDisplayName": "Mindweave",
+                           "CFBundleExecutable": "Mindweave", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "1.2.3",
+                           "LSMinimumSystemVersion": "13.0", "CFBundleIconFile": "Mindweave", "MindweaveCommit": "a" * 40,
+                           "CFBundlePackageType": "APPL"}, f)
+        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True, capture_output=True)
+        mac = f"Mindweave-1.2.3-macos-arm64{suffix}.zip"
+        win = f"Mindweave-1.2.3-windows-x64{suffix}.zip"
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", app, os.path.join(out, mac)], check=True)
+        self.write("win/Mindweave/Mindweave.exe", b"MZ" + bytes(64))
+        self.write("win/Mindweave/Mindweave.dll", STAMP)
+        if windows_extra:
+            self.write(f"win/Mindweave/{windows_extra}", "x")
+        subprocess.run(["zip", "-q", "-r", "-X", os.path.join(out, win), "Mindweave"], cwd=self.path("win"), check=True)
+        sums = subprocess.run(["shasum", "-a", "256", mac, win], cwd=out, check=True, capture_output=True, text=True).stdout
+        with open(os.path.join(out, "SHA256SUMS.txt"), "w", encoding="utf-8") as f:
+            f.write(sums)
+        return out
+
+    def check(self, *arguments):
+        return self.release("check", "1.2.3", *arguments)
+
+    def test_the_check_passes_a_whole_trial_release(self):
+        self.made_up()
+        done = self.check("--unsigned")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("Info.plist: " + RELEASE_ID, done.stdout)
+        self.assertIn("NOT FOR RELEASE", done.stdout)
+        self.assertIn("check passed", done.stdout)
+
+    def test_the_check_fails_an_ad_hoc_bundle_as_a_release(self):
+        self.made_up(unsigned=False)
+        done = self.check()
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn('not "Mindweave Release Signing"', done.stderr)
+
+    def test_the_check_fails_a_wrong_checksum(self):
+        out = self.made_up()
+        with open(os.path.join(out, "Mindweave-1.2.3-windows-x64-unsigned.zip"), "ab") as f:
+            f.write(b"\0")
+        done = self.check("--unsigned")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("a checksum does not match", done.stderr)
+
+    def test_the_check_fails_a_development_name(self):
+        self.made_up(windows_extra="daily-notes.txt")
+        done = self.check("--unsigned")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("development or channel names in file names", done.stderr)
+
+    def test_the_check_fails_another_bundle_id(self):
+        self.made_up(bundle_id="local.mindweave.daily")
+        done = self.check("--unsigned")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("CFBundleIdentifier is 'local.mindweave.daily'", done.stderr)
 
 
 if __name__ == "__main__":

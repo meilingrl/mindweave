@@ -48,6 +48,27 @@ dotnet publish src/Mindweave.Desktop -c Release -r win-x64 --self-contained -o p
 
 The output is a folder with its own runtime. Run `Mindweave.exe` in it directly; no separate .NET install is needed.
 
+## Release downloads
+
+The files on the GitHub Releases page are made on a Mac, from a clean tree whose commit carries the tag `v<version>`:
+
+```bash
+scripts/release.sh signing   # once: the certificate the macOS app is signed with
+scripts/release.sh build     # both builds, then the check
+```
+
+It writes to `artifacts/release/<version>/`:
+
+| File | What it is |
+| --- | --- |
+| `Mindweave-<version>-macos-arm64.zip` | `Mindweave.app` for Apple silicon, macOS 13 or later; signed with the self-signed certificate "Mindweave Release Signing", not notarized |
+| `Mindweave-<version>-windows-x64.zip` | A folder `Mindweave` holding `Mindweave.exe` for Windows 11 x64; not signed. Windows 10 is not tested |
+| `SHA256SUMS.txt` | The SHA-256 checksum of each zip |
+
+Both builds are self-contained, on the channel `release`. The bundle id is `io.github.meilingrl.mindweave`; it never changes, because macOS ties permissions and the login item to it. Keep the signing certificate and back it up: a release signed with another one counts as a new application, and macOS asks every user for its permissions again. There is no Linux build: Mindweave stores API keys only in a system key store, and none is supported on Linux.
+
+The macOS signature of the .NET libraries is kept in extended attributes, so unpack the zip with Finder or `ditto -x -k`; `unzip` drops them and the app no longer verifies. `scripts/release.sh check` unpacks both zips again and checks the Info.plist, the signature and its signer, the channel, the Windows program and the checksums. The build prints the `gh release create … --draft` command for the upload and does not run it. `build --unsigned` tries the script without the certificate: the app is signed ad hoc and every file is named as not for release.
+
 ## Source package
 
 ```bash
