@@ -285,6 +285,26 @@ public sealed class ShareUiTests : IDisposable
         Assert.False(share.IsOpen);
     }
 
+    /// <summary>
+    /// A title arriving while the dialog is open (as an answer finishing or a summary saved) changes the dots in place: on
+    /// 1,210 conversations drawing them all again took about 0.8 s of the UI thread (share-0.6.13-5, after review).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_change_while_the_dialog_is_open_keeps_the_dots_of_it_and_its_branches()
+    {
+        await using var app = DesktopHarness.Create();
+        app.ShowWindow(1100, 720);
+        await SeedAsync(app);
+        var share = await OpenAsync(app, "root");
+        var dots = share.Dots;
+        var middle = Dot(share, "火箭号速度").Parent!;
+
+        await app.Services.GetRequiredService<ConversationService>().RenameAsync(middle.Id, "新名字", CancellationToken.None);
+        await UiWait.UntilAsync(() => share.Dots.Any(d => d.Name == "新名字"));
+
+        Assert.Same(dots, share.Dots);
+    }
+
     /// <summary>The dialog stays in the window while closed; what it drew must not stay with it (share-0.6.13-5).</summary>
     [AvaloniaFact]
     public async Task A_closed_dialog_lets_go_of_its_dots()

@@ -48,15 +48,13 @@ public sealed record ShareDayView(string Text, double X, double Y);
 public sealed record ShareReadableRow(string Label, string Detail);
 
 /// <summary>
-/// A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with. Its name and place
-/// change in place when content is chosen, so the dialog does not draw every dot again.
+/// A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with. What it shows changes
+/// in place, when content is chosen or the conversation changes while the dialog is open, so the dialog does not draw every
+/// dot again.
 /// </summary>
-public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableConversation conversation, ShareDotViewModel? parent) : ViewModelBase
+public sealed partial class ShareDotViewModel(ShareViewModel owner, ConversationId id, ShareDotViewModel? parent) : ViewModelBase
 {
-    public ConversationId Id { get; } = conversation.Id;
-
-    /// <summary>What the dot was made from; a dot is kept only while it is the same.</summary>
-    internal ShareableConversation Conversation { get; } = conversation;
+    public ConversationId Id { get; } = id;
 
     public ShareDotViewModel? Parent { get; } = parent;
 
@@ -70,9 +68,11 @@ public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableCon
     [ObservableProperty]
     public partial double Y { get; private set; }
 
-    public bool HasSummary { get; } = conversation.HasSummary;
+    [ObservableProperty]
+    public partial bool HasSummary { get; private set; }
 
-    public bool IsAnswering { get; } = conversation.IsAnswering;
+    [ObservableProperty]
+    public partial bool IsAnswering { get; private set; }
 
     private bool _isTicked;
 
@@ -93,11 +93,13 @@ public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableCon
     [ObservableProperty]
     public partial double Radius { get; private set; }
 
-    internal void Place(string name, double x, double y)
+    internal void Place(ShareableConversation conversation, string name, double x, double y)
     {
         Name = name;
         X = x;
         Y = y;
+        HasSummary = conversation.HasSummary;
+        IsAnswering = conversation.IsAnswering;
     }
 
     internal void Show(bool ticked, int weight)
@@ -515,8 +517,9 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         var top = places.Values.Select(p => p.Y).DefaultIfEmpty(0).Min();
         (double X, double Y) At(ConversationId id) => places.TryGetValue(id, out var p) ? (p.X + EdgeX, ((p.Y - top) * LaneScale) + EdgeTop) : default;
 
-        // From the roots down, so a parent's dot is there before its branches'. A dot made from the same conversation under
-        // the same parent is kept and moved, so a change of names (content chosen) does not draw every dot again.
+        // From the roots down, so a parent's dot is there before its branches'. The dot of a conversation still under the same
+        // parent is kept and changed in place, so a change of names (content chosen) or of conversations (an answer finished,
+        // a title, a summary) does not draw every dot again; only a conversation added or gone gives a new list.
         var byId = ordered.ToDictionary(c => c.Id);
         var branches = ordered.ToLookup(c => c.Parent is { } p && byId.ContainsKey(p) ? c.Parent : null);
         var shown = Dots.ToDictionary(d => d.Id);
@@ -526,10 +529,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         {
             var (x, y) = At(next.Id);
             var parent = next.Parent is { } p ? dots.GetValueOrDefault(p) : null;
-            var dot = shown.TryGetValue(next.Id, out var kept) && kept.Conversation == next && kept.Parent == parent
-                ? kept
-                : new ShareDotViewModel(this, next, parent);
-            dot.Place(NameOf(next), x, y);
+            var dot = shown.TryGetValue(next.Id, out var kept) && kept.Parent == parent ? kept : new ShareDotViewModel(this, next.Id, parent);
+            dot.Place(next, NameOf(next), x, y);
             dots[next.Id] = dot;
             foreach (var branch in branches[next.Id])
             {
