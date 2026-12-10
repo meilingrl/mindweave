@@ -11,7 +11,7 @@
 # build any commit; an untagged one needs --version naming the version, to say so.
 #
 # What it makes, in artifacts/release/<version>/ (ignored by git):
-#   Mindweave-<version>-macos-arm64.zip    Mindweave.app: Apple silicon, macOS 13 or later, signed, not notarized
+#   Mindweave-<version>-macos-arm64.zip    Mindweave.app: Apple silicon, macOS 15 or later, signed, not notarized
 #   Mindweave-<version>-windows-x64.zip    a folder "Mindweave" holding Mindweave.exe and its runtime; not signed
 #   SHA256SUMS.txt                         `shasum -a 256` lines for both zips
 # Both are Release builds, self-contained, on the channel "release" (data, keychain entries and the single-instance
@@ -35,7 +35,7 @@ set -euo pipefail
 # The bundle id of the release: macOS keys permissions, the login item and saved state to it. Never change it, or
 # every user's permissions and login item are lost at the next update.
 BUNDLE_ID="io.github.meilingrl.mindweave"
-MIN_MACOS="13.0"
+MIN_MACOS="15.0"
 CHANNEL="release"
 SIGNING_NAME="Mindweave Release Signing"
 SIGNING_KEYCHAIN="${MINDWEAVE_RELEASE_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"

@@ -61,7 +61,7 @@ It writes to `artifacts/release/<version>/`:
 
 | File | What it is |
 | --- | --- |
-| `Mindweave-<version>-macos-arm64.zip` | `Mindweave.app` for Apple silicon, macOS 13 or later; signed with the self-signed certificate "Mindweave Release Signing", not notarized. macOS 13 and 14 are not tested, and the .NET 10 runtime it carries is supported by Microsoft only from macOS 15 |
+| `Mindweave-<version>-macos-arm64.zip` | `Mindweave.app` for Apple silicon, macOS 15 or later (the oldest Microsoft supports for .NET 10); signed with the self-signed certificate "Mindweave Release Signing", not notarized. |
 | `Mindweave-<version>-windows-x64.zip` | A folder `Mindweave` holding `Mindweave.exe` for Windows 11 x64; not signed. Windows 10 is not tested |
 | `SHA256SUMS.txt` | The SHA-256 checksum of each zip |
 

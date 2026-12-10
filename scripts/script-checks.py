@@ -540,7 +540,7 @@ class ReleaseScriptTests(unittest.TestCase):
         with open(os.path.join(app, "Contents", "Info.plist"), "wb") as f:
             plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleName": "Mindweave", "CFBundleDisplayName": "Mindweave",
                            "CFBundleExecutable": "Mindweave", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "1.2.3",
-                           "LSMinimumSystemVersion": "13.0", "CFBundleIconFile": "Mindweave", "MindweaveCommit": commit,
+                           "LSMinimumSystemVersion": "15.0", "CFBundleIconFile": "Mindweave", "MindweaveCommit": commit,
                            "CFBundlePackageType": "APPL"}, f)
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True, capture_output=True)
         mac = f"Mindweave-1.2.3-macos-arm64{suffix}.zip"
