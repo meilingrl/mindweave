@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Mindweave.Application.Summaries;
 using Mindweave.Core.Summaries;
 using static Mindweave.Application.Languages.Bilingual;
 
@@ -75,14 +76,14 @@ public static class SummaryMarkdown
     /// <summary>
     /// The source note, in the interface language at the time of the export. Its coverage says what the version's label
     /// in the app says (health check 1.0 P9-2): the branches it covers and whether earlier messages were read as context
-    /// summaries, in the same words.
+    /// summaries, in the words the label takes from the same place (<see cref="SummaryCoverageWords"/>).
     /// </summary>
     private static string SourceLine(ExportSource source)
     {
         var name = Plain(source.ConversationName);
         var edited = source.Origin == SummaryOrigin.Edited;
-        var coverage = (source.Branches is { } branches ? " · " + CoveredBranches(branches) : string.Empty)
-            + (source.FromContextSummaries ? T(" · earlier messages read as compressed summaries", " · 较早的对话按压缩摘要读入") : string.Empty);
+        var coverage = (source.Branches is { } branches ? " · " + SummaryCoverageWords.CoveredBranches(branches.Count, branches.Shortened, branches.Deleted) : string.Empty)
+            + (source.FromContextSummaries ? " · " + SummaryCoverageWords.FromContextSummaries : string.Empty);
         return T(
             string.Create(
                 CultureInfo.InvariantCulture,
@@ -96,30 +97,6 @@ public static class SummaryMarkdown
                 source.VersionSeq,
                 edited ? "手改" : "生成",
                 source.CreatedAt));
-    }
-
-    /// <summary>"含 3 个分支（1 个按总结或回顾读入，1 个已删除）", as the app's version label words it.</summary>
-    private static string CoveredBranches(ExportBranches branches)
-    {
-        var parts = new List<string>();
-        if (branches.Shortened > 0)
-        {
-            parts.Add(T(
-                string.Create(CultureInfo.InvariantCulture, $"{branches.Shortened} read as its summary or recap"),
-                string.Create(CultureInfo.InvariantCulture, $"{branches.Shortened} 个按总结或回顾读入")));
-        }
-
-        if (branches.Deleted > 0)
-        {
-            parts.Add(T(
-                string.Create(CultureInfo.InvariantCulture, $"{branches.Deleted} since deleted"),
-                string.Create(CultureInfo.InvariantCulture, $"{branches.Deleted} 个已删除")));
-        }
-
-        var detail = parts.Count == 0 ? string.Empty : T(" (" + string.Join(", ", parts) + ")", "（" + string.Join("，", parts) + "）");
-        return T(
-            string.Create(CultureInfo.InvariantCulture, $"with {branches.Count} {(branches.Count == 1 ? "branch" : "branches")}{detail}"),
-            string.Create(CultureInfo.InvariantCulture, $"含 {branches.Count} 个分支{detail}"));
     }
 
     /// <summary>

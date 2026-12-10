@@ -51,7 +51,10 @@ public sealed class SummaryExportFlowTests : IDisposable
         }
     }
 
-    /// <summary>Health check 1.0 P9-2: the source note says what the version's label in the app says, its branches included.</summary>
+    /// <summary>
+    /// Health check 1.0 P9-2: the source note says what the version's label in the app says, its branches included, with
+    /// a branch deleted since counted as the label counts it.
+    /// </summary>
     [Fact]
     public async Task A_version_with_branches_says_in_its_source_note_that_it_covers_them()
     {
@@ -59,18 +62,21 @@ public sealed class SummaryExportFlowTests : IDisposable
         var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
         var branch = await h.BranchAsync(root, answer, "蒸汽机车");
         await h.AskAsync(branch, "蒸汽机车谁造的？");
+        var gone = await h.BranchAsync(root, answer, "铁轨");
+        await h.AskAsync(gone, "铁轨多宽？");
         var outcome = await h.SummaryService.SummarizeAsync(root, SummaryScope.WithBranches, Ct);
         Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
         await ChatHarness.UntilAsync(async () =>
             await h.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed } s && s.Id == outcome.Task);
         var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        Assert.True((await h.DeleteAsync(gone)).IsDeleted);
         var detail = (await h.SummaryService.GetAsync(node, Ct))!;
         Assert.True(detail.Current.CoversBranches);
 
         await Service(h).ExportAsync(node, detail.Node.Current, sourceName: NameOf, Local(Target), Ct);
 
         var quote = (await File.ReadAllLinesAsync(Target, Ct)).Single(l => l.StartsWith("> ", StringComparison.Ordinal));
-        Assert.Contains("含 1 个分支", quote, StringComparison.Ordinal);
+        Assert.Contains("覆盖到第 2 条消息 · 含 2 个分支（1 个已删除） · 第 1 版（生成）", quote, StringComparison.Ordinal);
     }
 
     [Fact]
