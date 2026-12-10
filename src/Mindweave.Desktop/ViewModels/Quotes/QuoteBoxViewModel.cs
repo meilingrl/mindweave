@@ -204,13 +204,29 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
             return;
         }
 
-        var outcome = IsPicture
-            ? await _quotes!.AddPictureAsync(_workspace, _picture!, await RecognizedAsync(), _from!, Note, CancellationToken.None)
-            : await _quotes!.AddAsync(_text!, _from!, Note, CancellationToken.None);
+        PendingQuoteOutcome outcome;
+        if (IsPicture)
+        {
+            var said = CutNotice;
+            RecognizedText = (await RecognizedAsync()).Trim();
+            if (CutNotice != said)
+            {
+                // Return came while recognizing, and the text found then is over a quote's limit: what the box said at Return
+                // was not all that keeping cuts. Nothing is kept yet; the box says it now, and the next Return keeps the first part.
+                return;
+            }
+
+            outcome = await _quotes!.AddPictureAsync(_workspace, _picture!, RecognizedText, _from!, Note, CancellationToken.None);
+        }
+        else
+        {
+            outcome = await _quotes!.AddAsync(_text!, _from!, Note, CancellationToken.None);
+        }
+
         switch (outcome)
         {
             case PendingQuoteOutcome.Kept:
-            case PendingQuoteOutcome.Cut: // The box said what is cut before Return.
+            case PendingQuoteOutcome.Cut: // The box said what is cut before Return, also for text recognized after it.
             case PendingQuoteOutcome.Empty:
                 Closed?.Invoke(this, outcome != PendingQuoteOutcome.Empty);
                 break;

@@ -61,6 +61,42 @@ public partial class OutsideQuoteUiTests
         await UiWait.UntilAsync(() => Waiting(quoting) == "1 条引用等待提问");
     }
 
+    /// <summary>
+    /// Health check P7-2: Return pressed while the box still says it is recognizing, and the text then found is over a quote's
+    /// limit. The box says so first and keeps nothing yet; the next Return keeps the first part.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Recognized_text_over_the_limit_that_comes_after_return_is_said_before_the_picture_is_kept()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
+        var (_, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+        var pending = app.Services.GetRequiredService<PendingQuotes>();
+        capture.Next = ScreenCapture.Of(Picture("Gauges"));
+        var recognition = recognizer.Later = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        reader.Next = SelectionReading.Failed(SelectionFailure.NothingGiven, PreviewPdf);
+        shortcut.Press();
+        await UiWait.UntilAsync(() => quoting.Box is not null);
+        var box = quoting.Box!;
+        var model = Assert.IsType<QuoteBoxViewModel>(box.DataContext);
+        Assert.True(model.IsRecognizing);
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        recognition.SetResult(new string('字', QuoteBlock.MaxText + 500));
+        await UiWait.UntilAsync(() => !model.KeepCommand.IsRunning && !model.IsRecognizing);
+
+        Assert.Same(box, quoting.Box);
+        Assert.Empty(pending.Quotes);
+        box.UpdateLayout();
+        var cut = Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxCut");
+        Assert.True(cut.IsEffectivelyVisible);
+        Assert.Equal("识别出的文字只保留前 20,000 字。", cut.Text);
+
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await UiWait.UntilAsync(() => quoting.Box is null);
+        Assert.Equal(QuoteBlock.MaxText, Assert.Single(pending.Quotes).Text.Length);
+    }
+
     [AvaloniaFact]
     public async Task A_rectangle_does_not_claim_the_title_of_the_window_that_was_in_front()
     {
@@ -319,8 +355,11 @@ public partial class OutsideQuoteUiTests
     {
         public string Text { get; set; } = string.Empty;
 
+        /// <summary>When set, recognition finishes only once the test gives its result.</summary>
+        public TaskCompletionSource<string>? Later { get; set; }
+
         public bool IsAvailable => true;
 
-        public Task<string> RecognizeAsync(byte[] png, CancellationToken cancellationToken) => Task.FromResult(Text);
+        public Task<string> RecognizeAsync(byte[] png, CancellationToken cancellationToken) => Later?.Task ?? Task.FromResult(Text);
     }
 }

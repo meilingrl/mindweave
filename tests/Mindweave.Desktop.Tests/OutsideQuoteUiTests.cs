@@ -126,6 +126,51 @@ public partial class OutsideQuoteUiTests
         Assert.Empty(app.Services.GetRequiredService<PendingQuotes>().Quotes);
     }
 
+    /// <summary>
+    /// Health check P7-2: a selection or a note over a quote's limit keeps only its first part, and is never cut unsaid. The box
+    /// says so before Return; the panel's note field takes no more than a note holds, and says so once it is full.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task What_is_over_a_quotes_limit_is_said_to_be_cut_before_it_is_kept()
+    {
+        const string NoteFull = "批注已到 2,000 字上限，多出的文字不会保留。";
+        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader));
+        var (_, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+
+        reader.Next = SelectionReading.Of(new string('字', QuoteBlock.MaxText) + "结尾在这里", Safari);
+        shortcut.Press();
+        var box = quoting.Box!;
+        Assert.True(Says(box, "选中的文字只保留前 20,000 字。"));
+        Screenshots.Capture(box, "quotes-outside-box-cut");
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await UiWait.UntilAsync(() => quoting.Box is null);
+        Assert.Equal(new string('字', QuoteBlock.MaxText), Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes).Text);
+
+        // A note pasted into the panel past the limit: the field keeps the first part, and says that is all it takes.
+        AskItem(quoting).Command!.Execute(null);
+        var panel = Assert.IsType<QuotePanelWindow>(quoting.Panel);
+        var note = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(panel).OfType<TextBox>().Single(t => t.Classes.Contains("quote-note"));
+        Assert.False(Says(panel, NoteFull));
+        note.Focus();
+        panel.KeyTextInput(new string('注', QuoteBlock.MaxNote + 3));
+        Assert.Equal(QuoteBlock.MaxNote, note.Text?.Length);
+        Assert.True(Says(panel, NoteFull));
+        Screenshots.Capture(panel, "quotes-outside-panel-note-full");
+
+        // Shown and in sight: a line below the end of the panel's list is not said.
+        static bool Says(Window root, string text)
+        {
+            root.UpdateLayout();
+            return Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<Avalonia.Controls.TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == text && InSight(t));
+        }
+
+        static bool InSight(Avalonia.Visual line) =>
+            Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(line).OfType<ScrollViewer>().FirstOrDefault() is not { } list
+            || Avalonia.VisualExtensions.TranslatePoint(line, new Avalonia.Point(0, line.Bounds.Height), list)?.Y <= list.Bounds.Height;
+    }
+
     [AvaloniaFact]
     public async Task The_panel_sends_the_waiting_quotes_to_a_new_exploration_marked_as_not_trusted()
     {

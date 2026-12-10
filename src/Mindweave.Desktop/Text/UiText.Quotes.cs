@@ -122,6 +122,10 @@ public static partial class UiText
         "该会话已不在，提问将进入新探索。");
     public static string QuoteSendFailed => T("Couldn’t send.", "无法发送。");
     public static string QuotePanelQuestionName => T("Question about the quotes", "关于引用的问题");
+    // Under a note in the panel that is as long as a note may be: its field takes no more, so a longer paste lost its end.
+    public static string QuoteNoteFull => T(
+        $"The note is at its limit of {Core.Conversations.QuoteBlock.MaxNote.ToString("N0", CultureInfo.InvariantCulture)} characters; any more is not kept.",
+        $"批注已到 {Core.Conversations.QuoteBlock.MaxNote.ToString("N0", CultureInfo.InvariantCulture)} 字上限，多出的文字不会保留。");
 
     // The composer
     public static string AddWaitingQuotes(int count) => T(

@@ -48,12 +48,10 @@ public sealed class PendingQuoteTests
         var text = new string('x', QuoteBlock.MaxText) + "THE END";
         var note = new string('n', QuoteBlock.MaxNote) + "NOTE END";
 
-        var outcome = await quotes.AddAsync(text, Safari, note, Ct);
+        Assert.Equal(PendingQuoteOutcome.Cut, await quotes.AddAsync(text, Safari, note, Ct));
 
-        var kept = quotes.Quotes.SingleOrDefault();
-        Assert.False(
-            outcome == PendingQuoteOutcome.Kept && kept is not null && (kept.Text != text || kept.Note != note),
-            $"Outcome {outcome}, but the kept text has {kept?.Text.Length} of {text.Length} characters and the note {kept?.Note?.Length} of {note.Length}.");
+        var kept = Assert.Single(quotes.Quotes);
+        Assert.Equal((text[..QuoteBlock.MaxText], note[..QuoteBlock.MaxNote]), (kept.Text, kept.Note));
     }
 
     [Fact]
