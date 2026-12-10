@@ -25,7 +25,10 @@ public enum SummaryScope
 /// <param name="ParentNumber">The branch it hangs under, or null when it hangs under the summarized conversation.</param>
 /// <param name="Messages">Its questions and complete answers up to <paramref name="ToSeq"/>, in order.</param>
 /// <param name="ShortText">Its summary or recap, or null when it has neither.</param>
-/// <param name="ShortCovers">The last message the short text covers; later ones go with it in full.</param>
+/// <param name="ShortCovers">
+/// The last message the short text covers; later ones go with it in full, and so does a question it ends at
+/// (<see cref="ConversationRules.SurelyRead"/>).
+/// </param>
 public sealed record BranchMaterial(
     DescendantBranch Branch, int Number, int? ParentNumber, IReadOnlyList<Message> Messages, int? ToSeq, string? ShortText, int ShortCovers);
 
@@ -109,7 +112,8 @@ public static class BranchedSummary
         if (shortened && branch.ShortText is { } shortText)
         {
             text.Append(T("Given as its own summary or recap, not its messages:", "以下是这个分支已有的总结或回顾，不是原文：")).Append('\n').Append(shortText.Trim()).Append('\n');
-            messages = [.. messages.Where(m => m.Seq > branch.ShortCovers)];
+            var read = ConversationRules.SurelyRead(messages, branch.ShortCovers);
+            messages = [.. messages.Where(m => m.Seq > read)];
             if (messages.Count > 0)
             {
                 text.Append(T("Its messages after that:", "其后的消息：")).Append('\n');

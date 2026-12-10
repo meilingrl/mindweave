@@ -67,7 +67,7 @@ public static partial class RecapPrompt
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(avoid);
         messages = ConversationRules.Standing(messages);
-        var after = earlier?.CoversSeq ?? -1;
+        var after = earlier is null ? -1 : ConversationRules.SurelyRead(messages, earlier.CoversSeq);
         var covers = messages.Where(m => m is { Role: MessageRole.Assistant, State: MessageState.Complete } && m.Seq > after).Select(m => (int?)m.Seq).Max();
         if (covers is not { } last)
         {

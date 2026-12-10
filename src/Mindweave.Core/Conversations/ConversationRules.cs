@@ -159,6 +159,20 @@ public static partial class ConversationRules
         return ordered.Any(m => m.Role == MessageRole.Assistant && !m.IsFinished);
     }
 
+    /// <summary>
+    /// The last message that a recap or a summary version covering up to <paramref name="seq"/> surely read, after which
+    /// what reads on from it starts. A recap ends at an answer when written, and a version nearly always does. One that ends
+    /// at a question was moved there when a manual backup joined the line by time, and the question may be one it never
+    /// read: coverage never goes below the line's first message (<see cref="JoinedLine.Coverage"/>). So that question is
+    /// read again; at worst it is read twice.
+    /// </summary>
+    /// <param name="ordered">The messages, in order.</param>
+    public static int SurelyRead(IReadOnlyList<Message> ordered, int seq)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        return ordered.Any(m => m.Seq == seq && m.Role == MessageRole.User) ? seq - 1 : seq;
+    }
+
     /// <summary>Shown until an automatic or manual title exists; never stored.</summary>
     public static string FallbackTitle(string firstQuestion) => Shorten(firstQuestion, FallbackTitleLength);
 

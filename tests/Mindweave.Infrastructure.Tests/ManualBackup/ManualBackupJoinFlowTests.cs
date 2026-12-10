@@ -240,6 +240,52 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         Assert.Equal(["Q2?", "A2", "Q3?", "A3"], input.Turns.Select(t => t.Text));
     }
 
+    [Fact]
+    public async Task When_the_joined_line_starts_with_a_question_the_recap_never_read_what_reads_on_after_the_recap_reads_it()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        await using var b = await ChatHarness.StartAsync();
+        foreach (var h in new[] { a, b })
+        {
+            h.Client.Titles.FailNext(Core.Conversations.GenerationErrorKind.Unauthorized, 1000);
+        }
+
+        // Both start with Q1 / A1 and an empty branch of it.
+        a.Client.Reply("A1");
+        var started = await a.Conversations.StartAsync(a.Workspace, "Q1?", Ct);
+        var first = await a.WaitForAnswerAsync(started.Answer!.Value);
+        var root = started.Conversation;
+        await a.TitleEndedAsync(root);
+        var branch = (await a.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(first, "A1"), Ct)).Child;
+        var package = Path.Combine(_dir, "start.mwbackup");
+        await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("start", package, null), null, Ct);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(b, package), Ct)).Status);
+
+        // The other device asks in the branch first; this one asks later and writes a recap covering its own answer.
+        await AskOnceAsync(b, branch, "QB?", "AB");
+        var answer = await AskOnceAsync(a, branch, "QA?", "AA");
+        var recaps = a.Get<Application.Storage.IRecapStore>();
+        Assert.True(await recaps.SaveAsync(branch, new Application.Storage.RecapDraft(["Point"], []), answer.Seq, Guid.NewGuid(), DateTimeOffset.UtcNow, Ct));
+
+        var fromB = Path.Combine(_dir, "b.mwbackup");
+        await ManualBackupFlowTests.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b", fromB, null), null, Ct);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(a).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(a, fromB), Ct)).Status);
+        var messages = await a.Store.GetMessagesAsync(branch, Ct);
+        Assert.Equal(["QB?", "AB", "QA?", "AA"], messages.Select(m => m.Text));
+
+        // Coverage cannot go below the line's first message, so the recap covers QB? without having read it; what reads on
+        // after the recap reads it all the same: the next recap, and the branch shortened in a summary with branches.
+        var recap = (await recaps.GetAsync(branch, Ct))!;
+        Assert.Equal(0, recap.CoversSeq);
+        Assert.True(recap.IsOlder);
+        var input = Application.Recaps.RecapPrompt.SelectInput("name", messages, recap, [])!;
+        Assert.Equal(["QB?", "AB", "QA?", "AA"], input.Turns.Select(t => t.Text));
+        var shortened = new Application.Summaries.BranchMaterial(
+            new Application.Storage.DescendantBranch(branch, root, null, null, DateTimeOffset.UtcNow), 1, null,
+            Application.Summaries.BranchedSummary.Covered(messages, messages[^1].Seq), messages[^1].Seq, "- Point", recap.CoversSeq);
+        Assert.Contains("QB?", Application.Summaries.BranchedSummary.Request([shortened], new HashSet<ConversationId> { branch }), StringComparison.Ordinal);
+    }
+
     private static async Task<Message> AskOnceAsync(ChatHarness side, ConversationId conversation, string question, string reply)
     {
         side.Client.Reply(reply);
