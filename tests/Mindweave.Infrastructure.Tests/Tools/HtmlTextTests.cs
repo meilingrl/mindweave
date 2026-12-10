@@ -21,7 +21,8 @@ public class HtmlTextTests
         var breaks = string.Concat(Enumerable.Repeat("<br>", 30)); // Unclosed h1s are read 50 tokens on: these windows overlap.
         Assert.Equal("Late", HtmlText.Extract("<h1>" + breaks + "<h1>" + breaks + "Late", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<p>no title at all</p>", Page).Title);
-        Assert.Equal("example.com", HtmlText.Extract("<h1><pre><h2> </h2></pre></h1>", Page).Title); // Marks only: "##".
+        Assert.Equal("example.com", HtmlText.Extract("<h1>-</h1>", Page).Title); // Marks only.
+        Assert.Equal("Steam", HtmlText.Extract("<h1><pre><h2> </h2></pre>Steam</h1>", Page).Title); // The empty h2 writes no "##".
         var bold = "\U0001D40D\U0001D404\U0001D416 \U0001D403\U0001D411\U0001D40E\U0001D40F"; // Mathematical bold, outside the BMP.
         Assert.Equal(bold, HtmlText.Extract("<title>-</title><meta property=\"og:title\" content=\"" + bold + "\">", Page).Title);
         var past = new string('a', 299) + "\U00020BB7"; // 𠮷 spans chars 299 and 300: the cut is not made inside it.

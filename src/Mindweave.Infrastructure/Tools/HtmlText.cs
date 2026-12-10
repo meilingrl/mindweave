@@ -621,6 +621,11 @@ internal static class HtmlText
                         continue;
                     }
 
+                    if (_prefix is not null && char.IsWhiteSpace(c))
+                    {
+                        continue; // A heading or list item inside a pre: its mark waits for text, as outside a pre.
+                    }
+
                     Flush();
                     _text.Append(c == ' ' ? ' ' : c);
                     continue;
