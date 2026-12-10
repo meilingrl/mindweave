@@ -138,7 +138,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 | Windows 11, x64 | Supported. `Mindweave.exe` is not code-signed, so SmartScreen asks on first start, and Smart App Control can block it: see [Install](install.md) |
 | Linux | Not supported. Among other things, Mindweave has no key store there, so it cannot save keys |
 
-Not in 1.0.0: an account, sync between devices through a server, and a free trial. Bring conversations to another computer with a manual backup.
+Mindweave has no account, sync or free trial. Bring conversations to another computer with a manual backup.
 
 ## Known limits
 

@@ -56,6 +56,7 @@ Gathered from the four tables. An item raised in more than one table appears onc
 12. **"Upgrading" in the first release.** A reader has no earlier release. Say that first-time users can skip it, or drop it. (release notes)
     **Done, answer (a), 2026-12-11.** The section stays, and its first line says that first-time users can skip it.
 13. **"Not in 1.0.0".** The phrase suggests an account, sync and a free trial come later. Sync is only a direction, and the trial has no schedule. (release notes)
+    **Done, answer (a), 2026-12-11.** The line now reads "Mindweave has no account, sync or free trial."
 
 **The two READMEs**
 
