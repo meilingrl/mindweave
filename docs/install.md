@@ -8,9 +8,9 @@ Mindweave is downloaded from the [Releases page](https://github.com/meilingrl/mi
 
 | | macOS | Windows |
 | --- | --- | --- |
-| System | macOS on Apple silicon or Intel | Windows 11, x64 |
+| System | macOS 15 or later, on Apple silicon (M1 or newer) | Windows 11, x64 (Windows 10 is not tested) |
 | .NET | Not needed: the app carries its own runtime | Not needed: the app carries its own runtime |
-| Starting at login | macOS 13 or later, with the app in a folder such as Applications | Mindweave.exe started from its own folder |
+| Starting at login | With the app in a folder such as Applications | Mindweave.exe started from its own folder |
 
 You also need a model service. Mindweave does not come with one. It works with:
 
@@ -25,7 +25,8 @@ Without a model you can still open Mindweave and read what is already there. You
 
 1. Open the [Releases page](https://github.com/meilingrl/mindweave/releases).
 2. Under the latest release, open **Assets**.
-3. Download the file for your system: the macOS one, or the Windows one.
+3. Download the file for your system: `Mindweave-<version>-macos-arm64.zip` or `Mindweave-<version>-windows-x64.zip`.
+4. To check the download, also download `SHA256SUMS.txt`. In the folder holding both, run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` on macOS, or `Get-FileHash Mindweave-<version>-windows-x64.zip` in PowerShell on Windows and compare the result with its line in the file.
 
 Download Mindweave only from this page. The steps below ask you to tell your system that you trust the download. That trust is only as good as the place the file came from.
 
@@ -33,33 +34,23 @@ Download Mindweave only from this page. The steps below ask you to tell your sys
 
 ### 3.1 Install
 
-1. Open the downloaded file in Finder. It unpacks to `Mindweave.app`.
+1. Open the downloaded file in Finder. It unpacks to `Mindweave.app`. Unpack it with Finder, not with the `unzip` command: `unzip` breaks the app's signature.
 2. Drag `Mindweave.app` into the **Applications** folder.
 3. Open it from Applications, not from Downloads. If you open a downloaded app where it was unpacked, without moving it in Finder, macOS runs it from a temporary, read-only place. Starting at login and system permissions then attach to the wrong copy.
 
 ### 3.2 Why macOS blocks it
 
-The macOS build of Mindweave 1.0.0 is not signed with an Apple Developer ID and is not notarized by Apple. When you open an app like this after downloading it, macOS refuses at first:
-
-- On macOS 15 (Sequoia) and later, it says that it cannot verify that Mindweave is free of malware, with the buttons **Done** and **Move to Trash**.
-- On macOS 14 (Sonoma) and earlier, it says that the developer cannot be verified, with the buttons **Move to Trash** and **Cancel**.
+The macOS build of Mindweave 1.0.0 is not signed with an Apple Developer ID and is not notarized by Apple. When you open an app like this after downloading it, macOS refuses at first. It says that it cannot verify that Mindweave is free of malware, with the buttons **Done** and **Move to Trash**.
 
 This is macOS's check for every downloaded app from a developer it cannot identify. It does not mean macOS found something wrong in Mindweave.
 
 ### 3.3 Open it the first time
-
-**macOS 15 (Sequoia) and later:**
 
 1. Double-click Mindweave in Applications. macOS shows the message above. Click **Done**.
 2. Open **System Settings › Privacy & Security**.
 3. Scroll down to **Security**. A line says that Mindweave was blocked. Click **Open Anyway**. This button appears only for about an hour after step 1; if it is gone, do step 1 again.
 4. macOS asks once more. Click **Open Anyway**, then confirm with your Mac's password or Touch ID. That password goes to macOS, not to Mindweave.
 5. Mindweave opens. From now on it opens like any other app.
-
-**macOS 14 (Sonoma) and earlier:**
-
-1. In Applications, hold Control and click Mindweave, then choose **Open**.
-2. macOS asks whether you are sure. Click **Open**.
 
 **From Terminal, instead of the steps above:**
 
@@ -86,7 +77,7 @@ Quoting from other apps is optional. It needs two macOS permissions, which you g
 | Permission in Mindweave | macOS list | What it allows |
 | --- | --- | --- |
 | Read selected text (读取选中的文字) | Accessibility (on newer macOS, Device Control and Data Access) | Reading the text you select, only when you press the shortcut |
-| Take pictures of the screen (截取屏幕区域) | Screen & System Audio Recording (on macOS 14 and earlier, Screen Recording) | Taking only the rectangle you drag |
+| Take pictures of the screen (截取屏幕区域) | Screen & System Audio Recording | Taking only the rectangle you drag |
 
 **Settings › Quoting** (设置 › 引用) in Mindweave shows whether each one is allowed. After you allow screen pictures, quit Mindweave from the menu bar and open it again; macOS applies it only after Mindweave restarts.
 
@@ -216,5 +207,5 @@ Removing the app does not remove your data or your keys. To remove everything:
 3. **Starting at login,** if you did not turn it off:
    - macOS: **System Settings › General › Login Items**.
    - Windows: only Mindweave removes its entry, when you turn starting at sign-in off in **Settings › Quoting**. **Settings › Apps › Startup** in Windows can only switch the entry "Mindweave" off; it stays there. If you already deleted the folder: put it back, start Mindweave, turn the setting off, quit Mindweave, then delete the folder again.
-4. **macOS permissions:** in **System Settings › Privacy & Security**, remove Mindweave with **−** from both lists in §3.5: **Accessibility** (on newer macOS, **Device Control and Data Access**) and **Screen & System Audio Recording** (on macOS 14 and earlier, **Screen Recording**).
+4. **macOS permissions:** in **System Settings › Privacy & Security**, remove Mindweave with **−** from both lists in §3.5: **Accessibility** (on newer macOS, **Device Control and Data Access**) and **Screen & System Audio Recording**.
 
