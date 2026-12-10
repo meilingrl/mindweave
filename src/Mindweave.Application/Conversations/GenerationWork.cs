@@ -194,7 +194,8 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
 /// user or background work waits, but keeps its slot until it ends. Work sent because a setting is on (an automatic recap,
 /// recommendations and workspace names prepared in advance) gives <paramref name="StillWanted"/>, which reads that setting:
 /// it is asked once the work has its slot, after any wait for other work, and again once the key is read, just before the
-/// request is sent; false sends nothing, and <see cref="Output"/> ends with null.
+/// request is sent; false sends nothing, and <see cref="Output"/> ends with null. It is asked once more before a second
+/// request with more room for a reasoning model's cut-off reply: false sends none, and the work ends as that failure.
 /// </summary>
 public sealed record TransientWork(ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true, Func<CancellationToken, Task<bool>>? StillWanted = null)
     : GenerationWork(Request, Priority)

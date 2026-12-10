@@ -325,6 +325,30 @@ public class RecapTests
     }
 
     [Fact]
+    public async Task A_recap_cut_off_while_reasoning_is_not_asked_again_once_automatic_recaps_are_turned_off()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+        var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
+
+        // A reasoning model spends the recap's whole limit on reasoning; 自动写回顾 goes off while that first request runs.
+        h.Client.Recaps.ReasoningTokens = RecapPrompt.OutputTokens + 1;
+        var gate = h.Client.Recaps.Hold();
+        var check = service.CheckAsync(Ct);
+        await ChatHarness.UntilAsync(() => h.Client.Requests.Any(FakeChatClient.IsRecap));
+
+        await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
+        gate.SetResult();
+
+        Assert.Equal(0, await check);
+        Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    [Fact]
     public async Task Once_started_the_check_runs_at_start_and_again_each_interval()
     {
         await using var h = await ChatHarness.StartAsync();

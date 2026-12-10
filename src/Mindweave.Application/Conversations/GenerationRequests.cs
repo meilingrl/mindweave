@@ -168,13 +168,16 @@ public sealed partial class GenerationRequests
     /// <paramref name="record"/> false, nothing is recorded. Background work that a reasoning model cut off before writing
     /// anything is sent once more when the window leaves at least twice the room
     /// (<see cref="ReasoningRoom.WorthAnotherRequest"/>), unless <paramref name="moreRoom"/> is false: a caller that asks
-    /// again itself.
+    /// again itself. Work sent because a setting is on gives <paramref name="stillWanted"/>
+    /// (<see cref="TransientWork.StillWanted"/>): that second request goes only while it still says yes, and otherwise the
+    /// first one's problem is returned.
     /// </summary>
     internal async Task<(string? Text, string? Problem)> RequestCompleteTextAsync(
-        GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null, bool moreRoom = true)
+        GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null, bool moreRoom = true, Func<CancellationToken, Task<bool>>? stillWanted = null)
     {
         var (text, problem) = await AttemptCompleteTextAsync(task, request, apiKey, record, attribution, purpose, stop).ConfigureAwait(false);
         return moreRoom && problem == ReasoningRoom.Problem && ReasoningRoom.WorthAnotherRequest(request) is { } larger
+            && (stillWanted is null || await stillWanted(stop).ConfigureAwait(false))
             ? await AttemptCompleteTextAsync(task, larger, apiKey, record, attribution, purpose, stop).ConfigureAwait(false)
             : (text, problem);
     }
