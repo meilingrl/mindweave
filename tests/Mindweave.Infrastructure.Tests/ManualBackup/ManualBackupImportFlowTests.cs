@@ -364,6 +364,33 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(before, await StateAsync(b));
     }
 
+    /// <summary>
+    /// Versions 0.7.5 to 0.9.1 wrote a quote's passage anchor whole, however long; the writer now leaves one over the limit out
+    /// (health 1.0 P2-2). A backup saved by them is read: the quote arrives with its text and its answer, without the anchor.
+    /// </summary>
+    [Fact]
+    public async Task A_quote_whose_anchor_is_over_the_limit_arrives_without_it()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (conversation, answer) = await a.RootWithAnswerAsync("How did railways begin?");
+        var quote = new QuoteBlock(0, "a gauge of 1435 mm", null) { Passage = new QuotedPassage(answer.Id, 0, "{\"start\":0}", 1, "test-profile") };
+        var sent = await a.Conversations.AskAsync(conversation, new Question("Why [1]?") { Quotes = [quote] }, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        await a.WaitForAnswerAsync(sent.Answer!.Value);
+        var package = await SaveAsync(a, "a");
+        Rewrite(package, ManualBackupPackage.DocumentEntry(a.Workspace), bytes => Edited(bytes, json =>
+            json["conversations"]![0]!["messages"]!.AsArray().SelectMany(m => m!["blocks"]!.AsArray()).Single(block => (string?)block!["type"] == "quote")!
+                ["passage"]!["anchor"]!["data"] = new string('x', Core.Branches.BranchRules.MaxAnchorLength + 1)));
+
+        await using var b = await ChatHarness.StartAsync();
+        var read = await Importer(b).ReadAsync(package, Ct);
+        Assert.True(read.Refusal is null, $"{read.Refusal}: {read.Reason}");
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(read.File!, Ct)).Status);
+
+        var arrived = (await b.Store.GetMessagesAsync(conversation, Ct)).SelectMany(m => m.Blocks).OfType<QuoteBlock>().Single();
+        Assert.Equal(("a gauge of 1435 mm", answer.Id, 0, ""), (arrived.Text, arrived.Passage!.Message, arrived.Passage.Block, arrived.Passage.AnchorJson));
+    }
+
     /// <summary>§6: while an answer is being written in a conversation that would gain messages, the import waits; nothing is written.</summary>
     [Fact]
     public async Task An_answer_being_written_where_messages_would_arrive_holds_the_import()

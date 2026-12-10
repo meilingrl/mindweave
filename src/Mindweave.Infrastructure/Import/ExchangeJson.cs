@@ -90,6 +90,12 @@ internal static class ExchangeJson
             : throw new FormatException("A picture quote names material that is not an image described here.");
     }
 
+    /// <summary>
+    /// A quote's passage, for both readers. An anchor over <see cref="Core.Branches.BranchRules.MaxAnchorLength"/> is read as
+    /// none, empty as <see cref="WriteQuote"/> writes it: versions 0.7.5 to 0.9.1 wrote such an anchor whole, and the files they
+    /// saved are read (sharing-import.md, 2b point 12). The quote keeps its text and its answer. A branch's anchor, checked when
+    /// the branch is made, keeps the limit.
+    /// </summary>
     private static QuotedPassage Passage(JsonElement passage)
     {
         var anchor = passage.GetProperty("anchor");
@@ -97,7 +103,7 @@ internal static class ExchangeJson
         return new QuotedPassage(
             new MessageId(Uuid(passage.GetProperty("message"))),
             Number(passage.GetProperty("block")),
-            data.Length > Core.Branches.BranchRules.MaxAnchorLength ? throw new FormatException("An anchor is too long.") : data,
+            data.Length > Core.Branches.BranchRules.MaxAnchorLength ? string.Empty : data,
             Number(anchor.GetProperty("version")),
             Name(anchor.GetProperty("profile")));
     }
@@ -106,10 +112,10 @@ internal static class ExchangeJson
     /// Writes a quote's fields into the object being written, in the form <see cref="Quote(JsonElement)"/> reads. A picture quote
     /// names its picture only <paramref name="withPicture"/> (a manual backup, which carries the material); elsewhere (a shared
     /// file) it is its recognized text, or a line that says a picture was left out, from the screen or the clipboard
-    /// (<see cref="PictureSource.Of"/>). A passage's anchor over the readers' limit
-    /// (<see cref="Passage"/>) travels empty: a quote's anchor, unlike a branch's, is not checked when it is sent, and one such
-    /// quote would make the whole file unreadable (health 1.0 P2-2). The quote keeps its text and its answer; going to it falls
-    /// back to the answer, as for any anchor that cannot be used.
+    /// (<see cref="PictureSource.Of"/>). A passage's anchor over the limit travels empty: a quote's anchor, unlike a branch's,
+    /// is not checked when it is sent, and the readers of 0.9.1 and before refuse the whole file for one such anchor (health
+    /// 1.0 P2-2). The quote keeps its text and its answer; going to it falls back to the answer, as for any anchor that cannot
+    /// be used.
     /// </summary>
     public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote, bool withPicture = false)
     {

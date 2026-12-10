@@ -140,6 +140,24 @@ public sealed class SharedContentReaderTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Versions 0.7.5 to 0.9.1 wrote a quote's passage anchor whole, however long; the writer now leaves one over the limit out
+    /// (health 1.0 P2-2). A share made by them is read: the quote keeps its text and its answer, without the anchor. A branch's
+    /// anchor keeps the limit (<see cref="What_is_over_the_apps_limits_is_damaged"/>).
+    /// </summary>
+    [Fact]
+    public async Task A_quote_whose_anchor_is_over_the_limit_is_read_without_it()
+    {
+        var quote = new QuoteBlock(1, "So", null) { Passage = new QuotedPassage(Told.Id, 0, "the-quoted-anchor", 1, "p") };
+        var html = SharePage.Format(SharedParts.Document(Root.And(SharedParts.Question(4, "Why [1]?") with { Quotes = [quote] })), new PlainMarkdown());
+        Assert.Contains("\"data\":\"the-quoted-anchor\"", html, StringComparison.Ordinal);
+
+        var read = await ReadAsync(html.Replace("the-quoted-anchor", new string('1', BranchRules.MaxAnchorLength + 1), StringComparison.Ordinal));
+
+        Assert.True(read.Refusal is null, $"{read.Refusal}: {read.Reason}");
+        Assert.Equal(quote with { Passage = quote.Passage with { AnchorJson = "" } }, read.Document!.Conversations[0].Content!.Messages[^1].Quotes.Single());
+    }
+
     /// <summary>Counts of nothing are no counts: there is no line to show.</summary>
     [Fact]
     public async Task An_answer_that_used_no_tool_has_no_counts()
