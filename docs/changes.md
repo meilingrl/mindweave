@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.1 · 2026-12-10
+
+- Fixed tables whose rows showed one column to the right: after a cell with an unmatched `[`, as `[26][27]` leaves one, every later row got an empty first cell. The cause was in Markdig 1.1.2, which LiveMarkdown asks for; Markdig is now 1.3.0, the first version without it. Streaming and finished answers, summaries and the share page all read tables through it
+- Try: ask for a table in which one cell cites two sources side by side, such as `[1][2]`; the rows below it stay in their columns
+- Not verified: the table was not looked at in the running app, only its parsed cells in tests; a reading position or highlight saved inside a table that used to be shifted may not restore; Linux and Windows, until CI runs on this push. Three full suites on 2026-12-09 each ended on a hung desktop test, a different one each time, with the Mac at load 17 to 32; the fourth, on 2026-12-10 from a clean build, passed
+
 ## 0.9.0 · 2026-12-08
 
 0.8.x is finished: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5 (Extend, and a summary with its branches), charts drawn from Mermaid, zoom and text size, and the tuning (measured performance on large data, the agent tuned with real services, contrast, the interface's Chinese font, dialogs as views of their own). 0.9.x builds and releases only, and ends in 1.0.0.
