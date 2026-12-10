@@ -1,4 +1,6 @@
 using Microsoft.Data.Sqlite;
+using Mindweave.Application.Ai;
+using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
@@ -161,7 +163,7 @@ public class TakeBackFlowTests
     /// <summary>
     /// Health check P5-1, case 2, in a branch whose only question was taken back: 新建分支 leaves from no message of it, and
     /// the new branch still has what the branch has above it, and the branch's quote, which goes with the first question
-    /// after it in the chain, as the branch would send it.
+    /// after it in the chain, as the branch would send it: in the request, the title request and the summary's background.
     /// </summary>
     [Fact]
     public async Task A_new_branch_of_a_quoted_branch_with_nothing_standing_carries_its_quote()
@@ -182,8 +184,14 @@ public class TakeBackFlowTests
             ["火车是怎么发明的？", first.Text, BranchContext.QuotedQuestion("火车", "三", Mindweave.Application.Languages.ModelPhrases.Current)],
             FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
         // The title is asked with the quote too, as the branch's own would be.
-        await ChatHarness.UntilAsync(() => Task.FromResult(h.Client.Requests.Any(r => FakeChatClient.IsTitle(r) && r.Turns[^1].Content.Contains('三', StringComparison.Ordinal))));
-        Assert.Contains("> 火车", h.Client.Requests.Last(FakeChatClient.IsTitle).Turns[^1].Content, StringComparison.Ordinal);
+        static bool ChildTitle(ChatRequest r) => FakeChatClient.IsTitle(r) && r.Turns[^1].Content.Contains('三', StringComparison.Ordinal);
+        await ChatHarness.UntilAsync(() => Task.FromResult(h.Client.Requests.Any(ChildTitle)));
+        Assert.Contains("> 火车", h.Client.Requests.Last(ChildTitle).Turns[^1].Content, StringComparison.Ordinal);
+        // And its summary has it as the branch's background, with the answer it is from.
+        await h.SummarizeAsync(child);
+        Assert.Contains(
+            PromptLibrary.Get("summary-branch-background", ("quote", "火车"), ("excerpt", first.Text)),
+            h.Client.Requests.Last(FakeChatClient.IsKnowledgeSummary).Turns.Where(t => t.Role == ChatRole.System).Select(t => t.Content));
     }
 
     [Fact]

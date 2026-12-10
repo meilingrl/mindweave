@@ -542,10 +542,30 @@ public sealed partial class SummaryService : ISummaries
         return SummarySaveResult.Saved;
     }
 
-    /// <summary>For a branch that left from a sentence: the quote and the source answer, as background that is not to be summarized.</summary>
+    /// <summary>
+    /// For a branch that left from a sentence: the quote and the source answer, as background that is not to be summarized. A
+    /// branch above with nothing standing hands its quote on to the first question after it (<see cref="BranchContext.Carry"/>),
+    /// so a 新建分支 continuation of it has that quote and its answer, as the branch would.
+    /// </summary>
     private async Task<string?> BackgroundAsync(ConversationId conversation, CancellationToken cancellationToken)
     {
-        if (await _branches.GetSourceAsync(conversation, cancellationToken).ConfigureAwait(false) is not { Quote: { } quote } source)
+        var source = await _branches.GetSourceAsync(conversation, cancellationToken).ConfigureAwait(false);
+        if (source is { Quote: null })
+        {
+            var ancestors = await _branches.GetAncestorContextAsync(conversation, cancellationToken).ConfigureAwait(false);
+            if (BranchContext.Carry(ancestors, new ContextSegment(conversation, null, [])).Own.Quote is null)
+            {
+                return null;
+            }
+
+            // It came down through the levels above that have no quote of their own, from the nearest that has one.
+            while (source is { Quote: null })
+            {
+                source = await _branches.GetSourceAsync(source.Parent, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        if (source is not { Quote: { } quote })
         {
             return null;
         }
