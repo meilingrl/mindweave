@@ -90,7 +90,7 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     public bool HasTools => Tools is { Count: > 0 };
 
     /// <summary>
-    /// The tools a request without <see cref="Tools"/> still carries calls of: every request of a run that offers no tool
+    /// The run's tools withheld from a request without <see cref="Tools"/>: every request of a run that offers no tool
     /// while its history holds the run's calls, the last one (decision R8) and one after every tool was withdrawn. None
     /// may be called. A protocol that cannot read tool turns without their definitions sends them marked so (Messages,
     /// <c>tool_choice: none</c>); the others leave them out. Null: none.
