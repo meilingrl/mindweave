@@ -101,27 +101,6 @@ public class ModelKeyRemovalTests
         Assert.Equal(Core.Conversations.MessageState.Stopped, answer.State);
     }
 
-    /// <summary>§2.6: a locked store keeps the key; the page says to unlock and retry, not that it will not save in plain text.</summary>
-    [AvaloniaFact]
-    public async Task A_locked_key_store_keeps_the_key_and_says_so()
-    {
-        await using var app = DesktopHarness.Create();
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
-        await settings.Loaded;
-        app.Credentials.Unavailable = true;
-
-        await settings.RemoveKeyCommand.ExecuteAsync(null);
-
-        Assert.Equal(UiText.ModelKeyRemoveFailed("simulated: keychain locked"), settings.Status);
-        Assert.True(settings.StatusIsError);
-        Assert.True(settings.CanRemoveKey);
-        app.Credentials.Unavailable = false;
-        Assert.Single(app.Credentials.Items);
-        Assert.NotNull(await app.Services.GetRequiredService<ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
-    }
-
     /// <summary>The button stands beside 测试连接 only while a key is saved; the question shows only while it is asked.</summary>
     [AvaloniaFact]
     public async Task The_settings_page_shows_the_button_and_the_question_when_they_apply()

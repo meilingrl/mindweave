@@ -104,21 +104,48 @@ public class ModelKeyTests
         Assert.Empty(h.Credentials.Items);
     }
 
-    /// <summary>§2.6: removing the key while the store is locked keeps the key, and the connection is not marked removed.</summary>
+    /// <summary>
+    /// §2.6: removing the key while the store is locked takes it out of the settings at once; the item stays retired, and the
+    /// next cleanup deletes it once the store answers.
+    /// </summary>
     [Fact]
-    public async Task A_locked_store_keeps_the_key_and_the_settings()
+    public async Task A_key_removed_while_the_store_is_locked_goes_at_the_next_cleanup()
     {
         await using var h = await ChatHarness.StartAsync();
         var saved = (await h.Models.GetAsync(Ct))!;
         h.Credentials.Unavailable = true;
 
-        await Assert.ThrowsAsync<CredentialUnavailableException>(() => h.Models.RemoveKeyAsync(stopRequests: false, Ct));
+        Assert.True((await h.Models.RemoveKeyAsync(stopRequests: false, Ct)).Removed);
 
         h.Credentials.Unavailable = false;
-        Assert.Equal(saved, await h.Models.GetAsync(Ct));
+        Assert.Equal(saved with { CredentialRef = string.Empty }, await h.Models.GetAsync(Ct));
         Assert.True(h.Credentials.Items.ContainsKey(saved.CredentialRef));
-        Assert.NotNull(await h.Models.GetActiveSnapshotAsync(Ct));
-        Assert.Empty(await h.Settings.RetiredCredentialRefsAsync(Ct));
+        await h.RetiredKeys.CleanUpAsync(Ct);
+        Assert.Empty(h.Credentials.Items);
+    }
+
+    /// <summary>
+    /// U10's "Seen nearby": Remove key and Remove connection whose delete the key store answers only after the wait (a
+    /// keychain prompt answered late). When the abandoned delete lands, no connection names the key that is gone.
+    /// </summary>
+    [Fact]
+    public async Task A_key_removal_whose_delete_times_out_leaves_no_connection_naming_a_missing_key()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var current = (await h.Models.GetAsync(Ct))!;
+        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Credentials.WhileDeleting = () => answered.Task;
+
+        var keyRemoval = h.Models.RemoveKeyAsync(current.ConnectionId, stopRequests: false, Ct);
+        var connectionRemoval = h.Models.RemoveConnectionAsync(other.ConnectionId, stopRequests: false, Ct);
+        Assert.True((await keyRemoval).Removed);
+        Assert.Equal(ConnectionRemovalOutcome.Removed, (await connectionRemoval).Outcome);
+
+        answered.SetResult();
+        await ChatHarness.UntilAsync(() => h.Credentials.Items.IsEmpty);
+
+        Assert.All(await h.Models.ListAsync(Ct), m => Assert.Equal(string.Empty, m.CredentialRef));
     }
 
     /// <summary>

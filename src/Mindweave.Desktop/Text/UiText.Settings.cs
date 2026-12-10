@@ -232,10 +232,6 @@ public static partial class UiText
     public static string StopAndRemoveKey => T("Stop them and remove", "停止并移除");
     public static string KeepKey => T("Cancel", "取消");
 
-    public static string ModelKeyRemoveFailed(string detail) => T(
-        $"The key couldn’t be removed: the system’s key store is unavailable ({detail}). Unlock it and try again; the key is still saved.",
-        $"未能移除密钥：系统的密钥存储不可用（{detail}）。请解锁后重试；密钥仍然保存着。");
-
     /// <summary>A key or secret longer than the system's store holds in one item; retrying cannot help (Windows: 2,560 bytes).</summary>
     public static string CredentialTooLong(int maxBytes) => T(
         string.Format(CultureInfo.CurrentCulture, "Too long for the system credential store, which holds at most {0:N0} bytes in one item. Nothing was saved; use a shorter value.", maxBytes),

@@ -36,6 +36,12 @@ public sealed class MemoryCredentialStore : ICredentialStore
     /// </summary>
     public Func<Task>? WhileReading { get; set; }
 
+    /// <summary>
+    /// What the user does while a delete waits, before its item goes: a keychain prompt answered late, so the delete lands
+    /// after the store's time limit if this takes longer.
+    /// </summary>
+    public Func<Task>? WhileDeleting { get; set; }
+
     /// <summary>How many times the items were listed.</summary>
     public int Listed { get; private set; }
 
@@ -83,6 +89,17 @@ public sealed class MemoryCredentialStore : ICredentialStore
     public Task DeleteAsync(string reference, CancellationToken cancellationToken)
     {
         ThrowIfUnavailable();
+        return WhileDeleting is { } meanwhile ? DeleteAfterAsync(meanwhile(), reference) : Delete(reference);
+    }
+
+    private async Task DeleteAfterAsync(Task meanwhile, string reference)
+    {
+        await meanwhile.ConfigureAwait(false);
+        await Delete(reference).ConfigureAwait(false);
+    }
+
+    private Task Delete(string reference)
+    {
         Items.TryRemove(reference, out _);
         Written.TryRemove(reference, out _);
         return Task.CompletedTask;

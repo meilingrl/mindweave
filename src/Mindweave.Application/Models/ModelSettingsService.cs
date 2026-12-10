@@ -508,8 +508,7 @@ public sealed partial class ModelSettingsService(
     /// <summary>
     /// Removes a connection with its models and its key (requirements §10.11.2, item 9). It is refused while it holds the
     /// current model and another model is saved: that one is chosen first. While requests use its key nothing happens unless
-    /// <paramref name="stopRequests"/>, as with removing the key. A locked key store throws
-    /// <see cref="CredentialUnavailableException"/> before anything is deleted.
+    /// <paramref name="stopRequests"/>, as with removing the key. The key goes as with removing the key.
     /// </summary>
     public async Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
@@ -528,28 +527,19 @@ public sealed partial class ModelSettingsService(
         }
 
         var reference = models[0].CredentialRef;
-        if (reference.Length > 0)
+        if (reference.Length > 0 && generation.CountUsing(reference) is var count && count > 0)
         {
-            if (generation.CountUsing(reference) is var count && count > 0)
+            if (!stopRequests)
             {
-                if (!stopRequests)
-                {
-                    return new ConnectionRemoval(ConnectionRemovalOutcome.KeyInUse, count);
-                }
-
-                await generation.StopUsingAsync(reference).ConfigureAwait(false);
+                return new ConnectionRemoval(ConnectionRemovalOutcome.KeyInUse, count);
             }
 
-            await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
+            await generation.StopUsingAsync(reference).ConfigureAwait(false);
         }
 
+        // Nothing names the key once the connection is gone, and only then is the key deleted (see RemoveKeyAsync).
         await store.DeleteConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
-        if (reference.Length > 0)
-        {
-            // A task accepted between the stop and the delete still names it; when it ends it finds no key and says so.
-            await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
-        }
-
+        await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         LogConnectionRemoved(logger, models.Count);
         Notify.All(Changed, this, logger);
         return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
@@ -606,9 +596,9 @@ public sealed partial class ModelSettingsService(
 
     /// <summary>
     /// Removes a connection's saved key (D2 §2.3). While requests use it nothing happens unless <paramref name="stopRequests"/>:
-    /// they are counted for the user to decide. Otherwise those requests are stopped, the item is deleted from the system's
-    /// key store, and only then are the connection's models marked as without a key: a store that is locked or does not
-    /// answer throws <see cref="CredentialUnavailableException"/> and leaves the key and the settings as they were.
+    /// they are counted for the user to decide. Otherwise those requests are stopped, the connection stops naming the key, and
+    /// only then is the item deleted from the system's key store, as for the web search key and an MCP server's secrets. A key
+    /// store that is locked or does not answer leaves the item retired, and the next cleanup deletes it (D2 §2.6).
     /// </summary>
     public async Task<KeyRemoval> RemoveKeyAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
@@ -628,15 +618,12 @@ public sealed partial class ModelSettingsService(
             await generation.StopUsingAsync(reference).ConfigureAwait(false);
         }
 
-        await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
-        foreach (var model in models)
-        {
-            await store.SaveAsync(model with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        }
-
-        // A task accepted between the stop and the delete still names the reference; when it ends it finds no key and says
-        // so. Retired, the reference is deleted again then: harmless, as the item is gone.
-        await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
+        // The settings stop naming the key before it is deleted: a delete the key store finishes after the wait (a keychain
+        // prompt answered late) then cannot leave a connection naming a key that is gone. The key is a column of the
+        // connection, so this write drops it for every model of it. A task accepted between the stop and the write still names
+        // the reference; when it ends it finds no key and says so.
+        await store.SaveAsync(models[0] with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
         return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
     }

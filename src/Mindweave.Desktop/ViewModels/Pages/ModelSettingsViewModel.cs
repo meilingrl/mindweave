@@ -471,20 +471,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     {
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
-        KeyRemoval removal;
-        try
-        {
-            removal = Target.ConnectionId is { } connection
-                ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
-                : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
-        }
-        catch (CredentialUnavailableException ex)
-        {
-            // The key and the settings are as they were (D2 §2.6).
-            Report(UiText.ModelKeyRemoveFailed(ex.Message), isError: true);
-            return;
-        }
-
+        // A key store that is locked or does not answer leaves the item for the next cleanup (D2 §2.6).
+        var removal = Target.ConnectionId is { } connection
+            ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
+            : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
         if (!removal.Removed)
         {
             KeyRemovalQuestion = UiText.ModelKeyInUse(removal.RequestsUsingKey);
@@ -532,18 +522,9 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     private Task ConfirmRemovalAsync() => RunAsync(async () =>
     {
         RemovalQuestion = null;
-        ConnectionRemoval removal;
-        try
-        {
-            removal = _removingConnection
-                ? await _settings.RemoveConnectionAsync(Target.ConnectionId!, _stopRequestsOnRemoval, CancellationToken.None)
-                : await _settings.RemoveModelAsync(Target.ModelConfigId!, CancellationToken.None);
-        }
-        catch (CredentialUnavailableException ex)
-        {
-            Report(UiText.ModelKeyRemoveFailed(ex.Message), isError: true);
-            return;
-        }
+        var removal = _removingConnection
+            ? await _settings.RemoveConnectionAsync(Target.ConnectionId!, _stopRequestsOnRemoval, CancellationToken.None)
+            : await _settings.RemoveModelAsync(Target.ModelConfigId!, CancellationToken.None);
 
         switch (removal.Outcome)
         {

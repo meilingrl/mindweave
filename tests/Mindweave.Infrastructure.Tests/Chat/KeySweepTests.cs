@@ -295,6 +295,32 @@ public class KeySweepTests
     }
 
     /// <summary>
+    /// U10's leftover: a key a save replaced leaves the key store though storage refused the write that retires it (busy here;
+    /// full or read-only alike). The reference is kept for the rest of the run, so a cleanup deletes the key.
+    /// </summary>
+    [Fact]
+    public async Task A_key_whose_retire_write_storage_refused_still_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+
+        // Storage takes the connection's write, which stops naming the old key, and refuses every write after it.
+        var commits = 0;
+        h.Database.BeforeCommitForTests = (_, _) =>
+        {
+            if (++commits > 1)
+            {
+                throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+            }
+        };
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        h.Database.BeforeCommitForTests = null;
+
+        await h.RetiredKeys.CleanUpAsync(Ct);
+
+        Assert.Equal("sk-new-typed", Assert.Single(h.Credentials.Items).Value);
+    }
+
+    /// <summary>
     /// Health check C1-4: one key of each holder (a connection, web search, an MCP server, an unfinished task) is kept by the
     /// sweep and known to the scrub of the diagnostic package.
     /// </summary>
