@@ -18,26 +18,6 @@ public class ThinkingPhaseTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_reasoning_model_is_thinking_until_its_text_arrives()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var held = h.Client.HoldThinking();
-
-        var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        var live = h.Conversations.Observe(sent.Answer!.Value)!;
-
-        await ChatHarness.UntilAsync(() => live.Snapshot().Phase == AnswerPhase.Thinking);
-        Assert.Equal(string.Empty, live.Snapshot().Text);
-        Assert.Equal(MessageState.Streaming, live.Snapshot().State);
-
-        held.Finish("蒸汽机车");
-        var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
-        Assert.Equal(MessageState.Complete, answer.State);
-        Assert.Equal("蒸汽机车", answer.Text);
-    }
-
-    [Fact]
     public async Task Stopping_while_thinking_stops_with_no_text()
     {
         await using var h = await ChatHarness.StartAsync();

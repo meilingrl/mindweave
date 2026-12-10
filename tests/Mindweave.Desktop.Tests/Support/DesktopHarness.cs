@@ -26,6 +26,9 @@ public sealed class DesktopHarness : IAsyncDisposable
     private readonly bool _ownsDirectory;
     private bool _handedOver;
 
+    /// <summary>Every window <see cref="ShowWindow"/> showed; they are closed when the harness is disposed.</summary>
+    private readonly List<MainWindow> _windows = [];
+
     private DesktopHarness(string directory, Action<IServiceCollection>? overrides, bool ownsDirectory)
     {
         Paths = new AppPaths("test", directory);
@@ -120,6 +123,7 @@ public sealed class DesktopHarness : IAsyncDisposable
         }
 
         window.Show();
+        _windows.Add(window);
         return window;
     }
 
@@ -187,6 +191,7 @@ public sealed class DesktopHarness : IAsyncDisposable
             await EndSessionAsync();
         }
 
+        CloseWindows();
         SqliteConnection.ClearAllPools();
         if (_ownsDirectory)
         {
@@ -200,6 +205,26 @@ public sealed class DesktopHarness : IAsyncDisposable
         }
 
         SubscriberFailures.ThrowIfAny();
+    }
+
+    /// <summary>
+    /// Closes the windows the harness showed. In a test nothing else does: a test's own <c>window.Close()</c> goes to the
+    /// exit coordinator and is cancelled, and the recording shell only counts the shutdown that would close the window in
+    /// the product. A window left open keeps its whole view alive (about 27 MB), and every later test that changes the
+    /// text size, the zoom or the language, or forces a collection, pays for each of them.
+    /// </summary>
+    private void CloseWindows()
+    {
+        foreach (var window in _windows)
+        {
+            // Without a root view model the window's OnClosing lets the close through instead of asking the exit
+            // coordinator; the view goes first, as it does when a session's view is detached.
+            window.Content = null;
+            window.DataContext = null;
+            window.Close();
+        }
+
+        _windows.Clear();
     }
 
     /// <summary>Counts the alert sounds the application played (2026-11-10).</summary>

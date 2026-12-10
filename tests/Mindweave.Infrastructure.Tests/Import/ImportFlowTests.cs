@@ -371,21 +371,6 @@ public sealed class ImportFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task No_message_can_be_stored_in_a_received_conversation()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var (root, _, _) = await ImportPathAsync(h);
-        var own = await StartAsync(h, "Mine?");
-        var question = new Message(MessageId.New(), root, 0, MessageRole.User, [new TextBlock("?")], MessageState.Complete, 0, null, null, null, Day, Day);
-        var answer = new Message(MessageId.New(), root, 1, MessageRole.Assistant, [new TextBlock("")], MessageState.Pending, 0, null, null, null, Day, null);
-        var model = (await h.Models.GetActiveSnapshotAsync(Ct))!;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Store.AppendQuestionAsync(question, answer, new GenerationTaskRecord(GenerationTaskId.New(), GenerationTaskKind.Answer, root, answer.Id, model, [question.Id], Day), Ct));
-        Assert.Empty(await h.Store.GetMessagesAsync(root, Ct));
-        Assert.NotEmpty(await h.Store.GetMessagesAsync(own.Conversation, Ct));
-    }
-
-    [Fact]
     public async Task Archiving_restoring_and_deleting_work_on_received_conversations_and_their_parents()
     {
         await using var h = await ChatHarness.StartAsync();

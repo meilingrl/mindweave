@@ -74,6 +74,7 @@ This directory records the choices that the handoff document lets implementers r
 | [Test organization and health](testing.md) | Fast / full commands, categories, time budgets, isolation rules for flaky failures and their common causes |
 | [Failure handling](failure-handling.md) | Where catches belong, that a handled failure always leaves a trace, cancellation, no programmer-error types as signals, `async void` only in view handlers; checked by `CatchPolicyTests` |
 | [Evolution seams](evolution-seams.md) | The form E1–E6 took, their cost and findings; the E5 exchange format specification |
+| [The compute day: run sheet](compute-day-plan.md) | Drafted 2026-12-08, not yet run: seven lines for one day of large quota (the health check before 1.0.0, the timing puzzles, the "Not verified yet" sweep, requirements against code and tests, tuning the test suite, prototypes, material for 1.0.0), the rules for the machine and the models, the order, what needs the owner |
 
 ## Logs
 

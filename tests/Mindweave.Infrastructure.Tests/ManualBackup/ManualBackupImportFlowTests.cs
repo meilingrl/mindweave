@@ -56,9 +56,10 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     }
 
     /// <summary>
-    /// Scenario 4, the round trip: a folder with attachments, saved pages, runs, branches, summaries with history and links, and
-    /// received conversations is saved and imported into an empty one; saved again there, its document is byte for byte the
-    /// first one's. A branch still returns to its sentence, a citation opens its saved page, and the received one is read-only.
+    /// Scenarios 4 and 5, the round trip: a folder with attachments, saved pages, runs, branches, summaries with history and
+    /// links, and received conversations is saved and imported into an empty one; saved again there, its document is byte for
+    /// byte the first one's, and the same package imported again changes nothing. A branch still returns to its sentence, a
+    /// citation opens its saved page, and the received one is read-only.
     /// </summary>
     [Fact]
     public async Task A_backup_imported_into_an_empty_folder_holds_everything_it_held()
@@ -83,6 +84,15 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var again = await SaveAsync(b, "b");
         Assert.Equal(Document(first, a.Workspace), Document(again, a.Workspace));
         Assert.Equal(Workspaces(first), Workspaces(again).Where(w => w.Id != b.Workspace.ToString()));
+
+        // Scenario 5: the same package again adds nothing and changes nothing, nor does a folder's own backup imported into itself.
+        var before = await StateAsync(b);
+        var same = await Importer(b).PlanAsync(read, Ct);
+        Assert.True(same.IsEmpty);
+        Assert.Equal(3, same.Workspaces[0].AlreadyHere);
+        Assert.Equal(ManualBackupImportStatus.NothingNew, (await Importer(b).ImportAsync(read, Ct)).Status);
+        Assert.Equal(before, await StateAsync(b));
+        Assert.True((await Importer(a).PlanAsync(await ReadAsync(a, first), Ct)).IsEmpty);
 
         // A branch returns to its sentence: its source as stored, and the same context.
         Assert.Equal(await a.Branches.GetSourceAsync(made.Branch, Ct), await b.Branches.GetSourceAsync(made.Branch, Ct));
@@ -195,29 +205,6 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var arrived = await b.Store.GetMessagesAsync(conversation, Ct);
         Assert.Equal([null, null, at, null], arrived.Select(m => m.TakenBackAt));
         Assert.Equal(Document(first, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
-    }
-
-    /// <summary>Scenario 5: the same package again adds nothing and changes nothing.</summary>
-    [Fact]
-    public async Task The_same_backup_again_changes_nothing()
-    {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        await MakeAsync(a);
-        var package = await SaveAsync(a, "a");
-        await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        var read = await ReadAsync(b, package);
-        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(read, Ct)).Status);
-        var before = await StateAsync(b);
-
-        var plan = await Importer(b).PlanAsync(read, Ct);
-        Assert.True(plan.IsEmpty);
-        Assert.Equal(3, plan.Workspaces[0].AlreadyHere);
-        Assert.Equal(ManualBackupImportStatus.NothingNew, (await Importer(b).ImportAsync(read, Ct)).Status);
-        Assert.Equal(before, await StateAsync(b));
-
-        // Nor does importing a folder's own backup into itself.
-        var own = await ReadAsync(a, package);
-        Assert.True((await Importer(a).PlanAsync(own, Ct)).IsEmpty);
     }
 
     /// <summary>Scenario 6: more questions, a new branch and a new attachment on the first device; a later backup adds only these.</summary>

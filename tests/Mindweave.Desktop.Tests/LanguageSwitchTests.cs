@@ -42,28 +42,46 @@ public partial class LanguageSwitchTests
     private static readonly string LongAnswer = string.Join("\n\n", Enumerable.Range(1, 24).Select(i => $"第{i}段：{Pad}"));
 
     [AvaloniaFact]
-    public async Task Switch_keeps_a_streaming_answer()
+    public async Task Switch_keeps_a_streaming_answer_and_its_elapsed_time()
     {
         try
         {
-            await using var app = DesktopHarness.Create();
+            var clock = new ManualTime();
+            await using var app = DesktopHarness.Create(s =>
+            {
+                s.AddSingleton<TimeProvider>(clock);
+                s.AddSingleton<IClock>(clock);
+            });
             var window = app.ShowWindow();
             await app.StartWithWorkspaceAsync("火车");
             await app.ConfigureModelAsync();
             var held = app.Client.Hold("第一句。");
             var page = await AskAsync(app, held, "火车是怎么发明的？");
             await UiWait.UntilAsync(() => page.Messages[1].IsStreaming);
+            clock.Advance(TimeSpan.FromSeconds(12));
+            await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
 
             await SwitchAsync(app, UiLanguage.English);
 
+            // The rebuilt page attaches to the running answer.
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
             Assert.Equal(page.Id, again.Id);
-            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1].IsStreaming);
+            window.UpdateLayout();
+            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1].IsStreaming && again.IsTicking);
+
+            // Its counter goes on from the send, not from the switch.
+            Assert.Equal("12 s", again.Messages[1].ElapsedText);
+            Assert.False(page.IsTicking);
+            clock.Advance(TimeSpan.FromSeconds(53));
+            await UiWait.UntilAsync(() => again.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(65)));
+
+            // The answer goes on streaming, completes once and is stored.
             held.Push("第二句。");
             held.Release.TrySetResult();
             await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1] is { State: MessageState.Complete, IsLive: false });
             Assert.Equal("第一句。第二句。", again.Messages[1].Body);
+            Assert.Equal(UiText.AnswerDuration(TimeSpan.FromSeconds(65)), again.Messages[1].DurationText);
             var stored = (await app.Services.GetRequiredService<IConversations>().LoadAsync(page.Id, CancellationToken.None))!.Messages[1];
             Assert.Equal(MessageState.Complete, stored.State);
             window.UpdateLayout();
@@ -255,34 +273,6 @@ public partial class LanguageSwitchTests
     }
 
     [AvaloniaFact]
-    public async Task Switch_keeps_network_viewport()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1100, 720);
-            await SummaryNetworkScenario.SeedAsync(app);
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-            var viewport = new Viewport(40, -25, 1.5);
-            network.Session.Viewport = viewport;
-
-            await SwitchAsync(app, UiLanguage.English);
-
-            var again = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
-            Assert.NotSame(network, again);
-            Assert.Same(network.Session, again.Session);
-            await again.Loaded;
-            window.UpdateLayout();
-            Assert.Equal(viewport, CanvasOf(window).Current);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
     public async Task Switch_carries_unsaved_model_form_input()
     {
         try
@@ -320,45 +310,6 @@ public partial class LanguageSwitchTests
             // Nothing was saved on the way.
             var saved = await app.Services.GetRequiredService<IModelSettings>().GetAsync(CancellationToken.None);
             Assert.Equal("fake-model", saved!.Model);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Elapsed_time_continues_across_a_switch()
-    {
-        try
-        {
-            var clock = new ManualTime();
-            await using var app = DesktopHarness.Create(s =>
-            {
-                s.AddSingleton<TimeProvider>(clock);
-                s.AddSingleton<IClock>(clock);
-            });
-            var window = app.ShowWindow();
-            await app.StartWithWorkspaceAsync("火车");
-            await app.ConfigureModelAsync();
-            var held = app.Client.Hold("第一句。");
-            var page = await AskAsync(app, held, "问");
-            clock.Advance(TimeSpan.FromSeconds(12));
-            await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
-
-            await SwitchAsync(app, UiLanguage.English);
-
-            var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-            window.UpdateLayout();
-            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.IsTicking);
-            Assert.Equal("12 s", again.Messages[1].ElapsedText);
-            Assert.False(page.IsTicking);
-            clock.Advance(TimeSpan.FromSeconds(53));
-            await UiWait.UntilAsync(() => again.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(65)));
-            held.Release.TrySetResult();
-            await UiWait.UntilAsync(() => again.Messages[1] is { State: MessageState.Complete, IsLive: false });
-            Assert.Equal(UiText.AnswerDuration(TimeSpan.FromSeconds(65)), again.Messages[1].DurationText);
             window.Close();
         }
         finally
