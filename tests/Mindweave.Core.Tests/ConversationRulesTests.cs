@@ -77,6 +77,9 @@ public class ConversationRulesTests
     [InlineData("   ", null)]
     [InlineData("# 火车历史", "火车历史")]
     [InlineData("**“蒸汽机”**。", "蒸汽机")]
+    [InlineData("**標題：火車歷史**", "火車歷史")]
+    [InlineData("# 標題：火車歷史", "火車歷史")]
+    [InlineData("標題︰火車歷史", "火車歷史")]
     public void Generated_titles_are_cleaned(string raw, string? expected) =>
         Assert.Equal(expected, ConversationRules.CleanGeneratedTitle(raw));
 

@@ -17,8 +17,8 @@ public class ChineseTextTests
     /// </summary>
     private static readonly (string File, string Member, string Reason)[] Allowed =
     [
-        ("Mindweave.Core/Conversations/ConversationRules.cs", "TitlePrefixes", "accepts the title label a model writes in Chinese"),
-        ("Mindweave.Core/Summaries/SummaryRules.cs", "ParseGenerated", "accepts the title and short-name labels a model writes in Chinese"),
+        ("Mindweave.Core/Conversations/ConversationRules.cs", "TitleLabel", "accepts the title label a model writes in Chinese"),
+        ("Mindweave.Core/Summaries/SummaryRules.cs", "ParseGenerated", "accepts the short-name label a model writes in Chinese"),
         ("Mindweave.Core/Summaries/SummaryRules.cs", "DisplayName", "the mark joining a stored name's two parts, which are in the conversation's language"),
         ("Mindweave.Core/Text/EnclosingMarks.cs", "Pairs", "strips the Chinese quotes and title marks a model wraps around a name"),
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "Canonical", "accepts the Chinese field names a model writes"),

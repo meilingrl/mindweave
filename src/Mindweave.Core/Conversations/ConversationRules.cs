@@ -22,11 +22,6 @@ public static partial class ConversationRules
     /// </summary>
     public static readonly Text.TextLimit TitleLimit = new(MaxTitleLength, 12);
 
-    /// <summary>
-    /// Labels a model may put before a generated title, stripped from conversation and summary titles alike. A personal
-    /// note asking for traditional characters makes the model write "標題：" (real-service check 2026-12-08, F2).
-    /// </summary>
-    internal static readonly string[] TitlePrefixes = ["标题：", "标题:", "標題：", "標題:", "Title:", "Title："];
     private static readonly char[] TitleTrailing = ['。', '.', '！', '!', '？', '?', '：', ':', '；', ';', '，', ','];
 
     /// <summary>
@@ -166,7 +161,6 @@ public static partial class ConversationRules
     /// <summary>Shown until an automatic or manual title exists; never stored.</summary>
     public static string FallbackTitle(string firstQuestion) => Shorten(firstQuestion, FallbackTitleLength);
 
-    /// <summary>Cleans a generated title: one line, no wrapping quotes or trailing punctuation, bounded length.</summary>
     /// <summary>
     /// Removes reasoning a model wrote into its text (<c>&lt;think&gt;…&lt;/think&gt;</c>, as some reasoning models do when
     /// served without a separate reasoning field) from text the program uses itself: titles, names, summaries (health check 2026-11-12). A reply
@@ -185,31 +179,55 @@ public static partial class ConversationRules
     [System.Text.RegularExpressions.GeneratedRegex(@"^<(think|thinking)>", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex UnclosedReasoning();
 
+    /// <summary>
+    /// Cleans a generated title: one line, without what <see cref="BareTitle"/> removes or trailing punctuation, bounded
+    /// length.
+    /// </summary>
     public static string? CleanGeneratedTitle(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
         var line = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
-        foreach (var prefix in TitlePrefixes)
-        {
-            if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                line = line[prefix.Length..];
-                break;
-            }
-        }
 
-        // Headings, wrappers and trailing punctuation can nest in any order ("**“标题”**。"): strip until stable.
+        // Trailing punctuation can sit outside a wrapper or inside one ("**“标题”**。"): strip until stable.
         string previous;
         do
         {
             previous = line;
-            line = Text.EnclosingMarks.Strip(line.Trim().TrimStart('#').Trim().TrimEnd(TitleTrailing));
+            line = BareTitle(line).TrimEnd(TitleTrailing);
         }
         while (line != previous);
 
         line = Shorten(line, TitleLimit);
         return line.Length == 0 ? null : line;
     }
+
+    /// <summary>
+    /// A generated title line without what a model writes around it: Markdown heading marks, quotes or emphasis around the
+    /// whole of it, and a label before it ("标题：", "標題：", "Title:"). These nest in any order ("**標題：火車歷史**",
+    /// "# 標題：火車歷史"), so they are stripped together until nothing changes. Conversation and summary titles both read
+    /// their title through this, so the two cannot treat a title differently (F2).
+    /// </summary>
+    internal static string BareTitle(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        string previous;
+        do
+        {
+            previous = line;
+            line = Text.EnclosingMarks.Strip(TitleLabel().Replace(line.Trim().TrimStart('#').Trim(), string.Empty, 1));
+        }
+        while (line != previous);
+
+        return line;
+    }
+
+    /// <summary>
+    /// A label before a generated title, in either script and with any colon a model writes: a personal note asking for
+    /// traditional characters makes it write "標題：" (real-service check 2026-12-08, F2), and traditional text from Hong
+    /// Kong often uses "︰" (U+FE30) as its colon.
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:标题|標題|title)\s*[:：︰]\s*", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex TitleLabel();
 
     private static bool IsInvisibleControl(char ch) =>
         ch is not ('\u200D' or '\u200C') && CharUnicodeInfo.GetUnicodeCategory(ch) is UnicodeCategory.Control or UnicodeCategory.Format;

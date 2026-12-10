@@ -23,6 +23,7 @@ public class SummaryRulesTests
     [InlineData("# 蒸汽机\n正文", "蒸汽机", "正文")]
     [InlineData("\n\nTitle: Steam engines\nBody", "Steam engines", "Body")]
     [InlineData("**《火箭号》**\n\n- 要点", "火箭号", "- 要点")]
+    [InlineData("“標題：蒸汽機車”\n\n正文", "蒸汽機車", "正文")]
     public void Generated_output_splits_into_title_and_body(string output, string title, string body)
     {
         var parsed = SummaryRules.ParseGenerated(output);
