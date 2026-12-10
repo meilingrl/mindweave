@@ -253,6 +253,18 @@ public class QuotingSettingsUiTests
         await OpenSettingsAsync(app, window);
         Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
         Assert.False(Find<RadioButton>(window, "CategoryQuoting").IsVisible);
+
+        // Finding one of its settings, or clearing the box again, does not bring it up. The version line shows the find
+        // has run: it is hidden while words are looked for.
+        foreach (var words in new[] { UiText.StartAtLogin, string.Empty })
+        {
+            Find<TextBox>(window, "FindSettingsBox").Text = words;
+            await UiWait.SettledAsync(() =>
+            {
+                Assert.Equal(words.Length == 0, Find<TextBlock>(window, "AppVersion").IsVisible);
+                Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
+            });
+        }
     }
 
     [Theory]
