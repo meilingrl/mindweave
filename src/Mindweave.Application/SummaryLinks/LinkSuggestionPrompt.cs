@@ -192,8 +192,10 @@ public static partial class LinkSuggestionPrompt
     /// after a lead-in), JSON read by its fields when it does not parse, or else one pair per line ("S1 | S3 | 对比 | 理由").
     /// A pair is kept only when both labels name listed summaries, they differ, neither branched from the other (directly
     /// or further down), the pair (in either order) is not in <paramref name="avoid"/> and not repeated. A label in a note
-    /// or a reason is replaced by its summary's name. A note is trimmed and dropped (the pair kept) when longer than 16
-    /// characters; a reason is trimmed and shortened to <see cref="MaxReasonLength"/>.
+    /// or a reason is replaced by its summary's name (<see cref="RecommendationPrompt.NameLabels"/>). A note is trimmed and
+    /// dropped (the pair kept) when longer than 16 characters with the names in, the limit of the note it may become. A
+    /// reason is trimmed and shortened to <see cref="ReasonLimit"/> as the model wrote it, and then named, so a name, long
+    /// or in the other script, never cuts it.
     /// </summary>
     public static IReadOnlyList<NewLinkSuggestion> Parse(string output, LinkSuggestionInput input, IEnumerable<(SummaryNodeId A, SummaryNodeId B)> avoid)
     {
@@ -201,6 +203,7 @@ public static partial class LinkSuggestionPrompt
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(avoid);
         var labels = input.Summaries.ToDictionary(s => s.Label, s => s.Node, StringComparer.OrdinalIgnoreCase);
+        var names = RecommendationPrompt.LabelNames(input.Summaries, []);
         var seen = avoid.Select(p => SummaryLinkPair.Normalize(p.A, p.B)).ToHashSet();
         var items = new List<NewLinkSuggestion>();
         foreach (var (rawA, rawB, rawNote, rawReason) in FromJson(output) ?? FromJsonFields(output) ?? FromLines(output))
@@ -222,7 +225,7 @@ public static partial class LinkSuggestionPrompt
                 continue;
             }
 
-            items.Add(new NewLinkSuggestion(pair.A, pair.B, CleanNote(Named(rawNote, input)), CleanReason(Named(rawReason, input))));
+            items.Add(new NewLinkSuggestion(pair.A, pair.B, CleanNote(Named(rawNote, names)), Named(CleanReason(rawReason), names)));
             if (items.Count == MaxPairs)
             {
                 break;
@@ -245,8 +248,8 @@ public static partial class LinkSuggestionPrompt
     }
 
     /// <summary>A note or reason with each summary's label replaced by its name (<see cref="RecommendationPrompt.NameLabels"/>).</summary>
-    private static string? Named(string? raw, LinkSuggestionInput input) =>
-        raw is null ? null : RecommendationPrompt.NameLabels(raw, input.Summaries);
+    private static string? Named(string? text, IReadOnlyDictionary<string, string> names) =>
+        text is null ? null : RecommendationPrompt.NameLabels(text, names);
 
     private static string? CleanReason(string? raw)
     {

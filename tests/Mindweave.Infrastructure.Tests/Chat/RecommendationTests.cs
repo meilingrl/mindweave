@@ -100,6 +100,40 @@ public class RecommendationTests
         Assert.Equal([Node(2), Node(1)], items.Select(i => i.Basis));
     }
 
+    /// <summary>
+    /// The limits are judged on the text as the model wrote it (review of U24): a name in the other script, or a long
+    /// one, neither drops a question nor cuts a reason. A label that the workspace's own titles use is content and stays.
+    /// </summary>
+    [Fact]
+    public void A_summarys_name_never_drops_a_question_or_cuts_a_reason_and_a_label_the_workspace_uses_stays()
+    {
+        var first = new string('甲', 28);
+        var second = new string('乙', 28);
+        var input = new RecommendationInput(
+            ["Galaxy S4 的电池为什么不耐用"],
+            1,
+            [
+                new RecommendationSource("S1", Node(1), "蒸汽机", "蒸汽机", "摘录"),
+                new RecommendationSource("S2", Node(2), first, first, "摘录"),
+                new RecommendationSource("S3", Node(3), second, second, "摘录"),
+                new RecommendationSource("S4", Node(4), "电池", "电池", "摘录"),
+            ],
+            4,
+            []);
+        var output = """
+            [{"question":"How did the separate condenser in S1 change the fuel efficiency of steam engines?","reason":"Extends S1 to explain why early boilers kept failing","basis":"S1"},
+             {"question":"S2和S3有什么不同？","reason":"对比","basis":"S3"},
+             {"question":"Galaxy S4 的快充会伤电池吗？","reason":"顺着电池往下问","basis":"S4"}]
+            """;
+
+        var items = RecommendationPrompt.Parse(output, input, new RecommendationAsk(RecommendationKind.Question, 3), new HashSet<string>());
+
+        Assert.Equal(
+            ["How did the separate condenser in “蒸汽机” change the fuel efficiency of steam engines?", $"《{first}》和《{second}》有什么不同？", "Galaxy S4 的快充会伤电池吗？"],
+            items.Select(i => i.Question));
+        Assert.Equal("Extends “蒸汽机” to explain why early boilers kept failing", items[0].Reason);
+    }
+
     [Fact]
     public void A_JSON_answer_with_unescaped_quotes_is_read_by_its_fields_and_never_as_lines_of_JSON()
     {
