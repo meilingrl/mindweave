@@ -22,6 +22,10 @@ public class HtmlTextTests
         Assert.Equal("Late", HtmlText.Extract("<h1>" + breaks + "<h1>" + breaks + "Late", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<p>no title at all</p>", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<h1><pre><h2> </h2></pre></h1>", Page).Title); // Marks only: "##".
+        var bold = "\U0001D40D\U0001D404\U0001D416 \U0001D403\U0001D411\U0001D40E\U0001D40F"; // Mathematical bold, outside the BMP.
+        Assert.Equal(bold, HtmlText.Extract("<title>-</title><meta property=\"og:title\" content=\"" + bold + "\">", Page).Title);
+        var past = new string('a', 299) + "\U00020BB7"; // 𠮷 spans chars 299 and 300: the cut is not made inside it.
+        Assert.Equal(new string('a', 299) + "…", HtmlText.Extract("<title>" + past + "</title>", Page).Title);
     }
 
     [Fact]

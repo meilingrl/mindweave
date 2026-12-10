@@ -385,13 +385,14 @@ internal static class HtmlText
 
     /// <summary>
     /// Whether a title candidate holds a letter or digit. One of only marks, such as the "##" of an empty heading or a
-    /// lone "-", is passed over for the next source, as a blank one is.
+    /// lone "-", is passed over for the next source, as a blank one is. Read by code point, so letters outside the BMP
+    /// (Adlam, CJK Extension B, mathematical bold) count.
     /// </summary>
     private static bool HasWords(string text)
     {
-        foreach (var c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (char.IsLetterOrDigit(c))
+            if (Rune.IsLetterOrDigit(rune))
             {
                 return true;
             }
@@ -400,7 +401,9 @@ internal static class HtmlText
         return false;
     }
 
-    private static string Short(string title) => title.Length > MaxTitle ? title[..MaxTitle] + "…" : title;
+    /// <summary>The title cut to <see cref="MaxTitle"/>, never between the two halves of a surrogate pair.</summary>
+    private static string Short(string title) =>
+        title.Length > MaxTitle ? title[..(char.IsHighSurrogate(title[MaxTitle - 1]) ? MaxTitle - 1 : MaxTitle)] + "…" : title;
 
     private static string Collapse(string text)
     {
