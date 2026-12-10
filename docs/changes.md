@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.5 · 2026-12-11
+
+- Documents: the health check before 1.0.0, [health-1.0](reviews/health-1.0/README.md), at 0.9.0: eleven promises and four code lenses, 51 findings of which 50 stand after a second reader, and 36 of 36 testable promise findings reproduced; first to look at: loss of data or privacy (P1-1, P2-1, P3-1, P2-4), what blocks giving 1.0.0 to others (P10-1, P10-2, P6-1, P2-3), hangs from content (P11-1, P11-2)
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); the reproductions' failing tests are not part of this merge; most findings rest on the reviewer, the second reader and the recorded reproduction
+
 ## 0.9.4 · 2026-12-11
 
 - Documents: requirements chapters 4 to 11 traced to code and tests, [requirements-trace-20261208](reviews/requirements-trace-20261208/README.md): 685 rows, nothing promised found unbuilt; 45 gaps stand after a second read: two code differences in quoting (§10.11.1) for you to choose, about seventeen documents to reword, about twenty-five rules with no test that would fail
