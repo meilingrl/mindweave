@@ -12,7 +12,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 
 怎样安装，见[安装 Mindweave](docs/install.md)（英文）；怎样使用，见[用户指南](docs/user-guide.md)（英文）。
 
-没有现成的安装包：要用 .NET SDK 10 自行构建，在 macOS 上运行，或用 `dotnet publish` 生成 Windows 11 x64 版。提问需要一个兼容 OpenAI Chat Completions 的服务（例如 DeepSeek）的服务地址、模型名称和 API 密钥；没有它，应用也能打开、浏览已有内容，只是不能提问。
+使用它需要什么：下载版可在搭载 Apple 芯片、macOS 15 或更高版本的 Mac 上运行，也可在 Windows 11 x64 上运行。也可以用 .NET SDK 10 自行构建（见运行说明）。提问需要一个模型服务：兼容 Chat Completions、Messages 或 Responses 的服务（例如 DeepSeek）的地址、模型名称和 API 密钥，或者你自己电脑上的模型服务器，例如 Ollama，它不需要密钥。没有模型服务，应用也能打开、浏览已有内容，只是不能提问。
 
 ## 建议阅读顺序
 
@@ -39,7 +39,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 | --- | --- |
 | [Avalonia 聊天原型](prototypes/avalonia-chat/README.md) | 聊天视觉、从选区创建分支、返回来源、模拟流式输出与恢复的参考 |
 | [LiveMarkdown 组件小样](prototypes/livemarkdown-chat/README.md) | 跨段选区、来源锚点校验、重排与追加的独立验证 |
-| [API 兼容探针](prototypes/responses-compat/README.md) | Responses、Chat Completions 与 Messages 的小规模协议验证记录：前两者通过，Messages 受阻、兼容性未定；不存密钥 |
+| [API 兼容探针](prototypes/responses-compat/README.md) | Responses、Chat Completions 与 Messages 的小规模协议验证记录（2026-10-23）：前两者通过；Messages 那次受阻（HTTP 502），未能判定。应用的 Messages 支持后来在 Anthropic 的服务上通过了三次真实检查。不存密钥 |
 | [图标风格](prototypes/icon-style/README.md)、[正文排版](prototypes/text-spacing/README.md)（英文）、[分子布局](prototypes/molecule-layout/README.md)（英文） | 项目所有者评判图标、回答排版与“空间”视图时所依据的原型 |
 | [应用图标](prototypes/app-icon/README.md)（英文）、[分享页面](prototypes/share-page/README.md)（英文） | 项目所有者选定的视觉基准：应用图标，以及分享文件在浏览器中显示的页面 |
 | [总结网络交互样例](prototypes/network-layout/README.md) | 保留为布局浏览、拖动牵引与悬停吸引的交互参考 |

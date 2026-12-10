@@ -4,9 +4,13 @@ An AI conversation and exploration tool for everyday personal curiosity and for 
 
 macOS is the main platform for development and use. Windows 11 x64 is the secondary platform, for support and demos. What the product does is in the [requirements](docs/requirements.md).
 
+The interface starts in English, the first time too. To use Chinese, choose 简体中文 on the first page of the introduction, or later in Settings › Appearance › Language.
+
 **Repository:** [GitHub repository](https://github.com/meilingrl/mindweave), public. **Licence:** [Apache-2.0](LICENSE). For how to build, run and test, see the [run guide](docs/design/run-guide.md).
 
 To install Mindweave, see [Installing Mindweave](docs/install.md). How to use it is in the [user guide](docs/user-guide.md).
+
+What using it takes: the downloads run on a Mac with Apple silicon and macOS 15 or later, and on Windows 11 x64. You can also build Mindweave yourself with the .NET SDK 10 (see the run guide). To ask questions you need a model service: the address, model name and API key of a service that speaks Chat Completions, Messages or Responses (for example DeepSeek). Or you can use a model server on your own computer, such as Ollama, which needs no key. Without one, the app still opens and shows existing content; only asking does not work.
 
 ## Suggested reading order
 
@@ -33,7 +37,7 @@ Only the entry points are listed here, not their internal lists. Usage, versions
 | --- | --- |
 | [Avalonia chat prototype](prototypes/avalonia-chat/README.md) | Reference for chat visuals, branching from a selection, returning to the branch source, simulated streaming, and recovery |
 | [LiveMarkdown component sample](prototypes/livemarkdown-chat/README.md) | Independent verification of selections across paragraphs, anchor checking, re-layout, and appending |
-| [API compatibility probe](prototypes/responses-compat/README.md) | Record of small-scale protocol checks for Responses, Chat Completions and Messages; stores no keys |
+| [API compatibility probe](prototypes/responses-compat/README.md) | Record of small-scale protocol checks for Responses, Chat Completions and Messages (2026-10-23): the first two passed; the Messages check was blocked (HTTP 502) and decided nothing. The app's Messages support later passed three real checks against Anthropic's service. Stores no keys |
 | [Icon style](prototypes/icon-style/README.md), [text typography](prototypes/text-spacing/README.md), [molecule layout](prototypes/molecule-layout/README.md) | What the owner judged the icons, the answer typography and the spatial view from |
 | [App icon](prototypes/app-icon/README.md), [shared page](prototypes/share-page/README.md) | The visual baselines the owner chose: the app's icon, and the page a shared file shows in a browser |
 | [Summary network interaction sample](prototypes/network-layout/README.md) | Kept as an interaction reference for layout browsing, drag pulling, and hover attraction |
