@@ -1,12 +1,12 @@
 # Mindweave evolution directions and engineering guidance
 
-Recorded 2026-10-26. The user proposed six later evolution directions; after discussion with Claude they were organized into this document, as engineering guidance for extensions after the first release. D7, asking with multiple quotes, was added on 2026-11-05, D8, sharing thinking paths, on 2026-11-20, D9, the free trial, on 2026-11-22, and D10, sync between devices, on 2026-11-27.
+Recorded 2026-10-26. The user proposed six later evolution directions; after discussion they were organized into this document, as engineering guidance for extensions after the first release. D7, asking with multiple quotes, was added on 2026-11-05, D8, sharing thinking paths, on 2026-11-20, D9, the free trial, on 2026-11-22, and D10, sync between devices, on 2026-11-27.
 
 ## Standing and force
 
 - This document is **directional guidance**, not current requirements. The first-release scope, behavior and acceptance still follow [requirements](requirements.md) and [architecture](architecture.md); this document does not change either of them.
 - When a direction becomes formal requirements, it must be written into requirements and architecture after the user decides; the matching entry here then changes to a reference.
-- How far this guidance was adopted while two tracks ran in parallel (until 2026-11-16) is in "Adoption status" at the end.
+- How far this guidance has been adopted is in "Adoption status" at the end.
 
 ## 1. Overall principles
 
@@ -118,7 +118,7 @@ Written as [requirements](requirements.md) §10.4 and [architecture](architectur
 
 ### D7 Asking with multiple quotes
 
-Proposed by the user on 2026-11-05 and added after discussion with Claude. The third use below, several quotes asked about inside the current conversation, was adopted on 2026-11-27 (D-045) together with quotes taken from outside the app; the design is [ask-anywhere.md](design/ask-anywhere.md) and the text is requirements §10.11.1. A branch from several quotes and revising a summary with quotes are not adopted yet.
+Proposed by the user on 2026-11-05 and added after discussion. The third use below, several quotes asked about inside the current conversation, was adopted on 2026-11-27 (D-045) together with quotes taken from outside the app; the design is [ask-anywhere.md](design/ask-anywhere.md) and the text is requirements §10.11.1. A branch from several quotes and revising a summary with quotes are not adopted yet.
 
 **Goal:** The user can select several passages in the original text one by one; each passage becomes a numbered quote ([1], [2], [3] …), and the user then writes one prompt that refers to these quotes. It solves three things: asking about several points at once, pointing exactly at "which place", and not having to select a large block of unrelated text or paste the rest of the original text by hand in a branch (the burden in requirements §2.2 item 1).
 
@@ -153,7 +153,7 @@ Asking with multiple quotes directly inside the current conversation (without op
 
 ### D8 Sharing thinking paths (initial vision)
 
-Proposed by the user from 2026-11-19 to 11-20 and added after discussion with Claude. Adopted by the user on 2026-11-25 (D-039) for the 0.6.x cycle. The design is [sharing.md](design/sharing.md). This section keeps the idea, the scenarios and the principles of the first discussion; where the design differs, the design holds.
+Proposed by the user from 2026-11-19 to 11-20 and added after discussion. Adopted by the user on 2026-11-25 (D-039) for the 0.6.x cycle. The design is [sharing.md](design/sharing.md). This section keeps the idea, the scenarios and the principles of the first discussion; where the design differs, the design holds.
 
 **How it started.** While discussing what makes Mindweave unique compared with general AI applications, the user talked about their own actual use: branching fully meets daily needs; the review value of the summary network is not obvious, partly because the summary network itself is not yet well designed, and partly because daily questions are mostly brief dips into a topic. The user thinks the meaning of the summary network may lie more in a sense of accomplishment, in sparking curiosity, and in **sharing with people who have not yet asked these questions**.
 
@@ -214,4 +214,4 @@ Stated by the user on 2026-11-27 (D-047). It is a vision; nothing of it is sched
 
 ## 5. Adoption status
 
-The user decided on 2026-10-26: introduce the enabling seams E1–E6 as an experiment in the implementation from S2 onward, and record the actual cost and findings; do not implement the features of D1–D6 themselves ahead of time. E1–E4 and E6 have landed; E5 has only a specification; see [evolution seams](design/evolution-seams.md). (The other development line running in parallel at the time did not adopt it; since 2026-11-16 there is only one development line; see "Branches" in `AGENTS.md` at the repository root.)
+The user decided on 2026-10-26: introduce the enabling seams E1–E6 as an experiment in the implementation from S2 onward, and record the actual cost and findings; do not implement the features of D1–D6 themselves ahead of time. E1–E4 and E6 have landed; E5 has only a specification; see [evolution seams](design/evolution-seams.md).
