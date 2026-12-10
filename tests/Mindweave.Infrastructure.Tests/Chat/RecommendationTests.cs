@@ -476,23 +476,6 @@ public class RecommendationTests
         Assert.Null((await service.GetQuestionsAsync(h.Workspace, Ct)).Failure);
     }
 
-    [Fact]
-    public async Task Without_a_model_the_background_asks_nothing_and_asks_once_a_model_is_there()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        await TitledAsync(h, "蒸汽机是怎么工作的？", "蒸汽机原理");
-        await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM app_state WHERE key = 'active_model_config_id';"), Ct);
-        h.Recommendations.NewExplorationOpened(h.Workspace);
-        await AdvanceAsync(h, Delay);
-        Assert.Equal(0, Requests(h));
-        Assert.Null((await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Failure);
-
-        await h.Models.SaveAsync(new Application.Models.ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test"), Ct);
-        h.Recommendations.NewExplorationOpened(h.Workspace);
-        await AdvanceAsync(h, Delay);
-        Assert.Equal(1, Requests(h));
-    }
-
     // ── Priority, one at a time, deletions and late results ─────────────────────
 
     [Fact]

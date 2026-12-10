@@ -70,24 +70,18 @@ public class CutOffPagesTests
         await whole("onboarding");
     });
 
+    /// <summary>
+    /// The new-exploration page with its first recommended question at its longest, beside two of usual length (one with a
+    /// basis line, one without), then the explore home.
+    /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
     public Task New_conversation(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        await GalleryTests.OpenRecommendationsAsync(app, window);
+        await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
         await whole("new-conversation");
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore));
         await whole("explore-home");
-    });
-
-    [AvaloniaTheory]
-    [MemberData(nameof(Looks))]
-    public Task Conversation(Look language) => InAsync(language, async (app, window, whole) =>
-    {
-        var page = await UiPointsGalleryTests.AskWithSourcesAsync(app, window);
-        page.Messages[1].ToggleCitationsCommand.Execute(null);
-        page.Messages[1].ToggleActivityCommand.Execute(null);
-        await whole("conversation");
     });
 
     [AvaloniaTheory]
@@ -377,14 +371,10 @@ public class CutOffPagesTests
         await whole("longest-archived");
     });
 
-    [AvaloniaTheory]
-    [MemberData(nameof(Looks))]
-    public Task Longest_recommended_question(Look language) => InAsync(language, async (app, window, whole) =>
-    {
-        await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
-        await whole("longest-recommended");
-    });
-
+    /// <summary>
+    /// The conversation page's scene: an answer with its citations and activity open, its first source at its longest beside
+    /// one of usual length, then the statistics page with the longest tool name.
+    /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
     public Task Longest_source_and_tool(Look language) => InAsync(language, async (app, window, whole) =>

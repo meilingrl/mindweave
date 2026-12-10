@@ -24,12 +24,18 @@ public partial class SpatialLayoutTests
 
     private static readonly IReadOnlyList<List<SpatialNode>> Workspaces = [.. Generated, .. Shapes];
 
+    /// <summary>
+    /// Every workspace arranged and measured once, shared by the guards below (<c>Arrange</c> gives the same result for the same
+    /// input). Built on first use, so a layout that throws fails those guards with the real exception, not the whole class.
+    /// </summary>
+    private static readonly Lazy<IReadOnlyList<(List<SpatialNode> Nodes, SpatialReport Report)>> Measured =
+        new(() => [.. Workspaces.Select(nodes => (nodes, SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes))))]);
+
     [Fact]
     public void Nothing_covers_anything()
     {
-        foreach (var nodes in Workspaces)
+        foreach (var (nodes, report) in Measured.Value)
         {
-            var report = SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes));
             Output($"{nodes.Count} dots, {nodes.Count(n => n.Parent is null)} roots: {report}");
 
             Assert.Equal(0, report.DotOverlaps);
@@ -41,7 +47,7 @@ public partial class SpatialLayoutTests
     [Fact]
     public void Branch_lines_do_not_cross_or_run_through_dots()
     {
-        var reports = Workspaces.Select(nodes => SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes))).ToList();
+        var reports = Measured.Value.Select(m => m.Report).ToList();
 
         Output($"crossings {reports.Sum(r => r.BranchCrossings)}, through dots {reports.Sum(r => r.LinesThroughDots)}, through labels {reports.Sum(r => r.LinesThroughLabels)}");
 

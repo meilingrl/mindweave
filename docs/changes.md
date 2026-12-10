@@ -20,6 +20,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.6 · 2026-12-11
+
+- Added 12 tests and one script check from the health check and the requirements trace, among them the real start path (P6-1), licence notices for every package (P6-4) and the CI desktop shards (P6-5); each was shown to fail with its rule broken
+- Changed the desktop shard timings to list all 188 test classes
+- Fixed the desktop test harness, which never closed the windows it showed: each test left about 27 MB behind and later ones ran slower. The desktop tests take about 400 s in all instead of 2,500 s, and two shards end in about 200 s each
+- Removed or merged 43 redundant tests; for each, the product code was broken and the surviving test was shown to fail first ([tests-20261208](reviews/tests-20261208/README.md), applied.md)
+- Try: `scripts/test.sh full`; the desktop shards end in about 200 s each
+- Not verified: Windows and Linux, until CI runs on this push; the choices left to you in the batch report (fewer seeds in `ManualBackupJoinFlowTests`, a seeded folder per class, the structure proposals)
+
 ## 0.9.5 · 2026-12-11
 
 - Documents: the health check before 1.0.0, [health-1.0](reviews/health-1.0/README.md), at 0.9.0: eleven promises and four code lenses, 51 findings of which 50 stand after a second reader, and 36 of 36 testable promise findings reproduced; first to look at: loss of data or privacy (P1-1, P2-1, P3-1, P2-4), what blocks giving 1.0.0 to others (P10-1, P10-2, P6-1, P2-3), hangs from content (P11-1, P11-2)

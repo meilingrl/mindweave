@@ -48,36 +48,6 @@ public class KeySweepTests
         Assert.Equal("secret-value-123", (await h.Mcp.ReadSecretsAsync(server, Ct)).Environment["TOKEN"]);
     }
 
-    /// <summary>A key a running answer still uses stays, though the connection already has a newer one.</summary>
-    [Fact]
-    public async Task The_key_of_an_unfinished_task_stays()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var old = (await h.Models.GetAsync(Ct))!.CredentialRef;
-        var held = h.Client.Hold("一");
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new"), Ct);
-        var current = (await h.Models.GetAsync(Ct))!.CredentialRef;
-        h.Credentials.Written.Clear();
-
-        Assert.Equal(0, await h.Get<KeySweep>().SweepAsync(Ct));
-        Assert.True(h.Credentials.Items.ContainsKey(old));
-        Assert.True(h.Credentials.Items.ContainsKey(current));
-
-        // When the task ends, the retired key goes (increment 2). The cleanup is scheduled just after the answer is stored, so
-        // the test waits for its result rather than for a particular cleanup.
-        held.Finish("完");
-        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
-        var until = DateTime.UtcNow + TestWaits.Seconds(10);
-        while (h.Credentials.Items.Count > 1 && DateTime.UtcNow < until)
-        {
-            await Task.Delay(20, Ct);
-        }
-
-        Assert.Equal(current, Assert.Single(h.Credentials.Items).Key);
-    }
-
     /// <summary>
     /// A save writes its item before it stores the reference. An item written since the sweep began, or just before it, is
     /// kept: it may be a save in progress.

@@ -46,7 +46,7 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
     {
         await using var a = await ChatHarness.StartAsync(model: ToolModel);
         var root = await RootAsync(a);
-        var made = await BranchAsync(a, root, cite: true);
+        var made = await BranchAsync(a, root);
 
         // The state the finding starts from, reached through the real run: the branch's answer holds a citation of a
         // resource that belongs to the root.
@@ -67,24 +67,6 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
         Assert.Contains("1435 millimetres", (await b.Resources.GetAsync(there.Resource!.Value, Ct))!.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>Control: the same folder, the same tool call, the answer without the [1]. Only the citation differs.</summary>
-    [Fact]
-    public async Task Control_the_same_backup_without_the_citation_is_imported()
-    {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var root = await RootAsync(a);
-        var made = await BranchAsync(a, root, cite: false);
-        Assert.Empty(made.Answer.Blocks.OfType<CitationBlock>());
-        Assert.Single(made.Answer.Blocks.OfType<ToolResultBlock>());
-        var package = await SaveAsync(a, "a");
-
-        await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(package, Ct);
-        Assert.Null(read.Refusal);
-        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
-        Assert.NotEmpty(await b.Store.GetMessagesAsync(made.Branch, Ct));
-    }
-
     /// <summary>
     /// The finding's second point: the other device already holds the parent (from an earlier backup), and a later backup
     /// brings the branch whose answer cites the parent's attachment. The branch should arrive.
@@ -98,7 +80,7 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
         var first = await ManualBackupImportFlowTests.ReadAsync(b, await SaveAsync(a, "a"));
         Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(first, Ct)).Status);
 
-        var made = await BranchAsync(a, root, cite: true);
+        var made = await BranchAsync(a, root);
         Assert.Equal(root.File, Assert.Single(made.Answer.Blocks.OfType<CitationBlock>()).Resource);
         var later = await SaveAsync(a, "a2");
 
@@ -127,12 +109,12 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
         return new Root(sent.Conversation, answer, file.Resource.Id);
     }
 
-    /// <summary>A branch from the root's answer; its answer searches the attachments, finds the root's file, and cites it or not.</summary>
-    private static async Task<(ConversationId Branch, Message Answer)> BranchAsync(ChatHarness h, Root root, bool cite)
+    /// <summary>A branch from the root's answer; its answer searches the attachments, finds the root's file, and cites it.</summary>
+    private static async Task<(ConversationId Branch, Message Answer)> BranchAsync(ChatHarness h, Root root)
     {
         var branch = (await h.Conversations.CreateBranchAsync(root.Id, BranchFlowTests.Selection(root.Answer, "standing answer"), Ct)).Child;
         h.Client.CallTool(SearchAttachmentsTool.ToolName, JsonSerializer.Serialize(new { query = "gauge" }));
-        h.Client.Reply(cite ? "The gauge is 1435 millimetres[1]." : "The gauge is 1435 millimetres.");
+        h.Client.Reply("The gauge is 1435 millimetres[1].");
         var asked = await h.Conversations.AskAsync(branch, "How wide is the gauge?", [], new SendOptions(WebSearchMode.Off), Ct);
         Assert.True(asked.Accepted, asked.Rejection?.ToString());
         var answer = await h.WaitForAnswerAsync(asked.Answer!.Value);
