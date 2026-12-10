@@ -154,7 +154,7 @@ Mindweave keeps your data in one folder per user. Your keys and starting at logi
 | macOS | `~/Library/Application Support/Mindweave/release/` |
 | Windows | `%LOCALAPPDATA%\Mindweave\release\` |
 
-**Settings › Data and workspaces › Data and storage** (设置 › 数据与工作区 › 数据与存储) shows the folder as **Data folder** (数据目录), with an **Open** (打开) button beside it.
+**Settings › Data and workspaces › Data and storage** (设置 › 数据与工作区 › 数据与存储) shows the folder as **Data folder** (数据目录), with an **Open data location** (打开数据位置) button beside it.
 
 What is in it:
 
@@ -198,7 +198,7 @@ If you use starting at login, turn it off in **Settings › Quoting** (设置 �
 
 Removing the app does not remove your data or your keys. To remove everything:
 
-1. **The data folder.** Delete the folder from §7. **Erase all data** leaves the zoom, text-size and language files and `instance.lock` there, so delete the folder too. If the `Mindweave` folder above it is then empty, delete it as well. Once the app is removed, its **Open** button is gone, so find the folder yourself:
+1. **The data folder.** Delete the folder from §7. **Erase all data** leaves the zoom, text-size and language files and `instance.lock` there, so delete the folder too. If the `Mindweave` folder above it is then empty, delete it as well. Once the app is removed, its **Open data location** button is gone, so find the folder yourself:
    - macOS: the `Library` folder is hidden. In Finder, choose **Go › Go to Folder…** and type `~/Library/Application Support/Mindweave`.
    - Windows: type `%LOCALAPPDATA%\Mindweave` into File Explorer's address bar.
 2. **The keys,** if you did not remove them in §8.2:

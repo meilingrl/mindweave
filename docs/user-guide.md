@@ -521,7 +521,7 @@ All data is on your computer, in one data folder. It is a folder inside:
 
 **Settings › Data and workspaces › Data and storage** shows its exact path as **Data folder**; **Open data location** opens it.
 
-Inside it:
+Inside the data folder:
 
 | Item | What it is |
 | --- | --- |

@@ -134,7 +134,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 
 | Platform | In 1.0.0 |
 | --- | --- |
-| macOS, Apple silicon or Intel | Supported; the main platform. The build is not signed with an Apple Developer ID and not notarized by Apple, so macOS blocks it at first: see [Install](install.md) |
+| macOS 15 or later, Apple silicon | Supported; the main platform. The build is not signed with an Apple Developer ID and not notarized by Apple, so macOS blocks it at first: see [Install](install.md) |
 | Windows 11, x64 | Supported. `Mindweave.exe` is not code-signed, so SmartScreen asks on first start, and Smart App Control can block it: see [Install](install.md) |
 | Linux | Not supported. Among other things, Mindweave has no key store there, so it cannot save keys |
 
@@ -163,7 +163,7 @@ See [Install](install.md).
 
 ## Upgrading from an earlier version
 
-If 1.0.0 is your first Mindweave, you can skip this section. It is for people who used Mindweave before, for example a build made from its source.
+If 1.0.0 is your first Mindweave, you can skip this section. It is for people who used Mindweave before.
 
 Your data upgrades by itself the first time 1.0.0 opens it.
 
