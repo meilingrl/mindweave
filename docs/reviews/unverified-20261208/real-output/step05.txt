@@ -1,0 +1,83 @@
+=== step step05, profile glm, filter RealEmbeddingProbe, protocol from profile, 2026-12-09T13:23:05Z, exit 0, 47 s
+--- report lines
+[glm-5.3] index: problem '', Ready 40/40, model embedding-3, error  
+[glm-5.3] quality: first place 12/12, among the 8 12/12; relevant score mean 0.593 (min 0.528), 8th score mean 0.341
+[glm-5.3]   什么天体能把光都吸进去？ → Used, 8 hits, rank 1, relevant 0.528, 8th 0.325, first '黑洞' 0.528
+[glm-5.3]   海水为什么每天会涨两次又退下去？ → Used, 8 hits, rank 1, relevant 0.630, 8th 0.363, first '潮汐' 0.630
+[glm-5.3]   做馒头时面团为什么会变大变松软？ → Used, 8 hits, rank 1, relevant 0.569, 8th 0.357, first '发面与酵母' 0.569
+[glm-5.3]   在排好序的一长串数字里怎样最快找到某个数？ → Used, 8 hits, rank 1, relevant 0.549, 8th 0.366, first '二分查找' 0.549
+[glm-5.3]   存钱时利滚利为什么越到后面涨得越快？ → Used, 8 hits, rank 1, relevant 0.689, 8th 0.353, first '复利' 0.689
+[glm-5.3]   钢琴上相邻两个键的音高差是怎么定出来的？ → Used, 8 hits, rank 1, relevant 0.564, 8th 0.370, first '十二平均律' 0.564
+[glm-5.3]   宋朝人是怎样做到排版后还能把字拆下来再用的？ → Used, 8 hits, rank 1, relevant 0.635, 8th 0.355, first '活字印刷' 0.635
+[glm-5.3]   人晚上睡觉时会经历哪些不同的阶段？ → Used, 8 hits, rank 1, relevant 0.637, 8th 0.314, first '睡眠周期' 0.637
+[glm-5.3]   喝了咖啡为什么就不困了？ → Used, 8 hits, rank 1, relevant 0.629, 8th 0.310, first '咖啡因' 0.629
+[glm-5.3]   插在水杯里的筷子为什么看起来是弯的？ → Used, 8 hits, rank 1, relevant 0.599, 8th 0.322, first '光的折射' 0.599
+[glm-5.3]   小昆虫怎么告诉同伴哪里有花？ → Used, 8 hits, rank 1, relevant 0.534, 8th 0.326, first '蜜蜂舞蹈' 0.534
+[glm-5.3]   手机用了两年为什么充一次电用不了多久？ → Used, 8 hits, rank 1, relevant 0.547, 8th 0.331, first '锂电池老化' 0.547
+[glm-5.3]   (nothing relevant) 猫为什么喜欢钻纸箱？ → Used, 8 hits, first '活字印刷' 0.321, 8th 0.293
+[glm-5.3]   (nothing relevant) 怎样给自行车链条上油？ → Used, 8 hits, first '混凝土养护' 0.334, 8th 0.284
+[glm-5.3]   (nothing relevant) 围棋里的“打劫”是什么规则？ → Used, 8 hits, first '和弦' 0.353, 8th 0.332
+[glm-5.3] passages: 什么天体能把光都吸进去？ → Used, 8: Summary '黑洞' '质量极大的恒星坍缩后形成黑洞，其引力强到连光都无法逃出事件视…' | Summary '光合作用' '植物叶绿体利用光能把二氧化碳和水合成葡萄糖，并释放氧气。' | Summary '光的折射' '光从空气进入水中速度变慢、方向偏折，所以水中的物体看起来位置…'
+[glm-5.3] passages: 喝了咖啡为什么就不困了？ → Used, 8: Summary '咖啡因' '咖啡因阻断大脑中的腺苷受体，让人暂时不觉得困，效果约持续五六…' | Summary '茶的发酵' '绿茶不发酵，乌龙茶半发酵，红茶全发酵，发酵程度决定茶汤颜色和…' | Summary '番茄工作法' '工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。'
+[glm-5.3] passages: 手机用了两年为什么充一次电用不了多久？ → Used, 8: Summary '番茄工作法' '工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。' | Summary '标准轨距' '1435 毫米的轨距沿用了英国矿山马车的轮距，随斯蒂芬森修建…' | Summary '锂电池老化' '反复充放电使电极材料结构变化，满充满放和高温都会加速容量衰减…'
+[glm-5.3] batch of 10 (longest 823 chars, about 813 tokens by the app's estimate): accepted, 10 vectors of 2048, 860 tokens billed
+[glm-5.3] USAGE embedding batch: requests 1, in 860, out 0
+[glm-5.3] batch of 25 (longest 52 chars, about 53 tokens by the app's estimate): accepted, 25 vectors of 2048, 708 tokens billed
+[glm-5.3] USAGE embedding batch: requests 1, in 708, out 0
+[glm-5.3] USAGE embedding, index and searches: requests 22, in 1542, out 0, cache read 0, cache written 0, unreported 0; completed 22
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:02.54]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.57]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.87]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:41.60]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealEmbeddingProbe.Search_by_meaning_on_a_fixed_set_with_known_relevant_parts [37 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 42.4512 Seconds
+
+=== step step05, profile dashscope, filter RealEmbeddingProbe, protocol from profile, 2026-12-09T13:23:51Z, exit 0, 32 s
+--- report lines
+[qwen4-max] index: problem '', Ready 40/40, model text-embedding-v4, error  
+[qwen4-max] quality: first place 12/12, among the 8 12/12; relevant score mean 0.663 (min 0.579), 8th score mean 0.333
+[qwen4-max]   什么天体能把光都吸进去？ → Used, 8 hits, rank 1, relevant 0.622, 8th 0.336, first '黑洞' 0.622
+[qwen4-max]   海水为什么每天会涨两次又退下去？ → Used, 8 hits, rank 1, relevant 0.734, 8th 0.369, first '潮汐' 0.734
+[qwen4-max]   做馒头时面团为什么会变大变松软？ → Used, 8 hits, rank 1, relevant 0.634, 8th 0.343, first '发面与酵母' 0.634
+[qwen4-max]   在排好序的一长串数字里怎样最快找到某个数？ → Used, 8 hits, rank 1, relevant 0.725, 8th 0.369, first '二分查找' 0.725
+[qwen4-max]   存钱时利滚利为什么越到后面涨得越快？ → Used, 8 hits, rank 1, relevant 0.720, 8th 0.355, first '复利' 0.720
+[qwen4-max]   钢琴上相邻两个键的音高差是怎么定出来的？ → Used, 8 hits, rank 1, relevant 0.642, 8th 0.322, first '十二平均律' 0.642
+[qwen4-max]   宋朝人是怎样做到排版后还能把字拆下来再用的？ → Used, 8 hits, rank 1, relevant 0.660, 8th 0.279, first '活字印刷' 0.660
+[qwen4-max]   人晚上睡觉时会经历哪些不同的阶段？ → Used, 8 hits, rank 1, relevant 0.740, 8th 0.330, first '睡眠周期' 0.740
+[qwen4-max]   喝了咖啡为什么就不困了？ → Used, 8 hits, rank 1, relevant 0.732, 8th 0.354, first '咖啡因' 0.732
+[qwen4-max]   插在水杯里的筷子为什么看起来是弯的？ → Used, 8 hits, rank 1, relevant 0.579, 8th 0.315, first '光的折射' 0.579
+[qwen4-max]   小昆虫怎么告诉同伴哪里有花？ → Used, 8 hits, rank 1, relevant 0.589, 8th 0.301, first '蜜蜂舞蹈' 0.589
+[qwen4-max]   手机用了两年为什么充一次电用不了多久？ → Used, 8 hits, rank 1, relevant 0.579, 8th 0.326, first '锂电池老化' 0.579
+[qwen4-max]   (nothing relevant) 猫为什么喜欢钻纸箱？ → Used, 8 hits, first '腌制与盐' 0.328, 8th 0.262
+[qwen4-max]   (nothing relevant) 怎样给自行车链条上油？ → Used, 8 hits, first '番茄工作法' 0.311, 8th 0.251
+[qwen4-max]   (nothing relevant) 围棋里的“打劫”是什么规则？ → Used, 8 hits, first '复利' 0.384, 8th 0.280
+[qwen4-max] passages: 什么天体能把光都吸进去？ → Used, 8: Summary '黑洞' '质量极大的恒星坍缩后形成黑洞，其引力强到连光都无法逃出事件视…' | Summary '光合作用' '植物叶绿体利用光能把二氧化碳和水合成葡萄糖，并释放氧气。' | Summary '光的折射' '光从空气进入水中速度变慢、方向偏折，所以水中的物体看起来位置…'
+[qwen4-max] passages: 喝了咖啡为什么就不困了？ → Used, 8: Summary '咖啡因' '咖啡因阻断大脑中的腺苷受体，让人暂时不觉得困，效果约持续五六…' | Summary '锂电池老化' '反复充放电使电极材料结构变化，满充满放和高温都会加速容量衰减…' | Summary '番茄工作法' '工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。'
+[qwen4-max] passages: 手机用了两年为什么充一次电用不了多久？ → Used, 8: Summary '番茄工作法' '工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。' | Summary '标准轨距' '1435 毫米的轨距沿用了英国矿山马车的轮距，随斯蒂芬森修建…' | Summary '锂电池老化' '反复充放电使电极材料结构变化，满充满放和高温都会加速容量衰减…'
+[qwen4-max] batch of 10 (longest 823 chars, about 813 tokens by the app's estimate): accepted, 10 vectors of 1024, 870 tokens billed
+[qwen4-max] USAGE embedding batch: requests 1, in 870, out 0
+[qwen4-max] batch of 25: refused, InvalidResponse 'HTTP 400: <400> InternalError.Algo.InvalidParameter: Value error, batch size is invalid, it should not be larger than 10.: input.contents'
+[qwen4-max] USAGE embedding, index and searches: requests 22, in 1379, out 0, cache read 0, cache written 0, unreported 0; completed 22
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.51]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.66]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.87]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:27.79]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealEmbeddingProbe.Search_by_meaning_on_a_fixed_set_with_known_relevant_parts [25 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 28.6801 Seconds
+

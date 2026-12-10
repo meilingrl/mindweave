@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.11 · 2026-12-11
+
+- Added opt-in probes for real services (category `RealApi`): the stages of a real answer, conversation features, error responses, recommended nodes by tier, embedding services, answers drawn headless, reading further, the cache run and the stable start
+- Documents: the real-service checks of the unverified items, [real-README.md](reviews/unverified-20261208/real-README.md), 0.13 USD of the 2 USD approved: 14 items covered, among them search by meaning on two embedding services, a real model writing Mermaid and formulas and reading past the start of a long result; found: reasons that show internal labels (F1), a traditional "標題：" kept in titles (F2), an unknown model read as an invalid response on DeepSeek and GLM (F3), weak keyword matches above a strong meaning match (F7); STATUS.md drops what was covered
+- Try: nothing on screen changed
+- Not verified: anything over Messages, the cache points and reply quality, since the relay's and Anthropic's keys are refused (F10); the English prompts; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
 ## 0.9.10 · 2026-12-11
 
 - Added `scripts/release.sh`: from a clean tree at the commit tagged `v<version>`, it builds `Mindweave-<version>-macos-arm64.zip` (macOS 15 or later, signed with the self-signed certificate it makes once, not notarized), `Mindweave-<version>-windows-x64.zip` (not signed) and `SHA256SUMS.txt`, then checks both again; it prints the `gh release create … --draft` command and does not run it ([run-guide.md](design/run-guide.md), "Release downloads")

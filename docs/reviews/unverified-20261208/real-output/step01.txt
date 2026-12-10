@@ -1,0 +1,22 @@
+=== step step01, profile default, filter RealStageTraceProbe, protocol from profile, 2026-12-09T11:44:01Z, exit 0, 38 s
+--- report lines
+[deepseek-flash] long answer: first reasoning 2.372s, first text 9.390s, longest pause between text updates 0.361s, 1100 chars; stages shorter than 0.3 s: 0; path: Waiting 2.268s → Thinking 7.018s → Writing 5.244s → Done 0.013s
+[deepseek-flash] USAGE stage trace, long answer: requests 2, in 1033, out 1707, cache read 0, cache written 0, unreported 0; completed 2
+[deepseek-flash] tool run: first reasoning 12.159s, first text 14.043s, longest pause between text updates 0.078s, 70 chars; stages shorter than 0.3 s: 2; path: Waiting 12.142s → Thinking 0.275s → Tool 1.020s → Waiting 0.589s → Writing 0.166s → Done 0.004s; tool calls 1
+[deepseek-flash] USAGE stage trace, tool run: requests 2, in 1790, out 118, cache read 1408, cache written 0, unreported 0; completed 2
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.31]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.23]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.43]   Starting:    Mindweave.Infrastructure.Tests
+  Passed Mindweave.Infrastructure.Tests.Chat.RealStageTraceProbe.A_long_answer_passes_through_its_stages [18 s]
+[xUnit.net 00:00:34.85]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealStageTraceProbe.A_run_with_one_tool_call_passes_through_its_stages [15 s]
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 35.1874 Seconds
+

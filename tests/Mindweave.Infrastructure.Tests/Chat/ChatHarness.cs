@@ -26,6 +26,9 @@ internal sealed class ChatHarness : IAsyncDisposable
 {
     private readonly TempDataDirectory _dir;
     private readonly Core.Runs.RunLimits? _runLimits;
+
+    // A real embedding service for the opt-in real-service probes; the fake otherwise.
+    private readonly Application.Ai.IEmbeddingClient? _embeddings;
     private readonly bool _ownsDirectory;
 
     // When the harness began, before its database opened: a wait that runs out says how long the test had been running.
@@ -34,9 +37,10 @@ internal sealed class ChatHarness : IAsyncDisposable
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Application.Ai.IEmbeddingClient? embeddings = null)
     {
         _runLimits = runLimits;
+        _embeddings = embeddings;
         ActiveClient = client ?? Client;
         _dir = dir;
         _ownsDirectory = ownsDirectory;
@@ -242,10 +246,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         TimeSpan? storageRetry = null,
         IReadOnlyList<Application.Tools.ITool>? tools = null,
         Core.Runs.RunLimits? runLimits = null,
-        Application.Tools.Mcp.McpOptions? mcpOptions = null)
+        Application.Tools.Mcp.McpOptions? mcpOptions = null,
+        Application.Ai.IEmbeddingClient? embeddings = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, embeddings);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -504,7 +509,7 @@ internal sealed class ChatHarness : IAsyncDisposable
         services.AddSingleton(global::Mindweave.Infrastructure.Credentials.CredentialStores.Limited(credentials, CredentialWait, TimeProvider.System));
         services.AddSingleton<Application.Tools.ISearchProvider>(Search);
         services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
-        services.AddSingleton<Application.Ai.IEmbeddingClient>(Embeddings);
+        services.AddSingleton<Application.Ai.IEmbeddingClient>(_embeddings ?? Embeddings);
 
         // The budget tests use small contexts so that a few short messages fill one; the app refuses them when saved.
         services.AddSingleton(new Application.Models.ModelSettingsOptions { MinContextWindow = SmallestContextWindow });

@@ -4,7 +4,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- The compute day's branches merge one at a time through the 0.9.x dispatcher, in the order you approved on 2026-12-11 (question 49 a). A branch that changes only `docs/` is checked with the Architecture tests and `scripts/script-checks.py`, every other branch with `scripts/test.sh full` first (question 50 b). Merged: the run sheet (0.9.2), the timing puzzles (0.9.3), the requirements trace (0.9.4), the health check before 1.0.0 (0.9.5), the test suite tidied (0.9.6), the unverified sweep (0.9.7), the local server checks (0.9.8), the source package (0.9.9), the release script (0.9.10). CI on `main` fails on Linux since 0.9.7: `CutOffPagesTests.Summary` in Chinese finds the summary page's history panel cut off at 720 × 437.5, the size of 200 percent on a small screen; `task/history-room` fixes the layout and merges next. Then `task/real-checks` (its suite failed on a test wait and formatting, fixed on the branch, to run again). Waiting: `task/release-material` until right before the 1.0.0 release, `task/prototypes-directions` (the map-form session builds on it), `task/fix-findings` until its round 3.
+- The compute day's branches merge one at a time through the 0.9.x dispatcher, in the order you approved on 2026-12-11 (question 49 a). A branch that changes only `docs/` is checked with the Architecture tests and `scripts/script-checks.py`, every other branch with `scripts/test.sh full` first (question 50 b). Merged: the run sheet (0.9.2), the timing puzzles (0.9.3), the requirements trace (0.9.4), the health check before 1.0.0 (0.9.5), the test suite tidied (0.9.6), the unverified sweep (0.9.7), the local server checks (0.9.8), the source package (0.9.9), the release script (0.9.10), the real-service checks (0.9.11). CI on `main` fails on Linux since 0.9.7: `CutOffPagesTests.Summary` in Chinese finds the summary page's history panel cut off at 720 × 437.5, the size of 200 percent on a small screen; `task/history-room` fixes the layout and merges next. Waiting: `task/release-material` until right before the 1.0.0 release, `task/prototypes-directions` (the map-form session builds on it), `task/fix-findings` until its round 3.
 - 0.9.0 was called by you on 2026-12-08. The handover from the 0.8.x dispatcher:
   - Done in 0.8.x: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5, charts drawn from Mermaid, zoom and text size, and the three tuning lines (performance, the agent with real services, maintainability), with migrations v28 to v32 and requirements v0.56 to v0.59; one line per merge in [changes](docs/changes.md), 0.8.1 to 0.8.25.
   - Open from 0.8.x: the three test items at the top of "Next steps" (the Windows CI timeouts, the shard timings, the one-time `Smoke` hang) and the not-verified lines of 0.8.3 to 0.8.25 below.
@@ -41,6 +41,11 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
   - a chain of conversations with one branch each is laid out about 1.7 times wider for every two more conversations;
   - blocked, each waiting on a fix task or your leave: a crafted file can set a summary's coverage past its messages (import-0.6.18-7); a PDF paragraph's wrapped lines are not joined (passages-0.6.39-3); real pages and PDFs need your leave to download (passages-0.6.39-1); two explorations of 500 branches took about 23 s under load and need a faster layout (molecule-2); a busy dot's title lies over its own lines from 5 branches on (molecule-3).
 - From the local server checks (0.9.8, [review](docs/reviews/unverified-20261208/local-README.md)): a local reasoning model can spend a background request's whole output limit on reasoning, so titles come back empty and context summaries can fail, ending the answer with CompressionFailed (Qwen3.5-4B on llama.cpp and LM Studio, reasoning on). Ways forward are yours to choose: ask once more with a larger limit, ask the server to skip reasoning for background requests, or rely on the model for background work.
+- From the real-service checks (0.9.11, [review](docs/reviews/unverified-20261208/real-README.md), 0.13 USD of the 2 USD approved), each to be reproduced by a test first:
+  - F1: link suggestion and recommendation reasons can show the prompts' internal labels ("S2", "S3");
+  - F2: a title the model labels "標題：" keeps the label, in summary and conversation titles;
+  - F3: an unknown model reads as an invalid response on DeepSeek and GLM, which answer HTTP 400 without `model_not_found`;
+  - F7: in passages, weak keyword matches on common character pairs can outrank a strong meaning match.
 - Next-phase ideas: refine the first drafts in [docs/ideas](docs/ideas/README.md) one by one with you. Nothing in them is agreed.
 - Verify in daily use:
   - agent platform phases 2–4;
@@ -65,19 +70,17 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
   - the bilingual product;
   - coloured Medium bold, which draws at regular weight in Microsoft YaHei.
 - With a real model:
-  - the generating indicator;
-  - reasoning and run status (with a reasoning model);
-  - the answer output limit;
+  - the answer output limit over Messages;
   - the English prompts.
 - The application icon (0.6.11): on Windows; the small sizes in daily use.
 - Sharing (0.6.13, 0.6.15): on Windows; the page in Safari and Firefox; the dialog's new list in a real window.
 - Manual backup (0.6.26, 0.6.27): Windows; a real window and save panel; a file dropped from Finder; real data from two devices.
-- Import (0.6.18, 0.6.19): in a real window (a file dropped from Finder, the open panel); on Windows; with a real model; the shared page with a continuation in a browser. A summary's coverage taken from a file is not bounded, so a crafted file can hide that a summary has later content.
+- Import (0.6.18, 0.6.19): in a real window (a file dropped from Finder, the open panel); on Windows; the shared page with a continuation in a browser. A summary's coverage taken from a file is not bounded, so a crafted file can hide that a summary has later content.
 - macOS file panels (0.6.13): picking real attachments; quitting from the Dock while a panel is open; an Intel Mac.
-- 0.6.10: a real model reading the rest of a long result. On Windows: all of it.
+- 0.6.10: on Windows.
 - The UI points of 0.5.11 to 0.5.14, 0.6.2, 0.6.4, 0.6.6 and 0.6.7 (D-037): on Windows; a real model's tool steps while the page stays.
 - In a real window: the language switch.
-- The network's quiet links and the new link suggestions: on Windows; the suggestions with a real model (the prompts changed). Recommended nodes counted by conversations (0.6.0): with a real model.
+- The network's quiet links and the new link suggestions: on Windows.
 - Exploration places (option C): on Windows; a workspace past about 46,000 units across, where a coarse packing grid moves untouched explorations (measured in 0.9.7; a chain of 24 to 26 conversations with one branch each already gets that wide); a title made very long can do the same (rare: 1 of 660 tried). Keeping it out needs a migration.
 - Responses (0.6.52): images; OpenAI's own service.
 - Erase all data and the two pages (0.6.50): on Windows.
@@ -87,35 +90,36 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 - Several connections (0.6.42): on Windows, including your Ollama try there; Messages beyond three real checks; a real window.
 - The diagnostics page (0.6.40): on Windows; a real window and save panel.
 - Long-page passages (0.6.39): real pages, English pages and PDFs; models other than deepseek-flash.
-- The personal note and summary titles (0.6.38): a real window; a real model; match quality on real workspaces.
+- The personal note and summary titles (0.6.38): a real window; the summary titles with a real model (a run of 2026-12-06 may cover them: yours to agree); match quality on real workspaces.
 - Quoting from outside on Windows (0.8.5, D-065): two screens with different scales; an AltGr keyboard layout, where Ctrl+Alt+Q takes AltGr+Q from typing; how many applications give their selection through UI Automation in daily use.
 - Reasoning field (0.8.21): the thinking fold with a real Ollama model (a real Ollama stream reached it in 0.9.8; its look was not seen); whether OpenRouter accepts reasoning sent back with tool calls.
 - Contrast and font (0.8.19): the interface's Chinese on Linux, and on Windows in another display language; the placeholders in daily use.
 - Agent tuning (0.8.18): the format check on Windows. A strict local server (llama.cpp, LM Studio) with a long branch takes 0.8.18's fix (0.9.8); with reasoning on, the branch still stops (see Next steps).
 - Performance (0.8.16): the sidebar of a large workspace and a long conversation in a real window.
 - Anchors (0.8.15): a branch made from a code block, or from a paragraph with a line break, highlights the right range on Windows hardware; a branch made on the Mac restores on Windows and the other way round.
-- Extend (0.8.14): migration v32 on your data (`scripts/daily.sh trial`); 延伸 with a real model.
+- Extend (0.8.14): migration v32 on your data (`scripts/daily.sh trial`).
 - The patch sweeps (0.8.13): migration v31 on your data (`scripts/daily.sh trial`); the PowerShell mailbox fixes and a second launch on Windows hardware; a real `daily.sh rollback`.
-- Charts (0.8.12): a real window on macOS and Windows (headless renders only); a real model writing Mermaid; the picture on a real clipboard; the save panel.
+- Charts (0.8.12): a real window on macOS and Windows (headless renders only); a real model writing a Gantt chart; the picture on a real clipboard; the save panel.
 - A summary with branches (0.8.11): migration v30 on your data (`scripts/daily.sh trial`).
 - Dropping `node_layout` (0.8.9): migration v29 on your data (`scripts/daily.sh trial`); Windows, until CI runs on this push.
 - Zoom and text size (0.8.8): on Windows, where Ctrl takes the place of ⌘; a real second screen with another scale; the ten small UI fixes in daily use.
-- Search by meaning step 2 (0.8.6): a real embedding service; how the passages read on your own workspaces.
-- Search by meaning step 1 (0.8.3): a real embedding service and the quality of its matches; providers' batch limits; there is no similarity threshold, so the results nearly always fill 8 hits; migration v28 on your data (`scripts/daily.sh trial`); Windows.
-- Answers that build on recaps (0.7.13): the hand test; a real model using the key points.
+- Search by meaning step 2 (0.8.6): how the passages read on your own workspaces.
+- Search by meaning step 1 (0.8.3): migration v28 on your data (`scripts/daily.sh trial`); Windows.
+- Answers that build on recaps (0.7.13): the hand test.
 - The context notes in the context details (0.7.15): a real window and real data; Windows.
 - The details of a dot in the summary network (0.7.24, D-063): on Windows, where Microsoft YaHei has other line metrics; the hand test, which you passed over after approving the look.
 - Reply quality step 1 and the stable start (0.6.37): providers other than DeepSeek; how answers read in daily use.
-- Failures you can read (0.6.36): on Windows; in a real window; a real service's error responses.
-- Removing keys and the drawing guard (0.6.35): on Windows; removing keys in a real window; a real locked keychain; a real model's malformed output.
+- Failures you can read (0.6.36): on Windows; in a real window.
+- Removing keys and the drawing guard (0.6.35): on Windows; removing keys in a real window; a real locked keychain.
 - Upkeep of data and exit (0.6.34): on Windows; in a real window; the upgrade page on your real data (try `scripts/daily.sh trial`).
-- New branch and renaming by double click (0.6.32): in a real window; on Windows; a real model answering in a branch made with 新建分支.
+- New branch and renaming by double click (0.6.32): in a real window; on Windows.
 - The network's molecule layout: on Windows, and an exploration with hundreds of direct branches in two or more explorations (about 4.5 s for two of 500). The title of a root with many branches can lie over one of its branch lines.
 
 ## Needs you
 
 | Item | Reason | Blocks |
 | --- | --- | --- |
+| Two keys no longer work (F10): the relay's key belongs to a deleted group, and Anthropic refuses the `claude-official` key. Re-enter them with `scripts/real-api.sh configure anthropic` and `scripts/real-api.sh configure claude-official` | Keys are yours; the relay's Messages address likely needs `/v1` | The Messages, cache and reply-quality checks (about 0.60 USD, within what is left) |
 | Run `scripts/release.sh signing` once on this Mac and commit the `scripts/release-signing.sha1` it writes ([run-guide.md](docs/design/run-guide.md), "Release downloads"); back the certificate up | The certificate goes into your keychain, and every later macOS release must be signed with the same one | `scripts/release.sh build` for 1.0.0 |
 | The unverified sweep's lists (0.9.7): 33 hand checks on this Mac, a budget for the real-service items, your yes to send the Windows task, 28 items of your own | Each needs a real window, a paid service, the Windows hardware or your judgment ([report](docs/reviews/unverified-20261208/README.md), "What is left") | Nothing |
 | Before the daily publish that brings quoting step 2 (0.7.8): run `scripts/daily.sh signing` once (done 2026-12-04, unless the certificate was removed). After it, remove the old "Mindweave" entry from the Accessibility list with − and allow Mindweave again | The keychain and macOS privacy settings are yours to change | ⌃⌥Q in the daily build |
@@ -123,6 +127,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 ## Open decisions
 
+- From the real-service checks (0.9.11): F6, a similarity threshold for search by meaning (every search fills 8 hits; on the test set a threshold between about 0.40 and 0.52 keeps every relevant hit); F5, the output limit's floor of 256 with a reasoning model, which can spend it all on reasoning; F4, DeepSeek echoing a refused key's last four characters (masking possible, not needed).
 - From the local server checks (0.9.8): may "the thinking fold with a real Ollama model" leave the list; keep `RealLocalServerTests` as it is or tighten its long-branch probe; keep Ollama, llama.cpp, LM Studio and their models (about 12 GB) or remove them with the commands in the review, with the three `~/.zshrc` lines the `lms` installer added.
 - Settled on 2026-12-07: the eight questions before 1.0.0 (the contrast of four colours and the Chinese font across the interface: yes, and you passed the comparison sheets; no notarized macOS build for 1.0.0, D-066; the inline dialogs become views of their own; architecture §16 reworded; a follow-up opens pages an earlier search found without a card and a local MCP command gets 2 minutes to start, requirements v0.59; Page Up and Page Down in the sidebar move the focus to a row in view); the application icon stays as it is; the “输出” (Output) colour of the statistics chart stays, after you compared a deep blue; new commits use your GitHub noreply address (D-025).
 
@@ -130,7 +135,7 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | d48dfc3 (0.9.10, before its merge) | 2026-12-11 | Core 970, Architecture 49, Infrastructure 2032 + 56 skipped, Desktop 2 shards 1508 with 175 skipped (355 s at load about 7), the format check; 0 failed. On 0.9.9 a run at load 6 to 8 failed one wait in `AttachmentUiTests` (long paste, Dark), which passed 5 of 5 alone and in the next full run |
+| macOS full run | 6a0f508 (0.9.11, before its merge) | 2026-12-11 | Core 970, Architecture 49, Infrastructure 2032 + 74 skipped, Desktop 2 shards 1509 with 176 skipped (353 s at load about 8), the format check; 0 failed. On 0.9.9 a run at load 6 to 8 failed one wait in `AttachmentUiTests` (long paste, Dark), which passed 5 of 5 alone and in the next full run |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |
 | CI on `main` (Linux + Windows) | see the latest run on GitHub | | |
 | Claude's official API, real service | RealApiTests | 2026-11-27 | RealApiTests 11/11, summaries 5/5, web-auto 4/4, follow-up 3/5 (the same misses as DeepSeek); no caching reported through the compatibility layer |
