@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.4 · 2026-12-11
+
+- Documents: requirements chapters 4 to 11 traced to code and tests, [requirements-trace-20261208](reviews/requirements-trace-20261208/README.md): 685 rows, nothing promised found unbuilt; 45 gaps stand after a second read: two code differences in quoting (§10.11.1) for you to choose, about seventeen documents to reword, about twenty-five rules with no test that would fail
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); most standing gaps rest on the two readers alone
+
 ## 0.9.3 · 2026-12-11
 
 - Documents: the open timing puzzles read by hypothesis, [timing-20261208](reviews/timing-20261208/README.md): the Windows CI run-path and long-conversation timeouts point to one test process stalling as a whole, and the macOS smoke hangs to `Settle()` waiting for finalizers on the UI thread with no time limit; each needs a diagnostic before a fix

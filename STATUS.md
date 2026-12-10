@@ -4,7 +4,7 @@ What is true now: work in progress, next steps, what needs you, open decisions, 
 
 ## In progress
 
-- The compute day's branches merge one at a time through the 0.9.x dispatcher, in the order you approved on 2026-12-11 (question 49 a). A branch that changes only `docs/` is checked with the Architecture tests and `scripts/script-checks.py`, every other branch with `scripts/test.sh full` first (question 50 b). Merged: the run sheet (0.9.2), the timing puzzles (0.9.3). Waiting: `task/requirements-trace`, `task/health-1.0`, then the code branches when their session says each is ready.
+- The compute day's branches merge one at a time through the 0.9.x dispatcher, in the order you approved on 2026-12-11 (question 49 a). A branch that changes only `docs/` is checked with the Architecture tests and `scripts/script-checks.py`, every other branch with `scripts/test.sh full` first (question 50 b). Merged: the run sheet (0.9.2), the timing puzzles (0.9.3), the requirements trace (0.9.4). Waiting: `task/health-1.0`, then the code branches when their session says each is ready.
 - 0.9.0 was called by you on 2026-12-08. The handover from the 0.8.x dispatcher:
   - Done in 0.8.x: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5, charts drawn from Mermaid, zoom and text size, and the three tuning lines (performance, the agent with real services, maintainability), with migrations v28 to v32 and requirements v0.56 to v0.59; one line per merge in [changes](docs/changes.md), 0.8.1 to 0.8.25.
   - Open from 0.8.x: the three test items at the top of "Next steps" (the Windows CI timeouts, the shard timings, the one-time `Smoke` hang) and the not-verified lines of 0.8.3 to 0.8.25 below.
