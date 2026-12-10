@@ -62,13 +62,8 @@ public sealed partial class WorkspaceDeletionService(
     ConversationService conversations,
     Quotes.PendingQuotes quotes) : IWorkspaceDeletion
 {
-    public async Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken)
-    {
-        // A picture quoted in a question being written elsewhere is counted from the stored drafts, so what was added in the
-        // last moment is written first. A draft that cannot be written now stays pending and goes uncounted.
-        await reading.FlushAsync().ConfigureAwait(false);
-        return await store.InspectAsync(workspace, cancellationToken).ConfigureAwait(false);
-    }
+    public Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
+        store.InspectAsync(workspace, cancellationToken);
 
     public async Task<WorkspaceDeleteOutcome> DeleteAsync(WorkspaceId workspace, CancellationToken cancellationToken)
     {

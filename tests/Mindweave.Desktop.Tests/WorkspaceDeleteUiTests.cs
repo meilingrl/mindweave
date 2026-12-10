@@ -309,6 +309,7 @@ public class WorkspaceDeleteUiTests
             new UnreadableDeletion(),
             app.Services.GetRequiredService<IConversations>(),
             app.Services.GetRequiredService<IPendingQuotes>(),
+            app.Services.GetRequiredService<Application.Reading.IReadingState>(),
             app.Workbench,
             app.Services.GetRequiredService<SummaryNetworkSessions>(),
             requests,

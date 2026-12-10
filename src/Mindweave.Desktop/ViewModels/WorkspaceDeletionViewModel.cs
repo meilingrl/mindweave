@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Quotes;
+using Mindweave.Application.Reading;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
@@ -34,6 +35,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
     private readonly IWorkspaceDeletion _deletion;
     private readonly IConversations _conversations;
     private readonly IPendingQuotes _pending;
+    private readonly IReadingState _reading;
     private readonly Workbench _workbench;
     private readonly SummaryNetworkSessions _summaryNetworks;
     private readonly WorkspaceDeletionRequests _requests;
@@ -41,7 +43,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
     private readonly SerialRefresh _rechecks;
     private volatile bool _watching;
 
-    public WorkspaceDeletionViewModel(IWorkspaceDeletion deletion, IConversations conversations, IPendingQuotes pending, Workbench workbench, SummaryNetworkSessions summaryNetworks, WorkspaceDeletionRequests requests, IUiDispatcher dispatcher, BackupProgressViewModel backupProgress)
+    public WorkspaceDeletionViewModel(IWorkspaceDeletion deletion, IConversations conversations, IPendingQuotes pending, IReadingState reading, Workbench workbench, SummaryNetworkSessions summaryNetworks, WorkspaceDeletionRequests requests, IUiDispatcher dispatcher, BackupProgressViewModel backupProgress)
     {
         BackupProgress = backupProgress;
         ArgumentNullException.ThrowIfNull(requests);
@@ -50,6 +52,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
         _deletion = deletion;
         _conversations = conversations;
         _pending = pending;
+        _reading = reading;
         _workbench = workbench;
         _summaryNetworks = summaryNetworks;
         _requests = requests;
@@ -230,6 +233,9 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
         WorkspaceContents contents;
         try
         {
+            // A picture quoted in a question being written elsewhere is counted from the stored drafts, so what was added a
+            // moment ago is written first. A draft that cannot be written now stays pending and goes uncounted.
+            await _reading.FlushAsync();
             contents = await _deletion.InspectAsync(workspace.Id, CancellationToken.None);
         }
 #pragma warning disable CA1031 // An unreadable count leaves the delete disabled and says so; cancelling still works.
