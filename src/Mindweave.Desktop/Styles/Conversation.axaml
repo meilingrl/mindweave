@@ -191,11 +191,13 @@
   </Style>
   <!-- A message's actions and time wait out of sight until the pointer is over the message or focus is within it, so the
        page reads calmly; they keep their place, so nothing moves when they appear, and stay in the tab order. The newest
-       answer keeps them in view (the owner, 2026-12-05). -->
-  <Style Selector="StackPanel.message :is(Control).reveal">
+       answer keeps them in view (the owner, 2026-12-05). The selectors name the types that reveal, never any control: a
+       selector any control may match watches every StackPanel above each control, and the container inside a Viewbox (in
+       every PathIcon) never stops watching, so whatever held one stayed in memory (share-0.6.13-5). -->
+  <Style Selector="StackPanel.message :is(Button).reveal, StackPanel.message TextBlock.reveal, StackPanel.message StackPanel.reveal">
     <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="StackPanel.message:pointerover :is(Control).reveal, StackPanel.message:focus-within :is(Control).reveal, StackPanel.message.keeps-actions :is(Control).reveal">
+  <Style Selector="StackPanel.message:pointerover :is(Button).reveal, StackPanel.message:pointerover TextBlock.reveal, StackPanel.message:pointerover StackPanel.reveal, StackPanel.message:focus-within :is(Button).reveal, StackPanel.message:focus-within TextBlock.reveal, StackPanel.message:focus-within StackPanel.reveal, StackPanel.message.keeps-actions :is(Button).reveal, StackPanel.message.keeps-actions TextBlock.reveal, StackPanel.message.keeps-actions StackPanel.reveal">
     <Setter Property="Opacity" Value="1" />
   </Style>
   <!-- When a message was sent or answered: smaller and fainter than captions, never competing with the text. -->

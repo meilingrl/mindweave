@@ -47,19 +47,28 @@ public sealed record ShareDayView(string Text, double X, double Y);
 /// <summary>Something a reader of the file can read: what it is, and how much of it.</summary>
 public sealed record ShareReadableRow(string Label, string Detail);
 
-/// <summary>A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with.</summary>
-public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableConversation conversation, string name, double x, double y, ShareDotViewModel? parent) : ViewModelBase
+/// <summary>
+/// A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with. Its name and place
+/// change in place when content is chosen, so the dialog does not draw every dot again.
+/// </summary>
+public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableConversation conversation, ShareDotViewModel? parent) : ViewModelBase
 {
     public ConversationId Id { get; } = conversation.Id;
 
+    /// <summary>What the dot was made from; a dot is kept only while it is the same.</summary>
+    internal ShareableConversation Conversation { get; } = conversation;
+
     public ShareDotViewModel? Parent { get; } = parent;
 
-    public string Name { get; } = name;
+    [ObservableProperty]
+    public partial string Name { get; private set; } = string.Empty;
 
     /// <summary>The dot's centre on the dialog's canvas.</summary>
-    public double X { get; } = x;
+    [ObservableProperty]
+    public partial double X { get; private set; }
 
-    public double Y { get; } = y;
+    [ObservableProperty]
+    public partial double Y { get; private set; }
 
     public bool HasSummary { get; } = conversation.HasSummary;
 
@@ -83,6 +92,13 @@ public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableCon
     /// <summary>By what is shared of it and its branches (S7); the smallest size while it is not.</summary>
     [ObservableProperty]
     public partial double Radius { get; private set; }
+
+    internal void Place(string name, double x, double y)
+    {
+        Name = name;
+        X = x;
+        Y = y;
+    }
 
     internal void Show(bool ticked, int weight)
     {
@@ -499,22 +515,34 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         var top = places.Values.Select(p => p.Y).DefaultIfEmpty(0).Min();
         (double X, double Y) At(ConversationId id) => places.TryGetValue(id, out var p) ? (p.X + EdgeX, ((p.Y - top) * LaneScale) + EdgeTop) : default;
 
-        // From the roots down, so a parent's dot is there before its branches'.
+        // From the roots down, so a parent's dot is there before its branches'. A dot made from the same conversation under
+        // the same parent is kept and moved, so a change of names (content chosen) does not draw every dot again.
         var byId = ordered.ToDictionary(c => c.Id);
         var branches = ordered.ToLookup(c => c.Parent is { } p && byId.ContainsKey(p) ? c.Parent : null);
+        var shown = Dots.ToDictionary(d => d.Id);
         var dots = new Dictionary<ConversationId, ShareDotViewModel>();
         var pending = new Queue<ShareableConversation>(branches[null]);
         while (pending.TryDequeue(out var next))
         {
             var (x, y) = At(next.Id);
-            dots[next.Id] = new ShareDotViewModel(this, next, NameOf(next), x, y, next.Parent is { } parent ? dots.GetValueOrDefault(parent) : null);
+            var parent = next.Parent is { } p ? dots.GetValueOrDefault(p) : null;
+            var dot = shown.TryGetValue(next.Id, out var kept) && kept.Conversation == next && kept.Parent == parent
+                ? kept
+                : new ShareDotViewModel(this, next, parent);
+            dot.Place(NameOf(next), x, y);
+            dots[next.Id] = dot;
             foreach (var branch in branches[next.Id])
             {
                 pending.Enqueue(branch);
             }
         }
 
-        Dots = [.. ordered.Where(c => dots.ContainsKey(c.Id)).Select(c => dots[c.Id])];
+        List<ShareDotViewModel> drawn = [.. ordered.Where(c => dots.ContainsKey(c.Id)).Select(c => dots[c.Id])];
+        if (!drawn.SequenceEqual(Dots))
+        {
+            Dots = drawn;
+        }
+
         CanvasWidth = ordered.Select(c => At(c.Id).X + TickWidth + SummaryNetworkLayout.LabelWidth(NameOf(c))).DefaultIfEmpty(0).Max() + EdgeX;
         CanvasHeight = Dots.Select(d => d.Y).DefaultIfEmpty(0).Max() + EdgeBottom;
         var today = SummaryNetworkSession.LocalDay(_time.GetUtcNow());
