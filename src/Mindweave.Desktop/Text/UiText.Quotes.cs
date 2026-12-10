@@ -48,10 +48,11 @@ public static partial class UiText
     public static string PictureNotSendable => T(
         "The current model can’t view images and no text was recognized, so this picture can’t be sent to it. You can declare image support in Settings › Model connection › Advanced settings.",
         "当前模型不能查看图片，图片中也没有识别出文字，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。");
-    // A picture taken with the rectangle names no window (ScreenSource); a pasted one comes from the clipboard.
-    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => ScreenSource.Is(from) ? T("Screen picture", "屏幕图片")
-        : from.Window is { } window ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
-        : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
+    // A picture names no application or window (PictureSource), also one an earlier version kept with the window in front;
+    // a pasted one comes from the clipboard.
+    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => PictureSource.IsClipboard(from)
+        ? T("Screen picture from the clipboard", "屏幕图片，来自 剪贴板")
+        : T("Screen picture", "屏幕图片");
     public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
@@ -113,8 +114,6 @@ public static partial class UiText
     public static string QuotePanelEmpty(Shortcut shortcut) => T(
         $"No quotes are waiting. Select text in any app and press {ShortcutText(shortcut)}, or paste a screenshot here.",
         $"没有等待中的引用。在任意应用中选中文字后按 {ShortcutText(shortcut)}，或在这里粘贴截图。");
-    /// <summary>Where a pasted screenshot came from, as its source line reads it: "Screen picture from the clipboard".</summary>
-    public static string PastedSourceName => T("the clipboard", "剪贴板");
     public static string QuoteTargetLabel => T("Ask in", "提问到");
     public static string QuoteTargetNew(string workspace) => T($"A new exploration in {workspace}", $"“{workspace}”中的新探索");
     public static string QuoteTargetOpen(string conversation) => T($"The open conversation: {conversation}", $"当前打开的会话：{conversation}");

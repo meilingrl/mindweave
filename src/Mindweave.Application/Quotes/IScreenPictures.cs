@@ -4,22 +4,43 @@ using Mindweave.Core.Conversations;
 namespace Mindweave.Application.Quotes;
 
 /// <summary>
-/// Where a picture taken with the rectangle came from: the screen, with no application or window. The rectangle can be
-/// drawn over any window on any screen, and nothing learns which, so the window in front when the shortcut was pressed is
-/// not claimed. The name is kept in the interface language of the moment and read back in either.
+/// Where a picture quote came from: the screen, for one taken with the rectangle, or the clipboard, for a pasted
+/// screenshot; never an application or a window. The rectangle can be drawn over any window on any screen, and nothing
+/// learns which, so the window in front when the shortcut was pressed is not claimed. A name is kept in the interface
+/// language of the moment and read back in either.
 /// </summary>
-public static class ScreenSource
+/// <remarks>
+/// The four names are stored values: quotes, manual backups and shares keep them, and they are recognized when read back.
+/// Like a stored name (AGENTS.md, naming rule 2), they do not follow a change of wording.
+/// </remarks>
+public static class PictureSource
 {
-    private static BilingualText Name => new("the screen", "屏幕");
+    private static readonly BilingualText ScreenName = new("the screen", "屏幕");
+    private static readonly BilingualText ClipboardName = new("the clipboard", "剪贴板");
 
     /// <summary>The source a picture taken with the rectangle is kept with.</summary>
-    public static QuoteSource Current => new(Name.ToString(), null);
+    public static QuoteSource Screen => new(ScreenName.ToString(), null);
 
-    /// <summary>Whether a kept source is the screen's, whichever language it was kept in.</summary>
-    public static bool Is(QuoteSource from)
+    /// <summary>The source a pasted screenshot is kept with.</summary>
+    public static QuoteSource Clipboard => new(ClipboardName.ToString(), null);
+
+    /// <summary>Whether a kept source is the clipboard's, whichever language it was kept in.</summary>
+    public static bool IsClipboard(QuoteSource from) => Named(from, ClipboardName);
+
+    /// <summary>Whether a kept source is the screen's or the clipboard's, whichever language it was kept in.</summary>
+    public static bool Is(QuoteSource from) => Named(from, ScreenName) || Named(from, ClipboardName);
+
+    /// <summary>
+    /// The source a picture is shown and shared with: its own when it is the screen's or the clipboard's, the screen's
+    /// otherwise. Earlier versions kept a rectangle with the application and window that were in front, which it need not
+    /// have covered; that stored source is not rewritten, and it is not shown or sent.
+    /// </summary>
+    public static QuoteSource Of(QuoteSource from) => Is(from) ? from : Screen;
+
+    private static bool Named(QuoteSource from, BilingualText name)
     {
         ArgumentNullException.ThrowIfNull(from);
-        return from.Window is null && (from.Application == Name.English || from.Application == Name.Chinese);
+        return from.Window is null && (from.Application == name.English || from.Application == name.Chinese);
     }
 }
 

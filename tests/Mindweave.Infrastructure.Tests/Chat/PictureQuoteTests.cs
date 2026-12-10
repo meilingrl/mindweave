@@ -206,7 +206,7 @@ public sealed class PictureQuoteTests : IDisposable
     }
 
     [Fact]
-    public async Task A_picture_quote_survives_a_manual_backup_and_a_share_carries_its_text_and_where_it_came_from()
+    public async Task A_picture_quote_survives_a_manual_backup_and_a_share_carries_its_text_as_from_the_screen()
     {
         await using var a = await ChatHarness.StartAsync();
         await SeeImagesAsync(a);
@@ -235,14 +235,17 @@ public sealed class PictureQuoteTests : IDisposable
             }
         }
 
-        // A shared file carries the recognized text, or says a picture was left out, and where each came from.
+        // A shared file carries the recognized text, or says a picture was left out, as from the screen. These pictures were
+        // kept as earlier versions kept a rectangle, with the window that was in front: that window does not leave, and the
+        // reader's model is not told the screen is an application.
         var source = await ImportContentFlowTests.Shares(a).ReadAsync(a.Workspace, Ct);
         var document = await ShareContentFlowTests.Contents(a).BuildAsync("Rails", a.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), SharedParts.Day, "0.7.9", Ct);
         var share = Path.Combine(_dir, "share.html");
         await ImportContentFlowTests.Shares(a).SaveAsync(document, new ExportDestination("share.html", share, null), Ct);
         var shared = (await new SharedFileReader().ReadAsync(share, Ct)).Document!.Conversations.Single().Content!.Messages.Single(m => m.Id == question.Id);
         Assert.Equal(["Standard gauge: 1435 mm", ExchangeJson.PictureLeftOut], shared.Quotes.Select(q => q.Text));
-        Assert.All(shared.Quotes, q => Assert.Equal((Preview, (QuotePicture?)null), (q.From, q.Picture)));
+        Assert.All(shared.Quotes, q => Assert.Equal((PictureSource.Screen, (QuotePicture?)null), (q.From, q.Picture)));
+        Assert.DoesNotContain("其他应用", Application.Languages.ModelPhrases.Chinese.QuoteOrigin(shared.Quotes[0]), StringComparison.Ordinal);
     }
 
     private static async Task<QuoteBlock> KeepAsync(ChatHarness h, string recognized)

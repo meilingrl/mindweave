@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Mindweave.Application.Exchange;
 using Mindweave.Application.Import;
+using Mindweave.Application.Quotes;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 
@@ -97,7 +98,8 @@ internal static class ExchangeJson
     /// <summary>
     /// Writes a quote's fields into the object being written, in the form <see cref="Quote(JsonElement)"/> reads. A picture quote
     /// names its picture only <paramref name="withPicture"/> (a manual backup, which carries the material); elsewhere (a shared
-    /// file) it is its recognized text, or a line that says a picture was left out. A passage's anchor over the readers' limit
+    /// file) it is its recognized text, or a line that says a picture was left out, from the screen or the clipboard
+    /// (<see cref="PictureSource.Of"/>). A passage's anchor over the readers' limit
     /// (<see cref="Passage"/>) travels empty: a quote's anchor, unlike a branch's, is not checked when it is sent, and one such
     /// quote would make the whole file unreadable (health 1.0 P2-2). The quote keeps its text and its answer; going to it falls
     /// back to the answer, as for any anchor that cannot be used.
@@ -113,7 +115,10 @@ internal static class ExchangeJson
             json.WriteString("note", quote.Note);
         }
 
-        if (quote.From is { } from)
+        // A picture that does not travel leaves as its text, from the screen or the clipboard (PictureSource.Of): never with
+        // the window an earlier version kept a rectangle with. A manual backup, the owner's own copy, keeps what is stored.
+        var source = quote.Picture is not null && !withPicture && quote.From is { } kept ? PictureSource.Of(kept) : quote.From;
+        if (source is { } from)
         {
             json.WriteStartObject("from");
             json.WriteString("application", from.Application);
