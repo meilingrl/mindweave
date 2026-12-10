@@ -768,15 +768,40 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     /// <summary>
     /// Read again once a request has its idle slot: one prepared in the background is not sent when its kind or 自动准备推荐
     /// was turned off while it waited, or, for nodes, when 隐藏推荐 hid them (§10.3.2; health check P8-1): every choice that
-    /// keeps the background from asking. One the user asked for (换一批) is.
+    /// keeps the background from asking. One the user asked for (换一批) is. The answer is settled under the gate with
+    /// <see cref="Run.Asked"/>: a 换一批 that joined before it is sent, and a 换一批 after a no no longer joins the request
+    /// (which ends with nothing sent) but starts its own behind it, rather than being told it was refused.
     /// </summary>
-    private async Task<bool> StillWantedAsync(WorkspaceId workspace, RecommendationKind kind, Run run, CancellationToken stop) =>
-        run.Asked
-        || (await (kind == RecommendationKind.Question ? _settings.GetQuestionsAsync(stop) : _settings.GetNodesAsync(stop)).ConfigureAwait(false)
-            && await _settings.GetAutoPrepareAsync(stop).ConfigureAwait(false)
-            && (kind == RecommendationKind.Question || !await IsHiddenAsync(workspace, stop).ConfigureAwait(false)));
+    private async Task<bool> StillWantedAsync(WorkspaceId workspace, RecommendationKind kind, Run run, CancellationToken stop)
+    {
+        lock (_gate)
+        {
+            if (run.Asked)
+            {
+                return true;
+            }
+        }
 
-    /// <summary>A request of the workspace; <see cref="Asked"/> once the user asked for it, also by joining it (set under the gate).</summary>
+        var wanted = await (kind == RecommendationKind.Question ? _settings.GetQuestionsAsync(stop) : _settings.GetNodesAsync(stop)).ConfigureAwait(false)
+            && await _settings.GetAutoPrepareAsync(stop).ConfigureAwait(false)
+            && (kind == RecommendationKind.Question || !await IsHiddenAsync(workspace, stop).ConfigureAwait(false));
+        lock (_gate)
+        {
+            if (wanted || run.Asked)
+            {
+                return true;
+            }
+
+            if (_running.TryGetValue((workspace, kind), out var current) && ReferenceEquals(current, run))
+            {
+                _running.Remove((workspace, kind));
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>A request of the workspace; <see cref="Asked"/> once the user asked for it, also by joining it (set and read under the gate).</summary>
     private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop)
     {
         public bool Asked { get; set; }
