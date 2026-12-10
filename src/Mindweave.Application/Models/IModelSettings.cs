@@ -30,8 +30,11 @@ public interface IModelSettings
     /// <summary>The model for search by meaning (requirements §10.11.3); null means none: search by keyword only.</summary>
     Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken);
 
-    /// <summary>Chooses an embedding model for search by meaning, or none (null).</summary>
-    Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Chooses an embedding model for search by meaning, or none (null). One at a service elsewhere needs the user's yes to the
+    /// statement for its address (<paramref name="statedFor"/>; null: none was made); otherwise it is refused.
+    /// </summary>
+    Task SetEmbeddingAsync(string? modelConfigId, string? statedFor, CancellationToken cancellationToken);
 
     /// <summary>The explicit test of an embedding model: one short embedding request, which the provider may bill.</summary>
     Task<ConnectionTestResult> TestEmbeddingAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);

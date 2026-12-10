@@ -31,7 +31,7 @@ public class MeaningSearchTests
         var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", url, model, key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         if (choose)
         {
-            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
+            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, statedFor: url, Ct);
         }
 
         return saved;
@@ -466,13 +466,40 @@ public class MeaningSearchTests
         Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
 
         // Chosen again, it moves on with the user's yes to the statement for the next address.
-        await h.Models.SetEmbeddingAsync(local.ModelConfigId, Ct);
+        await h.Models.SetEmbeddingAsync(local.ModelConfigId, statedFor: "https://embed.example/v1", Ct);
         await h.Models.SaveAsync(
             new ModelSettingsInput("Embed", "https://other.example/v1", "bge-m3", "sk-other") { Kind = ModelKind.Embedding, MeaningSearchStatedFor = "https://other.example/v1" },
             ModelTarget.Existing(local), Ct);
         await BuiltAsync(h);
 
         Assert.Contains(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://other.example/v1");
+    }
+
+    [Fact]
+    public async Task A_choice_made_while_a_move_elsewhere_is_saved_sends_nothing_there_unstated()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        var local = await AddEmbeddingAsync(h, choose: false);
+
+        // The user chooses the model, still on this computer, while the save that moves it waits on the key store.
+        h.Credentials.WhileWriting = () => h.Models.SetEmbeddingAsync(local.ModelConfigId, Ct);
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://embed.example/v1", "bge-m3", "sk-embed") { Kind = ModelKind.Embedding },
+            ModelTarget.Existing(local), Ct);
+        h.Credentials.WhileWriting = null;
+        await h.MeaningIndex.BuildAsync(Ct);
+
+        Assert.DoesNotContain(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://embed.example/v1");
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
+
+        // Chosen once the save is done, by a list that still shows the model on this computer, or under a statement made for
+        // another address: refused.
+        var unstated = await Assert.ThrowsAsync<ModelSettingsException>(() => h.Models.SetEmbeddingAsync(local.ModelConfigId, statedFor: null, Ct));
+        var statedElsewhere = await Assert.ThrowsAsync<ModelSettingsException>(() => h.Models.SetEmbeddingAsync(local.ModelConfigId, "https://other.example/v1", Ct));
+        Assert.Equal(ModelSettingsProblem.MeaningSearchUnstated, unstated.Problem);
+        Assert.Equal(ModelSettingsProblem.MeaningSearchUnstated, statedElsewhere.Problem);
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
     }
 
     [Fact]

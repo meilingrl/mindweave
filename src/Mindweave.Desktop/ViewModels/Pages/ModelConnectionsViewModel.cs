@@ -234,7 +234,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
             return;
         }
 
-        await SaveEmbeddingAsync(choice);
+        await SaveEmbeddingAsync(choice, statedFor: null);
     }
 
     /// <summary>Turns search by meaning on with the model elsewhere that waits for consent.</summary>
@@ -248,7 +248,7 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 
         _awaitingConsent = null;
         MeaningConsent = null;
-        EmbeddingSaved = SaveEmbeddingAsync(choice);
+        EmbeddingSaved = SaveEmbeddingAsync(choice, _consentFor);
         await EmbeddingSaved;
     }
 
@@ -261,11 +261,15 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         ShowEmbedding(_savedEmbedding);
     }
 
-    private async Task SaveEmbeddingAsync(EmbeddingChoice choice)
+    /// <summary>
+    /// Saves the choice. One that no longer matches the list it was made from, its model now at a service elsewhere that
+    /// <paramref name="statedFor"/> does not name, is refused and goes back; the list, read again, shows where the model is.
+    /// </summary>
+    private async Task SaveEmbeddingAsync(EmbeddingChoice choice, string? statedFor)
     {
         try
         {
-            await _settings.SetEmbeddingAsync(choice.ModelConfigId, CancellationToken.None);
+            await _settings.SetEmbeddingAsync(choice.ModelConfigId, statedFor, CancellationToken.None);
             _savedEmbedding = choice.ModelConfigId;
             EmbeddingStatus = null;
         }

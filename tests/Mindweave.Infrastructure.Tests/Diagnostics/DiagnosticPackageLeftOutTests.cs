@@ -50,7 +50,7 @@ public sealed class DiagnosticPackageLeftOutTests : IDisposable
         // The app's own service and the app's own file logger: 设置 › 模型 › 测试连接.
         using (var log = new LoggerFactory([new FileLoggerProvider(h.Paths.LogDirectory, TimeProvider.System, h.Secrets)]))
         {
-            var models = new ModelSettingsService(
+            using var models = new ModelSettingsService(
                 h.Get<IModelSettingsStore>(), h.Get<ICredentialStore>(), h.Get<IChatClient>(), h.Get<IEmbeddingClient>(), h.Get<IClock>(), h.RetiredKeys, h.Generation, h.Secrets,
                 new ModelSettingsOptions(), log.CreateLogger<ModelSettingsService>());
             await models.TestAsync($"https://{Host}/v1", Model, typedKey: null, Ct);

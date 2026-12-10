@@ -24,6 +24,12 @@ public sealed class MemoryCredentialStore : ICredentialStore
     /// <summary>Simulates a store that does not answer (a locked keychain waiting for the user): reads never complete.</summary>
     public bool Hangs { get; set; }
 
+    /// <summary>
+    /// What the user does while a write waits, before its item is stored: a slow store, as a locked keychain asking to be
+    /// unlocked (within the store's time limit).
+    /// </summary>
+    public Func<Task>? WhileWriting { get; set; }
+
     /// <summary>How many times the items were listed.</summary>
     public int Listed { get; private set; }
 
@@ -41,6 +47,17 @@ public sealed class MemoryCredentialStore : ICredentialStore
             throw new CredentialUnavailableException("simulated: longer than one item holds") { MaxBytes = max };
         }
 
+        return WhileWriting is { } meanwhile ? StoreAfterAsync(meanwhile(), reference, secret) : Store(reference, secret);
+    }
+
+    private async Task StoreAfterAsync(Task meanwhile, string reference, string secret)
+    {
+        await meanwhile.ConfigureAwait(false);
+        await Store(reference, secret).ConfigureAwait(false);
+    }
+
+    private Task Store(string reference, string secret)
+    {
         Items[reference] = secret;
         Written[reference] = Time.GetUtcNow();
         return Task.CompletedTask;

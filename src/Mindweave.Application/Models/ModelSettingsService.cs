@@ -31,6 +31,12 @@ public enum ModelSettingsProblem
 
     /// <summary>The connection or model being edited was removed meanwhile.</summary>
     MissingConnection,
+
+    /// <summary>
+    /// The model chosen for search by meaning is at a service elsewhere that no statement the user confirmed named
+    /// (requirements §10.11.3, item 2): its connection moved after the choice was shown (health check P8-3).
+    /// </summary>
+    MeaningSearchUnstated,
 }
 
 /// <param name="ContextWindowTokens">The model's context capacity as the user declared it; null when unknown (a default applies).</param>
@@ -192,8 +198,14 @@ public sealed partial class ModelSettingsService(
     Conversations.GenerationCoordinator generation,
     Diagnostics.KnownSecrets secrets,
     ModelSettingsOptions options,
-    ILogger<ModelSettingsService> logger) : IModelSettings
+    ILogger<ModelSettingsService> logger) : IModelSettings, IDisposable
 {
+    /// <summary>
+    /// The role of the model for search by meaning and the address of its connection change one at a time: a choice and the
+    /// part of a save that writes the address never interleave, so each sees where the other left the model (health check P8-3).
+    /// </summary>
+    private readonly SemaphoreSlim _meaningSearchGate = new(1, 1);
+
     public event EventHandler? Changed;
 
     public Task<ModelSettings?> GetAsync(CancellationToken cancellationToken) => store.GetActiveAsync(cancellationToken);
@@ -252,23 +264,44 @@ public sealed partial class ModelSettingsService(
 
     /// <summary>Chooses the model for background work, or null for "the same as the current model". Only a chat model can be it.</summary>
     public Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken) =>
-        SetRoleAsync(ModelRole.Background, ModelKind.Chat, modelConfigId, cancellationToken);
+        SetRoleAsync(ModelRole.Background, ModelKind.Chat, modelConfigId, statedFor: null, cancellationToken);
 
     /// <summary>The model for search by meaning (requirements §10.11.3); null means none, and search is by keyword only.</summary>
     public Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken) => store.GetRoleAsync(ModelRole.Embedding, cancellationToken);
 
-    /// <summary>Chooses the model for search by meaning, or none (null). Only an embedding model can be it.</summary>
+    /// <summary>Chooses the model for search by meaning, or none (null), with no statement made: only a model on this computer.</summary>
     public Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken) =>
-        SetRoleAsync(ModelRole.Embedding, ModelKind.Embedding, modelConfigId, cancellationToken);
+        SetEmbeddingAsync(modelConfigId, statedFor: null, cancellationToken);
 
-    private async Task SetRoleAsync(ModelRole role, ModelKind kind, string? modelConfigId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Chooses the model for search by meaning, or none (null). Only an embedding model can be it. One at a service elsewhere
+    /// needs the user's yes to the statement for its address (<paramref name="statedFor"/>, requirements §10.11.3, item 2):
+    /// a choice made from a list that showed the model at another address, before a save moved its connection, is refused
+    /// (health check P8-3).
+    /// </summary>
+    public Task SetEmbeddingAsync(string? modelConfigId, string? statedFor, CancellationToken cancellationToken) =>
+        SetRoleAsync(ModelRole.Embedding, ModelKind.Embedding, modelConfigId, statedFor, cancellationToken);
+
+    private async Task SetRoleAsync(ModelRole role, ModelKind kind, string? modelConfigId, string? statedFor, CancellationToken cancellationToken)
     {
-        if (modelConfigId is not null && (await store.ListAsync(cancellationToken).ConfigureAwait(false)).All(m => m.ModelConfigId != modelConfigId || m.Kind != kind))
+        await _meaningSearchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+            var model = modelConfigId is null ? null
+                : (await store.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(m => m.ModelConfigId == modelConfigId && m.Kind == kind)
+                  ?? throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+            if (role == ModelRole.Embedding && model is not null && ServiceAddress.MovesElsewhere(statedFor, model.BaseUrl))
+            {
+                throw new ModelSettingsException(ModelSettingsProblem.MeaningSearchUnstated);
+            }
+
+            await store.SetRoleAsync(role, modelConfigId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _meaningSearchGate.Release();
         }
 
-        await store.SetRoleAsync(role, modelConfigId, cancellationToken).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
     }
 
@@ -365,14 +398,6 @@ public sealed partial class ModelSettingsService(
         // A saved key belongs to the service it was saved for: another host needs its own key.
         var credentialRef = connection is not null && ServiceAddress.SameService(connection.BaseUrl, baseUrl) ? connection.CredentialRef : null;
 
-        // The model for search by meaning goes where its connection goes, whichever of its models is saved. Before text goes to
-        // a service elsewhere, Settings state it (requirements §10.11.3, item 2); unless the user confirmed that statement for
-        // the new address, the setting is turned off (health check P8-3).
-        var embedding = connection is null ? null : await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false);
-        var turnsMeaningSearchOff = embedding is not null && embedding.ConnectionId == connectionId
-                                    && ServiceAddress.MovesElsewhere(embedding.BaseUrl, baseUrl)
-                                    && !ServiceAddress.SameService(input.MeaningSearchStatedFor, baseUrl);
-
         string? written = null;
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
@@ -415,16 +440,8 @@ public sealed partial class ModelSettingsService(
 
         try
         {
-            if (turnsMeaningSearchOff)
-            {
-                // Off before the address is written, so no pass of the index reads the new address with the setting still on.
-                // A save that fails after this leaves it off, which sends nothing.
-                await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
-                var host = Host(baseUrl);
-                LogMeaningSearchTurnedOff(logger, host);
-            }
-
-            await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            // The address is a column of the connection, so this write moves every model of it.
+            await WriteMovingMeaningSearchAsync(saved, input.MeaningSearchStatedFor, cancellationToken).ConfigureAwait(false);
         }
         catch when (written is not null)
         {
@@ -454,6 +471,38 @@ public sealed partial class ModelSettingsService(
         Notify.All(Changed, this, logger);
         await retired.CleanUpAsync(cancellationToken).ConfigureAwait(false);
         return saved;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="saved"/> with its connection. The model for search by meaning goes where its connection goes,
+    /// whichever of its models is saved. Before text goes to a service elsewhere, Settings state it (requirements §10.11.3,
+    /// item 2); unless the user confirmed that statement for the new address (<paramref name="statedFor"/>), the setting is
+    /// turned off (health check P8-3). The setting is read here, after the key store has answered (which may take long), and
+    /// no choice comes between that read and the write.
+    /// </summary>
+    private async Task WriteMovingMeaningSearchAsync(ModelSettings saved, string? statedFor, CancellationToken cancellationToken)
+    {
+        await _meaningSearchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false) is { } embedding
+                && embedding.ConnectionId == saved.ConnectionId
+                && ServiceAddress.MovesElsewhere(embedding.BaseUrl, saved.BaseUrl)
+                && !ServiceAddress.SameService(statedFor, saved.BaseUrl))
+            {
+                // Off before the address is written, so no pass of the index reads the new address with the setting still on.
+                // A save that fails after this leaves it off, which sends nothing.
+                await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
+                var host = Host(saved.BaseUrl);
+                LogMeaningSearchTurnedOff(logger, host);
+            }
+
+            await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _meaningSearchGate.Release();
+        }
     }
 
     /// <summary>
@@ -725,6 +774,8 @@ public sealed partial class ModelSettingsService(
         ConnectionTestResult Failed(Core.Conversations.GenerationErrorKind kind, string detail) =>
             new(false, kind, detail, new Diagnostics.FailureDetails(started, name, status, requestId, clock.UtcNow - started, Diagnostics.Redaction.Scrub(detail)));
     }
+
+    public void Dispose() => _meaningSearchGate.Dispose();
 
     /// <summary>Only the host of a service address goes into the log.</summary>
     private static string Host(string normalizedBaseUrl) =>

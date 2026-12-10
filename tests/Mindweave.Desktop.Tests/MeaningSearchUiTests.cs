@@ -131,6 +131,31 @@ public class MeaningSearchUiTests
         Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
     }
 
+    [AvaloniaFact]
+    public async Task A_statement_waiting_in_the_list_is_withdrawn_once_its_model_moves_to_another_service()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var embedding = await AddEmbeddingAsync(app, "https://a.example/v1", "sk-a");
+        var settings = await OpenSettingsAsync(app);
+        var connections = settings.Connections!;
+        connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
+        await connections.EmbeddingSaved;
+        Assert.Equal(UiText.MeaningSearchConsent("Embed", "a.example", 0), connections.MeaningConsent);
+
+        // The statement names a.example; the form moves the model's connection to b.example meanwhile.
+        await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
+        settings.Model.BaseUrl = "https://b.example/v1";
+        settings.Model.ApiKey = "sk-b";
+        await settings.Model.SaveCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => connections.Connections.Any(c => c.Details.StartsWith("b.example", StringComparison.Ordinal)));
+
+        Assert.Null(connections.MeaningConsent);
+        await connections.ConfirmMeaningSearchCommand.ExecuteAsync(null);
+        Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
+    }
+
     [AvaloniaTheory]
     [InlineData(UiLanguage.English, "conversation")]
     [InlineData(UiLanguage.Chinese, "会话")]
