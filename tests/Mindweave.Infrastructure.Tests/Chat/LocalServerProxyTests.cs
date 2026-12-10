@@ -15,6 +15,8 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// command use-local-model): it saves a connection with a key, fetches the model list, tests the connection and asks a
 /// question. Two sockets listen on this machine: the model server, and a stand-in for the proxy that answers the way a
 /// forwarding proxy would pass the server's answer on. Whatever reaches the second one has left for the proxy.
+/// Health check P6-2 adds the rule's other two users, a tool server (use-local-tool-server) and an embedding model
+/// (use-local-embedding).
 /// </summary>
 public sealed class LocalServerProxyTests : IDisposable
 {
@@ -48,7 +50,7 @@ public sealed class LocalServerProxyTests : IDisposable
         var output = await UseLocalModelAsync($"http://{host}:{server.Port}/v1", variable, $"http://127.0.0.1:{proxy.Port}", noProxy);
 
         Assert.Contains("answered OK", output, StringComparison.Ordinal); // The app saved the connection and got its answer.
-        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy)}");
+        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy, Question)}");
         Assert.Contains(server.Requests, r => r.Contains(Question, StringComparison.Ordinal));
     }
 
@@ -62,7 +64,7 @@ public sealed class LocalServerProxyTests : IDisposable
         var output = await UseLocalModelAsync($"http://localhost:{server.Port}/v1", "http_proxy", $"http://127.0.0.1:{proxy.Port}", "localhost");
 
         Assert.Contains("answered OK", output, StringComparison.Ordinal);
-        Assert.True(proxy.Requests.IsEmpty, Describe(proxy));
+        Assert.True(proxy.Requests.IsEmpty, Describe(proxy, Question));
         Assert.Contains(server.Requests, r => r.StartsWith("GET /v1/models ", StringComparison.Ordinal) && r.Contains($"Authorization: Bearer {Key}", StringComparison.Ordinal));
         Assert.Contains(server.Requests, r => r.StartsWith("POST /v1/chat/completions ", StringComparison.Ordinal) && r.Contains(Question, StringComparison.Ordinal));
     }
@@ -79,8 +81,9 @@ public sealed class LocalServerProxyTests : IDisposable
 
         var output = await RunHostAsync(["use-local-tool-server", _dir.Paths.DataDirectory, server.Url.AbsoluteUri, "X-Credential", Key], $"http://127.0.0.1:{proxy.Port}");
 
-        Assert.Contains("called echo: OK", output, StringComparison.Ordinal);
+        // First: the stand-in proxy does not speak MCP, so a call sent through it fails and the output says only that.
         Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the tool server on this machine:\n{Describe(proxy)}");
+        Assert.Contains("called echo: OK", output, StringComparison.Ordinal);
         lock (server.Server.Headers)
         {
             Assert.Contains(server.Server.Headers, h => h.TryGetValue("X-Credential", out var value) && value == Key);
@@ -97,14 +100,15 @@ public sealed class LocalServerProxyTests : IDisposable
         var output = await RunHostAsync(["use-local-embedding", _dir.Paths.DataDirectory, $"http://127.0.0.1:{server.Port}/v1"], $"http://127.0.0.1:{proxy.Port}");
 
         Assert.Contains("embedded 1", output, StringComparison.Ordinal);
-        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy)}");
+        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy, EmbeddingText)}");
         Assert.Contains(server.Requests, r => r.StartsWith("POST /v1/embeddings ", StringComparison.Ordinal) && r.Contains(EmbeddingText, StringComparison.Ordinal));
     }
 
-    private static string Describe(FakeServer proxy) => string.Join('\n', proxy.Requests.Select(r =>
+    /// <summary>Each request the proxy received: its first line, whether it carries the key anywhere, and whether it carries the text the test sent.</summary>
+    private static string Describe(FakeServer proxy, string? sent = null) => string.Join('\n', proxy.Requests.Select(r =>
         $"  {r[..r.IndexOf('\r', StringComparison.Ordinal)]}"
-        + $" | key in header: {r.Contains($"Authorization: Bearer {Key}", StringComparison.Ordinal)}"
-        + $" | the question in body: {r.Contains(Question, StringComparison.Ordinal)}"));
+        + $" | the key: {r.Contains(Key, StringComparison.Ordinal)}"
+        + (sent is null ? string.Empty : $" | {sent}: {r.Contains(sent, StringComparison.Ordinal)}")));
 
     private Task<string> UseLocalModelAsync(string baseUrl, string variable, string proxyUrl, string? noProxy) =>
         RunHostAsync(["use-local-model", _dir.Paths.DataDirectory, baseUrl], proxyUrl, variable, noProxy);
