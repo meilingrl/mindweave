@@ -46,6 +46,10 @@ public class HtmlTextTests
         var (_, text, _) = HtmlText.Extract(html, Page);
 
         Assert.Equal("Body text.", text);
+
+        // A dropped element that opens inside an article and closes after it still drops the article inside it.
+        var overlapping = $"<article>Short story.<aside>Related links</article><article>{LongParagraph("advert")}</article></aside><p>Page body</p>";
+        Assert.Equal("Short story.\n\nPage body", HtmlText.Extract(overlapping, Page).Text);
     }
 
     [Fact]

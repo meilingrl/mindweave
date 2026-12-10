@@ -436,11 +436,13 @@ internal static class HtmlText
     /// <summary>
     /// Matched start tags of <paramref name="name"/> that are not inside a dropped element nor inside another of the same
     /// name. The outer one holds all of the inner one's text, so the inner one would not be kept anyway, and nesting costs
-    /// one pass, not its square.
+    /// one pass, not its square. The walk still goes token by token through a taken element: a dropped element may open
+    /// inside it and close after it, and what that one holds must stay dropped.
     /// </summary>
     private static List<int> VisibleStarts(List<Token> tokens, int[] match, string name)
     {
         var starts = new List<int>();
+        var takenEnd = -1;
         for (var i = 0; i < tokens.Count; i++)
         {
             var token = tokens[i];
@@ -452,10 +454,10 @@ internal static class HtmlText
                     continue;
                 }
 
-                if (token.Name == name)
+                if (token.Name == name && i > takenEnd)
                 {
                     starts.Add(i);
-                    i = match[i];
+                    takenEnd = match[i];
                 }
             }
         }
