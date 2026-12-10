@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.10 · 2026-12-11
+
+- Added `scripts/release.sh`: from a clean tree at the commit tagged `v<version>`, it builds `Mindweave-<version>-macos-arm64.zip` (macOS 15 or later, signed with the self-signed certificate it makes once, not notarized), `Mindweave-<version>-windows-x64.zip` (not signed) and `SHA256SUMS.txt`, then checks both again; it prints the `gh release create … --draft` command and does not run it ([run-guide.md](design/run-guide.md), "Release downloads")
+- Changed the erase-all dialog's note: it names copies that other programs or scripts keep, not the daily build's script, since the text ships in release builds
+- Try: `scripts/release.sh build --unsigned --version 0.9.10`, which builds both zips from any commit, signed ad hoc and named as not for release
+- Not verified: a signed build, which needs `scripts/release.sh signing` first; the Windows zip on Windows hardware; whether saved keys are asked for again after an update without an Apple team ID; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
 ## 0.9.9 · 2026-12-11
 
 - Changed the source package (`scripts/package-source.sh`): it carries only `src/`, `tests/`, the build files, README, the licences and four documents (requirements, architecture, philosophy, the run guide); the rest of `docs/`, `scripts/` and `prototypes/` stay out by a few broad rules, so a new review batch or script needs no line in `.gitattributes`
