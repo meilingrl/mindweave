@@ -18,8 +18,9 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
         [.. Environment.Values.Append(HeaderValue ?? string.Empty).Where(v => v.Length >= Redaction.MinSecretLength).Distinct(StringComparer.Ordinal).OrderByDescending(v => v.Length)];
 
     /// <summary>
-    /// <paramref name="text"/> without these values and without credential shapes (decision M13). Every text that comes from
-    /// the server or from the library about it goes through this before the app keeps, shows, logs or passes it on.
+    /// <paramref name="text"/> without these values and without credential shapes (decision M13). Every standard error line and
+    /// error text that comes from the server or from the library about it goes through this before the app keeps, shows, logs or
+    /// passes it on; a tool's result goes through <see cref="RemoveValues"/>.
     /// </summary>
     public string Scrub(string text) => Redaction.Scrub(text, Values);
 
@@ -32,14 +33,15 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
     }
 
     /// <summary>
-    /// A tool's result with every text in it scrubbed as above: text, embedded text, a link's name and address, and the types
-    /// and media types the server named. An image's bytes are kept as they are.
+    /// A tool's result without these values in any of its texts: text, embedded text, a link's name and address, and the types
+    /// and media types the server named (decision M15). Credential shapes stay: a result is the server's data, which the model
+    /// reads and passes back (a page token, code). An image's bytes are kept as they are.
     /// </summary>
-    public McpCallResult Scrub(McpCallResult result)
+    public McpCallResult RemoveValues(McpCallResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         var known = Values;
-        string Clean(string text) => Redaction.Scrub(text, known);
+        string Clean(string text) => Redaction.RemoveKnown(text, known);
         string? CleanOrNull(string? text) => text is null ? null : Clean(text);
         return result with
         {

@@ -88,8 +88,9 @@ public interface IMcpConnections
 /// Keeps the connections to third-party servers (architecture §15.14, decision M11): a server is started (or connected to) on
 /// demand, once at a time; when it exits, the next connection waits 1, 2, 4… up to 60 seconds; after five exits within ten
 /// minutes it is not restarted until the user starts it. Every connection is closed when the app quits (the host disposes
-/// this). Its standard error goes to the log, and its tools' results to the caller, without its secrets (decision M13); what
-/// it logs about a server names neither its command nor its arguments (requirements §10.8).
+/// this). Its standard error goes to the log without its secrets (decision M13), and its tools' results to the caller without
+/// its stored values (decision M15); what it logs about a server names neither its command nor its arguments (requirements
+/// §10.8).
 /// </summary>
 public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 {
@@ -179,7 +180,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     /// <summary>
     /// Calls an enabled tool (starting the server on demand). Before the call the server's list is compared with the
     /// definition the user enabled (decision M6); a changed or vanished tool is turned off and the call refused. The result
-    /// comes back without the server's secrets, an error result too (decision M13). Throws
+    /// comes back without the server's stored values, an error result too (decision M15). Throws
     /// <see cref="McpServerException"/> (<see cref="McpFailureKind.CallTimeout"/> or <see cref="McpFailureKind.ConnectionLost"/>
     /// once the call went out) or <see cref="ToolFailureException"/> for a changed definition.
     /// </summary>
@@ -566,9 +567,9 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     }
 
     /// <summary>
-    /// A connection whose tool results come back without the server's secrets (decision M13, requirements §10.4.6 item 1):
-    /// a result is the server's own words, and from here it goes to the model, the stored answer, its result resource, the
-    /// step's error detail and backups. An error result is scrubbed the same way, before it becomes the call's failure.
+    /// A connection whose tool results come back without the server's stored values (decision M15, requirements §10.4.6 item
+    /// 1): a result is the server's own words, and from here it goes to the model, the stored answer, its result resource, the
+    /// step's error detail and backups. An error result is cleaned the same way, before it becomes the call's failure.
     /// </summary>
     private sealed class Scrubbed(IMcpConnection inner, McpServerSecrets secrets) : IMcpConnection
     {
@@ -577,7 +578,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
         public Task<IReadOnlyList<McpToolInfo>> ListToolsAsync(CancellationToken cancellationToken) => inner.ListToolsAsync(cancellationToken);
 
         public async Task<McpCallResult> CallToolAsync(string name, JsonElement arguments, CancellationToken cancellationToken) =>
-            secrets.Scrub(await inner.CallToolAsync(name, arguments, cancellationToken).ConfigureAwait(false));
+            secrets.RemoveValues(await inner.CallToolAsync(name, arguments, cancellationToken).ConfigureAwait(false));
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }

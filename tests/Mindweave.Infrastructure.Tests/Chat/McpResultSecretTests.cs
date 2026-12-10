@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Models;
 using Mindweave.Application.Tools.Mcp;
@@ -65,5 +66,24 @@ public class McpResultSecretTests
 
         Assert.True(places.Count == 0, "The password shows in:\n" + string.Join("\n", places));
         Assert.Contains("[redacted]", stored.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Review of the fix: a result loses only its server's own values. Text that merely looks like a credential is the
+    /// server's data, which the model reads and passes back (a page token, code), so it reaches the model as written.
+    /// </summary>
+    [Fact]
+    public async Task A_result_keeps_text_that_only_looks_like_a_credential()
+    {
+        const string Data = "{\"nextPageToken\": \"CiAKGjBpNDd2Nmp2Zm\"} const token = generateToken(); Bearer authentication.";
+        await using var h = await ChatHarness.StartAsync();
+        var server = await h.Mcp.AddAsync(FakeMcp.Command("files", new Dictionary<string, string> { ["SECRET_TOKEN"] = Address }), Ct);
+        var tools = await h.McpServers.StartAsync(server.Id, Ct);
+        var echo = await h.Mcp.EnableToolAsync(server.Id, tools.Single(t => t.Name == "echo"), Ct);
+        server = (await h.Mcp.GetAsync(server.Id, Ct))!;
+
+        var result = await h.McpServers.CallAsync(server, echo, JsonSerializer.SerializeToElement(new { text = Data + " " + Address }), Ct);
+
+        Assert.Equal("echo: " + Data + " [redacted]", ((McpContent.Text)result.Content.Single()).Value);
     }
 }
