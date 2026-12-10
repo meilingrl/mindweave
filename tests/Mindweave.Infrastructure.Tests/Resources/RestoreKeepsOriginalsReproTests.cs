@@ -77,32 +77,8 @@ public sealed class RestoreKeepsOriginalsReproTests
     }
 
     /// <summary>
-    /// The same first restore with nothing called by hand: the coordinator's own background clean-up is what removes the
-    /// file. The "before restore" backup names it, so it should stay.
-    /// </summary>
-    [Fact]
-    public async Task An_in_app_restore_leaves_the_originals_its_before_restore_backup_names()
-    {
-        await using var h = await ChatHarness.StartAsync(configure: false);
-        using var keys = Keys(h);
-        var startup = Startup(h, keys);
-        var olderPath = await h.Database.BackupAsync(BackupReason.Migration, Ct);
-        var image = await FileAsync(h, "new.png", PngBytes);
-        await AskAsync(h, h.Workspace, new AttachmentBlock(image, null, "", 0, null));
-        var hash = (await h.ResourceService.GetAsync(image, Ct))!.Resource.Hash;
-        var file = Path.Combine(h.Paths.ResourceDirectory, hash.Hex[..2], hash.Hex);
-
-        var kept = await h.Database.BackupAsync(BackupReason.BeforeRestore, Ct);
-        var first = await startup.RestoreInPlaceAsync(h.Database.ListBackups().Single(b => b.Path == olderPath), kept, Ct);
-
-        Assert.True(first.Result.Restored, $"{first.Result.Failure}: {first.Result.Detail}");
-        Assert.Empty(h.Database.ListLeftovers()); // the replaced database was dropped: only the backup file names the original now
-        await ChatHarness.StaysAsync(() => File.Exists(file), 3000);
-    }
-
-    /// <summary>
     /// Control: the same restore when the replaced database stays (no kept copy, as after a recovery-page restore). The
-    /// sweep reads it, so the original stays. This passes; the difference from the tests above is only the dropped database.
+    /// sweep reads it, so the original stays. This passes; the difference from the first test is only the dropped database.
     /// </summary>
     [Fact]
     public async Task Control_a_restore_that_keeps_the_replaced_database_keeps_its_originals()

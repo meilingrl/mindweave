@@ -1,3 +1,4 @@
+using Mindweave.Application.Conversations;
 using Mindweave.Application.MeaningSearch;
 using Mindweave.Application.Models;
 using Mindweave.Application.Resources;
@@ -62,6 +63,22 @@ public class PassageSearchTests
 
         var asked = Assert.Single((await SearchAsync(h, "多快")).Passages);
         Assert.Equal((PassageKind.Question, question), (asked.Kind, asked.Message!.Value));
+    }
+
+    [Fact]
+    public async Task The_text_of_a_quote_is_found_by_keyword_as_part_of_its_question()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Reply("这是一段关于铁路的话。");
+        var sent = await h.Conversations.StartAsync(h.Workspace, new Question("这是什么？") { Quotes = [new QuoteBlock(1, "轨距定为一四三五毫米。", null)] }, Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.TitleEndedAsync(sent.Conversation);
+        var question = (await h.Conversations.LoadAsync(sent.Conversation, Ct))!.Messages.Single(m => m.Role == MessageRole.User).Id;
+
+        var found = Assert.Single((await SearchAsync(h, "轨距")).Passages);
+
+        Assert.Equal((PassageKind.Question, question), (found.Kind, found.Message!.Value));
+        Assert.Equal("轨距", Marked(found));
     }
 
     [Fact]

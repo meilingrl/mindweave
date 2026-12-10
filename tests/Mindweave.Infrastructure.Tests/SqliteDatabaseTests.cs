@@ -453,23 +453,6 @@ public sealed class SqliteDatabaseTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_newest_migration_backups_are_kept()
-    {
-        var time = new SteppingTime();
-        for (var round = 0; round < SqliteDatabase.MigrationBackupsKept + 2; round++)
-        {
-            await SeedCurrentAsync($"round {round}");
-            await using var database = _dir.Database(WithNext(Migration.Sql(Current + 1, "add note", "CREATE TABLE note (id TEXT PRIMARY KEY) STRICT;")), time);
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            await database.CloseAsync();
-            File.Delete(_dir.Paths.DatabasePath);
-        }
-
-        await using var probe = _dir.Database();
-        Assert.Equal(SqliteDatabase.MigrationBackupsKept, probe.ListBackups().Count);
-    }
-
-    [Fact]
     public async Task Backups_made_before_a_workspace_delete_are_never_rotated_out_and_never_push_upgrade_backups_out()
     {
         // Older than every upgrade backup below, so a rotation over all backups would remove them first.

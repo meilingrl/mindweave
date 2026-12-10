@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the source package for course delivery and checks it (handoff §5 S6 "交付包大小与内容核对").
+# Builds the source zip handed in to the course and checks it. It is not the app release users download.
 #
 #   scripts/package-source.sh [REF] [OUT]   REF defaults to HEAD, OUT to artifacts/mindweave-source-<sha>.zip
 #
@@ -39,7 +39,8 @@ if [[ -n "$bad" ]]; then
 fi
 
 # The things a reader needs to build and run it.
-for required in mindweave/Mindweave.slnx mindweave/global.json mindweave/nuget.config mindweave/src/Mindweave.Desktop/Mindweave.Desktop.csproj mindweave/docs/design/run-guide.md; do
+for required in mindweave/Mindweave.slnx mindweave/global.json mindweave/nuget.config mindweave/src/Mindweave.Desktop/Mindweave.Desktop.csproj \
+    mindweave/README.md mindweave/LICENSE mindweave/docs/requirements.md mindweave/docs/architecture.md mindweave/docs/design/run-guide.md; do
   # A here-string, not a pipe: grep -q stops at the first match, and under pipefail the writer's SIGPIPE would count as
   # "missing" once the list is longer than the pipe buffer.
   if ! grep -qx "$required" <<< "$names"; then
@@ -48,9 +49,9 @@ for required in mindweave/Mindweave.slnx mindweave/global.json mindweave/nuget.c
   fi
 done
 
-# The package presents the product as Mindweave alone: no development process records (kept out by export-ignore
-# in .gitattributes) and no development-line or channel names in any packaged file.
-process="$(printf '%s\n' "$names" | grep -E '^mindweave/(TRACK\.md|STATUS\.md|AGENTS\.md|CLAUDE\.md|\.github/|docs/history/(development-routes|track-)|docs/reviews/(README\.md|claude[-]auto-|run-eval-))' || true)"
+# The package presents the product as Mindweave alone: no development tooling or process records (kept out by
+# export-ignore in .gitattributes) and no development-line or channel names in any packaged file.
+process="$(printf '%s\n' "$names" | grep -E '^mindweave/(STATUS\.md|AGENTS\.md|CLAUDE\.md|\.github/|prototypes/|scripts/|docs/(reviews|history|ideas)/)' || true)"
 if [[ -n "$process" ]]; then
   echo "FAIL development records in the package:" >&2
   printf '%s\n' "$process" | sed 's/^/  /' >&2
@@ -64,14 +65,14 @@ if [[ -n "$marked" ]]; then
   fail=1
 fi
 
-# Relative links in packaged Markdown that point at files the package leaves out (reported, not failed). Review
-# batches are frozen copies that keep the paths of their time, so they are not checked.
-dead="$(cd "$scratch/mindweave" && find . -name '*.md' -not -path './docs/reviews/*' -print0 | xargs -0 perl -ne '
+# Relative links in packaged Markdown that point at files the package leaves out (reported once per file and target,
+# not failed): the documents are the repository's own, and some of their links lead to material the package omits.
+dead="$(cd "$scratch/mindweave" && find . -name '*.md' -print0 | xargs -0 perl -ne '
   while (/\]\(([^)#\s]+)(#[^)]*)?\)/g) {
     my $t = $1; next if $t =~ m{^[a-z]+:|^/};
     (my $dir = $ARGV) =~ s{[^/]*$}{};
     print "$ARGV -> $t\n" unless -e "$dir$t";
-  }' | sed 's|^\./||' || true)"
+  }' | sed 's|^\./||' | sort -u || true)"
 if [[ -n "$dead" ]]; then
   echo "note: links to files outside the package:"
   printf '%s\n' "$dead" | sed 's/^/  /'

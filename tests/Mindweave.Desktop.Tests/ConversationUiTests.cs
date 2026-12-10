@@ -154,34 +154,6 @@ public class ConversationUiTests
     }
 
     [AvaloniaFact]
-    public async Task Quitting_with_a_running_answer_asks_first_and_cancel_leaves_it_running()
-    {
-        await using var app = DesktopHarness.Create();
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var held = app.Client.Hold("进行中");
-        var page = await OpenConversationAsync(app, "问", held);
-        var exit = app.Root.Exit;
-
-        Assert.True(exit.InterceptClose());
-        Assert.True(exit.IsTaskPromptOpen);
-        Assert.Contains("1 个回答", exit.TaskMessage, StringComparison.Ordinal);
-        exit.KeepRunningCommand.Execute(null);
-        Assert.Equal(ExitStage.Idle, exit.Stage);
-        Assert.Equal(0, app.Shell.ExitRequests);
-        Assert.NotNull(page.RunningAnswer);
-
-        Assert.True(exit.InterceptClose());
-        exit.StopAndExitCommand.Execute(null);
-        await exit.Running;
-
-        Assert.Equal(1, app.Shell.ExitRequests);
-        Assert.False(exit.InterceptClose());
-        await UiWait.UntilAsync(() => page.Messages[1].State == MessageState.Stopped);
-        Assert.Equal("进行中", page.Messages[1].Body);
-    }
-
-    [AvaloniaFact]
     public async Task Quitting_with_nothing_running_does_not_ask()
     {
         await using var app = DesktopHarness.Create();

@@ -29,7 +29,13 @@ public class TextWidthTests
     private static readonly string LongAnswer = string.Join("\n\n", Enumerable.Range(1, 30)
         .Select(i => $"第{i}段：铁路的出现改变了城市之间的距离，也改变了人们对时间的理解；这一段写得足够长，好让它在不同的宽度下折成不同的行数，从而检验读到的句子是否留在原处。"));
 
-    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+    /// <summary>
+    /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
+    /// repeat the light one; a key missing in one theme is caught by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<string> Themes =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
 
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]

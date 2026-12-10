@@ -37,6 +37,7 @@ public class ReasoningAndStatusTests
         await ChatHarness.UntilAsync(() => live.Snapshot().Reasoning == string.Concat(FakeChatClient.ThinkingChunks));
         Assert.Equal(AnswerStage.Thinking, live.Snapshot().Stage);
         Assert.Equal(string.Empty, live.Snapshot().Text);
+        Assert.Equal(MessageState.Streaming, live.Snapshot().State);
 
         held.Finish("蒸汽机车");
         var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);

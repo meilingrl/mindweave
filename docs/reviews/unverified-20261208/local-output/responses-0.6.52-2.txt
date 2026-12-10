@@ -1,0 +1,38 @@
+# responses-0.6.52-2, 2026-12-10 00:23:36 +0800, ollama 0.40.21, commit 01daf17 + working tree
+# env: MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_PROTOCOL=responses MINDWEAVE_REAL_API_KEY= MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_PROTOCOL=responses
+# dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~RealResponsesTests"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:03.23]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.59]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.69]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.72]     Mindweave.Infrastructure.Tests.Chat.RealResponsesTests.An_image_is_seen [SKIP]
+[xUnit.net 00:00:03.72]       Set MINDWEAVE_REAL_API_IMAGES=1 for a model that sees images.
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealResponsesTests.An_image_is_seen [1 ms]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealResponsesTests.A_run_calls_a_tool_and_answers_from_its_result [1 m 27 s]
+[xUnit.net 00:01:46.00]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealResponsesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [15 s]
+
+Test Run Successful.
+Total tests: 3
+     Passed: 2
+    Skipped: 1
+ Total time: 1.7717 Minutes
+# exit 0 after 110 s
+# --- what the checks reported (MINDWEAVE_REAL_REPORT)
+2 answer requests; thinking handed back: True
+reasoning deltas 356, text 332 chars, usage Usage { PromptTokens = 21, CompletionTokens = 409, CacheReadTokens = 1, CacheWriteTokens =  }
+# --- ollama server log: the requests of this run
+[GIN] 2026/12/10 - 00:25:02 | 200 |    1m10s |       127.0.0.1 | POST     "/v1/responses"
+[GIN] 2026/12/10 - 00:25:10 | 200 |    8.71s |       127.0.0.1 | POST     "/v1/responses"
+[GIN] 2026/12/10 - 00:25:26 | 200 |   15.13s |       127.0.0.1 | POST     "/v1/responses"
