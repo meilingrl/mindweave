@@ -2,6 +2,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Quotes;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
@@ -32,6 +33,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
 {
     private readonly IWorkspaceDeletion _deletion;
     private readonly IConversations _conversations;
+    private readonly IPendingQuotes _pending;
     private readonly Workbench _workbench;
     private readonly SummaryNetworkSessions _summaryNetworks;
     private readonly WorkspaceDeletionRequests _requests;
@@ -39,36 +41,41 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
     private readonly SerialRefresh _rechecks;
     private volatile bool _watching;
 
-    public WorkspaceDeletionViewModel(IWorkspaceDeletion deletion, IConversations conversations, Workbench workbench, SummaryNetworkSessions summaryNetworks, WorkspaceDeletionRequests requests, IUiDispatcher dispatcher, BackupProgressViewModel backupProgress)
+    public WorkspaceDeletionViewModel(IWorkspaceDeletion deletion, IConversations conversations, IPendingQuotes pending, Workbench workbench, SummaryNetworkSessions summaryNetworks, WorkspaceDeletionRequests requests, IUiDispatcher dispatcher, BackupProgressViewModel backupProgress)
     {
         BackupProgress = backupProgress;
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(pending);
         _deletion = deletion;
         _conversations = conversations;
+        _pending = pending;
         _workbench = workbench;
         _summaryNetworks = summaryNetworks;
         _requests = requests;
         requests.Requested += OnRequested;
         _rechecks = new SerialRefresh(RecheckAsync);
         _recheck = new UiThrottle(dispatcher, TimeSpan.FromMilliseconds(100), () => Loading = _rechecks.Request());
-        conversations.ActivityChanged += OnActivityChanged;
+        conversations.ActivityChanged += OnScopeMayHaveChanged;
+        pending.Changed += OnScopeMayHaveChanged;
     }
 
     /// <summary>Stops listening to the services; the view it belongs to is being replaced.</summary>
     public void Dispose()
     {
         _requests.Requested -= OnRequested;
-        _conversations.ActivityChanged -= OnActivityChanged;
+        _conversations.ActivityChanged -= OnScopeMayHaveChanged;
+        _pending.Changed -= OnScopeMayHaveChanged;
     }
 
     private void OnRequested(object? sender, Workspace workspace) => Open(workspace);
 
     /// <summary>
     /// While the dialog is open, an answer or summary starting or finishing re-checks what runs (round 4 review): the
-    /// refusal goes as soon as the work is done, and comes up when work starts with the dialog open.
+    /// refusal goes as soon as the work is done, and comes up when work starts with the dialog open. The waiting quotes
+    /// changing counts again too: the hotkey and the quote panel can keep a picture in the workspace while the dialog is open.
     /// </summary>
-    private void OnActivityChanged(object? sender, EventArgs e)
+    private void OnScopeMayHaveChanged(object? sender, EventArgs e)
     {
         if (_watching)
         {

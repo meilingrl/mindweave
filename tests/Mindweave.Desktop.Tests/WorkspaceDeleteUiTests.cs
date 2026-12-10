@@ -155,6 +155,10 @@ public class WorkspaceDeleteUiTests
         window.UpdateLayout();
         Screenshots.Capture(window, "workspace-delete-waiting-pictures");
 
+        // The hotkey and the quote panel work while the dialog is open: a picture kept there now is counted too.
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, AttachmentUiTests.Png(), "蛋白印相", screen, null, CancellationToken.None));
+        await UiWait.UntilAsync(() => dialog.Contents == UiText.DeleteWorkspaceContents(0, 0, pictures: 3));
+
         dialog.TypedName = "摄影史";
         await dialog.DeleteCommand.ExecuteAsync(null);
         Assert.Same(page, app.Workbench.CurrentPage);
@@ -304,6 +308,7 @@ public class WorkspaceDeleteUiTests
         var dialog = new WorkspaceDeletionViewModel(
             new UnreadableDeletion(),
             app.Services.GetRequiredService<IConversations>(),
+            app.Services.GetRequiredService<IPendingQuotes>(),
             app.Workbench,
             app.Services.GetRequiredService<SummaryNetworkSessions>(),
             requests,
