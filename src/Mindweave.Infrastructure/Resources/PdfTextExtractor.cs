@@ -44,7 +44,8 @@ internal sealed partial class PdfTextExtractor : ITextExtractor
 
     internal PdfTextExtractor(int maxPages) => _maxPages = maxPages;
 
-    public string Producer => "pdfpig/1";
+    /// <summary>Version 2 joins the lines a paragraph wraps over; version 1 kept each line of the page.</summary>
+    public string Producer => "pdfpig/2";
 
     public bool CanExtract(string mediaType) => string.Equals(mediaType, MediaTypes.Pdf, StringComparison.Ordinal);
 
