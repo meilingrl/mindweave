@@ -539,7 +539,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             CitationBlock citation => (SqlNames.CitationBlockKind, citation.Title,
                 JsonSerializer.Serialize(new CitationData(citation.Number, citation.Url?.AbsoluteUri, citation.FetchedAt?.ToUnixTimeMilliseconds(), citation.Start, citation.End)
                 {
-                    Kind = citation.Kind == CitationKind.Web ? null : citation.Kind.ToString().ToLowerInvariant(),
+                    Kind = citation.Kind == CitationKind.Web ? null : SqlNames.Of(citation.Kind),
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
@@ -653,7 +653,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     private static CitationBlock ReadCitation(string text, string? data, string? resource)
     {
         var d = (data is null ? null : JsonSerializer.Deserialize<CitationData>(data, BlockJson)) ?? throw new InvalidDataException("A citation block has no data.");
-        var kind = d.Kind is null ? CitationKind.Web : Enum.Parse<CitationKind>(d.Kind, ignoreCase: true);
+        var kind = d.Kind is null ? CitationKind.Web : SqlNames.ParseCitationKind(d.Kind);
         return new CitationBlock(
             d.Number, text, d.Url is null ? null : new Uri(d.Url, UriKind.Absolute), d.FetchedAt is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null,
             resource is null ? null : ResourceId.Parse(resource), d.Start, d.End)

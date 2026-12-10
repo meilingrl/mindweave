@@ -28,8 +28,43 @@ public class SqlNamesTests
         RoundTrips<GenerationErrorKind>(SqlNames.Of, SqlNames.ParseErrorKind);
         RoundTrips<ChatProtocol>(SqlNames.Of, SqlNames.ParseProtocol);
         RoundTrips<AiRequestOutcome>(SqlNames.Of, SqlNames.ParseOutcome);
+        RoundTrips<CitationKind>(SqlNames.Of, SqlNames.ParseCitationKind);
         // Name suggestions are never task rows (they run as transient work and are recorded per workspace, migration v10).
         Assert.All(Enum.GetValues<GenerationTaskKind>(), kind => Assert.False(string.IsNullOrEmpty(SqlNames.Of(kind))));
+    }
+
+    /// <summary>
+    /// Health check 1.0, C2-1: a citation's kind is stored in its block's data by a word of its own (none for the web), so a
+    /// renamed member cannot leave conversations with citations unreadable.
+    /// </summary>
+    [Fact]
+    public async Task A_citation_of_each_kind_is_stored_by_its_word_and_read_back()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var h = await Chat.ChatHarness.StartAsync();
+        var (_, answer) = await Chat.StoreGuardTests.SeedStreamingAsync(h);
+        CitationBlock Cite(int number, CitationKind kind) =>
+            new(number, "Source " + number, kind == CitationKind.Web ? new Uri("https://example.com/a") : null, null, null, 0, 4) { Kind = kind, Target = kind == CitationKind.Web ? null : "notes.txt" };
+        IReadOnlyList<ContentBlock> blocks = [Cite(1, CitationKind.Web), Cite(2, CitationKind.Attachment), Cite(3, CitationKind.Material), Cite(4, CitationKind.Summary)];
+
+        Assert.True(await h.Store.CheckpointAsync(answer, blocks, 1, ct));
+
+        var stored = await h.Database.ReadAsync(
+            c =>
+            {
+                using var cmd = c.Command(null, "SELECT json_extract(data, '$.kind') FROM message_block WHERE message_id = $id ORDER BY ordinal;", ("$id", answer.ToString()));
+                using var r = cmd.ExecuteReader();
+                var all = new List<string?>();
+                while (r.Read())
+                {
+                    all.Add(r.IsDBNull(0) ? null : r.GetString(0));
+                }
+
+                return all;
+            },
+            ct);
+        Assert.Equal([null, "attachment", "material", "summary"], stored);
+        Assert.Equal(blocks, (await h.GetMessageAsync(answer))!.Blocks);
     }
 
     private static void RoundTrips<T>(Func<T, string> write, Func<string, T> read)

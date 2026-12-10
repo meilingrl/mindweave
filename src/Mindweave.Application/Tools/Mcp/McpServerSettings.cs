@@ -132,7 +132,6 @@ public sealed class McpServerSettings(
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -425,6 +424,38 @@ public sealed class McpServerSettings(
         }
     }
 
+    // The words the stored list names kinds and risks by, written out so that renaming a member never changes stored data
+    // (health check 1.0, C2-1). An unknown word makes the list unreadable, as any other damage does.
+    private static string NameOf(McpServerKind kind) => kind switch
+    {
+        McpServerKind.Command => "command",
+        McpServerKind.Http => "http",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    private static McpServerKind ParseKind(string value) => value switch
+    {
+        "command" => McpServerKind.Command,
+        "http" => McpServerKind.Http,
+        _ => throw new JsonException($"Unknown server kind '{value}'."),
+    };
+
+    private static string NameOf(ToolRisk risk) => risk switch
+    {
+        ToolRisk.LocalRead => "localRead",
+        ToolRisk.NetworkRead => "networkRead",
+        ToolRisk.SideEffect => "sideEffect",
+        _ => throw new ArgumentOutOfRangeException(nameof(risk)),
+    };
+
+    private static ToolRisk ParseRisk(string value) => value switch
+    {
+        "localRead" => ToolRisk.LocalRead,
+        "networkRead" => ToolRisk.NetworkRead,
+        "sideEffect" => ToolRisk.SideEffect,
+        _ => throw new JsonException($"Unknown tool risk '{value}'."),
+    };
+
     private sealed class SecretsDto
     {
         public Dictionary<string, string>? Env { get; set; }
@@ -440,7 +471,7 @@ public sealed class McpServerSettings(
 
         public string Slug { get; set; } = string.Empty;
 
-        public McpServerKind Kind { get; set; }
+        public string Kind { get; set; } = "command";
 
         public string? Command { get; set; }
 
@@ -461,7 +492,7 @@ public sealed class McpServerSettings(
             Id = s.Id,
             Name = s.Name,
             Slug = s.Slug,
-            Kind = s.Kind,
+            Kind = NameOf(s.Kind),
             Command = s.Command,
             Arguments = [.. s.Arguments],
             Environment = [.. s.EnvironmentNames],
@@ -475,7 +506,7 @@ public sealed class McpServerSettings(
             Id,
             Name,
             Slug,
-            Kind,
+            ParseKind(Kind),
             Command,
             Arguments ?? [],
             Environment ?? [],
@@ -507,9 +538,9 @@ public sealed class McpServerSettings(
 
         public string Hash { get; set; } = string.Empty;
 
-        public ToolRisk DefaultRisk { get; set; } = ToolRisk.SideEffect;
+        public string DefaultRisk { get; set; } = "sideEffect";
 
-        public ToolRisk? Risk { get; set; }
+        public string? Risk { get; set; }
 
         public bool Enabled { get; set; } = true;
 
@@ -527,8 +558,8 @@ public sealed class McpServerSettings(
             Idempotent = t.Definition.IdempotentHint,
             OpenWorld = t.Definition.OpenWorldHint,
             Hash = t.Hash,
-            DefaultRisk = t.DefaultRisk,
-            Risk = t.ChosenRisk,
+            DefaultRisk = NameOf(t.DefaultRisk),
+            Risk = t.ChosenRisk is { } chosen ? NameOf(chosen) : null,
             Enabled = t.Enabled,
             DisabledReason = t.DisabledReason,
         };
@@ -538,8 +569,8 @@ public sealed class McpServerSettings(
             ModelName,
             new McpToolInfo(Name, Title, Description, Schema, ReadOnly, Destructive, Idempotent, OpenWorld),
             Hash,
-            DefaultRisk,
-            Risk,
+            ParseRisk(DefaultRisk),
+            Risk is null ? null : ParseRisk(Risk),
             Enabled,
             DisabledReason);
     }

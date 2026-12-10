@@ -3,6 +3,7 @@ using Mindweave.Application.Exchange;
 using Mindweave.Application.Import;
 using Mindweave.Application.ManualBackup;
 using Mindweave.Application.Storage;
+using Mindweave.Application.SummaryLinks;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
@@ -71,16 +72,44 @@ public sealed class ManualBackupDocumentTests
         Assert.Equal("summary-model", versions[1].GetProperty("model").GetString());
     }
 
-    /// <summary>Stored values are named in the format by their code names, so a renamed member would change the format: these are pinned.</summary>
+    /// <summary>
+    /// Stored values are named in the format by their code names (docs/design/sharing-backup.md), so a renamed member would
+    /// change the format and older backups would be refused as damaged. Every name of every enumeration the document writes is
+    /// pinned here (health check 1.0, C4-1): a renamed or added member fails until its name is written down on purpose, and a
+    /// rename then keeps its old name by a special case in <see cref="SharePage.Name{T}"/>.
+    /// </summary>
     [Fact]
     public void Stored_values_have_fixed_names_in_the_format()
     {
-        Assert.Equal("local_read", SharePage.Name(ToolRisk.LocalRead));
-        Assert.Equal("awaiting_approval", SharePage.Name(RunStepState.AwaitingApproval));
-        Assert.Equal("quota_or_rate_limited", SharePage.Name(GenerationErrorKind.QuotaOrRateLimited));
-        Assert.Equal("resource_part", SharePage.Name(ToolFindingKind.ResourcePart));
-        Assert.Equal("mcp", SharePage.Name(ResourceOrigin.Mcp));
-        Assert.Equal("model_requests", SharePage.Name(RunLimit.ModelRequests));
+        var names = 0;
+        void Pinned<T>(params string[] expected)
+            where T : struct, Enum
+        {
+            Assert.Equal(expected.Order(StringComparer.Ordinal), Enum.GetValues<T>().Select(SharePage.Name).Order(StringComparer.Ordinal));
+            names += expected.Length;
+        }
+
+        Pinned<GenerationErrorKind>(
+            "unauthorized", "quota_or_rate_limited", "context_too_long", "server_error", "network", "timeout", "invalid_response",
+            "credential_unavailable", "not_configured", "storage_unavailable", "compression_failed", "output_limit", "content_filtered", "model_not_found");
+        Pinned<RunLimit>("model_requests", "tool_calls", "duration", "tokens");
+        Pinned<NameSource>("base", "auto", "manual");
+        Pinned<SummaryOrigin>("generated", "edited");
+        Pinned<ReadSource>("progress", "manual", "edit");
+        Pinned<ResourceOrigin>("paste", "file", "image", "tool", "web", "mcp", "capture");
+        Pinned<ResourceProvenance>("user", "workspace", "external");
+        Pinned<RunStepKind>("model", "tool");
+        Pinned<RunStepState>("running", "completed", "failed", "stopped", "denied", "awaiting_approval", "unknown");
+        Pinned<ToolRisk>("local_read", "network_read", "side_effect");
+        Pinned<Approval>("not_needed", "pending", "approved", "denied");
+        Pinned<ToolResultStatus>("succeeded", "failed", "denied", "skipped");
+        Pinned<ToolFindingKind>("summary", "resource_part", "web_source");
+        Pinned<SummaryLinkOrigin>("user", "confirmed", "recommended");
+        Assert.Equal(62, names);
+
+        // A citation's kind has its own map (not derived from the member's name); listed here so every name is in one place.
+        Assert.Equal(["web", "attachment", "material", "summary"], new[] { CitationKind.Web, CitationKind.Attachment, CitationKind.Material, CitationKind.Summary }.Select(SharePage.KindOf));
+        Assert.Equal(4, Enum.GetValues<CitationKind>().Length);
     }
 
     /// <summary>Each kind of block has its own form in the format; a new kind must be given one before a backup can hold it.</summary>
