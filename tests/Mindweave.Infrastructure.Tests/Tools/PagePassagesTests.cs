@@ -162,9 +162,9 @@ public class PagePassagesTests
 
         Assert.Contains("its design life is nine years", excerpt, StringComparison.Ordinal);
 
-        // Two lines join with nothing where Chinese text meets Chinese text.
-        (string, string)[] joints = [("青鸾-7 卫星的设计", "寿命为九年。"), ("its design life is", "nine years")];
-        Assert.Equal(["", " "], joints.Select(j => PdfTextExtractor.Joint(j.Item1, j.Item2)));
+        // Two lines join with nothing where Chinese text meets Chinese text or a mark it shares with other scripts.
+        (string, string)[] joints = [("青鸾-7 卫星的设计", "寿命为九年。"), ("他说：", "“设计寿命为九年。”"), ("问题——", "九年"), ("its design life is", "nine years")];
+        Assert.Equal(["", "", "", " "], joints.Select(j => PdfTextExtractor.Joint(j.Item1, j.Item2)));
     }
 
     [Fact]

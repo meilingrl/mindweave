@@ -134,8 +134,8 @@ internal sealed partial class PdfTextExtractor : ITextExtractor
     }
 
     /// <summary>
-    /// What joins two lines of a paragraph: a space, or nothing between two Chinese or Japanese characters, since that
-    /// script parts no words.
+    /// What joins two lines of a paragraph: a space, or nothing where Chinese or Japanese text meets Chinese or Japanese
+    /// text or a mark that text shares with others (quotes, dashes, ellipsis, middle dot), since that script parts no words.
     /// </summary>
     internal static string Joint(string before, string after)
     {
@@ -145,7 +145,7 @@ internal sealed partial class PdfTextExtractor : ITextExtractor
             return " ";
         }
 
-        return IsCjk(last) && IsCjk(first) ? "" : " ";
+        return (IsCjk(last) && (IsCjk(first) || IsSharedMark(first))) || (IsSharedMark(last) && IsCjk(first)) ? "" : " ";
     }
 
     /// <summary>
@@ -170,7 +170,7 @@ internal sealed partial class PdfTextExtractor : ITextExtractor
 
             var start = Math.Min(letter.StartBaseLine.X, letter.EndBaseLine.X);
             var end = Math.Max(letter.StartBaseLine.X, letter.EndBaseLine.X);
-            var breakable = Rune.DecodeFromUtf16(letter.Value, out var rune, out _) == OperationStatus.Done && IsCjk(rune);
+            var breakable = Rune.DecodeFromUtf16(letter.Value, out var rune, out _) == OperationStatus.Done && (IsCjk(rune) || IsSharedMark(rune));
             var gap = false;
             if (previous is null || NewLine(previous, letter, out gap))
             {
@@ -250,6 +250,9 @@ internal sealed partial class PdfTextExtractor : ITextExtractor
     private static bool IsCjk(Rune rune) =>
         rune.Value is (>= 0x2E80 and <= 0x2FDF) or (>= 0x3000 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF) or (>= 0x3400 and <= 0x4DBF)
             or (>= 0x4E00 and <= 0x9FFF) or (>= 0xF900 and <= 0xFAFF) or (>= 0xFF00 and <= 0xFFEF) or (>= 0x20000 and <= 0x323AF);
+
+    // Dashes, quotes, ellipsis (U+2010 to U+2027) and the middle dot: General Punctuation that Chinese text uses too.
+    private static bool IsSharedMark(Rune rune) => rune.Value is (>= 0x2010 and <= 0x2027) or 0x00B7;
 
     /// <summary>
     /// A line of a page: its text, the left and right ends of its letters and of its first word (in points), its largest
