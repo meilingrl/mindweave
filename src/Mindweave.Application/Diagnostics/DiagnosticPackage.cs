@@ -232,13 +232,15 @@ public sealed partial class DiagnosticPackageService(
     /// echo a tool call's arguments, which come from the conversation. The app logs each such line as its own entry,
     /// "MCP server {name} (stderr): {line}", and the MCP library ends a failed start's reason with the server's last lines
     /// after "stderr tail:", to the end of the entry. Both stay in the local log; here the line, and the tail, read
-    /// "[left out]". The app's own note on a server's capped output stays. Older log lines have the same shape.
+    /// "[left out]". The app's own note on a server's capped output stays. Older log lines have the same shape. A log over
+    /// the size read is its last part, which can begin inside an entry, in a line or a tail without the mark it is found by:
+    /// what comes before the first whole entry is dropped, so no later scrub sees it either. A whole file begins with one.
     /// </summary>
     internal static string WithoutStandardError(string log)
     {
         var lines = log.Split('\n');
         var kept = new List<string>(lines.Length);
-        var inTail = false;
+        var inTail = true;
         foreach (var raw in lines)
         {
             var line = raw.EndsWith('\r') ? raw[..^1] : raw;

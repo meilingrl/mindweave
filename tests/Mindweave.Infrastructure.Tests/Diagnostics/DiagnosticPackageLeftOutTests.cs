@@ -143,19 +143,67 @@ public sealed class DiagnosticPackageLeftOutTests : IDisposable
             await Assert.ThrowsAsync<McpServerException>(() => manager.StartAsync(broken.Id, Ct));
         }
 
+        // The library adds the server's last lines to the start's reason only if it saw the process exit before it saw the
+        // output end, which in a warm test process it mostly does not; the tail's cut is checked on a written log below.
         var local = string.Concat(Directory.GetFiles(h.Paths.LogDirectory).Select(File.ReadAllText));
         Assert.Contains("MCP server notes (stderr): call echo: " + Marker, local, StringComparison.Ordinal);
-        Assert.Contains("stderr tail:", local, StringComparison.OrdinalIgnoreCase);
 
         var entries = Read(await SaveAsync(h, new DiagnosticChoice()));
 
-        var logs = string.Concat(entries.Where(e => e.Key.StartsWith("logs/", StringComparison.Ordinal)).Select(e => e.Value));
-        Assert.Contains("MCP server notes (stderr): [left out]", logs, StringComparison.Ordinal);
-        Assert.Contains("MCP server broken could not start", logs, StringComparison.Ordinal);
         foreach (var (name, text) in entries)
         {
             Assert.False(text.Contains(Marker, StringComparison.Ordinal), $"{name} holds conversation text:\n{text}");
             Assert.False(text.Contains(BrokenLine, StringComparison.Ordinal), $"{name} holds what a server wrote to standard error:\n{text}");
+        }
+
+        var logs = string.Concat(entries.Where(e => e.Key.StartsWith("logs/", StringComparison.Ordinal)).Select(e => e.Value));
+        Assert.Contains("MCP server notes (stderr): [left out]", logs, StringComparison.Ordinal);
+        Assert.Contains("MCP server broken could not start", logs, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The same for a day's log over the 8 MiB the package reads: its last 8 MiB can begin inside an entry, in a server's
+    /// line or in the rest of a failed start's tail, without the marks they are found by. Nothing before the first whole
+    /// entry leaves; a whole tail after it leaves as "[left out]".
+    /// </summary>
+    [Fact]
+    public async Task A_log_cut_to_its_last_8_MiB_leaves_out_server_text_from_before_its_first_whole_entry()
+    {
+        const string Marker = "MARK-CUT";
+        const string Manager = "Mindweave.Application.Tools.Mcp.McpServerManager: ";
+        const string Exited = "MCP server process exited unexpectedly (exit code: 3)";
+        const string Later = "2026-12-01T09:00:00.000Z INF test: a later entry ";
+        await using var h = await ChatHarness.StartAsync();
+        Directory.CreateDirectory(h.Paths.LogDirectory);
+
+        // Cut inside a line a server wrote to standard error; a whole failed start with its tail follows.
+        await WriteCutAsync(
+            "mindweave-20261201.log",
+            $"2026-12-01T08:00:00.000Z INF {Manager}MCP server ",
+            $"notes (stderr): call echo: {Marker} one\n"
+            + $"2026-12-01T08:00:01.000Z WRN {Manager}MCP server broken could not start: {Exited}\nServer's stderr tail:\nfatal: {Marker} two\n");
+
+        // Cut inside a failed start's tail, after its mark.
+        await WriteCutAsync(
+            "mindweave-20261202.log",
+            $"2026-12-02T08:00:00.000Z WRN {Manager}MCP server broken could not start: {Exited}\nServer's stderr tail:\nfatal: can",
+            $"not start {Marker} three\n{Marker} four\n");
+
+        var entries = Read(await SaveAsync(h, new DiagnosticChoice()));
+
+        foreach (var (name, text) in entries)
+        {
+            Assert.False(text.Contains(Marker, StringComparison.Ordinal), $"{name} holds what a server wrote to standard error:\n{text[..Math.Min(text.Length, 1000)]}");
+        }
+
+        Assert.StartsWith($"2026-12-01T08:00:01.000Z WRN {Manager}MCP server broken could not start: {Exited}\nServer's stderr tail: [left out]\n{Later}", entries["logs/mindweave-20261201.log"], StringComparison.Ordinal);
+        Assert.StartsWith(Later, entries["logs/mindweave-20261202.log"], StringComparison.Ordinal);
+
+        // A log whose last 8 MiB start where after starts, and end with one long entry.
+        async Task WriteCutAsync(string file, string before, string after)
+        {
+            var fill = Infrastructure.Diagnostics.DiagnosticFacts.MaxLogBytes - Encoding.UTF8.GetByteCount(after + Later + "\n");
+            await File.WriteAllTextAsync(Path.Combine(h.Paths.LogDirectory, file), before + after + Later + new string('x', fill) + "\n", new UTF8Encoding(false), Ct);
         }
     }
 
