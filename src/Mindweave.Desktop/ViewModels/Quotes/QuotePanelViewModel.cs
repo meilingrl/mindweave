@@ -2,10 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Models;
 using Mindweave.Application.Quotes;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Models;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
@@ -25,8 +23,7 @@ public sealed record QuoteTarget(string Label, WorkspaceId Workspace, Conversati
 /// <summary>
 /// The panel the menu-bar item opens (requirements §10.11.1): the waiting quotes, numbered, each with its note and where it
 /// came from and each removable; one field for the question; and the target line. Sending puts the question there; the
-/// quotes it took stop waiting, and the main window comes to that conversation. With no model, the quotes are kept and Send
-/// is off, with the reason; a picture with no text is marked when the current model cannot view images.
+/// quotes it took stop waiting, and the main window comes to that conversation.
 /// </summary>
 public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQuotePictureSource
 {
@@ -34,43 +31,31 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
     private readonly ITextRecognizer? _recognizer;
     private readonly IPendingQuotes _pending;
     private readonly IConversations _conversations;
-    private readonly IModelSettings _models;
     private readonly Workbench _workbench;
     private readonly Action<WorkspaceId, ConversationId> _opened;
     private readonly IUiDispatcher _dispatcher;
     private bool _syncing;
-    private bool _seesImages = true;
-    private bool _disposed;
 
-    public QuotePanelViewModel(IPendingQuotes pending, IConversations conversations, IModelSettings models, Workbench workbench, IUiDispatcher dispatcher, Shortcut shortcut, Action<WorkspaceId, ConversationId> opened,
+    public QuotePanelViewModel(IPendingQuotes pending, IConversations conversations, Workbench workbench, IUiDispatcher dispatcher, Shortcut shortcut, Action<WorkspaceId, ConversationId> opened,
         Application.Resources.IResources? resources = null, ITextRecognizer? recognizer = null)
     {
         _resources = resources;
         _recognizer = recognizer;
         ArgumentNullException.ThrowIfNull(pending);
         ArgumentNullException.ThrowIfNull(conversations);
-        ArgumentNullException.ThrowIfNull(models);
         ArgumentNullException.ThrowIfNull(workbench);
         ArgumentNullException.ThrowIfNull(opened);
         _pending = pending;
         _conversations = conversations;
-        _models = models;
         _workbench = workbench;
         _opened = opened;
         _dispatcher = dispatcher;
         EmptyText = UiText.QuotePanelEmpty(shortcut);
-        ModelNote = new ModelConnectionNote(models, conversations, dispatcher);
-        ModelNote.PropertyChanged += OnModelNoteChanged;
         Targets = [.. TargetsNow()];
         Target = Targets.Count > 0 ? Targets[0] : null;
         Load();
         _pending.Changed += OnPendingChanged;
-        _conversations.ModelChanged += OnModelChanged;
-        _ = ReadImagesAsync();
     }
-
-    /// <summary>No model is connected: the quotes are kept, and Send is off with this note as the reason.</summary>
-    public ModelConnectionNote ModelNote { get; }
 
     public ObservableCollection<ComposerQuote> Quotes { get; } = [];
 
@@ -115,14 +100,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
             CancellationToken.None);
     }
 
-    public void Dispose()
-    {
-        _disposed = true;
-        _pending.Changed -= OnPendingChanged;
-        _conversations.ModelChanged -= OnModelChanged;
-        ModelNote.PropertyChanged -= OnModelNoteChanged;
-        ModelNote.Dispose();
-    }
+    public void Dispose() => _pending.Changed -= OnPendingChanged;
 
     /// <summary>
     /// A screenshot pasted into the panel (requirements §10.11.1: the way to quote a picture when the screen recording
@@ -148,7 +126,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         };
     }
 
-    private bool CanSend() => HasQuotes && Target is not null && !IsSending && !ModelNote.IsShown;
+    private bool CanSend() => HasQuotes && Target is not null && !IsSending;
 
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
@@ -217,7 +195,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
             foreach (var quote in _pending.Quotes)
             {
                 var note = written.TryGetValue((quote.Text, quote.From, quote.Picture?.Resource), out var kept) ? kept : quote.Note;
-                Quotes.Add(new ComposerQuote(quote with { Note = note }, Remove) { ModelSeesImages = _seesImages });
+                Quotes.Add(new ComposerQuote(quote with { Note = note }, Remove));
             }
         }
         finally
@@ -244,39 +222,6 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         if (!await _pending.ChangeAsync(now => PendingQuotes.Without(now, [gone]), CancellationToken.None))
         {
             Notice = UiText.QuoteNotSaved;
-        }
-    }
-
-    private void OnModelNoteChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => SendCommand.NotifyCanExecuteChanged();
-
-    // Raised on whichever thread saved the settings.
-    private void OnModelChanged(object? sender, EventArgs e) => _dispatcher.Post(() => _ = ReadImagesAsync());
-
-    /// <summary>Whether the current model can view images, for the mark on a picture with no text.</summary>
-    private async Task ReadImagesAsync()
-    {
-        bool sees;
-        try
-        {
-            sees = await _models.ActiveModelHasAsync(ModelCapability.ImageInput, CancellationToken.None);
-        }
-#pragma warning disable CA1031 // A mark: when the settings cannot be read, sending says what is wrong.
-        catch (Exception swallowed)
-#pragma warning restore CA1031
-        {
-            DesktopLog.Swallowed(swallowed);
-            sees = true;
-        }
-
-        if (_disposed)
-        {
-            return;
-        }
-
-        _seesImages = sees;
-        foreach (var quote in Quotes)
-        {
-            quote.ModelSeesImages = sees;
         }
     }
 

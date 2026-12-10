@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Resources;
 using Mindweave.Application.Quotes;
@@ -285,8 +284,7 @@ internal sealed class OutsideQuoting : IDisposable
 
         var workspace = view.GetRequiredService<Workbench>().CurrentWorkspace?.Id ?? default;
         var recognition = view.GetRequiredService<ITextRecognizer>().RecognizeAsync(png, CancellationToken.None);
-        var seesImages = view.GetRequiredService<IModelSettings>().ActiveModelHasAsync(Core.Models.ModelCapability.ImageInput, CancellationToken.None);
-        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, seesImages, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
+        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
     }
 
     private async Task CaptureQuietlyAsync()
@@ -337,7 +335,6 @@ internal sealed class OutsideQuoting : IDisposable
         var panel = new QuotePanelViewModel(
             view.GetRequiredService<IPendingQuotes>(),
             view.GetRequiredService<IConversations>(),
-            view.GetRequiredService<IModelSettings>(),
             view.GetRequiredService<Workbench>(),
             view.GetRequiredService<IUiDispatcher>(),
             Shortcut,

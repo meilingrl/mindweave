@@ -248,57 +248,6 @@ public partial class OutsideQuoteUiTests
         Assert.Equal("屏幕图片 [1]", page.Composer.Viewer.Title);
     }
 
-    /// <summary>
-    /// Requirements §10.11.1, in the conversation and for the AI 3: a picture with no recognized text, for a model that
-    /// cannot view images, is kept and marked as not sendable to it, with the reason, wherever it waits: the box, the panel
-    /// and the composer. A model that can view images takes the mark away.
-    /// </summary>
-    [AvaloniaFact]
-    public async Task A_picture_with_no_text_is_marked_as_not_sendable_to_a_model_that_cannot_view_images()
-    {
-        const string Mark = "当前模型不能查看图片，图片中也没有识别出文字，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。";
-        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
-        var (window, quoting) = await OpenAsync(app);
-        using var owned = quoting;
-        var page = await StartConversationAsync(app);
-        capture.Next = ScreenCapture.Of(Picture("~"));
-        recognizer.Text = string.Empty;
-
-        reader.Next = SelectionReading.Failed(SelectionFailure.NothingGiven, PreviewPdf);
-        shortcut.Press();
-        await UiWait.UntilAsync(() => quoting.Box is not null);
-        var box = quoting.Box!;
-        await UiWait.UntilAsync(() => Marks(box, Mark) == 1);
-        Screenshots.Capture(box, "quotes-outside-picture-box-not-sendable");
-        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        await UiWait.UntilAsync(() => quoting.Box is null);
-        Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes);
-
-        AskItem(quoting).Command!.Execute(null);
-        var panel = Assert.IsType<QuotePanelWindow>(quoting.Panel);
-        await UiWait.UntilAsync(() => Marks(panel, Mark) == 1);
-        Screenshots.Capture(panel, "quotes-outside-panel-picture-not-sendable");
-        panel.Close();
-
-        var offer = Assert.IsType<WaitingQuotesOffer>(page.Composer.Waiting);
-        await UiWait.UntilAsync(() => offer.IsShown);
-        await offer.AddCommand.ExecuteAsync(null);
-        await UiWait.UntilAsync(() => Marks(window, Mark) == 1);
-        Screenshots.Capture(window, "quotes-outside-composer-picture-not-sendable");
-
-        // Declared able to view images, the current model takes the picture: the mark goes.
-        var capabilities = Core.Models.ModelCapabilities.DefaultsFor(Core.Models.ChatProtocol.ChatCompletions) with { ImageInput = true };
-        await app.Services.GetRequiredService<Application.Models.ModelSettingsService>().SaveAsync(
-            new Application.Models.ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
-        await UiWait.UntilAsync(() => Marks(window, Mark) == 0);
-
-        static int Marks(Avalonia.Controls.Window root, string mark)
-        {
-            root.UpdateLayout();
-            return Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<Avalonia.Controls.TextBlock>().Count(t => t.IsEffectivelyVisible && t.Text == mark);
-        }
-    }
-
     private static QuotePictureImage? Thumbnail(Avalonia.Visual root) =>
         Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<QuotePictureImage>().FirstOrDefault(i => i.IsEffectivelyVisible);
 

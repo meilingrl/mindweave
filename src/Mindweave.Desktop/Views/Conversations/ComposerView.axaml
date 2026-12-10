@@ -60,9 +60,6 @@
                       <q:QuotePictureImage DataContext="{Binding Picture}" />
                     </Border>
                     <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
-                    <!-- A picture with no text, for a model that cannot view images: kept, and marked with the reason. -->
-                    <TextBlock Classes="warning" TextWrapping="Wrap" FontSize="12" Text="{Binding NotSendableReason}"
-                               IsVisible="{Binding IsNotSendable}" />
                     <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
                     <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
                              AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" />

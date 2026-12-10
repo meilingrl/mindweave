@@ -224,38 +224,6 @@ public partial class OutsideQuoteUiTests
         Screenshots.Capture(window, "quotes-outside-sent");
     }
 
-    /// <summary>Requirements §10.11.1, permissions and failures 5: with no model, quotes are kept and Send is off, with the reason.</summary>
-    [AvaloniaFact]
-    public async Task With_no_model_the_panel_keeps_the_quotes_and_send_is_off_with_the_reason()
-    {
-        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader));
-        var (_, quoting) = await OpenAsync(app, model: false);
-        using var owned = quoting;
-        await KeepAsync(quoting, shortcut, reader, "轨距 1435 毫米。", Safari);
-
-        AskItem(quoting).Command!.Execute(null);
-        var panel = Assert.IsType<QuotePanelWindow>(quoting.Panel);
-        var model = Assert.IsType<QuotePanelViewModel>(panel.DataContext);
-        model.Text = "为什么是这个数？";
-        await UiWait.UntilAsync(() => Reasons(panel).Count > 0);
-        Assert.False(Find<Button>(panel, "QuotePanelSend").IsEffectivelyEnabled);
-        Assert.Equal(["还没有连接模型，连接后才能提问。"], Reasons(panel));
-        Screenshots.Capture(panel, "quotes-outside-panel-no-model");
-        Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes);
-
-        // A model set up meanwhile turns Send on, and the reason goes.
-        await app.ConfigureModelAsync();
-        await UiWait.UntilAsync(() => Find<Button>(panel, "QuotePanelSend").IsEffectivelyEnabled);
-        Assert.Empty(Reasons(panel));
-
-        static List<string?> Reasons(Window panel)
-        {
-            panel.UpdateLayout();
-            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(panel).OfType<Avalonia.Controls.TextBlock>()
-                .Where(t => t.IsEffectivelyVisible && t.Text == "还没有连接模型，连接后才能提问。").Select(t => t.Text)];
-        }
-    }
-
     [AvaloniaFact]
     public async Task The_panel_can_ask_in_the_open_conversation_and_keeps_its_notes_when_closed()
     {
@@ -450,15 +418,11 @@ public partial class OutsideQuoteUiTests
         };
     }
 
-    private static async Task<(MainWindow Window, OutsideQuoting Quoting)> OpenAsync(DesktopHarness app, bool model = true)
+    private static async Task<(MainWindow Window, OutsideQuoting Quoting)> OpenAsync(DesktopHarness app)
     {
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车历史");
-        if (model)
-        {
-            await app.ConfigureModelAsync();
-        }
-
+        await app.ConfigureModelAsync();
         window.UpdateLayout();
         var quoting = new OutsideQuoting(() => app.Services, window.BringToFront);
         quoting.Ready();

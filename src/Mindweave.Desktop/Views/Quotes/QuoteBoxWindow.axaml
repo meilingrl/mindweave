@@ -36,9 +36,6 @@
             <TextBlock Name="QuoteBoxPictureSource" Classes="quote-source" Text="{Binding SourceLine}" />
           </StackPanel>
         </Border>
-        <!-- No text, and the current model cannot view images: kept all the same, and marked with the reason. -->
-        <TextBlock Name="QuoteBoxNotSendable" Classes="warning" TextWrapping="Wrap" FontSize="12" Text="{Binding NotSendableReason}"
-                   IsVisible="{Binding NotSendableReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
 
       <StackPanel Spacing="8" IsVisible="{Binding Keeps}">

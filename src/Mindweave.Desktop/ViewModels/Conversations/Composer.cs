@@ -107,7 +107,6 @@ public sealed partial class Composer : ViewModelBase
 
     private ComposerQuote Track(ComposerQuote quote)
     {
-        quote.ModelSeesImages = ModelSeesImages;
         quote.PropertyChanged += OnQuoteChanged;
         return quote;
     }
