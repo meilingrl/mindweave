@@ -128,7 +128,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 1. Select text in any application and press the hotkey. A small box appears near the pointer with the quote and a note field. Enter keeps the quote (the note may be empty); Esc discards it. The box then goes away.
 2. If there is no selection, or the application does not give it, the hotkey goes straight to the rectangle: drag it on the screen where the pointer is. The picture becomes a quote, with the same box.
 3. A picture is also read into text on the machine by the system's text recognition. The picture and the text are both kept.
-4. Each quote records where it came from: the application's name and the window's title. Both are shown under the quote and sent with it.
+4. Each quote records where it came from: the application's name and the window's title. Both are shown under the quote and sent with it. For a picture they are those of the window in front at the press, which the rectangle need not cover: the box shows them with an action that clears them before keeping. A cleared picture, or one taken with no application in front, is kept as from the screen; a pasted screenshot is kept as from the clipboard. Such a picture reads as a screen picture with no application in the box, the panel, the composer, a sent question, what the model is told and a share (requirements v0.63).
 5. Kept quotes wait in Mindweave's menu-bar item, which shows how many there are. They survive quitting.
 
 **Collecting inside.** A selection in an answer offers "quote" beside the branch action. The passage joins the list of that conversation's composer and can have a note.
