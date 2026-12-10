@@ -75,7 +75,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     }
 
     private QuoteBoxViewModel(byte[] picture, Task<string> recognition, Task<bool> seesImages, WorkspaceId workspace, IPendingQuotes quotes)
-        : this(QuoteBoxKind.Picture, null, PictureSource.Screen)
+        : this(QuoteBoxKind.Picture, null, ScreenSource.Current)
     {
         _picture = picture;
         _recognition = recognition;
@@ -96,7 +96,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     /// <summary>
     /// The box for a picture taken from the screen: shown at once, with its text once recognized. Return keeps it in
     /// <paramref name="workspace"/> (the one in use), after the recognition has finished, as from the screen
-    /// (<see cref="PictureSource"/>). <paramref name="seesImages"/> is whether the current model can view images: a picture
+    /// (<see cref="ScreenSource"/>). <paramref name="seesImages"/> is whether the current model can view images: a picture
     /// with no text is then kept but marked as not sendable to it.
     /// </summary>
     public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, Task<bool> seesImages, WorkspaceId workspace, IPendingQuotes quotes)

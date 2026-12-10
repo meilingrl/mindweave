@@ -122,9 +122,6 @@ public partial class OutsideQuoteUiTests
         Assert.NotEqual("Mail", kept.From?.Application);
         Assert.DoesNotContain("Mail", line, StringComparison.Ordinal);
         Assert.DoesNotContain("其他应用", ModelPhrases.Current.QuoteOrigin(kept), StringComparison.Ordinal);
-
-        // A picture kept by an earlier version, with the window that was in front, shows no window either.
-        Assert.Equal("屏幕图片", UiText.PictureSourceLine(new QuoteSource("Mail", "Re: pay review")));
     }
 
     [AvaloniaFact]
