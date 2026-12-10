@@ -97,7 +97,7 @@ It extends sharing-import.md §2. Everything is matched by identity; what is her
 - The same copy imported again adds nothing and numbers nothing anew.
 - A received conversation is read-only everywhere, so a copy can only bring more of it, never two lines.
 
-**Branches** are matched by the identity of their conversation and arrive with their source as stored. Their context is built from the sources, as in sharing-import.md §2.
+**Branches** are matched by the identity of their conversation and arrive with their source as stored. Their context is built from the sources, as in sharing-import.md §2. A branch of the user's own without a source is a continuation of a parent with nothing standing: it has what that parent has above it, as data-model.md says; of a received parent, nothing of any ancestor.
 
 **Attachments and other stored material** are matched by identity, and their originals by content hash.
 

@@ -75,22 +75,11 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
                 SqliteConversationStore.InsertConversation(connection, transaction, conversation);
 
                 // It leaves from the last message that stands: a turn taken back is no longer sent (§6.2), so the range ends
-                // before it. With nothing of the parent standing it leaves from no message and takes the parent's frozen
-                // ranges, with nothing of the parent: it has what the parent has above it. An empty received one gives
-                // nothing, as asking in it does (decision I4).
+                // before it.
                 var standing = ConversationRules.Standing(messages);
                 if (standing.Count == 0)
                 {
-                    if (SqliteImportStore.IsReceived(connection, transaction, parent))
-                    {
-                        InsertWithoutSource(connection, transaction, child, parent, at);
-                        return conversation;
-                    }
-
-                    connection.Execute(transaction,
-                        "INSERT INTO branch_source (child_id, parent_id, created_at) VALUES ($child, $parent, $at);",
-                        ("$child", child.ToString()), ("$parent", parent.ToString()), ("$at", at.Ms()));
-                    InsertRanges(connection, transaction, child, BranchRules.RangesForChild(parent, ReadRanges(connection, transaction, parent), BranchContextRange.Nothing));
+                    InsertContinuationOfNothing(connection, transaction, child, parent, at);
                     return conversation;
                 }
 
@@ -102,6 +91,25 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
                 return conversation;
             },
             cancellationToken);
+
+    /// <summary>
+    /// Makes a stored conversation a continuation of a parent with nothing standing: it leaves from no message and takes the
+    /// parent's frozen ranges, with nothing of the parent, so it has what the parent has above it. Of an empty received
+    /// parent it has nothing of any ancestor, as asking in it does (decision I4).
+    /// </summary>
+    internal static void InsertContinuationOfNothing(SqliteConnection connection, SqliteTransaction transaction, ConversationId child, ConversationId parent, DateTimeOffset at)
+    {
+        if (SqliteImportStore.IsReceived(connection, transaction, parent))
+        {
+            InsertWithoutSource(connection, transaction, child, parent, at);
+            return;
+        }
+
+        connection.Execute(transaction,
+            "INSERT INTO branch_source (child_id, parent_id, created_at) VALUES ($child, $parent, $at);",
+            ("$child", child.ToString()), ("$parent", parent.ToString()), ("$at", at.Ms()));
+        InsertRanges(connection, transaction, child, BranchRules.RangesForChild(parent, ReadRanges(connection, transaction, parent), BranchContextRange.Nothing));
+    }
 
     /// <summary>Makes a stored conversation a branch that left from no message: its parent only, and nothing of any ancestor.</summary>
     internal static void InsertWithoutSource(SqliteConnection connection, SqliteTransaction transaction, ConversationId child, ConversationId parent, DateTimeOffset at)

@@ -408,6 +408,14 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
 
             var child = plan.Conversation.Id;
             var source = plan.Conversation.Content!.Source;
+            if (source is null && plan.Conversation.Received is null)
+            {
+                // The user's own branch that left from no message continues a parent with nothing standing: it has what the
+                // parent has above it, as 新建分支 made it (data-model.md).
+                SqliteBranchStore.InsertContinuationOfNothing(connection, transaction, child, parent, plan.Conversation.StartedAt);
+                return;
+            }
+
             var seq = source is null ? null : SeqOf(parent, source);
             if (seq is null)
             {

@@ -202,6 +202,26 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(Document(first, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
     }
 
+    /// <summary>
+    /// 新建分支 of a branch with nothing standing leaves from no message and has what the branch has above it (data-model.md);
+    /// it arrives with that context, not as a branch that may use nothing of any ancestor.
+    /// </summary>
+    [Fact]
+    public async Task A_continuation_of_a_branch_with_nothing_standing_arrives_with_its_context()
+    {
+        await using var a = await ChatHarness.StartAsync(model: ToolModel);
+        var (root, answer) = await a.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await a.BranchAsync(root, answer, "火车");
+        var child = (await a.Conversations.ContinueInBranchAsync(branch, Ct)).Child;
+        await AskAsync(a, child, "三", "答");
+        var saved = await SaveAsync(a, "a");
+
+        await using var b = await ChatHarness.StartAsync(model: ToolModel);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, saved), Ct)).Status);
+
+        Assert.Equal(await RangesAsync(a, child), await RangesAsync(b, child));
+    }
+
     /// <summary>Scenario 6: more questions, a new branch and a new attachment on the first device; a later backup adds only these.</summary>
     [Fact]
     public async Task A_later_backup_adds_only_what_is_new()
