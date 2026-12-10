@@ -30,13 +30,30 @@ public sealed class MemoryCredentialStore : ICredentialStore
     /// </summary>
     public Func<Task>? WhileWriting { get; set; }
 
+    /// <summary>
+    /// What the user does while a read waits, before it answers: a keychain prompt answered after something else is done
+    /// (within the store's time limit).
+    /// </summary>
+    public Func<Task>? WhileReading { get; set; }
+
     /// <summary>How many times the items were listed.</summary>
     public int Listed { get; private set; }
 
     public Task<string?> ReadAsync(string reference, CancellationToken cancellationToken)
     {
         ThrowIfUnavailable();
-        return Hangs ? new TaskCompletionSource<string?>().Task : Task.FromResult(Items.GetValueOrDefault(reference));
+        if (Hangs)
+        {
+            return new TaskCompletionSource<string?>().Task;
+        }
+
+        return WhileReading is { } meanwhile ? ReadAfterAsync(meanwhile(), reference) : Task.FromResult(Items.GetValueOrDefault(reference));
+    }
+
+    private async Task<string?> ReadAfterAsync(Task meanwhile, string reference)
+    {
+        await meanwhile.ConfigureAwait(false);
+        return Items.GetValueOrDefault(reference);
     }
 
     public Task WriteAsync(string reference, string secret, CancellationToken cancellationToken)

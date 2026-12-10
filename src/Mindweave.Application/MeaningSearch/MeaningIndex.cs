@@ -91,11 +91,11 @@ public sealed class MeaningIndexOptions
 /// deleted first, with those of content no longer searched (a question taken back, a summary's earlier version); with no
 /// model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
 /// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
-/// first, so a pass that finds it changed sends nothing more to the model it started with and begins again. A request the
-/// service refuses for its text (too long, filtered, a vector that cannot be used) is sent again one text at a time, and the
-/// content whose text it refuses is set aside for this run of the app, so it does not stop the content behind it; but when
-/// nothing in a pass is taken, the service is refusing everything and building pauses. New content is added when work ends
-/// (an answer, a summary) and in a periodic look.
+/// first and again once its key is read, so a pass that finds it changed sends nothing more to the model it started with and
+/// begins again. A request the service refuses for its text (too long, filtered, a vector that cannot be used) is sent again
+/// one text at a time, and the content whose text it refuses is set aside for this run of the app, so it does not stop the
+/// content behind it; but when nothing in a pass is taken, the service is refusing everything and building pauses. New
+/// content is added when work ends (an answer, a summary) and in a periodic look.
 /// </summary>
 public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 {
@@ -366,15 +366,24 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
                         GenerationPriority.Idle,
                         async slot =>
                         {
-                            // Each request reads the setting once it has its slot, after any wait for other work: the user may
-                            // have turned search by meaning off or chosen another model meanwhile (health check P8-1).
-                            if (await _models.GetSnapshotAsync(ModelRole.Embedding, slot).ConfigureAwait(false) != model)
+                            // Each request reads the setting once it has its slot, after any wait for other work, and again
+                            // once its key is read, just before it is sent: the key store can wait on the user (a keychain
+                            // prompt) for up to its time limit. The user may have turned search by meaning off or chosen
+                            // another model meanwhile (health check P8-1); nothing is sent then.
+                            if (!await StillChosenAsync(model, slot).ConfigureAwait(false))
                             {
                                 changed = true;
                                 return;
                             }
 
-                            vectors = await _requests.EmbedAsync(model, workspace, texts, slot).ConfigureAwait(false);
+                            var key = await _requests.ReadKeyAsync(model, slot).ConfigureAwait(false);
+                            if (!await StillChosenAsync(model, slot).ConfigureAwait(false))
+                            {
+                                changed = true;
+                                return;
+                            }
+
+                            vectors = await _requests.EmbedAsync(model, workspace, texts, key, slot).ConfigureAwait(false);
                         },
                         stop)
                     .ConfigureAwait(false);
@@ -408,6 +417,10 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
             }
         }
     }
+
+    /// <summary>The setting still names <paramref name="model"/>, its connection unchanged and its key not removed.</summary>
+    private async Task<bool> StillChosenAsync(ModelSnapshot model, CancellationToken stop) =>
+        await _models.GetSnapshotAsync(ModelRole.Embedding, stop).ConfigureAwait(false) == model;
 
     /// <summary>
     /// A failure that one text can cause while others pass: the text is too long for the model, a filter refused it, the service

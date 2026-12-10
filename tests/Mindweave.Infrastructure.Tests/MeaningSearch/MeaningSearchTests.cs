@@ -507,7 +507,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        await AddEmbeddingAsync(h, url: "https://embed.example/v1", key: "sk-embed");
+        var embedding = await AddEmbeddingAsync(h, url: "https://embed.example/v1", key: "sk-embed");
         var index = h.Create<MeaningIndex>(new MeaningIndexOptions { BuildAtStart = false, PiecesPerRound = 1 });
         try
         {
@@ -520,6 +520,16 @@ public class MeaningSearchTests
             await h.Models.SetEmbeddingAsync(null, Ct);
             gate.TrySetResult();
             await build;
+
+            Assert.Single(h.Embeddings.Requests);
+            Assert.Equal(MeaningIndexPhase.Off, index.State.Phase);
+
+            // Chosen again, the user chooses Off while a request's key is read (a keychain prompt answered after it): that
+            // request has not been sent, and it is not.
+            await h.Models.SetEmbeddingAsync(embedding.ModelConfigId, statedFor: "https://embed.example/v1", Ct);
+            h.Credentials.WhileReading = () => h.Models.SetEmbeddingAsync(null, Ct);
+            await index.BuildAsync(Ct);
+            h.Credentials.WhileReading = null;
 
             Assert.Single(h.Embeddings.Requests);
             Assert.Equal(MeaningIndexPhase.Off, index.State.Phase);
