@@ -464,7 +464,7 @@ public sealed partial class ModelSettingsService(
         // other models are written, and neither a failure there nor a cancellation skips it.
         foreach (var replaced in siblings.Select(m => m.CredentialRef).Where(r => r.Length > 0 && r != credentialRef).Distinct(StringComparer.Ordinal))
         {
-            await retired.RetireAsync(replaced, CancellationToken.None).ConfigureAwait(false);
+            await retired.RetireAsync(replaced).ConfigureAwait(false);
         }
 
         // The connection's other models share its name, address and key: they are written with it.

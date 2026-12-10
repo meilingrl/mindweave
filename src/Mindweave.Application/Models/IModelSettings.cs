@@ -94,9 +94,10 @@ public interface IModelSettings
     Task<int> RequestsUsingKeyAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// 移除密钥 (D2 §2.3): deletes the saved key; the connection then reads as not configured. While requests use the key it
-    /// is removed only with <paramref name="stopRequests"/>, which stops them first. Throws
-    /// <see cref="Credentials.CredentialUnavailableException"/> when the key store is locked; nothing changes then.
+    /// 移除密钥 (D2 §2.3): the connection stops naming the saved key and reads as not configured, then the key is deleted from
+    /// the system's key store. While requests use the key it is removed only with <paramref name="stopRequests"/>, which stops
+    /// them first. A key store that is locked or does not answer does not stop the removal: the key is left to the next
+    /// cleanup (D2 §2.6).
     /// </summary>
     Task<KeyRemoval> RemoveKeyAsync(bool stopRequests, CancellationToken cancellationToken);
 

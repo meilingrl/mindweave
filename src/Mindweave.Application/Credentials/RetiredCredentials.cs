@@ -29,22 +29,23 @@ public sealed partial class RetiredCredentials(
     /// <summary>
     /// Adds a reference that nothing new may use; it is deleted once no unfinished task holds it. The caller has dropped the
     /// reference already, so when storage refuses to keep it, it is kept in memory for the rest of the run and only logged: a
-    /// cleanup in this run still deletes the key, and the caller's own writes say whether storage works.
+    /// cleanup in this run still deletes the key, and the caller's own writes say whether storage works. It cannot be
+    /// canceled, for the same reason: a retire skipped would leave the key with nothing to delete it.
     /// </summary>
-    public async Task RetireAsync(string reference, CancellationToken cancellationToken)
+    public async Task RetireAsync(string reference)
     {
         if (string.IsNullOrEmpty(reference))
         {
             return;
         }
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            var retired = await settings.RetiredCredentialRefsAsync(cancellationToken).ConfigureAwait(false);
+            var retired = await settings.RetiredCredentialRefsAsync(CancellationToken.None).ConfigureAwait(false);
             if (!retired.Contains(reference))
             {
-                await settings.SetRetiredCredentialRefsAsync([.. retired, reference], cancellationToken).ConfigureAwait(false);
+                await settings.SetRetiredCredentialRefsAsync([.. retired, reference], CancellationToken.None).ConfigureAwait(false);
             }
         }
 #pragma warning disable CA1031 // Storage busy, full, read-only or closing: the reference is kept in memory instead.
@@ -52,11 +53,6 @@ public sealed partial class RetiredCredentials(
 #pragma warning restore CA1031
         {
             _unstored.Add(reference);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-
             LogRetireNotStored(logger, ex);
         }
         finally
@@ -85,7 +81,7 @@ public sealed partial class RetiredCredentials(
         catch (CredentialUnavailableException ex)
         {
             LogCleanupDeferred(logger, ex);
-            await RetireAsync(reference, CancellationToken.None).ConfigureAwait(false);
+            await RetireAsync(reference).ConfigureAwait(false);
         }
     }
 
