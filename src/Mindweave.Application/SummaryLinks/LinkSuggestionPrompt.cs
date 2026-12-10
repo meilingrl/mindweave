@@ -143,7 +143,10 @@ public static partial class LinkSuggestionPrompt
         [
             new ChatTurn(ChatRole.System, SystemPrompt()),
             new ChatTurn(ChatRole.User, UserText(input)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(LinkSuggestionInput input)

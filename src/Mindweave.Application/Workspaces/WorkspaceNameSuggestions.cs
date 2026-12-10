@@ -228,7 +228,10 @@ public static partial class WorkspaceNamePrompt
         [
             new ChatTurn(ChatRole.System, SystemPrompt),
             new ChatTurn(ChatRole.User, UserText(current, input)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(WorkspaceName current, WorkspaceNameInput input)

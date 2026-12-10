@@ -1,0 +1,49 @@
+using Mindweave.Application.Ai;
+using Mindweave.Core.Context;
+using static Mindweave.Application.Languages.Bilingual;
+
+namespace Mindweave.Application.Conversations;
+
+/// <summary>
+/// Local finding 1 (local servers review, 2026-12-10): a reasoning model can spend a request's whole output limit on
+/// reasoning and come back cut off with no text. Qwen3.5-4B on llama.cpp and LM Studio did so for every title at 1,024
+/// tokens and for half the context summaries. A request of the app's own (<see cref="ChatRequest.ForBackgroundWork"/>)
+/// that ends so is asked once more with more room; an answer and a summary are never changed.
+/// </summary>
+internal static class ReasoningRoom
+{
+    /// <summary>How much more the second request may ask for than the first.</summary>
+    internal const int Factor = 4;
+
+    /// <summary>The reason a request ended with nothing but reasoning, cut off at its limit.</summary>
+    internal static string Problem => T(
+        "The model spent its whole output limit on reasoning and wrote nothing; nothing was saved.",
+        "模型把输出上限全部用于思考，没有写出内容，未保存。");
+
+    /// <summary>
+    /// Whether a reply was cut off at its output limit (not filtered) with reasoning and no usable text: reasoning came in
+    /// its own field, or the text held only an unfinished inline <c>&lt;think&gt;</c> block.
+    /// </summary>
+    internal static bool SpentOnReasoning(ChatStreamEvent.Completed? completed, bool reasoned, string text, string output) =>
+        completed is { Truncated: true, Filtered: false } && output.Length == 0 && (reasoned || !string.IsNullOrWhiteSpace(text));
+
+    /// <summary>
+    /// The request again with a larger output limit: <see cref="Factor"/> times its limit and at least the
+    /// <see cref="ContextCompressor.SummaryOutputTokens"/> the summaries keep for reasoning models, within what the window
+    /// leaves beside the request's input. Null when the request is not background work, has no limit, or the window leaves
+    /// no more room than it had.
+    /// </summary>
+    internal static ChatRequest? WithMoreRoom(ChatRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!request.ForBackgroundWork || request.Model.MaxOutputTokens is not { } limit)
+        {
+            return null;
+        }
+
+        var budget = ContextBudget.For(request.Model with { MaxOutputTokens = null });
+        var room = budget.Capacity - budget.Margin - budget.Predict(ChatTurns.Estimate(request));
+        var larger = (int)Math.Min(room, Math.Max((long)limit * Factor, ContextCompressor.SummaryOutputTokens));
+        return larger > limit ? request with { Model = request.Model with { MaxOutputTokens = larger } } : null;
+    }
+}

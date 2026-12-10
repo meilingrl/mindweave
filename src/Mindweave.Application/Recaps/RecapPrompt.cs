@@ -191,7 +191,10 @@ public static partial class RecapPrompt
         [
             new ChatTurn(ChatRole.System, PromptLibrary.Get("recap")),
             new ChatTurn(ChatRole.User, UserText(input)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(RecapInput input)

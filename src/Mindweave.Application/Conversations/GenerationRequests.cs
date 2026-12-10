@@ -133,7 +133,7 @@ public sealed partial class GenerationRequests
                         var tokens = await _resources.SummarizeAsync(
                                 background.Task.Model,
                                 placement.Attachment,
-                                r => RequestCompleteTextAsync(background.Task.Id, r, background.Key, stop, attribution: background.Attribution, purpose: RequestPurpose.ResourceSummary),
+                                r => RequestCompleteTextAsync(background.Task.Id, r, background.Key, stop, attribution: background.Attribution, purpose: RequestPurpose.ResourceSummary, moreRoom: false),
                                 stop)
                             .ConfigureAwait(false);
                         candidates = [.. candidates.Select(c => c.Attachment.Resource == placement.Resource ? c with { SummaryTokens = tokens } : c)];
@@ -165,10 +165,21 @@ public sealed partial class GenerationRequests
     /// One request whose output the program uses directly: only a normal, non-empty finish counts (D-015); a cut-off
     /// output is never used. Returns the text, or null with the reason. The request is recorded for its task, or, for a
     /// request without a task row (<see cref="TransientWork"/>), for <paramref name="attribution"/>: without either,
-    /// <paramref name="record"/> false, nothing is recorded.
+    /// <paramref name="record"/> false, nothing is recorded. Background work that a reasoning model cut off before writing
+    /// anything is sent once more with more room when the window has it (<see cref="ReasoningRoom"/>), unless
+    /// <paramref name="moreRoom"/> is false: a caller that asks again itself.
     /// </summary>
     internal async Task<(string? Text, string? Problem)> RequestCompleteTextAsync(
-        GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null)
+        GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null, bool moreRoom = true)
+    {
+        var (text, problem) = await AttemptCompleteTextAsync(task, request, apiKey, record, attribution, purpose, stop).ConfigureAwait(false);
+        return moreRoom && problem == ReasoningRoom.Problem && ReasoningRoom.WithMoreRoom(request) is { } larger
+            ? await AttemptCompleteTextAsync(task, larger, apiKey, record, attribution, purpose, stop).ConfigureAwait(false)
+            : (text, problem);
+    }
+
+    private async Task<(string? Text, string? Problem)> AttemptCompleteTextAsync(
+        GenerationTaskId task, ChatRequest request, string apiKey, bool record, RequestAttribution? attribution, string? purpose, CancellationToken stop)
     {
         if (!_health.TryAdmit())
         {
@@ -178,6 +189,7 @@ public sealed partial class GenerationRequests
         var trace = attribution is null ? new RequestTrace(task, _clock, request, purpose) : new RequestTrace(attribution, _clock, request, purpose);
         record = record || attribution is not null;
         var text = new System.Text.StringBuilder();
+        var reasoned = false;
         ChatStreamEvent.Completed? completed = null;
         try
         {
@@ -187,6 +199,10 @@ public sealed partial class GenerationRequests
                 if (item is ChatStreamEvent.TextDelta delta)
                 {
                     text.Append(delta.Text);
+                }
+                else if (item is ChatStreamEvent.ReasoningDelta)
+                {
+                    reasoned = true;
                 }
                 else if (item is ChatStreamEvent.Completed done)
                 {
@@ -217,6 +233,7 @@ public sealed partial class GenerationRequests
         var output = ConversationRules.WithoutInlineReasoning(text.ToString());
         var problem = completed is null ? T("The answer stream did not end normally.", "回答流未正常结束。")
             : completed.Filtered ? FilteredProblem
+            : ReasoningRoom.SpentOnReasoning(completed, reasoned, text.ToString(), output) ? ReasoningRoom.Problem
             : completed.Truncated ? T("The output was cut off at its limit; nothing was saved.", "输出达到上限被截断，未保存。")
             : output.Length == 0 ? T("The service returned empty content.", "服务返回了空内容。")
             : null;

@@ -102,6 +102,14 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     /// the tools before them are included); others ignore them. Null or empty: none.
     /// </summary>
     public IReadOnlyList<int>? CachePoints { get; init; }
+
+    /// <summary>
+    /// The app's own request, not an answer: one of the purposes that go to the model for background work (architecture
+    /// §7.5: titles and names, compression, attachment digests, recommendations and extend, link suggestions, recaps). One
+    /// that a reasoning model cut off at its limit before writing anything is asked once more with more room (local
+    /// finding 1, 2026-12-10). False for an answer and a summary.
+    /// </summary>
+    public bool ForBackgroundWork { get; init; }
 }
 
 public abstract record ChatStreamEvent

@@ -15,6 +15,7 @@ Basis: the user's plan of 2026-11-20, step 1 (how reasoning is presented and how
 | Not saved | Not written to the database and not put into the answer's blocks, so it does not go into branches, summaries, titles, context, exports or sharing; no migration needed. Cleared when the answer ends |
 | Sending back | R10 is unchanged: within the same run it is sent back to the service with the tool calls (in Chat Completions, in the field it came in: `reasoning_content`, or `reasoning`), regardless of display |
 | Switching pages | When the user leaves while an answer is in progress and comes back, the reasoning received so far is still read from `LiveAnswer` |
+| Background work | A request of the app's own (`ChatRequest.ForBackgroundWork`: titles and names, compression, attachment digests, recommendations and extend, link suggestions, recaps) never shows its reasoning. One that a reasoning model cut off at its limit with reasoning and no text is sent once more with a larger limit: four times its limit and at least 16,384, within what the window leaves beside its input, and only when that is more than it had (`ReasoningRoom`; local finding 1, 2026-12-10). Compression and digests, which already ask once more after a cut-off, ask that time with the larger limit. Answers and summaries are never asked again; a summary that ends so says why |
 
 ## 2. One set of statuses
 

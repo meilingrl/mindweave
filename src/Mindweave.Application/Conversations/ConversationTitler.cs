@@ -138,7 +138,10 @@ internal sealed partial class ConversationTitler
         [
             new ChatTurn(ChatRole.System, PromptLibrary.Get("title")),
             new ChatTurn(ChatRole.User, T($"Question: {asked}\n\nStart of the answer: {excerpt}", $"提问：{asked}\n\n回答开头：{excerpt}")),
-        ]))).ConfigureAwait(false);
+        ])
+        {
+            ForBackgroundWork = true,
+        })).ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Automatic title for {ConversationId} not scheduled")]

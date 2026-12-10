@@ -167,7 +167,10 @@ public static partial class RecommendationPrompt
         [
             new ChatTurn(ChatRole.System, SystemPrompt(ask)),
             new ChatTurn(ChatRole.User, UserText(input)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(RecommendationInput input)
