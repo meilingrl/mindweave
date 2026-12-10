@@ -8,6 +8,7 @@ The second number rises when a capability is finished and on by default, and the
 
 | Version | Dates | What the phase delivered | Where to read |
 | --- | --- | --- | --- |
+| 0.9.0 | 2026-12-06 to 12-08 | The first stable, complete and optimized version: search by meaning; ask from anywhere on Windows; return and review increments 4 and 5 (Extend, a summary with branches); charts drawn from Mermaid; zoom and text size; tuning with measured performance, the agent with real services, contrast, the interface's Chinese font and dialogs as views of their own | The sections below |
 | 0.8.0 | 2026-12-03 to 12-06 | Ask from anywhere on macOS: quotes in the input box, quoting from other applications with ⌃⌥Q, pictures of the screen with recognized text; return and review increments 1 to 3 and recaps for the conversations you acted on; collapsing branches in the sidebar; taking a question back; the details of a dot; message actions on hover | The sections below |
 | 0.7.0 | 2026-11-23 to 12-03 | Sharing a thinking path: shares with structure only or with content, importing them, the manual backup that joins two folders by time; security, diagnostics and upkeep; reply quality; several connections and prompt caching; the health check before 0.7.0 | The sections below |
 | 0.6.0 | 2026-11-22 to 11-23 | The network of every conversation: every conversation a dot, the spatial view and the timeline, places kept | The sections below and the dated entries |
@@ -18,6 +19,20 @@ The second number rises when a capability is finished and on by default, and the
 | 0.1.0 | 2026-10-25 to 10-28 | The core product, stages S0–S6: storage, real chat, branching and return, context budget and compression, summaries and versions, the summary network | [Stage reports](history/design/stage-reports.md) |
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
+
+## 0.9.1 · 2026-12-10
+
+- Fixed tables whose rows showed one column to the right: after a cell with an unmatched `[`, as `[26][27]` leaves one, every later row got an empty first cell. The cause was in Markdig 1.1.2, which LiveMarkdown asks for; Markdig is now 1.3.0, the first version without it. Streaming and finished answers, summaries and the share page all read tables through it
+- Try: ask for a table in which one cell cites two sources side by side, such as `[1][2]`; the rows below it stay in their columns
+- Not verified: the table was not looked at in the running app, only its parsed cells in tests; a reading position or highlight saved inside a table that used to be shifted may not restore; Linux and Windows, until CI runs on this push. Three full suites on 2026-12-09 each ended on a hung desktop test, a different one each time, with the Mac at load 17 to 32; the fourth, on 2026-12-10 from a clean build, passed
+
+## 0.9.0 · 2026-12-08
+
+0.8.x is finished: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5 (Extend, and a summary with its branches), charts drawn from Mermaid, zoom and text size, and the tuning (measured performance on large data, the agent tuned with real services, contrast, the interface's Chinese font, dialogs as views of their own). 0.9.x builds and releases only, and ends in 1.0.0.
+
+- Documents: the version is 0.9.0, called by you; STATUS.md's roadmap moves to its fourth stage, build and release, with the 0.8.x dispatcher's handover
+- Try: Settings shows 0.9.0
+- Not verified: the full suite was not run again, since only documents and the version changed (0.8.24's full run covers the same code); the not-verified lines of 0.8.3 to 0.8.25 in STATUS.md
 
 ## 0.8.25 · 2026-12-08
 
