@@ -152,6 +152,12 @@ public class PagePassagesTests
         Assert.Contains("设计寿命为 9 年", excerpt, StringComparison.Ordinal);
         Assert.True(TokenEstimator.Estimate(excerpt) <= Size);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), watch.Elapsed.ToString());
+
+        // English is cut at a sentence end too: here a cut at exactly 400 tokens would fall in "design life i|s nine years".
+        var english = "[1] Annual report\n" + string.Concat(Enumerable.Range(1, 120).Select(n => n == 66
+            ? "The Qingluan-7 weather satellite entered service this year after a long test campaign in orbit, and its design life is nine years. "
+            : string.Create(CultureInfo.InvariantCulture, $"At meeting {n:D3} the institute reviewed the progress of the last stage and set the priorities of the next one. ")));
+        Assert.Contains("its design life is nine years.", PagePassages.Select(english, ["What is the design life of Qingluan-7?"], Size), StringComparison.Ordinal);
     }
 
     [Fact]

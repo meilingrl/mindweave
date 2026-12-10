@@ -117,6 +117,16 @@ public sealed class ResourceStoreTests
         }
 
         Assert.Equal(ResourceCreateStatus.TooLarge, (await h.ResourceService.CreateFromFileAsync(h.Workspace, null, large, Ct)).Status);
+
+        // An image has its own, lower limit (§10.4.3): refused on length, from a file and from the clipboard.
+        var largeImage = Path.Combine(h.DataDirectory, "large.png");
+        await using (var stream = File.Create(largeImage))
+        {
+            stream.SetLength(ResourceLimits.MaxImageBytes + 1);
+        }
+
+        Assert.Equal(ResourceCreateStatus.TooLarge, (await h.ResourceService.CreateFromFileAsync(h.Workspace, null, largeImage, Ct)).Status);
+        Assert.Equal(ResourceCreateStatus.TooLarge, (await h.ResourceService.AttachImageAsync(DraftSlot.NewExploration(h.Workspace), new byte[ResourceLimits.MaxImageBytes + 1], null, Ct)).Status);
         Assert.Equal(6, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM resource;"), Ct));
     }
 

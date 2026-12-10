@@ -150,6 +150,8 @@ public class MeaningSearchTests
             c => c.Scalar<long>(null, "SELECT count(*) FROM ai_request WHERE kind = 'embedding' AND workspace_id = $ws AND outcome = 'completed';", ("$ws", h.Workspace.ToString())),
             CancellationToken.None);
         Assert.Equal(sent, recorded);
+        var report = await h.Get<Application.Statistics.IUsageStatistics>().LoadAsync(null, Application.Statistics.UsagePeriod.Daily, Ct);
+        Assert.Contains(report.Usage.ByPurpose, p => p.Purpose == Application.Statistics.UsagePurpose.MeaningSearch && p.Counts.Input > 0 && p.Counts.Requests > 0);
     }
 
     [Fact]
@@ -445,18 +447,5 @@ public class MeaningSearchTests
         await h.WaitForAnswerAsync(sent.Answer!.Value);
         Assert.Null(await build);
         Assert.NotEmpty(h.Embeddings.Requests);
-    }
-
-    [Fact]
-    public async Task The_statistics_count_the_requests_under_search_by_meaning()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        await AddEmbeddingAsync(h);
-        await BuiltAsync(h);
-
-        var report = await h.Get<Application.Statistics.IUsageStatistics>().LoadAsync(null, Application.Statistics.UsagePeriod.Daily, Ct);
-
-        Assert.Contains(report.Usage.ByPurpose, p => p.Purpose == Application.Statistics.UsagePurpose.MeaningSearch && p.Counts.Input > 0 && p.Counts.Requests > 0);
     }
 }

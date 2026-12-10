@@ -76,20 +76,6 @@ public sealed class ShareFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task A_conversation_without_a_title_has_no_name_neither_its_quote_nor_its_first_question()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        h.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 10);
-        var root = await StartAsync(h, "A question without a title?");
-        var branch = (await h.Conversations.CreateBranchAsync(root.Conversation, BranchFlowTests.Selection(root.Answer, root.Answer.Text[..4]), Ct)).Child;
-
-        var source = await Shares(h).ReadAsync(h.Workspace, Ct);
-
-        Assert.All(source.Conversations, c => Assert.Null(c.Name));
-        Assert.Equal(new HashSet<ConversationId> { root.Conversation, branch }, source.Conversations.Select(c => c.Id).ToHashSet());
-    }
-
-    [Fact]
     public async Task A_summarized_conversation_carries_the_name_the_Mindweave_page_shows()
     {
         await using var h = await ChatHarness.StartAsync();

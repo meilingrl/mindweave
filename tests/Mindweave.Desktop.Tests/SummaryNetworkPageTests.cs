@@ -28,7 +28,14 @@ namespace Mindweave.Desktop.Tests;
 /// </summary>
 public class SummaryNetworkPageTests
 {
-    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+    /// <summary>
+    /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
+    /// repeat the light one; a canvas colour missing or not a brush in either theme is caught by
+    /// <see cref="SummaryNetworkCanvasTests.Every_canvas_colour_is_defined_as_a_brush_in_both_themes"/>, any other key by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<string> Themes =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
 
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]

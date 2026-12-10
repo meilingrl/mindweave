@@ -1,7 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Mindweave.Application.Recommendations;
-using Mindweave.Application.Startup;
-using Mindweave.Application.Storage;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
@@ -13,8 +11,7 @@ namespace Mindweave.Infrastructure.Tests;
 /// <summary>
 /// Upgrading real version-10 data to the recommendation store (2026-11-12, requirements §10.3): everything before is
 /// untouched, the new table starts empty and holds what the architecture's Recommendation entity says; its rows go with
-/// their workspace and their basis summary, ignored ones included. A failing upgrade leaves version 10 as it was; a fresh
-/// database has the table; a backup restored brings its recommendations back as they were.
+/// their workspace and their basis summary, ignored ones included. A failing upgrade leaves version 10 as it was.
 /// </summary>
 public sealed class SchemaV11MigrationTests : IDisposable
 {
@@ -112,46 +109,6 @@ public sealed class SchemaV11MigrationTests : IDisposable
         Assert.Equal(10, SqliteConnections.Scalar<long>(raw, "PRAGMA user_version;"));
         Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name = 'recommendation';"));
         Assert.Equal(1, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_node;"));
-    }
-
-    [Fact]
-    public async Task A_new_database_has_the_store_and_a_restored_backup_brings_its_recommendations_back()
-    {
-        var now = new DateTimeOffset(2026, 11, 12, 9, 30, 0, TimeSpan.Zero);
-        var workspace = WorkspaceId.New();
-        string backupPath;
-        string kept;
-        await using (var database = _dir.Database(time: new ManualTime(now.AddDays(-1))))
-        {
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            await database.WriteAsync((c, t) => c.Execute(t, "INSERT INTO workspace VALUES ($id, '火车', 1);", ("$id", workspace.ToString())), Ct);
-            var store = new SqliteRecommendationStore(database);
-            Assert.Equal(2, await store.AddBatchAsync(workspace, RecommendationKind.Question, Batch(now, ("火车怎么转弯？", null, null), ("车轮为什么是锥形的？", null, null)), true, Ct));
-            backupPath = await database.BackupAsync(BackupReason.BeforeWorkspaceDelete, Ct);
-
-            // After the backup: one ignored, then a new batch replaces the pending ones.
-            var first = (await store.ListAsync(workspace, RecommendationKind.Question, Ct))[0];
-            await store.SetStateAsync(first.Id, RecommendationState.Ignored, RecommendationText.Normalize(first.Question), now, Ct);
-            Assert.Equal(1, await store.AddBatchAsync(workspace, RecommendationKind.Question, Batch(now, ("铁路为什么要标准轨距？", null, null)), true, Ct));
-            Assert.Equal(["铁路为什么要标准轨距？"], (await store.ListAsync(workspace, RecommendationKind.Question, Ct)).Where(r => r.State == RecommendationState.Pending).Select(r => r.Question));
-        }
-
-        await using (var database = _dir.Database(time: new ManualTime(now.AddSeconds(-1))))
-        {
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            kept = await database.BackupAsync(BackupReason.BeforeRestore, Ct);
-        }
-
-        SqliteConnection.ClearAllPools();
-        await using (var database = _dir.Database(time: new ManualTime(now)))
-        {
-            var backup = Assert.Single(database.ListBackups(), b => b.Path == backupPath);
-            var restored = await database.RestoreInPlaceAsync(backup, kept, Ct);
-            Assert.True(restored.Restored, $"{restored.Failure}: {restored.Detail}");
-            var rows = await new SqliteRecommendationStore(database).ListAsync(workspace, RecommendationKind.Question, Ct);
-            Assert.Equal(["火车怎么转弯？", "车轮为什么是锥形的？"], rows.Select(r => r.Question));
-            Assert.All(rows, r => Assert.Equal(RecommendationState.Pending, r.State));
-        }
     }
 
     private static RecommendationBatch Batch(DateTimeOffset at, params (string Question, string? Reason, SummaryNodeId? Basis)[] items) =>

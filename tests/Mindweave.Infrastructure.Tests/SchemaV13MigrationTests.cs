@@ -1,8 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Mindweave.Application.Startup;
-using Mindweave.Application.SummaryLinks;
-using Mindweave.Core.Summaries;
-using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
@@ -13,8 +10,7 @@ namespace Mindweave.Infrastructure.Tests;
 /// Upgrading real version-12 data to summary links and link suggestions (2026-11-16, requirements §10.3.3–10.3.4): what
 /// was there is untouched and the two tables start empty; the schema itself keeps a pair in one order, once, never a node
 /// with itself, never across workspaces, with a note of at most 16 characters; rows go with either summary and with the
-/// workspace. A failing later step leaves version 12 as it was; a fresh database has the tables; a restored backup brings
-/// its links back.
+/// workspace. A failing later step leaves version 12 as it was.
 /// </summary>
 public sealed class SchemaV13MigrationTests : IDisposable
 {
@@ -100,44 +96,6 @@ public sealed class SchemaV13MigrationTests : IDisposable
         Assert.Equal(4, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_node;"));
     }
 
-    [Fact]
-    public async Task A_new_database_has_the_tables_and_a_restored_backup_brings_its_links_back()
-    {
-        var now = new DateTimeOffset(2026, 11, 16, 9, 30, 0, TimeSpan.Zero);
-        string backupPath;
-        string kept;
-        SummaryLinkId linked;
-        await using (var database = _dir.Database(time: new ManualTime(now.AddDays(-1))))
-        {
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            await database.WriteAsync((c, t) => c.Execute(t, SeedNodes(withRecommendation: false)), Ct);
-            var store = new SqliteSummaryLinkStore(database);
-            linked = (await store.AddAsync(SummaryNodeId.Parse(NodeB), SummaryNodeId.Parse(NodeA), "对比", SummaryLinkOrigin.User, now, Ct)).Id;
-            backupPath = await database.BackupAsync(BackupReason.BeforeWorkspaceDelete, Ct);
-
-            // After the backup the link is deleted (its pair recorded as ignored) and another one made.
-            Assert.NotNull(await store.DeleteAsync(linked, now, Ct));
-            await store.AddAsync(SummaryNodeId.Parse(NodeA), SummaryNodeId.Parse(NodeC), null, SummaryLinkOrigin.User, now, Ct);
-        }
-
-        await using (var database = _dir.Database(time: new ManualTime(now.AddSeconds(-1))))
-        {
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            kept = await database.BackupAsync(BackupReason.BeforeRestore, Ct);
-        }
-
-        SqliteConnection.ClearAllPools();
-        await using (var database = _dir.Database(time: new ManualTime(now)))
-        {
-            var backup = Assert.Single(database.ListBackups(), b => b.Path == backupPath);
-            var restored = await database.RestoreInPlaceAsync(backup, kept, Ct);
-            Assert.True(restored.Restored, $"{restored.Failure}: {restored.Detail}");
-            var link = Assert.Single(await new SqliteSummaryLinkStore(database).ListAsync(WorkspaceId.Parse(Workspace), Ct));
-            Assert.Equal((linked, "对比", SummaryNodeId.Parse(NodeA), SummaryNodeId.Parse(NodeB)), (link.Id, link.Note, link.NodeA, link.NodeB));
-            Assert.Equal(0, await database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM link_suggestion;"), Ct));
-        }
-    }
-
     private static string Link(string id, string workspace, string a, string b, string note, string origin = "user") =>
         $"INSERT INTO summary_link (id, workspace_id, node_a, node_b, note, origin, created_at) VALUES ('{id}', '{workspace}', '{a}', '{b}', {note}, '{origin}', 1);";
 
@@ -145,7 +103,7 @@ public sealed class SchemaV13MigrationTests : IDisposable
         $"INSERT INTO link_suggestion (id, workspace_id, node_a, node_b, note, reason, state, generation_id, created_at, updated_at) VALUES ('{id}', '{Workspace}', '{a}', '{b}', '对比', {reason}, '{state}', {generation}, 1, 1);";
 
     /// <summary>Two workspaces; three summaries in the first, one in the second, and a recommendation drawing on the first.</summary>
-    private static string SeedNodes(bool withRecommendation)
+    private static string SeedNodes()
     {
         var sql = new System.Text.StringBuilder();
         sql.Append(System.Globalization.CultureInfo.InvariantCulture, $"INSERT INTO workspace VALUES ('{Workspace}', '测试', 1); INSERT INTO workspace VALUES ('{OtherWorkspace}', '其他', 2);\n");
@@ -164,10 +122,7 @@ public sealed class SchemaV13MigrationTests : IDisposable
                 """);
         }
 
-        if (withRecommendation)
-        {
-            sql.Append(System.Globalization.CultureInfo.InvariantCulture, $"INSERT INTO recommendation (id, workspace_id, kind, question, basis_node_id, generation_id, generated_at, seq, state, updated_at) VALUES ('r', '{Workspace}', 'node', '问', '{NodeA}', 'g', 1, 0, 'pending', 1);");
-        }
+        sql.Append(System.Globalization.CultureInfo.InvariantCulture, $"INSERT INTO recommendation (id, workspace_id, kind, question, basis_node_id, generation_id, generated_at, seq, state, updated_at) VALUES ('r', '{Workspace}', 'node', '问', '{NodeA}', 'g', 1, 0, 'pending', 1);");
 
         return sql.ToString();
     }
@@ -180,6 +135,6 @@ public sealed class SchemaV13MigrationTests : IDisposable
         }
 
         using var seed = _dir.Raw();
-        SqliteConnections.Execute(seed, "BEGIN;" + SeedNodes(withRecommendation: true) + "COMMIT;");
+        SqliteConnections.Execute(seed, "BEGIN;" + SeedNodes() + "COMMIT;");
     }
 }

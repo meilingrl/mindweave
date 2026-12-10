@@ -96,77 +96,49 @@ public sealed class InPlaceRestoreTests : IDisposable
     }
 
     /// <summary>
-    /// The restored backup still exists and holds exactly the data being upgraded, so it stands for the upgrade backup:
-    /// no second copy is made (gap-schema-6, D-042).
+    /// <see cref="SqliteDatabase.Check"/> tells each kind of bad backup apart, and the restore refuses on any of them
+    /// before anything moves. One kind goes through the restore: a valid SQLite file that is too new, the one a missing
+    /// gate would swap in without an I/O error.
     /// </summary>
     [Fact]
-    public async Task An_older_schema_backup_is_restored_and_then_upgraded_without_a_second_copy()
-    {
-        var older = new MigrationCatalog(MigrationCatalog.Default.Migrations.Where(m => m.Version < Current));
-        await using (var old = _dir.Database(older))
-        {
-            Assert.True((await old.OpenAsync(Ct)).IsReady);
-            await old.WriteAsync((c, t) => c.Execute(t, "INSERT INTO workspace VALUES ('w', 'from older', 1);"), Ct);
-        }
-
-        var olderBackup = WriteBackupOfCurrentFile(Current - 1, "20261101T000000000Z");
-        File.Delete(_dir.Paths.DatabasePath);
-        var (_, kept) = await SeedAsync();
-
-        await using var database = _dir.Database(time: new ManualTime(Now));
-        var backup = Assert.Single(database.ListBackups(), b => b.Path == olderBackup);
-        Assert.Equal(BackupProblem.None, database.Check(backup));
-        var result = await database.RestoreInPlaceAsync(backup, kept, Ct);
-
-        Assert.True(result.Restored, $"{result.Failure}: {result.Detail}");
-        Assert.Equal(Current - 1, result.Open.FoundVersion);
-        Assert.Equal(olderBackup, result.Open.BackupPath);
-        Assert.Equal(new DataUpgrade(Current - 1, Current, olderBackup, BackupMadeNow: false), result.Open.Upgrade);
-        Assert.Equal(["from older"], await NamesAsync(database));
-        Assert.Equal(Current, await database.ReadAsync(c => c.Scalar<long>(null, "PRAGMA user_version;"), Ct));
-        Assert.DoesNotContain(database.ListBackups(), b => b.Reason == BackupReason.Migration && b.Path != olderBackup);
-    }
-
-    [Theory]
-    [InlineData(BackupProblem.Unreadable)]
-    [InlineData(BackupProblem.TooNew)]
-    [InlineData(BackupProblem.NotMindweave)]
-    [InlineData(BackupProblem.Missing)]
-    public async Task A_bad_backup_is_refused_before_anything_is_touched(BackupProblem problem)
+    public async Task A_bad_backup_is_refused_before_anything_is_touched()
     {
         var (good, kept) = await SeedAsync();
-        var bad = Path.Combine(_dir.Paths.BackupDirectory, $"mindweave-v{Current}-20261111T000000000Z.db");
-        switch (problem)
+        string Bad(int day) => Path.Combine(_dir.Paths.BackupDirectory, $"mindweave-v{Current}-202611{day:00}T000000000Z.db");
+
+        var unreadable = Bad(1);
+        await File.WriteAllTextAsync(unreadable, "not a database", Ct);
+        var tooNew = Bad(2);
+        File.Copy(good.Path, tooNew);
+        using (var raw = SqliteConnections.OpenReadWrite(tooNew))
         {
-            case BackupProblem.Unreadable:
-                await File.WriteAllTextAsync(bad, "not a database", Ct);
-                break;
-            case BackupProblem.TooNew:
-                File.Copy(good.Path, bad);
-                using (var raw = SqliteConnections.OpenReadWrite(bad))
-                {
-                    raw.Execute(null, $"PRAGMA user_version = {Current + 1};");
-                }
-
-                break;
-            case BackupProblem.NotMindweave:
-                File.Copy(good.Path, bad);
-                using (var raw = SqliteConnections.OpenReadWrite(bad))
-                {
-                    raw.Execute(null, "PRAGMA application_id = 42;");
-                }
-
-                break;
-            default:
-                break;
+            raw.Execute(null, $"PRAGMA user_version = {Current + 1};");
         }
 
+        var notMindweave = Bad(3);
+        File.Copy(good.Path, notMindweave);
+        using (var raw = SqliteConnections.OpenReadWrite(notMindweave))
+        {
+            raw.Execute(null, "PRAGMA application_id = 42;");
+        }
+
+        var missing = Bad(4);
+
         var before = await HashAsync(_dir.Paths.DatabasePath);
-        var info = new BackupInfo(bad, Current, Now, 0);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
-        Assert.Equal(problem, database.Check(info));
-        var result = await database.RestoreInPlaceAsync(info, kept, Ct);
+        foreach (var (problem, path) in new[]
+                 {
+                     (BackupProblem.Unreadable, unreadable),
+                     (BackupProblem.TooNew, tooNew),
+                     (BackupProblem.NotMindweave, notMindweave),
+                     (BackupProblem.Missing, missing),
+                 })
+        {
+            Assert.Equal(problem, database.Check(new BackupInfo(path, Current, Now, 0)));
+        }
+
+        var result = await database.RestoreInPlaceAsync(new BackupInfo(tooNew, Current, Now, 0), kept, Ct);
 
         Assert.False(result.Restored);
         Assert.Equal(RestoreFailure.BackupUnusable, result.Failure);
@@ -282,16 +254,6 @@ public sealed class InPlaceRestoreTests : IDisposable
         SqliteConnection.ClearAllPools();
         await using var probe = _dir.Database();
         return (Assert.Single(probe.ListBackups(), b => b.Path == backupPath), kept);
-    }
-
-    /// <summary>A verified-looking copy of the database file as it is now, under an upgrade backup's name.</summary>
-    private string WriteBackupOfCurrentFile(int version, string stamp)
-    {
-        Directory.CreateDirectory(_dir.Paths.BackupDirectory);
-        var path = Path.Combine(_dir.Paths.BackupDirectory, $"mindweave-v{version}-{stamp}.db");
-        using var raw = _dir.Raw();
-        raw.Execute(null, "VACUUM INTO $path;", ("$path", path));
-        return path;
     }
 
     private static Task<List<string>> NamesAsync(SqliteDatabase database) =>

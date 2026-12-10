@@ -24,12 +24,18 @@ public partial class SpatialLayoutTests
 
     private static readonly IReadOnlyList<List<SpatialNode>> Workspaces = [.. Generated, .. Shapes];
 
+    /// <summary>
+    /// Every workspace arranged and measured once, shared by the guards below (<c>Arrange</c> gives the same result for the same
+    /// input). Built on first use, so a layout that throws fails those guards with the real exception, not the whole class.
+    /// </summary>
+    private static readonly Lazy<IReadOnlyList<(List<SpatialNode> Nodes, SpatialReport Report)>> Measured =
+        new(() => [.. Workspaces.Select(nodes => (nodes, SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes))))]);
+
     [Fact]
     public void Nothing_covers_anything()
     {
-        foreach (var nodes in Workspaces)
+        foreach (var (nodes, report) in Measured.Value)
         {
-            var report = SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes));
             Output($"{nodes.Count} dots, {nodes.Count(n => n.Parent is null)} roots: {report}");
 
             Assert.Equal(0, report.DotOverlaps);
@@ -41,7 +47,7 @@ public partial class SpatialLayoutTests
     [Fact]
     public void Branch_lines_do_not_cross_or_run_through_dots()
     {
-        var reports = Workspaces.Select(nodes => SpatialLayout.Measure(nodes, SpatialLayout.Arrange(nodes))).ToList();
+        var reports = Measured.Value.Select(m => m.Report).ToList();
 
         Output($"crossings {reports.Sum(r => r.BranchCrossings)}, through dots {reports.Sum(r => r.LinesThroughDots)}, through labels {reports.Sum(r => r.LinesThroughLabels)}");
 
@@ -230,6 +236,30 @@ public partial class SpatialLayoutTests
 
             previous = arrangement;
         }
+    }
+
+    [Fact]
+    public void A_much_coarser_packing_grid_on_a_later_load_moves_no_unchanged_exploration()
+    {
+        // The grid's cell grows with the largest exploration. Here one conversation goes from 50 to 500 one-question
+        // branches in a single load: about 4,400 to 39,000 units across, a cell of about 18, then 152. The 40 small
+        // explorations around it are unchanged and must stay where they were (design §16). Measured on 2026-12-09: past
+        // about 46,000 units across, a coarse cell can still push some (1 to 13 of these 40 on each load).
+        var small = Workspace(seed: 1, roots: 40, maxDepth: 2);
+        List<SpatialNode> With(int branches) =>
+            [.. small, .. Enumerable.Range(0, branches + 1).Select(i => Node(10_000 + i, i == 0 ? null : 10_000, 500 + i, i == 0 ? 2 * (branches + 1) : 2, Title(i, 4 + (i % 5))))];
+        var before = SpatialLayout.Arrange(With(50));
+
+        var grown = With(500);
+        var after = SpatialLayout.Arrange(grown, places: before.Places);
+
+        foreach (var root in small.Where(n => n.Parent is null))
+        {
+            Assert.True(Distance(before.Positions[root.Id], after.Positions[root.Id]) < 0.01, $"The coarser grid moved the exploration of {root.Id} by {Distance(before.Positions[root.Id], after.Positions[root.Id]):F0}.");
+        }
+
+        var report = SpatialLayout.Measure(grown, after);
+        Assert.Equal(0, report.DotOverlaps + report.LabelsOnDots + report.LabelOverlaps);
     }
 
     [Fact]

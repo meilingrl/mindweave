@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Mindweave.FakeMcpServer;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -19,6 +20,7 @@ public sealed class LocalServerProxyTests : IDisposable
 {
     private const string Key = "sk-local-test-key";
     private const string Question = "QUESTION-MARKER-P3-5";
+    private const string EmbeddingText = "EMBEDDING-MARKER-P6-2";
 
     private static readonly string[] ProxyVariables = ["http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "no_proxy", "NO_PROXY"];
 
@@ -65,13 +67,50 @@ public sealed class LocalServerProxyTests : IDisposable
         Assert.Contains(server.Requests, r => r.StartsWith("POST /v1/chat/completions ", StringComparison.Ordinal) && r.Contains(Question, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Health check P6-2: the other two users of the rule. A tool server at an address on this machine gets its secret header
+    /// and its calls directly (command use-local-tool-server, the app's MCP connector).
+    /// </summary>
+    [Fact]
+    public async Task A_tool_server_on_this_machine_is_reached_directly_with_its_header()
+    {
+        await using var server = new FakeHttpServer();
+        using var proxy = new FakeServer(IPAddress.Loopback);
+
+        var output = await RunHostAsync(["use-local-tool-server", _dir.Paths.DataDirectory, server.Url.AbsoluteUri, "X-Credential", Key], $"http://127.0.0.1:{proxy.Port}");
+
+        Assert.Contains("called echo: OK", output, StringComparison.Ordinal);
+        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the tool server on this machine:\n{Describe(proxy)}");
+        lock (server.Server.Headers)
+        {
+            Assert.Contains(server.Server.Headers, h => h.TryGetValue("X-Credential", out var value) && value == Key);
+        }
+    }
+
+    /// <summary>Health check P6-2: the conversation text sent for search by meaning goes directly to an embedding model on this machine.</summary>
+    [Fact]
+    public async Task An_embedding_model_on_this_machine_is_reached_directly()
+    {
+        using var server = new FakeServer(IPAddress.Loopback);
+        using var proxy = new FakeServer(IPAddress.Loopback);
+
+        var output = await RunHostAsync(["use-local-embedding", _dir.Paths.DataDirectory, $"http://127.0.0.1:{server.Port}/v1"], $"http://127.0.0.1:{proxy.Port}");
+
+        Assert.Contains("embedded 1", output, StringComparison.Ordinal);
+        Assert.True(proxy.Requests.IsEmpty, $"The proxy received {proxy.Requests.Count} request(s) meant for the server on this machine:\n{Describe(proxy)}");
+        Assert.Contains(server.Requests, r => r.StartsWith("POST /v1/embeddings ", StringComparison.Ordinal) && r.Contains(EmbeddingText, StringComparison.Ordinal));
+    }
+
     private static string Describe(FakeServer proxy) => string.Join('\n', proxy.Requests.Select(r =>
         $"  {r[..r.IndexOf('\r', StringComparison.Ordinal)]}"
         + $" | key in header: {r.Contains($"Authorization: Bearer {Key}", StringComparison.Ordinal)}"
         + $" | the question in body: {r.Contains(Question, StringComparison.Ordinal)}"));
 
+    private Task<string> UseLocalModelAsync(string baseUrl, string variable, string proxyUrl, string? noProxy) =>
+        RunHostAsync(["use-local-model", _dir.Paths.DataDirectory, baseUrl], proxyUrl, variable, noProxy);
+
     /// <summary>Runs the app's wiring in a child process whose only proxy settings are the ones given.</summary>
-    private async Task<string> UseLocalModelAsync(string baseUrl, string variable, string proxyUrl, string? noProxy)
+    private static async Task<string> RunHostAsync(string[] arguments, string proxyUrl, string variable = "http_proxy", string? noProxy = null)
     {
         var info = new ProcessStartInfo("dotnet")
         {
@@ -80,9 +119,11 @@ public sealed class LocalServerProxyTests : IDisposable
             UseShellExecute = false,
         };
         info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Mindweave.TestHost.dll"));
-        info.ArgumentList.Add("use-local-model");
-        info.ArgumentList.Add(_dir.Paths.DataDirectory);
-        info.ArgumentList.Add(baseUrl);
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
         foreach (var name in ProxyVariables)
         {
             info.Environment.Remove(name);
@@ -167,6 +208,12 @@ public sealed class LocalServerProxyTests : IDisposable
             {
                 return "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
                     + "data: {\"choices\":[{\"delta\":{\"content\":\"OK\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+            }
+
+            if (first.Contains("/embeddings ", StringComparison.Ordinal))
+            {
+                const string Vectors = "{\"data\":[{\"index\":0,\"embedding\":[0.5,0.5]}]}";
+                return $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {Vectors.Length}\r\nConnection: close\r\n\r\n{Vectors}";
             }
 
             if (first.Contains("/v1/models ", StringComparison.Ordinal))

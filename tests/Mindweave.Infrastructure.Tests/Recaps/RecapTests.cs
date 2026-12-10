@@ -297,6 +297,37 @@ public class RecapTests
         Assert.DoesNotContain(unconfigured.Client.Requests, FakeChatClient.IsRecap);
     }
 
+    [Fact]
+    public async Task Once_started_the_check_runs_at_start_and_again_each_interval()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (due, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(due, "谁发明的");
+        await h.AskAsync(due, "为什么用蒸汽");
+        await BranchTwiceAsync(h, due);
+        var (resting, _) = await h.RootWithAnswerAsync("火车多快");
+        await h.AskAsync(resting, "谁造的");
+        var last = await h.AskAsync(resting, "为什么这么快");
+        await BranchTwiceAsync(h, resting);
+        // Just short of the second conversation's rest; the first finished earlier and has rested.
+        var clock = new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest - TimeSpan.FromMilliseconds(1));
+        var time = new ManualTime();
+        var options = new RecapOptions { Time = time };
+        var service = h.Create<RecapService>(clock, options);
+
+        service.Start();
+
+        await ChatHarness.UntilAsync(async () => await service.GetAsync(due, Ct) is not null);
+        await ChatHarness.UntilAsync(() => time.ActiveTimers > 0); // The start check is done; the loop waits an interval.
+        Assert.Null(await service.GetAsync(resting, Ct));
+
+        clock.Now += TimeSpan.FromHours(1);
+        time.Advance(options.Interval);
+
+        await ChatHarness.UntilAsync(async () => await service.GetAsync(resting, Ct) is not null);
+        await service.StopAsync();
+    }
+
     // ── On request ─────────────────────────
 
     [Fact]
@@ -323,6 +354,9 @@ public class RecapTests
 
         // After a later answer it is offered again; a failure saves nothing and says how it failed.
         await h.AskAsync(single, "为什么");
+        var older = (await service.GetAsync(single, Ct))!; // Kept, and marked older (§10.10.1).
+        Assert.Equal(recap.KeyPoints, older.KeyPoints);
+        Assert.True(older.IsOlder);
         h.Client.Recaps.FailNext(GenerationErrorKind.Network);
         Assert.Equal(RecapRequestOutcome.Refused(RecapRequestProblem.Failed, GenerationErrorKind.Network), await service.WriteNowAsync(h.Workspace, single, Ct));
         Assert.Equal(answer.Seq, (await service.GetAsync(single, Ct))!.CoversSeq);
