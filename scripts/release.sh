@@ -197,14 +197,14 @@ cmd_build() {
   if [[ -n "$unsigned" ]]; then
     printf '%s\n' "A trial of scripts/release.sh, signed ad hoc. Not for release: never upload these files." >"$out/NOT-FOR-RELEASE.txt"
   fi
-  rm -rf "$work"
-
+  # A self-contained build carries the .NET runtime of the SDK that built it, and nothing else patches it: say which one.
   local runtime
   runtime="$(perl -0777 -ne 'print $1 if /"Microsoft\.NETCore\.App",\s*"version":\s*"([^"]+)"/' "$app/Contents/MacOS/Mindweave.runtimeconfig.json" 2>/dev/null || true)"
+  rm -rf "$work"
   cmd_check "$version" ${unsigned:+--unsigned}
 
   echo
-  note "made, from $(git -C "$ROOT" rev-parse --short "$sha") (version $version):"
+  note "made, from $(git -C "$ROOT" rev-parse --short "$sha") (version $version, .NET runtime ${runtime:-unknown}):"
   (cd "$out" && ls -l | awk 'NR > 1 { printf "  %-48s %6.1f MB\n", $9, $5 / 1048576 }')
   if [[ -n "$unsigned" ]]; then
     note "NOT FOR RELEASE: a trial build signed ad hoc, in $out"
