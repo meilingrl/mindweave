@@ -242,6 +242,7 @@ public class PassageSearchUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         var (earlier, answer) = await AnswerFromAnotherConversationAsync(app);
+        var asking = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
 
         answer.ToggleActivityCommand.Execute(null);
         answer.ToggleCitationsCommand.Execute(null);
@@ -250,6 +251,7 @@ public class PassageSearchUiTests
         var row = Assert.Single(answer.Citations);
         Assert.Equal((UiText.ConversationCitationLabel(row.Block.Title), UiText.AnotherConversationPlace), (row.Title, row.Meta));
 
+        // The citation row is one way in.
         Assert.True(answer.OpenCitation(1));
 
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
@@ -257,23 +259,22 @@ public class PassageSearchUiTests
         await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
         Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);
         Screenshots.Capture(window, "search-conversations-opened");
-        window.Close();
-    }
 
-    [AvaloniaFact]
-    public async Task The_step_links_each_passage_it_found_which_opens_its_conversation_there()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        var (earlier, answer) = await AnswerFromAnotherConversationAsync(app);
+        // Back to the asking conversation, so the step's link must open the earlier one afresh: the same route on top
+        // opens nothing, and the citation's highlight would answer for the link.
+        app.Workbench.GoBack();
+        Assert.Same(asking, app.Workbench.CurrentPage);
+        await UiWait.UntilAsync(() => { window.UpdateLayout(); return CurrentView(window).DataContext == asking; });
+        Assert.Empty(Highlighted(CurrentView(window)));
 
+        // The step links each passage it found: the other way in.
         var step = Assert.Single(answer.ActivitySteps);
         var link = Assert.Single(step.Links, l => l.Label != UiText.OpenToolResult);
         Assert.Equal($"[1] {Mindweave.Testing.FakeChatClient.DefaultTitle}", link.Label);
 
         link.Open.Execute(null);
 
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         Assert.Equal(earlier, page.Id);
         await UiWait.UntilAsync(() => { window.UpdateLayout(); return Highlighted(CurrentView(window)).Count > 0; });
         Assert.Contains("时速", Assert.Single(Highlighted(CurrentView(window))).LayoutText, StringComparison.Ordinal);

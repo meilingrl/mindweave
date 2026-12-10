@@ -6,12 +6,12 @@ using Mindweave.Infrastructure.Sqlite.Migrations;
 
 namespace Mindweave.Infrastructure.Tests;
 
-/// <summary>An isolated data directory under the system temp folder, removed after the test.</summary>
+/// <summary>An isolated data directory under the system temp folder (or under <paramref name="root"/>), removed after the test.</summary>
 public sealed class TempDataDirectory : IDisposable
 {
-    public TempDataDirectory()
+    public TempDataDirectory(string? root = null)
     {
-        Paths = new AppPaths("test", Path.Combine(Path.GetTempPath(), "mindweave-tests", Guid.NewGuid().ToString("N")));
+        Paths = new AppPaths("test", Path.Combine(root ?? Path.Combine(Path.GetTempPath(), "mindweave-tests"), Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(Paths.DataDirectory);
     }
 

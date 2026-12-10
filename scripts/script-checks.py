@@ -180,6 +180,26 @@ class ChineseTextTests(unittest.TestCase):
         self.assertIn("没有结果", err)
 
 
+CI = os.path.join(os.path.dirname(SCRIPTS), ".github", "workflows", "ci.yml")
+
+
+@unittest.skipUnless(os.path.exists(CI), "the workflow is not in the source package")
+class CiShardTests(unittest.TestCase):
+    """Health check finding P6-5: ci.yml writes the number of desktop shards twice. Raising only DESKTOP_SHARDS
+    leaves the classes of the shards no `part` names unrun on every machine, with every job green."""
+
+    def test_the_desktop_parts_are_exactly_the_shards_the_workflow_counts(self):
+        with open(CI, encoding="utf-8") as f:
+            text = f.read()
+        shards = re.search(r"^\s*DESKTOP_SHARDS:\s*(\d+)\s*$", text, re.M)
+        parts = re.search(r"^\s*part:\s*\[([^\]]*)\]", text, re.M)
+        self.assertIsNotNone(shards, "no DESKTOP_SHARDS in ci.yml")
+        self.assertIsNotNone(parts, "no part list in ci.yml")
+        desktop = [part.strip() for part in parts.group(1).split(",") if part.strip().startswith("desktop-")]
+        expected = [f"desktop-{n}" for n in range(int(shards.group(1)))]
+        self.assertEqual(expected, desktop, "the desktop parts of the matrix and DESKTOP_SHARDS in ci.yml disagree")
+
+
 MIGRATIONS = """
     Migration.Sql(1, "one", "SELECT 1;"),
 """

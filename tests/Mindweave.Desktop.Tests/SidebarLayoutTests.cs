@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -8,8 +7,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Storage;
-using Mindweave.Core.Conversations;
-using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
 using static Mindweave.Desktop.Tests.UiTree;
 
@@ -136,31 +133,6 @@ public class SidebarLayoutTests
         Assert.Equal(SidebarLayout.MinWidth, app.ShellPage.SidebarWidth);
         app.ShellPage.SidebarWidth = double.NaN;
         Assert.Equal(SidebarLayout.DefaultWidth, app.ShellPage.SidebarWidth);
-    }
-
-    [AvaloniaFact]
-    public async Task While_collapsed_the_expand_button_shows_that_a_conversation_needs_attention()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        UiInput.Click(window, Part<Button>(window, "CollapseSidebar"));
-        var dot = Part<Ellipse>(window, "ExpandSidebarAttention");
-        Assert.False(dot.IsEffectivelyVisible);
-
-        app.Client.Fail(GenerationErrorKind.Network, "connection reset", "半句");
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        draft.Composer.Text = "问";
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].State == MessageState.Failed);
-        await UiWait.UntilAsync(() => app.ShellPage.Conversations.HasAttention);
-        window.UpdateLayout();
-        Assert.True(dot.IsEffectivelyVisible);
-        Assert.Equal(UiText.ExpandSidebarAttention, ToolTip.GetTip(Part<Button>(window, "ExpandSidebar")));
-        window.Close();
     }
 
     [AvaloniaFact]

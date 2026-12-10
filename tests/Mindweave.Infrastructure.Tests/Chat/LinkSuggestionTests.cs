@@ -357,21 +357,6 @@ public class LinkSuggestionTests
     }
 
     [Fact]
-    public async Task Ignore_all_ignores_every_pending_suggestion_at_once()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
-        await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
-        var asked = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items.Select(i => i.Id).ToList();
-
-        Assert.Equal(2, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, asked, Ct));
-
-        Assert.Empty((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
-        Assert.Equal(2, await IgnoredAsync(h));
-        Assert.Equal(0, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, asked, Ct));
-    }
-
-    [Fact]
     public async Task Ignore_all_ignores_only_the_suggestions_asked_about_not_ones_stored_after_or_of_another_workspace()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -393,6 +378,10 @@ public class LinkSuggestionTests
         Assert.Equal(2, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, [.. pending.Select(i => i.Id)], Ct));
         Assert.Equal(2, await IgnoredAsync(h));
         Assert.True(pending.All(i => !i.Touches(steam)));
+
+        // Every pending one went at once, and asking again ignores nothing more.
+        Assert.Empty((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
+        Assert.Equal(0, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, [.. pending.Select(i => i.Id)], Ct));
     }
 
     [Fact]

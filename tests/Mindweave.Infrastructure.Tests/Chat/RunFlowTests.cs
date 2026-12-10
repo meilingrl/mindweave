@@ -217,6 +217,24 @@ public class RunFlowTests
         Assert.Equal((RunLimit.ToolCalls, 3), (run.LimitReached, run.Steps.Count(s => s.Kind == RunStepKind.Tool)));
     }
 
+    /// <summary>§10.4.4 rule 3: the token limit is the user's cap on one question; a test-only cap of 1 is spent by the first request.</summary>
+    [Fact]
+    public async Task A_run_that_spends_its_token_limit_answers_without_tools_in_its_next_request()
+    {
+        await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: RunLimits.Default with { Tokens = 1 });
+        h.Client.KeepCalling = (SearchAttachmentsTool.ToolName, Query("蒸汽机"));
+
+        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机？");
+
+        var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
+        Assert.Equal(2, requests.Count);
+        Assert.True(requests[0].HasTools);
+        Assert.False(requests[1].HasTools);
+        Assert.Contains(AnswerRunnerFinalInstruction, FakeChatClient.NoteOf(requests[1]), StringComparison.Ordinal);
+        Assert.Equal(MessageState.Complete, answer.State);
+        Assert.Equal(RunLimit.Tokens, (await h.Runs.RunsAsync(conversation, Ct))[answer.Id].LimitReached);
+    }
+
     [Fact]
     public async Task Malformed_arguments_and_an_unknown_tool_go_back_to_the_model_and_the_run_goes_on()
     {
