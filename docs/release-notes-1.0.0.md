@@ -163,6 +163,8 @@ See [Install](install.md).
 
 ## Upgrading from an earlier version
 
+If 1.0.0 is your first Mindweave, you can skip this section. It is for people who used Mindweave before, for example a build made from its source.
+
 Your data upgrades by itself the first time 1.0.0 opens it.
 
 - A page says “Upgrading data … a backup is made first”. Afterwards one notice names the new data format version and where the backup is: Settings › Data and workspaces › Data and storage. Mindweave keeps the five newest of these backups.
