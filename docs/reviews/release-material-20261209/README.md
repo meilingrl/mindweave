@@ -47,7 +47,9 @@ Gathered from the four tables. An item raised in more than one table appears onc
 8. **Skip introduction tooltip.** It says the button creates a workspace; it only goes to the workspace step. (user guide 1)
 9. **Settings › Quoting on Windows.** The section shows on Windows. Its button uses the macOS name **Open System Settings**, and the two permission rows show as allowed. Decide the Windows label and whether the guide covers it. (user guide 2)
 10. **Data folder path.** A release build keeps its data in `…/Mindweave/release/`. The guide prints the parent folder. Print the full path, which names the channel, or point to **Data folder** in Settings. (user guide 4)
+    **Done, answer (a), 2026-12-11.** The guide §23 says the data folder is a folder inside the parent, and that **Data folder** in Settings shows its exact path.
 11. **"Claude" as a provider name.** Keep "Anthropic (Claude)" and "Claude shows its reasoning"? They name Anthropic's models, as the UI does. (user guide 6)
+    **Done, answer (a) keep, 2026-12-11.** Nothing changes: the guide keeps both, as the UI shows them.
 
 **Release notes**
 

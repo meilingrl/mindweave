@@ -514,12 +514,12 @@ None of these reaches copies made outside Mindweave: Time Machine or File Histor
 
 ## 23. Where your data lives
 
-All data is on your computer, in one data folder under:
+All data is on your computer, in one data folder. It is a folder inside:
 
 - macOS: `~/Library/Application Support/Mindweave/`
 - Windows: `%LOCALAPPDATA%\Mindweave\`
 
-**Settings › Data and workspaces › Data and storage** shows the exact **Data folder**; **Open data location** opens it.
+**Settings › Data and workspaces › Data and storage** shows its exact path as **Data folder**; **Open data location** opens it.
 
 Inside it:
 
