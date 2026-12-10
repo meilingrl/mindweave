@@ -20,6 +20,59 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.8 · 2026-12-11
+
+- Added `RealLocalServerTests`, opt-in checks against a model server on this computer (category `RealApi`, gated to a local address)
+- Documents: real local servers checked on this Mac, [local-README.md](reviews/unverified-20261208/local-README.md): an Ollama connection lists, describes and answers with a tool step; tool calls over Responses on Ollama; Ollama takes reasoning sent back with tool calls, and its reasoning reaches the answer in progress without being saved; llama.cpp and LM Studio take 0.8.18's fix for a long branch. Found: a local reasoning model can spend a title's or summary's whole output limit on reasoning, which leaves titles empty and can end an answer with CompressionFailed
+- Try: with Ollama running, add a server on this computer in Settings and ask a question
+- Not verified: Windows and Linux, until CI runs on this push; the thinking fold's look in a real window; LM Studio with reasoning off; OpenRouter
+
+## 0.9.7 · 2026-12-11
+
+- Added 13 tests and timed cases for lines of "Not verified yet", each shown to catch a break made in the product code: among them many new-answer hints in a very small window, every page at 200 percent in a small window, a very large manual backup and import, a nearly full disk while erasing for good, and the share dialog on 1,000 conversations; 10 more lines were found covered by existing tests
+- Documents: the unverified sweep, [unverified-20261208](reviews/unverified-20261208/README.md): the 156 items of "Not verified yet" in four groups, with the lists for a real macOS window, real services, the Windows tester and you; STATUS.md drops what the tests now cover and records what they found
+- Try: nothing on screen changed
+- Not verified: Windows and Linux, until CI runs on this push; the timed baselines were taken with other worktrees busy; five items are blocked (import coverage, PDF lines, real pages, a faster molecule layout, a title over its own lines); groups 2 to 4 were listed, not run
+
+## 0.9.6 · 2026-12-11
+
+- Added 12 tests and one script check from the health check and the requirements trace, among them the real start path (P6-1), licence notices for every package (P6-4) and the CI desktop shards (P6-5); each was shown to fail with its rule broken
+- Changed the desktop shard timings to list all 188 test classes
+- Fixed the desktop test harness, which never closed the windows it showed: each test left about 27 MB behind and later ones ran slower. The desktop tests take about 400 s in all instead of 2,500 s, and two shards end in about 200 s each
+- Removed or merged 43 redundant tests; for each, the product code was broken and the surviving test was shown to fail first ([tests-20261208](reviews/tests-20261208/README.md), applied.md)
+- Try: `scripts/test.sh full`; the desktop shards end in about 200 s each
+- Not verified: Windows and Linux, until CI runs on this push; the choices left to you in the batch report (fewer seeds in `ManualBackupJoinFlowTests`, a seeded folder per class, the structure proposals)
+
+## 0.9.5 · 2026-12-11
+
+- Documents: the health check before 1.0.0, [health-1.0](reviews/health-1.0/README.md), at 0.9.0: eleven promises and four code lenses, 51 findings of which 50 stand after a second reader, and 36 of 36 testable promise findings reproduced; first to look at: loss of data or privacy (P1-1, P2-1, P3-1, P2-4), what blocks giving 1.0.0 to others (P10-1, P10-2, P6-1, P2-3), hangs from content (P11-1, P11-2)
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); the reproductions' failing tests are not part of this merge; most findings rest on the reviewer, the second reader and the recorded reproduction
+
+## 0.9.4 · 2026-12-11
+
+- Documents: requirements chapters 4 to 11 traced to code and tests, [requirements-trace-20261208](reviews/requirements-trace-20261208/README.md): 685 rows, nothing promised found unbuilt; 45 gaps stand after a second read: two code differences in quoting (§10.11.1) for you to choose, about seventeen documents to reword, about twenty-five rules with no test that would fail
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); most standing gaps rest on the two readers alone
+
+## 0.9.3 · 2026-12-11
+
+- Documents: the open timing puzzles read by hypothesis, [timing-20261208](reviews/timing-20261208/README.md): the Windows CI run-path and long-conversation timeouts point to one test process stalling as a whole, and the macOS smoke hangs to `Settle()` waiting for finalizers on the UI thread with no time limit; each needs a diagnostic before a fix
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); none of the hypotheses was run or measured
+
+## 0.9.2 · 2026-12-11
+
+- Documents: the compute day's run sheet, [compute-day-plan.md](design/compute-day-plan.md): seven lines for one day of large quota, the rules for the machine and the models, the order, what needs you
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); its index row still says the day has not run
+
+## 0.9.1 · 2026-12-10
+
+- Fixed tables whose rows showed one column to the right: after a cell with an unmatched `[`, as `[26][27]` leaves one, every later row got an empty first cell. The cause was in Markdig 1.1.2, which LiveMarkdown asks for; Markdig is now 1.3.0, the first version without it. Streaming and finished answers, summaries and the share page all read tables through it
+- Try: ask for a table in which one cell cites two sources side by side, such as `[1][2]`; the rows below it stay in their columns
+- Not verified: the table was not looked at in the running app, only its parsed cells in tests; a reading position or highlight saved inside a table that used to be shifted may not restore; Linux and Windows, until CI runs on this push. Three full suites on 2026-12-09 each ended on a hung desktop test, a different one each time, with the Mac at load 17 to 32; the fourth, on 2026-12-10 from a clean build, passed
+
 ## 0.9.0 · 2026-12-08
 
 0.8.x is finished: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5 (Extend, and a summary with its branches), charts drawn from Mermaid, zoom and text size, and the tuning (measured performance on large data, the agent tuned with real services, contrast, the interface's Chinese font, dialogs as views of their own). 0.9.x builds and releases only, and ends in 1.0.0.

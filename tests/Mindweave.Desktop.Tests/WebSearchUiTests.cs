@@ -32,7 +32,13 @@ public class WebSearchUiTests
 {
     private const string Key = "tvly-ui-test-key";
 
-    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+    /// <summary>
+    /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
+    /// repeat the light one; a key missing in one theme is caught by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<string> Themes =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
 
     private static string Query(string q) => JsonSerializer.Serialize(new { query = q });
 

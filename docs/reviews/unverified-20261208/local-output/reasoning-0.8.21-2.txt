@@ -1,0 +1,29 @@
+# reasoning-0.8.21-2, 2026-12-10 00:20:47 +0800, ollama 0.40.21, commit 00766ca + working tree
+# env: MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_PROTOCOL=
+# dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~RealLocalServerTests.Reasoning_sent_back"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.85]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.24]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.35]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:30.76]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.Reasoning_sent_back_with_tool_calls_is_accepted [29 s]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 30.9962 Seconds
+# exit 0 after 35 s
+# --- what the checks reported (MINDWEAVE_REAL_REPORT)
+[qwen3:4b] first reply: 1 calls ({"event":"first steam locomotive run"}), streamed reasoning 3629 chars, reasoning with the calls 3629 chars in field 'reasoning'
+[qwen3:4b] second request: HTTP 200, assistant message fields [role, content, tool_calls, reasoning]; reply '1804', 0 calls, completed True

@@ -76,6 +76,14 @@ public class ConversationDeleteFlowTests
         Assert.Equal(3, (await h.ConversationDeletion.InspectAsync([other], Ct)).Conversations.Count);
         Assert.Equal(2, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM summary_node;"), Ct));
         Assert.False(h.Health.IsBlocked);
+
+        // The cascade was backed up first: the copy still holds both trees (3 and 2 would mean it was made after).
+        var backup = Assert.Single(h.Database.ListBackups());
+        Assert.Equal((outcome.BackupPath, BackupReason.BeforeConversationDelete), (backup.Path, backup.Reason));
+        Assert.EndsWith("-before-conversation-delete.db", backup.Path, StringComparison.Ordinal);
+        using var copy = SqliteConnections.OpenReadOnly(backup.Path);
+        Assert.Equal(6, copy.Scalar<long>(null, "SELECT count(*) FROM conversation;"));
+        Assert.Equal(4, copy.Scalar<long>(null, "SELECT count(*) FROM summary_node;"));
     }
 
     [Fact]
@@ -96,16 +104,29 @@ public class ConversationDeleteFlowTests
         var rootNode = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
         var ids = await IdsOfScopeAsync(h, child);
         Assert.DoesNotContain(root.ToString(), ids);
+        var rootMessages = (await h.Store.GetMessagesAsync(root, Ct)).Count;
+
+        // Subscribed only now: making the sibling already told the root its branch list changed.
+        var deleted = new List<ConversationId>();
+        var changed = new List<ConversationId>();
+        IReadOnlyList<ConversationId>? hidden = null;
+        h.Conversations.Deleted += (_, id) => deleted.Add(id);
+        h.Conversations.ConversationChanged += (_, id) => changed.Add(id);
+        h.Conversations.VisibilityChanged += (_, gone) => hidden = gone;
 
         var outcome = await h.DeleteAsync(child);
 
         Assert.Equal(ConversationDeleteStatus.Deleted, outcome.Status);
         Assert.Equal([child, grandchild], outcome.Scope.Conversations);
+        Assert.Equal([child, grandchild], deleted);
+        Assert.Contains(root, changed);
+        Assert.Equal([child, grandchild], hidden);
         Assert.Equal(root, outcome.Scope.ParentOf[child]);
         Assert.Empty(await WorkspaceSeed.ReferencesAsync(h.Database, ids));
         Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
         var contextIds = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM context_summary WHERE id = $id;", ("$id", shared.Id.ToString())), Ct);
         Assert.Equal(1, contextIds);
+        Assert.Equal(rootMessages, (await h.Store.GetMessagesAsync(root, Ct)).Count);
         Assert.NotNull(await h.SummaryService.GetAsync(rootNode, Ct));
         Assert.Equal([sibling], (await h.Conversations.ListBranchesAsync(root, Ct)).Select(b => b.Child));
         Assert.NotNull(await h.Store.GetAsync(sibling, Ct));
@@ -135,23 +156,6 @@ public class ConversationDeleteFlowTests
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM summary_node;"), Ct));
         Assert.Single(h.Database.ListBackups());
         Assert.Null(await h.Database.ReadAsync(c => SqliteConnections.ForeignKeyViolation(c), Ct));
-    }
-
-    [Fact]
-    public async Task A_cascading_delete_is_backed_up_first_and_the_backup_holds_the_whole_scope()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-
-        var outcome = await h.DeleteAsync(root);
-
-        Assert.Equal(ConversationDeleteStatus.Deleted, outcome.Status);
-        var backup = Assert.Single(h.Database.ListBackups());
-        Assert.Equal((outcome.BackupPath, BackupReason.BeforeConversationDelete), (backup.Path, backup.Reason));
-        Assert.EndsWith("-before-conversation-delete.db", backup.Path, StringComparison.Ordinal);
-        using var copy = SqliteConnections.OpenReadOnly(backup.Path);
-        Assert.Equal(3, copy.Scalar<long>(null, "SELECT count(*) FROM conversation;"));
-        Assert.Equal(2, copy.Scalar<long>(null, "SELECT count(*) FROM summary_node;"));
     }
 
     [Fact]
@@ -270,12 +274,13 @@ public class ConversationDeleteFlowTests
 
     /// <summary>
     /// D-050 (health check C4-6): the delete's own transaction fails with a storage error. Only a full disk drops the backup
-    /// made for it; after an I/O error or corruption it may be the only sound copy, so it stays.
+    /// made for it; after an I/O error or corruption it may be the only sound copy, so it stays. One dropped and one kept row
+    /// show the conversation delete follows <c>BackupBeforeDelete.Drops</c>; the corruption row lives in
+    /// <see cref="WorkspaceDeleteFlowTests"/>, which runs every kind against the same rule.
     /// </summary>
     [Theory]
     [InlineData(13, false)] // SQLITE_FULL
     [InlineData(10, true)] // SQLITE_IOERR
-    [InlineData(11, true)] // SQLITE_CORRUPT
     public async Task A_storage_error_in_the_delete_keeps_the_backup_unless_the_disk_is_full(int sqliteCode, bool kept)
     {
         await using var h = await ChatHarness.StartAsync();
@@ -357,26 +362,6 @@ public class ConversationDeleteFlowTests
         gate.TrySetResult();
         await ChatHarness.StaysAsync(() => !h.Health.IsBlocked, 100);
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM generation_task;"), Ct));
-    }
-
-    [Fact]
-    public async Task Every_deleted_conversation_is_announced_and_the_parent_hears_its_branch_list_changed()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-        var (child, grandchild) = await ChildrenAsync(h, root);
-        var deleted = new List<ConversationId>();
-        var changed = new List<ConversationId>();
-        IReadOnlyList<ConversationId>? hidden = null;
-        h.Conversations.Deleted += (_, id) => deleted.Add(id);
-        h.Conversations.ConversationChanged += (_, id) => changed.Add(id);
-        h.Conversations.VisibilityChanged += (_, ids) => hidden = ids;
-
-        Assert.True((await h.DeleteAsync(child)).IsDeleted);
-
-        Assert.Equal([child, grandchild], deleted);
-        Assert.Contains(root, changed);
-        Assert.Equal([child, grandchild], hidden);
     }
 
     private static Application.Conversations.ConversationDeletionService Deletion(ChatHarness h, IDatabaseBackup backup) =>
