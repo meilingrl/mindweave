@@ -63,10 +63,27 @@ public static class BranchContext
     /// <summary>The text sent for a branch's first question: the quoted passage, then the question.</summary>
     public static string QuotedQuestion(string quote, string question, IModelPhrases phrases)
     {
-        ArgumentNullException.ThrowIfNull(quote);
         ArgumentNullException.ThrowIfNull(phrases);
-        var quoted = string.Join('\n', quote.Split('\n').Select(line => "> " + line.TrimEnd('\r')));
-        return phrases.QuotedQuestion(quoted, question);
+        return phrases.QuotedQuestion(Quoted(quote), question);
+    }
+
+    /// <summary>A quoted passage, whole, each line marked as quoted (“&gt; ”).</summary>
+    public static string Quoted(string quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        return string.Join('\n', quote.Split('\n').Select(line => "> " + line.TrimEnd('\r')));
+    }
+
+    /// <summary>
+    /// The text sent for a message other than a branch's first question: its blocks as context text (a question's quotes and
+    /// notes, its attachments, an answer's sources list), and after an answer that did not complete, a line saying so.
+    /// </summary>
+    public static string MessageText(Message message, IModelPhrases phrases)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(phrases);
+        var text = ContentBlocks.ContextTextOf(message.Blocks, phrases);
+        return message.IsCutOff ? text + "\n\n" + phrases.AnswerCutOff : text;
     }
 
     private static void AddSegment(List<ContextItem> items, ContextSegment segment, IModelPhrases phrases)
@@ -75,8 +92,9 @@ public static class BranchContext
         var firstQuestion = segment.Quote is null ? null : selected.FirstOrDefault(m => m.Role == MessageRole.User);
         foreach (var message in selected)
         {
-            var text = message == firstQuestion ? QuotedQuestion(segment.Quote!, ContentBlocks.TextOf(message.Blocks, phrases), phrases) : ContentBlocks.ContextTextOf(message.Blocks, phrases);
-            items.Add(new ContextItem(message, message.IsCutOff ? text + "\n\n" + phrases.AnswerCutOff : text));
+            items.Add(new ContextItem(message, message == firstQuestion
+                ? QuotedQuestion(segment.Quote!, ContentBlocks.TextOf(message.Blocks, phrases), phrases)
+                : MessageText(message, phrases)));
         }
     }
 }

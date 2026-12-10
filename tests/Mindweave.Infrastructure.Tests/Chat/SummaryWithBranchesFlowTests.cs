@@ -1,5 +1,6 @@
 using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
@@ -38,7 +39,7 @@ public class SummaryWithBranchesFlowTests
         Assert.Equal(["火车是怎么发明的？", "答：火车是怎么发明的？"], dialogue[..2]);
         var branches = dialogue[^1];
         Assert.Contains("3 个分支", branches, StringComparison.Ordinal);
-        Assert.Contains("引用的段落：“蒸汽机车”", branches, StringComparison.Ordinal);
+        Assert.Contains("引用的段落：\n> 蒸汽机车\n", branches, StringComparison.Ordinal);
         Assert.Contains("从分支 1 分出", branches, StringComparison.Ordinal);
         Assert.Contains("问：为什么是这个宽度？\n答：答：为什么是这个宽度？", branches, StringComparison.Ordinal);
         // Each branch after its parent: the deeper one between the two it came from.
@@ -200,6 +201,7 @@ public class SummaryWithBranchesFlowTests
         await using var h = await ChatHarness.StartAsync();
         var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
         var branch = await h.BranchAsync(root, answer, "蒸汽机车");
+        // Fixed replies: the fake's default reply echoes its prompt, which would carry the quotes in through the answers.
         await AskQuotingAsync(h, branch, new Question("") { Quotes = [new QuoteBlock(0, "轨距是 1435 毫米。", "这个数字从哪来？")] }, "回答一");
         await AskQuotingAsync(h, branch, new Question("[1] 为什么重要？") { Quotes = [new QuoteBlock(0, "标准轨距", null)] }, "回答二");
         var paste = (await h.ResourceService.AttachPasteAsync(new DraftSlot(h.Workspace, branch, "main"), "开头的话。" + new string('长', 2_000), Ct)).Resource!;
@@ -207,7 +209,6 @@ public class SummaryWithBranchesFlowTests
 
         await SummarizeWithBranchesAsync(h, root);
 
-        // Fixed replies: the fake's default reply echoes its prompt, which would carry the quotes in through the answers.
         var request = h.Client.Requests.Single(FakeChatClient.IsKnowledgeSummary);
         var branches = request.Turns.Where(t => t.Role != ChatRole.System).Select(t => t.Content).Last();
         var lines = branches.Split('\n');
@@ -218,6 +219,35 @@ public class SummaryWithBranchesFlowTests
         // An attachment goes as its name and opening, as in the conversation's own messages (requirements §10.4.3).
         Assert.Contains("[附件：粘贴的文字]（开头）\n开头的话。", branches, StringComparison.Ordinal);
         Assert.DoesNotContain(new string('长', 400), branches, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_branch_goes_with_its_whole_passage_and_each_question_with_the_attempt_the_conversation_sends()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var passage = new string('甲', 250) + "尾部独有的内容";
+        h.Client.Reply(passage);
+        var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, answer, passage);
+        // The root's answer regenerated: the attempt the branch left from no longer goes with the conversation.
+        h.Client.Reply("新的回答");
+        await h.RetryAsync(root, answer.Id);
+        h.Client.Reply("旧的那次回答");
+        var old = await h.AskAsync(branch, "最后那几个字是什么意思？");
+        h.Client.Reply("重新生成的回答");
+        await h.RetryAsync(branch, old.Id);
+        h.Client.CutOff("写到一半的回答");
+        await h.AskAsync(branch, "还有呢？");
+
+        await SummarizeWithBranchesAsync(h, root);
+
+        var branches = h.Client.Requests.Single(FakeChatClient.IsKnowledgeSummary).Turns[^1].Content;
+        Assert.Contains("引用的段落：\n> " + passage + "\n", branches, StringComparison.Ordinal);
+        // As the conversation's own messages go (ConversationRules.SelectContext, D-051): one attempt per question, the
+        // latest with text, and one that did not complete is marked so.
+        Assert.Contains("问：最后那几个字是什么意思？\n答：重新生成的回答\n", branches, StringComparison.Ordinal);
+        Assert.DoesNotContain("旧的那次回答", branches, StringComparison.Ordinal);
+        Assert.Contains("问：还有呢？\n答：写到一半的回答\n\n" + ModelPhrases.Current.AnswerCutOff, branches, StringComparison.Ordinal);
     }
 
     private static async Task AskQuotingAsync(ChatHarness h, ConversationId id, Question question, string reply)
