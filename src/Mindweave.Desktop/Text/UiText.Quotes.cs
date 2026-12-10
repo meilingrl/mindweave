@@ -44,11 +44,11 @@ public static partial class UiText
     // A picture of the screen (when no selected text could be read)
     public static string PictureRecognizing => T("Recognizing text…", "正在识别文字…");
     public static string PictureNoText => T("No text was recognized in the picture.", "图片中没有识别出文字。");
-    // A picture taken with the rectangle names no window (ScreenSource); a pasted one comes from the clipboard.
-    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => ScreenSource.Is(from) ? T("Screen picture", "屏幕图片")
-        : from.Window is { } window ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
+    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
+        ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
         : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
     public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
+    public static string ScreenSourceName => T("the screen", "屏幕");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
         "这张图片无法保存，没有保留。");

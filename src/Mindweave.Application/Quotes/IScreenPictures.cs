@@ -1,27 +1,4 @@
-using Mindweave.Application.Languages;
-using Mindweave.Core.Conversations;
-
 namespace Mindweave.Application.Quotes;
-
-/// <summary>
-/// Where a picture taken with the rectangle came from: the screen, with no application or window. The rectangle can be
-/// drawn over any window on any screen, and nothing learns which, so the window in front when the shortcut was pressed is
-/// not claimed. The name is kept in the interface language of the moment and read back in either.
-/// </summary>
-public static class ScreenSource
-{
-    private static BilingualText Name => new("the screen", "屏幕");
-
-    /// <summary>The source a picture taken with the rectangle is kept with.</summary>
-    public static QuoteSource Current => new(Name.ToString(), null);
-
-    /// <summary>Whether a kept source is the screen's, whichever language it was kept in.</summary>
-    public static bool Is(QuoteSource from)
-    {
-        ArgumentNullException.ThrowIfNull(from);
-        return from.Window is null && (from.Application == Name.English || from.Application == Name.Chinese);
-    }
-}
 
 /// <summary>Why no picture was taken from the screen.</summary>
 public enum CaptureFailure

@@ -3,7 +3,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Microsoft.Extensions.DependencyInjection;
-using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Quotes;
 using Mindweave.Application.Resources;
@@ -46,7 +45,7 @@ public partial class OutsideQuoteUiTests
         Assert.True(model.IsPicture);
         await UiWait.UntilAsync(() => !model.IsRecognizing);
         Assert.Equal("Standard gauge 1435 mm", model.RecognizedLine);
-        Assert.Equal("屏幕图片", model.SourceLine);
+        Assert.Equal("屏幕图片，来自 Preview，“Gauges.pdf”", model.SourceLine);
         Assert.True(Find<TextBox>(box, "QuoteBoxNote").IsFocused);
         Assert.NotNull(Find<Image>(box, "QuoteBoxPicture").Source);
         model.Note = "这张表";
@@ -56,7 +55,7 @@ public partial class OutsideQuoteUiTests
         box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await UiWait.UntilAsync(() => quoting.Box is null);
         var kept = Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes);
-        Assert.Equal(("Standard gauge 1435 mm", "这张表", new QuoteSource("屏幕", null)), (kept.Text, kept.Note, kept.From));
+        Assert.Equal(("Standard gauge 1435 mm", "这张表", PreviewPdf), (kept.Text, kept.Note, kept.From));
         Assert.NotNull(kept.Picture);
         await UiWait.UntilAsync(() => Waiting(quoting) == "1 条引用等待提问");
     }
@@ -95,33 +94,6 @@ public partial class OutsideQuoteUiTests
         box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await UiWait.UntilAsync(() => quoting.Box is null);
         Assert.Equal(QuoteBlock.MaxText, Assert.Single(pending.Quotes).Text.Length);
-    }
-
-    [AvaloniaFact]
-    public async Task A_rectangle_does_not_claim_the_title_of_the_window_that_was_in_front()
-    {
-        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
-        var (_, quoting) = await OpenAsync(app);
-        using var owned = quoting;
-        capture.Next = ScreenCapture.Of(Picture("Standard gauge 1435 mm"));
-        recognizer.Text = "Standard gauge 1435 mm";
-
-        // A mail window is in front with nothing selected; the rectangle may then be drawn over any window, on any screen.
-        reader.Next = SelectionReading.Failed(SelectionFailure.NothingGiven, new QuoteSource("Mail", "Re: pay review"));
-        shortcut.Press();
-        await UiWait.UntilAsync(() => quoting.Box is not null);
-        var box = quoting.Box!;
-        var model = Assert.IsType<QuoteBoxViewModel>(box.DataContext);
-        await UiWait.UntilAsync(() => !model.IsRecognizing);
-        var line = model.SourceLine;
-
-        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        await UiWait.UntilAsync(() => quoting.Box is null);
-        var kept = Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes);
-        Assert.Null(kept.From?.Window);
-        Assert.NotEqual("Mail", kept.From?.Application);
-        Assert.DoesNotContain("Mail", line, StringComparison.Ordinal);
-        Assert.DoesNotContain("其他应用", ModelPhrases.Current.QuoteOrigin(kept), StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
