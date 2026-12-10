@@ -24,7 +24,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 | 4. [运行说明](docs/design/run-guide.md)（英文） | 构建、测试、运行、数据目录与发布 |
 | [演进方向与工程指引](docs/evolution.md)（英文） | 首版之后的扩展方向、前置接缝与推进方式；方向性指引，不是现行需求；采纳状态见文末 |
 | [设计沿革与历史记录](docs/history/design-history.md) | 旧路线比较、阶段停止点、原型验收，以及复审决定的来由；按需查阅，不作为现行待办 |
-| [详细设计就绪审查](docs/reviews/claude-design-readiness-20261024-172436/README.md) | 2026-10-24 的独立审查：问题分级、v1–v4 版本、项目所有者决定记录，以及[详细设计交接](docs/reviews/claude-design-readiness-20261024-172436/detailed-design-handoff.md)；v4 已写回现行需求与架构，交接不是开发授权 |
+| [详细设计就绪审查](docs/reviews/claude-design-readiness-20261024-172436/README.md) | 2026-10-24 的独立审查：问题分级、v1–v4 版本、项目所有者的决定记录，以及[详细设计交接](docs/reviews/claude-design-readiness-20261024-172436/detailed-design-handoff.md)；v4 已写回现行需求与架构，交接不是开发授权 |
 | [独立设计复审](docs/reviews/review-20261023-023314-sgt/README.md) | 继续分层导航：冻结的五轮报告、版本，以及 D1–D8 讨论的来源；后来确认的调整以现行需求与架构为准 |
 
 产品代码在 `src/`，测试在 `tests/`，构建与打包脚本在 `scripts/`；原型另行保留。

@@ -34,7 +34,7 @@ Only the entry points are listed here, not their internal lists. Usage, versions
 | [Avalonia chat prototype](prototypes/avalonia-chat/README.md) | Reference for chat visuals, branching from a selection, returning to the branch source, simulated streaming, and recovery |
 | [LiveMarkdown component sample](prototypes/livemarkdown-chat/README.md) | Independent verification of selections across paragraphs, anchor checking, re-layout, and appending |
 | [API compatibility probe](prototypes/responses-compat/README.md) | Record of small-scale protocol checks for Responses, Chat Completions and Messages; stores no keys |
-| [Icon style](prototypes/icon-style/README.md), [text spacing](prototypes/text-spacing/README.md), [molecule layout](prototypes/molecule-layout/README.md) | What the owner judged the icons, the answer typography and the spatial view from |
+| [Icon style](prototypes/icon-style/README.md), [text typography](prototypes/text-spacing/README.md), [molecule layout](prototypes/molecule-layout/README.md) | What the owner judged the icons, the answer typography and the spatial view from |
 | [App icon](prototypes/app-icon/README.md), [shared page](prototypes/share-page/README.md) | The visual baselines the owner chose: the app's icon, and the page a shared file shows in a browser |
 | [Summary network interaction sample](prototypes/network-layout/README.md) | Kept as an interaction reference for layout browsing, drag pulling, and hover attraction |
 
