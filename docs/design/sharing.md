@@ -118,7 +118,7 @@ The user chooses when sharing whether the share carries the conversation content
 | Stopped answers | Kept, marked incomplete |
 | Failed answers with no text | Left out |
 | A question taken back (D-061) | Left out with its attempts; a branch that left from one of them starts after the message before |
-| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out. A version written with branches ([return-and-review.md](return-and-review.md) R8) was made from what was said in them, so it is left out while any of those branches that still exists is unticked (S7). Its conversation keeps the mark that it has a summary, and the dialog names each summary left out (health check P2-1, 2026-12-10) |
+| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out. A version written with branches ([return-and-review.md](return-and-review.md) R8) was made from what was said in them, so it is left out while any of those branches that still exists is unticked (S7). Its conversation keeps the mark that it has a summary, and still the summary's short name as its name (requirements §10.7, "carries the name the Mindweave page shows"). The dialog names each summary left out under what is not in the file (health check P2-1, 2026-12-10) |
 
 A device copy always carries everything; this choice applies to shares.
 
@@ -205,8 +205,8 @@ One model, in Application, built from the stores and holding no stored record:
 
 - the share: format name and version (E5: `mindweave-export`, version 1), title, the time it was made, the app version, and its kind: `structure`, `content` or `device`;
 - conversations: identity, title, start time, parent identity, number of questions, whether it has a summary;
-- with content: per conversation, its messages in order (identity, role, time, state, text as Markdown, attachment names, the tool count line, citations as S7 allows), its branch source (the parent message's identity, the quoted text, and the position as block index and offset, per E5; a continuation of a received conversation has no quoted text, [sharing-import.md](sharing-import.md) I4), and its current summary version (identity, title, body, time). For import, each message also carries its stored sequence number, gaps included, and the summary the number it covers up to (owner, 2026-11-25);
-- summary links between two shared conversations (identities; the note only with content);
+- with content: per conversation, its messages in order (identity, role, time, state, text as Markdown, attachment names, the tool count line, citations as S7 allows), its branch source (the parent message's identity, the quoted text, and the position as block index and offset, per E5; a continuation of a received conversation has no quoted text, [sharing-import.md](sharing-import.md) I4), and its current summary version (identity, title, body, time), unless S6 leaves it out because it was written with a branch that is unticked. For import, each message also carries its stored sequence number, gaps included, and the summary the number it covers up to (owner, 2026-11-25);
+- summary links between two shared conversations (identities; the note only with content, and only while both summaries are in it, S7);
 - for a device copy only (step 3): everything S7 holds back from a share except keys, connections and addresses; the list of deleted identities.
 
 Filtering happens when the document is built, in one place. Writers and the page never see what was filtered out.
@@ -237,7 +237,7 @@ Opened from "Share…" on a conversation's menu in the sidebar and on a dot in t
 - the conversations of the workspace as the timeline's dots with ticks, starting with the exploration it was opened from (S1). Unticking a conversation unticks its branches; ticking a branch ticks its ancestors;
 - the choice "include conversation content", off unless chosen (S6);
 - the share's title, editable;
-- the list of what will leave: counts of conversations and questions, and with content, the attachment names, the number of web citations (S7) and the name of each conversation whose summary is left out (S6);
+- the list of what will leave: counts of conversations and questions, and with content, the attachment names and the number of web citations (S7); with content, the line on what is not in it names first each conversation whose summary is left out (S6);
 - the line saying a saved file is a snapshot and cannot be called back (S10);
 - Save, which opens the save dialog with the suggested name.
 

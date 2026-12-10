@@ -180,7 +180,8 @@ public sealed class ShareContentFlowTests : IDisposable
         await Shares(h).SaveAsync(whole, new ExportDestination("share.html", Target, null), Ct);
         Assert.Contains("PLANTEDFROMBRANCH", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Target, Ct)), StringComparison.Ordinal);
 
-        // With the branch unticked, nothing made from it leaves, and the dialog is told which summary stays home.
+        // With the branch unticked, the summary's title and body stay home, and the dialog is told which summary that is.
+        // Its short name ("Whole" here) still names the conversation (requirements §10.7): open, question 13.
         var selection = ShareSelection.Exploration(source.Parents, root).Untick(unticked);
         var document = await Contents(h).BuildAsync("T", h.Workspace, source, selection, Now, "1.0.0", Ct);
         await Shares(h).SaveAsync(document, new ExportDestination("share.html", Target, null), Ct);

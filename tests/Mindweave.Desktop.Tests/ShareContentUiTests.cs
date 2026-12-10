@@ -5,6 +5,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
 using Mindweave.Application.Resources;
 using Mindweave.Application.Storage;
+using Mindweave.Application.Summaries;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 using Mindweave.Desktop.ViewModels;
@@ -93,6 +94,32 @@ public sealed class ShareContentUiTests : IDisposable
         await IncludeAsync(share);
         Assert.Contains("warning", readable.Classes);
         Assert.True(readable.IsVisible);
+    }
+
+    /// <summary>
+    /// S6: a summary written with branches stays home while one of them is unticked. The dialog names it under what is
+    /// not in the file, and the box of what anyone can read counts only the summaries whose text leaves (health check P2-1).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_summary_left_out_is_named_under_what_is_not_in_the_file()
+    {
+        await using var app = DesktopHarness.Create();
+        app.ShowWindow(1100, 720);
+        await SeedAsync(app);
+        var summaries = app.Services.GetRequiredService<SummaryService>();
+        var middle = (await app.Services.GetRequiredService<ConversationService>().ListAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None))
+            .Single(c => c.FirstQuestion == "谁造了第一台？").Conversation.Id;
+        app.Client.Knowledge.Replies.Enqueue("标题：第一台和它的速度\n短名：第一台\n\n正文");
+        Assert.True((await summaries.SummarizeAsync(middle, SummaryScope.WithBranches, CancellationToken.None)).Accepted);
+        await UiWait.UntilAsync(() => summaries.LatestTaskAsync(middle, CancellationToken.None).Result is { State: GenerationTaskState.Completed });
+        var share = await OpenAsync(app);
+        await IncludeAsync(share);
+
+        share.Dots.Single(d => d.Name == "火箭号速度").IsTicked = false;
+        await share.Building;
+
+        Assert.Contains(new ShareReadableRow(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(2)), share.Readable);
+        Assert.Equal(UiText.ShareContentLeavesOutWithSummaries(["第一台"]), share.LeavesOut);
     }
 
     [AvaloniaFact]

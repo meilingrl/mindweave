@@ -15,7 +15,6 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
-using Mindweave.Desktop.ViewModels;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -105,7 +104,8 @@ public class ShareContentGalleryTests
                 // S6: the root's summary was written with its branches, so it stays home once one of them is unticked.
                 share.Dots.Single(d => d.Name == "Standard gauge").IsTicked = false;
                 await share.Building;
-                Assert.Contains(new ShareReadableRow(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(0, ["History of trains"])), share.Readable);
+                Assert.Equal(UiText.ShareContentLeavesOutWithSummaries(["History of trains"]), share.LeavesOut);
+                scroller.Offset = new Avalonia.Vector(0, 10_000);
                 await SettleAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-summary-left-out-" + look);
             }

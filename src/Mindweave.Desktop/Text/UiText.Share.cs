@@ -52,14 +52,6 @@ public static partial class UiText
         Plural(count, "summary", "summaries") + " in full, current version",
         string.Format(CultureInfo.InvariantCulture, "{0} 篇的全文（当前版本）", count));
 
-    /// <summary>S6: a summary written with branches stays home while they are not all ticked. <paramref name="count"/> may be 0.</summary>
-    public static string ShareSummariesDetail(int count, IReadOnlyList<string> leftOut) => T(
-        (count == 0 ? "" : ShareSummariesDetail(count) + ". ")
-            + (leftOut.Count == 1 ? "The summary of " + Names(leftOut) + " is left out: it was" : "The summaries of " + Names(leftOut) + " are left out: they were")
-            + " written with branches that aren’t all ticked.",
-        (count == 0 ? "" : ShareSummariesDetail(count) + "。")
-            + Names(leftOut) + "的总结不包含在内：" + (leftOut.Count == 1 ? "它" : "它们") + "是连同分支一起总结的，而那些分支没有全部勾选。");
-
     /// <summary>S7: the names of the attachments, never what is in them.</summary>
     public static string ShareAttachmentsLabel => T("Attachment names", "附件名称");
 
@@ -131,6 +123,16 @@ public static partial class UiText
     public static string ShareContentLeavesOut => T(
         "What is in the attachments, the saved text of web pages and search results, what tools were asked and returned, the model and its service, earlier versions of summaries, and the workspace’s name.",
         "附件的内容、网页和搜索结果的保存文本、工具的参数和结果、模型和服务、总结的其他版本，以及工作区名称。");
+
+    /// <summary>
+    /// S6: what a share with content leaves out when summaries written with branches stay home, since those branches aren't
+    /// all ticked. Those conversations come first: the ticks just held their summaries back.
+    /// </summary>
+    public static string ShareContentLeavesOutWithSummaries(IReadOnlyList<string> names) => T(
+        (names.Count == 1 ? "The summary of " + Names(names) + ", since it was" : "The summaries of " + Names(names) + ", since they were")
+            + " written with branches that aren’t all ticked. ",
+        Names(names) + "的总结，因为" + (names.Count == 1 ? "它" : "它们") + "是连同分支一起总结的，而那些分支没有全部勾选。")
+        + ShareContentLeavesOut;
 
     public static string ShareContentAnswering(IReadOnlyList<string> names) => T(
         "An answer is still being generated in " + Names(names) + ". The share goes up to the last finished answer, so that answer isn’t in it, nor its question if it has no other answer.",

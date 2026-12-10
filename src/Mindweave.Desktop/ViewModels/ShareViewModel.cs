@@ -188,8 +188,9 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
     [ObservableProperty]
     public partial bool IncludesContent { get; set; }
 
-    /// <summary>The line saying what does not leave.</summary>
-    public string LeavesOut => IncludesContent ? UiText.ShareContentLeavesOut : UiText.ShareLeavesOut;
+    /// <summary>The line saying what does not leave; with content it names each summary left out first (S6).</summary>
+    [ObservableProperty]
+    public partial string LeavesOut { get; private set; } = UiText.ShareLeavesOut;
 
     /// <summary>Every conversation of the workspace, in start order.</summary>
     [ObservableProperty]
@@ -283,11 +284,7 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
     }
 
     /// <summary>Names go with the choice: with content a conversation without a title leaves by the name the app shows (§6.6, point 1).</summary>
-    partial void OnIncludesContentChanged(bool value)
-    {
-        OnPropertyChanged(nameof(LeavesOut));
-        Draw();
-    }
+    partial void OnIncludesContentChanged(bool value) => Draw();
 
     private bool CanSave() => !IsBusy && (!IncludesContent || _content is not null) && _selection.Ticked.Count > 0 && !string.IsNullOrWhiteSpace(Title);
 
@@ -566,21 +563,20 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         AlsoHolds = IsReading ? string.Empty
             : document.Kind == ExchangeDocument.ContentKind ? UiText.ShareContentAlsoHolds(document.Links.Count, document.OwnCitations, document.AppVersion)
             : UiText.ShareAlsoHolds(document.Links.Count, document.AppVersion);
+        var summariesLeftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id)).Select(c => c.Name ?? UiText.UntitledConversation).ToList();
+        LeavesOut = !IncludesContent ? UiText.ShareLeavesOut
+            : summariesLeftOut.Count == 0 ? UiText.ShareContentLeavesOut
+            : UiText.ShareContentLeavesOutWithSummaries(summariesLeftOut);
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>What was said first; a row only for what is there, or for a summary left out (S6).</summary>
+    /// <summary>What was said first; a row only for what is there.</summary>
     private static IEnumerable<ShareReadableRow> RowsOf(ExchangeDocument document)
     {
         if (document.Kind == ExchangeDocument.ContentKind)
         {
             yield return new(UiText.ShareMessagesLabel, UiText.ShareMessagesDetail(document.Questions, document.EarlierAnswers));
-            var leftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id)).Select(c => c.Name ?? UiText.UntitledConversation).ToList();
-            if (leftOut.Count > 0)
-            {
-                yield return new(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(document.Summaries, leftOut));
-            }
-            else if (document.Summaries > 0)
+            if (document.Summaries > 0)
             {
                 yield return new(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(document.Summaries));
             }
