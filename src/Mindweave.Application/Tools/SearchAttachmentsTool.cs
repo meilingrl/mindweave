@@ -173,11 +173,12 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
             }
         }
 
-        // Merged by rank with the chunks closest in meaning (requirements §10.11.3, item 5); a clear winner by meaning leads.
+        // Merged by rank with the chunks closest in meaning (requirements §10.11.3, item 5); a chunk clearly closer in meaning comes first.
         List<((ResourceId Resource, int Ordinal) Chunk, double Score)> byVector = [.. byMeaning.Hits
             .Where(h => ResourceId.TryParse(h.Owner, out _))
             .Select(h => ((ResourceId.Parse(h.Owner), h.Part), h.Score))];
-        var picks = MeaningSearch.RankFusion.Lead(MeaningSearch.RankFusion.Merge(byKeyword, [.. byVector.Select(v => v.Chunk)]), byVector)
+        var picks = MeaningSearch.RankFusion.Lead(
+                MeaningSearch.RankFusion.Merge(byKeyword, [.. byVector.Select(v => v.Chunk)]), byVector, c => byMeaning.WasCompared(EmbeddedKind.Chunk, c.Resource.ToString(), c.Ordinal))
             .Take(MaxHits)
             .ToList();
 

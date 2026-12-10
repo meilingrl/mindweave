@@ -110,7 +110,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         keywordKeys.UnionWith(chunkKeys);
         keywordKeys.UnionWith(summaryHits);
         var merged = RankFusion.Lead(
-            RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]), [.. found.Hits.Select(h => (KeyOf(h), h.Score))]);
+            RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]), [.. found.Hits.Select(h => (KeyOf(h), h.Score))], key => WasCompared(found, key));
 
         // Read what the best of them say. Both halves hold only what can be read here (attachments, not tool results), so a
         // key is skipped only when its content was deleted meanwhile; nothing past these is read.
@@ -173,6 +173,13 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         EmbeddedKind.Message => MessageKey(hit.Owner),
         EmbeddedKind.Summary => SummaryKey(hit.Owner),
         _ => ChunkKey(hit.Owner, hit.Part),
+    };
+
+    private static bool WasCompared(MeaningResult found, string key) => key[0] switch
+    {
+        'm' => found.WasCompared(EmbeddedKind.Message, key[2..]),
+        's' => found.WasCompared(EmbeddedKind.Summary, key[2..]),
+        _ => ParseChunk(key) is var (resource, ordinal) && found.WasCompared(EmbeddedKind.Chunk, resource.ToString(), ordinal),
     };
 
     /// <summary>

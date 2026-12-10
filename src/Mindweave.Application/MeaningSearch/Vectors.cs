@@ -80,7 +80,7 @@ public static class Vectors
 /// <summary>
 /// Merges rankings by rank, not by score (architecture §18.4): each list adds 1 / (<see cref="K"/> + rank) for every item it
 /// holds (reciprocal rank fusion), so a keyword score and a cosine never have to be put on one scale. Ties keep the order of
-/// the first list, then of the next. The one use of a score is <see cref="Lead"/>: a clear winner by meaning comes first.
+/// the first list, then of the next. The one use of a score is <see cref="Lead"/>: an item clearly closer in meaning comes first.
 /// </summary>
 public static class RankFusion
 {
@@ -108,29 +108,34 @@ public static class RankFusion
     }
 
     /// <summary>
-    /// How much closer in meaning (cosine) the closest item must be than each item the merge put above it to come first. On
-    /// the real-service check of 2026-12-08 the right part scored 0.528 or more and parts about something else at most 0.384,
-    /// on both services; a clear lead is well inside that gap.
+    /// How much closer in meaning (cosine) an item must be than one the merge put above it to come before it. Checked on two
+    /// services only (2026-12-08; 40 summary parts, 15 questions): on embedding-3 the right part scored 0.528 or more, and the
+    /// best part for a question about nothing in the set at most 0.353; on text-embedding-v4, 0.579 or more against 0.384.
+    /// The margin is inside each service's gap (0.175 and 0.195), not by much. A model whose cosines lie closer together may
+    /// never show such a lead; the merge then stays by rank. A share of the spread below the top hit would follow such a
+    /// model, but from the first hit to the eighth that spread was 0.02 to 0.10 for a question about nothing in the set, so a
+    /// part about something else would pass a keyword match there.
     /// </summary>
     public const double ClearLead = 0.15;
 
     /// <summary>
-    /// <paramref name="merged"/>, with the closest item by meaning first when it leads clearly (<see cref="ClearLead"/>) over every
-    /// item the merge put above it. Rank alone cannot see such a lead: an item that any keyword list holds, even for one very
-    /// common word, gets two shares and comes above an item found by meaning alone. <paramref name="byMeaning"/> is best first;
-    /// an item without a score of its own was beyond its reach and counts as close as its last.
+    /// <paramref name="merged"/>, with each item found by meaning before the items right above it that it leads clearly in
+    /// meaning (<see cref="ClearLead"/>). Rank alone cannot see such a lead: an item that any keyword list holds, even for one
+    /// very common word, gets two shares and comes above an item found by meaning alone. <paramref name="byMeaning"/> is best
+    /// first. An item missing from it that was <paramref name="compared"/> was beyond its reach and counts as close as its
+    /// last; one that was not (not indexed yet) has no known closeness, and nothing passes it.
     /// </summary>
-    public static IReadOnlyList<T> Lead<T>(IReadOnlyList<T> merged, IReadOnlyList<(T Item, double Score)> byMeaning)
+    public static IReadOnlyList<T> Lead<T>(IReadOnlyList<T> merged, IReadOnlyList<(T Item, double Score)> byMeaning, Func<T, bool> compared)
         where T : notnull
     {
         ArgumentNullException.ThrowIfNull(merged);
         ArgumentNullException.ThrowIfNull(byMeaning);
+        ArgumentNullException.ThrowIfNull(compared);
         if (byMeaning.Count == 0)
         {
             return merged;
         }
 
-        var (best, top) = byMeaning[0];
         var scores = new Dictionary<T, double>();
         foreach (var (item, score) in byMeaning)
         {
@@ -138,20 +143,25 @@ public static class RankFusion
         }
 
         var floor = byMeaning[^1].Score;
-        var comparer = EqualityComparer<T>.Default;
-        for (var i = 0; i < merged.Count; i++)
+        double? Closeness(T item) => scores.TryGetValue(item, out var score) ? score : compared(item) ? floor : null;
+
+        // Each item in turn, as in an insertion sort: one with a score of its own passes the items right above it while it
+        // leads each clearly. The rest keep the merge's order.
+        var order = new List<T>(merged.Count);
+        foreach (var item in merged)
         {
-            if (comparer.Equals(merged[i], best))
+            var at = order.Count;
+            if (scores.TryGetValue(item, out var score))
             {
-                return i == 0 ? merged : [best, .. merged.Where(m => !comparer.Equals(m, best))];
+                while (at > 0 && Closeness(order[at - 1]) is { } above && score - above >= ClearLead)
+                {
+                    at--;
+                }
             }
 
-            if (top - scores.GetValueOrDefault(merged[i], floor) < ClearLead)
-            {
-                return merged;
-            }
+            order.Insert(at, item);
         }
 
-        return merged;
+        return order;
     }
 }
