@@ -20,6 +20,30 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.4 · 2026-12-11
+
+- Documents: requirements chapters 4 to 11 traced to code and tests, [requirements-trace-20261208](reviews/requirements-trace-20261208/README.md): 685 rows, nothing promised found unbuilt; 45 gaps stand after a second read: two code differences in quoting (§10.11.1) for you to choose, about seventeen documents to reword, about twenty-five rules with no test that would fail
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); most standing gaps rest on the two readers alone
+
+## 0.9.3 · 2026-12-11
+
+- Documents: the open timing puzzles read by hypothesis, [timing-20261208](reviews/timing-20261208/README.md): the Windows CI run-path and long-conversation timeouts point to one test process stalling as a whole, and the macOS smoke hangs to `Settle()` waiting for finalizers on the UI thread with no time limit; each needs a diagnostic before a fix
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); none of the hypotheses was run or measured
+
+## 0.9.2 · 2026-12-11
+
+- Documents: the compute day's run sheet, [compute-day-plan.md](design/compute-day-plan.md): seven lines for one day of large quota, the rules for the machine and the models, the order, what needs you
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); its index row still says the day has not run
+
+## 0.9.1 · 2026-12-10
+
+- Fixed tables whose rows showed one column to the right: after a cell with an unmatched `[`, as `[26][27]` leaves one, every later row got an empty first cell. The cause was in Markdig 1.1.2, which LiveMarkdown asks for; Markdig is now 1.3.0, the first version without it. Streaming and finished answers, summaries and the share page all read tables through it
+- Try: ask for a table in which one cell cites two sources side by side, such as `[1][2]`; the rows below it stay in their columns
+- Not verified: the table was not looked at in the running app, only its parsed cells in tests; a reading position or highlight saved inside a table that used to be shifted may not restore; Linux and Windows, until CI runs on this push. Three full suites on 2026-12-09 each ended on a hung desktop test, a different one each time, with the Mac at load 17 to 32; the fourth, on 2026-12-10 from a clean build, passed
+
 ## 0.9.0 · 2026-12-08
 
 0.8.x is finished: search by meaning, ask from anywhere on Windows, return and review increments 4 and 5 (Extend, and a summary with its branches), charts drawn from Mermaid, zoom and text size, and the tuning (measured performance on large data, the agent tuned with real services, contrast, the interface's Chinese font, dialogs as views of their own). 0.9.x builds and releases only, and ends in 1.0.0.

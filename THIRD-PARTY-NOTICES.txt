@@ -3138,7 +3138,7 @@ Copyright: Copyright 2025-2026 DearVa
 
 ====================================================================================================
 
-Markdig 1.1.2
+Markdig 1.3.0
 Licence: BSD-2-Clause
 Project: https://xoofx.github.io/markdig
 Copyright: Alexandre Mutel
