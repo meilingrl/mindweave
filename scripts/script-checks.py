@@ -187,18 +187,36 @@ CI = os.path.join(os.path.dirname(SCRIPTS), ".github", "workflows", "ci.yml")
 @unittest.skipUnless(os.path.exists(CI), "the workflow is not in the source package")
 class CiShardTests(unittest.TestCase):
     """Health check finding P6-5: ci.yml writes the number of desktop shards twice. Raising only DESKTOP_SHARDS
-    leaves the classes of the shards no `part` names unrun on every machine, with every job green."""
+    leaves the classes of the shards no `part` names unrun on every machine, with every job green. So does a shard
+    count the desktop step does not take from DESKTOP_SHARDS, or a part one system leaves out (review of U40)."""
+
+    def setUp(self):
+        with open(CI, encoding="utf-8") as f:
+            # Without comments, which in YAML start a line or follow a space.
+            self.code = re.sub(r"(^|[ \t])#.*", "", f.read(), flags=re.M)
 
     def test_the_desktop_parts_are_exactly_the_shards_the_workflow_counts(self):
-        with open(CI, encoding="utf-8") as f:
-            text = f.read()
-        shards = re.search(r"^\s*DESKTOP_SHARDS:\s*(\d+)\s*$", text, re.M)
-        parts = re.search(r"^\s*part:\s*\[([^\]]*)\]", text, re.M)
-        self.assertIsNotNone(shards, "no DESKTOP_SHARDS in ci.yml")
+        # Set once: an env of the step, or a shell assignment, would override the job's env.
+        shards = re.findall(r"\bDESKTOP_SHARDS[ \t]*[:=](.*)", self.code)
+        self.assertEqual(1, len(shards), "ci.yml must set DESKTOP_SHARDS in exactly one place")
+        number = re.fullmatch(r"""[ \t]*(["']?)(\d+)\1[ \t]*""", shards[0])
+        self.assertIsNotNone(number, f"DESKTOP_SHARDS in ci.yml is not a plain number: {shards[0].strip()}")
+        parts = re.search(r"^\s*part:\s*\[([^\]]*)\]", self.code, re.M)
         self.assertIsNotNone(parts, "no part list in ci.yml")
         desktop = [part.strip() for part in parts.group(1).split(",") if part.strip().startswith("desktop-")]
-        expected = [f"desktop-{n}" for n in range(int(shards.group(1)))]
+        expected = [f"desktop-{n}" for n in range(int(number.group(2)))]
         self.assertEqual(expected, desktop, "the desktop parts of the matrix and DESKTOP_SHARDS in ci.yml disagree")
+        # Part desktop-n runs shard n of DESKTOP_SHARDS; a number written in the step would be a third copy.
+        self.assertEqual(['"$DESKTOP_SHARDS"'], re.findall(r"--shards[= \t]+(\S+)", self.code),
+                         'the desktop step must pass --shards "$DESKTOP_SHARDS", once')
+        self.assertEqual(['"${part#desktop-}"'], re.findall(r"--only[= \t]+(\S+)", self.code),
+                         'the desktop step must pass --only "${part#desktop-}", once')
+
+    def test_every_system_runs_every_desktop_part(self):
+        # A matrix include or exclude, or a condition, that names one desktop part can leave it unrun on a system.
+        named = [line.strip() for line in self.code.splitlines()
+                 if re.search(r"desktop-\d", line) and not re.match(r"\s*part:\s*\[", line)]
+        self.assertEqual([], named, "ci.yml names a desktop part outside the part list: each system must run them all")
 
 
 class PerfBaselineTests(unittest.TestCase):
