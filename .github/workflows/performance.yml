@@ -47,6 +47,6 @@ jobs:
       - name: CJK fonts
         if: steps.fonts-cache.outputs.cache-hit == 'true'
         run: sudo dpkg -i ~/fonts-deb/fonts-noto-cjk_*.deb
-      # Each case prints what it measured; the step summary has the comparison with the baseline.
+      # Each case prints what it measured; the step summary lists the times, every case marked new (no baseline here).
       - name: Cases
         run: scripts/perf.sh

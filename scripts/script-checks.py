@@ -5,8 +5,8 @@
 
 Test names, class names and failure messages hold Chinese. Windows gives a Python whose output is redirected the
 ANSI code page (cp1252 on CI), which cannot write it, and decodes a child's output with the same code page. These
-checks run test-shards.py and test-timings.py with that code page forced on their output and with Chinese in
-everything they read, and fail if a script stops, loses text or passes a damaged class name on.
+checks run test-shards.py, test-timings.py and perf-baseline.py with that code page forced on their output and with
+Chinese in everything they read, and fail if a script stops, loses text or passes a damaged class name on.
 
 The output side fails on every system without the fix. The reading side (the class list) can only fail on Windows,
 where the code page is real; CI runs these checks there.
@@ -101,9 +101,9 @@ TRX = f'''<?xml version="1.0" encoding="utf-8"?>
 '''.replace("'", "&apos;").replace('testName=&apos;', "testName='").replace(")&apos; duration", ")' duration")
 
 
-def run(command, cwd):
+def run(command, cwd, **variables):
     """Runs a script as Windows CI does: output redirected, in a code page that cannot hold Chinese."""
-    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
+    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0", **variables)
     done = subprocess.run(command, cwd=cwd, env=env, capture_output=True)
     return done.returncode, done.stdout.decode("utf-8", errors="replace"), done.stderr.decode("utf-8", errors="replace")
 
@@ -203,7 +203,8 @@ class CiShardTests(unittest.TestCase):
 
 class PerfBaselineTests(unittest.TestCase):
     """Health check finding P6-3: on a machine with a baseline, a case the run did not compare with it (a baseline case
-    renamed, skipped or dropped, or a measured case with no entry) was only printed, and compare stayed green."""
+    renamed, skipped or dropped, or a measured case with no entry) was only printed, and compare stayed green. The
+    script runs as on Windows CI, whose code page cannot write the Chinese case names (review of U38)."""
 
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -223,12 +224,13 @@ class PerfBaselineTests(unittest.TestCase):
         path = os.path.join(self.dir.name, "results.jsonl")
         with open(path, "w", encoding="utf-8") as f:
             f.writelines(json.dumps({"case": name, "ms": 10.0, "moment": "Opening"}, ensure_ascii=False) + "\n" for name in results)
-        env = dict(os.environ, MINDWEAVE_PERF_MACHINE=machine, GITHUB_STEP_SUMMARY="", PYTHONIOENCODING="utf-8")
-        done = subprocess.run([sys.executable, "-I", self.script, "compare", path], env=env, capture_output=True, text=True, encoding="utf-8")
-        return done.returncode, done.stdout + done.stderr
+        code, out, err = run([sys.executable, self.script, "compare", path], self.dir.name,
+                             MINDWEAVE_PERF_MACHINE=machine, GITHUB_STEP_SUMMARY="")
+        return code, out + err
 
     def test_a_case_left_uncompared_with_the_baseline_fails(self):
-        self.assertEqual(0, self.compare("mac", "打开: 一", "打开: 二")[0])
+        code, out = self.compare("mac", "打开: 一", "打开: 二")
+        self.assertEqual(0, code, f"every case compared and none slower passes\n{out}")
         code, out = self.compare("mac", "打开: 一")
         self.assertNotEqual(0, code, f"a baseline case that was not measured fails\n{out}")
         self.assertNotEqual(2, code, f"and is not measured again as a slowdown would be\n{out}")

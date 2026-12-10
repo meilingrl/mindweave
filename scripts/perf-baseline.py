@@ -8,9 +8,10 @@
 
 RESULTS are the files PerfCase writes (MINDWEAVE_PERF_RESULTS): one JSON object per line with "case", "ms" and
 "moment". A case is flagged when it is more than 25% and more than 2 ms slower than its baseline. compare exits 2 when
-a case is flagged; 3 when none is but a case was not compared (a baseline case not measured, or a measured case with
-no entry: record the baseline again); 0 otherwise, also when this machine has no baseline (then only the perceptible
-classes, which the tests check themselves, apply: so on the hosted CI runners, whose hardware changes from run to run).
+a case is flagged; 3 when none is but a case was not compared (a baseline case not measured, because its test failed
+before measuring it or it was renamed or dropped, or a measured case with no entry); 0 otherwise, also when this machine
+has no baseline (then only the perceptible classes, which the tests check themselves, apply: so on the hosted CI
+runners, whose hardware changes from run to run).
 With GITHUB_STEP_SUMMARY set, the table and the merged results go there too.
 """
 import json
@@ -99,7 +100,11 @@ def compare(paths):
     if unrecorded:
         lines += ["", "Measured but not in the baseline: " + ", ".join(unrecorded)]
     if missing or unrecorded:
-        lines += ["", "A case renamed, added or dropped needs the baseline recorded again (scripts/perf.sh record)."]
+        lines += ["", "A case not compared fails the run. A baseline case is not measured when its test failed "
+                  "before measuring it (see the failed test) or when it was renamed or dropped. A renamed, new or "
+                  f"dropped case needs its entry in {path.relative_to(ROOT)} changed by hand, from a quiet run of its "
+                  "own test: recording the baseline again (scripts/perf.sh record \"REASON\") takes every case from "
+                  "one run, and with it any slowdown under 25%."]
     if flagged:
         lines += ["", f"Slower than the baseline by more than {round((SLOWER - 1) * 100)}%: " + ", ".join(flagged)]
     text = "\n".join(lines)
@@ -137,7 +142,23 @@ def record(reason, paths):
     return 0
 
 
+def whole_output():
+    """Makes every print arrive whole, whatever the system's code page.
+
+    Windows gives a Python whose output is redirected the ANSI code page (cp1252 on CI), and a case name with Chinese
+    in it then raised UnicodeEncodeError before the comparison was printed. Redirected output is written as UTF-8, as
+    test-shards.py and test-timings.py write it; a console keeps its own encoding, and a character it cannot show is
+    written as an escape and never raises.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if stream.isatty():
+            stream.reconfigure(errors="backslashreplace")
+        else:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main(argv):
+    whole_output()
     if len(argv) >= 1 and argv[0] == "machine":
         print(machine())
         return 0
