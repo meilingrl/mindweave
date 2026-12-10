@@ -104,18 +104,18 @@ public sealed class RealConversationProbe : IDisposable
 
         try
         {
-        var (conversation, answer) = await RealProbe.AskAsync(h, null, "请用三四句话介绍一下蒸汽机车的锅炉是怎样产生动力的。");
-        var task = await RealProbe.SummarizeAsync(h, conversation);
-        Assert.True(task.State == GenerationTaskState.Completed, $"summary {task.State}: {task.Error} {task.Detail}");
-        var summary = (await h.SummaryService.ForConversationAsync(conversation, Ct))!;
-        var body = (await h.SummaryService.GetAsync(summary.Node.Id, Ct))!.Current.Body;
+            var (conversation, answer) = await RealProbe.AskAsync(h, null, "请用三四句话介绍一下蒸汽机车的锅炉是怎样产生动力的。");
+            var task = await RealProbe.SummarizeAsync(h, conversation);
+            Assert.True(task.State == GenerationTaskState.Completed, $"summary {task.State}: {task.Error} {task.Detail}");
+            var summary = (await h.SummaryService.ForConversationAsync(conversation, Ct))!;
+            var body = (await h.SummaryService.GetAsync(summary.Node.Id, Ct))!.Current.Body;
 
-        var (answerTraditional, answerSimplified) = Script(answer.Text);
-        var (summaryTraditional, summarySimplified) = Script(summary.Current.Title + body);
-        RealProbe.Report($"note: answer traditional {answerTraditional} / simplified {answerSimplified} '{RealProbe.Short(answer.Text, 80)}'; "
-            + $"summary traditional {summaryTraditional} / simplified {summarySimplified}, title '{summary.Current.Title}', body '{RealProbe.Short(body, 80)}'");
-        Assert.True(answerTraditional > answerSimplified, "The answer is not in traditional characters.");
-        Assert.True(summaryTraditional > summarySimplified, "The summary is not in traditional characters.");
+            var (answerTraditional, answerSimplified) = Script(answer.Text);
+            var (summaryTraditional, summarySimplified) = Script(summary.Current.Title + body);
+            RealProbe.Report($"note: answer traditional {answerTraditional} / simplified {answerSimplified} '{RealProbe.Short(answer.Text, 80)}'; "
+                + $"summary traditional {summaryTraditional} / simplified {summarySimplified}, title '{summary.Current.Title}', body '{RealProbe.Short(body, 80)}'");
+            Assert.True(answerTraditional > answerSimplified, "The answer is not in traditional characters.");
+            Assert.True(summaryTraditional > summarySimplified, "The summary is not in traditional characters.");
         }
         finally
         {

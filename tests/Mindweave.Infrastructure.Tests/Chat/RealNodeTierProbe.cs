@@ -94,6 +94,6 @@ public class RealNodeTierProbe
         h.Recommendations.SummaryNetworkOpened(h.Workspace);
         await Task.Delay(200);
         h.PreparationTime.Advance(new RecommendationOptions().Delay);
-        await h.Recommendations.SettledAsync().WaitAsync(TimeSpan.FromMinutes(4));
+        await h.Recommendations.SettledAsync().WaitAsync(TestWaits.Seconds(240));
     }
 }
