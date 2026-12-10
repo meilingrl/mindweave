@@ -2,29 +2,23 @@
 # breaks verbatim, so a CRLF checkout on Windows changes what the code means, not just how it looks.
 * text=auto eol=lf
 
-# The source package (scripts/package-source.sh, git archive) carries the product: source, tests, build files and
-# the documents a reader needs. Development process records and the owner's personal tooling stay out of it.
+# The course source package (scripts/package-source.sh, git archive) carries the product: source, tests, build files,
+# README, licences and the few documents a reader needs. Everything else in docs/, and all development tooling and
+# process records, stay out. The rules are broad on purpose: a new review batch or script needs no line here.
 .gitattributes export-ignore
-STATUS.md export-ignore
+.github/ export-ignore
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
-.github/ export-ignore
-docs/reviews/README.md export-ignore
-docs/reviews/claude-auto-*/ export-ignore
-docs/reviews/run-eval-*/ export-ignore
-docs/reviews/health-0.7/ export-ignore
-docs/history/development-routes.md export-ignore
-docs/history/track-claude-auto.md export-ignore
-docs/history/agent-platform-discussion-20261113.md export-ignore
-docs/history/design/ export-ignore
+STATUS.md export-ignore
+prototypes/ export-ignore
+scripts/ export-ignore
+docs/*.md export-ignore
+docs/*/** export-ignore
+# Without these three, git archive would still list the emptied folders.
+docs/history/ export-ignore
 docs/ideas/ export-ignore
-docs/mailbox.md export-ignore
-docs/changes.md export-ignore
-docs/design/** export-ignore
+docs/reviews/ export-ignore
+docs/requirements.md -export-ignore
+docs/architecture.md -export-ignore
+docs/philosophy.md -export-ignore
 docs/design/run-guide.md -export-ignore
-docs/design/evolution-seams.md -export-ignore
-scripts/daily.sh export-ignore
-scripts/windows.sh export-ignore
-scripts/real-api.sh export-ignore
-scripts/mailbox.sh export-ignore
-scripts/mailbox.ps1 export-ignore
