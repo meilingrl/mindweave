@@ -346,6 +346,9 @@ public class GuardedPageFetcherTests
         Assert.Equal("readme.txt", page.Title);
         Assert.Equal("text/plain", page.MediaType);
         Assert.Empty(page.Links);
+
+        var marks = await Fetcher(new FakeHandler(_ => Responses.Text("x", "text/plain"))).FetchAsync(new Uri("https://example.com/notes/-"), Ct);
+        Assert.Equal("example.com", marks.Title); // A file name of marks only gives the host, as a page's title of marks does.
     }
 
     [Fact]

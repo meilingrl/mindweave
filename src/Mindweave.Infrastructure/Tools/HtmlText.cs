@@ -384,11 +384,11 @@ internal static class HtmlText
     }
 
     /// <summary>
-    /// Whether a title candidate holds a letter or digit. One of only marks, such as the "##" of an empty heading or a
-    /// lone "-", is passed over for the next source, as a blank one is. Read by code point, so letters outside the BMP
-    /// (Adlam, CJK Extension B, mathematical bold) count.
+    /// Whether a title candidate holds a letter or digit: a page's title, og:title or h1, or a fetched file's name. One of
+    /// only marks, such as "##" or a lone "-", is passed over for the next source, as a blank one is. Read by code point,
+    /// so letters outside the BMP (Adlam, CJK Extension B, mathematical bold) count.
     /// </summary>
-    private static bool HasWords(string text)
+    internal static bool HasWords(string text)
     {
         foreach (var rune in text.EnumerateRunes())
         {
