@@ -399,6 +399,33 @@ public class RecommendationTests
     }
 
     [Fact]
+    public async Task A_model_not_found_keeps_the_stored_recommendations_and_a_request_that_never_reached_the_service_keeps_them_hidden()
+    {
+        // Review of health check C4-3: §10.3's common rules hide them only with no model or an invalid credential, and a
+        // failure keeps the old ones (§11). A locked key store or no network says nothing about a key the service refused.
+        await using var h = await ChatHarness.StartAsync();
+        var steam = await TitledAsync(h, "蒸汽机是怎么工作的？", "蒸汽机原理");
+        await SummaryAsync(h, steam, "蒸汽机", "蒸汽推动活塞往复运动。");
+        Assert.Equal(3, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Added);
+        Assert.Equal(1, (await h.Recommendations.RefreshNodesAsync(h.Workspace, Ct)).Added);
+
+        h.Client.Recommendations.FailNext(GenerationErrorKind.ModelNotFound);
+        Assert.Equal(RecommendationOutcome.Refused(RecommendationProblem.Failed, GenerationErrorKind.ModelNotFound), await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct));
+        Assert.Equal(3, (await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Items.Count);
+        Assert.Single((await h.Recommendations.GetNodesAsync(h.Workspace, Ct)).Items);
+
+        h.Client.Recommendations.FailNext(GenerationErrorKind.Unauthorized);
+        Assert.Equal(RecommendationProblem.Credentials, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Problem);
+        h.Credentials.Unavailable = true;
+        Assert.Equal(RecommendationOutcome.Refused(RecommendationProblem.Failed, GenerationErrorKind.CredentialUnavailable), await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct));
+        h.Credentials.Unavailable = false;
+        Assert.Empty((await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Items);
+        h.Client.NodeRecommendations.FailNext(GenerationErrorKind.Network);
+        Assert.Equal(RecommendationProblem.Failed, (await h.Recommendations.RefreshNodesAsync(h.Workspace, Ct)).Problem);
+        Assert.Empty((await h.Recommendations.GetNodesAsync(h.Workspace, Ct)).Items);
+    }
+
+    [Fact]
     public async Task A_failure_keeps_the_shown_questions_and_says_why_and_a_refused_key_is_told_apart()
     {
         await using var h = await ChatHarness.StartAsync();

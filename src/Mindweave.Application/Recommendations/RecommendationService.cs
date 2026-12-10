@@ -23,8 +23,9 @@ public enum RecommendationProblem
     NotConfigured,
 
     /// <summary>
-    /// The request failed in a way fixed only in the model connection (<see cref="TransientResult.FixedInSettings"/>): the
-    /// key is missing or refused, or the service has no such model. A locked key store is <see cref="Failed"/>.
+    /// The key is missing or refused by the service: an invalid credential, which hides what is stored (§10.3 common rules).
+    /// A locked key store and a model the service does not have are <see cref="Failed"/>; a page still offers 设置 for the
+    /// latter (<see cref="TransientResult.FixedInSettings"/>).
     /// </summary>
     Credentials,
 
@@ -383,6 +384,24 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         return await HasModelAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// What a finished request says about the key; called under the gate. A missing or refused key hides what is stored
+    /// until a request reaches the service again or the model is saved (§10.3 common rules: no recommendations with an
+    /// invalid credential). Any other failure keeps them, a model the service does not have too. A request that never
+    /// reached the service (nothing sent, a locked key store, no network) says nothing about the key either way.
+    /// </summary>
+    private void NoteKey(RecommendationOutcome outcome)
+    {
+        if (outcome.Problem == RecommendationProblem.Credentials)
+        {
+            _credentialsRefused = true;
+        }
+        else if (!outcome.NothingSent && outcome.Error is not (GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.Network))
+        {
+            _credentialsRefused = false;
+        }
+    }
+
     /// <summary>The model or its key was saved: a refused key may work now, and pages showing none look again.</summary>
     private void OnModelsChanged(object? sender, EventArgs e)
     {
@@ -612,16 +631,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
                 _failures[(workspace, kind)] = outcome;
             }
 
-            // A failure fixed only in the settings (a refused key, a model not found) hides what is stored until a request gets
-            // through again or the model is saved.
-            if (outcome.Problem == RecommendationProblem.Credentials)
-            {
-                _credentialsRefused = true;
-            }
-            else if (!outcome.NothingSent)
-            {
-                _credentialsRefused = false;
-            }
+            NoteKey(outcome);
         }
 
         if (outcome.Problem is RecommendationProblem.Failed or RecommendationProblem.Credentials)
@@ -720,7 +730,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         TransientResult.Refused { Reason: TransientRefusal.StoragePaused } => RecommendationOutcome.Refused(RecommendationProblem.StoragePaused),
         TransientResult.Refused => RecommendationOutcome.Refused(RecommendationProblem.Unavailable),
-        TransientResult.Failed failed when TransientResult.FixedInSettings(failed.Kind)
+        TransientResult.Failed { Kind: GenerationErrorKind.Unauthorized or GenerationErrorKind.NotConfigured } failed
             => RecommendationOutcome.Refused(RecommendationProblem.Credentials, failed.Kind),
         TransientResult.Failed failed => RecommendationOutcome.Refused(RecommendationProblem.Failed, failed.Kind),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result, "Not a refusal."),

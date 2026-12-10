@@ -1,3 +1,4 @@
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Recommendations;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
@@ -64,9 +65,9 @@ public static partial class UiText
         RecommendationProblem.NotConfigured => T(
             "No model is set up yet. Connect a model to get recommended questions.",
             "还没有配置模型，连接模型后才能推荐问题。"),
-        RecommendationProblem.Credentials => error is { } k
-            ? T($"Couldn’t recommend questions: {ErrorKind(k)}. {FailureAdvice(k)}", $"没能推荐问题：{ErrorKind(k)}。{FailureAdvice(k)}")
-            : T("The API key can’t be used. Check it in Settings.", "API 密钥无法使用，请在设置中检查。"),
+        RecommendationProblem.Credentials or RecommendationProblem.Failed when error is { } k && TransientResult.FixedInSettings(k)
+            => T($"Couldn’t recommend questions: {ErrorKind(k)}. {FailureAdvice(k)}", $"没能推荐问题：{ErrorKind(k)}。{FailureAdvice(k)}"),
+        RecommendationProblem.Credentials => T("The API key can’t be used. Check it in Settings.", "API 密钥无法使用，请在设置中检查。"),
         RecommendationProblem.NoContent => T(
             "This workspace has no conversation titles or summaries to base questions on yet.",
             "这个工作区还没有可依据的会话标题或总结。"),
