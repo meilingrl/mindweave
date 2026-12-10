@@ -1,6 +1,6 @@
 # Run guide
 
-How to build, run and test Mindweave.
+How to build, run and test Mindweave. To install a release instead, see [Installing Mindweave](../install.md). How to use the app is in the [user guide](../user-guide.md).
 
 ## Requirements
 

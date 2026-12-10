@@ -6,6 +6,8 @@ macOS is the main platform for development and use. Windows 11 x64 is the second
 
 **Repository:** [GitHub repository](https://github.com/meilingrl/mindweave), public. **Licence:** [Apache-2.0](LICENSE). For how to build, run and test, see the [run guide](docs/design/run-guide.md).
 
+To install Mindweave, see [Installing Mindweave](docs/install.md). How to use it is in the [user guide](docs/user-guide.md).
+
 ## Suggested reading order
 
 | Entry | Purpose and scope |

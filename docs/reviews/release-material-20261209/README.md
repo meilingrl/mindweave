@@ -66,6 +66,7 @@ Gathered from the four tables. An item raised in more than one table appears onc
 16. **What the READMEs point to.** The pointer to `docs/reviews/README.md` is dead in the source package. The folder `claude-design-readiness-20261024-172436` carries an agent name. Linked documents one click away carry development and agent names (evolution.md is a living document; the rest are frozen). Four more prototypes the owner judged from are not listed. (readme-zh)
     **Done, answer (a), 2026-12-11.** Both READMEs drop the pointer to `docs/reviews/README.md` and list the two chosen baselines, app-icon and share-page. `docs/evolution.md` was reworded in a commit of its own: it no longer names the development agent or the old parallel tracks. The folder name is question 9, not this item.
 17. **Links to the new pages.** Neither README nor the run guide links to the install page or the user guide yet. The release notes link to the install page. (install note 9)
+    **Done, answer (a), 2026-12-11.** Both READMEs and the run guide now link the install page and the user guide.
 18. **This folder in the source package.** The notes moved out of install.md name development tooling (the daily build, its bundle id and script). Whether this batch gets an `export-ignore` line in `.gitattributes` is open. (install)
 
 ## What was not verified

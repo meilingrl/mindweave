@@ -10,6 +10,8 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 
 **仓库：** [GitHub 仓库](https://github.com/meilingrl/mindweave)，公开。**许可证：** [Apache-2.0](LICENSE)。怎样构建、运行与测试，见[运行说明](docs/design/run-guide.md)（英文）。
 
+怎样安装，见[安装 Mindweave](docs/install.md)（英文）；怎样使用，见[用户指南](docs/user-guide.md)（英文）。
+
 没有现成的安装包：要用 .NET SDK 10 自行构建，在 macOS 上运行，或用 `dotnet publish` 生成 Windows 11 x64 版。提问需要一个兼容 OpenAI Chat Completions 的服务（例如 DeepSeek）的服务地址、模型名称和 API 密钥；没有它，应用也能打开、浏览已有内容，只是不能提问。
 
 ## 建议阅读顺序
