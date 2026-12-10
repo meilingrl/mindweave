@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.8 · 2026-12-11
+
+- Added `RealLocalServerTests`, opt-in checks against a model server on this computer (category `RealApi`, gated to a local address)
+- Documents: real local servers checked on this Mac, [local-README.md](reviews/unverified-20261208/local-README.md): an Ollama connection lists, describes and answers with a tool step; tool calls over Responses on Ollama; Ollama takes reasoning sent back with tool calls, and its reasoning reaches the answer in progress without being saved; llama.cpp and LM Studio take 0.8.18's fix for a long branch. Found: a local reasoning model can spend a title's or summary's whole output limit on reasoning, which leaves titles empty and can end an answer with CompressionFailed
+- Try: with Ollama running, add a server on this computer in Settings and ask a question
+- Not verified: Windows and Linux, until CI runs on this push; the thinking fold's look in a real window; LM Studio with reasoning off; OpenRouter
+
 ## 0.9.7 · 2026-12-11
 
 - Added 13 tests and timed cases for lines of "Not verified yet", each shown to catch a break made in the product code: among them many new-answer hints in a very small window, every page at 200 percent in a small window, a very large manual backup and import, a nearly full disk while erasing for good, and the share dialog on 1,000 conversations; 10 more lines were found covered by existing tests
