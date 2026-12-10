@@ -41,13 +41,15 @@ public interface IEmbeddingStore
 {
     /// <summary>
     /// Deletes every vector not made by <paramref name="model"/> (all of them when null), and those of content no longer
-    /// searched: a summary version no longer current, a question taken back, a resource that is not an attachment.
+    /// searched: a summary version no longer current, a question taken back and its attempts, a resource that is not an
+    /// attachment of a message that stands.
     /// </summary>
     Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken);
 
     /// <summary>
     /// Up to <paramref name="limit"/> pieces of content without a vector of <paramref name="model"/>: summaries first, then
-    /// questions and answers, then attachments' chunks (requirements §10.11.3, item 3: no tool result, no draft not yet sent).
+    /// questions and answers, then attachments' chunks (requirements §10.11.3, item 3: no tool result, no draft not yet sent,
+    /// nothing of a question taken back).
     /// </summary>
     Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken);
 

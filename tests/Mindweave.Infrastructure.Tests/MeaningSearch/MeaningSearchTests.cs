@@ -183,11 +183,12 @@ public class MeaningSearchTests
         Assert.Contains(h.Embeddings.Texts, t => t.Contains("火车是怎么发明的？", StringComparison.Ordinal));
         Assert.DoesNotContain(h.Embeddings.Texts, t => t.Contains("抓取的网页", StringComparison.Ordinal) || t.Contains("草稿里的材料", StringComparison.Ordinal));
 
-        // What is no longer searched keeps no vector past the next pass, and none is read before it: a question taken back,
-        // and a fetched page an earlier version indexed (written here by hand). Keyword search still finds the page.
+        // What is no longer searched keeps no vector past the next pass, and none is read before it: a question taken back and
+        // its attempt, and a fetched page an earlier version indexed (written here by hand). Keyword search still finds the page.
         Task<long> VectorsOf(string column, string owner) =>
             h.Database.ReadAsync(c => c.Scalar<long>(null, $"SELECT count(*) FROM embedding WHERE {column} = $owner;", ("$owner", owner)), CancellationToken.None);
-        Assert.True(await VectorsOf("message_id", question.ToString()) > 0);
+        var attempt = failed.Answer!.Value.ToString();
+        Assert.True(await VectorsOf("message_id", question.ToString()) > 0 && await VectorsOf("message_id", attempt) > 0);
         await h.Conversations.TakeBackAsync(conversation, question, null, Ct);
         await h.Database.WriteAsync(
             (c, t) => c.Execute(t, """
@@ -196,13 +197,40 @@ public class MeaningSearchTests
                 """, ("$page", page.ToString())),
             CancellationToken.None);
         var close = await h.MeaningSearch.PassagesAsync(h.Workspace, "railway", 100, Ct);
-        Assert.DoesNotContain(close.Hits, hit => hit.Owner == question.ToString() || hit.Owner == page.ToString());
+        Assert.DoesNotContain(close.Hits, hit => hit.Owner == question.ToString() || hit.Owner == attempt || hit.Owner == page.ToString());
         Assert.Equal("找到 1 段", (await SearchAttachmentsAsync(h, page, "蒸汽机")).Detail);
 
         await BuiltAsync(h);
 
         Assert.Equal(0, await VectorsOf("message_id", question.ToString()));
+        Assert.Equal(0, await VectorsOf("message_id", attempt));
         Assert.Equal(0, await VectorsOf("resource_id", page.ToString()));
+    }
+
+    /// <summary>
+    /// A question taken back stops acting (requirements §6.2): its attempt and its attachment, back in the draft, are searched
+    /// no more than the question itself, by keyword or by meaning, and none of their text is sent to be indexed.
+    /// </summary>
+    [Fact]
+    public async Task A_question_taken_back_leaves_its_attempt_and_its_attachment_out_of_the_index_and_the_search()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var main = new DraftSlot(h.Workspace, conversation, "main");
+        var wrong = (await h.ResourceService.AttachPasteAsync(main, "错的文件：小猫晒太阳。", Ct)).Resource!.Resource.Id;
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句：小猫"]);
+        var failed = await h.Conversations.AskAsync(conversation, "按附件回答", [wrong], Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[^2].Id;
+        Assert.NotNull(await h.Conversations.TakeBackAsync(conversation, question, main, Ct));
+        await AddEmbeddingAsync(h);
+
+        await BuiltAsync(h);
+
+        Assert.Contains(h.Embeddings.Texts, t => t.Contains("火车是怎么发明的？", StringComparison.Ordinal));
+        Assert.DoesNotContain(h.Embeddings.Texts, t => t.Contains("小猫", StringComparison.Ordinal));
+        var found = await h.Get<PassageSearch>().SearchAsync(h.Workspace, "小猫", Ct);
+        Assert.DoesNotContain(found.Passages, p => p.Excerpt.Contains("小猫", StringComparison.Ordinal));
     }
 
     [Fact]

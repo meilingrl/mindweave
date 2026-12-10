@@ -84,11 +84,12 @@ public sealed class MeaningIndexOptions
 
 /// <summary>
 /// Builds and keeps the index for search by meaning (requirements §10.11.3, item 4; architecture §18.4). It holds what item 3
-/// lists and nothing else: summaries, questions and answers, and attachments; never a tool result or a draft not yet sent. A
-/// background loop of the lowest priority: each embedding request takes a slot of the generation coordinator at idle priority,
-/// so it starts only when no other work waits and gives its slot up as soon as some does. It works in rounds of a few pieces,
-/// writes each round's vectors at once, and so continues after a restart where it stopped. Another model's vectors are
-/// deleted first, with those of content no longer searched (a question taken back, a summary's earlier version); with no
+/// lists and nothing else: summaries, questions and answers, and attachments; never a tool result, a draft not yet sent, or a
+/// question taken back with its attempts and attachments. A background loop of the lowest priority: each embedding request
+/// takes a slot of the generation coordinator at idle priority, so it starts only when no other work waits and gives its slot
+/// up as soon as some does. It works in rounds of a few pieces, writes each round's vectors at once, and so continues after a
+/// restart where it stopped. Another model's vectors are deleted first, with those of content no longer searched (a question
+/// taken back, its attempts and attachments, a summary's earlier version); with no
 /// model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
 /// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
 /// first and again once its key is read, so a pass that finds it changed sends nothing more to the model it started with and

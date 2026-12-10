@@ -12,14 +12,15 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
 {
     /// <summary>
     /// A stored vector whose content is no longer searched, as a condition on the embedding row <paramref name="e"/>: a
-    /// summary's earlier version, a question taken back after it was indexed, or a resource that is not an attachment (a tool
-    /// result or a draft's attachment, which earlier versions indexed). Such a vector is never read, and the next pass deletes
-    /// it. A message's other conditions in <see cref="SqlitePassageStore.Searchable"/> do not change once it is indexed. Each
-    /// part is true or false, never null, so the condition can be negated.
+    /// summary's earlier version, a question taken back after it was indexed or an attempt to answer it, or a resource that is
+    /// not an attachment of a message that stands (a tool result or a draft's attachment, which earlier versions indexed, or
+    /// one only a question taken back holds). Such a vector is never read, and the next pass deletes it. A message's other
+    /// conditions in <see cref="SqlitePassageStore.Searchable"/> do not change once it is indexed. Each part is true or false,
+    /// never null, so the condition can be negated.
     /// </summary>
     private static string Unsearched(string e) => $"""
         ({e}.summary_version_id IS NOT NULL AND {e}.summary_version_id NOT IN (SELECT current_version_id FROM summary_node))
-        OR ({e}.message_id IS NOT NULL AND {e}.message_id IN (SELECT id FROM message WHERE taken_back_at IS NOT NULL))
+        OR ({e}.message_id IS NOT NULL AND {e}.message_id IN (SELECT um.id FROM message um WHERE NOT {SqlitePassageStore.Stands("um")}))
         OR ({e}.resource_id IS NOT NULL AND NOT {SqlitePassageStore.Attached($"{e}.resource_id")})
         """;
 
@@ -106,7 +107,7 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     return pending;
                 }
 
-                // Then the chunks of attachments: not of tool results, nor of a draft not yet sent (item 3).
+                // Then the chunks of attachments: not of tool results, nor of a draft not yet sent or a question taken back (item 3).
                 var chunks = new List<(string Workspace, string Resource, int Ordinal, int Start, int End)>();
                 using (var command = connection.Command(null, $"""
                     SELECT r.workspace_id, c.resource_id, c.ordinal, c.start_char, c.end_char
