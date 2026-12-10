@@ -350,7 +350,8 @@ public sealed partial class GuardedPageFetcher : IWebPageFetcher
 
         if (text.Length > _limits.MaxTextCharacters)
         {
-            text = text[.._limits.MaxTextCharacters];
+            var end = _limits.MaxTextCharacters;
+            text = text[..(end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end)]; // Never inside a surrogate pair.
         }
 
         return new FetchedPage(url, title, text, mediaType, links, bytes.Length);

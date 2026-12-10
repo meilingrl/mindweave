@@ -669,6 +669,8 @@ internal static class HtmlText
             }
         }
 
-        public override string ToString() => _text.Length > MaxText ? _text.ToString(0, MaxText) : _text.ToString();
+        /// <summary>The text, cut to <see cref="MaxText"/> when longer, never between the two halves of a surrogate pair.</summary>
+        public override string ToString() =>
+            _text.Length > MaxText ? _text.ToString(0, char.IsHighSurrogate(_text[MaxText - 1]) ? MaxText - 1 : MaxText) : _text.ToString();
     }
 }
