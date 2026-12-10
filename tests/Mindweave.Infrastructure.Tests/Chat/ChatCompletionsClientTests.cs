@@ -40,6 +40,32 @@ public class ChatCompletionsClientTests
         Assert.Equal("user", body["messages"]![0]!["role"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// Local finding 1 (2026-12-10): a local reasoning model spent background requests' whole limits on reasoning. llama.cpp
+    /// reads <c>chat_template_kwargs</c> per request and Qwen's template then skips reasoning; LM Studio and Ollama take the
+    /// field and ignore it. Only background work to a server on this computer carries it; one that refuses it is asked again
+    /// without it.
+    /// </summary>
+    [Fact]
+    public async Task Background_work_to_a_server_on_this_computer_asks_it_not_to_reason()
+    {
+        var handler = new StubHandler(request => request.RequestUri!.Port == 9000 && request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Extra inputs are not permitted: chat_template_kwargs\"}}") }
+            : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        var local = Model with { BaseUrl = "http://127.0.0.1:8080/v1" };
+        ChatTurn[] turns = [new(ChatRole.System, "Give the conversation below a short title."), new(ChatRole.User, "hi")];
+
+        await CollectRequest(client, new ChatRequest(local, turns) { ForBackgroundWork = true });
+        await CollectRequest(client, new ChatRequest(local, turns));
+        await CollectRequest(client, new ChatRequest(Model, turns) { ForBackgroundWork = true });
+        var strict = await CollectRequest(client, new ChatRequest(Model with { BaseUrl = "http://localhost:9000/v1" }, turns) { ForBackgroundWork = true });
+
+        var kwargs = handler.Requests.Select(r => JsonNode.Parse(r.Body)!["chat_template_kwargs"]?.ToJsonString() ?? "none").ToArray();
+        Assert.Equal(["{\"enable_thinking\":false}", "none", "none", "{\"enable_thinking\":false}", "none"], kwargs);
+        Assert.Equal("好", Assert.Single(strict.OfType<ChatStreamEvent.TextDelta>()).Text);
+    }
+
     [Fact]
     public async Task Reasoning_is_passed_on_as_its_length_only_and_never_as_text()
     {

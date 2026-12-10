@@ -219,12 +219,18 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
     {
         var max = request.Model.MaxOutputTokens;
         var usage = true;
+        var noReasoning = request.ForBackgroundWork && Application.Models.ServiceAddress.IsOnThisMachine(request.Model.BaseUrl);
         var limitLowered = false;
         while (true)
         {
             try
             {
-                return await SendOnceAsync(request, apiKey, max, usage, cancellationToken).ConfigureAwait(false);
+                return await SendOnceAsync(request, apiKey, max, usage, noReasoning, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ChatClientException ex) when (ex.HttpStatus is 400 or 422 && noReasoning && ex.Message.Contains("chat_template_kwargs", StringComparison.OrdinalIgnoreCase))
+            {
+                // Local finding 1: a server on this computer that does not take the field is asked again without it.
+                noReasoning = false;
             }
             catch (ChatClientException ex) when (ex.HttpStatus == 400 && usage && ex.Message.Contains("stream_options", StringComparison.OrdinalIgnoreCase))
             {
@@ -243,7 +249,7 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         }
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, string apiKey, int? maxOutputTokens, bool includeUsage, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, string apiKey, int? maxOutputTokens, bool includeUsage, bool noReasoning, CancellationToken cancellationToken)
     {
         var body = new JsonObject
         {
@@ -264,6 +270,15 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
         if (includeUsage)
         {
             body["stream_options"] = new JsonObject { ["include_usage"] = true };
+        }
+
+        if (noReasoning)
+        {
+            // Local finding 1 (2026-12-10): a local reasoning model spent background requests' whole limits on reasoning.
+            // Background work to a server on this computer asks it not to reason: llama.cpp passes these to the chat
+            // template, and Qwen's then skips reasoning; LM Studio and Ollama take the field and ignore it (checked on this
+            // Mac, 2026-12-10). An answer, and any server elsewhere, never get it.
+            body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = false };
         }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{request.Model.BaseUrl.TrimEnd('/')}/chat/completions"))
