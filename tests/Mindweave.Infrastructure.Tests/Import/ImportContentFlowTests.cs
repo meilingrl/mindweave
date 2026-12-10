@@ -565,9 +565,10 @@ public sealed class ImportContentFlowTests : IDisposable
     }
 
     /// <summary>
-    /// Review of 2026-12-08, import-0.6.18-7: a summary's coverage never names a message the file does not hold for its conversation, so
-    /// the content a later file adds is shown as later. A share leaves out a question taken back and an attempt without text
-    /// (D-061) that a summary may have read, so an honest summary can cover past the last message shared: it imports too.
+    /// Review of 2026-12-08, import-0.6.18-7: a summary's coverage never names a message that neither the file nor, in a received
+    /// conversation, the store holds, so the content a later file adds is shown as later. A share leaves out a question taken back
+    /// and an attempt without text (D-061) that a summary may have read, so an honest summary can cover past the last message
+    /// shared: it imports too, and covers what the receiver already holds of them.
     /// </summary>
     [Fact]
     public async Task A_summary_never_covers_past_the_messages_its_file_holds()
@@ -601,6 +602,18 @@ public sealed class ImportContentFlowTests : IDisposable
 
         Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, honest)).Status);
         Assert.Equal((1, false), await CoverageAsync(other.Conversation));
+
+        // Here the question and its attempt with text arrived before the summary read them and the question was taken back:
+        // a received conversation holds only what files brought (I4), so what it holds up to the summary's end is what it read.
+        var held = await StartAsync(sharer, "Who drove the first train?", "Trevithick did.");
+        sharer.Client.Fail(GenerationErrorKind.Network, "simulated", "In 18");
+        var partial = await sharer.Conversations.AskAsync(held.Conversation, "When?", Ct);
+        await sharer.WaitForAnswerAsync(partial.Answer!.Value);
+        Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, await ShareAsync(sharer, held.Conversation))).Status);
+        await SummarizeAsync(sharer, held.Conversation, "Title: Drivers\n\nTrevithick's.");
+        await sharer.Store.TakeBackAsync(held.Conversation, (await sharer.Store.GetMessagesAsync(held.Conversation, Ct))[^2].Id, DateTimeOffset.UtcNow, null, Ct);
+        Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, await ShareAsync(sharer, held.Conversation))).Status);
+        Assert.Equal((3, false), await CoverageAsync(held.Conversation));
     }
 
     /// <summary>The statistics are of what the user did here: a received question is not one they asked.</summary>
