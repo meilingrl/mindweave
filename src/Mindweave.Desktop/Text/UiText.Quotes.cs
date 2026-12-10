@@ -44,10 +44,11 @@ public static partial class UiText
     // A picture of the screen (when no selected text could be read)
     public static string PictureRecognizing => T("Recognizing text…", "正在识别文字…");
     public static string PictureNoText => T("No text was recognized in the picture.", "图片中没有识别出文字。");
-    // A picture with no recognized text, while the current model cannot view images: kept, but not sendable to it.
+    // A picture with no recognized text, while the current model cannot view images: kept, but not sendable to it. It sits
+    // right under PictureNoText, so it does not say again that no text was recognized.
     public static string PictureNotSendable => T(
-        "The current model can’t view images and no text was recognized, so this picture can’t be sent to it. You can declare image support in Settings › Model connection › Advanced settings.",
-        "当前模型不能查看图片，图片中也没有识别出文字，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。");
+        "The current model can’t view images, so this picture can’t be sent to it. You can declare image support in Settings › Model connection › Advanced settings.",
+        "当前模型不能查看图片，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。");
     // A picture names no application or window (PictureSource), also one an earlier version kept with the window in front;
     // a pasted one comes from the clipboard.
     public static string PictureSourceLine(Core.Conversations.QuoteSource from) => PictureSource.IsClipboard(from)

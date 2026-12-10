@@ -254,12 +254,13 @@ public partial class OutsideQuoteUiTests
     /// <summary>
     /// Requirements §10.11.1, in the conversation and for the AI 3: a picture with no recognized text, for a model that
     /// cannot view images, is kept and marked as not sendable to it, with the reason, wherever it waits: the box, the panel
-    /// and the composer. A model that can view images takes the mark away.
+    /// and the composer. With no model connected the reason is that, not the picture, so nothing is marked. A model that can
+    /// view images takes the mark away.
     /// </summary>
     [AvaloniaFact]
     public async Task A_picture_with_no_text_is_marked_as_not_sendable_to_a_model_that_cannot_view_images()
     {
-        const string Mark = "当前模型不能查看图片，图片中也没有识别出文字，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。";
+        const string Mark = "当前模型不能查看图片，这张图片不能发给它。可在设置 › 模型连接 › 高级设置中声明。";
         await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
@@ -288,6 +289,29 @@ public partial class OutsideQuoteUiTests
         await offer.AddCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => Marks(window, Mark) == 1);
         Screenshots.Capture(window, "quotes-outside-composer-picture-not-sendable");
+
+        // With the key removed no model is connected: no mark in the composer, nor in the box and the panel, where the
+        // panel's own note gives the reason.
+        await app.Services.GetRequiredService<Application.Models.IModelSettings>().RemoveKeyAsync(stopRequests: true, CancellationToken.None);
+        await UiWait.UntilAsync(() => Marks(window, Mark) == 0);
+        shortcut.Press();
+        await UiWait.UntilAsync(() => quoting.Box is not null);
+        box = quoting.Box!;
+        await Assert.IsType<QuoteBoxViewModel>(box.DataContext).Recognized;
+        Assert.Equal(0, Marks(box, Mark));
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await UiWait.UntilAsync(() => quoting.Box is null);
+        AskItem(quoting).Command!.Execute(null);
+        panel = Assert.IsType<QuotePanelWindow>(quoting.Panel);
+        await Assert.IsType<QuotePanelViewModel>(panel.DataContext).ModelNote.Checked;
+        Assert.True(Find<Avalonia.Controls.TextBlock>(panel, "QuotePanelModelNote").IsEffectivelyVisible);
+        Assert.Equal(0, Marks(panel, Mark));
+        Screenshots.Capture(panel, "quotes-outside-panel-picture-no-model");
+        panel.Close();
+
+        // Connected again, the model still cannot view images: the mark is back.
+        await app.ConfigureModelAsync();
+        await UiWait.UntilAsync(() => Marks(window, Mark) == 1);
 
         // Declared able to view images, the current model takes the picture: the mark goes.
         var capabilities = Core.Models.ModelCapabilities.DefaultsFor(Core.Models.ChatProtocol.ChatCompletions) with { ImageInput = true };

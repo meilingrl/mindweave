@@ -224,12 +224,15 @@ public partial class OutsideQuoteUiTests
         Screenshots.Capture(window, "quotes-outside-sent");
     }
 
-    /// <summary>Requirements §10.11.1, permissions and failures 5: with no model, quotes are kept and Send is off, with the reason.</summary>
+    /// <summary>
+    /// Requirements §10.11.1, permissions and failures 5: with no model, quotes are kept and Send is off, with the reason,
+    /// wherever they wait to be sent: the panel and the composer. A model set up meanwhile turns Send on.
+    /// </summary>
     [AvaloniaFact]
-    public async Task With_no_model_the_panel_keeps_the_quotes_and_send_is_off_with_the_reason()
+    public async Task With_no_model_the_quotes_are_kept_and_send_is_off_with_the_reason_in_the_panel_and_the_composer()
     {
         await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader));
-        var (_, quoting) = await OpenAsync(app, model: false);
+        var (window, quoting) = await OpenAsync(app, model: false);
         using var owned = quoting;
         await KeepAsync(quoting, shortcut, reader, "轨距 1435 毫米。", Safari);
 
@@ -237,23 +240,45 @@ public partial class OutsideQuoteUiTests
         var panel = Assert.IsType<QuotePanelWindow>(quoting.Panel);
         var model = Assert.IsType<QuotePanelViewModel>(panel.DataContext);
         model.Text = "为什么是这个数？";
-        await UiWait.UntilAsync(() => Reasons(panel).Count > 0);
-        Assert.False(Find<Button>(panel, "QuotePanelSend").IsEffectivelyEnabled);
-        Assert.Equal(["还没有连接模型，连接后才能提问。"], Reasons(panel));
+        var send = Find<Button>(panel, "QuotePanelSend");
+        var reason = Find<Avalonia.Controls.TextBlock>(panel, "QuotePanelModelNote");
+        await UiWait.UntilAsync(() => !send.IsEffectivelyEnabled);
+        panel.UpdateLayout();
+        Assert.True(reason.IsEffectivelyVisible);
+        Assert.Equal("还没有连接模型，连接后才能提问。", reason.Text);
         Screenshots.Capture(panel, "quotes-outside-panel-no-model");
         Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes);
 
         // A model set up meanwhile turns Send on, and the reason goes.
         await app.ConfigureModelAsync();
-        await UiWait.UntilAsync(() => Find<Button>(panel, "QuotePanelSend").IsEffectivelyEnabled);
-        Assert.Empty(Reasons(panel));
+        await UiWait.UntilAsync(() => send.IsEffectivelyEnabled);
+        panel.UpdateLayout();
+        Assert.False(reason.IsEffectivelyVisible);
+        panel.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
 
-        static List<string?> Reasons(Window panel)
-        {
-            panel.UpdateLayout();
-            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(panel).OfType<Avalonia.Controls.TextBlock>()
-                .Where(t => t.IsEffectivelyVisible && t.Text == "还没有连接模型，连接后才能提问。").Select(t => t.Text)];
-        }
+        // In a conversation the quote joins the composer. With the key removed, Send is off there too, with the reason and
+        // the way to settings, before any click; the quote is kept, and a model set up again turns Send on.
+        var page = await StartConversationAsync(app);
+        await app.Services.GetRequiredService<Application.Models.IModelSettings>().RemoveKeyAsync(stopRequests: true, CancellationToken.None);
+        var offer = Assert.IsType<WaitingQuotesOffer>(page.Composer.Waiting);
+        await UiWait.UntilAsync(() => offer.IsShown);
+        await offer.AddCommand.ExecuteAsync(null);
+        page.Composer.Text = "为什么是这个数？";
+        var view = CurrentView(window);
+        var composerSend = Find<Button>(view, "SendButton");
+        await UiWait.UntilAsync(() => !composerSend.IsEffectivelyEnabled);
+        window.UpdateLayout();
+        var notice = Find<Avalonia.Controls.TextBlock>(view, "Notice");
+        Assert.True(notice.IsEffectivelyVisible);
+        Assert.Equal("还没有配置模型连接。", notice.Text);
+        Assert.True(Find<Button>(view, "OpenSettingsFromNotice").IsEffectivelyVisible);
+        Screenshots.Capture(window, "quotes-outside-composer-no-model");
+        Assert.Single(page.Composer.Quotes);
+
+        await app.ConfigureModelAsync();
+        await UiWait.UntilAsync(() => composerSend.IsEffectivelyEnabled);
+        window.UpdateLayout();
+        Assert.False(notice.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]
