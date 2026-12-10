@@ -136,14 +136,19 @@ internal static partial class AiHttp
         }
 
         detail = $"HTTP {status}: {Limit(detail)}";
+
+        // A service's own code before any reading of its text, and the text only as far as it is shown: an echoed input past
+        // that is not what the service says.
+        var shown = detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail;
         var kind = status switch
         {
             401 or 403 => GenerationErrorKind.Unauthorized,
             402 or 429 => GenerationErrorKind.QuotaOrRateLimited,
             404 => GenerationErrorKind.ModelNotFound,
             400 when IsModelNotFound(code) => GenerationErrorKind.ModelNotFound,
-            >= 400 and < 500 when SaysModelNotFound(detail) => GenerationErrorKind.ModelNotFound,
-            400 or 413 when code is "context_length_exceeded" || LooksLikeContextLimit(detail.Length > MaxErrorDetail ? detail[..MaxErrorDetail] : detail) => GenerationErrorKind.ContextTooLong,
+            400 or 413 when code is "context_length_exceeded" => GenerationErrorKind.ContextTooLong,
+            >= 400 and < 500 when SaysModelNotFound(shown) => GenerationErrorKind.ModelNotFound,
+            400 or 413 when LooksLikeContextLimit(shown) => GenerationErrorKind.ContextTooLong,
             >= 500 => GenerationErrorKind.ServerError,
             _ => GenerationErrorKind.InvalidResponse,
         };
@@ -214,12 +219,25 @@ internal static partial class AiHttp
     /// <summary>
     /// A refusal whose text says the model does not exist, for services that send no code for it (real-service check F3,
     /// 2026-12-08): DeepSeek's "The supported API model names are …, but you passed …" and GLM's 模型不存在, both with HTTP
-    /// 400; also "The model `x` does not exist", "model not found" and "unknown model". A model that lacks a feature ("this
-    /// model does not support …") is not a missing model.
+    /// 400; OpenRouter's "x is not a valid model ID" and Mistral's "Invalid model: x"; also "The model `x` does not exist",
+    /// "Model x not found", "unknown model" and 模型 x 不存在. The model and its being missing are read within one sentence,
+    /// which a dot inside a name (glm-5.3) does not end. A model that lacks a feature ("this model does not support …") is
+    /// not a missing model, and neither is a tool or function the model called: a sentence that names one before it says
+    /// what is missing is passed over.
     /// </summary>
     internal static bool SaysModelNotFound(string detail) => ModelNotFoundText().IsMatch(detail);
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"\bmodel\b[^.\n]{0,100}?\b(?:does not exist|doesn't exist|not exist|not found)|\b(?:unknown|no such) model\b|\bsupported (?:API )?model names\b|模型不存在", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private const string ModelNotFoundPattern =
+        // A sentence starts the text or follows a full stop and a space, a Chinese mark ending a clause, or a line break;
+        @"(?:^|(?<=\.\s|[。！？；，\n]))"
+        // in it, with no tool or function named before, the model, and within 100 characters that it is missing.
+        + @"(?:(?!\b(?:tool|function)|工具|函数)(?:[^.\n。！？；，]|\.(?=\S)))*?(?:\bmodel\b|模型)"
+        + @"(?:(?!\b(?:tool|function)|工具|函数)(?:[^.\n。！？；，]|\.(?=\S))){0,100}?"
+        + @"(?:\b(?:does not exist|doesn't exist|not exist|not found)|不存在|未找到|找不到)"
+        // Or a wording that says it on its own.
+        + @"|\b(?:unknown|no such|invalid) model\b|\bnot a valid model\b|\bsupported (?:API )?model names\b|(?:未找到|找不到)模型";
+
+    [System.Text.RegularExpressions.GeneratedRegex(ModelNotFoundPattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex ModelNotFoundText();
 
     /// <summary>The machine-readable code of an error node (<c>code</c>, else <c>type</c>), when it has one.</summary>

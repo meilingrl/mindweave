@@ -203,18 +203,40 @@ public class ChatCompletionsClientTests
     /// <summary>
     /// Real-service check F3 (2026-12-08): DeepSeek and GLM refuse an unknown model with HTTP 400 and no model_not_found
     /// code; their text says so. The messages are as recorded; the codes around them are what each service sends for any
-    /// refused request. A model's missing feature is not a missing model.
+    /// refused request. OpenRouter (a preset) and Mistral (through Custom) word it their own way. A dot inside a model's name
+    /// does not end the sentence. A model's missing feature, or a missing tool the model called, is not a missing model, and
+    /// the service's own context-limit code wins over a guess from the text.
     /// </summary>
     [Theory]
     [InlineData("{\"error\":{\"message\":\"The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed mindweave-no-such-model.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
     [InlineData("{\"error\":{\"code\":\"1211\",\"message\":\"模型不存在，请检查模型代码。\"}}", GenerationErrorKind.ModelNotFound)]
-    [InlineData("{\"error\":{\"message\":\"The model `mindweave-no-such-model` does not exist.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"模型 glm-x 不存在\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"The model `glm-5.3x` does not exist.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"openai/gpt-9.1 is not a valid model ID\",\"code\":400}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"object\":\"error\",\"message\":\"Invalid model: mistral-large-x\",\"type\":\"invalid_model\",\"param\":null,\"code\":\"1500\"}", GenerationErrorKind.ModelNotFound)]
     [InlineData("{\"error\":{\"message\":\"This model does not support image input.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"The function called by the model was not found in tools\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"模型调用的工具不存在\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"Your prompt is too long for this model: the request mentions a model that was not found in the cache\",\"code\":\"context_length_exceeded\"}}", GenerationErrorKind.ContextTooLong)]
     public async Task A_refusal_whose_text_says_the_model_does_not_exist_is_model_not_found(string body, GenerationErrorKind kind)
     {
         var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
 
         Assert.Equal(kind, error.Kind);
+    }
+
+    /// <summary>
+    /// As for the context limit, only the part of a refusal that is shown is read for a missing model: a validation error that
+    /// echoes a long input mentioning one is not.
+    /// </summary>
+    [Fact]
+    public async Task Only_the_shown_part_of_a_refusal_says_the_model_does_not_exist()
+    {
+        var body = $"{{\"detail\":[{{\"msg\":\"Input should be a valid list\",\"input\":\"{new string('x', 700)} my build says the model was not found\"}}]}}";
+
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(body) })));
+
+        Assert.Equal(GenerationErrorKind.InvalidResponse, error.Kind);
     }
 
     /// <summary>Low finding ai-client-10: an error sent after a success status keeps what its code says.</summary>
