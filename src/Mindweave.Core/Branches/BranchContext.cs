@@ -31,21 +31,55 @@ public static class BranchContext
     /// ancestor's last message, the next level's source answer, is kept with its question even if that question was taken
     /// back after the branch was made, and a turn taken back before it is not sent at all. An answer that did
     /// not complete is followed by a line saying it was cut off. The first question of every branch segment is prefixed
-    /// with its quote, so the model knows which passage the follow-up refers to.
+    /// with its quote, so the model knows which passage the follow-up refers to; a branch with no question that stands hands
+    /// its quote on (<see cref="Carry"/>).
     /// </summary>
     /// <param name="phrases">The model-facing phrases of the language the request is built in.</param>
     public static IReadOnlyList<ContextItem> Assemble(IReadOnlyList<ContextSegment> ancestors, ContextSegment own, IModelPhrases phrases)
     {
-        ArgumentNullException.ThrowIfNull(ancestors);
-        ArgumentNullException.ThrowIfNull(own);
         ArgumentNullException.ThrowIfNull(phrases);
+        var (carried, last) = Carry(ancestors, own);
         var items = new List<ContextItem>();
-        foreach (var segment in ancestors.Append(own))
+        foreach (var segment in carried.Append(last))
         {
             AddSegment(items, segment, phrases);
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// The chain with each quote on the segment whose first question that stands it goes with. A branch with nothing standing
+    /// (every question taken back, or none asked) hands its quote to the next level, so a 新建分支 continuation of it sends
+    /// what the branch would: the quote goes with the first question after it in the chain. A level that only carried a
+    /// quote (<see cref="ContextSegment.Messages"/> empty) is left out. A level's own quote goes before one handed to it.
+    /// Applying it twice changes nothing.
+    /// </summary>
+    public static (IReadOnlyList<ContextSegment> Ancestors, ContextSegment Own) Carry(IReadOnlyList<ContextSegment> ancestors, ContextSegment own)
+    {
+        ArgumentNullException.ThrowIfNull(ancestors);
+        ArgumentNullException.ThrowIfNull(own);
+        string? handed = null;
+        var kept = new List<ContextSegment>(ancestors.Count);
+        foreach (var segment in ancestors)
+        {
+            var quote = segment.Quote ?? handed;
+            if (quote is not null && !ConversationRules.SelectContext(segment.Messages, segment.FrozenAt).Any(m => m.Role == MessageRole.User))
+            {
+                handed = quote;
+                if (segment.Messages.Count > 0)
+                {
+                    kept.Add(segment with { Quote = null });
+                }
+
+                continue;
+            }
+
+            handed = null;
+            kept.Add(segment.Quote == quote ? segment : segment with { Quote = quote });
+        }
+
+        return (kept, handed is null || own.Quote is not null ? own : own with { Quote = handed });
     }
 
     /// <summary>

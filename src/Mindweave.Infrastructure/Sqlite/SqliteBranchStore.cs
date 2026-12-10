@@ -297,15 +297,17 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
                 var ranges = ReadRanges(connection, null, conversation);
 
                 // An ancestor's range was frozen when the next level down was made (BranchRules.RangesForChild): a question
-                // taken back is compared with that time.
+                // taken back is compared with that time. A level that gives nothing still gives its quote while the answer
+                // it quotes goes, the level above's: a branch with nothing standing, continued (BranchContext.Carry).
                 var below = ranges.Skip(1).Select(r => r.Ancestor).Append(conversation).ToList();
                 return ranges
-                    .Select((range, i) => (Range: range, Below: below[i]))
-                    .Where(level => level.Range.MaxSeq != BranchContextRange.Nothing)
+                    .Select((range, i) => (Range: range, Below: below[i], Quote: GetSource(connection, range.Ancestor)?.Quote,
+                        AboveGives: i > 0 && ranges[i - 1].MaxSeq != BranchContextRange.Nothing))
+                    .Where(level => level.Range.MaxSeq != BranchContextRange.Nothing || (level.Quote is not null && level.AboveGives))
                     .Select(level => new ContextSegment(
                         level.Range.Ancestor,
-                        GetSource(connection, level.Range.Ancestor)?.Quote,
-                        SqliteConversationStore.GetMessages(connection, null, level.Range.Ancestor, level.Range.MaxSeq))
+                        level.Quote,
+                        level.Range.MaxSeq == BranchContextRange.Nothing ? [] : SqliteConversationStore.GetMessages(connection, null, level.Range.Ancestor, level.Range.MaxSeq))
                     {
                         IsReceived = SqliteImportStore.IsReceived(connection, null, level.Range.Ancestor),
                         FrozenAt = GetSource(connection, level.Below)?.CreatedAt,

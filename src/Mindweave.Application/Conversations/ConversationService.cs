@@ -919,7 +919,9 @@ public sealed partial class ConversationService : IConversations
         var stored = await _summaries.ListAsync([.. ancestors.Select(a => a.Conversation), id], cancellationToken).ConfigureAwait(false);
         var phrases = ModelPhrases.Current;
         var known = stored.ToDictionary(s => s.Key, s => ContextPlanner.SummaryTokens(s.Key, s.Text, phrases));
-        var segment = new ContextSegment(id, source?.Quote, own);
+        // A branch above with nothing standing hands its quote on (BranchContext.Carry): it goes with this question, and
+        // the request is then a branch's, as the branch's own would be.
+        (ancestors, var segment) = BranchContext.Carry(ancestors, new ContextSegment(id, source?.Quote, own));
 
         // The attachments of every message in the chain, planned as their own layer (architecture §15.4); their chunks are
         // ranked by the question the user typed.

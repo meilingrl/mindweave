@@ -105,12 +105,16 @@ internal sealed partial class ConversationTitler
         // (requirements §6.2). The completed answer's own question stands, so there is one.
         var messages = await _store.GetMessagesAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
         var question = ConversationRules.Standing(messages).First(m => m.Role == MessageRole.User);
-        var source = await _branches.GetSourceAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
+        // The quote it is asked with is the one its first question is sent with: a branch above with nothing standing hands
+        // its quote on (BranchContext.Carry).
+        var ancestors = await _branches.GetAncestorContextAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
+        var source = ancestors.Count == 0 ? null : await _branches.GetSourceAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
+        var quote = BranchContext.Carry(ancestors, new ContextSegment(e.ConversationId, source?.Quote, messages)).Own.Quote;
         // A title needs the gist, not a pasted document (low finding gap-unprompted-4): the question is cut like the answer.
         // Attachments are named, never included (docs/design/resources.md).
         var phrases = ModelPhrases.Current;
         var brief = ContentBlocks.BriefOf(question.Blocks, phrases);
-        var asked = ConversationRules.FirstTextElements(source?.Quote is { } quote ? BranchContext.QuotedQuestion(quote, brief, phrases) : brief, TitleQuestionExcerpt);
+        var asked = ConversationRules.FirstTextElements(quote is null ? brief : BranchContext.QuotedQuestion(quote, brief, phrases), TitleQuestionExcerpt);
         var excerpt = ConversationRules.FirstTextElements(e.Text, TitleAnswerExcerpt);
         var now = _clock.UtcNow;
         var task = new GenerationTaskRecord(GenerationTaskId.New(), GenerationTaskKind.Title, e.ConversationId, null, model, [question.Id, e.MessageId], now);
