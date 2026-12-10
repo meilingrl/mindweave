@@ -418,6 +418,20 @@ exit 1
 
 RELEASE_ID = "io.github.meilingrl.mindweave"
 STAMP = b"\x00MindweaveChannel\x07release\x00"
+RUNTIME_CONFIG = '{"runtimeOptions": {"includedFrameworks": [{"name": "Microsoft.NETCore.App", "version": "10.0.13"}]}}'
+FRAMEWORK_CONFIG = '{"runtimeOptions": {"framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}}}'
+
+
+def windows_program(machine=0x8664, subsystem=2):
+    """The headers of a Windows program as far as the check reads them: the PE header at 0x40, then the optional header."""
+    head = bytearray(0x40 + 24 + 240)
+    head[0:2] = b"MZ"
+    head[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    head[0x40:0x44] = b"PE\0\0"
+    head[0x44:0x46] = machine.to_bytes(2, "little")
+    head[0x58:0x5A] = (0x20B).to_bytes(2, "little")
+    head[0x58 + 68:0x58 + 70] = subsystem.to_bytes(2, "little")
+    return bytes(head)
 
 
 @unittest.skipUnless(sys.platform == "darwin", "release.sh runs on macOS only")
@@ -485,15 +499,32 @@ class ReleaseScriptTests(unittest.TestCase):
         self.write("repo/notes.txt", "untracked")
         self.assert_refused(self.release("build", "--version", "1.2.3", "--unsigned"), "not clean")
 
-    def test_an_untagged_commit_needs_its_version_named(self):
-        self.assert_refused(self.release("build"), "is not tagged v1.2.3")
-        self.assert_refused(self.release("build", "--version", "1.2.4"), "does not match Directory.Build.props (1.2.3)")
+    def test_a_release_is_built_only_from_the_tagged_commit(self):
+        self.assert_refused(self.release("build"), "a release is built only from that commit")
+        self.git("tag", "v1.2.3")
+        self.assert_refused(self.release("build", "--version", "1.2.3"), "--version is for a trial (--unsigned) only")
+
+    def test_an_untagged_trial_needs_its_version_named(self):
+        self.assert_refused(self.release("build", "--unsigned"), "pass --version 1.2.3 to try it untagged")
+        self.assert_refused(self.release("build", "--unsigned", "--version", "1.2.4"), "does not match Directory.Build.props (1.2.3)")
 
     def test_a_missing_certificate_stops_before_building_and_says_how_to_make_it(self):
         self.git("tag", "v1.2.3")
         self.assert_refused(self.release("build"), "scripts/release.sh signing")
 
-    def made_up(self, unsigned=True, bundle_id=RELEASE_ID, windows_extra=None):
+    def test_a_recorded_certificate_missing_from_the_keychain_is_never_made_again(self):
+        fingerprint = "# made-up\n" + "AB" * 20 + "\n"
+        self.write("repo/scripts/release-signing.sha1", fingerprint)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "fingerprint")
+        self.git("tag", "v1.2.3")
+        self.assert_refused(self.release("build"), "Import its backup")
+        self.assert_refused(self.release("signing"), "nothing created")
+        with open(self.path("repo", "scripts", "release-signing.sha1"), encoding="utf-8") as f:
+            self.assertEqual(fingerprint, f.read())
+
+    def made_up(self, unsigned=True, bundle_id=RELEASE_ID, windows_extra=None, commit="a" * 40, library=b"",
+                windows_config=RUNTIME_CONFIG):
         """A made-up release as build leaves it: an arm64 program in a bundle signed ad hoc, a Windows folder, checksums."""
         suffix = "-unsigned" if unsigned else ""
         out = self.path("repo", "artifacts", "release", "1.2.3" + suffix)
@@ -501,19 +532,25 @@ class ReleaseScriptTests(unittest.TestCase):
         app = self.path("mac", "Mindweave.app")
         program = self.write("mac/Mindweave.app/Contents/MacOS/Mindweave", "")
         subprocess.run(["clang", "-arch", "arm64", "-x", "c", "-o", program, "-"], input=b"int main(void) { return 0; }\n", check=True)
-        self.write("mac/Mindweave.app/Contents/MacOS/Mindweave.dll", STAMP)
+        self.write("mac/Mindweave.app/Contents/MacOS/Mindweave.dll", STAMP + library)
+        self.write("mac/Mindweave.app/Contents/MacOS/Mindweave.runtimeconfig.json", RUNTIME_CONFIG)
+        for name in ("libhostfxr.dylib", "libhostpolicy.dylib", "libcoreclr.dylib"):
+            self.write(f"mac/Mindweave.app/Contents/MacOS/{name}", "runtime")
         self.write("mac/Mindweave.app/Contents/Resources/Mindweave.icns", "icon")
         with open(os.path.join(app, "Contents", "Info.plist"), "wb") as f:
             plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleName": "Mindweave", "CFBundleDisplayName": "Mindweave",
                            "CFBundleExecutable": "Mindweave", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "1.2.3",
-                           "LSMinimumSystemVersion": "13.0", "CFBundleIconFile": "Mindweave", "MindweaveCommit": "a" * 40,
+                           "LSMinimumSystemVersion": "13.0", "CFBundleIconFile": "Mindweave", "MindweaveCommit": commit,
                            "CFBundlePackageType": "APPL"}, f)
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True, capture_output=True)
         mac = f"Mindweave-1.2.3-macos-arm64{suffix}.zip"
         win = f"Mindweave-1.2.3-windows-x64{suffix}.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", app, os.path.join(out, mac)], check=True)
-        self.write("win/Mindweave/Mindweave.exe", b"MZ" + bytes(64))
+        self.write("win/Mindweave/Mindweave.exe", windows_program())
         self.write("win/Mindweave/Mindweave.dll", STAMP)
+        self.write("win/Mindweave/Mindweave.runtimeconfig.json", windows_config)
+        for name in ("hostfxr.dll", "hostpolicy.dll", "coreclr.dll"):
+            self.write(f"win/Mindweave/{name}", "runtime")
         if windows_extra:
             self.write(f"win/Mindweave/{windows_extra}", "x")
         subprocess.run(["zip", "-q", "-r", "-X", os.path.join(out, win), "Mindweave"], cwd=self.path("win"), check=True)
@@ -534,10 +571,31 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("check passed", done.stdout)
 
     def test_the_check_fails_an_ad_hoc_bundle_as_a_release(self):
-        self.made_up(unsigned=False)
+        self.git("tag", "v1.2.3")
+        self.made_up(unsigned=False, commit=self.git("rev-parse", "HEAD"))
         done = self.check()
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(tagged v1.2.3)", done.stdout)
         self.assertIn('not "Mindweave Release Signing"', done.stderr)
+
+    def test_the_check_fails_a_release_from_another_commit_than_the_tag(self):
+        self.git("tag", "v1.2.3")
+        self.made_up(unsigned=False, commit="a" * 40)
+        done = self.check()
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("not " + self.git("rev-parse", "--short=7", "HEAD") + ", the commit tagged v1.2.3", done.stderr)
+
+    def test_the_check_fails_a_development_name_in_the_ui_text(self):
+        self.made_up(library="the copies the daily build’s script keeps".encode("utf-16-le"))
+        done = self.check("--unsigned")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("development names in the strings of Mindweave.dll", done.stderr)
+
+    def test_the_check_fails_a_windows_build_without_its_runtime(self):
+        self.made_up(windows_config=FRAMEWORK_CONFIG)
+        done = self.check("--unsigned")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("the Windows build does not carry its .NET runtime", done.stderr)
 
     def test_the_check_fails_a_wrong_checksum(self):
         out = self.made_up()

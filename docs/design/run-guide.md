@@ -53,7 +53,7 @@ The output is a folder with its own runtime. Run `Mindweave.exe` in it directly;
 The files on the GitHub Releases page are made on a Mac, from a clean tree whose commit carries the tag `v<version>`:
 
 ```bash
-scripts/release.sh signing   # once: the certificate the macOS app is signed with
+scripts/release.sh signing   # once: the certificate the macOS app is signed with; commit the file it writes
 scripts/release.sh build     # both builds, then the check
 ```
 
@@ -61,13 +61,13 @@ It writes to `artifacts/release/<version>/`:
 
 | File | What it is |
 | --- | --- |
-| `Mindweave-<version>-macos-arm64.zip` | `Mindweave.app` for Apple silicon, macOS 13 or later; signed with the self-signed certificate "Mindweave Release Signing", not notarized |
+| `Mindweave-<version>-macos-arm64.zip` | `Mindweave.app` for Apple silicon, macOS 13 or later; signed with the self-signed certificate "Mindweave Release Signing", not notarized. macOS 13 and 14 are not tested, and the .NET 10 runtime it carries is supported by Microsoft only from macOS 15 |
 | `Mindweave-<version>-windows-x64.zip` | A folder `Mindweave` holding `Mindweave.exe` for Windows 11 x64; not signed. Windows 10 is not tested |
 | `SHA256SUMS.txt` | The SHA-256 checksum of each zip |
 
-Both builds are self-contained, on the channel `release`. The bundle id is `io.github.meilingrl.mindweave`; it never changes, because macOS ties permissions and the login item to it. Keep the signing certificate and back it up: a release signed with another one counts as a new application, and macOS asks every user for its permissions again. There is no Linux build: Mindweave stores API keys only in a system key store, and none is supported on Linux.
+Both builds are self-contained, on the channel `release`. The bundle id is `io.github.meilingrl.mindweave`; it never changes, because macOS ties permissions and the login item to it. Keep the signing certificate and back it up: a release signed with another one counts as a new application, and macOS asks every user for its permissions again. `signing` records the certificate's SHA-1 fingerprint in `scripts/release-signing.sha1`; `build` signs only with that certificate, `check` compares the one in the app with it, and `signing` never makes a second key while a fingerprint is recorded. Saved keys may still be asked for once after an update: without an Apple team ID, macOS may tie a keychain item to one build. This is not verified. There is no Linux build: Mindweave stores API keys only in a system key store, and none is supported on Linux.
 
-The macOS signature of the .NET libraries is kept in extended attributes, so unpack the zip with Finder or `ditto -x -k`; `unzip` drops them and the app no longer verifies. `scripts/release.sh check` unpacks both zips again and checks the Info.plist, the signature and its signer, the channel, the Windows program and the checksums. The build prints the `gh release create … --draft` command for the upload and does not run it. `build --unsigned` tries the script without the certificate: the app is signed ad hoc and every file is named as not for release.
+The macOS signature of the .NET libraries is kept in extended attributes, so unpack the zip with Finder or `ditto -x -k`; `unzip` drops them and the app no longer verifies. `scripts/release.sh check` unpacks both zips again and checks the Info.plist, that the app holds the commit tagged `v<version>`, the signature and its certificate, the channel, that both builds carry their own .NET runtime, that the Windows program is x64 with a window, that no development names are in file names, text files or Mindweave's UI text, and the checksums. The build prints the `gh release create … --draft` command for the upload and does not run it. `build --unsigned` tries the script without the certificate, from any commit (an untagged one with `--version <version>`): the app is signed ad hoc and every file is named as not for release.
 
 ## Source package
 

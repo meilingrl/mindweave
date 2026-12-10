@@ -24,6 +24,7 @@ docs/design/** export-ignore
 docs/design/run-guide.md -export-ignore
 docs/design/evolution-seams.md -export-ignore
 scripts/daily.sh export-ignore
+scripts/release.sh export-ignore
 scripts/windows.sh export-ignore
 scripts/real-api.sh export-ignore
 scripts/mailbox.sh export-ignore
