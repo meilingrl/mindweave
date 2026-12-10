@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.59  
+**Version:** v0.60  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -683,7 +683,7 @@ The user's decisions of 2026-11-24 and 2026-11-25 (D-039; design in [Sharing a t
 | The user's questions | No | In full |
 | Answers | No | In full, shown folded under the question. Only the answer that stands is included; a stopped answer is marked incomplete; a failed answer with no text is left out |
 | The sentence a branch left from | No | Marked in the answer, leading into the branch and back |
-| Summary | Only the mark that one exists | The current version; history versions and candidates are left out |
+| Summary | Only the mark that one exists | The current version; history versions and candidates are left out. A version written with branches (§10.10.6) is left out while any of those branches that still exists is unticked; the conversation then has the mark that one exists, as without content (v0.60) |
 
 In a structure-only share no message text leaves. A conversation that has no title yet is named “未命名会话” (Untitled conversation), not by its first question or by the sentence it branched from. A conversation with a summary carries the name the Mindweave page shows for it.
 
@@ -698,9 +698,9 @@ An earlier attempt of an answer is included in a share with content only when a 
 5. The user's state in the app: reading positions, drafts, read marks, whether a conversation is archived, recommendations and link suggestions.
 6. The workspace's name, and anything about the user or the device. Times are carried without the user's time zone.
 
-A share with content keeps: a web citation's number, page title and real URL; a citation of the user's own material as its kind only (an attachment, a summary), with a title only when that summary is itself shared; a summary link between two shared conversations, with its note only when content is included.
+A share with content keeps: a web citation's number, page title and real URL; a citation of the user's own material as its kind only (an attachment, a summary), with a title only when that summary is itself shared; a summary link between two shared conversations, with its note only when content is included and both summaries are in the share (v0.60).
 
-Before the file is saved, the dialog lists what will leave: the numbers of conversations and questions and, with content, the attachment names and the number of web citations.
+Before the file is saved, the dialog lists what will leave: the numbers of conversations and questions and, with content, the attachment names and the number of web citations. With content, it also names each conversation whose summary is left out (v0.60).
 
 **The page a reader sees.**
 
@@ -1337,3 +1337,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.57 · 2026-12-06:** Following the user's decisions of 2026-12-06 in a discussion of models returning images: charts and diagrams in answers are drawn by the app from Mermaid text the model writes, never images from the model (§10.4.7, rewritten to the point where it can be accepted, with its acceptance in §11). One format, Mermaid, for flowcharts, mind maps, timelines, sequence diagrams and pie, bar and line charts; Markdown tables stay as they are; the earlier rules stay (drawn locally, nothing from the model runs, nothing remote is loaded, the original text when drawing fails, copy and save as an image). Audio, which shared phase 5, becomes phase 6 (§10.4.8) with its text unchanged, so charts ship on their own; §10.4 now has six phases. Does not change the first-release scope and acceptance.
 - **v0.58 · 2026-12-07:** Following the user's decision of 2026-12-07: a chat model's context capacity is at least 4,096 tokens; a smaller one is refused when it is saved, with the reason (§9.6). An embedding model has no such minimum. Does not change the first-release scope and acceptance.
 - **v0.59 · 2026-12-07:** Following the agent tuning of 2026-12-07 with real services ([agent-tuning-20261207](reviews/agent-tuning-20261207/README.md)), two changes, both confirmed by the user on 2026-12-07 ("other accept"). §10.4.5 (Q10): an address from an earlier search result or page of the same conversation is read without a card when the app shows it to the model again, in an earlier answer's citation list or in that material read again; it came from the search service, not the model. A follow-up that opened a page the first question had found asked for approval in 4 of 6 real evaluations. §10.4.6: a local command has 2 minutes to start, handshake and list its tools, since a first `npx` start downloads the server (27 s of the 30 measured for `server-everything` on 2026-12-07); an address keeps 30 seconds.
+- **v0.60 · 2026-12-10 (proposal):** Following health check P2-1 (question 13 of 2026-12-09, recommendation (a), not yet answered): a summary version written with branches (§10.10.6) was made from what was said in them, so with one of them unticked it would carry that branch out, against §10.7 "What never leaves" point 1. §10.7: a share with content leaves such a version out while any of those branches that still exists is unticked, and the conversation keeps the mark that it has a summary; a summary link's note leaves only while both summaries are in the share, since a note from an accepted link suggestion was written from them; the dialog names each conversation whose summary is left out. A covered branch deleted since does not hold the summary back. Does not change the first-release scope and acceptance.
