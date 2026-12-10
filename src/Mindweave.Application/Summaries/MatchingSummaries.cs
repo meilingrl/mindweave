@@ -69,12 +69,14 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             .ToList();
         var entries = all.Where(e => !excluded.Contains(e.Node.Conversation)).ToList();
         var recapEntries = written.Where(r => !excluded.Contains(r.Conversation)).ToList();
+
+        // Before the return below, so what is kept follows the summaries even when there is nothing to rank (no body is read then).
+        var bodyTerms = await BodyTermsAsync(workspace, all, entries, cancellationToken).ConfigureAwait(false);
         if (entries.Count == 0 && recapEntries.Count == 0)
         {
             return [];
         }
 
-        var bodyTerms = await BodyTermsAsync(workspace, all, entries, cancellationToken).ConfigureAwait(false);
         var documents = entries.Select(e => new Document(
             e.Node.DisplayName,
             TermsOf(e.Node.DisplayName),
@@ -90,6 +92,14 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
         }));
         return [.. Rank(terms, documents, all.Count + written.Count).Select(d => new KnownMatch(d.Name, d.KeyPoints ?? []))];
     }
+
+    /// <summary>How many summary bodies of <paramref name="workspace"/> have their words kept in memory.</summary>
+    public int KeptBodies(WorkspaceId workspace) => _bodyTerms.TryGetValue(workspace, out var kept) ? kept.Count : 0;
+
+    /// <summary>
+    /// The workspace was deleted: the words kept of its summary bodies go, since no later search of it would replace them.
+    /// </summary>
+    public void Forget(WorkspaceId workspace) => _bodyTerms.TryRemove(workspace, out _);
 
     /// <summary>
     /// The searched words of the bodies of <paramref name="entries"/>: those already split are taken from memory, the rest are
@@ -117,7 +127,15 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             }
         }
 
-        _bodyTerms[workspace] = kept;
+        if (kept.Count == 0)
+        {
+            _bodyTerms.TryRemove(workspace, out _);
+        }
+        else
+        {
+            _bodyTerms[workspace] = kept;
+        }
+
         return kept;
     }
 

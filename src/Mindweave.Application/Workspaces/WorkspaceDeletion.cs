@@ -60,7 +60,8 @@ public sealed partial class WorkspaceDeletionService(
     IResourceBlobStore blobs,
     Reading.ReadingStateService reading,
     ConversationService conversations,
-    Quotes.PendingQuotes quotes) : IWorkspaceDeletion
+    Quotes.PendingQuotes quotes,
+    Summaries.MatchingSummaries matching) : IWorkspaceDeletion
 {
     public Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         store.InspectAsync(workspace, cancellationToken);
@@ -154,6 +155,9 @@ public sealed partial class WorkspaceDeletionService(
 
         // Its unsent first question went with the commit; what was typed and not yet written goes too.
         await reading.ForgetNewDraftAsync(workspace).ConfigureAwait(false);
+
+        // Its summaries went with the commit; the words of their bodies kept for the search before an answer go too.
+        matching.Forget(workspace);
 
         // The pictures kept while it was in use went with its resources, and their waiting quotes with them (v15 and v24
         // cascades); the waiting list lets them go too, and so do the drafts held in memory. A composer on screen that quotes
