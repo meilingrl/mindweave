@@ -128,11 +128,12 @@ public class PagePassagesTests
     [Fact]
     public void A_sentence_a_pdf_wraps_over_lines_reaches_the_excerpt_whole()
     {
-        // Twelve pages of paragraphs that wrap over three lines, as every real PDF wraps; the answer breaks after "is".
+        // Twelve pages of paragraphs that wrap over three lines where the next word would not fit, as a PDF wraps; the
+        // answer breaks after "is".
         string[] answer =
         [
             "The Qingluan-7 weather satellite entered service this year after tests in",
-            "orbit. Built by the second design department, its design life is",
+            "orbit. Built by the second design department of the institute, its design life is",
             "nine years, after which it will be moved to a higher orbit and retired.",
         ];
         var builder = new PdfDocumentBuilder();
@@ -161,8 +162,9 @@ public class PagePassagesTests
 
         Assert.Contains("its design life is nine years", excerpt, StringComparison.Ordinal);
 
-        // Two Chinese characters a line break parts are joined with nothing between them.
-        Assert.Equal("青鸾-7 卫星的设计寿命为九年。\n\nNext page", PdfTextExtractor.JoinWrappedLines("青鸾-7 卫星的设计\n寿命为九年。\n\nNext page"));
+        // Two lines join with nothing where Chinese text meets Chinese text.
+        (string, string)[] joints = [("青鸾-7 卫星的设计", "寿命为九年。"), ("its design life is", "nine years")];
+        Assert.Equal(["", " "], joints.Select(j => PdfTextExtractor.Joint(j.Item1, j.Item2)));
     }
 
     [Fact]

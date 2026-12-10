@@ -46,6 +46,8 @@ public class ChineseTextTests
         ("Mindweave.Core/Conversations/ConversationRules.cs", "TitleTrailing", "trims the Chinese punctuation a model ends a title with"),
         ("Mindweave.Core/Conversations/CitationMarkers.cs", "IsSentenceEnd", "finds where a sentence a model wrote in Chinese ends"),
         ("Mindweave.Core/Resources/ResourceChunker.cs", "IsSentenceEnd", "finds where a sentence in an attached Chinese text ends"),
+        ("Mindweave.Infrastructure/Resources/PdfTextExtractor.cs", "Continues", "keeps a PDF line ending in a Chinese colon apart from the next"),
+        ("Mindweave.Infrastructure/Resources/PdfTextExtractor.cs", "ListMark", "recognizes Chinese list numbering at the start of a PDF line"),
         ("Mindweave.Core/Context/ResourceMaterial.cs", "PartList", "the list of part numbers used only inside Chinese text"),
         ("Mindweave.Application/Tools/PagePassages.cs", "Cut", "finds where a sentence on a Chinese web page ends"),
         ("Mindweave.Application/MeaningSearch/PassageSearch.cs", "Cut", "finds where a sentence in a Chinese passage begins"),
