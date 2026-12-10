@@ -337,7 +337,7 @@ internal static class HtmlText
             {
                 var raw = i + 1 < tokens.Count && tokens[i + 1].Kind == Kind.Text ? tokens[i + 1].Text : "";
                 var title = Collapse(WebUtility.HtmlDecode(raw));
-                if (title.Length > 0)
+                if (HasWords(title))
                 {
                     return Short(title);
                 }
@@ -351,14 +351,14 @@ internal static class HtmlText
             if (token.Kind == Kind.Start && token.Name == "meta"
                 && (token.Attribute("property") ?? token.Attribute("name")) is { } property
                 && property.Trim().Equals("og:title", StringComparison.OrdinalIgnoreCase)
-                && Collapse(token.Attribute("content") ?? "") is { Length: > 0 } og)
+                && Collapse(token.Attribute("content") ?? "") is var og && HasWords(og))
             {
                 return Short(og);
             }
         }
 
-        // The tokens from the last h1 tried up to blankTo hold no text. An h1 is tried only on the tokens after them, so
-        // nested h1s and the overlapping windows of unclosed ones cost one pass, not the square of their count.
+        // The tokens from the last h1 tried up to blankTo hold no letter or digit. An h1 is tried only on the tokens after
+        // them, so nested h1s and the overlapping windows of unclosed ones cost one pass, not the square of their count.
         var blankTo = 0;
         for (var i = 0; i < tokens.Count; i++)
         {
@@ -371,7 +371,7 @@ internal static class HtmlText
                     continue;
                 }
 
-                if (Collapse(Render(tokens, match, from, end, skipRemoved: false)).Length > 0)
+                if (HasWords(Render(tokens, match, from, end, skipRemoved: false)))
                 {
                     return Short(Collapse(Render(tokens, match, i + 1, end, skipRemoved: false)));
                 }
@@ -381,6 +381,23 @@ internal static class HtmlText
         }
 
         return "";
+    }
+
+    /// <summary>
+    /// Whether a title candidate holds a letter or digit. One of only marks, such as the "##" of an empty heading or a
+    /// lone "-", is passed over for the next source, as a blank one is.
+    /// </summary>
+    private static bool HasWords(string text)
+    {
+        foreach (var c in text)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string Short(string title) => title.Length > MaxTitle ? title[..MaxTitle] + "…" : title;

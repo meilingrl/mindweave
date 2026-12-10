@@ -21,6 +21,7 @@ public class HtmlTextTests
         var breaks = string.Concat(Enumerable.Repeat("<br>", 30)); // Unclosed h1s are read 50 tokens on: these windows overlap.
         Assert.Equal("Late", HtmlText.Extract("<h1>" + breaks + "<h1>" + breaks + "Late", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<p>no title at all</p>", Page).Title);
+        Assert.Equal("example.com", HtmlText.Extract("<h1><pre><h2> </h2></pre></h1>", Page).Title); // Marks only: "##".
     }
 
     [Fact]
