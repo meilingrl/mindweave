@@ -183,16 +183,28 @@ internal sealed partial class TaskRunners(
     /// <summary>
     /// A request whose output is only shown (<see cref="TransientWork"/>): no task row is marked or finished; the request
     /// is recorded for the work's attribution, if any (2026-11-11). The outcome goes to the waiting caller, a cut-off or
-    /// empty output as a failed response.
+    /// empty output as a failed response. Work sent because a setting is on reads it again here, once it has its slot, and
+    /// again once its key is read, just before it is sent: the key store can wait on the user (a keychain prompt). Turned
+    /// off meanwhile, nothing is sent (health check P8-1, as the index for search by meaning does).
     /// </summary>
     public async Task RunTransientAsync(TransientWork work, CancellationToken stop)
     {
         try
         {
+            if (!await StillWantedAsync(work, stop).ConfigureAwait(false))
+            {
+                return;
+            }
+
             var key = await _requests.ReadKeyAsync(work.Model, stop).ConfigureAwait(false);
             if (key.Error is { } keyError)
             {
                 work.Output.TrySetException(new ChatClientException(keyError, key.Detail ?? keyError.ToString()));
+                return;
+            }
+
+            if (!await StillWantedAsync(work, stop).ConfigureAwait(false))
+            {
                 return;
             }
 
@@ -216,6 +228,18 @@ internal sealed partial class TaskRunners(
         {
             work.Output.TrySetException(ex);
         }
+    }
+
+    /// <summary>False, and the work ends with nothing sent, when the setting that sends it was turned off.</summary>
+    private static async Task<bool> StillWantedAsync(TransientWork work, CancellationToken stop)
+    {
+        if (work.StillWanted is null || await work.StillWanted(stop).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        work.Output.TrySetResult(null);
+        return false;
     }
 
     /// <summary>

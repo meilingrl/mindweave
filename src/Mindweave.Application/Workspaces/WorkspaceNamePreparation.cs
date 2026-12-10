@@ -434,7 +434,8 @@ public sealed partial class WorkspaceNamePreparer : IDisposable
         try
         {
             Interlocked.Increment(ref _sent);
-            result = await _suggester.SuggestAsync(workspace, name, NameRequestMode.Prepared, _work.Token).ConfigureAwait(false);
+            // The setting is read again once the request has its idle slot: turned off while it waited, nothing is sent.
+            result = await _suggester.SuggestAsync(workspace, name, NameRequestMode.Prepared, _work.Token, _settings.GetPrepareNamesAsync).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

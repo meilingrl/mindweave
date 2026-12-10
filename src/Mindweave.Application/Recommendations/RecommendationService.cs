@@ -568,13 +568,15 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
             if (_running.TryGetValue((workspace, kind), out var existing))
             {
+                // 换一批 joining a request prepared in the background makes it one the user asked for.
+                existing.Asked |= manual;
                 return existing.Task;
             }
 
             previous = _tails.GetValueOrDefault(workspace) ?? Task.CompletedTask;
             var stop = CancellationTokenSource.CreateLinkedTokenSource(_work.Token);
             started = new TaskCompletionSource<RecommendationOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
-            run = new Run(started.Task, stop);
+            run = new Run(started.Task, stop) { Asked = manual };
             _running[(workspace, kind)] = run;
             _failures.Remove((workspace, kind));
             _tails[workspace] = run.Task;
@@ -600,7 +602,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             {
             }
 
-            outcome = await ExecuteAsync(workspace, kind, count, replace, planTier, run.Stop.Token).ConfigureAwait(false);
+            outcome = await ExecuteAsync(workspace, kind, count, replace, planTier, run, run.Stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -643,7 +645,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         Notify.All(Changed, this, workspace, _logger);
     }
 
-    private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, CancellationToken stop)
+    private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, Run run, CancellationToken stop)
     {
         var start = _clock.UtcNow;
         var model = await _models.GetSnapshotAsync(Models.ModelRole.Background, stop).ConfigureAwait(false);
@@ -675,7 +677,8 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             stop,
             GenerationPriority.Idle,
             new RequestAttribution(workspace, kind == RecommendationKind.Question ? RequestAttribution.RecommendQuestions : RequestAttribution.RecommendNodes),
-            yields: false).ConfigureAwait(false);
+            yields: false,
+            stillWanted: s => StillWantedAsync(kind, run, s)).ConfigureAwait(false);
         if (result is not TransientResult.Done { Text: var output })
         {
             return Refusal(result);
@@ -762,7 +765,20 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         _work.Stop();
     }
 
-    private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop);
+    /// <summary>
+    /// Read again once a request has its idle slot: one prepared in the background is not sent when its kind or 自动准备推荐
+    /// was turned off while it waited (health check P8-1). One the user asked for (换一批) is.
+    /// </summary>
+    private async Task<bool> StillWantedAsync(RecommendationKind kind, Run run, CancellationToken stop) =>
+        run.Asked
+        || (await (kind == RecommendationKind.Question ? _settings.GetQuestionsAsync(stop) : _settings.GetNodesAsync(stop)).ConfigureAwait(false)
+            && await _settings.GetAutoPrepareAsync(stop).ConfigureAwait(false));
+
+    /// <summary>A request of the workspace; <see cref="Asked"/> once the user asked for it, also by joining it (set under the gate).</summary>
+    private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop)
+    {
+        public bool Asked { get; set; }
+    }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Recommendations ({Kind}) not made: {Problem} {Error}")]
     private static partial void LogFailed(ILogger logger, RecommendationKind kind, RecommendationProblem problem, GenerationErrorKind? error);

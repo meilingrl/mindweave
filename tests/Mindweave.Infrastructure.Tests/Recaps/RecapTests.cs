@@ -298,6 +298,33 @@ public class RecapTests
     }
 
     [Fact]
+    public async Task A_recap_waiting_for_its_slot_when_automatic_recaps_are_turned_off_sends_nothing()
+    {
+        await using var h = await ChatHarness.StartAsync(slots: 1);
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
+        var (other, _) = await h.RootWithAnswerAsync("火车多快");
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+        var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
+
+        // An answer holds the only slot; the due recap waits behind it at idle priority.
+        var held = h.Client.Hold("…");
+        var sent = await h.Conversations.AskAsync(other, "为什么", Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        var check = service.CheckAsync(Ct);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
+
+        await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
+        held.Finish();
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+
+        Assert.Equal(0, await check);
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    [Fact]
     public async Task Once_started_the_check_runs_at_start_and_again_each_interval()
     {
         await using var h = await ChatHarness.StartAsync();

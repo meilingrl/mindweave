@@ -276,15 +276,16 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     /// why there is none (health check C4-1): refused when new work is refused or an exit stopped it, when storage paused
     /// before it was sent, or when idle work gave its slot up (never when <paramref name="yields"/> is false: such idle work
     /// waits its turn but is not interrupted once it runs); failed when the service failed or its output was cut off or
-    /// empty. The request is recorded for <paramref name="attribution"/> when one is given. Cancelling
-    /// <paramref name="cancellationToken"/> takes it off the queue or stops it, and the returned task is then cancelled. A
-    /// defect still throws.
+    /// empty. The request is recorded for <paramref name="attribution"/> when one is given. Work sent because a setting is on
+    /// gives <paramref name="stillWanted"/> (<see cref="TransientWork.StillWanted"/>): refused as withdrawn, with nothing
+    /// sent, when the setting was turned off while it waited. Cancelling <paramref name="cancellationToken"/> takes it off the
+    /// queue or stops it, and the returned task is then cancelled. A defect still throws.
     /// </summary>
-    internal async Task<TransientResult> TryRequestTransientAsync(ChatRequest request, CancellationToken cancellationToken, GenerationPriority priority = GenerationPriority.User, RequestAttribution? attribution = null, bool yields = true)
+    internal async Task<TransientResult> TryRequestTransientAsync(ChatRequest request, CancellationToken cancellationToken, GenerationPriority priority = GenerationPriority.User, RequestAttribution? attribution = null, bool yields = true, Func<CancellationToken, Task<bool>>? stillWanted = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var work = new TransientWork(request, priority, attribution, yields);
+        var work = new TransientWork(request, priority, attribution, yields, stillWanted);
         if (!TryEnqueue(work))
         {
             return new TransientResult.Refused(TransientRefusal.Unavailable);
@@ -296,7 +297,9 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             // runs the callback at once.
             using (cancellationToken.Register(() => _ = StopTaskAsync(work.Id)))
             {
-                return new TransientResult.Done(await work.Output.Task.ConfigureAwait(false));
+                return await work.Output.Task.ConfigureAwait(false) is { } text
+                    ? new TransientResult.Done(text)
+                    : new TransientResult.Refused(TransientRefusal.Withdrawn);
             }
         }
         catch (GenerationPreemptedException)

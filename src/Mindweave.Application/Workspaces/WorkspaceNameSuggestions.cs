@@ -26,7 +26,10 @@ public enum NameSuggestionProblem
     /// <summary>Storage is paused, and with it every new AI request (architecture §12.1); nothing was sent.</summary>
     StoragePaused,
 
-    /// <summary>New requests are refused for the moment (an exit is under way); nothing was sent.</summary>
+    /// <summary>
+    /// New requests are refused for the moment (an exit is under way), or, prepared in the background, 自动准备工作区名称建议
+    /// was turned off while it waited; nothing was sent.
+    /// </summary>
     Unavailable,
 
     /// <summary>The service failed, or its output was cut off or empty; <see cref="NameSuggestions.Error"/> says how.</summary>
@@ -91,9 +94,10 @@ public sealed partial class WorkspaceNameSuggester(
 
     /// <summary>
     /// As <see cref="SuggestAsync(WorkspaceId, WorkspaceName, CancellationToken)"/>, for <paramref name="mode"/>. A prepared
-    /// request that gave its slot up says <see cref="NameSuggestionProblem.Deferred"/>.
+    /// request that gave its slot up says <see cref="NameSuggestionProblem.Deferred"/>. <paramref name="stillWanted"/> reads
+    /// the setting that prepares it once it has its slot (<see cref="TransientWork.StillWanted"/>).
     /// </summary>
-    public async Task<NameSuggestions> SuggestAsync(WorkspaceId workspace, WorkspaceName current, NameRequestMode mode, CancellationToken cancellationToken)
+    public async Task<NameSuggestions> SuggestAsync(WorkspaceId workspace, WorkspaceName current, NameRequestMode mode, CancellationToken cancellationToken, Func<CancellationToken, Task<bool>>? stillWanted = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -121,7 +125,8 @@ public sealed partial class WorkspaceNameSuggester(
             WorkspaceNamePrompt.Request(model, current, input),
             cancellationToken,
             mode == NameRequestMode.Asked ? GenerationPriority.User : GenerationPriority.Idle,
-            new RequestAttribution(workspace, RequestAttribution.WorkspaceNames)).ConfigureAwait(false);
+            new RequestAttribution(workspace, RequestAttribution.WorkspaceNames),
+            stillWanted: stillWanted).ConfigureAwait(false);
         string output;
         switch (result)
         {
