@@ -172,9 +172,9 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 | Another application holds the hotkey | Settings show that it could not be registered and ask for another |
 | Mindweave is not running | Nothing happens. Start at login is the remedy |
 | The rectangle is over protected content and comes back blank | The quote is not kept, and the box says so |
-| Text recognition finds nothing and the model has no image input | The quote is kept but marked as not sendable to this model, with the reason; it is not dropped silently |
+| Text recognition finds nothing and the model has no image input | The quote is kept, and sending it to this model is refused, with the reason; it is not dropped silently (requirements v0.64) |
 | The quotes and the prompt exceed the context capacity | The user is asked to remove or shorten quotes; nothing is truncated silently (D7) |
-| No model is configured | Quotes are kept; Send is off with the reason |
+| No model is configured | Quotes are kept; sending is refused, with the reason (requirements v0.64) |
 | The target conversation was deleted or archived meanwhile | The target returns to a new exploration |
 | The workspace a waiting picture was kept in is deleted | The delete dialog counts the picture among what goes, also when its quote waits in the menu-bar item or in a question of another workspace. The picture goes with the workspace, and the menu-bar list, a question on screen and a draft not on screen let its quote go. If that check fails, the failure is logged, the delete still stands, and Send refuses the quote as missing |
 | Saving fails | The quote is not kept and the box says so; the selection stays in the other application |
