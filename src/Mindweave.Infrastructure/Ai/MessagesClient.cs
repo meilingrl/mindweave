@@ -283,9 +283,10 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             body["thinking"] = new JsonObject { ["type"] = "adaptive", ["display"] = "summarized" };
         }
 
-        // The service refuses tool_use and tool_result blocks in a request that defines no tools. A request that may call
-        // none but carries a run's calls (decision R8, the last request of a run) sends the same tools with "none": the
-        // model cannot call them, and the start of the request stays what the run's earlier requests cached (P4-1).
+        // The service refuses tool_use and tool_result blocks in a request that defines no tools. Every request that may call
+        // none but carries a run's calls (decision R8: the last request of a run, or one after every tool was withdrawn)
+        // sends the withheld tools with "none": the model cannot call them, and the start of the request stays what the
+        // run's earlier requests cached (P4-1).
         var withheld = !request.HasTools && request.WithheldTools is { Count: > 0 } && request.Turns.Any(t => t.Role == ChatRole.Tool || t.ToolCalls is { Count: > 0 });
         if ((request.HasTools || withheld) && request.Model.Capabilities.Has(ModelCapability.ToolCalls))
         {

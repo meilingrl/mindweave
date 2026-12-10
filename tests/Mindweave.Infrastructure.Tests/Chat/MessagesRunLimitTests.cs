@@ -12,10 +12,11 @@ using Mindweave.Infrastructure.Ai;
 namespace Mindweave.Infrastructure.Tests.Chat;
 
 /// <summary>
-/// Health check P4-1: a run on a Messages connection that reaches a limit after using tools
-/// (requirements §10.4.4 item 3: "the model answers from the results it has"). The real store, coordinator, tools and
-/// Messages adapter, against a stand-in for the Messages service that applies one rule of that service: a request whose
-/// history has <c>tool_use</c> or <c>tool_result</c> blocks must define <c>tools</c>, or it is refused with HTTP 400.
+/// Health check P4-1 and its 1.0 follow-up: every request of a run on a Messages connection that offers no tool while its
+/// history holds the run's calls, the one after a limit and the one after every tool was withdrawn (requirements §10.4.4
+/// item 3: "the model answers from the results it has"). The real store, coordinator, tools and Messages adapter, against
+/// a stand-in for the Messages service that applies one rule of that service: a request whose history has
+/// <c>tool_use</c> or <c>tool_result</c> blocks must define <c>tools</c>, or it is refused with HTTP 400.
 /// </summary>
 public class MessagesRunLimitTests
 {
