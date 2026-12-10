@@ -21,40 +21,41 @@ public class ThirdPartyNoticesTests
     }
 
     /// <summary>
-    /// The package sections are the packages the desktop app restores, each at the version it restores (health check
-    /// 2026-12-08, P6-4): a package added or raised without running the script would otherwise ship with no notice or an
-    /// old one, and a package dropped would keep a notice for a library the app no longer ships. The sections that are not
-    /// packages are the preamble, the files kept in the repository (KaTeX) and the standard licence texts.
+    /// The sections are the packages the desktop app restores and the KaTeX it embeds, each at the version that ships
+    /// (health check 2026-12-08, P6-4): a package added or raised, or katex.min.js replaced, without running the script would
+    /// otherwise ship with no notice or an old one, and a package dropped would keep a notice for a library the app no longer
+    /// ships. The other sections are the preamble and the standard licence texts. With no restore output there is nothing to
+    /// compare, so the test fails rather than passing unseen.
     /// </summary>
     [Fact]
-    public void The_package_sections_are_the_restored_packages_at_their_versions()
+    public void The_sections_are_the_restored_packages_and_KaTeX_at_their_versions()
     {
-        var assets = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop", "obj", "project.assets.json");
-        if (!File.Exists(assets))
-        {
-            return; // the source package before a restore
-        }
+        var root = LayeringTests.RepositoryRoot();
+        var assets = Path.Combine(root, "src", "Mindweave.Desktop", "obj", "project.assets.json");
+        Assert.True(File.Exists(assets), "No " + assets + " to compare the notices with (restore the solution first)");
 
         using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(assets));
-        var packages = json.RootElement.GetProperty("libraries").EnumerateObject()
+        var shipped = json.RootElement.GetProperty("libraries").EnumerateObject()
             .Where(library => library.Value.GetProperty("type").GetString() == "package")
             .Select(library => library.Name.Replace('/', ' '))
             .ToHashSet(StringComparer.Ordinal);
+        var katex = System.Text.RegularExpressions.Regex.Match(
+            File.ReadAllText(Path.Combine(root, "src", "Mindweave.Infrastructure", "Share", "katex", "katex.min.js")), "version:\"([^\"]+)\"");
+        Assert.True(katex.Success, "No version:\"…\" in katex.min.js (scripts/third-party-notices.py reads it there too)");
+        shipped.Add("KaTeX " + katex.Groups[1].Value);
         var heads = Sections().Skip(1).Select(section => section.Split('\n')[0])
-            .Where(head => !head.StartsWith("KaTeX ", StringComparison.Ordinal)
-                           && !head.StartsWith("Standard licence text: ", StringComparison.Ordinal))
+            .Where(head => !head.StartsWith("Standard licence text: ", StringComparison.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
         const string Run = " (run python3 scripts/third-party-notices.py): ";
-        var missing = packages.Where(package => !heads.Contains(package)).Order(StringComparer.Ordinal).ToList();
+        var missing = shipped.Where(item => !heads.Contains(item)).Order(StringComparer.Ordinal).ToList();
         Assert.True(missing.Count == 0, "No section at this version" + Run + string.Join(", ", missing));
-        var extra = heads.Where(head => !packages.Contains(head)).Order(StringComparer.Ordinal).ToList();
-        Assert.True(extra.Count == 0, "A section for no restored package" + Run + string.Join(", ", extra));
+        var extra = heads.Where(head => !shipped.Contains(head)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(extra.Count == 0, "A section for nothing the app ships" + Run + string.Join(", ", extra));
     }
 
     [Theory]
     [InlineData("Copyright 2020 The Inter Project Authors")] // the font inside Avalonia.Fonts.Inter
-    [InlineData("\nKaTeX 0.19.1\n")] // draws the formulas of a shared page; kept in the repository, not a package
-    [InlineData("Copyright (c) 2013-2020 Khan Academy and other contributors")]
+    [InlineData("Copyright (c) 2013-2020 Khan Academy and other contributors")] // KaTeX, which draws the formulas of a shared page
     [InlineData("It contains KaTeX fonts")]
     [InlineData("SIL OPEN FONT LICENSE")] // of Inter, and of the KaTeX fonts inside RaTeX.Avalonia
     public void The_embedded_fonts_are_named_with_their_licence(string text) => Assert.Contains(text, Notices(), StringComparison.Ordinal);
