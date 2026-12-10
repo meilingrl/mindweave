@@ -290,6 +290,20 @@ public class MatchingSummariesTests
         Assert.Equal(0, matching.KeptBodies(h.Workspace));
     }
 
+    /// <summary>
+    /// The words kept of summary bodies are shared within the workspace's own cache, not in the process's intern pool, so they
+    /// go when the cache lets them go (V13 after review).
+    /// </summary>
+    [Fact]
+    public async Task The_words_kept_of_summary_bodies_are_not_held_by_the_process()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var word = "zq" + Guid.NewGuid().ToString("N");
+        await SummarizedAsync(h, "受电弓", $"受电弓把碳滑板压在接触线上，型号 {word}。");
+        Assert.Equal(["受电弓"], (await h.Get<MatchingSummaries>().MatchesAsync(h.Workspace, "受电弓的碳滑板为什么会磨损？", [], Ct)).Select(m => m.Title));
+        Assert.Null(string.IsInterned(word));
+    }
+
     /// <summary>A conversation in the harness's workspace with a summary titled <paramref name="title"/> of <paramref name="body"/>.</summary>
     private static async Task<ConversationId> SummarizedAsync(ChatHarness h, string title, string body)
     {

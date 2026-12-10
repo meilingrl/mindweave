@@ -33,6 +33,13 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
     /// </summary>
     private readonly ConcurrentDictionary<WorkspaceId, IReadOnlyDictionary<SummaryVersionId, HashSet<string>>> _bodyTerms = new();
 
+    /// <summary>
+    /// Per workspace, one string for each word of the bodies split since the start, which the kept sets share (the same words
+    /// and pairs recur across bodies). It goes with the workspace's kept words; a word that only replaced versions had stays
+    /// in it until then. Locked while used.
+    /// </summary>
+    private readonly ConcurrentDictionary<WorkspaceId, HashSet<string>> _words = new();
+
     /// <summary>At most this many matches, summaries and recaps together, go with a question.</summary>
     public const int MaxTitles = 3;
 
@@ -97,9 +104,14 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
     public int KeptBodies(WorkspaceId workspace) => _bodyTerms.TryGetValue(workspace, out var kept) ? kept.Count : 0;
 
     /// <summary>
-    /// The workspace was deleted: the words kept of its summary bodies go, since no later search of it would replace them.
+    /// The words kept of <paramref name="workspace"/>'s summary bodies go: it was deleted, so no later search of it would replace
+    /// them, or a search found it has no summaries.
     /// </summary>
-    public void Forget(WorkspaceId workspace) => _bodyTerms.TryRemove(workspace, out _);
+    public void Forget(WorkspaceId workspace)
+    {
+        _bodyTerms.TryRemove(workspace, out _);
+        _words.TryRemove(workspace, out _);
+    }
 
     /// <summary>
     /// The searched words of the bodies of <paramref name="entries"/>: those already split are taken from memory, the rest are
@@ -114,6 +126,7 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
         var bodies = missing.Count == 0
             ? new Dictionary<SummaryVersionId, string>()
             : await summaries.ExcerptsAsync(missing, MaxBody, cancellationToken).ConfigureAwait(false);
+        var words = bodies.Count == 0 ? null : _words.GetOrAdd(workspace, _ => new HashSet<string>(StringComparer.Ordinal));
         var kept = new Dictionary<SummaryVersionId, HashSet<string>>();
         foreach (var id in all.Select(e => e.Current.Id))
         {
@@ -123,13 +136,13 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             }
             else if (bodies.TryGetValue(id, out var body))
             {
-                kept[id] = KeptTermsOf(body);
+                kept[id] = KeptTermsOf(body, words!);
             }
         }
 
         if (kept.Count == 0)
         {
-            _bodyTerms.TryRemove(workspace, out _);
+            Forget(workspace);
         }
         else
         {
@@ -140,16 +153,25 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
     }
 
     /// <summary>
-    /// <see cref="TermsOf"/> of a body that is kept: each word is one shared string (the same pairs and words recur across
-    /// bodies, and their number is bounded by the language's), in a set sized to what it holds.
+    /// <see cref="TermsOf"/> of a body that is kept: each word is the workspace's one string for it, from <paramref name="words"/>,
+    /// in a set sized to what it holds.
     /// </summary>
-    private static HashSet<string> KeptTermsOf(string body)
+    private static HashSet<string> KeptTermsOf(string body, HashSet<string> words)
     {
         var terms = TermsOf(body);
         var kept = new HashSet<string>(terms.Count, StringComparer.Ordinal);
-        foreach (var term in terms)
+        lock (words)
         {
-            kept.Add(string.Intern(term));
+            foreach (var term in terms)
+            {
+                if (!words.TryGetValue(term, out var shared))
+                {
+                    shared = term;
+                    words.Add(shared);
+                }
+
+                kept.Add(shared);
+            }
         }
 
         return kept;
