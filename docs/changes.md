@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.3 · 2026-12-11
+
+- Documents: the open timing puzzles read by hypothesis, [timing-20261208](reviews/timing-20261208/README.md): the Windows CI run-path and long-conversation timeouts point to one test process stalling as a whole, and the macOS smoke hangs to `Settle()` waiting for finalizers on the UI thread with no time limit; each needs a diagnostic before a fix
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); none of the hypotheses was run or measured
+
 ## 0.9.2 · 2026-12-11
 
 - Documents: the compute day's run sheet, [compute-day-plan.md](design/compute-day-plan.md): seven lines for one day of large quota, the rules for the machine and the models, the order, what needs you
