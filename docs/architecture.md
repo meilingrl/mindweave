@@ -845,7 +845,7 @@ Product basis: requirements §10.7 (v0.36). Sharing and the manual backup are on
 ### 16.2 The exchange document
 
 - It is the only outward form of conversations (seam E5): a model of its own, never a stored record. It has a format name, a format version, the time it was made, the app version and a kind: structure, content or device.
-- It carries stored identities unchanged; import depends on them. A reader refuses a higher major format version; within one major version only optional fields are added.
+- It carries stored identities unchanged; import depends on them. A reader refuses a higher major format version. Within one format version, a writer may add optional fields, block kinds and stored names; a reader that meets a block kind or stored name it does not know refuses the file as made by a newer Mindweave. A change an older reader would read wrongly, such as a field whose meaning changes or that goes, raises the version.
 - **Filtering happens once, when the document is built.** Writers and the page never receive what requirements §10.7 keeps home, so no later step can leak it.
 - For a share with content it carries, per conversation, the messages in order with their Markdown, attachment names, the tool count line and the citations §10.7 allows; the branch source as the source message's identity, the quoted text when it left from one (a continuation left from none) and, when known, the position in the answer's Markdown; and the current summary version. It carries which answer replaced which, so that an import never shows two standing answers.
 - Times are instants, with no time zone.
