@@ -66,6 +66,28 @@ public class ChatCompletionsClientTests
         Assert.Equal("好", Assert.Single(strict.OfType<ChatStreamEvent.TextDelta>()).Text);
     }
 
+    /// <summary>
+    /// A local relay may refuse the field without naming it, or turn the refusal into a server error (review of V05,
+    /// 2026-12-11): every background request to it then failed, compression and so the answer too. A refusal that is not
+    /// about the key, the quota, the model or the context's length is asked again without the field, and once that is
+    /// answered, the address is not sent the field again.
+    /// </summary>
+    [Fact]
+    public async Task A_local_server_that_refuses_the_field_in_any_words_is_asked_without_it_from_then_on()
+    {
+        var handler = new StubHandler(request => request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("{\"error\":{\"message\":\"upstream request failed\"}}") }
+            : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        var relay = new ChatRequest(Model with { BaseUrl = "http://127.0.0.1:4000/v1" }, [new(ChatRole.User, "hi")]) { ForBackgroundWork = true };
+
+        var first = await CollectRequest(client, relay);
+        var second = await CollectRequest(client, relay);
+
+        Assert.Equal(["field", "none", "none"], handler.Requests.Select(r => JsonNode.Parse(r.Body)!["chat_template_kwargs"] is null ? "none" : "field"));
+        Assert.Equal(["好", "好"], first.Concat(second).OfType<ChatStreamEvent.TextDelta>().Select(e => e.Text));
+    }
+
     [Fact]
     public async Task Reasoning_is_passed_on_as_its_length_only_and_never_as_text()
     {

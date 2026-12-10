@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -26,6 +27,12 @@ public sealed class ChatClientOptions
 /// </summary>
 public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions options) : IChatClient
 {
+    /// <summary>
+    /// Servers on this computer, by address and model, that refused <c>chat_template_kwargs</c> and answered without it:
+    /// background work to them goes without it from then on, not twice each time (review of V05, 2026-12-11).
+    /// </summary>
+    private readonly ConcurrentDictionary<string, byte> _refusesTemplateArguments = new(StringComparer.OrdinalIgnoreCase);
+
     public static HttpMessageHandler CreateHandler() => new SocketsHttpHandler
     {
         // The environment's proxy, but never for a server on this machine (P3-5).
@@ -219,18 +226,28 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
     {
         var max = request.Model.MaxOutputTokens;
         var usage = true;
-        var noReasoning = request.ForBackgroundWork && Application.Models.ServiceAddress.IsOnThisMachine(request.Model.BaseUrl);
+        var server = $"{request.Model.BaseUrl.Trim().TrimEnd('/')} {request.Model.Model}";
+        var noReasoning = request.ForBackgroundWork && Application.Models.ServiceAddress.IsOnThisMachine(request.Model.BaseUrl)
+            && !_refusesTemplateArguments.ContainsKey(server);
+        var dropped = false;
         var limitLowered = false;
         while (true)
         {
             try
             {
-                return await SendOnceAsync(request, apiKey, max, usage, noReasoning, cancellationToken).ConfigureAwait(false);
+                var response = await SendOnceAsync(request, apiKey, max, usage, noReasoning, cancellationToken).ConfigureAwait(false);
+                if (dropped)
+                {
+                    _refusesTemplateArguments.TryAdd(server, 0);
+                }
+
+                return response;
             }
             catch (ChatClientException ex) when (ex.HttpStatus is 400 or 422 && noReasoning && ex.Message.Contains("chat_template_kwargs", StringComparison.OrdinalIgnoreCase))
             {
                 // Local finding 1: a server on this computer that does not take the field is asked again without it.
                 noReasoning = false;
+                dropped = true;
             }
             catch (ChatClientException ex) when (ex.HttpStatus == 400 && usage && ex.Message.Contains("stream_options", StringComparison.OrdinalIgnoreCase))
             {
@@ -245,6 +262,13 @@ public sealed class ChatCompletionsClient(HttpClient http, ChatClientOptions opt
                 // anything; it is sent once more within the limit the service states, or without the parameter.
                 limitLowered = true;
                 max = AiHttp.StatedLimit(ex.Message, max!.Value);
+            }
+            catch (ChatClientException ex) when (noReasoning && ex.HttpStatus is not null && ex.Kind is GenerationErrorKind.InvalidResponse or GenerationErrorKind.ServerError)
+            {
+                // A local relay may refuse the field without naming it, or as a server error (review of V05, 2026-12-11).
+                // A refusal not about the key, the quota, the model or the context's length is asked again without it.
+                noReasoning = false;
+                dropped = true;
             }
         }
     }
