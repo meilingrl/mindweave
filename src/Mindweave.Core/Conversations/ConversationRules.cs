@@ -35,13 +35,14 @@ public static partial class ConversationRules
     /// shares.
     /// </summary>
     /// <param name="ordered">The messages, in order.</param>
-    /// <param name="frozenRange">
-    /// The messages are an ancestor's range frozen for a branch, which ends in the turn the next level left from. That turn
-    /// stands, whole, even when its question was taken back after the branch was made: a branch's context is fixed when it
-    /// is made (§6.2), so an action in the parent does not change what it sends. No earlier turn of the range can be taken
-    /// back after the branch, since only the last question may be.
+    /// <param name="frozenAt">
+    /// For an ancestor's range frozen for a branch: when it was frozen, the time the next level was made. A turn whose
+    /// question was taken back since then stands, whole: a branch's context is fixed when it is made (§6.2), so an action in
+    /// the parent does not change what it sends. Only the turn the range ends in can have been taken back since, as only the
+    /// last question may be. A turn taken back before the branch was made is out of it like any other. Null: every turn taken
+    /// back is out.
     /// </param>
-    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered, bool frozenRange = false)
+    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         if (!ordered.Any(m => m.IsTakenBack))
@@ -49,26 +50,15 @@ public static partial class ConversationRules
             return ordered;
         }
 
-        var takenBack = TakenBackTurns(ordered);
-        var lastTurn = frozenRange ? LastIndexOfQuestion(ordered) : ordered.Count;
-        return [.. ordered.Where((m, i) => i >= lastTurn || !takenBack.Contains(m.Id))];
+        var takenBack = TakenBackTurns(ordered, frozenAt);
+        return [.. ordered.Where(m => !takenBack.Contains(m.Id))];
     }
 
-    private static int LastIndexOfQuestion(IReadOnlyList<Message> ordered)
-    {
-        for (var i = ordered.Count - 1; i >= 0; i--)
-        {
-            if (ordered[i].Role == MessageRole.User)
-            {
-                return i;
-            }
-        }
-
-        return ordered.Count;
-    }
-
-    /// <summary>Every message of a turn taken back: the question and the answers after it, until the next question.</summary>
-    public static IReadOnlySet<MessageId> TakenBackTurns(IReadOnlyList<Message> ordered)
+    /// <summary>
+    /// Every message of a turn taken back: the question and the answers after it, until the next question. With
+    /// <paramref name="frozenAt"/>, only of the turns taken back before it (<see cref="Standing"/>).
+    /// </summary>
+    public static IReadOnlySet<MessageId> TakenBackTurns(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new HashSet<MessageId>();
@@ -77,7 +67,7 @@ public static partial class ConversationRules
         {
             if (message.Role == MessageRole.User)
             {
-                inTurn = message.IsTakenBack;
+                inTurn = message.TakenBackAt is { } at && (frozenAt is not { } frozen || at < frozen);
             }
 
             if (inTurn)
@@ -106,14 +96,14 @@ public static partial class ConversationRules
     /// Messages sent as history: every user question, followed by the latest attempt at answering it that has text,
     /// however it ended (decision D-051: the model gets the text the user sees). An attempt with no text leaves the one
     /// before it in place, as a share shows it; two attempts at one question are never both sent. Only messages that stand
-    /// are sent (<see cref="Standing"/>, with <paramref name="frozenRange"/>).
+    /// are sent (<see cref="Standing"/>, with <paramref name="frozenAt"/>).
     /// </summary>
-    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered, bool frozenRange = false)
+    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new List<Message>(ordered.Count);
         Message? latestAnswer = null;
-        foreach (var message in Standing(ordered, frozenRange))
+        foreach (var message in Standing(ordered, frozenAt))
         {
             if (message.Role == MessageRole.User)
             {

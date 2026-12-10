@@ -116,6 +116,36 @@ public sealed class TakeBackUiTests
         window.Close();
     }
 
+    /// <summary>Until it has a title, the page is named by the first question that stands, as the sidebar names it (P5-2).</summary>
+    [AvaloniaFact]
+    public async Task Until_it_has_a_title_the_page_is_named_by_a_question_that_stands()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        app.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 20);
+        app.Client.Fail(GenerationErrorKind.Network, "connection reset", ["第一台蒸汽机车由"]);
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
+        draft.Composer.Text = "蒸汽机车谁造的";
+        await draft.Composer.SendCommand.ExecuteAsync(null);
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await page.Loaded;
+        await UiWait.StoredAsync(page, 1, MessageState.Failed);
+        await UiWait.UntilAsync(() => page.Messages[0].CanTakeBack);
+        page.TakeBackCommand.Execute(page.Messages[0]);
+        await UiWait.UntilAsync(() => page.Messages[0].IsTakenBack);
+
+        app.Client.Reply("理查德·特里维西克。");
+        page.Composer.Text = "第一台蒸汽机车是谁造的？";
+        await page.Composer.SendCommand.ExecuteAsync(null);
+        await UiWait.StoredAsync(page, 3, MessageState.Complete);
+
+        Assert.Equal("第一台蒸汽机车是谁造的？", page.DisplayTitle);
+        window.Close();
+    }
+
     /// <summary>
     /// A branch made from an attempt stays readable after its question is taken back (§6.2): going back to its source opens
     /// the folded line, so the passage is shown, not the closed line 「已撤回的提问」 (ch04-06-G4).

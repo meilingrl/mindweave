@@ -25,8 +25,9 @@ public interface IBranchStore
     /// <summary>
     /// Creates a continuation of <paramref name="parent"/>: a child that left from its last message that stands (not in a turn
     /// taken back) with no sentence, and may use all of it (with its own frozen ancestor ranges). Of a parent with no message
-    /// that stands it is a branch with its parent only. Throws
-    /// <see cref="BranchRejectedException"/> when the parent is missing or hidden, or an answer in it has not finished.
+    /// that stands it left from no message and uses the parent's frozen ranges only; of an empty received one, nothing of any
+    /// ancestor. Throws <see cref="BranchRejectedException"/> when the parent is missing or hidden, or an answer in it has not
+    /// finished.
     /// </summary>
     Task<Conversation> ContinueAsync(ConversationId parent, ConversationId child, DateTimeOffset at, CancellationToken cancellationToken);
 
@@ -41,7 +42,10 @@ public interface IBranchStore
     /// </summary>
     Task<IReadOnlyList<DescendantBranch>> ListVisibleDescendantsAsync(ConversationId conversation, CancellationToken cancellationToken);
 
-    /// <summary>The ancestors' frozen context, root first, each cut to its range; empty for a root conversation.</summary>
+    /// <summary>
+    /// The ancestors' frozen context, root first, each cut to its range and with the time it was frozen
+    /// (<see cref="ContextSegment.FrozenAt"/>); empty for a root conversation.
+    /// </summary>
     Task<IReadOnlyList<ContextSegment>> GetAncestorContextAsync(ConversationId conversation, CancellationToken cancellationToken);
 
     /// <summary>The conversation and its ancestors, root first, for showing where a branch sits.</summary>

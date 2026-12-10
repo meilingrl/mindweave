@@ -101,8 +101,10 @@ internal sealed partial class ConversationTitler
             return;
         }
 
+        // The first question that stands: one taken back never names the conversation, nor the searches its title goes into
+        // (requirements §6.2). The completed answer's own question stands, so there is one.
         var messages = await _store.GetMessagesAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
-        var question = messages.First(m => m.Role == MessageRole.User);
+        var question = ConversationRules.Standing(messages).First(m => m.Role == MessageRole.User);
         var source = await _branches.GetSourceAsync(e.ConversationId, CancellationToken.None).ConfigureAwait(false);
         // A title needs the gist, not a pasted document (low finding gap-unprompted-4): the question is cut like the answer.
         // Attachments are named, never included (docs/design/resources.md).

@@ -158,6 +158,29 @@ public class TakeBackFlowTests
             FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
     }
 
+    /// <summary>
+    /// Health check P5-1, case 2, in a branch whose only question was taken back: 新建分支 leaves from no message of it, and
+    /// the new branch still has what the branch has above it.
+    /// </summary>
+    [Fact]
+    public async Task A_new_branch_of_a_branch_with_nothing_standing_keeps_what_is_above_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, first, "火车");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(branch, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        await h.Store.TakeBackAsync(branch, (await h.Store.GetMessagesAsync(branch, Ct))[0].Id, DateTimeOffset.UtcNow, null, Ct);
+
+        var child = (await h.Conversations.ContinueInBranchAsync(branch, Ct)).Child;
+        await h.AskAsync(child, "三");
+
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, "三"],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
+    }
+
     [Fact]
     public async Task A_completed_answer_s_question_cannot_be_taken_back()
     {

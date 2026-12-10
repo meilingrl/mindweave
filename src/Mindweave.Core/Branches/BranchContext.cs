@@ -11,6 +11,12 @@ public sealed record ContextSegment(ConversationId Conversation, string? Quote, 
 {
     /// <summary>It arrived by import: someone else wrote it, so an address in it is not one the user gave (decision I3).</summary>
     public bool IsReceived { get; init; }
+
+    /// <summary>
+    /// For an ancestor: when its range was frozen, the time the next level was made. A question taken back since then still
+    /// goes with its turn (<see cref="ConversationRules.Standing"/>). Null: every question taken back is out.
+    /// </summary>
+    public DateTimeOffset? FrozenAt { get; init; }
 }
 
 /// <summary>A message as it is sent: the stored message and the text that goes out for it.</summary>
@@ -21,9 +27,9 @@ public static class BranchContext
 {
     /// <summary>
     /// Ancestors from root to parent, then the conversation itself. Each segment keeps the latest attempt with text per
-    /// question (<see cref="ConversationRules.SelectContext"/>), of the messages that stand (<see cref="Standing"/>); an
-    /// ancestor's last message (the next level's source answer) is always kept when it has text, because the branch is
-    /// about it, and so is the question of its turn even if taken back later in the parent. An answer that did
+    /// question (<see cref="ConversationRules.SelectContext"/>), of the messages that stand (<see cref="Standing"/>). So an
+    /// ancestor's last message, the next level's source answer, is kept with its question even if that question was taken
+    /// back after the branch was made, and a turn taken back before it is not sent at all. An answer that did
     /// not complete is followed by a line saying it was cut off. The first question of every branch segment is prefixed
     /// with its quote, so the model knows which passage the follow-up refers to.
     /// </summary>
@@ -34,27 +40,24 @@ public static class BranchContext
         ArgumentNullException.ThrowIfNull(own);
         ArgumentNullException.ThrowIfNull(phrases);
         var items = new List<ContextItem>();
-        foreach (var ancestor in ancestors)
+        foreach (var segment in ancestors.Append(own))
         {
-            AddSegment(items, ancestor, keepSource: true, phrases);
+            AddSegment(items, segment, phrases);
         }
 
-        AddSegment(items, own, keepSource: false, phrases);
         return items;
     }
 
     /// <summary>
     /// The messages of the chain that stand, segment by segment, ancestors first (requirements §6.2): what the context is
     /// assembled from, and all that a run may reach or a search may be told. Questions taken back and their attempts are out,
-    /// except that an ancestor keeps the turn its range ends in (<see cref="ConversationRules.Standing"/>, frozen range).
+    /// except that an ancestor keeps a turn taken back after its range was frozen (<see cref="ContextSegment.FrozenAt"/>).
     /// </summary>
     public static IEnumerable<(ContextSegment Segment, IReadOnlyList<Message> Messages)> Standing(IReadOnlyList<ContextSegment> ancestors, ContextSegment own)
     {
         ArgumentNullException.ThrowIfNull(ancestors);
         ArgumentNullException.ThrowIfNull(own);
-        return ancestors
-            .Select(a => (a, ConversationRules.Standing(a.Messages, frozenRange: true)))
-            .Append((own, ConversationRules.Standing(own.Messages)));
+        return ancestors.Append(own).Select(s => (s, ConversationRules.Standing(s.Messages, s.FrozenAt)));
     }
 
     /// <summary>The text sent for a branch's first question: the quoted passage, then the question.</summary>
@@ -66,15 +69,9 @@ public static class BranchContext
         return phrases.QuotedQuestion(quoted, question);
     }
 
-    private static void AddSegment(List<ContextItem> items, ContextSegment segment, bool keepSource, IModelPhrases phrases)
+    private static void AddSegment(List<ContextItem> items, ContextSegment segment, IModelPhrases phrases)
     {
-        var selected = ConversationRules.SelectContext(segment.Messages, frozenRange: keepSource).ToList();
-        if (keepSource && segment.Messages.Count > 0 && segment.Messages[^1] is { Role: MessageRole.Assistant } source
-            && !selected.Contains(source) && !string.IsNullOrWhiteSpace(source.Text))
-        {
-            selected.Add(source);
-        }
-
+        var selected = ConversationRules.SelectContext(segment.Messages, segment.FrozenAt);
         var firstQuestion = segment.Quote is null ? null : selected.FirstOrDefault(m => m.Role == MessageRole.User);
         foreach (var message in selected)
         {
