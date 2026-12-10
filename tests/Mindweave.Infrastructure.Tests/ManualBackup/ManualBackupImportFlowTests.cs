@@ -318,6 +318,52 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(before, await StateAsync(b));
     }
 
+    /// <summary>
+    /// §6, health 1.0 P2-3: a newer Mindweave may add a block kind or a stored name within the format's version (architecture
+    /// §16.2), so a name this version does not know, wherever the reader meets one, comes from a newer Mindweave and not from
+    /// damage. A name the format has for another place stays damage.
+    /// </summary>
+    [Fact]
+    public async Task A_value_from_a_later_version_is_refused_as_a_newer_format()
+    {
+        await using var a = await ChatHarness.StartAsync(model: ToolModel);
+        await MakeAsync(a);
+        var package = await SaveAsync(a, "a");
+        await using var b = await ChatHarness.StartAsync(model: ToolModel);
+        var before = await StateAsync(b);
+
+        var document = ManualBackupPackage.DocumentEntry(a.Workspace);
+        static JsonNode Question(JsonNode json) => json["conversations"]![0]!["messages"]![0]!;
+        static JsonNode Citation(JsonNode json) => json["conversations"]!.AsArray().SelectMany(c => c!["messages"]!.AsArray()).SelectMany(m => m!["blocks"]!.AsArray())
+            .First(b => (string?)b!["type"] == "citation")!;
+        var edits = new (string Name, string Entry, Action<JsonNode> Edit)[]
+        {
+            ("block kind", document, json => Question(json)["blocks"]![0]!["type"] = "later"),
+            ("stored name", document, json => json["resources"]![0]!["origin"] = "later"),
+            ("role", document, json => Question(json)["role"] = "later"),
+            ("state", document, json => Question(json)["state"] = "later"),
+            ("citation kind", document, json => Citation(json)["kind"] = "later"),
+            ("kind of document", document, json => json["kind"] = "later"),
+            ("version of a document", document, json => json["version"] = 2),
+            ("kind in the manifest", ManualBackupPackage.ManifestEntry, json => json["kind"] = "later"),
+            ("kind of a share", document, json => json["kind"] = ExchangeDocument.ContentKind),
+        };
+        var refused = new List<string>();
+        var reasons = new List<string>();
+        foreach (var (name, entry, edit) in edits)
+        {
+            var path = Copy(package, name.Replace(' ', '-'));
+            Rewrite(path, entry, bytes => Edited(bytes, edit));
+            var read = await Importer(b).ReadAsync(path, Ct);
+            refused.Add($"{name}: {read.Refusal}");
+            reasons.Add($"{name}: {read.Refusal} ({read.Reason})");
+        }
+
+        string[] expected = [.. edits[..^1].Select(e => $"{e.Name}: {ImportRefusal.NewerFormat}"), $"kind of a share: {ImportRefusal.Damaged}"];
+        Assert.True(expected.SequenceEqual(refused), string.Join('\n', reasons));
+        Assert.Equal(before, await StateAsync(b));
+    }
+
     /// <summary>§6: while an answer is being written in a conversation that would gain messages, the import waits; nothing is written.</summary>
     [Fact]
     public async Task An_answer_being_written_where_messages_would_arrive_holds_the_import()

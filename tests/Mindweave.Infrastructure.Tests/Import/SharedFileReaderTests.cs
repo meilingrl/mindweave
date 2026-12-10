@@ -112,7 +112,6 @@ public sealed class SharedFileReaderTests : IDisposable
         { "\"version\":1", "\"version\":\"1\"" },
         { "\"version\":1", "\"version\":0" },
         { "\"version\":1", "\"version\":1.5" },
-        { "\"kind\":\"structure\"", "\"kind\":\"something\"" },
         { "\"kind\":\"structure\"", "\"kind\":7" },
         { "\"title\":\"How", "\"title\":\"\\ud800" },
         { "\"title\":\"How", "\"heading\":\"How" },

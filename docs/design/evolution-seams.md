@@ -51,7 +51,7 @@ workspaces/<id>/index.html       its readable page, drawn as a share with conten
 originals/<sha256>               each attachment original once, by the hash of its content
 ```
 
-- `manifest.json`: `{"format": "mindweave-export", "version": 1, …}`. A reader that meets a higher major version refuses to import and explains why; within the same major version, only optional fields are added.
+- `manifest.json`: `{"format": "mindweave-export", "version": 1, …}`. A reader that meets a higher major version refuses to import and explains why. Within one format version a writer may add optional fields, block kinds and stored names; a reader refuses a block kind or stored name it does not know in the same way, and a change an older reader would read wrongly raises the version (architecture §16.2).
 - The document stores stable IDs, titles and branch sources with their anchors, message order, roles, states, retry relations, and the content listed by block, each kind with its own named fields; summaries with every saved version; summary links; and the stored material with its extracted text.
 - **Not exported:** credential references, URLs and credentials in model snapshots, `ai_request` diagnostic records, runtime state (generation tasks, reading positions, drafts).
 - Identities are carried unchanged, and import recognises everything by them (D-039, requirements §10.7).

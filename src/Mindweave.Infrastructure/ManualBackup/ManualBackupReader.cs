@@ -12,6 +12,7 @@ using Mindweave.Core.Runs;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Application.SummaryLinks;
+using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.Share;
 
 using static Mindweave.Infrastructure.Import.ExchangeJson;
@@ -22,7 +23,8 @@ namespace Mindweave.Infrastructure.ManualBackup;
 /// Reads a manual backup's package (docs/design/sharing-backup.md §3, §4): entry by entry, by the names <see
 /// cref="ManualBackupPackage"/> writes and no others. A name in the package is never used as a path on disk, and the name of
 /// a workspace's document is made from the identity the manifest gives, not taken from the zip. Every original is checked
-/// against its hash; one that does not match is treated as missing. Fields this version does not know are passed over.
+/// against its hash; one that does not match is treated as missing. Fields this version does not know are passed over; a block
+/// kind or stored name it does not know is a newer Mindweave's (architecture §16.2).
 /// </summary>
 public sealed class ManualBackupReader : IManualBackupReader
 {
@@ -97,6 +99,11 @@ public sealed class ManualBackupReader : IManualBackupReader
             {
                 return ManualBackupReading.Refused(ImportRefusal.TooLarge, "an entry is larger than an import takes");
             }
+            catch (NewerFormatException ex)
+            {
+                // A name only a newer Mindweave writes (architecture §16.2).
+                return ManualBackupReading.Refused(ImportRefusal.NewerFormat, ex.Message);
+            }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or KeyNotFoundException or InvalidDataException or ArgumentException or OverflowException)
             {
                 // A missing field, a value of another type, an entry that does not unpack, or text that is no text.
@@ -128,7 +135,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             return ManualBackupReading.Refused(ImportRefusal.NewerFormat);
         }
 
-        if (version < 1 || root.GetProperty("kind").GetString() != ExchangeDocument.DeviceKind)
+        if (version < 1 || Kind(root.GetProperty("kind")) != ExchangeDocument.DeviceKind)
         {
             return ManualBackupReading.Refused(ImportRefusal.Damaged, "a format version below 1 or another kind of document");
         }
@@ -246,8 +253,17 @@ public sealed class ManualBackupReader : IManualBackupReader
 
     private static ExchangeDocument Document(JsonElement root)
     {
-        if (root.GetProperty("format").GetString() != ExchangeDocument.Format || root.GetProperty("version").GetInt64() > ExchangeDocument.Version
-            || root.GetProperty("kind").GetString() != ExchangeDocument.DeviceKind)
+        if (root.GetProperty("format").GetString() != ExchangeDocument.Format)
+        {
+            throw new FormatException("A workspace's document is not a manual backup's.");
+        }
+
+        if (root.GetProperty("version").GetInt64() > ExchangeDocument.Version)
+        {
+            throw new NewerFormatException("A workspace's document is of a format version this version does not know.");
+        }
+
+        if (Kind(root.GetProperty("kind")) != ExchangeDocument.DeviceKind)
         {
             throw new FormatException("A workspace's document is not a manual backup's.");
         }
@@ -324,7 +340,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         {
             "question" => MessageRole.User,
             "answer" => MessageRole.Assistant,
-            _ => throw new FormatException("A message is a question or an answer."),
+            _ => throw new NewerFormatException("A message's role this version does not know."),
         };
         var blocks = message.GetProperty("blocks");
         if (blocks.GetArrayLength() > ImportLimits.MaxNumber)
@@ -353,7 +369,7 @@ public sealed class ManualBackupReader : IManualBackupReader
                 "interrupted" => MessageState.Interrupted,
                 "cancelled" => MessageState.Cancelled,
                 "failed" => MessageState.Failed,
-                _ => throw new FormatException("A message in a manual backup is finished."),
+                _ => throw new NewerFormatException("A message's state this version does not know."),
             },
             Body(message.GetProperty("text")))
         {
@@ -415,12 +431,12 @@ public sealed class ManualBackupReader : IManualBackupReader
                 "attachment" => CitationKind.Attachment,
                 "summary" => CitationKind.Summary,
                 "material" => CitationKind.Material,
-                _ => throw new FormatException("A citation is of something else."),
+                _ => throw new NewerFormatException("A kind of citation this version does not know."),
             },
             Target = Optional(block, "target"),
         },
         "quote" => Quote(block, material),
-        _ => throw new FormatException("A block of a kind this version does not know."),
+        _ => throw new NewerFormatException("A block of a kind this version does not know."),
     };
 
     private static ExchangeBranchSource Source(JsonElement source)
@@ -493,7 +509,7 @@ public sealed class ManualBackupReader : IManualBackupReader
         };
     }
 
-    /// <summary>A stored value by its name in the format (<see cref="SharePage.Name{T}"/>); a name this version does not know is damage.</summary>
+    /// <summary>A stored value by its name in the format (<see cref="SharePage.Name{T}"/>); a name this version does not know is a newer Mindweave's.</summary>
     private static T Parse<T>(JsonElement value)
         where T : struct, Enum
     {
@@ -506,7 +522,7 @@ public sealed class ManualBackupReader : IManualBackupReader
             }
         }
 
-        throw new FormatException("A value this version does not know.");
+        throw new NewerFormatException("A stored value this version does not know.");
     }
 
     private static Uri Address(JsonElement value) =>

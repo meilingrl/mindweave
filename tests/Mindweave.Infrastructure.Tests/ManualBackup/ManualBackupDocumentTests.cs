@@ -9,6 +9,7 @@ using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
+using Mindweave.Infrastructure.ManualBackup;
 using Mindweave.Infrastructure.Share;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
@@ -73,14 +74,17 @@ public sealed class ManualBackupDocumentTests
     }
 
     /// <summary>
-    /// Stored values are named in the format by their code names (docs/design/sharing-backup.md), so a renamed member would
-    /// change the format and older backups would be refused as damaged. Every name of every enumeration the document writes is
-    /// pinned here (health check 1.0, C4-1): a renamed or added member fails until its name is written down on purpose, and a
-    /// rename then keeps its old name by a special case in <see cref="SharePage.Name{T}"/>.
+    /// Every name the format chooses from, at its version (health check 1.0, C4-1; health 1.0 P2-3): the stored values, named by
+    /// their code names (docs/design/sharing-backup.md), a citation's kind, a message's role and state as a share writes them,
+    /// and a document's kind. A reader refuses a name it does not know as made by a newer Mindweave (architecture §16.2), so a
+    /// member added, renamed or dropped fails here until its name is written down on purpose. A name added stays within the
+    /// version; a change an older reader would read wrongly raises <see cref="ExchangeDocument.Version"/>, and this list is then
+    /// the next version's. A rename keeps its old name by a special case in <see cref="SharePage.Name{T}"/>.
     /// </summary>
     [Fact]
     public void Stored_values_have_fixed_names_in_the_format()
     {
+        Assert.Equal(1, ExchangeDocument.Version);
         var names = 0;
         void Pinned<T>(params string[] expected)
             where T : struct, Enum
@@ -110,15 +114,50 @@ public sealed class ManualBackupDocumentTests
         // A citation's kind has its own map (not derived from the member's name); listed here so every name is in one place.
         Assert.Equal(["web", "attachment", "material", "summary"], new[] { CitationKind.Web, CitationKind.Attachment, CitationKind.Material, CitationKind.Summary }.Select(SharePage.KindOf));
         Assert.Equal(4, Enum.GetValues<CitationKind>().Length);
+
+        // A message's role and state as a share writes them (an answer not finished is written as failed), and a document's kind.
+        var messages = Enum.GetValues<MessageState>().Select((state, i) => new ExchangeMessage(MessageId.New(), i + 1, MessageRole.Assistant, At, state, "An answer."))
+            .Prepend(new ExchangeMessage(MessageId.New(), 0, MessageRole.User, At, MessageState.Complete, "A question?"));
+        var conversation = new ExchangeConversation(ConversationId.New(), null, "Trains", At, 1, false) { Content = new ExchangeContent([.. messages], null, null) };
+        using var share = JsonDocument.Parse(SharePage.Data(new ExchangeDocument(ExchangeDocument.ContentKind, "Trains", At, "1.0.0", [conversation], [])));
+        var written = share.RootElement.GetProperty("conversations")[0].GetProperty("messages").EnumerateArray().ToList();
+        Assert.Equal(["answer", "question"], written.Select(m => m.GetProperty("role").GetString()).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(["cancelled", "complete", "failed", "interrupted", "stopped"], written.Select(m => m.GetProperty("state").GetString()).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(["structure", "content", "device"], [ExchangeDocument.StructureKind, ExchangeDocument.ContentKind, ExchangeDocument.DeviceKind]);
     }
 
-    /// <summary>Each kind of block has its own form in the format; a new kind must be given one before a backup can hold it.</summary>
+    /// <summary>
+    /// Each kind of block has its own form in the format, named by its type, at the format's version: a new kind must be given
+    /// a form and a name here before a backup can hold it. A reader from before it refuses such a backup as made by a newer
+    /// Mindweave (architecture §16.2), so a new kind stays within the version unless an older reader would read it wrongly.
+    /// </summary>
     [Fact]
     public void Every_kind_of_block_has_a_form()
     {
+        Assert.Equal(1, ExchangeDocument.Version);
+        (ContentBlock Block, string Type)[] forms =
+        [
+            (new TextBlock("A text."), "text"),
+            (new AttachmentBlock(ResourceId.New(), "plan.pdf", "application/pdf", 1, null), "attachment"),
+            (new AbsentAttachmentBlock(null), "absent_attachment"),
+            (new ToolCallBlock("call", "search", "{}", ToolRisk.LocalRead, "A search."), "tool_call"),
+            (new ToolResultBlock("call", ToolResultStatus.Succeeded, "A result.", null, null), "tool_result"),
+            (new ActivityCountBlock(0, 0, 0, 0, 0), "activity"),
+            (new CitationBlock(1, "A page", null, null, null, 0, 1), "citation"),
+            (new QuoteBlock(1, "A quote.", null), "quote"),
+        ];
         var kinds = typeof(ContentBlock).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ContentBlock)) && !t.IsAbstract).Select(t => t.Name).Order();
-        Assert.Equal(
-            new[] { nameof(TextBlock), nameof(AttachmentBlock), nameof(AbsentAttachmentBlock), nameof(ToolCallBlock), nameof(ToolResultBlock), nameof(ActivityCountBlock), nameof(CitationBlock), nameof(QuoteBlock) }.Order(),
-            kinds);
+        Assert.Equal(forms.Select(f => f.Block.GetType().Name).Order(), kinds);
+
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream))
+        {
+            json.WriteStartObject();
+            ManualBackupJson.Write(json, new ExchangeStoredMessage([.. forms.Select(f => f.Block)], At));
+            json.WriteEndObject();
+        }
+
+        using var written = JsonDocument.Parse(stream.ToArray());
+        Assert.Equal(forms.Select(f => f.Type), written.RootElement.GetProperty("blocks").EnumerateArray().Select(b => b.GetProperty("type").GetString()));
     }
 }

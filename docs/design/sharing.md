@@ -314,7 +314,7 @@ Following evolution.md §4: this document decides all three steps and details st
 | The file cannot be written | As the summary export: the reason is shown, and the target is left as it was |
 | The app's own import reader refuses the file just encoded | The file is still saved, and the dialog says it could not be read back; the log has the reason (D-050, health check C4-3) |
 | The imported file is damaged or not from Mindweave | Refused; nothing changes |
-| The file's format version is newer than the app knows | Refused, with "update Mindweave to open this" |
+| The file's format version is newer than the app knows, or it holds a kind of document, a role, a state or a kind of citation the app does not know (architecture §16.2) | Refused, with "update Mindweave to open this". A name the format has for another place (a cancelled answer) is damage |
 | An import fails halfway | Nothing is imported |
 | A file made to cause harm | Only the data block is read; the page is never run; imported text is drawn like any answer and loads no images |
 | A device copy whose attachment original is missing | The attachment arrives as "original missing", as the app already shows it |

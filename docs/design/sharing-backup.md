@@ -136,7 +136,7 @@ It extends sharing-import.md §2. Everything is matched by identity; what is her
 | An original in the package does not match its hash | It is treated as missing; the rest is imported, and the dialog says so |
 | The disk fills while saving or importing | Saving leaves no file. Importing imports nothing |
 | The app's own reader refuses the package just written | The package is kept, and the dialog says it could not be read back; the log has the reason. The read-back runs on the temporary file before it is moved into place, without hashing the originals again (D-050, health check C4-3) |
-| The copy is from a newer Mindweave | Refused, saying the app must be updated |
+| The copy is from a newer Mindweave: a higher format version, or a block kind or stored name this version does not know (architecture §16.2) | Refused, saying the app must be updated; nothing changes. A name the format has for another place (a share's kind) is damage |
 | The package is damaged or not a manual backup | Refused; nothing changes |
 | An answer is being generated in a conversation that would gain messages | The dialog asks the user to finish or stop it first |
 | The devices' clocks disagree | The order of V2's line follows the clocks; nothing is lost |

@@ -71,8 +71,6 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"seq\":3", "\"seq\":-3" },
         { "\"seq\":3", "\"seq\":2147483647" },
         { "\"seq\":3", "\"seq\":\"3\"" },
-        { "\"role\":\"answer\"", "\"role\":\"system\"" },
-        { "\"state\":\"interrupted\"", "\"state\":\"streaming\"" },
         { "\"state\":\"interrupted\"", "\"state\":\"cancelled\"" },
         { "\"state\":\"failed\"", "\"state\":null" },
         { "\"text\":\"So [1][2].\"", "\"text\":\" \"" },
@@ -84,7 +82,6 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"number\":1", "\"number\":0" },
         { "\"number\":1", "\"number\":1000" },
         { "\"number\":1", "\"number\":2" },
-        { "\"kind\":\"web\"", "\"kind\":\"file\"" },
         { "\"url\":\"https:", "\"url\":\"file:" },
         { "\"url\":\"https:", "\"url\":\"javascript:" },
         { "\"url\":\"https://example.org/a", "\"url\":\"a" },
@@ -109,6 +106,21 @@ public sealed class SharedContentReaderTests : IDisposable
     public async Task Damaged_contents_are_refused(string was, string becomes)
     {
         Assert.Equal(ImportRefusal.Damaged, (await ReadAsync(Changed(was, becomes))).Refusal);
+    }
+
+    /// <summary>
+    /// Health 1.0 P2-3: a newer Mindweave may add a name within the format's version (architecture §16.2), so a kind of
+    /// document, a role, a state or a kind of citation this version does not know comes from a newer Mindweave, not from damage.
+    /// A name the format has for another place stays damage (a cancelled answer, in <see cref="Damage"/>).
+    /// </summary>
+    [Theory]
+    [InlineData("\"kind\":\"content\"", "\"kind\":\"later\"")]
+    [InlineData("\"role\":\"answer\"", "\"role\":\"later\"")]
+    [InlineData("\"state\":\"interrupted\"", "\"state\":\"later\"")]
+    [InlineData("\"kind\":\"web\"", "\"kind\":\"later\"")]
+    public async Task A_name_this_version_does_not_know_is_from_a_newer_format(string was, string becomes)
+    {
+        Assert.Equal(ImportRefusal.NewerFormat, (await ReadAsync(Changed(was, becomes))).Refusal);
     }
 
     [Fact]
