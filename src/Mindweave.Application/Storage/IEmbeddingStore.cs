@@ -22,7 +22,13 @@ public enum EmbeddedKind
 /// (its conversation's title, and its searchable text: what was typed or answered, then the text of its quotes); a chunk comes as its own text, with
 /// its ordinal as <paramref name="Part"/> and its first character in the resource's text as <paramref name="Start"/>.
 /// </summary>
-public sealed record PendingContent(WorkspaceId Workspace, EmbeddedKind Kind, string Owner, string Title, string Text, int Part = 0, int Start = 0);
+public sealed record PendingContent(WorkspaceId Workspace, EmbeddedKind Kind, string Owner, string Title, string Text, int Part = 0, int Start = 0)
+{
+    public PendingKey Key => new(Kind, Owner, Part);
+}
+
+/// <summary>One content as the pending list names it: a summary version or a message (<paramref name="Part"/> 0), or an attachment's chunk (its ordinal).</summary>
+public readonly record struct PendingKey(EmbeddedKind Kind, string Owner, int Part);
 
 /// <summary>One piece's vector, as written: <paramref name="Start"/> and <paramref name="End"/> are characters of the owner's text.</summary>
 public sealed record EmbeddedPiece(EmbeddedKind Kind, string Owner, int Part, int Start, int End, float[] Vector);
@@ -49,9 +55,16 @@ public interface IEmbeddingStore
     /// <summary>
     /// Up to <paramref name="limit"/> pieces of content without a vector of <paramref name="model"/>: summaries first, then
     /// questions and answers, then attachments' chunks (requirements §10.11.3, item 3: no tool result, no draft not yet sent,
-    /// nothing of a question taken back).
+    /// nothing of a question taken back). Content in <paramref name="skip"/> is left out, and the limit is filled with what
+    /// comes after it.
     /// </summary>
-    Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, IReadOnlyCollection<PendingKey> skip, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Of <paramref name="keys"/>, the content still pending for <paramref name="model"/>: still indexed (a current summary
+    /// version, a question or answer that is searched, an attachment's chunk) and without a vector of it. Reads no text.
+    /// </summary>
+    Task<IReadOnlyList<PendingKey>> StillPendingAsync(string model, IReadOnlyCollection<PendingKey> keys, CancellationToken cancellationToken);
 
     /// <summary>
     /// Stores the vectors of these pieces in one transaction, replacing any of the same owner and part. A piece whose content

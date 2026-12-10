@@ -50,18 +50,32 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
             cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken) =>
-        database.ReadAsync<IReadOnlyList<PendingContent>>(
+    /// <summary>The keys of one kind as a JSON array for <c>json_each</c>: owners, or for chunks [resource, ordinal] pairs.</summary>
+    private static string Keys(IReadOnlyCollection<PendingKey> keys, EmbeddedKind kind) => kind == EmbeddedKind.Chunk
+        ? JsonSerializer.Serialize(keys.Where(k => k.Kind == kind).Select(k => new object[] { k.Owner, k.Part }))
+        : JsonSerializer.Serialize(keys.Where(k => k.Kind == kind).Select(k => k.Owner));
+
+    /// <summary>A chunk <c>c</c> among the [resource, ordinal] pairs of the JSON array in <paramref name="parameter"/>.</summary>
+    private static string ChunkIn(string parameter) =>
+        $"(c.resource_id, c.ordinal) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({parameter}))";
+
+    public Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, IReadOnlyCollection<PendingKey> skip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(skip);
+        var (skipSummaries, skipMessages, skipChunks) = (Keys(skip, EmbeddedKind.Summary), Keys(skip, EmbeddedKind.Message), Keys(skip, EmbeddedKind.Chunk));
+        return database.ReadAsync<IReadOnlyList<PendingContent>>(
             connection =>
             {
+                // What is skipped is left out here, so a long list of it costs no reading of its rows or texts.
                 var pending = new List<PendingContent>();
                 using (var summaries = connection.Command(null, """
                     SELECT n.workspace_id, v.id, v.title, v.body
                     FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
                     WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model)
+                      AND v.id NOT IN (SELECT value FROM json_each($skip))
                     ORDER BY n.workspace_id, n.created_at, n.rowid
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit)))
+                    """, ("$model", model), ("$skip", skipSummaries), ("$limit", limit)))
                 using (var reader = summaries.ExecuteReader())
                 {
                     while (reader.Read())
@@ -82,9 +96,10 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     FROM message m JOIN conversation c ON c.id = m.conversation_id
                     WHERE {SqlitePassageStore.Searchable}
                       AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)
+                      AND m.id NOT IN (SELECT value FROM json_each($skip))
                     ORDER BY c.workspace_id, m.created_at, m.rowid
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                    """, ("$model", model), ("$skip", skipMessages), ("$limit", limit - pending.Count)))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -114,9 +129,10 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     FROM resource_chunk c JOIN resource r ON r.id = c.resource_id
                     WHERE {SqlitePassageStore.Attached("c.resource_id")}
                       AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model)
+                      AND NOT {ChunkIn("$skip")}
                     ORDER BY r.workspace_id, r.created_at, c.resource_id, c.ordinal
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                    """, ("$model", model), ("$skip", skipChunks), ("$limit", limit - pending.Count)))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -148,6 +164,49 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                 return pending;
             },
             cancellationToken);
+    }
+
+    public Task<IReadOnlyList<PendingKey>> StillPendingAsync(string model, IReadOnlyCollection<PendingKey> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<PendingKey>>([]);
+        }
+
+        var (summaries, messages, chunks) = (Keys(keys, EmbeddedKind.Summary), Keys(keys, EmbeddedKind.Message), Keys(keys, EmbeddedKind.Chunk));
+        return database.ReadAsync<IReadOnlyList<PendingKey>>(
+            connection =>
+            {
+                // The conditions of PendingAsync, on these keys alone.
+                using var command = connection.Command(null, $"""
+                    SELECT 0, v.id, 0
+                    FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
+                    WHERE v.id IN (SELECT value FROM json_each($summaries))
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model)
+                    UNION ALL
+                    SELECT 1, m.id, 0
+                    FROM message m
+                    WHERE m.id IN (SELECT value FROM json_each($messages)) AND {SqlitePassageStore.Searchable}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)
+                    UNION ALL
+                    SELECT 2, c.resource_id, c.ordinal
+                    FROM resource_chunk c
+                    WHERE {ChunkIn("$chunks")} AND {SqlitePassageStore.Attached("c.resource_id")}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model);
+                    """, ("$model", model), ("$summaries", summaries), ("$messages", messages), ("$chunks", chunks));
+                using var reader = command.ExecuteReader();
+                var still = new List<PendingKey>();
+                while (reader.Read())
+                {
+                    var kind = reader.GetInt32(0) switch { 0 => EmbeddedKind.Summary, 1 => EmbeddedKind.Message, _ => EmbeddedKind.Chunk };
+                    still.Add(new PendingKey(kind, reader.GetString(1), reader.GetInt32(2)));
+                }
+
+                return still;
+            },
+            cancellationToken);
+    }
 
     public Task SaveAsync(string model, WorkspaceId workspace, IReadOnlyList<EmbeddedPiece> pieces, DateTimeOffset at, CancellationToken cancellationToken)
     {

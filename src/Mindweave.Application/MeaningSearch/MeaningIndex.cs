@@ -93,10 +93,11 @@ public sealed class MeaningIndexOptions
 /// model chosen, all are. A provider that cannot be reached pauses building, and a provider that asks to slow down
 /// makes it wait; either way it goes on by itself, and at once when the setting changes. Each request reads the setting
 /// first and again once its key is read, so a pass that finds it changed sends nothing more to the model it started with and
-/// begins again. A request the service refuses for its text (too long, filtered, a vector that cannot be used) is sent again
-/// one text at a time, and the content whose text it refuses is set aside for this run of the app, so it does not stop the
-/// content behind it; but when nothing in a pass is taken, the service is refusing everything and building pauses. New
-/// content is added when work ends (an answer, a summary) and in a periodic look.
+/// begins again. A request the service refuses for its text (too long, filtered, a vector that cannot be used) is followed by
+/// a short text any working service takes: when that is refused too, the service refuses everything and building pauses;
+/// otherwise the request's texts go one at a time, and the content whose text is refused is set aside for this run of the
+/// app once the service takes a text after it, so it does not stop the content behind it. New content is added when work
+/// ends (an answer, a summary) and in a periodic look.
 /// </summary>
 public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
 {
@@ -185,10 +186,21 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     /// <summary>
     /// Content whose text the service refused, set aside for this run of the app and for <see cref="_setAsideFor"/> (health
     /// check P8-5): a later pass does not send it again, so it does not stop the content behind it. Nothing is stored about it,
-    /// so the next start tries it again. Read and written only inside a pass.
+    /// so the next start tries it again. Read and written only inside a pass, as the fields below.
     /// </summary>
-    private readonly HashSet<ContentKey> _setAside = [];
+    private readonly HashSet<PendingKey> _setAside = [];
+
+    /// <summary>
+    /// Content refused since the service last took a text, with its workspace. A refusal is the text's, not the service's, once
+    /// the service takes a text after it: the content is set aside then. Until then it is not sent again; when building pauses
+    /// it is dropped from here and sent again later. Kept across a wait, so a limit met meanwhile loses nothing found.
+    /// </summary>
+    private readonly Dictionary<PendingKey, WorkspaceId> _suspects = [];
+    private GenerationErrorKind _refusedAs;
     private ModelSnapshot? _setAsideFor;
+
+    /// <summary>A short text any working service takes: sent after a refusal, to tell a refused text from a service that refuses everything.</summary>
+    private const string ProbeText = "Mindweave";
 
     private async Task<TimeSpan?> PassAsync(CancellationToken stop)
     {
@@ -220,30 +232,29 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
         {
             // Another model, or its connection changed: what the last one refused gets a new chance.
             _setAside.Clear();
+            _suspects.Clear();
             _setAsideFor = model;
         }
 
-        // Until the service takes some text in this pass, a refusal may be the service's, not the text's: such content is
-        // skipped for the rest of the pass and set aside once the service takes something. When it takes nothing, building
-        // pauses with the reason, as for any other failure.
-        var taken = false;
-        var suspects = new HashSet<ContentKey>();
-        var refusedTexts = 0;
-        ChatClientException? lastRefusal = null;
         while (true)
         {
             stop.ThrowIfCancellationRequested();
-            var pending = await _store.PendingAsync(identity, _options.PiecesPerRound + _setAside.Count + suspects.Count, stop).ConfigureAwait(false);
-            var round = pending.Where(p => !_setAside.Contains(KeyOf(p)) && !suspects.Contains(KeyOf(p))).Take(_options.PiecesPerRound).ToList();
+            var round = await _store.PendingAsync(identity, _options.PiecesPerRound, [.. _setAside, .. _suspects.Keys], stop).ConfigureAwait(false);
             if (round.Count == 0)
             {
-                if (suspects.Count > 0)
+                // Content refused after the service last took a text: the short text tells a refused text from a service
+                // that now refuses everything.
+                if (_suspects.Count > 0 && await ProbeAsync(model, _suspects.Values.First(), progress, stop).ConfigureAwait(false) is { } probed)
                 {
-                    return Paused(lastRefusal!, model, progress);
+                    return probed.Wait ?? await PassAsync(stop).ConfigureAwait(false);
                 }
 
-                // All that is left of the set-aside content was read above; content deleted meanwhile is no longer counted.
-                _setAside.IntersectWith(pending.Select(KeyOf));
+                // Set-aside content deleted or replaced meanwhile is no longer counted.
+                if (_setAside.Count > 0)
+                {
+                    _setAside.IntersectWith(await _store.StillPendingAsync(identity, _setAside, stop).ConfigureAwait(false));
+                }
+
                 _pause = TimeSpan.Zero;
                 SetState(new MeaningIndexState(MeaningIndexPhase.Ready, progress.Done, progress.Total, model.Model, SetAside: _setAside.Count));
                 return null;
@@ -258,89 +269,141 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
             {
                 var pieces = workspace.SelectMany(Cut).ToList();
                 var vectors = new float[]?[pieces.Count];
-                var refused = new HashSet<ContentKey>();
-                foreach (var batch in Enumerable.Range(0, pieces.Count).Chunk(Math.Max(1, _options.TextsPerRequest)))
+                var ended = await EmbedPiecesAsync(model, workspace.Key, pieces, vectors, progress, stop).ConfigureAwait(false);
+                if (ended is not { Wait: null })
                 {
-                    var sent = await EmbedAsync(model, workspace.Key, [.. batch.Select(i => pieces[i].Text)], progress, stop).ConfigureAwait(false);
-                    if (sent.Refusal is null)
-                    {
-                        if (sent.Vectors is null)
-                        {
-                            // No wait: the setting no longer names the model read above (turned off, another model chosen, its
-                            // connection changed or lost its key). Nothing more goes to it; the pass begins again with the setting
-                            // as it is now, which deletes the vectors that no longer fit.
-                            return sent.Wait ?? await PassAsync(stop).ConfigureAwait(false);
-                        }
-
-                        for (var k = 0; k < batch.Length; k++)
-                        {
-                            vectors[batch[k]] = sent.Vectors[k];
-                        }
-
-                        taken = true;
-                        continue;
-                    }
-
-                    // A request is refused whole: its texts go one at a time, to find those the service refuses.
-                    foreach (var i in batch)
-                    {
-                        var one = batch.Length == 1 ? sent : await EmbedAsync(model, workspace.Key, [pieces[i].Text], progress, stop).ConfigureAwait(false);
-                        if (one.Vectors is { } vector)
-                        {
-                            vectors[i] = vector[0];
-                            taken = true;
-                        }
-                        else if (one.Refusal is { } refusal)
-                        {
-                            refused.Add(pieces[i].Content);
-                            lastRefusal = refusal;
-                            refusedTexts++;
-                        }
-                        else
-                        {
-                            return one.Wait ?? await PassAsync(stop).ConfigureAwait(false);
-                        }
-                    }
-
-                    if (!taken && refusedTexts >= Math.Max(1, _options.TextsPerRequest))
-                    {
-                        // A request's worth of texts refused one by one and none taken: the service refuses everything.
-                        return Paused(lastRefusal!, model, progress);
-                    }
+                    // Done, or stopped by a wait or a pause: what was taken is kept.
+                    await SaveTakenAsync(identity, workspace.Key, pieces, vectors, stop).ConfigureAwait(false);
                 }
 
-                if (taken)
+                if (ended is { } end)
                 {
-                    var before = _setAside.Count;
-                    _setAside.UnionWith(suspects);
-                    _setAside.UnionWith(refused);
-                    suspects.Clear();
-                    if (_setAside.Count > before)
-                    {
-                        LogSetAside(_logger, lastRefusal!.Kind, _setAside.Count - before);
-                    }
-                }
-                else
-                {
-                    suspects.UnionWith(refused);
-                }
-
-                // The other content is saved; of refused content nothing is, so it stays pending for the next start.
-                var kept = Enumerable.Range(0, pieces.Count).Where(i => !refused.Contains(pieces[i].Content)).ToList();
-                if (kept.Count > 0)
-                {
-                    await _store.SaveAsync(
-                            identity,
-                            workspace.Key,
-                            [.. kept.Select(i => new EmbeddedPiece(pieces[i].Kind, pieces[i].Owner, pieces[i].Part, pieces[i].Start, pieces[i].End, vectors[i]!))],
-                            _clock.UtcNow,
-                            stop)
-                        .ConfigureAwait(false);
+                    // No wait: the setting no longer names the model read above (turned off, another model chosen, its
+                    // connection changed or lost its key). Nothing more goes to it; the pass begins again with the setting
+                    // as it is now, which deletes the vectors that no longer fit.
+                    return end.Wait ?? await PassAsync(stop).ConfigureAwait(false);
                 }
             }
 
             progress = await _store.ProgressAsync(identity, stop).ConfigureAwait(false);
             SetState(new MeaningIndexState(MeaningIndexPhase.Building, progress.Done, progress.Total, model.Model, SetAside: _setAside.Count));
+        }
+    }
+
+    /// <summary>
+    /// Sends the pieces of one workspace's content, and puts in <paramref name="vectors"/> what the service takes. A request
+    /// refused whole is followed by <see cref="ProbeAsync"/>: when the service takes that, the request's texts go again one at
+    /// a time, to find those it refuses. Returns null once every piece was sent; otherwise how the work ended: a wait, a
+    /// pause, or no wait when the setting changed.
+    /// </summary>
+    private async Task<Sent?> EmbedPiecesAsync(ModelSnapshot model, WorkspaceId workspace, List<Piece> pieces, float[]?[] vectors, EmbeddingProgress progress, CancellationToken stop)
+    {
+        foreach (var batch in Enumerable.Range(0, pieces.Count).Chunk(Math.Max(1, _options.TextsPerRequest)))
+        {
+            var sent = await EmbedAsync(model, workspace, [.. batch.Select(i => pieces[i].Text)], progress, stop).ConfigureAwait(false);
+            if (sent.Vectors is { } taken)
+            {
+                for (var k = 0; k < batch.Length; k++)
+                {
+                    vectors[batch[k]] = taken[k];
+                }
+
+                Taken();
+                continue;
+            }
+
+            if (sent.Refusal is not { } refusal)
+            {
+                return sent;
+            }
+
+            if (batch.Length == 1)
+            {
+                Refused(pieces[batch[0]].Content, workspace, refusal);
+            }
+
+            if (await ProbeAsync(model, workspace, progress, stop).ConfigureAwait(false) is { } probed)
+            {
+                return probed;
+            }
+
+            if (batch.Length == 1)
+            {
+                continue;
+            }
+
+            // The service works: the texts go one at a time, to find those it refuses.
+            foreach (var i in batch)
+            {
+                var one = await EmbedAsync(model, workspace, [pieces[i].Text], progress, stop).ConfigureAwait(false);
+                if (one.Vectors is { } vector)
+                {
+                    vectors[i] = vector[0];
+                    Taken();
+                }
+                else if (one.Refusal is { } refused)
+                {
+                    Refused(pieces[i].Content, workspace, refused);
+                }
+                else
+                {
+                    return one;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Sends <see cref="ProbeText"/> after a refusal. Taken, the service works: what it refused is set aside, and null is
+    /// returned. Refused, the service refuses everything now: building pauses with the reason. Otherwise how the request
+    /// ended: a wait, or no wait when the setting changed.
+    /// </summary>
+    private async Task<Sent?> ProbeAsync(ModelSnapshot model, WorkspaceId workspace, EmbeddingProgress progress, CancellationToken stop)
+    {
+        var probe = await EmbedAsync(model, workspace, [ProbeText], progress, stop).ConfigureAwait(false);
+        if (probe.Vectors is not null)
+        {
+            Taken();
+            return null;
+        }
+
+        return probe.Refusal is { } refusal ? new Sent(null, Paused(refusal, model, progress), null) : probe;
+    }
+
+    /// <summary>The service refused the text of <paramref name="content"/>: it is not sent again until the service shows whose the refusal is.</summary>
+    private void Refused(PendingKey content, WorkspaceId workspace, ChatClientException refusal)
+    {
+        _suspects[content] = workspace;
+        _refusedAs = refusal.Kind;
+    }
+
+    /// <summary>The service took a text: what it refused before was refused for its text, and is set aside.</summary>
+    private void Taken()
+    {
+        if (_suspects.Count > 0)
+        {
+            _setAside.UnionWith(_suspects.Keys);
+            LogSetAside(_logger, _refusedAs, _suspects.Count);
+            _suspects.Clear();
+        }
+    }
+
+    /// <summary>Saves the content of which every piece was taken. Of the rest nothing is saved, so it stays pending.</summary>
+    private async Task SaveTakenAsync(string identity, WorkspaceId workspace, List<Piece> pieces, float[]?[] vectors, CancellationToken stop)
+    {
+        var missing = Enumerable.Range(0, pieces.Count).Where(i => vectors[i] is null).Select(i => pieces[i].Content).ToHashSet();
+        var kept = Enumerable.Range(0, pieces.Count).Where(i => !missing.Contains(pieces[i].Content)).ToList();
+        if (kept.Count > 0)
+        {
+            await _store.SaveAsync(
+                    identity,
+                    workspace,
+                    [.. kept.Select(i => new EmbeddedPiece(pieces[i].Kind, pieces[i].Owner, pieces[i].Part, pieces[i].Start, pieces[i].End, vectors[i]!))],
+                    _clock.UtcNow,
+                    stop)
+                .ConfigureAwait(false);
         }
     }
 
@@ -435,9 +498,13 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
         _ => false,
     };
 
-    /// <summary>Building pauses with the reason, longer each time; it goes on by itself.</summary>
+    /// <summary>
+    /// Building pauses with the reason, longer each time; it goes on by itself. What the service refused since it last took a
+    /// text may have been its own failure, so it is sent again then.
+    /// </summary>
     private TimeSpan Paused(ChatClientException ex, ModelSnapshot model, EmbeddingProgress progress)
     {
+        _suspects.Clear();
         _pause = Next(_pause, _options.FirstPause, _options.LongestPause);
         LogPaused(_logger, ex.Kind, (int)_pause.TotalSeconds);
         SetState(new MeaningIndexState(MeaningIndexPhase.Paused, progress.Done, progress.Total, model.Model, ex.Kind, ex.Message, _setAside.Count));
@@ -447,13 +514,8 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     private static TimeSpan Next(TimeSpan last, TimeSpan first, TimeSpan longest) =>
         last <= TimeSpan.Zero ? first : TimeSpan.FromTicks(Math.Min(longest.Ticks, last.Ticks * 2));
 
-    /// <summary>One content as the pending list names it: a summary version, a message, or an attachment's chunk.</summary>
-    private readonly record struct ContentKey(EmbeddedKind Kind, string Owner, int Part);
-
-    private static ContentKey KeyOf(PendingContent content) => new(content.Kind, content.Owner, content.Part);
-
     /// <summary>A piece to embed: its content, its owner, part and characters in the owner's text, and the text sent for it.</summary>
-    private sealed record Piece(ContentKey Content, EmbeddedKind Kind, string Owner, int Part, int Start, int End, string Text);
+    private sealed record Piece(PendingKey Content, EmbeddedKind Kind, string Owner, int Part, int Start, int End, string Text);
 
     /// <summary>
     /// The pieces of one content: a summary in parts of about a chunk each (architecture §15.2's chunker), each sent with the
@@ -461,8 +523,8 @@ public sealed partial class MeaningIndex : IMeaningIndex, IDisposable
     /// </summary>
     private static IEnumerable<Piece> Cut(PendingContent content) => content.Kind switch
     {
-        EmbeddedKind.Chunk => [new Piece(KeyOf(content), content.Kind, content.Owner, content.Part, content.Start, content.Start + content.Text.Length, WithTitle(content.Title, content.Text))],
-        _ => ResourceChunker.Split(content.Text).Select(c => new Piece(KeyOf(content), content.Kind, content.Owner, c.Ordinal, c.Start, c.End, WithTitle(content.Title, content.Text[c.Start..c.End]))),
+        EmbeddedKind.Chunk => [new Piece(content.Key, content.Kind, content.Owner, content.Part, content.Start, content.Start + content.Text.Length, WithTitle(content.Title, content.Text))],
+        _ => ResourceChunker.Split(content.Text).Select(c => new Piece(content.Key, content.Kind, content.Owner, c.Ordinal, c.Start, c.End, WithTitle(content.Title, content.Text[c.Start..c.End]))),
     };
 
     private static string WithTitle(string title, string text) => title.Length == 0 ? text : $"{title}\n\n{text}";

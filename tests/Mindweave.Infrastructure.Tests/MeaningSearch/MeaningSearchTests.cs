@@ -8,6 +8,7 @@ using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Resources;
+using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
@@ -76,6 +77,12 @@ public class MeaningSearchTests
         h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE summary_version_id IS NOT NULL;"), CancellationToken.None);
 
     private static async Task BuiltAsync(ChatHarness h) => Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+    /// <summary>A service that refuses every request holding a text with <paramref name="marker"/>, as too long for its model (health check P8-5).</summary>
+    private static Func<IReadOnlyList<string>, Mindweave.Application.Ai.ChatClientException?> Refusing(string marker) =>
+        texts => texts.Any(t => t.Contains(marker, StringComparison.Ordinal))
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.ContextTooLong, "HTTP 400: the input is longer than the model allows", httpStatus: 400)
+            : null;
 
     [Fact]
     public async Task An_embedding_model_is_never_the_current_or_background_model_and_a_chat_model_never_searches_by_meaning()
@@ -383,9 +390,7 @@ public class MeaningSearchTests
         await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
         await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
-        h.Embeddings.Refuse = texts => texts.Any(t => t.Contains("服务不接受", StringComparison.Ordinal))
-            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.ContextTooLong, "HTTP 400: the input is longer than the model allows", httpStatus: 400)
-            : null;
+        h.Embeddings.Refuse = Refusing("服务不接受");
 
         for (var i = 0; i < 4; i++)
         {
@@ -399,9 +404,89 @@ public class MeaningSearchTests
             $"No attachment piece indexed. Done {state.Done} of {state.Total}, {state.Phase} {state.Error}; requests: {string.Join("; ", requests)}");
         Assert.True(state.Done > 0);
 
-        // Found by sending the refused request's texts one at a time; set aside and counted, and not sent again in this run.
+        // Found by a short text the service takes, then the refused request's texts one at a time; set aside and counted, and
+        // not sent again in this run.
         Assert.Equal((MeaningIndexPhase.Ready, state.Total - 1, 1), (state.Phase, state.Done, state.SetAside));
-        Assert.Equal(1 + state.Total, h.Embeddings.Requests.Count);
+        Assert.Equal(2 + state.Total, h.Embeddings.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Refused_texts_at_the_front_of_a_start_do_not_stop_the_content_behind_them()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        for (var i = 1; i <= 10; i++)
+        {
+            await SummaryAsync(h, $"第{i}段", "这一段服务不接受。");
+        }
+
+        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+        h.Embeddings.Refuse = Refusing("服务不接受");
+
+        // Summaries are read first: at every start the first request's worth of texts is refused one by one, none taken yet.
+        var reads = new PendingReads(h.EmbeddingStore);
+        using var index = h.Create<MeaningIndex>(reads);
+        var wait = await index.BuildAsync(Ct);
+
+        var state = index.State;
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 10, 10, (TimeSpan?)null), (state.Phase, state.Done, state.SetAside, wait));
+
+        // Set-aside content is left out where it is read: no read brings back more than a round's pieces.
+        Assert.Equal(10, reads.Largest);
+    }
+
+    [Fact]
+    public async Task A_service_that_starts_refusing_everything_partway_pauses_building_and_sets_nothing_aside()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        for (var i = 1; i <= 4; i++)
+        {
+            await SummaryAsync(h, $"第{i}段", "关于火车的班次。");
+        }
+
+        await AddEmbeddingAsync(h);
+
+        // The first request is taken; after it the service refuses every request in a way one text could cause.
+        var sent = 0;
+        h.Embeddings.Refuse = _ => ++sent > 1
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.InvalidResponse, "HTTP 400: bad request", httpStatus: 400)
+            : null;
+        var wait = await h.MeaningIndex.BuildAsync(Ct);
+
+        // The refused request and one short text, refused as well: the service refuses everything, and building pauses.
+        var paused = h.MeaningIndex.State;
+        Assert.Equal(
+            (MeaningIndexPhase.Paused, GenerationErrorKind.InvalidResponse, 0, 3, true),
+            (paused.Phase, paused.Error, paused.SetAside, h.Embeddings.Requests.Count, wait is not null));
+
+        h.Embeddings.Refuse = null;
+        await BuiltAsync(h);
+        Assert.Equal((MeaningIndexPhase.Ready, paused.Total, 0), (h.MeaningIndex.State.Phase, h.MeaningIndex.State.Done, h.MeaningIndex.State.SetAside));
+    }
+
+    [Fact]
+    public async Task A_limit_met_while_refused_texts_go_one_at_a_time_keeps_what_was_found()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
+        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
+        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+
+        // The provider takes five requests in each period of its limit: fewer than the refused request and each of its texts alone.
+        var sent = 0;
+        var refusing = Refusing("服务不接受");
+        h.Embeddings.Refuse = texts => ++sent % 6 == 0
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.QuotaOrRateLimited, "Too many requests", httpStatus: 429)
+            : refusing(texts);
+
+        for (var i = 0; i < 4; i++)
+        {
+            await h.MeaningIndex.BuildAsync(Ct);
+        }
+
+        var state = h.MeaningIndex.State;
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 1, 1), (state.Phase, state.Done, state.SetAside));
     }
 
     [Fact]
@@ -665,5 +750,41 @@ public class MeaningSearchTests
         await h.WaitForAnswerAsync(sent.Answer!.Value);
         Assert.Null(await build);
         Assert.NotEmpty(h.Embeddings.Requests);
+    }
+
+    /// <summary>The store, noting the most content one read of pending content brought back.</summary>
+    private sealed class PendingReads(IEmbeddingStore store) : IEmbeddingStore
+    {
+        public int Largest { get; private set; }
+
+        public async Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, IReadOnlyCollection<PendingKey> skip, CancellationToken cancellationToken)
+        {
+            var pending = await store.PendingAsync(model, limit, skip, cancellationToken);
+            Largest = Math.Max(Largest, pending.Count);
+            return pending;
+        }
+
+        public Task<IReadOnlyList<PendingKey>> StillPendingAsync(string model, IReadOnlyCollection<PendingKey> keys, CancellationToken cancellationToken) =>
+            store.StillPendingAsync(model, keys, cancellationToken);
+
+        public Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken) => store.DeleteOthersAsync(model, cancellationToken);
+
+        public Task SaveAsync(string model, WorkspaceId workspace, IReadOnlyList<EmbeddedPiece> pieces, DateTimeOffset at, CancellationToken cancellationToken) =>
+            store.SaveAsync(model, workspace, pieces, at, cancellationToken);
+
+        public Task DeleteAsync(IReadOnlyCollection<(EmbeddedKind Kind, string Owner)> owners, CancellationToken cancellationToken) => store.DeleteAsync(owners, cancellationToken);
+
+        public Task<EmbeddingProgress> ProgressAsync(string model, CancellationToken cancellationToken) => store.ProgressAsync(model, cancellationToken);
+
+        public Task<long> IndexedCharactersAsync(CancellationToken cancellationToken) => store.IndexedCharactersAsync(cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> SummaryVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+            store.SummaryVectorsAsync(workspace, model, cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> WorkspaceVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+            store.WorkspaceVectorsAsync(workspace, model, cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> ChunkVectorsAsync(IReadOnlyCollection<ResourceId> resources, string model, CancellationToken cancellationToken) =>
+            store.ChunkVectorsAsync(resources, model, cancellationToken);
     }
 }
