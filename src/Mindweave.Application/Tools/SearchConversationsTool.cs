@@ -78,7 +78,7 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
     {
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var known = await InContextAsync(scope.Conversation, cancellationToken).ConfigureAwait(false);
         var knownIds = known.Select(m => m.ToString()).ToHashSet(StringComparer.Ordinal);
 

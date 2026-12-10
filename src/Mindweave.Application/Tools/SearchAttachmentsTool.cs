@@ -184,7 +184,7 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
 
         var ids = picks.Select(p => p.Resource).Distinct().ToList();
         var chunks = await resources.GetChunksAsync(ids, cancellationToken).ConfigureAwait(false);
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var body = new StringBuilder().Append(T(
             $"Searching for \"{query}\" found {Plural(picks.Count, "excerpt", "excerpts")} (read a part's full text with resource and part; when relying on an excerpt, write its number):\n",
             string.Create(CultureInfo.InvariantCulture, $"检索“{query}”找到 {picks.Count} 段（可用 resource 与 part 读取某一部分的全文；依据某段时写它的编号）：\n")));

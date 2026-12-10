@@ -371,7 +371,8 @@ public static class ToolArguments
 
     /// <summary>
     /// The distinct plain terms of a text as a person reads them: words and CJK pairs, and a lone CJK character (see
-    /// <see cref="SearchTerms"/>). For matching a sentence to its source; a search takes <see cref="SearchTerms.QueryTerms"/>.
+    /// <see cref="SearchTerms"/>). For matching a sentence to its source; a search takes <see cref="SearchTerms.QueryTerms"/>
+    /// or, matching inside words, <see cref="SearchTerms.SubstringTerms"/>.
     /// </summary>
     public static IReadOnlyList<string> Terms(string text) =>
         [.. SearchTerms.Of(text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal)];

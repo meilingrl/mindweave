@@ -12,7 +12,7 @@ namespace Mindweave.Application.Tools;
 /// <summary>
 /// 检索总结 (requirements §10.4.4, architecture §15.6 <c>search_summaries</c>): keyword search over the current versions of
 /// the workspace's saved summaries (archived conversations' included), with the terms and the ranking of the user's search
-/// (<see cref="SearchTerms.QueryTerms"/>, <see cref="MeaningSearch.SummaryRanking"/>): titles weigh more than bodies.
+/// (<see cref="SearchTerms.SubstringTerms"/>, <see cref="MeaningSearch.SummaryRanking"/>): titles weigh more than bodies.
 /// With a model for search by meaning (requirements §10.11.3, item 7) the same words are also searched by meaning, and the two
 /// rankings are merged by rank; the step details say so, or say that search by meaning was not available.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed class SearchSummariesTool(ISummaryStore summaries, MeaningSearch.M
     {
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var byMeaning = await meaning.SummariesAsync(scope.Workspace, query, MaxHits * 4, cancellationToken).ConfigureAwait(false);
         if (terms.Count == 0 && byMeaning.Hits.Count == 0)
         {

@@ -84,7 +84,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
             return PassageResult.Empty;
         }
 
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var closeInMeaning = byMeaning ? meaning.PassagesAsync(workspace, query, Candidates * 2, cancellationToken) : Task.FromResult(MeaningResult.NotUsed);
 
         // By keyword: each kind ranked on its own, so none crowds the others out of the merge.

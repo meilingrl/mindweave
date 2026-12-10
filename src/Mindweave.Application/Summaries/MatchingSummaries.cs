@@ -138,11 +138,8 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
         }
 
         return !(term.Length == 2 && char.GetUnicodeCategory(term[0]) == System.Globalization.UnicodeCategory.OtherLetter
-            && term.Any(c => Particles.Contains(c)));
+            && term.Any(c => SearchTerms.Particles.Contains(c)));
     }
-
-    /// <summary>Chinese particles and pronouns: a pair with one of them is no topic.</summary>
-    private const string Particles = "的了吗呢吧么着我你他她它们是也都就这那";
 
     /// <summary>Words of a question that name no topic: question words, auxiliaries and the like, in English and Chinese pairs.</summary>
     private static readonly HashSet<string> Common = new(StringComparer.Ordinal)

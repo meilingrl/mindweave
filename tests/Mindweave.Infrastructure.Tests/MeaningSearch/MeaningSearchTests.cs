@@ -257,15 +257,25 @@ public class MeaningSearchTests
     }
 
     [Fact]
-    public async Task Searching_summaries_finds_by_keyword_what_the_users_search_finds_for_a_lone_cjk_character()
+    public async Task Searching_summaries_by_keyword_skips_what_nearly_every_text_holds_and_keeps_a_lone_character_word()
     {
-        // C4-2: a lone CJK character such as 的 is in nearly every summary, so the user's search leaves it out; the tool counted it.
+        // C4-2: a lone 的, the letter a and the word of are in nearly every summary, so neither search counts them (the tool
+        // counted 的, and both counted a and of); a lone 猫, or 股 of A股, names what is searched for, so both keep it.
         await using var h = await ChatHarness.StartAsync();
         var study = await SummaryAsync(h, "学习方法", "间隔重复是一种学习的方法。");
-        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳的午后。");
+        var cat = await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳的午后。");
+        var stocks = await SummaryAsync(h, "A股行情", "今天A股大涨。");
+        await SummaryAsync(h, "Data pipelines", "Batch and stream processing of data.");
+        var illness = await SummaryAsync(h, "常见疾病", "感冒和发烧。");
 
-        foreach (var (query, expected) in new[] { ("学习 的 方法", new[] { study.Node.Id }), ("的", Array.Empty<Core.Summaries.SummaryNodeId>()) })
+        foreach (var (query, expected) in new (string, Core.Summaries.SummaryNodeId[])[]
+        {
+            ("学习 的 方法", [study.Node.Id]),
+            ("的", []),
+            ("猫 疾病", [cat.Node.Id, illness.Node.Id]),
+            ("A股", [stocks.Node.Id]),
+            ("a history of rome", []),
+        })
         {
             var byTool = (await SearchSummariesAsync(h, query)).Findings.Select(f => f.Id);
             var byUser = (await h.Get<PassageSearch>().SearchAsync(h.Workspace, query, Ct)).Passages.Where(p => p.Kind == PassageKind.Summary).Select(p => p.Summary!.Value);

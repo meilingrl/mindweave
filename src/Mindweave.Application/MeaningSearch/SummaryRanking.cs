@@ -12,7 +12,7 @@ public static class SummaryRanking
 {
     /// <summary>
     /// The summaries of <paramref name="entries"/> that hold any of <paramref name="terms"/> (from
-    /// <see cref="Core.Resources.SearchTerms.QueryTerms"/>), best first; <paramref name="bodies"/> holds each current version's
+    /// <see cref="Core.Resources.SearchTerms.SubstringTerms"/>), best first; <paramref name="bodies"/> holds each current version's
     /// body. Each term counts once per place it appears, weighted by how rare it is across the summaries: a title match triple,
     /// a body match once for each time it appears, up to three. Ties go to the summary updated last.
     /// </summary>
