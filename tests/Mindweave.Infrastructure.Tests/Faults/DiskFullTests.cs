@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Startup;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
@@ -145,5 +147,119 @@ public class DiskFullTests
         var saved = (await h.SummaryService.ForConversationAsync(sent.Conversation, Ct))!;
         Assert.Equal(body, (await h.SummaryService.GetAsync(saved.Node.Id, Ct))!.Current.Body);
         await StorageFaults.AssertIntactAsync(h.Database);
+    }
+
+    /// <summary>
+    /// Erasing deleted content on a real volume that is nearly full (requirements §10.8, architecture §17.3): the free space
+    /// cannot be read, so erasing is not refused, and the rewrite runs out of room. No in-file limit gives this: the rewrite
+    /// shrinks the file and grows the write-ahead log, so a small disk image is the volume. The data stays as it was,
+    /// nothing is deleted, and once there is room again the same erase finishes.
+    /// </summary>
+    [Fact]
+    public async Task A_rewrite_that_runs_out_of_room_on_a_real_volume_changes_nothing_and_erasing_again_finishes()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "The small volume is a macOS disk image (hdiutil).");
+        using var volume = SmallVolume.Attach(megabytes: 16);
+        using var dir = new TempDataDirectory(volume.Root);
+        await using var h = await ChatHarness.StartAsync(directory: dir);
+        var kept = await h.Conversations.StartAsync(h.Workspace, LongQuestion, Ct);
+        var gone = await h.Conversations.StartAsync(h.Workspace, LongQuestion, Ct);
+        await h.WaitForAnswerAsync(kept.Answer!.Value);
+        await h.WaitForAnswerAsync(gone.Answer!.Value);
+        await h.SettleAsync(kept.Conversation);
+        await h.SettleAsync(gone.Conversation);
+        var backup = await h.Database.BackupAsync(BackupReason.Migration, Ct); // A copy that still holds the conversation.
+        Assert.True((await h.DeleteAsync(gone.Conversation)).IsDeleted);
+        await h.Database.DrainAsync();
+        var before = await StorageFaults.CountRowsAsync(h.Database);
+        var erasure = h.Get<ErasureService>();
+        h.Database.FreeSpaceForTests = _ => null;
+
+        // Less room than the data in use: the rewrite carries all of it through the log.
+        var inUse = (await h.Database.MeasureSpaceAsync(Ct)).Needed / 3;
+        var filler = volume.Fill(leaveBytes: inUse / 4);
+        var plan = await erasure.InspectAsync(Ct);
+        Assert.Contains(plan.Copies, c => c.Backup?.Path == backup);
+
+        var outcome = await erasure.EraseAsync(plan, Ct);
+
+        Assert.Equal(EraseStatus.RewriteFailed, outcome.Status);
+        Assert.True(File.Exists(backup));
+        Assert.DoesNotContain(h.Database.ListBackups(), b => b.Reason == BackupReason.AfterErase);
+        Assert.Equal(before, await StorageFaults.CountRowsAsync(h.Database));
+        await StorageFaults.AssertIntactAsync(h.Database);
+
+        File.Delete(filler);
+        var again = await erasure.EraseAsync(await erasure.InspectAsync(Ct), Ct);
+
+        Assert.Equal(EraseStatus.Erased, again.Status);
+        Assert.False(File.Exists(backup));
+        Assert.Equal(before, await StorageFaults.CountRowsAsync(h.Database));
+        await StorageFaults.AssertIntactAsync(h.Database);
+    }
+
+    /// <summary>A small HFS+ disk image attached as a volume of its own (no admin rights needed); detached and removed on dispose.</summary>
+    private sealed class SmallVolume : IDisposable
+    {
+        private readonly string _image;
+
+        private SmallVolume(string image, string root)
+        {
+            _image = image;
+            Root = root;
+        }
+
+        public string Root { get; }
+
+        public static SmallVolume Attach(int megabytes)
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "mindweave-tests", Guid.NewGuid().ToString("N"));
+            var image = folder + ".dmg";
+            var root = Path.Combine(folder, "volume");
+            Directory.CreateDirectory(root);
+            HdiUtil("create", "-size", $"{megabytes}m", "-fs", "HFS+", "-volname", "mindweave-test", "-layout", "NONE", "-ov", image);
+            HdiUtil("attach", "-nobrowse", "-noautoopen", "-mountpoint", root, image);
+            return new SmallVolume(image, root);
+        }
+
+        /// <summary>Takes the volume's free space with one file, leaving about <paramref name="leaveBytes"/>; returns the file.</summary>
+        public string Fill(long leaveBytes)
+        {
+            var path = Path.Combine(Root, "filler");
+            var size = new DriveInfo(Root).AvailableFreeSpace - leaveBytes;
+            using (var stream = new FileStream(path, FileMode.CreateNew))
+            {
+                var block = new byte[1 << 16];
+                for (var left = size; left > 0; left -= block.Length)
+                {
+                    stream.Write(block, 0, (int)Math.Min(block.Length, left));
+                }
+            }
+
+            Assert.InRange(new DriveInfo(Root).AvailableFreeSpace, 0, leaveBytes + (1 << 16));
+            return path;
+        }
+
+        public void Dispose()
+        {
+            HdiUtil("detach", Root, "-force");
+            Directory.Delete(Path.GetDirectoryName(Root)!, recursive: true);
+            File.Delete(_image);
+        }
+
+        private static void HdiUtil(params string[] arguments)
+        {
+            var info = new ProcessStartInfo("hdiutil") { RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var argument in arguments)
+            {
+                info.ArgumentList.Add(argument);
+            }
+
+            using var process = Process.Start(info)!;
+            var error = process.StandardError.ReadToEndAsync();
+            process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.True(process.ExitCode == 0, $"hdiutil {arguments[0]} failed: {error.Result}");
+        }
     }
 }

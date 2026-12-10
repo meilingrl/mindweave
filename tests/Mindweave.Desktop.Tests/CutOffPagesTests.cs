@@ -36,7 +36,13 @@ namespace Mindweave.Desktop.Tests;
 [Collection(Text.LanguageTests.Name)]
 public class CutOffPagesTests
 {
-    private static readonly (double Width, double Height)[] Sizes = [(1100, 720), (720, 480)];
+    /// <summary>
+    /// The window's first size and its smallest; and what the page gets at 200 percent on a small screen. The smallest size
+    /// grows with the zoom but stops at the screen's working area, so a 1440 × 875 area leaves the page 720 × 437.5
+    /// (requirements §10.12 item 1). Zoom scales the layout as a whole, so that is checked at 100 percent with the window's
+    /// smallest height lowered the way the working area lowers it: the zoomed pass costs twice the class's time.
+    /// </summary>
+    private static readonly (double Width, double Height)[] Sizes = [(1100, 720), (720, 480), (720, 437.5)];
 
     /// <summary>Checks what is on screen, at each size or as it stands (for what a change of size would close).</summary>
     private delegate Task Whole(string name, bool atEachSize = true);
@@ -45,7 +51,8 @@ public class CutOffPagesTests
 
     /// <summary>
     /// Each language at the default text size, and at the largest (requirements §10.12, acceptance). Zoom scales the window
-    /// as a whole and its smallest size with it, so it changes nothing a cut-off check could see.
+    /// as a whole and its smallest size with it, so it changes what a cut-off check sees only where the screen stops the
+    /// window (<see cref="Sizes"/>).
     /// </summary>
     public static TheoryData<Look> Looks => new()
     {
@@ -506,7 +513,7 @@ public class CutOffPagesTests
                     }
 
                     problems.AddRange(CutOff.In(window).Select(p => $"{name} at {width} × {height}: {p}"));
-                    Screenshots.Capture(window, $"cut-off-{name}-{width}-{look}");
+                    Screenshots.Capture(window, $"cut-off-{name}-{width}x{height}-{look}");
                 }
 
                 if (atEachSize)
@@ -528,9 +535,13 @@ public class CutOffPagesTests
     /// <summary>The size reaches the page through the dispatcher, and a page may arrange itself anew for it.</summary>
     private static async Task ResizeAsync(Window window, double width, double height)
     {
+        window.MinHeight = Math.Min(window.MinHeight, height);
         window.Width = width;
         window.Height = height;
         await SettleAsync(window);
+
+        // A window set below its smallest size keeps the smallest: the page must get the size meant.
+        Assert.Equal(height, window.ClientSize.Height, 0.5);
     }
 
     private static async Task SettleAsync(Window window)

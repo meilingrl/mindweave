@@ -15,6 +15,7 @@ using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Core.Summaries;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.SummaryNetwork;
@@ -335,6 +336,12 @@ public partial class LanguageSwitchTests
             await SettleAsync(window);
             Assert.NotEmpty(ChineseIn(window, "before", user));
 
+            // A dot's details shown in Chinese: the network session keeps the dot across the switch, so they show again.
+            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            network.Select(network.Nodes.First(n => n.HasSummary).Id);
+            await network.LinksReloaded;
+            await SettleAsync(window);
+
             await SwitchAsync(app, UiLanguage.English);
             var problems = new List<string>();
 
@@ -355,8 +362,13 @@ public partial class LanguageSwitchTests
             await SettleAsync(window);
             problems.AddRange(ChineseIn(window, "new exploration", user));
 
-            // The summary network and a summary.
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            // The summary network, the dot still selected, then without it; and a summary.
+            network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            Assert.NotNull(network.Selected);
+            await network.LinksReloaded;
+            await SettleAsync(window);
+            problems.AddRange(ChineseIn(window, "a dot's details", user));
+            network.Select(null);
             await SettleAsync(window);
             problems.AddRange(ChineseIn(window, "summary network", user));
             network.OpenCommand.Execute(network.Nodes[0].Id);
@@ -484,6 +496,7 @@ public partial class LanguageSwitchTests
         {
             var detail = await summaries.GetAsync(node.Node.Id, CancellationToken.None);
             texts.Add(detail!.Current.Title);
+            texts.Add(SummaryRules.ShortTitleOf(detail.Current));
             texts.Add(detail.Current.Body);
             texts.Add(detail.Node.BaseTitle);
             texts.Add(detail.Node.DisplayName);

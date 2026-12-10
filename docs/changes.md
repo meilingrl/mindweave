@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.7 · 2026-12-11
+
+- Added 13 tests and timed cases for lines of "Not verified yet", each shown to catch a break made in the product code: among them many new-answer hints in a very small window, every page at 200 percent in a small window, a very large manual backup and import, a nearly full disk while erasing for good, and the share dialog on 1,000 conversations; 10 more lines were found covered by existing tests
+- Documents: the unverified sweep, [unverified-20261208](reviews/unverified-20261208/README.md): the 156 items of "Not verified yet" in four groups, with the lists for a real macOS window, real services, the Windows tester and you; STATUS.md drops what the tests now cover and records what they found
+- Try: nothing on screen changed
+- Not verified: Windows and Linux, until CI runs on this push; the timed baselines were taken with other worktrees busy; five items are blocked (import coverage, PDF lines, real pages, a faster molecule layout, a title over its own lines); groups 2 to 4 were listed, not run
+
 ## 0.9.6 · 2026-12-11
 
 - Added 12 tests and one script check from the health check and the requirements trace, among them the real start path (P6-1), licence notices for every package (P6-4) and the CI desktop shards (P6-5); each was shown to fail with its rule broken
