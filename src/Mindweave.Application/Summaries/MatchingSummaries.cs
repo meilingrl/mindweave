@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
@@ -26,6 +27,12 @@ namespace Mindweave.Application.Summaries;
 /// </summary>
 public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recaps)
 {
+    /// <summary>
+    /// The searched words of each summary body, by its version: a version's text never changes, so a body is read and split
+    /// once, not before every answer. Per workspace, only the current versions of its last search are kept.
+    /// </summary>
+    private readonly ConcurrentDictionary<WorkspaceId, IReadOnlyDictionary<SummaryVersionId, HashSet<string>>> _bodyTerms = new();
+
     /// <summary>At most this many matches, summaries and recaps together, go with a question.</summary>
     public const int MaxTitles = 3;
 
@@ -67,13 +74,11 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             return [];
         }
 
-        IReadOnlyDictionary<SummaryVersionId, string> bodies = entries.Count == 0
-            ? new Dictionary<SummaryVersionId, string>()
-            : await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
+        var bodyTerms = await BodyTermsAsync(workspace, all, entries, cancellationToken).ConfigureAwait(false);
         var documents = entries.Select(e => new Document(
             e.Node.DisplayName,
             TermsOf(e.Node.DisplayName),
-            TermsOf(bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty),
+            bodyTerms.GetValueOrDefault(e.Current.Id) ?? [],
             e.Node.UpdatedAt)).ToList();
         documents.AddRange(recapEntries.Select(r => new Document(
             r.ConversationTitle ?? string.Empty,
@@ -84,6 +89,52 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             KeyPoints = r.KeyPoints,
         }));
         return [.. Rank(terms, documents, all.Count + written.Count).Select(d => new KnownMatch(d.Name, d.KeyPoints ?? []))];
+    }
+
+    /// <summary>
+    /// The searched words of the bodies of <paramref name="entries"/>: those already split are taken from memory, the rest are
+    /// read and split. What is kept for <paramref name="workspace"/> becomes the current versions of <paramref name="all"/>, so
+    /// a replaced or deleted version is let go.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<SummaryVersionId, HashSet<string>>> BodyTermsAsync(
+        WorkspaceId workspace, IReadOnlyList<SummaryEntry> all, IReadOnlyList<SummaryEntry> entries, CancellationToken cancellationToken)
+    {
+        var known = _bodyTerms.GetValueOrDefault(workspace) ?? new Dictionary<SummaryVersionId, HashSet<string>>();
+        var missing = entries.Select(e => e.Current.Id).Where(id => !known.ContainsKey(id)).ToList();
+        var bodies = missing.Count == 0
+            ? new Dictionary<SummaryVersionId, string>()
+            : await summaries.ExcerptsAsync(missing, MaxBody, cancellationToken).ConfigureAwait(false);
+        var kept = new Dictionary<SummaryVersionId, HashSet<string>>();
+        foreach (var id in all.Select(e => e.Current.Id))
+        {
+            if (known.TryGetValue(id, out var terms))
+            {
+                kept[id] = terms;
+            }
+            else if (bodies.TryGetValue(id, out var body))
+            {
+                kept[id] = KeptTermsOf(body);
+            }
+        }
+
+        _bodyTerms[workspace] = kept;
+        return kept;
+    }
+
+    /// <summary>
+    /// <see cref="TermsOf"/> of a body that is kept: each word is one shared string (the same pairs and words recur across
+    /// bodies, and their number is bounded by the language's), in a set sized to what it holds.
+    /// </summary>
+    private static HashSet<string> KeptTermsOf(string body)
+    {
+        var terms = TermsOf(body);
+        var kept = new HashSet<string>(terms.Count, StringComparer.Ordinal);
+        foreach (var term in terms)
+        {
+            kept.Add(string.Intern(term));
+        }
+
+        return kept;
     }
 
     /// <summary>
