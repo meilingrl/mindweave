@@ -256,6 +256,46 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     }
 
     /// <summary>
+    /// The drafts held in memory let go of the quotes whose picture went with a deleted workspace (<paramref name="gone"/> says
+    /// which of the pictures they quote are gone), so a page opened later does not show one. Their stored rows went with the
+    /// picture; a draft that changes is written again as it is now.
+    /// </summary>
+    public async Task ForgetGonePicturesAsync(Func<IEnumerable<QuotePicture?>, CancellationToken, Task<IReadOnlySet<Core.Resources.ResourceId>>> gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        List<QuotePicture?> held;
+        lock (_gate)
+        {
+            held = [.. _draftQuotes.Values.SelectMany(quotes => quotes).Select(q => q.Picture).OfType<QuotePicture>()];
+        }
+
+        if (held.Count == 0)
+        {
+            return;
+        }
+
+        var resources = await gone(held, CancellationToken.None).ConfigureAwait(false);
+        if (resources.Count == 0)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            foreach (var (key, quotes) in _draftQuotes.ToList())
+            {
+                if (quotes.Any(q => q.Picture is { } p && resources.Contains(p.Resource)))
+                {
+                    _draftQuotes[key] = [.. quotes.Where(q => q.Picture is not { } p || !resources.Contains(p.Resource)).Select((q, i) => q with { Number = i + 1 })];
+                    _dirtyDraftQuotes.Add(key);
+                }
+            }
+        }
+
+        ScheduleSave();
+    }
+
+    /// <summary>
     /// Conversations that are new here, under identities that may have been deleted before (import brings them back): nothing
     /// kept in memory for the old ones may show in them.
     /// </summary>

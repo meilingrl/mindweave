@@ -62,8 +62,13 @@ public sealed partial class WorkspaceDeletionService(
     ConversationService conversations,
     Quotes.PendingQuotes quotes) : IWorkspaceDeletion
 {
-    public Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
-        store.InspectAsync(workspace, cancellationToken);
+    public async Task<WorkspaceContents> InspectAsync(WorkspaceId workspace, CancellationToken cancellationToken)
+    {
+        // A picture quoted in a question being written elsewhere is counted from the stored drafts, so what was added in the
+        // last moment is written first. A draft that cannot be written now stays pending and goes uncounted.
+        await reading.FlushAsync().ConfigureAwait(false);
+        return await store.InspectAsync(workspace, cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<WorkspaceDeleteOutcome> DeleteAsync(WorkspaceId workspace, CancellationToken cancellationToken)
     {
@@ -156,8 +161,10 @@ public sealed partial class WorkspaceDeletionService(
         await reading.ForgetNewDraftAsync(workspace).ConfigureAwait(false);
 
         // The pictures kept while it was in use went with its resources, and their waiting quotes with them (v15 and v24
-        // cascades); the waiting list lets them go too. A composer elsewhere that quotes one saves its draft without it.
+        // cascades); the waiting list lets them go too, and so do the drafts held in memory. A composer on screen that quotes
+        // one drops it when told (PicturesGone); one elsewhere saves its draft without it.
         await quotes.ForgetGonePicturesAsync().ConfigureAwait(false);
+        await reading.ForgetGonePicturesAsync(quotes.GoneAsync).ConfigureAwait(false);
 
         // Its resources went with it; their originals go too, the backup just made keeps its own copies (architecture §15.2).
         await Resources.ResourceService.SweepQuietlyAsync(blobs, logger).ConfigureAwait(false);

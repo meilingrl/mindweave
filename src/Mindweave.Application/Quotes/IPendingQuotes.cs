@@ -13,6 +13,12 @@ public interface IPendingQuotes
     /// <summary>Raised after the list changed and was saved, on whichever thread finished the save.</summary>
     event EventHandler? Changed;
 
+    /// <summary>Raised after a deleted workspace took the pictures kept in it: a composer looks whether its pictures are gone.</summary>
+    event EventHandler? PicturesGone;
+
+    /// <summary>The resources of those of <paramref name="quoted"/> that are no longer stored.</summary>
+    Task<IReadOnlySet<Core.Resources.ResourceId>> GoneAsync(IEnumerable<QuotePicture?> quoted, CancellationToken cancellationToken);
+
     /// <summary>Reads the quotes kept from before.</summary>
     Task LoadAsync(CancellationToken cancellationToken);
 

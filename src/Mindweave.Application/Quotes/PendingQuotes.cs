@@ -51,6 +51,12 @@ public sealed partial class PendingQuotes(
     /// <summary>Raised after the list changed and was saved, on whichever thread finished the save.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Raised after a deleted workspace took the pictures kept in it, once this list has let go of its own: a composer that
+    /// holds a picture quote looks whether its picture is gone (<see cref="GoneAsync"/>). On whichever thread finished the delete.
+    /// </summary>
+    public event EventHandler? PicturesGone;
+
     /// <summary>Reads the quotes kept from before; on failure the list starts empty and says nothing of the stored ones.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -193,10 +199,11 @@ public sealed partial class PendingQuotes(
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
+            var gone = await GoneAsync(_quotes.Select(q => q.Picture), CancellationToken.None).ConfigureAwait(false);
             var rest = new List<QuoteBlock>(_quotes.Count);
             foreach (var quote in _quotes)
             {
-                if (quote.Picture is null || await pictures.GetAsync(quote.Picture.Resource, CancellationToken.None).ConfigureAwait(false) is not null)
+                if (quote.Picture is null || !gone.Contains(quote.Picture.Resource))
                 {
                     rest.Add(quote with { Number = rest.Count + 1 });
                 }
@@ -217,6 +224,24 @@ public sealed partial class PendingQuotes(
         {
             _gate.Release();
         }
+
+        Notify.All(PicturesGone, this, logger);
+    }
+
+    /// <summary>The resources of those of <paramref name="quoted"/> that are no longer stored; a quote with no picture is passed over.</summary>
+    public async Task<IReadOnlySet<Core.Resources.ResourceId>> GoneAsync(IEnumerable<QuotePicture?> quoted, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(quoted);
+        var gone = new HashSet<Core.Resources.ResourceId>();
+        foreach (var resource in quoted.OfType<QuotePicture>().Select(p => p.Resource).Distinct().ToList())
+        {
+            if (await pictures.GetAsync(resource, cancellationToken).ConfigureAwait(false) is null)
+            {
+                gone.Add(resource);
+            }
+        }
+
+        return gone;
     }
 
     /// <summary>

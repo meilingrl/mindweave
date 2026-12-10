@@ -250,7 +250,7 @@ public sealed partial class WorkspaceDeletionViewModel : ViewModelBase, IWindowD
             return;
         }
 
-        Contents = UiText.DeleteWorkspaceContents(contents.Conversations, contents.Summaries, contents.Links, contents.Attachments);
+        Contents = UiText.DeleteWorkspaceContents(contents.Conversations, contents.Summaries, contents.Links, contents.Attachments, contents.WaitingPictures);
         if (contents.Busy.Count > 0)
         {
             var text = await BusyTextAsync(workspace, contents.Busy);

@@ -122,6 +122,19 @@ public sealed partial class Composer : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Takes away the quotes whose picture is one of <paramref name="gone"/>: it went with a deleted workspace, so it is not
+    /// shown until Send refuses it. The rest are numbered again, and the draft follows.
+    /// </summary>
+    public void DropPictures(IReadOnlySet<ResourceId> gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        foreach (var quote in Quotes.Where(q => q.Picture is { } p && gone.Contains(p.Resource)).ToList())
+        {
+            RemoveQuote(quote);
+        }
+    }
+
     private void RemoveQuote(ComposerQuote quote)
     {
         quote.PropertyChanged -= OnQuoteChanged;
