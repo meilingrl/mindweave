@@ -133,7 +133,7 @@ public class ModelKeyTests
     {
         await using var h = await ChatHarness.StartAsync();
         var current = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
         var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Credentials.WhileDeleting = () => answered.Task;
 

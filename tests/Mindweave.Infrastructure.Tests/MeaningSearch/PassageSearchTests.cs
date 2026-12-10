@@ -24,7 +24,7 @@ public class PassageSearchTests
 
     private static async Task ChooseEmbeddingAsync(ChatHarness h)
     {
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
     }
 

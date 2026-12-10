@@ -97,7 +97,7 @@ public class ModelRolesUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var local = await Models(app).SaveAsync(new ModelSettingsInput("Ollama", Local, "qwen3:8b", null), ModelTarget.NewConnection, CancellationToken.None);
+        var (local, _) = await Models(app).SaveAsync(new ModelSettingsInput("Ollama", Local, "qwen3:8b", null), ModelTarget.NewConnection, CancellationToken.None);
         var settings = await OpenSettingsAsync(app);
         var list = settings.Connections!;
 
@@ -163,7 +163,7 @@ public class ModelRolesUiTests
             var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
             await app.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
             await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000), CancellationToken.None);
-            var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "qwen3:8b", null, 8192), ModelTarget.NewConnection, CancellationToken.None);
+            var (local, _) = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "qwen3:8b", null, 8192), ModelTarget.NewConnection, CancellationToken.None);
             await Models(app).SetBackgroundAsync(local.ModelConfigId, CancellationToken.None);
             app.Client.Models = ["qwen3:8b", "llava:7b", "deepseek-r1:14b"];
             app.Client.Describe = _ => new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true, ReasoningOutput = true }, 4096);

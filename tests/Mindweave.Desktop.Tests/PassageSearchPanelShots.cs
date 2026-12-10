@@ -123,7 +123,7 @@ public class PassageSearchPanelShots
         await UiWait.UntilAsync(() => conversations.LoadAsync(sent.Conversation, CancellationToken.None).Result!.Messages.All(m => m.IsFinished));
 
         var models = app.Services.GetRequiredService<ModelSettingsService>();
-        var saved = await models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+        var (saved, _) = await models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
         await models.SetEmbeddingAsync(saved.ModelConfigId, CancellationToken.None);
         Assert.Null(await app.Services.GetRequiredService<MeaningIndex>().BuildAsync(CancellationToken.None));
 

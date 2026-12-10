@@ -29,7 +29,7 @@ public class MeaningSearchTests
 
     private static async Task<ModelSettings> AddEmbeddingAsync(ChatHarness h, string model = "bge-m3", string url = Local, string? key = null, bool choose = true)
     {
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", url, model, key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", url, model, key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         if (choose)
         {
             await h.Models.SetEmbeddingAsync(saved.ModelConfigId, statedFor: url, Ct);
@@ -118,7 +118,7 @@ public class MeaningSearchTests
         await using var h = await ChatHarness.StartAsync();
         var embedding = await AddEmbeddingAsync(h, choose: false);
 
-        var again = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3-v2", null) { Kind = ModelKind.Chat }, ModelTarget.Existing(embedding), Ct);
+        var (again, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3-v2", null) { Kind = ModelKind.Chat }, ModelTarget.Existing(embedding), Ct);
 
         Assert.Equal((ModelKind.Embedding, "bge-m3-v2"), (again.Kind, again.Model));
     }

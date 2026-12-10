@@ -130,6 +130,12 @@ public static class ServiceAddress
 /// <summary>What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.</summary>
 public sealed record KeyRemoval(bool Removed, int RequestsUsingKey);
 
+/// <summary>
+/// What a save wrote, and whether it turned search by meaning off: the model chosen for it went with its connection to a
+/// service elsewhere that no statement the user confirmed named (health check P8-3). Decided where the setting is read, under
+/// the gate, so a choice made while the save waited counts.
+/// </summary>
+public sealed record ModelSave(ModelSettings Saved, bool MeaningSearchTurnedOff);
 
 /// <summary>The outcome of 测试连接; a failure carries its details (D2 §2.1): time, model, status, request ID, duration and text.</summary>
 public sealed record ConnectionTestResult(
@@ -346,7 +352,7 @@ public sealed partial class ModelSettingsService(
     /// Saves one model and the fields of its connection (<paramref name="target"/>). The first model saved, or any model
     /// saved while none is current, becomes the current model; otherwise the current model stays.
     /// </summary>
-    public async Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken)
+    public async Task<ModelSave> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(target);
@@ -438,10 +444,11 @@ public sealed partial class ModelSettingsService(
             Kind = existing?.Kind ?? input.Kind,
         };
 
+        bool turnedOff;
         try
         {
             // The address is a column of the connection, so this write moves every model of it.
-            await WriteMovingMeaningSearchAsync(saved, input.MeaningSearchStatedFor, cancellationToken).ConfigureAwait(false);
+            turnedOff = await WriteMovingMeaningSearchAsync(saved, input.MeaningSearchStatedFor, cancellationToken).ConfigureAwait(false);
         }
         catch when (written is not null)
         {
@@ -470,7 +477,7 @@ public sealed partial class ModelSettingsService(
 
         Notify.All(Changed, this, logger);
         await retired.CleanUpAsync(cancellationToken).ConfigureAwait(false);
-        return saved;
+        return new ModelSave(saved, turnedOff);
     }
 
     /// <summary>
@@ -478,13 +485,14 @@ public sealed partial class ModelSettingsService(
     /// whichever of its models is saved. Before text goes to a service elsewhere, Settings state it (requirements §10.11.3,
     /// item 2); unless the user confirmed that statement for the new address (<paramref name="statedFor"/>), the setting is
     /// turned off (health check P8-3). The setting is read here, after the key store has answered (which may take long), and
-    /// no choice comes between that read and the write.
+    /// no choice comes between that read and the write. Returns whether it turned the setting off.
     /// </summary>
-    private async Task WriteMovingMeaningSearchAsync(ModelSettings saved, string? statedFor, CancellationToken cancellationToken)
+    private async Task<bool> WriteMovingMeaningSearchAsync(ModelSettings saved, string? statedFor, CancellationToken cancellationToken)
     {
         await _meaningSearchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var turnedOff = false;
             if (await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false) is { } embedding
                 && embedding.ConnectionId == saved.ConnectionId
                 && ServiceAddress.MovesElsewhere(embedding.BaseUrl, saved.BaseUrl)
@@ -495,9 +503,11 @@ public sealed partial class ModelSettingsService(
                 await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
                 var host = Host(saved.BaseUrl);
                 LogMeaningSearchTurnedOff(logger, host);
+                turnedOff = true;
             }
 
             await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            return turnedOff;
         }
         finally
         {

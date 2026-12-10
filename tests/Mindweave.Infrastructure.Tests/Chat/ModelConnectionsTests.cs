@@ -33,8 +33,8 @@ public class ModelConnectionsTests
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
 
-        var one = await h.Models.SaveAsync(Input("https://other.example/v1", "big", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
-        var two = await h.Models.SaveAsync(Input("https://other.example/v1", "small"), ModelTarget.NewModel(one.ConnectionId), Ct);
+        var (one, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "big", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
+        var (two, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "small"), ModelTarget.NewModel(one.ConnectionId), Ct);
 
         var all = await h.Models.ListAsync(Ct);
         Assert.Equal([first.ModelConfigId, one.ModelConfigId, two.ModelConfigId], all.Select(m => m.ModelConfigId));
@@ -65,8 +65,8 @@ public class ModelConnectionsTests
     public async Task Editing_a_connection_from_one_of_its_models_changes_it_for_all_of_them()
     {
         await using var h = await ChatHarness.StartAsync();
-        var one = await h.Models.SaveAsync(Input("https://other.example/v1", "big", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
-        var two = await h.Models.SaveAsync(Input("https://other.example/v1", "small"), ModelTarget.NewModel(one.ConnectionId), Ct);
+        var (one, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "big", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
+        var (two, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "small"), ModelTarget.NewModel(one.ConnectionId), Ct);
 
         await h.Models.SaveAsync(Input("https://other.example/v2", "small", "sk-newer", "Renamed"), ModelTarget.Existing(two), Ct);
 
@@ -79,7 +79,7 @@ public class ModelConnectionsTests
     public async Task Switching_the_current_model_sends_new_questions_to_it_in_every_conversation()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
         var changes = 0;
         h.Models.Changed += (_, _) => changes++;
 
@@ -102,7 +102,7 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var old = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
         var held = h.Client.Hold("蒸汽");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
@@ -120,7 +120,7 @@ public class ModelConnectionsTests
     public async Task The_model_that_answered_is_named_with_its_connection_even_after_the_connection_is_removed()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other", "Other"), ModelTarget.NewConnection, Ct);
         await h.Models.SetCurrentAsync(other.ModelConfigId, Ct);
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
@@ -142,7 +142,7 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
         await h.Models.SaveAsync(Input("https://other.example/v1", "second"), ModelTarget.NewModel(other.ConnectionId), Ct);
         var changes = 0;
         h.Models.Changed += (_, _) => changes++;
@@ -161,7 +161,7 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
 
         var refused = await h.Models.RemoveConnectionAsync(first.ConnectionId, stopRequests: false, Ct);
 
@@ -189,7 +189,7 @@ public class ModelConnectionsTests
         Assert.Empty(h.Credentials.Items);
 
         // A new connection then becomes the current model, as the first one did.
-        var again = await h.Models.SaveAsync(Input("https://again.example/v1", "m", "sk-again"), ModelTarget.NewConnection, Ct);
+        var (again, _) = await h.Models.SaveAsync(Input("https://again.example/v1", "m", "sk-again"), ModelTarget.NewConnection, Ct);
         Assert.Equal(again.ModelConfigId, (await h.Models.GetAsync(Ct))!.ModelConfigId);
     }
 
@@ -198,7 +198,7 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
         await h.Models.SetCurrentAsync(other.ModelConfigId, Ct);
         var held = h.Client.Hold("蒸汽");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
@@ -222,14 +222,14 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
-        var second = await h.Models.SaveAsync(Input(first.BaseUrl, "second"), ModelTarget.NewModel(first.ConnectionId), Ct);
+        var (second, _) = await h.Models.SaveAsync(Input(first.BaseUrl, "second"), ModelTarget.NewModel(first.ConnectionId), Ct);
 
         Assert.Equal(ConnectionRemovalOutcome.HoldsCurrentModel, (await h.Models.RemoveModelAsync(first.ModelConfigId, Ct)).Outcome);
         Assert.Equal(ConnectionRemovalOutcome.Removed, (await h.Models.RemoveModelAsync(second.ModelConfigId, Ct)).Outcome);
         Assert.Equal(first, Assert.Single(await h.Models.ListAsync(Ct)));
         Assert.True(h.Credentials.Items.ContainsKey(first.CredentialRef));
 
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "only", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "only", "sk-other"), ModelTarget.NewConnection, Ct);
         Assert.Equal(ConnectionRemovalOutcome.LastModel, (await h.Models.RemoveModelAsync(other.ModelConfigId, Ct)).Outcome);
     }
 
@@ -237,7 +237,7 @@ public class ModelConnectionsTests
     public async Task Fetching_and_testing_use_the_key_of_the_connection_being_edited()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
 
         await h.Models.DiscoverModelsAsync(other.ConnectionId, "https://other.example/v1", null, Ct);
         await h.Models.TestAsync(other.ConnectionId, "https://other.example/v1", "other-model", null, Ct);
@@ -255,9 +255,9 @@ public class ModelConnectionsTests
     {
         await using var h = await ChatHarness.StartAsync();
         var first = (await h.Models.GetAsync(Ct))!;
-        var other = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
 
-        var renewed = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other-2"), ModelTarget.Existing(other), Ct);
+        var (renewed, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other-2"), ModelTarget.Existing(other), Ct);
 
         Assert.False(h.Credentials.Items.ContainsKey(other.CredentialRef));
         Assert.Equal("sk-other-2", h.Credentials.Items[renewed.CredentialRef]);
@@ -281,8 +281,8 @@ public class ModelConnectionsTests
     public async Task A_connection_that_speaks_messages_keeps_its_protocol_for_every_model_and_task()
     {
         await using var h = await ChatHarness.StartAsync();
-        var claude = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
-        var second = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5", null) { Protocol = ChatProtocol.Messages }, ModelTarget.NewModel(claude.ConnectionId), Ct);
+        var (claude, _) = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
+        var (second, _) = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5", null) { Protocol = ChatProtocol.Messages }, ModelTarget.NewModel(claude.ConnectionId), Ct);
         await h.Models.SetCurrentAsync(second.ModelConfigId, Ct);
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
@@ -298,9 +298,9 @@ public class ModelConnectionsTests
     public async Task The_cache_lifetime_is_saved_with_the_connection_and_frozen_into_its_tasks()
     {
         await using var h = await ChatHarness.StartAsync();
-        var claude = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
+        var (claude, _) = await h.Models.SaveAsync(new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", "sk-ant") { Protocol = ChatProtocol.Messages }, ModelTarget.NewConnection, Ct);
         Assert.Equal(CacheLifetime.OneHour, claude.CacheLifetime);
-        var second = await h.Models.SaveAsync(
+        var (second, _) = await h.Models.SaveAsync(
             new ModelSettingsInput("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5", null) { Protocol = ChatProtocol.Messages, CacheLifetime = CacheLifetime.FiveMinutes },
             ModelTarget.NewModel(claude.ConnectionId),
             Ct);

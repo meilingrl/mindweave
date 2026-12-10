@@ -37,7 +37,7 @@ public class PassageSearchUiTests
     private static async Task ChooseEmbeddingAsync(DesktopHarness app)
     {
         var models = app.Services.GetRequiredService<ModelSettingsService>();
-        var saved = await models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+        var (saved, _) = await models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
         await models.SetEmbeddingAsync(saved.ModelConfigId, CancellationToken.None);
     }
 

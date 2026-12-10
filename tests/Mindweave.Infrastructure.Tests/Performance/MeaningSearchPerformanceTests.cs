@@ -37,7 +37,7 @@ public class MeaningSearchPerformanceTests
         await PerfSeed.FillAsync(h.Store, h.Workspace, new PerfShape(conversations, 1, answerCharacters, 0, 0), Ct);
         seeding.Stop();
 
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
         var building = Stopwatch.StartNew();
         Assert.Null(await h.MeaningIndex.BuildAsync(Ct));

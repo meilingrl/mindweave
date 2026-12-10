@@ -622,8 +622,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
             .With(ModelCapability.ImageInput, DeclaresImageInput);
         var wasCurrent = _saved is not null && EditsSavedModel
                          && (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == Target.ModelConfigId;
-        var meaningSearch = await _settings.GetEmbeddingAsync(CancellationToken.None);
-        var saved = await _settings.SaveAsync(
+        var (saved, turnedOff) = await _settings.SaveAsync(
             new ModelSettingsInput(
                 Name,
                 BaseUrl,
@@ -639,7 +638,6 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         ApiKey = string.Empty;
         await LoadAsync();
         var isCurrent = (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == saved.ModelConfigId;
-        var turnedOff = meaningSearch?.ConnectionId == saved.ConnectionId && await _settings.GetEmbeddingAsync(CancellationToken.None) is null;
         Report(
             turnedOff ? UiText.MeaningSearchTurnedOff(Conversations.ModelPicker.HostOf(saved.BaseUrl))
             : saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved

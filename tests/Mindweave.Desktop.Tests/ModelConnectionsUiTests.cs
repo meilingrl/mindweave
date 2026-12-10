@@ -33,8 +33,8 @@ public class ModelConnectionsUiTests
 
     private static ModelSettingsService Models(DesktopHarness app) => app.Services.GetRequiredService<ModelSettingsService>();
 
-    private static Task<ModelSettings> AddConnectionAsync(DesktopHarness app, string name, string url, string model, ModelCapabilities? caps = null) =>
-        Models(app).SaveAsync(new ModelSettingsInput(name, url, model, "sk-" + name, null, caps), ModelTarget.NewConnection, CancellationToken.None);
+    private static async Task<ModelSettings> AddConnectionAsync(DesktopHarness app, string name, string url, string model, ModelCapabilities? caps = null) =>
+        (await Models(app).SaveAsync(new ModelSettingsInput(name, url, model, "sk-" + name, null, caps), ModelTarget.NewConnection, CancellationToken.None)).Saved;
 
     private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
     {

@@ -39,8 +39,8 @@ public interface IModelSettings
     /// <summary>The explicit test of an embedding model: one short embedding request, which the provider may bill.</summary>
     Task<ConnectionTestResult> TestEmbeddingAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);
 
-    /// <summary>Saves one model and its connection's fields; returns what was saved.</summary>
-    Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
+    /// <summary>Saves one model and its connection's fields; returns what was saved and whether search by meaning was turned off.</summary>
+    Task<ModelSave> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
 
     /// <summary>Removes a connection, its models and its key; see <see cref="ConnectionRemovalOutcome"/> for when it is refused.</summary>
     Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken);

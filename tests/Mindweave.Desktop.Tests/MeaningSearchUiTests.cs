@@ -38,8 +38,8 @@ public class MeaningSearchUiTests
         return settings;
     }
 
-    private static Task<ModelSettings> AddEmbeddingAsync(DesktopHarness app, string url, string? key) =>
-        Models(app).SaveAsync(new ModelSettingsInput("Embed", url, "bge-m3", key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+    private static async Task<ModelSettings> AddEmbeddingAsync(DesktopHarness app, string url, string? key) =>
+        (await Models(app).SaveAsync(new ModelSettingsInput("Embed", url, "bge-m3", key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None)).Saved;
 
     [AvaloniaFact]
     public async Task An_embedding_model_added_in_the_form_is_listed_as_one_and_never_offered_for_answers()
@@ -156,6 +156,32 @@ public class MeaningSearchUiTests
         Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
     }
 
+    [AvaloniaFact]
+    public async Task A_model_chosen_in_the_list_while_the_form_moves_it_elsewhere_is_turned_off_and_the_form_says_why()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var embedding = await AddEmbeddingAsync(app, Local, null);
+        var settings = await OpenSettingsAsync(app);
+        var connections = settings.Connections!;
+        await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
+        settings.Model.BaseUrl = "https://embed.example/v1";
+        settings.Model.ApiKey = "sk-embed";
+
+        // Not chosen when the form asks, so the form asks nothing; the user chooses it in the list while the key write waits.
+        app.Credentials.WhileWriting = () => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
+            await connections.EmbeddingSaved;
+        });
+        await settings.Model.SaveCommand.ExecuteAsync(null);
+        app.Credentials.WhileWriting = null;
+
+        Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
+        Assert.Equal(UiText.MeaningSearchTurnedOff("embed.example"), settings.Model.Status);
+    }
+
     [AvaloniaTheory]
     [InlineData(UiLanguage.English, "conversation")]
     [InlineData(UiLanguage.Chinese, "会话")]
@@ -230,8 +256,8 @@ public class MeaningSearchUiTests
             await UiWait.UntilAsync(() => marks.IsUnread(sent.Conversation));
             marks.MarkSeen(sent.Conversation);
             await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
-            var local = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
-            var remote = await Models(app).SaveAsync(new ModelSettingsInput("OpenAI", "https://api.openai.com/v1", "text-embedding-3-small", "sk-test") { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+            var (local, _) = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+            var (remote, _) = await Models(app).SaveAsync(new ModelSettingsInput("OpenAI", "https://api.openai.com/v1", "text-embedding-3-small", "sk-test") { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
             var settings = await OpenSettingsAsync(app);
             var connections = settings.Connections!;
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();

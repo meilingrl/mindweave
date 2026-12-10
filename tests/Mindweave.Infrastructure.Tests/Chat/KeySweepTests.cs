@@ -169,7 +169,7 @@ public class KeySweepTests
     public async Task Every_connection_counts_for_the_sweep_and_for_removing_all_keys()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
         Assert.NotEqual(other.ConnectionId, (await h.Models.GetAsync(Ct))!.ConnectionId);
         h.Credentials.Written.Clear();
 
