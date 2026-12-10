@@ -325,6 +325,7 @@ public partial class SpatialLayoutTests
             ("one binary tree", Full(fan: 2, depth: 9)),
             ("1,000 sessions without branches", Workspace(seed: 3, roots: 1_000, maxDepth: 0)),
             ("one session with 1,000 branches", Broom(handles: 999, bristles: 0)),
+            ("two sessions with 500 branches each", Broom(handles: 499, bristles: 0, brooms: 2)),
         };
         foreach (var (name, nodes) in shapes)
         {
