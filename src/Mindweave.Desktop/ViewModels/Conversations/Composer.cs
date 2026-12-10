@@ -41,8 +41,6 @@ public sealed partial class Composer : ViewModelBase
         {
             OnPropertyChanged(nameof(HasQuotes));
             OnPropertyChanged(nameof(Notice));
-            OnPropertyChanged(nameof(ShowNotice));
-            OnPropertyChanged(nameof(ShowSettingsLink));
             SendCommand.NotifyCanExecuteChanged();
             QuotesChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -109,7 +107,7 @@ public sealed partial class Composer : ViewModelBase
 
     private ComposerQuote Track(ComposerQuote quote)
     {
-        quote.ModelRefusesPictures = _refusesPictures;
+        quote.ModelSeesImages = ModelSeesImages;
         quote.PropertyChanged += OnQuoteChanged;
         return quote;
     }
@@ -161,21 +159,8 @@ public sealed partial class Composer : ViewModelBase
     /// <summary>Core storage is failing (§9.3): sending is paused and says why; the text stays editable.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
-    [NotifyPropertyChangedFor(nameof(Notice), nameof(ShowNotice), nameof(ShowSettingsLink))]
+    [NotifyPropertyChangedFor(nameof(Notice), nameof(ShowNotice))]
     public partial bool IsStoragePaused { get; set; }
-
-    /// <summary>
-    /// No model is connected (none chosen, or its key removed), as read with the capabilities. Quotes in the list then keep
-    /// Send off, with the reason and the way to settings shown before any click (requirements §10.11.1, permissions and
-    /// failures 5). A question without quotes is refused when sent, with the same reason.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SendCommand))]
-    [NotifyPropertyChangedFor(nameof(Notice), nameof(ShowNotice), nameof(ShowSettingsLink))]
-    public partial bool IsModelMissing { get; private set; }
-
-    /// <summary>Quotes wait in the list while no model is connected: they are kept, and Send is off with the reason.</summary>
-    private bool QuotesWaitForModel => HasQuotes && IsModelMissing && !IsStoragePaused;
 
     /// <summary>What the empty input says.</summary>
     [ObservableProperty]
@@ -248,7 +233,6 @@ public sealed partial class Composer : ViewModelBase
     public partial SendRejection? Rejection { get; private set; }
 
     public string? Notice => IsStoragePaused ? UiText.SendRejected(SendRejection.StorageUnavailable)
-        : QuotesWaitForModel ? UiText.SendRejected(SendRejection.NotConfigured)
         : Rejection is SendRejection.QuestionTooLargeForModel && HasQuotes ? UiText.QuestionWithQuotesTooLarge
         : Rejection is { } r ? UiText.SendRejected(r) : null;
 
@@ -256,8 +240,7 @@ public sealed partial class Composer : ViewModelBase
     public bool ShowNotice => Notice is not null && !(HostShowsStoragePause && IsStoragePaused);
 
     /// <summary>Refusals the reader can fix in settings: no model yet, or a model whose context is too small.</summary>
-    public bool ShowSettingsLink => QuotesWaitForModel
-        || Rejection is SendRejection.NotConfigured or SendRejection.QuestionTooLargeForModel or SendRejection.HistoryTooLongForModel;
+    public bool ShowSettingsLink => Rejection is SendRejection.NotConfigured or SendRejection.QuestionTooLargeForModel or SendRejection.HistoryTooLongForModel;
 
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
@@ -310,7 +293,7 @@ public sealed partial class Composer : ViewModelBase
     /// question from being sent until it is removed, requirements §10.4.3).
     /// </summary>
     private bool CanSend() =>
-        !IsBlocked && !IsStoragePaused && !QuotesWaitForModel && (!string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0 || Quotes.Any(q => !string.IsNullOrWhiteSpace(q.Text)))
+        !IsBlocked && !IsStoragePaused && (!string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0 || Quotes.Any(q => !string.IsNullOrWhiteSpace(q.Text)))
         && Attachments.All(c => c.IsReady);
 
     partial void OnIsStoragePausedChanged(bool value)

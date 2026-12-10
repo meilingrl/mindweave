@@ -285,8 +285,8 @@ internal sealed class OutsideQuoting : IDisposable
 
         var workspace = view.GetRequiredService<Workbench>().CurrentWorkspace?.Id ?? default;
         var recognition = view.GetRequiredService<ITextRecognizer>().RecognizeAsync(png, CancellationToken.None);
-        var refusesPictures = ViewModels.Conversations.ModelConnectionNote.ModelRefusesPicturesAsync(view.GetRequiredService<IModelSettings>());
-        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, refusesPictures, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
+        var seesImages = view.GetRequiredService<IModelSettings>().ActiveModelHasAsync(Core.Models.ModelCapability.ImageInput, CancellationToken.None);
+        ShowBox(QuoteBoxViewModel.ForPicture(png, recognition, seesImages, workspace, view.GetRequiredService<IPendingQuotes>()), () => false);
     }
 
     private async Task CaptureQuietlyAsync()

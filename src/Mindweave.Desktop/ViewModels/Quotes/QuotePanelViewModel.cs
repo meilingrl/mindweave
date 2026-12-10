@@ -5,6 +5,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Models;
 using Mindweave.Application.Quotes;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Models;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
@@ -33,10 +34,13 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
     private readonly ITextRecognizer? _recognizer;
     private readonly IPendingQuotes _pending;
     private readonly IConversations _conversations;
+    private readonly IModelSettings _models;
     private readonly Workbench _workbench;
     private readonly Action<WorkspaceId, ConversationId> _opened;
     private readonly IUiDispatcher _dispatcher;
     private bool _syncing;
+    private bool _seesImages = true;
+    private bool _disposed;
 
     public QuotePanelViewModel(IPendingQuotes pending, IConversations conversations, IModelSettings models, Workbench workbench, IUiDispatcher dispatcher, Shortcut shortcut, Action<WorkspaceId, ConversationId> opened,
         Application.Resources.IResources? resources = null, ITextRecognizer? recognizer = null)
@@ -50,6 +54,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         ArgumentNullException.ThrowIfNull(opened);
         _pending = pending;
         _conversations = conversations;
+        _models = models;
         _workbench = workbench;
         _opened = opened;
         _dispatcher = dispatcher;
@@ -60,12 +65,11 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         Target = Targets.Count > 0 ? Targets[0] : null;
         Load();
         _pending.Changed += OnPendingChanged;
+        _conversations.ModelChanged += OnModelChanged;
+        _ = ReadImagesAsync();
     }
 
-    /// <summary>
-    /// No model is connected: the quotes are kept, and Send is off with this note as the reason. From the same check, whether
-    /// the connected model refuses a picture with no text, for the marks.
-    /// </summary>
+    /// <summary>No model is connected: the quotes are kept, and Send is off with this note as the reason.</summary>
     public ModelConnectionNote ModelNote { get; }
 
     public ObservableCollection<ComposerQuote> Quotes { get; } = [];
@@ -113,7 +117,9 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
 
     public void Dispose()
     {
+        _disposed = true;
         _pending.Changed -= OnPendingChanged;
+        _conversations.ModelChanged -= OnModelChanged;
         ModelNote.PropertyChanged -= OnModelNoteChanged;
         ModelNote.Dispose();
     }
@@ -211,7 +217,7 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
             foreach (var quote in _pending.Quotes)
             {
                 var note = written.TryGetValue((quote.Text, quote.From, quote.Picture?.Resource), out var kept) ? kept : quote.Note;
-                Quotes.Add(new ComposerQuote(quote with { Note = note }, Remove) { ModelRefusesPictures = ModelNote.RefusesPictures });
+                Quotes.Add(new ComposerQuote(quote with { Note = note }, Remove) { ModelSeesImages = _seesImages });
             }
         }
         finally
@@ -241,17 +247,37 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         }
     }
 
-    private void OnModelNoteChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnModelNoteChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => SendCommand.NotifyCanExecuteChanged();
+
+    // Raised on whichever thread saved the settings.
+    private void OnModelChanged(object? sender, EventArgs e) => _dispatcher.Post(() => _ = ReadImagesAsync());
+
+    /// <summary>Whether the current model can view images, for the mark on a picture with no text.</summary>
+    private async Task ReadImagesAsync()
     {
-        if (e.PropertyName == nameof(ModelConnectionNote.RefusesPictures))
+        bool sees;
+        try
         {
-            foreach (var quote in Quotes)
-            {
-                quote.ModelRefusesPictures = ModelNote.RefusesPictures;
-            }
+            sees = await _models.ActiveModelHasAsync(ModelCapability.ImageInput, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // A mark: when the settings cannot be read, sending says what is wrong.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+            sees = true;
         }
 
-        SendCommand.NotifyCanExecuteChanged();
+        if (_disposed)
+        {
+            return;
+        }
+
+        _seesImages = sees;
+        foreach (var quote in Quotes)
+        {
+            quote.ModelSeesImages = sees;
+        }
     }
 
     // Raised on whichever thread finished the save.

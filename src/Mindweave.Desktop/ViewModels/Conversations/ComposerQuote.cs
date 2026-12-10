@@ -65,16 +65,15 @@ public sealed partial class ComposerQuote : ViewModelBase
     public bool IsNoteFull => Note.Length >= QuoteBlock.MaxNote;
 
     /// <summary>
-    /// A model is connected and it cannot view images (<see cref="ModelConnectionNote.ModelRefusesPictures"/>). The list
-    /// holding the quote sets it, and leaves it off while it does not know and while no model is connected (requirements
-    /// §10.11.1: only a picture with no text, for a model that cannot view images, is marked).
+    /// The current model can view images; the list holding the quote sets it, and leaves it on while it does not know
+    /// (requirements §10.11.1: only a picture with no text, for a model that cannot view images, is marked).
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NotSendableReason), nameof(IsNotSendable))]
-    public partial bool ModelRefusesPictures { get; set; }
+    public partial bool ModelSeesImages { get; set; } = true;
 
     /// <summary>Why the quote cannot go to the current model: a picture with no recognized text it cannot view. Null otherwise.</summary>
-    public string? NotSendableReason => IsPicture && string.IsNullOrWhiteSpace(_quote.Text) && ModelRefusesPictures ? UiText.PictureNotSendable : null;
+    public string? NotSendableReason => IsPicture && string.IsNullOrWhiteSpace(_quote.Text) && !ModelSeesImages ? UiText.PictureNotSendable : null;
 
     public bool IsNotSendable => NotSendableReason is not null;
 
