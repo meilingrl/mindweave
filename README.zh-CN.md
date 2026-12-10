@@ -25,7 +25,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 | [详细设计就绪审查](docs/reviews/claude-design-readiness-20261024-172436/README.md) | 2026-10-24 的独立审查：问题分级、v1–v4 版本、项目所有者决定记录，以及[详细设计交接](docs/reviews/claude-design-readiness-20261024-172436/detailed-design-handoff.md)；v4 已写回现行需求与架构，交接不是开发授权 |
 | [独立设计复审](docs/reviews/review-20261023-023314-sgt/README.md) | 继续分层导航：冻结的五轮报告、版本，以及 D1–D8 讨论的来源；后来确认的调整以现行需求与架构为准 |
 
-审查材料的迁移说明与旧路径解释，见仓库内的 `docs/reviews/README.md`。产品代码在 `src/`，测试在 `tests/`，构建与打包脚本在 `scripts/`；原型另行保留。
+产品代码在 `src/`，测试在 `tests/`，构建与打包脚本在 `scripts/`；原型另行保留。
 
 需求与架构各按职责维护，避免互相复制完整细节。历史记录保留当时的结论；旧的“待定”不覆盖后来的决定。发现冲突时，回查明确的决定，不自行扩大范围。
 
@@ -39,6 +39,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 | [LiveMarkdown 组件小样](prototypes/livemarkdown-chat/README.md) | 跨段选区、来源锚点校验、重排与追加的独立验证 |
 | [API 兼容探针](prototypes/responses-compat/README.md) | Responses、Chat Completions 与 Messages 的小规模协议验证记录：前两者通过，Messages 受阻、兼容性未定；不存密钥 |
 | [图标风格](prototypes/icon-style/README.md)、[正文排版](prototypes/text-spacing/README.md)（英文）、[分子布局](prototypes/molecule-layout/README.md)（英文） | 项目所有者评判图标、回答排版与“空间”视图时所依据的原型 |
+| [应用图标](prototypes/app-icon/README.md)（英文）、[分享页面](prototypes/share-page/README.md)（英文） | 项目所有者选定的视觉基准：应用图标，以及分享文件在浏览器中显示的页面 |
 | [总结网络交互样例](prototypes/network-layout/README.md) | 保留为布局浏览、拖动牵引与悬停吸引的交互参考 |
 
 原型通过，不等于正式产品、全部平台或课程验收通过，也不证明隔几天再回来看的价值。暂不继续扩展这些样例；默认也不沿样例直接开发产品。

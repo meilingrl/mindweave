@@ -19,7 +19,7 @@ macOS is the main platform for development and use. Windows 11 x64 is the second
 | [Detailed-design readiness review](docs/reviews/claude-design-readiness-20261024-172436/README.md) | Independent review of 2026-10-24: issue grading, versions v1–v4, the record of the owner's decisions, and the [detailed-design handoff](docs/reviews/claude-design-readiness-20261024-172436/detailed-design-handoff.md); v4 has been written back into the current requirements and architecture, and the handoff is not an authorization to develop |
 | [Independent design review](docs/reviews/review-20261023-023314-sgt/README.md) | Continues the layered navigation: the frozen five rounds of reports, versions, and the sources of the D1–D8 discussions; adjustments confirmed later follow the current requirements and architecture |
 
-Notes on the migration of the review materials and on old paths are in `docs/reviews/README.md` in the repository. Product code is in `src/`, tests are in `tests/`, and build and packaging scripts are in `scripts/`; prototypes are kept separately.
+Product code is in `src/`, tests are in `tests/`, and build and packaging scripts are in `scripts/`; prototypes are kept separately.
 
 Requirements and architecture are each maintained by their own responsibility and avoid copying each other's full details. Historical records keep the conclusions of their time; an old "to be decided" does not override a later decision. When a conflict is found, go back to the explicit decision, and do not widen the scope on your own.
 
@@ -33,6 +33,7 @@ Only the entry points are listed here, not their internal lists. Usage, versions
 | [LiveMarkdown component sample](prototypes/livemarkdown-chat/README.md) | Independent verification of selections across paragraphs, anchor checking, re-layout, and appending |
 | [API compatibility probe](prototypes/responses-compat/README.md) | Record of small-scale protocol checks for Responses, Chat Completions and Messages; stores no keys |
 | [Icon style](prototypes/icon-style/README.md), [text spacing](prototypes/text-spacing/README.md), [molecule layout](prototypes/molecule-layout/README.md) | What the owner judged the icons, the answer typography and the spatial view from |
+| [App icon](prototypes/app-icon/README.md), [shared page](prototypes/share-page/README.md) | The visual baselines the owner chose: the app's icon, and the page a shared file shows in a browser |
 | [Summary network interaction sample](prototypes/network-layout/README.md) | Kept as an interaction reference for layout browsing, drag pulling, and hover attraction |
 
 A prototype passing does not mean that the official product, all platforms, or the course acceptance has passed, and it does not prove the value of delayed review. The samples are not being extended for now, and the product is not developed directly along the samples by default.
