@@ -200,9 +200,10 @@ public sealed class QuoteFlowTests : IDisposable
     }
 
     /// <summary>
-    /// Health 1.0 P2-2: a quote's anchor has no size check on the way in, while the readers refuse an anchor over
-    /// <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. A sent question must not make the manual backup unreadable: the
-    /// quote travels with its text and its answer, without the anchor.
+    /// Health 1.0 P2-2: a quote's anchor has no size check on the way in, and the readers of 0.9.1 and before refuse a whole file
+    /// for one anchor over <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. A sent question must not make the manual
+    /// backup unreadable to them: the quote is written with its text and its answer, without the anchor. The written document is
+    /// checked, since this version's reader reads such an anchor as none whether or not it was written.
     /// </summary>
     [Fact]
     public async Task A_quote_with_a_long_anchor_does_not_make_the_manual_backup_unreadable()
@@ -214,16 +215,20 @@ public sealed class QuoteFlowTests : IDisposable
             Passage = new QuotedPassage(answer.Id, 0, new string('x', Core.Branches.BranchRules.MaxAnchorLength + 1), 1, "test-profile"),
         };
         await AskAsync(h, id, new Question("Why [1]?") { Quotes = [quote] }, "Because of carts.");
-        var backups = ManualBackupFlowTests.Backups(h, Infrastructure.ManualBackup.ManualBackupReader.ReadBackAsync);
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
         var path = Path.Combine(_dir, "long.mwbackup");
 
-        var saved = await backups.SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        var saved = await ManualBackupFlowTests.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
 
         Assert.True(saved.NotReadBack is null, $"{saved.NotReadBack}: {saved.ReadBackReason}");
-        var read = await new Infrastructure.ManualBackup.ManualBackupReader().ReadAsync(path, Ct);
-        var kept = read.File!.Workspaces.SelectMany(w => w.Conversations).SelectMany(c => c.Content?.Messages ?? []).SelectMany(m => m.Stored?.Blocks ?? []).OfType<QuoteBlock>().Single();
-        Assert.Equal(("a gauge of 1435 mm", answer.Id, ""), (kept.Text, kept.Passage!.Message, kept.Passage.AnchorJson));
+        using var document = JsonDocument.Parse(ManualBackupImportFlowTests.Document(path, h.Workspace));
+        var written = document.RootElement.GetProperty("conversations").EnumerateArray()
+            .SelectMany(c => c.GetProperty("messages").EnumerateArray()).SelectMany(m => m.GetProperty("blocks").EnumerateArray())
+            .Single(b => b.GetProperty("type").GetString() == "quote");
+        var passage = written.GetProperty("passage");
+        Assert.Equal(
+            ("a gauge of 1435 mm", answer.Id.ToString(), ""),
+            (written.GetProperty("text").GetString(), passage.GetProperty("message").GetString(), passage.GetProperty("anchor").GetProperty("data").GetString()));
     }
 
     /// <summary>D-054: the quotes in a conversation's input box survive quitting, in order, with their notes and passages.</summary>

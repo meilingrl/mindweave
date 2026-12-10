@@ -144,8 +144,9 @@ public sealed class SharedContentReaderTests : IDisposable
 
     /// <summary>
     /// Versions 0.7.5 to 0.9.1 wrote a quote's passage anchor whole, however long; the writer now leaves one over the limit out
-    /// (health 1.0 P2-2). A share made by them is read: the quote keeps its text and its answer, without the anchor. A branch's
-    /// anchor keeps the limit (<see cref="What_is_over_the_apps_limits_is_damaged"/>).
+    /// (health 1.0 P2-2). A share made by them is read: the quote keeps its text and its answer, without the anchor. The manual
+    /// backup reads a quote's passage through the same <c>ExchangeJson</c> code, so this test stands for both readers. A
+    /// branch's anchor keeps the limit (<see cref="What_is_over_the_apps_limits_is_damaged"/>).
     /// </summary>
     [Fact]
     public async Task A_quote_whose_anchor_is_over_the_limit_is_read_without_it()
