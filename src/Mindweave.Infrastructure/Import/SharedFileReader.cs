@@ -158,7 +158,7 @@ public sealed class SharedFileReader : ISharedFileReader
             {
                 Note = withContent && l.TryGetProperty("note", out var note) ? Name(note) : null,
             })]);
-        return ImportRules.IsSound(document) ? SharedFileReading.Of(document) : SharedFileReading.Refused(ImportRefusal.Damaged, "the document breaks a rule of ImportRules.IsSound");
+        return ImportRules.IsSound(document) ? SharedFileReading.Of(ExchangeRules.CoverageWithinMessages(document)) : SharedFileReading.Refused(ImportRefusal.Damaged, "the document breaks a rule of ImportRules.IsSound");
     }
 
     private static ExchangeConversation Conversation(JsonElement conversation, bool withContent)

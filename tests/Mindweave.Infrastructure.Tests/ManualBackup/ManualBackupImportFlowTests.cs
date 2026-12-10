@@ -148,6 +148,37 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
     }
 
+    /// <summary>
+    /// Review of 2026-12-08, import-0.6.18-7: a version's coverage, and each branch's, never names a message the package does not hold for
+    /// that conversation, here too where the branch gains nothing, so what is asked here later is shown as later content.
+    /// </summary>
+    [Fact]
+    public async Task A_summary_never_covers_past_the_messages_its_file_holds()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (root, answer) = await a.RootWithAnswerAsync("How did trains begin?");
+        var branch = await a.BranchAsync(root, answer, "trains");
+        await a.AskAsync(branch, "Who built the first?");
+        await using var b = await ChatHarness.StartAsync();
+        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "before")), Ct);
+        Assert.True((await a.SummaryService.SummarizeAsync(root, Application.Summaries.SummaryScope.WithBranches, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await a.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
+        var package = await SaveAsync(a, "a");
+        Rewrite(package, ManualBackupPackage.DocumentEntry(a.Workspace), bytes => Edited(bytes, json =>
+        {
+            var version = json["conversations"]!.AsArray().Single(c => c!["summary_history"] is not null)!["summary_history"]!["versions"]![0]!;
+            version["to_seq"] = 1000;
+            version["branches"]![0]!["to_seq"] = 1000;
+        }));
+
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, package), Ct)).Status);
+
+        var arrived = (await b.SummaryService.ForConversationAsync(root, Ct))!;
+        Assert.Equal((1, 1), (arrived.Current.ToSeq, Assert.Single((await b.SummaryService.GetAsync(arrived.Node.Id, Ct))!.Current.Branches).ToSeq));
+        await b.AskAsync(branch, "And then?");
+        Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
+    }
+
     /// <summary>A question taken back (D-061) travels with its mark, and its time; saved again, the document is as it was.</summary>
     [Fact]
     public async Task A_question_taken_back_arrives_still_taken_back()

@@ -4,8 +4,8 @@ namespace Mindweave.Application.Exchange;
 
 /// <summary>
 /// The rules a share and a manual backup have in common when they are brought in (health check C4-3): the order in which a
-/// document's conversations are taken, what may arrive among the numbers a conversation already has, and where a branch
-/// may leave from. <see cref="Import.ImportRules"/> and <see cref="ManualBackup.ManualBackupImportRules"/> keep only how each
+/// document's conversations are taken, what may arrive among the numbers a conversation already has, how far a summary
+/// covers, and where a branch may leave from. <see cref="Import.ImportRules"/> and <see cref="ManualBackup.ManualBackupImportRules"/> keep only how each
 /// kind compares with the store.
 /// </summary>
 public static class ExchangeRules
@@ -51,6 +51,47 @@ public static class ExchangeRules
         var last = here.Count > 0 ? here.Max(m => m.Seq) : int.MinValue;
         var merged = here.Select(m => (m.Seq, m.Role, IsNew: false)).Concat(coming.Select(m => (m.Seq, m.Role, IsNew: true))).OrderBy(m => m.Seq).ToList();
         return merged.Zip(merged.Skip(1)).All(p => !p.First.IsNew || p.First.Seq > last || (p.First.Role == MessageRole.Assistant && p.Second.Role == MessageRole.Assistant));
+    }
+
+    /// <summary>
+    /// The document with every summary's coverage within the messages it holds (review of 2026-12-08, import-0.6.18-7): a version, and
+    /// each branch it covers, ends at most at the last message the document holds for that conversation, or at the first
+    /// number when it holds none. A share leaves out a question taken back and an attempt without text (D-061) that a summary
+    /// may have read, so an honest summary can end past the last message shared; a number past every message would hide the
+    /// later content another file adds. The readers keep it so, before a join renumbers anything. A branch the document does
+    /// not hold keeps its number: nothing in the document bounds it.
+    /// </summary>
+    public static ExchangeDocument CoverageWithinMessages(ExchangeDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var last = new Dictionary<ConversationId, int>();
+        foreach (var conversation in document.Conversations)
+        {
+            if (conversation.Content is { } content)
+            {
+                last.TryAdd(conversation.Id, content.Messages.Select(m => m.Seq).DefaultIfEmpty(0).Max());
+            }
+        }
+
+        int Within(ConversationId conversation, int toSeq) => last.TryGetValue(conversation, out var end) ? Math.Min(toSeq, end) : toSeq;
+        return document with
+        {
+            Conversations = [.. document.Conversations.Select(c => c.Content is not { } content || (content.Summary is null && content.History is null) ? c : c with
+            {
+                Content = content with
+                {
+                    Summary = content.Summary is { } summary ? summary with { ToSeq = Within(c.Id, summary.ToSeq) } : null,
+                    History = content.History is { } history ? history with
+                    {
+                        Versions = [.. history.Versions.Select(v => v with
+                        {
+                            ToSeq = Within(c.Id, v.ToSeq),
+                            Branches = [.. v.Branches.Select(b => b.ToSeq is { } to ? b with { ToSeq = Within(b.Conversation, to) } : b)],
+                        })],
+                    } : null,
+                },
+            })],
+        };
     }
 
     /// <summary>

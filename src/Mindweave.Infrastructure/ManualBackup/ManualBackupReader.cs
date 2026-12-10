@@ -169,6 +169,8 @@ public sealed class ManualBackupReader : IManualBackupReader
             return ManualBackupReading.Refused(ImportRefusal.Damaged, "the documents break a rule of ManualBackupImportRules.IsSound");
         }
 
+        documents = [.. documents.Select(ExchangeRules.CoverageWithinMessages)];
+
         // Every original against its hash; one that does not match is as good as missing (§6).
         var originals = new HashSet<ContentHash>();
         var mismatched = 0;

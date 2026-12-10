@@ -99,6 +99,7 @@ A name from the file is stored as a title the user did not write (the automatic 
 - A conversation without a summary gains the file's version as its current one.
 - A conversation with a summary gains a version it lacks as a further saved version; the current one does not change (I2). This includes a received conversation the user summarized themselves.
 - A version the store has is left as it is. Everything arrives unread.
+- A version covers at most up to the last message the file holds for its conversation (review of 2026-12-08, built 2026-12-10). A share leaves out a question taken back and an attempt without text, which the summary may have read, so an honest file can say more; a number past every message would hide the later content a newer file brings. The reader keeps the number so, as a manual backup's reader does ([sharing-backup.md](sharing-backup.md), 3b item 6).
 
 **Summary links** between two conversations are added when both have summaries here and no link joins them yet; notes come with a share with content.
 

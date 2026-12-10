@@ -564,6 +564,45 @@ public sealed class ImportContentFlowTests : IDisposable
         Assert.Equal([h.Workspace], linked);
     }
 
+    /// <summary>
+    /// Review of 2026-12-08, import-0.6.18-7: a summary's coverage never names a message the file does not hold for its conversation, so
+    /// the content a later file adds is shown as later. A share leaves out a question taken back and an attempt without text
+    /// (D-061) that a summary may have read, so an honest summary can cover past the last message shared: it imports too.
+    /// </summary>
+    [Fact]
+    public async Task A_summary_never_covers_past_the_messages_its_file_holds()
+    {
+        await using var sharer = await ChatHarness.StartAsync();
+        sharer.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 20);
+        var root = await StartAsync(sharer, "How did trains begin?", "With steam engines on rails.");
+        await SummarizeAsync(sharer, root.Conversation, "Title: Trains\n\nFrom steam on.");
+        await AskAsync(sharer, root.Conversation, "And then?", "Electricity.");
+        var first = await ShareAsync(sharer, root.Conversation);
+        var crafted = first with { Conversations = [first.Conversations[0].With(first.Conversations[0].Content!.Summary! with { ToSeq = 1000 })] };
+
+        await using var h = await ChatHarness.StartAsync();
+        async Task<(int, bool)> CoverageAsync(ConversationId id) =>
+            (await h.SummaryNodes.ForConversationAsync(id, Ct)) is { } summary ? (summary.Current.ToSeq, summary.Markers.HasLaterContent) : default;
+        Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, crafted)).Status);
+        Assert.Equal((3, false), await CoverageAsync(root.Conversation));
+        await AskAsync(sharer, root.Conversation, "And today?", "Faster than ever.");
+        await ImportAsync(h, await ShareAsync(sharer, root.Conversation));
+        Assert.Equal((3, true), await CoverageAsync(root.Conversation));
+
+        // The summary read a failed attempt without text, then its question was taken back: the share holds neither.
+        var other = await StartAsync(sharer, "Who built the first engine?", "Newcomen did.");
+        sharer.Client.Fail(GenerationErrorKind.Network);
+        var failed = await sharer.Conversations.AskAsync(other.Conversation, "When?", Ct);
+        await sharer.WaitForAnswerAsync(failed.Answer!.Value);
+        await SummarizeAsync(sharer, other.Conversation, "Title: Engines\n\nNewcomen's.");
+        await sharer.Store.TakeBackAsync(other.Conversation, (await sharer.Store.GetMessagesAsync(other.Conversation, Ct))[^2].Id, DateTimeOffset.UtcNow, null, Ct);
+        var honest = await ShareAsync(sharer, other.Conversation);
+        Assert.Equal((1, 3), (honest.Conversations[0].Content!.Messages[^1].Seq, honest.Conversations[0].Content!.Summary!.ToSeq));
+
+        Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, honest)).Status);
+        Assert.Equal((1, false), await CoverageAsync(other.Conversation));
+    }
+
     /// <summary>The statistics are of what the user did here: a received question is not one they asked.</summary>
     [Fact]
     public async Task Received_questions_are_not_counted_as_the_users()

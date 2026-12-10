@@ -33,7 +33,7 @@ public sealed class SharedContentReaderTests : IDisposable
 
     private static readonly ExchangeMessage Earlier = SharedParts.Answer(1, "Earlier.", MessageState.Failed) with { Id = Id(3), ReplacedBy = Told.Id };
 
-    private static readonly ExchangeConversation Root = SharedParts.Conversation(null, "Trains", null, Asked, Earlier, Told).With(SharedParts.Summary("Trains", 7));
+    private static readonly ExchangeConversation Root = SharedParts.Conversation(null, "Trains", null, Asked, Earlier, Told).With(SharedParts.Summary("Trains", 3));
     private static readonly ExchangeConversation Branch = SharedParts.Conversation(Root, null, new(Earlier.Id, "Earlier", new(0, 12), new(1, "livemarkdown-2.5.1/cjk-emphasis-1", "{\"v\":1}")), SharedParts.Question(0, "Branch?"), SharedParts.Answer(1, "Yes.", MessageState.Stopped));
     private static readonly ExchangeConversation Continued = SharedParts.Conversation(Root, "Mine", new(Told.Id, null, null, null), SharedParts.Question(0, "More?"));
     private static readonly ExchangeConversation Empty = SharedParts.Conversation(Branch, "Empty", null);
@@ -93,8 +93,8 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"quote\":\"Earlier\"", "\"quote\":7" },
         { "\"offset\":12", "\"offset\":-1" },
         { "\"block\":0", "\"block\":\"0\"" },
-        { "\"to_seq\":7", "\"to_seq\":-1" },
-        { "\"to_seq\":7", "\"upto\":7" },
+        { "\"to_seq\":3", "\"to_seq\":-1" },
+        { "\"to_seq\":3", "\"upto\":3" },
         { "\"body\":\"The text of Trains\"", "\"body\":\"\"" },
         { "\"title\":\"Trains\"", "\"title\":\"\\u0007\"" },
         { "\"note\":\"关联\"", "\"note\":\"more than sixteen characters\"" },
