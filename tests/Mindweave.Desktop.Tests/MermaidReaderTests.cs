@@ -55,6 +55,7 @@ public class MermaidReaderTests
     [Theory]
     [InlineData("A --> B", "Solid", "None", "Arrow", 1)]
     [InlineData("A --- B", "Solid", "None", "None", 1)]
+    [InlineData("A -- t --- B", "Solid", "None", "None", 1)]
     [InlineData("A ---> B", "Solid", "None", "Arrow", 2)]
     [InlineData("A ==> B", "Thick", "None", "Arrow", 1)]
     [InlineData("A -.-> B", "Dotted", "None", "Arrow", 1)]

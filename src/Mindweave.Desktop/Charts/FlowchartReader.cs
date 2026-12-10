@@ -380,12 +380,13 @@ internal static partial class FlowchartReader
             if (scan.Match(TextLink()) is not null)
             {
                 var m = scan.LastMatch!;
-                var close = m.Groups["close"].Value;
+                var kind = KindOf(m.Groups["open"].Value);
+                var end = m.Groups["e"].Value;
                 link = new Link(
-                    KindOf(m.Groups["open"].Value),
+                    kind,
                     EndOf(m.Groups["s"].Value),
-                    EndOf(m.Groups["e"].Value),
-                    Math.Max(1, close.Count(c => c is '-' or '=' or '.') - 1),
+                    EndOf(end),
+                    LengthOf(kind, m.Groups["close"].Value, end),
                     MermaidText.Label(m.Groups["t"].Value));
             }
             else if (scan.Match(PlainLink()) is not null)
@@ -394,13 +395,7 @@ internal static partial class FlowchartReader
                 var body = m.Groups["b"].Value;
                 var end = m.Groups["e"].Value;
                 var kind = KindOf(body);
-                var length = kind switch
-                {
-                    LineKind.Dotted => body.Count(c => c == '.'),
-                    LineKind.Invisible => body.Length - 2,
-                    _ => body.Length - (end.Length > 0 ? 1 : 2),
-                };
-                link = new Link(kind, EndOf(m.Groups["s"].Value), EndOf(end), Math.Max(1, length), null);
+                link = new Link(kind, EndOf(m.Groups["s"].Value), EndOf(end), LengthOf(kind, body, end), null);
             }
             else
             {
@@ -423,6 +418,18 @@ internal static partial class FlowchartReader
 
             return link;
         }
+
+        /// <summary>
+        /// A link's length from its line, the closing line of a labelled link included, as Mermaid reads it:
+        /// a dotted link counts its dots; any other counts its marks less one, and less one more without an end mark,
+        /// so <c>---</c> and <c>-- t ---</c> are 1 as <c>--&gt;</c> is.
+        /// </summary>
+        private static int LengthOf(LineKind kind, string line, string end) => Math.Max(1, kind switch
+        {
+            LineKind.Dotted => line.Count(c => c == '.'),
+            LineKind.Invisible => line.Length - 2,
+            _ => line.Length - (end.Length > 0 ? 1 : 2),
+        });
 
         private static LineKind KindOf(string body) => body switch
         {
