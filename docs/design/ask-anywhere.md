@@ -176,6 +176,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 | The quotes and the prompt exceed the context capacity | The user is asked to remove or shorten quotes; nothing is truncated silently (D7) |
 | No model is configured | Quotes are kept; Send is off with the reason |
 | The target conversation was deleted or archived meanwhile | The target returns to a new exploration |
+| The workspace a waiting picture was kept in is deleted | The delete dialog counts the picture among what goes, also when its quote waits in the menu-bar item or in a question of another workspace. The picture goes with the workspace, and the menu-bar list, a question on screen and a draft not on screen let its quote go. If that check fails, the failure is logged, the delete still stands, and Send refuses the quote as missing |
 | Saving fails | The quote is not kept and the box says so; the selection stays in the other application |
 | The selection, a picture's recognized text or the note is over a quote's limit (20,000 characters; 2,000 for a note) | The box says, before Return, that only the first part is kept; Return keeps that part. Text recognized after Return that is over the limit keeps nothing yet: the box says so, and the next Return keeps the first part. The panel's note field takes no more than the limit and says so once a note reaches it |
 
