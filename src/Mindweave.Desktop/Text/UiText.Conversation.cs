@@ -1,5 +1,6 @@
 using System.Globalization;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Quotes;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
@@ -52,9 +53,12 @@ public static partial class UiText
     /// <summary>A quote shown in a sent question: its number and, for a passage of an answer, where it leads.</summary>
     public static string QuoteNoteLine(string note) => T($"Note: {note}", $"批注：{note}");
 
-    /// <summary>Where a quote from outside came from (requirements §10.11.1): the application, and its window when it has a title.</summary>
-    public static string QuoteSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
-        ? T($"From {from.Application}, “{window}”", $"来自 {from.Application}，“{window}”")
+    /// <summary>
+    /// Where a quote from outside came from (requirements §10.11.1): the application, and its window when it has a title. A
+    /// source that names no application is a screen picture's, also when a share carried the picture as its text alone.
+    /// </summary>
+    public static string QuoteSourceLine(QuoteSource from) => QuoteSources.NamesNoApplication(from) ? PictureSourceLine(from)
+        : from.Window is { } window ? T($"From {from.Application}, “{window}”", $"来自 {from.Application}，“{window}”")
         : T($"From {from.Application}", $"来自 {from.Application}");
 
     public static string GoToQuotedPassage => T("Go to the quoted passage", "转到引用的段落");

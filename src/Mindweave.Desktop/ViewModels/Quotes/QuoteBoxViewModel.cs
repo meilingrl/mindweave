@@ -40,7 +40,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     public const int ShownLength = 600;
 
     private readonly string? _text;
-    private readonly QuoteSource? _from;
+    private QuoteSource? _from;
     private readonly IPendingQuotes? _quotes;
     private readonly Action? _askToAllow;
     private readonly Action? _openSystemSettings;
@@ -74,7 +74,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
     }
 
     private QuoteBoxViewModel(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
-        : this(QuoteBoxKind.Picture, null, from)
+        : this(QuoteBoxKind.Picture, null, from ?? QuoteSources.Screen)
     {
         _picture = picture;
         _recognition = recognition;
@@ -93,7 +93,8 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
 
     /// <summary>
     /// The box for a picture taken from the screen: shown at once, with its text once recognized. Return keeps it in
-    /// <paramref name="workspace"/> (the one in use), after the recognition has finished.
+    /// <paramref name="workspace"/> (the one in use), after the recognition has finished, with the application and window
+    /// that were in front (<paramref name="from"/>) unless the user clears them first; with none, as from the screen.
     /// </summary>
     public static QuoteBoxViewModel ForPicture(byte[] picture, Task<string> recognition, QuoteSource? from, WorkspaceId workspace, IPendingQuotes quotes)
     {
@@ -151,6 +152,12 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
 
     public string? SourceLine => _from is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;
 
+    /// <summary>
+    /// A picture names the application and window that were in front, which the rectangle need not cover; the user can clear
+    /// them before keeping (requirements §10.11.1).
+    /// </summary>
+    public bool CanClearSource => IsPicture && _from is { } from && !QuoteSources.NamesNoApplication(from);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CutNotice))]
     public partial string Note { get; set; } = string.Empty;
@@ -199,7 +206,7 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
                 return;
             }
 
-            outcome = await _quotes!.AddPictureAsync(_workspace, _picture!, RecognizedText, _from ?? Unnamed, Note, CancellationToken.None);
+            outcome = await _quotes!.AddPictureAsync(_workspace, _picture!, RecognizedText, _from!, Note, CancellationToken.None);
         }
         else
         {
@@ -219,6 +226,18 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
             default:
                 Message = IsPicture ? UiText.PictureNotSaved : UiText.QuoteNotSaved;
                 break;
+        }
+    }
+
+    /// <summary>The picture is kept as from the screen, with no application or window.</summary>
+    [RelayCommand]
+    private void ClearSource()
+    {
+        if (CanClearSource)
+        {
+            _from = QuoteSources.Screen;
+            OnPropertyChanged(nameof(SourceLine));
+            OnPropertyChanged(nameof(CanClearSource));
         }
     }
 
@@ -244,9 +263,6 @@ public sealed partial class QuoteBoxViewModel : ViewModelBase
         RectangleWanted?.Invoke(this, EventArgs.Empty);
         Closed?.Invoke(this, false);
     }
-
-    /// <summary>A picture from an application with no name (the desktop, a system overlay) still says it is from the screen.</summary>
-    private static QuoteSource Unnamed => new(UiText.ScreenSourceName, null);
 
     /// <summary>The recognized text; empty when recognition was stopped or failed (the picture is kept without text).</summary>
     private async Task<string> RecognizedAsync()

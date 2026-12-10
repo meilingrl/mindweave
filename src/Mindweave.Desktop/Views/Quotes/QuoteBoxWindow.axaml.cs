@@ -68,6 +68,9 @@ public sealed partial class QuoteBoxWindow : Window
         }
     }
 
+    /// <summary>After the application and window are cleared, the keyboard goes back to the note.</summary>
+    private void OnClearSource(object? sender, RoutedEventArgs e) => QuoteBoxNote.Focus();
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
         if (DataContext is not QuoteBoxViewModel box)

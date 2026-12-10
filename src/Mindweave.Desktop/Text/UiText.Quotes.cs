@@ -44,11 +44,19 @@ public static partial class UiText
     // A picture of the screen (when no selected text could be read)
     public static string PictureRecognizing => T("Recognizing text…", "正在识别文字…");
     public static string PictureNoText => T("No text was recognized in the picture.", "图片中没有识别出文字。");
-    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
-        ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
+    /// <summary>
+    /// Where a picture came from: the application and window that were in front, unless it names none (the screen, or the
+    /// clipboard for a pasted one; <see cref="QuoteSources"/>), in the language of the moment whatever it was kept in.
+    /// </summary>
+    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => QuoteSources.IsScreen(from) ? T("Screen picture", "屏幕图片")
+        : QuoteSources.IsClipboard(from) ? T("Screen picture from the clipboard", "屏幕图片，来自 剪贴板")
+        : from.Window is { } window ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
         : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
     public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
-    public static string ScreenSourceName => T("the screen", "屏幕");
+    public static string ClearPictureSource => T("Clear app and window", "清除应用和窗口");
+    public static string ClearPictureSourceHint => T(
+        "The rectangle may not be over this window. Cleared, the picture is kept as a screen picture.",
+        "截取的区域不一定在这个窗口上。清除后，图片作为屏幕图片保留。");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
         "这张图片无法保存，没有保留。");
@@ -109,8 +117,6 @@ public static partial class UiText
     public static string QuotePanelEmpty(Shortcut shortcut) => T(
         $"No quotes are waiting. Select text in any app and press {ShortcutText(shortcut)}, or paste a screenshot here.",
         $"没有等待中的引用。在任意应用中选中文字后按 {ShortcutText(shortcut)}，或在这里粘贴截图。");
-    /// <summary>Where a pasted screenshot came from, as its source line reads it: "Screen picture from the clipboard".</summary>
-    public static string PastedSourceName => T("the clipboard", "剪贴板");
     public static string QuoteTargetLabel => T("Ask in", "提问到");
     public static string QuoteTargetNew(string workspace) => T($"A new exploration in {workspace}", $"“{workspace}”中的新探索");
     public static string QuoteTargetOpen(string conversation) => T($"The open conversation: {conversation}", $"当前打开的会话：{conversation}");
