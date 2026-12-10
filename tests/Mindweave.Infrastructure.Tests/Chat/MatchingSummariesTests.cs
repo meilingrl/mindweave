@@ -291,6 +291,30 @@ public class MatchingSummariesTests
     }
 
     /// <summary>
+    /// The words of summary bodies are kept by version (V13), so a summary edited after a search is searched by its new words,
+    /// not its old ones.
+    /// </summary>
+    [Fact]
+    public async Task A_summary_edited_after_a_search_is_searched_by_its_new_words()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var edited = await SummarizedAsync(h, "读书笔记", "斯蒂芬森的火箭号在雨山试验中胜出，证明蒸汽机车可以牵引列车。");
+        await SummarizedAsync(h, "受电弓", "受电弓把碳滑板压在接触线上，从接触网取电。");
+        await SummarizedAsync(h, "无砟轨道", "无砟轨道把钢轨固定在混凝土轨道板上，平顺性好，维护少。");
+        var matching = h.Get<MatchingSummaries>();
+        const string Old = "斯蒂芬森的火箭号为什么能赢？"; // three words of the first body
+        const string New = "牛顿三大定律是什么？"; // three words of the edited body
+        Assert.Equal(["读书笔记"], (await matching.MatchesAsync(h.Workspace, Old, [], Ct)).Select(m => m.Title));
+        Assert.Empty(await matching.MatchesAsync(h.Workspace, New, [], Ct));
+
+        var entry = (await h.SummaryService.ForConversationAsync(edited, Ct))!;
+        Assert.NotNull(await h.SummaryNodes.SaveEditAsync(entry.Node.Id, entry.Current.Id, "读书笔记", "牛顿的三大定律描述了力与运动的关系。", DateTimeOffset.UtcNow, Ct));
+
+        Assert.Equal(["读书笔记"], (await matching.MatchesAsync(h.Workspace, New, [], Ct)).Select(m => m.Title));
+        Assert.Empty(await matching.MatchesAsync(h.Workspace, Old, [], Ct));
+    }
+
+    /// <summary>
     /// The words kept of summary bodies are shared within the workspace's own cache, not in the process's intern pool, so they
     /// go when the cache lets them go (V13 after review).
     /// </summary>
