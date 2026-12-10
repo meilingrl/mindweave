@@ -166,14 +166,15 @@ public sealed partial class GenerationRequests
     /// output is never used. Returns the text, or null with the reason. The request is recorded for its task, or, for a
     /// request without a task row (<see cref="TransientWork"/>), for <paramref name="attribution"/>: without either,
     /// <paramref name="record"/> false, nothing is recorded. Background work that a reasoning model cut off before writing
-    /// anything is sent once more with more room when the window has it (<see cref="ReasoningRoom"/>), unless
-    /// <paramref name="moreRoom"/> is false: a caller that asks again itself.
+    /// anything is sent once more when the window leaves at least twice the room
+    /// (<see cref="ReasoningRoom.WorthAnotherRequest"/>), unless <paramref name="moreRoom"/> is false: a caller that asks
+    /// again itself.
     /// </summary>
     internal async Task<(string? Text, string? Problem)> RequestCompleteTextAsync(
         GenerationTaskId task, ChatRequest request, string apiKey, CancellationToken stop, bool record = true, RequestAttribution? attribution = null, string? purpose = null, bool moreRoom = true)
     {
         var (text, problem) = await AttemptCompleteTextAsync(task, request, apiKey, record, attribution, purpose, stop).ConfigureAwait(false);
-        return moreRoom && problem == ReasoningRoom.Problem && ReasoningRoom.WithMoreRoom(request) is { } larger
+        return moreRoom && problem == ReasoningRoom.Problem && ReasoningRoom.WorthAnotherRequest(request) is { } larger
             ? await AttemptCompleteTextAsync(task, larger, apiKey, record, attribution, purpose, stop).ConfigureAwait(false)
             : (text, problem);
     }

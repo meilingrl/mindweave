@@ -31,7 +31,7 @@ internal static class ReasoningRoom
     /// The request again with a larger output limit: <see cref="Factor"/> times its limit and at least the
     /// <see cref="ContextCompressor.SummaryOutputTokens"/> the summaries keep for reasoning models, within what the window
     /// leaves beside the request's input. Null when the request is not background work, has no limit, or the window leaves
-    /// no more room than it had.
+    /// no more room than it had. For a caller that asks once more in any case (compression, digests).
     /// </summary>
     internal static ChatRequest? WithMoreRoom(ChatRequest request)
     {
@@ -46,4 +46,12 @@ internal static class ReasoningRoom
         var larger = (int)Math.Min(room, Math.Max((long)limit * Factor, ContextCompressor.SummaryOutputTokens));
         return larger > limit ? request with { Model = request.Model with { MaxOutputTokens = larger } } : null;
     }
+
+    /// <summary>
+    /// <see cref="WithMoreRoom"/> for a request sent only for the room: null unless the window leaves at least twice what
+    /// the first had. Reasoning that used up the first limit would use up a little more the same way: in a 4,096 window a
+    /// title was asked again with 1,068 against its 1,024 (review of V05, 2026-12-11).
+    /// </summary>
+    internal static ChatRequest? WorthAnotherRequest(ChatRequest request) =>
+        WithMoreRoom(request) is { } larger && larger.Model.MaxOutputTokens >= 2L * request.Model.MaxOutputTokens ? larger : null;
 }

@@ -92,10 +92,33 @@ public class BackgroundReasoningTests
     }
 
     /// <summary>
+    /// A second request with barely more room than the first is cut off the same way: in Ollama's 4,096 window a title with
+    /// a long question had 1,068 against its 1,024 (review of V05, 2026-12-11). Here the window leaves about 1,500. Such a
+    /// request is sent only when the window leaves at least twice what the first had.
+    /// </summary>
+    [Fact]
+    public async Task A_title_is_not_asked_again_when_the_window_leaves_little_more_room()
+    {
+        var server = new StandInServer(answer: new string('车', 500));
+        using var http = new HttpClient(server);
+        await using var h = await ChatHarness.StartAsync(
+            client: new ChatCompletionsClient(http, new ChatClientOptions()),
+            model: new ModelSettingsInput("local", "https://fake.example/v1", "qwen3:4b", "sk-test", 4_096));
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, new string('火', 1_000), Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await ChatHarness.UntilAsync(() => h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND state NOT IN ('queued', 'running');"),
+            CancellationToken.None).Result is not null);
+
+        Assert.Equal(1_024, (int)Assert.Single(server.Titles)["max_tokens"]!);
+    }
+
+    /// <summary>
     /// A Chat Completions server whose model reasons: the first title request spends its whole limit on reasoning
     /// (<c>reasoning_content</c>, then <c>finish_reason: length</c>); every later one writes the title. Answers are written.
     /// </summary>
-    private sealed class StandInServer : HttpMessageHandler
+    private sealed class StandInServer(string answer = "斯蒂芬森造出了实用的蒸汽机车。") : HttpMessageHandler
     {
         /// <summary>The bodies of the title requests, in order.</summary>
         public ConcurrentQueue<JsonNode> Titles { get; } = new();
@@ -119,7 +142,7 @@ public class BackgroundReasoningTests
             }
             else
             {
-                stream = Delta("content", "斯蒂芬森造出了实用的蒸汽机车。") + Finish("stop");
+                stream = Delta("content", answer) + Finish("stop");
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(stream, Encoding.UTF8, "text/event-stream") };
