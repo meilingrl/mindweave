@@ -2,18 +2,20 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Models;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Ai;
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
 /// <summary>
 /// Local finding 1 (local servers review, 2026-12-10): a local reasoning model spent a title request's whole output limit on
 /// reasoning and came back cut off with no text, so the conversation stayed without a title. A request of the app's own that
-/// ends so is sent once more with a larger limit, within what the window leaves. Here through the real Chat Completions
-/// adapter, against a stand-in server.
+/// ends so is sent once more with a larger limit, within what the window leaves. The title goes through the real Chat
+/// Completions adapter, against a stand-in server.
 /// </summary>
 public class BackgroundReasoningTests
 {
@@ -42,6 +44,51 @@ public class BackgroundReasoningTests
         Assert.Equal(2, limits.Length);
         Assert.True(limits[1] > limits[0], $"limits {limits[0]} then {limits[1]}");
         Assert.True(limits[1] < Window, $"second limit {limits[1]} in a window of {Window}");
+    }
+
+    /// <summary>
+    /// A context summary already asks for all the room the window leaves, up to 16,384, and is asked once more after a
+    /// cut-off. Only a window that leaves more than that beside its input has room to give the second request: here 32,000,
+    /// with chunks of about 5,000. The model reasons just past the usual allowance.
+    /// </summary>
+    [Fact]
+    public async Task A_context_summary_spent_on_reasoning_is_asked_again_with_the_room_the_window_leaves()
+    {
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", 32_000));
+        h.Client.Reply(new string('史', 5_000));
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        for (var i = 1; i < 5; i++)
+        {
+            h.Client.Reply(new string('史', 5_000));
+            await h.AskAsync(sent.Conversation, $"问题 {i}");
+        }
+
+        Assert.Equal(0, h.Client.Requests.Count(FakeChatClient.IsSummary));
+        h.Client.ContextSummaries.ReasoningTokens = ContextCompressor.SummaryOutputTokens + 1;
+
+        var answer = await h.AskAsync(sent.Conversation, "最后的问题");
+
+        Assert.Equal(MessageState.Complete, answer.State);
+        Assert.NotEmpty(await h.Summaries.ListAsync([sent.Conversation], Ct));
+    }
+
+    /// <summary>
+    /// An attachment digest asks, like a context summary, for all the room up to 16,384 and once more after a cut-off; each
+    /// segment is cut to leave that much, so the second request gains only what the window leaves beyond it.
+    /// </summary>
+    [Fact]
+    public async Task An_attachment_digest_spent_on_reasoning_is_asked_again_with_the_room_the_window_leaves()
+    {
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", 32_000));
+        var text = string.Concat(Enumerable.Range(0, 200).Select(i => $"第{i}节。" + new string('村', 195) + "\n\n"));
+        var paste = (await h.ResourceService.AttachPasteAsync(Application.Storage.DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!;
+        h.Client.ResourceSummaries.ReasoningTokens = ContextCompressor.SummaryOutputTokens + 1;
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "第41节说了什么？", [paste.Resource.Id], null, Ct);
+
+        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
+        Assert.Contains(h.Client.Requests, r => FakeChatClient.IsResourceSummary(r) && r.Model.MaxOutputTokens > ContextCompressor.SummaryOutputTokens);
     }
 
     /// <summary>
