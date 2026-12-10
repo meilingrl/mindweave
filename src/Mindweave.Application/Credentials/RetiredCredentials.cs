@@ -5,10 +5,10 @@ namespace Mindweave.Application.Credentials;
 
 /// <summary>
 /// Keys that were replaced or removed, waiting to be deleted from the system's key store: a model key once no unfinished task
-/// uses it (MW-C15), and any other key the store did not delete when its reference was dropped (health check P3-2). The list
-/// is cleaned when settings are saved, at start-up and when a task ends (D2 §2.3; until 2026-11-27 only a save cleaned it, so
-/// a key retired while a task ran stayed until the next save). Every change to the list goes through one gate, so a cleanup
-/// running in the background never drops a reference a save has just added. Deletes only; never reads a key.
+/// uses it (MW-C15), and any other key the store did not delete when its reference was dropped or never stored (health check
+/// P3-2). The list is cleaned when settings are saved, at start-up and when a task ends (D2 §2.3; until 2026-11-27 only a save
+/// cleaned it, so a key retired while a task ran stayed until the next save). Every change to the list goes through one gate,
+/// so a cleanup running in the background never drops a reference a save has just added. Deletes only; never reads a key.
 /// </summary>
 public sealed partial class RetiredCredentials(
     IModelSettingsStore settings,
@@ -65,6 +65,25 @@ public sealed partial class RetiredCredentials(
         {
             LogCleanupDeferred(logger, ex);
             await RetireAsync(reference, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Deletes the item a save wrote when storing its reference then failed or was canceled (storage busy, full or
+    /// read-only): nothing names the item, so no cleanup or sweep would ever delete it (health check P3-2). As
+    /// <see cref="DeleteDroppedAsync"/>, but it never throws, so the save's own failure is what its caller sees.
+    /// </summary>
+    public async Task DeleteUnstoredAsync(string reference)
+    {
+        try
+        {
+            await DeleteDroppedAsync(reference).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // The save's own failure is what its caller sees; this one is only logged.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogUnstoredKept(logger, ex);
         }
     }
 
@@ -158,4 +177,7 @@ public sealed partial class RetiredCredentials(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Credential cleanup failed; it is tried again later")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A key written for a save that was not stored could be neither deleted nor retired; it stays in the system's key store")]
+    private static partial void LogUnstoredKept(ILogger logger, Exception exception);
 }

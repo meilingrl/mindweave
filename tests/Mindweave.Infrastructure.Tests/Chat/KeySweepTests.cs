@@ -6,6 +6,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Credentials;
 using Mindweave.Application.Models;
 using Mindweave.Application.Startup;
+using Mindweave.Application.Storage;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
@@ -267,6 +268,28 @@ public class KeySweepTests
         var sweep = h.Get<KeySweep>();
         sweep.SweepSoon();
         await sweep.Latest;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
+    /// Health check P3-2, after review: a key the key store took for a save that storage then refused (busy here; full,
+    /// read-only or a cancellation alike) leaves the key store. The save stored no reference, so nothing names the item and
+    /// no cleanup or sweep would ever delete it. One save of each writer: a typed model key, the web search key, an MCP
+    /// server's secrets.
+    /// </summary>
+    [Fact]
+    public async Task A_key_written_for_a_save_storage_refused_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+
+        h.Database.BeforeCommitForTests = (_, _) => throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.WebSearch.SetKeyAsync("tvly-new", Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() =>
+            h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct));
+        h.Database.BeforeCommitForTests = null;
 
         Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
     }

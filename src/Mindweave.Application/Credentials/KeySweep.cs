@@ -15,6 +15,7 @@ namespace Mindweave.Application.Credentials;
 /// referred to (<see cref="SeenKey"/>), and only those can ever go: a sweep never deletes an item another folder made
 /// (health check P3-2). An item referred to only between two starts is not recorded, so a holder never leaves a reference it
 /// drops to the sweep: it deletes the item, or retires it when the key store does not delete it then (<see cref="RetiredCredentials"/>).
+/// A save that wrote its item and then failed to store the reference, or was canceled, does the same with the item.
 /// A save writes its item before it stores the reference, so an item written after the sweep began may not be referred to yet:
 /// it is kept. The connection's reference is read before the unfinished tasks', so a task accepted in between uses a key that is
 /// either the one read or a newer item. After restoring an older backup, a key entered later was never seen by that data and

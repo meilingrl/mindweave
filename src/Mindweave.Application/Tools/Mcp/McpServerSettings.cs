@@ -246,7 +246,17 @@ public sealed class McpServerSettings(
                 reference,
                 []);
             all.Add(server);
-            await SaveAsync(all, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await SaveAsync(all, cancellationToken).ConfigureAwait(false);
+            }
+            catch when (reference is not null)
+            {
+                // Not stored, so nothing names the secrets just written and no cleanup or sweep would ever delete them (health
+                // check P3-2).
+                await retired.DeleteUnstoredAsync(reference).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {

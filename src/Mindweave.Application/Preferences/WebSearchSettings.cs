@@ -124,8 +124,18 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         var reference = $"websearch/{Provider.Id}/{Guid.CreateVersion7():D}";
         await _credentials.WriteAsync(reference, key.Trim(), cancellationToken).ConfigureAwait(false);
-        await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
-        await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
+            await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Not stored, so nothing names the key just written and no cleanup or sweep would ever delete it (health check P3-2).
+            await _retired.DeleteUnstoredAsync(reference).ConfigureAwait(false);
+            throw;
+        }
+
         await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
     }

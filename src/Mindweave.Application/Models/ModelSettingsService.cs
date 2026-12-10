@@ -373,11 +373,12 @@ public sealed partial class ModelSettingsService(
                                     && ServiceAddress.MovesElsewhere(embedding.BaseUrl, baseUrl)
                                     && !ServiceAddress.SameService(input.MeaningSearchStatedFor, baseUrl);
 
+        string? written = null;
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
             var newRef = $"{connectionId}/{Guid.CreateVersion7():D}";
             await credentials.WriteAsync(newRef, input.NewApiKey.Trim(), cancellationToken).ConfigureAwait(false);
-            credentialRef = newRef;
+            credentialRef = written = newRef;
         }
 
         // A server on this machine needs no key (requirements §10.11.2, item 5): it is saved with an empty reference.
@@ -412,16 +413,35 @@ public sealed partial class ModelSettingsService(
             Kind = existing?.Kind ?? input.Kind,
         };
 
-        if (turnsMeaningSearchOff)
+        try
         {
-            // Off before the address is written, so no pass of the index reads the new address with the setting still on. A
-            // save that fails after this leaves it off, which sends nothing.
-            await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
-            var host = Host(baseUrl);
-            LogMeaningSearchTurnedOff(logger, host);
+            if (turnsMeaningSearchOff)
+            {
+                // Off before the address is written, so no pass of the index reads the new address with the setting still on.
+                // A save that fails after this leaves it off, which sends nothing.
+                await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
+                var host = Host(baseUrl);
+                LogMeaningSearchTurnedOff(logger, host);
+            }
+
+            await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (written is not null)
+        {
+            // Not stored, so nothing names the key just written and no cleanup or sweep would ever delete it (health check P3-2).
+            await retired.DeleteUnstoredAsync(written).ConfigureAwait(false);
+            throw;
         }
 
-        await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        // The connection's key, when the save no longer names it: replaced by a typed key, or dropped for another service that
+        // needs none (a server on this machine). It is deleted at the cleanup below, or when the last task using it ends. No
+        // start-up sweep would delete it, since none may have seen it referred to (health check P3-2). The key is the
+        // connection's, so the write above already dropped it for every model of the connection: it is retired here, before the
+        // other models are written, and neither a failure there nor a cancellation skips it.
+        foreach (var replaced in siblings.Select(m => m.CredentialRef).Where(r => r.Length > 0 && r != credentialRef).Distinct(StringComparer.Ordinal))
+        {
+            await retired.RetireAsync(replaced, CancellationToken.None).ConfigureAwait(false);
+        }
 
         // The connection's other models share its name, address and key: they are written with it.
         foreach (var sibling in siblings.Where(m => m.ModelConfigId != saved.ModelConfigId)
@@ -429,15 +449,6 @@ public sealed partial class ModelSettingsService(
         {
             await store.SaveAsync(sibling with { ConnectionName = saved.ConnectionName, BaseUrl = saved.BaseUrl, CredentialRef = saved.CredentialRef, Protocol = saved.Protocol, CacheLifetime = saved.CacheLifetime }, clock.UtcNow, cancellationToken)
                 .ConfigureAwait(false);
-        }
-
-        // The connection's key, when the save no longer names it: replaced by a typed key, or dropped for another service that
-        // needs none (a server on this machine). It is deleted at the cleanup below, or when the last task using it ends. No
-        // start-up sweep would delete it, since none may have seen it referred to (health check P3-2). Once the save is
-        // stored the reference is gone, so a cancellation does not skip this.
-        foreach (var replaced in siblings.Select(m => m.CredentialRef).Where(r => r.Length > 0 && r != credentialRef).Distinct(StringComparer.Ordinal))
-        {
-            await retired.RetireAsync(replaced, CancellationToken.None).ConfigureAwait(false);
         }
 
         Notify.All(Changed, this, logger);
