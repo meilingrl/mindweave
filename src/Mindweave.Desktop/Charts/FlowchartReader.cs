@@ -8,8 +8,8 @@ internal static partial class FlowchartReader
     public const int MaxNodes = 150;
     public const int MaxEdges = 300;
 
-    /// <summary>The longest link, in Mermaid's length (<c>--&gt;</c> is 1, each extra dash adds 1): the layout gives a link twice its length in ranks.</summary>
-    public const int MaxLinkLength = 5;
+    /// <summary>The longest link, in Mermaid's length (<c>--&gt;</c> is 1, each extra dash adds 1), the range Mermaid documents: the layout gives a link twice its length in ranks.</summary>
+    public const int MaxLinkLength = 3;
 
     /// <summary>Statements that only style, name or link a chart, which the app does not take (requirements §10.4.7 rule 1, 2).</summary>
     private static readonly HashSet<string> Ignored = new(StringComparer.Ordinal)
