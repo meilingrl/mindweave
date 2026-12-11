@@ -35,11 +35,14 @@ public sealed record ShareableConversation(
     /// </summary>
     public IReadOnlyList<ConversationId> SummaryBranches { get; init; } = [];
 
-    /// <summary>Whether its summary stays home with these ticks: it was written with a branch that is not ticked (S6).</summary>
+    /// <summary>
+    /// Whether its summary stays home with these ticks: it is ticked, and its summary was written with a branch that is not
+    /// (S6). Nothing of an unticked conversation leaves, so it keeps its name.
+    /// </summary>
     public bool SummaryStaysHome(IReadOnlySet<ConversationId> ticked)
     {
         ArgumentNullException.ThrowIfNull(ticked);
-        return SummaryBranches.Any(b => !ticked.Contains(b));
+        return ticked.Contains(Id) && SummaryBranches.Any(b => !ticked.Contains(b));
     }
 
     /// <summary>The name it leaves by with these ticks, with content or without; null for none.</summary>

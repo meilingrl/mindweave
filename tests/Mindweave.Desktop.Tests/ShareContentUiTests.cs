@@ -131,7 +131,7 @@ public sealed class ShareContentUiTests : IDisposable
 
     /// <summary>
     /// S6, without content too: while the root's summary stays home, its short name names neither its dot nor the share's
-    /// title. The title follows the ticks until the user changes it.
+    /// title; an unticked root keeps it. The title follows the ticks until the user changes it.
     /// </summary>
     [AvaloniaFact]
     public async Task A_summary_left_out_does_not_name_the_root_or_the_share()
@@ -160,7 +160,16 @@ public sealed class ShareContentUiTests : IDisposable
 
         branch.IsTicked = true;
         Assert.Equal("火车全程", share.Title);
+
+        // Unticked as a whole, nothing of the exploration leaves: its dot keeps the summary's name, to be found and ticked again.
+        rootDot.IsTicked = false;
+        Assert.Equal("火车全程", rootDot.Name);
+        var steam = share.Dots.Single(d => d.Parent is null && d != rootDot);
+        steam.IsTicked = true;
+        Assert.Equal("蒸汽机", share.Title);
+
         share.Title = "我的分享";
+        rootDot.IsTicked = true;
         branch.IsTicked = false;
         Assert.Equal("我的分享", share.Title);
     }

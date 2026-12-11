@@ -283,7 +283,7 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         _opened++;
         _leftOut.Clear();
         _source = new ShareSource([], []);
-        Title = string.Empty;
+        _givenTitle = Title = string.Empty;
         Notice = null;
         IncludesContent = false;
         Draw();
@@ -307,7 +307,6 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         if (Dots.Any(d => byId.TryGetValue(d.Id, out var c) && d.Name != NameOf(c)))
         {
             Draw();
-            GiveTitle();
         }
         else
         {
@@ -440,9 +439,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         _opening = false;
         _source = source;
         _selection = ShareSelection.Exploration(source.Parents, _conversation);
-        Draw();
         _givenTitle = Title = string.Empty;
-        GiveTitle();
+        Draw();
         Opened?.Invoke(this, EventArgs.Empty);
     }
 
@@ -516,7 +514,10 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         }
     }
 
-    /// <summary>The share's title starts as the ticked exploration's name, and follows it until the user changes it.</summary>
+    /// <summary>
+    /// The share's title starts as the first ticked exploration's name, and follows the ticks and the names until the user
+    /// changes it.
+    /// </summary>
     private void GiveTitle()
     {
         if (Title == _givenTitle)
@@ -586,6 +587,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         {
             dot.Show(ticked.Contains(dot.Id), weights.GetValueOrDefault(dot.Id, 1));
         }
+
+        GiveTitle();
 
         var dots = Dots.ToDictionary(d => d.Id);
         ShareLineView Line(ShareLineKind kind, ShareDotViewModel from, ShareDotViewModel to) =>

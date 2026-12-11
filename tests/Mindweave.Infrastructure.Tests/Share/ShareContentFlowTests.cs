@@ -162,7 +162,7 @@ public sealed class ShareContentFlowTests : IDisposable
         var unticked = await h.BranchAsync(root, answer, "question");
         await AskAsync(h, unticked, "PLANTEDUNTICKED question?", reply: "PLANTEDUNTICKED answer");
 
-        h.Client.Knowledge.Replies.Enqueue("Title: The whole exploration\nShort name: Whole\n\nThe private branch found PLANTEDFROMBRANCH.");
+        h.Client.Knowledge.Replies.Enqueue("Title: The whole exploration\nShort name: PLANTEDNAME\n\nThe private branch found PLANTEDFROMBRANCH.");
         var outcome = await h.SummaryService.SummarizeAsync(root, SummaryScope.WithBranches, Ct);
         Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
         await ChatHarness.UntilAsync(async () =>
@@ -179,7 +179,7 @@ public sealed class ShareContentFlowTests : IDisposable
         var whole = await Contents(h).BuildAsync("T", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), Now, "1.0.0", Ct);
         await Shares(h).SaveAsync(whole, new ExportDestination("share.html", Target, null), Ct);
         Assert.Contains("PLANTEDFROMBRANCH", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Target, Ct)), StringComparison.Ordinal);
-        Assert.Equal("Whole", whole.Conversations.Single(c => c.Id == root).Name);
+        Assert.Equal("PLANTEDNAME", whole.Conversations.Single(c => c.Id == root).Name);
 
         // With the branch unticked, the summary's title, body and short name stay home, and the dialog is told which summary
         // that is. The conversation goes by its own title, or none (requirements §10.7), with content and without.
@@ -189,9 +189,10 @@ public sealed class ShareContentFlowTests : IDisposable
         var html = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Target, Ct));
         Assert.DoesNotContain("PLANTEDUNTICKED", html, StringComparison.Ordinal);
         Assert.DoesNotContain("PLANTEDFROMBRANCH", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("PLANTEDNAME", html, StringComparison.Ordinal);
         Assert.Equal([root], document.SummariesLeftOut);
         var title = (await h.Store.GetAsync(root, Ct))!.Title;
-        Assert.NotEqual("Whole", title);
+        Assert.NotEqual("PLANTEDNAME", title);
         Assert.Equal(title, document.Conversations.Single(c => c.Id == root).Name);
         Assert.Equal(title, ExchangeDocument.Structure("T", source, selection, Now, "1.0.0").Conversations.Single(c => c.Id == root).Name);
     }
