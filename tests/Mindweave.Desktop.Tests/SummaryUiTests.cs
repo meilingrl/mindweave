@@ -505,15 +505,15 @@ public class SummaryUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var seed = await GalleryTests.SeedAsync(app, summaries: true);
-        await GalleryTests.LinkGalleryAsync(app, seed);
-        await GalleryTests.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
+        await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
         var view = window.GetVisualDescendants().OfType<SummaryView>().Single();
         var panel = UiTree.Find<Avalonia.Controls.Expander>(view, "HistoryPanel");
         panel.IsExpanded = true;
         window.MinHeight = 0;
         (window.Width, window.Height) = (720, 437.5);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Assert.Equal(437.5, window.ClientSize.Height, 0.5);
         var history = panel.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
         var row = history.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("history-row"));
@@ -523,7 +523,7 @@ public class SummaryUiTests
         Assert.True(page.Extent.Height > page.Viewport.Height, $"page {page.Extent.Height} in {page.Viewport.Height}");
 
         (window.Width, window.Height) = (1100, 720);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Assert.Equal(page.Viewport.Height, page.Extent.Height, 0.5);
         window.Close();
     }
