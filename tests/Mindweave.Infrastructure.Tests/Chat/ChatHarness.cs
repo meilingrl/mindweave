@@ -295,8 +295,10 @@ internal sealed class ChatHarness : IAsyncDisposable
         until ??= m => m.IsFinished;
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        var watch = new WaitWatch();
         while (true)
         {
+            watch.Poll();
             var message = await GetMessageAsync(answer);
             if (message is not null && until(message))
             {
@@ -305,7 +307,8 @@ internal sealed class ChatHarness : IAsyncDisposable
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}");
+                throw new TimeoutException(
+                    $"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}; {await watch.ReportAsync()}");
             }
 
             await Task.Delay(20);
@@ -426,7 +429,10 @@ internal sealed class ChatHarness : IAsyncDisposable
             },
             CancellationToken.None);
 
-    /// <summary>Polls <paramref name="condition"/> until it holds; fails after a timeout naming the condition and its caller.</summary>
+    /// <summary>
+    /// Polls <paramref name="condition"/> until it holds; fails after a timeout naming the condition and its caller, and
+    /// with <see cref="WaitWatch"/> how often it polled and how the thread pool stood (a stalled process or slow work).
+    /// </summary>
     public static async Task UntilAsync(
         Func<bool> condition,
         int timeoutMs = 5000,
@@ -436,11 +442,18 @@ internal sealed class ChatHarness : IAsyncDisposable
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!condition())
+        var watch = new WaitWatch();
+        while (true)
         {
+            watch.Poll();
+            if (condition())
+            {
+                return;
+            }
+
             if (DateTime.UtcNow > deadline)
             {
-                throw NotReached(timeoutMs, expression, file, line);
+                throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }
 
             await Task.Delay(10);
@@ -457,11 +470,18 @@ internal sealed class ChatHarness : IAsyncDisposable
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!await condition())
+        var watch = new WaitWatch();
+        while (true)
         {
+            watch.Poll();
+            if (await condition())
+            {
+                return;
+            }
+
             if (DateTime.UtcNow > deadline)
             {
-                throw NotReached(timeoutMs, expression, file, line);
+                throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }
 
             await Task.Delay(10);
@@ -507,8 +527,8 @@ internal sealed class ChatHarness : IAsyncDisposable
         Assert.True(await condition(), $"Condition broke within {durationMs} ms: {expression} ({Path.GetFileName(file)}:{line}).");
     }
 
-    private static TimeoutException NotReached(int timeoutMs, string? expression, string? file, int line) =>
-        new($"Condition not reached within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}).");
+    private static async Task<TimeoutException> NotReachedAsync(WaitWatch watch, int timeoutMs, string? expression, string? file, int line) =>
+        new($"Condition not reached within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}); {await watch.ReportAsync()}.");
 
     /// <summary>
     /// The app's own wiring (<see cref="InfrastructureServices.AddMindweaveInfrastructure"/> and

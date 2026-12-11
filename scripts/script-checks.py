@@ -77,7 +77,8 @@ if "SLOW_BUT_MOVING" in sys.argv:
 time.sleep(3600)
 '''
 
-# Runs test-shards.py with the fake runner in place of `dotnet DLL`.
+# Runs test-shards.py with the fake runner in place of `dotnet DLL`, and a stand-in for the stack tool that names the
+# process it was given.
 SHARDS_DRIVER = '''
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("test_shards", sys.argv[1])
@@ -85,6 +86,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 fake = sys.argv[2]
 module.runner = lambda dll: [sys.executable, fake]
+module.stack_command = lambda pid: [sys.executable, "-c", f"print('STACKS OF {pid}')"]
 sys.argv = [sys.argv[1], *sys.argv[3:]]
 module.main()
 '''
@@ -101,9 +103,9 @@ TRX = f'''<?xml version="1.0" encoding="utf-8"?>
 '''.replace("'", "&apos;").replace('testName=&apos;', "testName='").replace(")&apos; duration", ")' duration")
 
 
-def run(command, cwd):
+def run(command, cwd, **extra_env):
     """Runs a script as Windows CI does: output redirected, in a code page that cannot hold Chinese."""
-    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
+    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0", **extra_env)
     done = subprocess.run(command, cwd=cwd, env=env, capture_output=True)
     return done.returncode, done.stdout.decode("utf-8", errors="replace"), done.stderr.decode("utf-8", errors="replace")
 
@@ -145,6 +147,16 @@ class ChineseTextTests(unittest.TestCase):
         self.assertIn(f"HUNG: {HUNG_TEST} (running for", out)
         self.assertNotIn(f"HUNG: {TEST}", out)
         self.assertIn("FAILED", out)
+        # The log's end, with the test that finished last, the stacks taken before the kill, and a copy that outlives the run.
+        self.assertIn("HUNG: the log's last 40 lines:", out)
+        self.assertIn(f"        {TEST} [FINISHED]", out)
+        stacks = self.path(os.path.join("results", "shard-0.stacks.txt"))
+        self.assertIn(f"stacks: {stacks}", out)
+        with open(stacks, encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"^STACKS OF \d+$")
+        kept = re.search(r"kept: (.+)", out).group(1).strip()
+        self.assertTrue(kept.startswith(self.path("mindweave-hung-shards")), kept)
+        self.assertEqual(["shard-0.log", "shard-0.stacks.txt"], sorted(os.listdir(kept)))
 
     def test_a_slow_shard_whose_tests_still_finish_is_left_alone(self):
         code, out, err = self.run_hanging("SLOW_BUT_MOVING")
@@ -158,7 +170,7 @@ class ChineseTextTests(unittest.TestCase):
         return run(
             [sys.executable, driver, os.path.join(SCRIPTS, "test-shards.py"), fake,
              "run", self.path("Fake.dll"), "--shards", "1", "--hang", "2", "--results", self.path("results"), "--", *runner_args],
-            self.dir.name)
+            self.dir.name, TMPDIR=self.dir.name)
 
     def test_timings_with_chinese_test_names_are_listed_whole(self):
         os.mkdir(self.path("trx"))
