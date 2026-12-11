@@ -12,7 +12,7 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <summary>
 /// Items cache-0.6.47-1 and cache-0.6.47-2 (real-plan.md step 9): cache points moving along a long run, and the 5-minute
 /// lifetime, against the real service over Messages. A run with the lifetime at 5 minutes and three tool calls, each returning
-/// about 2,000 tokens (under the 2,000-token cut, so each is sent whole), so the start passes the minimum a model caches; each request's tokens read from and written to the
+/// about 1,800 tokens (under the 2,000-token cut, so each is sent whole; 75 entries were over it, defect F13), so the start passes the minimum a model caches; each request's tokens read from and written to the
 /// cache are reported. After 6 minutes one more question: nothing of the run should be read any more, and the start is
 /// written again. About six requests:
 /// <c>MINDWEAVE_REAL_API_PROTOCOL=messages scripts/real-api.sh test claude-official RealCacheRunProbe</c>.
@@ -52,8 +52,11 @@ public class RealCacheRunProbe
         return string.Join("; ", records.Select((r, i) => $"#{i + 1} {r.Outcome} prompt {r.PromptTokens}, read {r.CacheReadTokens}, written {r.CacheWriteTokens}, output {r.CompletionTokens}"));
     }
 
-    /// <summary>Returns one volume of about 2,000 tokens (under the 2,000-token cut, so each is sent whole) of numbered entries.</summary>
-    private sealed class LedgerTool : ITool
+    /// <summary>
+    /// Returns one volume of numbered entries: 60 by default, about 1,770 tokens by the app's estimate, under the 2,000-token
+    /// cut, so each is sent whole; 75 (about 2,210) are cut (RealThinkingBindingProbe).
+    /// </summary>
+    internal sealed class LedgerTool(int entries = 60) : ITool
     {
         private int _calls;
 
@@ -80,7 +83,7 @@ public class RealCacheRunProbe
             Interlocked.Increment(ref _calls);
             var volume = arguments.TryGetProperty("volume", out var v) && v.TryGetInt32(out var n) ? n : 1;
             var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"Ledger volume {volume}\n"));
-            for (var i = 1; i <= 75; i++)
+            for (var i = 1; i <= entries; i++)
             {
                 text.Append(CultureInfo.InvariantCulture, $"Entry {volume}-{i}: in year {1820 + ((i * volume) % 90)} the train from station {(i * 7 * volume) % 41} to station {(i * 11 + volume) % 37} carried {(i * 37 * volume) % 900} passengers.\n");
             }
