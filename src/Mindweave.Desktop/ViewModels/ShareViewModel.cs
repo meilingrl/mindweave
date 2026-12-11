@@ -150,6 +150,9 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
     /// <summary>The document of what is ticked, with content, as the list shows it; null until it is read for these ticks.</summary>
     private ExchangeDocument? _content;
     private int _ticks;
+
+    /// <summary>The title the dialog gave the share; while the user has not changed it, it follows the ticks.</summary>
+    private string _givenTitle = string.Empty;
     private ShareSelection _selection = ShareSelection.Exploration(new Dictionary<ConversationId, ConversationId?>(), default);
 
     public ShareViewModel(IShares shares, IShareContents contents, IConversations conversations, ISummaries summaries, ISystemShell shell, AppEnvironment environment, TimeProvider time, ShareRequests requests, IUiDispatcher dispatcher)
@@ -298,7 +301,18 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         }
 
         _selection = ticked ? _selection.Tick(id) : _selection.Untick(id);
-        ShowSelection();
+
+        // A summary written with a branch stays home, its name too, while the branch is unticked (S6): names follow the ticks.
+        var byId = _source.Conversations.ToDictionary(c => c.Id);
+        if (Dots.Any(d => byId.TryGetValue(d.Id, out var c) && d.Name != NameOf(c)))
+        {
+            Draw();
+            GiveTitle();
+        }
+        else
+        {
+            ShowSelection();
+        }
     }
 
     /// <summary>Names go with the choice: with content a conversation without a title leaves by the name the app shows (§6.6, point 1).</summary>
@@ -427,7 +441,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         _source = source;
         _selection = ShareSelection.Exploration(source.Parents, _conversation);
         Draw();
-        Title = Dots.FirstOrDefault(d => d.IsTicked && d.Parent is null)?.Name ?? string.Empty;
+        _givenTitle = Title = string.Empty;
+        GiveTitle();
         Opened?.Invoke(this, EventArgs.Empty);
     }
 
@@ -501,8 +516,17 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         }
     }
 
+    /// <summary>The share's title starts as the ticked exploration's name, and follows it until the user changes it.</summary>
+    private void GiveTitle()
+    {
+        if (Title == _givenTitle)
+        {
+            _givenTitle = Title = Dots.FirstOrDefault(d => d.IsTicked && d.Parent is null)?.Name ?? string.Empty;
+        }
+    }
+
     private string NameOf(ShareableConversation conversation) =>
-        (IncludesContent ? conversation.ContentName : conversation.Name) ?? UiText.UntitledConversation;
+        conversation.NameWith(_selection.Ticked, IncludesContent) ?? UiText.UntitledConversation;
 
     /// <summary>Lays the dots out as the timeline does (session-network.md §5.1), wide enough for each tick and whole name.</summary>
     private void Draw()

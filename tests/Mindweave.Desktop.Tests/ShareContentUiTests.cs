@@ -99,6 +99,7 @@ public sealed class ShareContentUiTests : IDisposable
     /// <summary>
     /// S6: a summary written with branches stays home while one of them is unticked. The dialog names it under what is
     /// not in the file, and the box of what anyone can read counts only the summaries whose text leaves (health check P2-1).
+    /// Its name stays home too: the conversation goes by its own title, here none, until the branch is ticked again.
     /// </summary>
     [AvaloniaFact]
     public async Task A_summary_left_out_is_named_under_what_is_not_in_the_file()
@@ -115,11 +116,53 @@ public sealed class ShareContentUiTests : IDisposable
         var share = await OpenAsync(app);
         await IncludeAsync(share);
 
-        share.Dots.Single(d => d.Name == "火箭号速度").IsTicked = false;
+        var branch = share.Dots.Single(d => d.Name == "火箭号速度");
+        branch.IsTicked = false;
         await share.Building;
 
         Assert.Contains(new ShareReadableRow(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(2)), share.Readable);
-        Assert.Equal(UiText.ShareContentLeavesOutWithSummaries(["第一台"]), share.LeavesOut);
+        Assert.Equal(UiText.ShareContentLeavesOutWithSummaries([UiText.UntitledConversation]), share.LeavesOut);
+        Assert.Equal(UiText.UntitledConversation, share.Dots.Single(d => d.Id == middle).Name);
+
+        branch.IsTicked = true;
+        await share.Building;
+        Assert.Equal("第一台", share.Dots.Single(d => d.Id == middle).Name);
+    }
+
+    /// <summary>
+    /// S6, without content too: while the root's summary stays home, its short name names neither its dot nor the share's
+    /// title. The title follows the ticks until the user changes it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_summary_left_out_does_not_name_the_root_or_the_share()
+    {
+        await using var app = DesktopHarness.Create();
+        app.ShowWindow(1100, 720);
+        await SeedAsync(app);
+        var summaries = app.Services.GetRequiredService<SummaryService>();
+        var root = (await app.Services.GetRequiredService<ConversationService>().ListAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None))
+            .Single(c => c.FirstQuestion == RootQuestion).Conversation.Id;
+        app.Client.Knowledge.Replies.Enqueue("标题：火车的发明与它的分支\n短名：火车全程\n\n正文");
+        var outcome = await summaries.SummarizeAsync(root, SummaryScope.WithBranches, CancellationToken.None);
+        Assert.True(outcome.Accepted);
+        await UiWait.UntilAsync(() => summaries.LatestTaskAsync(root, CancellationToken.None).Result is { State: GenerationTaskState.Completed } done && done.Id == outcome.Task);
+        var node = (await summaries.ForConversationAsync(root, CancellationToken.None))!.Node.Id;
+        await summaries.AdoptAsync(node, (await summaries.CheckAdoptAsync(node, CancellationToken.None))!.Candidate.Id, CancellationToken.None); // The root had a summary.
+        var share = await OpenAsync(app);
+        var rootDot = share.Dots.Single(d => d.Id == root);
+        var branch = share.Dots.Single(d => d.Parent == rootDot && !share.Dots.Any(b => b.Parent == d)); // Ticked again alone.
+        Assert.Equal("火车全程", rootDot.Name);
+        Assert.Equal("火车全程", share.Title);
+
+        branch.IsTicked = false;
+        Assert.Equal(UiText.UntitledConversation, rootDot.Name);
+        Assert.Equal(UiText.UntitledConversation, share.Title);
+
+        branch.IsTicked = true;
+        Assert.Equal("火车全程", share.Title);
+        share.Title = "我的分享";
+        branch.IsTicked = false;
+        Assert.Equal("我的分享", share.Title);
     }
 
     [AvaloniaFact]

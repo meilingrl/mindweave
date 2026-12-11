@@ -95,7 +95,10 @@ public sealed record ExchangeDocument(
 
     private IEnumerable<ExchangeMessage> Messages => Conversations.SelectMany(c => c.Content?.Messages ?? []);
 
-    /// <summary>The structure-only share of what is ticked (S6): nothing of an unticked conversation is in it (S7).</summary>
+    /// <summary>
+    /// The structure-only share of what is ticked (S6): nothing of an unticked conversation is in it (S7), nor the name of a
+    /// summary written with an unticked branch.
+    /// </summary>
     public static ExchangeDocument Structure(string title, ShareSource source, ShareSelection selection, DateTimeOffset madeAt, string appVersion)
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -108,14 +111,14 @@ public sealed record ExchangeDocument(
             madeAt.ToUniversalTime(),
             appVersion,
             [.. source.Conversations.Where(c => ticked.Contains(c.Id))
-                .Select(c => new ExchangeConversation(c.Id, c.Parent, c.Name, c.StartedAt.ToUniversalTime(), c.Questions, c.HasSummary))
+                .Select(c => new ExchangeConversation(c.Id, c.Parent, c.NameWith(ticked, content: false), c.StartedAt.ToUniversalTime(), c.Questions, c.HasSummary))
                 .OrderBy(c => c.StartedAt).ThenBy(c => c.Id.Value)],
             [.. source.Links.Where(l => ticked.Contains(l.A) && ticked.Contains(l.B))]);
     }
 
     /// <summary>
     /// The share with content of what is ticked (S6, S7). Conversations go by the name the app uses for them (§6.6, point 1),
-    /// and every number covers what is in the share. A conversation whose content could not be read any more was deleted
+    /// or by their own title while their summary stays home, and every number covers what is in the share. A conversation whose content could not be read any more was deleted
     /// meanwhile: it is left out with its branches.
     /// </summary>
     public static ExchangeDocument Content(string title, ShareSource source, ShareSelection selection, ShareContents contents, DateTimeOffset madeAt, string appVersion)
@@ -128,9 +131,9 @@ public sealed record ExchangeDocument(
         bool IsThere(ConversationId id) => contents.Conversations.ContainsKey(id) && (parents[id] is not { } parent || !parents.ContainsKey(parent) || IsThere(parent));
         var there = source with { Conversations = [.. source.Conversations.Where(c => !selection.Ticked.Contains(c.Id) || IsThere(c.Id))] };
         var structure = Structure(title, there, selection, madeAt, appVersion);
-        var names = there.Conversations.ToDictionary(c => c.Id, c => c.ContentName);
         var filter = new ShareContentFilter(contents, structure.Conversations.Select(c => c.Id).ToHashSet());
         var leftOut = filter.SummariesLeftOut.ToHashSet();
+        var names = there.Conversations.ToDictionary(c => c.Id, c => leftOut.Contains(c.Id) ? c.Title : c.ContentName);
         return structure with
         {
             Kind = ContentKind,
