@@ -250,6 +250,31 @@ public class SummaryWithBranchesFlowTests
         Assert.Contains("问：还有呢？\n答：写到一半的回答\n\n" + ModelPhrases.Current.AnswerCutOff, branches, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_question_taken_back_in_a_covered_branch_is_not_later_content()
+    {
+        // Health check P9-5; requirements §7.1 (v0.67) and §10.10.6.
+        await using var h = await ChatHarness.StartAsync();
+        var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, answer, "蒸汽机车");
+        await h.AskAsync(branch, "蒸汽机车谁造的？");
+        var node = await SummarizeWithBranchesAsync(h, root);
+        Assert.False(await LaterAsync(h, root));
+
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var failed = await h.Conversations.AskAsync(branch, "后来呢？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        Assert.True(await LaterAsync(h, root));
+
+        var question = (await h.Store.GetMessagesAsync(branch, Ct))[^2];
+        await h.Store.TakeBackAsync(branch, question.Id, DateTimeOffset.UtcNow, null, Ct);
+
+        Assert.False(await LaterAsync(h, root));
+        var detail = (await h.SummaryService.GetAsync(node, Ct))!;
+        Assert.False(detail.Markers.HasLaterContent);
+        Assert.False(detail.HasLaterContent(detail.Node.Current));
+    }
+
     private static async Task AskQuotingAsync(ChatHarness h, ConversationId id, Question question, string reply)
     {
         h.Client.Reply(reply);

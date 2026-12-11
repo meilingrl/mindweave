@@ -204,8 +204,8 @@ public static class SummaryRules
     }
 
     /// <summary>
-    /// Whether a version ending at <paramref name="toSeq"/> misses later content: a finished message of the conversation after
-    /// it or, for a version with branches, <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the
+    /// Whether a version ending at <paramref name="toSeq"/> misses later content: a finished message of the conversation that
+    /// stands (§6.2: not a question taken back nor an attempt at one) after it or, for a version with branches, <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the
     /// current version (requirements §7.1); the summary page's note asks it of the version on screen.
     /// </summary>
     public static bool HasLaterContent(int toSeq, int? lastFinishedSeq, bool laterInBranches) =>
@@ -213,9 +213,9 @@ public static class SummaryRules
 
     /// <summary>
     /// Whether a version with branches has later content in them (requirements §10.10.6): a covered branch that still exists
-    /// has a finished message after its fixed range, or a conversation that is not covered now hangs under the summarized
+    /// has a finished message that stands after its fixed range, or a conversation that is not covered now hangs under the summarized
     /// conversation or a covered branch. <paramref name="lastFinished"/> gives each existing covered branch's last finished
-    /// message (absent when it has none); <paramref name="uncoveredChildren"/> counts the visible branches of the covered
+    /// message that stands (absent when it has none); <paramref name="uncoveredChildren"/> counts the visible branches of the covered
     /// conversations that the version does not cover. False for a version of the conversation alone.
     /// </summary>
     public static bool LaterInBranches(IReadOnlyList<SummaryCoveredBranch> covered, IReadOnlyDictionary<ConversationId, int> lastFinished, int uncoveredChildren)
