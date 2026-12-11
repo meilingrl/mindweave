@@ -205,8 +205,9 @@ public static class SummaryRules
 
     /// <summary>
     /// Whether a version ending at <paramref name="toSeq"/> misses later content: a finished message of the conversation that
-    /// stands (§6.2: not a question taken back nor an attempt at one) after it or, for a version with branches, <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the
-    /// current version (requirements §7.1); the summary page's note asks it of the version on screen.
+    /// stands (§6.2: not a question taken back nor an attempt at one) after it or, for a version with branches,
+    /// <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the current version (requirements §7.1);
+    /// the summary page's note asks it of the version on screen.
     /// </summary>
     public static bool HasLaterContent(int toSeq, int? lastFinishedSeq, bool laterInBranches) =>
         laterInBranches || (lastFinishedSeq is { } last && last > toSeq);
