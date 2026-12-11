@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.74  
+**Version:** v0.75  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -1268,7 +1268,7 @@ Prompt caching acceptance (v0.34, §10.11.4; not part of the first-release bar):
 | Ask in two sibling branches of the same answer | Their first requests are identical up to the branch point |
 | On a Messages connection, ask a second question within the hour; then set the cache time to off and ask again | The first reports the earlier conversation as read from the cache; after the change nothing is reported as written |
 
-The acceptance of §10.8 is in [Security, diagnostics and upkeep](design/diagnostics-and-upkeep.md) §2.7, and that of §10.10 in [Return and review](design/return-and-review.md) under “Acceptance scenarios”.
+The acceptance of §10.8 is in [Security, diagnostics and upkeep](design/diagnostics-and-upkeep.md) §2.7 and, for erasing all data, §2.4.1; that of §10.10 is in [Return and review](design/return-and-review.md) under "Acceptance scenarios".
 
 These scenarios verify functional behavior. Passing them still does not prove that the product is more useful than other approaches.
 
@@ -1379,3 +1379,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.72 · 2026-12-11:** Following the review of the v0.67 work and the owner's answer of 2026-12-11 to question 26 of 2026-12-09, (a): §10.10.6 still said that “有后续” (has later content) holds when a covered branch has finished messages after its fixed range, against the sentence §7.1 gained in v0.67. It now says finished messages that stand, as §7.1 does. No rule changes. Does not change the first-release scope and acceptance.
 - **v0.73 · 2026-12-11:** Following the review of question 55 of 2026-12-09 and the owner's answer of 2026-12-11, (a), which asks that the setting's note mention reasoning models: §9.6 still described a visible one-line note under the output limit (raise it when answers are often cut off; lower it for shorter answers or lower cost). The approved copy audit of 2026-12-06 removed that line; only the info icon's note remains. §9.6 now says the icon's note explains the limit, including that a reasoning model's thinking usually counts toward it, and that an answer the limit leaves empty fails with a note to raise it. Does not change the first-release scope and acceptance.
 - **v0.74 · 2026-12-11:** Following the review of the v0.68 work and the owner's answer of 2026-12-11 to question 23 of 2026-12-09, (a): the reworded §10.4.1 principle "Say clearly what was sent" still did not match its detailed rules. It said how an attachment was sent, full text included, is stated below the answer, while §10.4.3 item 3 and the app put a note there only when the attachment was not sent whole. It cited §10.4.4–§10.4.6 for the service a failed step names, which none of them says; the service is the run step's target in the architecture (§15.3), shown in the failure details. It left out where the question itself went, which §10.11.2 item 7 gives: the details of an answer name its model and connection. The bullet now says these, in shorter sentences. No rule changes. Does not change the first-release scope and acceptance.
+- **v0.75 · 2026-12-11:** Following the review of the v0.69 work and the owner's answer of 2026-12-11 to question 25 of 2026-12-09, (b), which asks that the acceptance of §10.8 be named in its design file: the sentence after chapter 11's tables named only `diagnostics-and-upkeep.md` §2.7, but the acceptance of "Erasing all data" (v0.38) is the list under §2.4.1 of that file, which §2.7 does not cover. The sentence now names both, and quotes "Acceptance scenarios" with straight quotes, as the document does for English section names. No rule changes. Does not change the first-release scope and acceptance.
