@@ -135,11 +135,29 @@ public class MeaningSearchUiTests
         var messages = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
         Assert.Equal((false, UiText.MessagesOnEmbeddingConnection), (messages.IsEnabled, messages.BlockedReason));
 
-        // The real picker, closed on Chat Completions: Down would land on Messages, and the picker goes back.
+        // The real picker, closed on Chat Completions: Down skips Messages to Responses, and Up skips it back.
         window.UpdateLayout();
         var picker = Find<ComboBox>(window, "ProtocolPicker");
         picker.Focus(NavigationMethod.Tab);
         window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, ChatProtocol.Responses, ChatProtocol.Responses),
+            (picker.IsDropDownOpen, Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
+        window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((ChatProtocol.ChatCompletions, ChatProtocol.ChatCompletions), (Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
+
+        // The wheel on the focused, closed picker steps the same way.
+        var onPicker = picker.TranslatePoint(new Point(picker.Bounds.Width / 2, picker.Bounds.Height / 2), window)!.Value;
+        window.MouseWheel(onPicker, new Vector(0, -1), RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((ChatProtocol.Responses, ChatProtocol.Responses), (Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
+        window.MouseWheel(onPicker, new Vector(0, 1), RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((ChatProtocol.ChatCompletions, ChatProtocol.ChatCompletions), (Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
+
+        // Messages chosen another way: the picker goes back to the protocol kept.
+        picker.SelectedItem = messages;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((ChatProtocol.ChatCompletions, ChatProtocol.ChatCompletions), (Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
         form.Model = fromChatModel ? "qwen3.5" : "bge-m4";
@@ -147,14 +165,25 @@ public class MeaningSearchUiTests
         Assert.All((await Models(app).ListAsync(CancellationToken.None)).Where(m => m.ConnectionId == embedding.ConnectionId),
             m => Assert.Equal(ChatProtocol.ChatCompletions, m.Protocol));
 
-        // The Anthropic preset fills its address but not its protocol.
-        form.SelectedProvider = ProviderPresets.Anthropic;
-        Assert.Equal(ChatProtocol.ChatCompletions, form.Protocol);
+        // The Anthropic preset speaks Messages, so it is not enabled either, with the same reason; chosen anyway, nothing of it
+        // applies and the provider picker goes back to the address's preset.
+        var providers = Find<ComboBox>(window, "ProviderPicker");
+        providers.IsDropDownOpen = true;
+        window.UpdateLayout();
+        var anthropic = providers.ContainerFromItem(ProviderPresets.Anthropic)!;
+        Assert.Equal((false, UiText.MessagesOnEmbeddingConnection), (anthropic.IsEnabled, ToolTip.GetTip(anthropic)));
+        Assert.True(providers.ContainerFromItem(ProviderPresets.OpenAI)!.IsEnabled);
+        providers.IsDropDownOpen = false;
+        providers.SelectedItem = ProviderPresets.Anthropic;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((ProviderPresets.Ollama, ProviderPresets.Ollama, Local, ChatProtocol.ChatCompletions),
+            (providers.SelectedItem, form.SelectedProvider, form.BaseUrl, form.Protocol));
 
         // A connection with chat models only is not affected.
         await form.ShowAsync(ModelTarget.Existing(chatOnly));
         messages = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
         Assert.Equal((true, null), (messages.IsEnabled, messages.BlockedReason));
+        Assert.Equal((true, null), (form.CanChoosePreset(ProviderPresets.Anthropic), form.PresetBlockedReason(ProviderPresets.Anthropic)));
         form.SelectedProtocol = messages;
         Assert.Equal(ChatProtocol.Messages, form.Protocol);
         window.Close();
