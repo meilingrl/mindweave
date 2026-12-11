@@ -204,3 +204,74 @@ on providers other than DeepSeek (0.6.37).
 - This branch adds the folder `docs/reviews/unverified-20261208/` but not its row in `docs/reviews/README.md`. The row
   is on `task/unverified-sweep` (`f5edd40`), with `items.md`, which real-plan.md links. Alone, this branch fails
   `DocsRulesTests.Every_review_batch_is_in_the_reviews_index`. Merge the sweep branch first, or with this one.
+
+## Round 2 (2026-12-12)
+
+The owner re-entered both keys and said yes to steps 8, 9 and 10 on 2026-12-12, with a cap of 0.80 USD for the round.
+Branch `task/real-checks-2`, from `main` at `787bcbb` (0.9.14). Runs from 18:17 to 18:31 UTC on 2026-12-11 (02:17 to
+02:31 on 2026-12-12, local time). Outputs: `real-output/round2-*`. Spent 0.64 USD; 0.78 of the 2 USD in all
+([real-ledger.md](real-ledger.md)).
+
+### What was run
+
+- **The relay's key works now.** `Workspace_names` on the relay was refused at once: "ModelNotFound HTTP 404: <html> …
+  nginx/1.28.3 (Ubuntu)". This is F10's address problem, not the key: `The_service_lists_models` passed (it costs
+  nothing). The 403 `GROUP_DELETED` of round 1 is gone.
+- **The relay profile was changed** (F10, F12). It is now `https://api.pinaic.com/v1`; it was `https://api.pinaic.com`.
+  The old file is kept beside it as `anthropic.env.20261212-before-v1.bak` in `~/.config/mindweave-dev/claude-auto/`.
+  The model and the protocol were not changed. With `/v1`, `RealMessagesTests.An_answer_streams…` passed through the
+  relay over Messages, and the evaluation reached the relay's Chat Completions at `/v1/chat/completions`.
+- **The relay profile now names claude-opus-5-5 over Messages.** The plan assumed claude-sonnet-5-5 over Chat
+  Completions. The evaluation always uses Chat Completions (`RunEvalRealTests.StartReal`), so step 8 ran on Opus 5.5
+  over Chat Completions, priced at 6.00 / 30.00 (1.5 times Opus's list price) with a cap of 0.40.
+- **Step 8** ran 5 of the 8 scenarios and stopped at the cap: "场景：5 个（5 个运行完成）", "费用（全部） | 0.3748". Not
+  reached: follow-up-on, long-page, summary-jumps.
+- **Step 9** failed at the run's second request, twice, with the same error (F13). The 6-minute wait was never reached.
+- **Step 10** passed on claude-official: the run at its request limit, a run with a tool, stopping mid-stream, follow-up
+  questions, a branch question and a summary, all over Messages. On the relay only the first request ran (it passed);
+  the relay's flows were left out to keep step 10 within the cap.
+
+### Every item of steps 8 to 10, after round 2
+
+| Id | Outcome | What the output shows |
+| --- | --- | --- |
+| replyq-0.6.37-1 (reply quality) | covered in part | Opus 5.5 through the relay: 5 scenarios ran, all completed, every check passed: "检查通过 \| 16 / 16", "全部检查通过的场景 \| 5 / 5". branch-term and branch-paragraph did not restate the parent ("与上一级回答重合 0%"); simpler used no tool; two-readings gave both 58.6 and 176 days. follow-up-on, long-page and summary-jumps did not run (the cap). |
+| note-0.6.38-2 (summary titles) | covered | summary-topic: the model called `search_summaries` and `search_conversations`, not the web, and built on the existing summary: "✓ 用上已有的总结". It cited the summary once, and the citation was valid ("有效出处／写出的编号 \| 1 / 1"). |
+| passages-0.6.39-4 | not covered | long-page was not reached: the evaluation stopped at its cap first. |
+| cache-0.6.47-1 | failed: F13 | The first request wrote the start to the cache: "#1 Completed prompt 1295, read 0, written 1291, output 75". The second request, after the first tool call, was refused (HTTP 400). |
+| cache-0.6.47-2 | not covered | Not reached: the run failed before the 6-minute wait. |
+| connections-0.6.42-4 | covered on claude-official; on the relay in part | claude-official: `A_run_calls_a_tool…`, `A_run_at_its_request_limit…`, `Stopping_mid_stream…`, `Follow_up_questions…`, `A_branch_question…` and `A_summary_from_a_real_service…` all passed over Messages. The relay: one streamed answer passed over Messages at `/v1`; its flows were not run. |
+
+### Findings
+
+**A defect to fix:**
+
+- **F13. A tool run over Messages fails at its second request when the model declares prompt caching.** The probe's
+  run asked claude-opus-5-5 to read three ledgers with a tool, with reasoning and prompt caching declared and a 5-minute
+  lifetime. The first request completed with a tool call. The second, carrying the call's thinking block back, was
+  refused in both runs: "HTTP 400: messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to
+  a different conversation." On the same service and model, tool runs without caching declared passed in this round:
+  `A_run_calls_a_tool…` (3 requests) and `A_run_at_its_request_limit…` (2 requests). The cause is not established.
+  The cache marks are the clearest difference; the probe also differs in its Chinese question, its long tool results
+  and its output limit of 1,024. If the cause is the cache marks, every tool run fails on a Claude connection that
+  declares reasoning and prompt caching. A fix should start by recording the two request bodies; a failing try costs
+  about 0.008 USD.
+
+**A decision for you:**
+
+- **F12. A relay may serve Messages only under `/v1`.** On the relay, Chat Completions and the model list answer at the
+  bare host and at `/v1`, but Messages only at `/v1/messages`; `/messages` gets nginx's 404. The app shows that 404 as
+  "找不到模型或服务地址" ("model or address not found"), which points the right way. The connection check could say
+  more when a Messages address without `/v1` gets a 404: suggest adding `/v1`.
+
+**Observations:**
+
+- **F14. The relay's price is not known.** At 6.00 / 30.00, Opus 5.5 cost about 0.07 USD a scenario. At Anthropic's list
+  price (4.00 / 20.00) the same run would cost 0.25. The 0.40 cap therefore stopped step 8 after 5 scenarios.
+
+### Still needs you
+
+- **The profile change.** The relay profile now ends in `/v1` (F12). Keep it, or restore the backup.
+- **What is left of steps 8 to 10.** About 0.25 USD at the relay rate for the three scenarios left of step 8 (long-page
+  covers passages-0.6.39-4); about 0.20 for step 10's flows on the relay. Step 9 waits for F13's fix, then about 0.20.
+  1.22 USD of the 2 USD approval is left.

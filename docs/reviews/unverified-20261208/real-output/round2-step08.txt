@@ -1,0 +1,25 @@
+=== step step08, profile anthropic, filter branch-term,branch-paragraph,simpler,two-readings,summary-topic,follow-up-on,long-page,summary-jumps, protocol chat_completions (the evaluation's own client), 2026-12-11T18:18:30Z, exit 0, 101 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.12]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.49]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.57]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:01:39.55]   Finished:    Mindweave.Infrastructure.Tests (ID = '0ffe3ff684c211df2bfe93a711aba7aa761441e5581ee9474f62b3fe033388e2')
+  Passed Mindweave.Infrastructure.Tests.RunEval.RunEvalRealTests.RunEval_every_scenario_against_the_real_model [1 m 38 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 1.6618 Minutes
+Report: /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/docs/reviews/unverified-20261208/real-output/round2-step08-eval.md (and /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/docs/reviews/unverified-20261208/real-output/round2-step08-eval.json)
+

@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.17 · 2026-12-12
+
+- Documents: round 2 of the real-service checks, steps 8 to 10, in [real-README.md](reviews/unverified-20261208/real-README.md), "Round 2 (2026-12-12)", with the re-entered keys: 0.64 USD, 0.78 of the 2 USD approved. Covered: the summary-title search with a real model, and the Messages flows on Claude's own service; in part, reply quality (5 of 8 scenarios on Claude Opus 5.5 through the relay, every check passed). Found: a tool run over Messages with reasoning and prompt caching fails at its second request with an invalid thinking signature (F13); a relay may serve Messages only under `/v1` (F12)
+- Try: nothing on screen changed
+- Not verified: the cache's 5-minute lifetime and a long cached run (blocked by F13); three scenarios of the evaluation and the relay's flows, past the round's cap; Windows and Linux, until CI runs on this push
+
 ## 0.9.16 · 2026-12-12
 
 - Changed a manual backup imported after a share of the same conversations: a conversation the backup holds as your own, which this folder holds only as received, becomes your own where it is and is no longer read-only (requirements v0.82, D-067)
