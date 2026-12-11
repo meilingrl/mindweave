@@ -175,3 +175,44 @@ By design. There are two texts (UiText.Import.cs), chosen in `ConversationViewMo
 
 The tester typed at the end of a received root with three questions, so the second text is right. The task text quoted
 the first, which belongs to empty received conversations. `ImportUiTests` and `ImportContentUiTests` pin both.
+
+## After main 0.9.14 was merged in (2026-12-12)
+
+For the dispatcher, before this branch merges. Main's last requirements version was v0.81 and its last decision D-066.
+
+- **The merge** (`b955c3a`) of `main` at `787bcbb` (0.9.14, the fix rounds). Three files conflicted. sharing-backup.md 3b:
+  point 6 takes main's sentence on coverage cut at the package's last message, and point 7 keeps V6. The requirements'
+  history keeps main's v0.60 to v0.81 and adds this branch's entry after them. The reviews index keeps both new rows.
+- **Renumbered in the merge commit:** this branch's requirements change, v0.60 on the branch, is **v0.82**: the version
+  line, its history entry (which says it was v0.60 on the branch), §10.7 manual backup 2, architecture §16.4, D-067's
+  "Where" and this file. Commit `09f4381`'s message still says v0.60. D-067 was free on main and keeps its number.
+- **Round 5's Y03 leftovers,** by the owner's answer "go with the recommendations":
+  - (a) The Anthropic preset, whose protocol is Messages, is not enabled on a connection that holds an embedding model.
+    Its item in the provider picker has the protocol picker's tooltip, in both languages ("This connection holds an
+    embedding model, and the Messages protocol has no embeddings. To use Messages, add another connection." /
+    "这个连接上有向量模型，而 Messages 协议没有向量接口。要使用 Messages，请添加另一个连接。"). Chosen any other way,
+    nothing of it applies and the picker goes back to the address's preset. Typing its address still matches it.
+    ask-anywhere.md "The setting" says so (`55cd15c`, a commit of its own); code `cb9f124`.
+  - (b) Up, Down and the wheel on a closed provider or protocol picker move to the nearest item that can be chosen, so
+    Down from Chat Completions reaches Responses and Up comes back, skipping Messages. Any other way an item that is not
+    enabled lands (a typed letter) still goes back after the write, as Y03's follow-up built.
+  - Test: `MeaningSearchUiTests.The_protocol_picker_does_not_enable_Messages_while_the_connection_holds_an_embedding_model`
+    sends Key.Down and Key.Up and turns the wheel on the real, closed picker, sets Messages on it directly, opens the
+    real provider picker to check the Anthropic item (not enabled, the tooltip), and chooses it there. Red before the
+    code: Down left the picker on Chat Completions (both cases of the theory).
+- **Perf (V12, V13, V14):** `adabd36`. The share tick case and the summary-title case fail past their class now; the
+  summary-title comment says the words are kept and the median times the kept words.
+- **Perf baseline** (`199827d`): one run of `scripts/perf.sh record`, started at a 1-minute load of 1.88 with no test or
+  build running (2.60 at its end). Only the three cases asked for were taken from it, with the reason notes kept and
+  extended: "share: tick content on 1,000 conversations" 1,032.9 to 275.77 ms, "summary titles: search 1,000 summaries
+  before an answer" 174.65 to 22.91 ms, "spatial layout: 220 roots" 181.82 to 134.28 ms. The other 43 cases keep their
+  earlier times: in that run several read 1.3 to 2.4 times slower on paths this branch does not touch, so the run was not
+  taken as their baseline.
+- **Known, from main:** "conversation: open one answer of 100k" failed its 1 s class in that run (1,024.6 ms; baseline
+  764.71 ms of 2026-12-07). Alone, at a load of 2.2 to 2.6, it was 1,019.6 and 1,024.1 ms on main `787bcbb` and 1,006.0
+  and 988.5 ms on this branch: the same on both, so not this branch. Not looked into further.
+- **Full suite** (`scripts/test.sh full`, 2 shards, on `199827d`, the code as merged): Core 976 passed; Architecture 49
+  passed; Infrastructure 2,104 passed, 74 skipped; Desktop shard 0 639 run, 21 skipped, shard 1 917 run, 169 skipped, 0
+  failed; the scripts' 32 Python tests OK.
+- **Not verified:** the pickers on Windows and in the running app; the Anthropic item's tooltip was checked by test, not
+  seen; no look screenshots were drawn for this change.
