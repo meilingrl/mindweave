@@ -112,6 +112,43 @@ public class MeaningSearchUiTests
         Assert.Equal((true, null), (form.CanChooseEmbeddingKind, form.EmbeddingKindBlockedReason));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_protocol_picker_does_not_enable_Messages_while_the_connection_holds_an_embedding_model(bool fromChatModel)
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var chatOnly = (await Models(app).GetAsync(CancellationToken.None))!;
+        var embedding = await AddEmbeddingAsync(app, Local, null);
+        var (chat, _) = await Models(app).SaveAsync(new ModelSettingsInput("Embed", Local, "qwen3", null), ModelTarget.NewModel(embedding.ConnectionId), CancellationToken.None);
+        var settings = await app.OpenModelSettingsAsync();
+        var form = settings.Model;
+
+        // The form of the embedding model itself, or of a chat model whose save would carry it along to Messages.
+        await form.ShowAsync(ModelTarget.Existing(fromChatModel ? chat : embedding));
+        var messages = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
+        Assert.Equal((false, UiText.MessagesOnEmbeddingConnection), (messages.IsEnabled, messages.BlockedReason));
+        form.SelectedProtocol = messages;
+        Assert.Equal(ChatProtocol.ChatCompletions, form.Protocol);
+        form.Model = fromChatModel ? "qwen3.5" : "bge-m4";
+        await form.SaveCommand.ExecuteAsync(null);
+        Assert.All((await Models(app).ListAsync(CancellationToken.None)).Where(m => m.ConnectionId == embedding.ConnectionId),
+            m => Assert.Equal(ChatProtocol.ChatCompletions, m.Protocol));
+
+        // The Anthropic preset fills its address but not its protocol.
+        form.SelectedProvider = ProviderPresets.Anthropic;
+        Assert.Equal(ChatProtocol.ChatCompletions, form.Protocol);
+
+        // A connection with chat models only is not affected.
+        await form.ShowAsync(ModelTarget.Existing(chatOnly));
+        messages = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
+        Assert.Equal((true, null), (messages.IsEnabled, messages.BlockedReason));
+        form.SelectedProtocol = messages;
+        Assert.Equal(ChatProtocol.Messages, form.Protocol);
+    }
+
     [AvaloniaFact]
     public async Task A_model_on_this_computer_is_chosen_at_once_and_the_index_state_is_shown()
     {
@@ -180,20 +217,22 @@ public class MeaningSearchUiTests
         await connections.EmbeddingSaved;
         Assert.Equal(UiText.MeaningSearchConsent("Embed", "a.example", 0), connections.MeaningConsent);
 
-        await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
         if (toMessages)
         {
-            // The form switches the model's connection to Messages meanwhile, which has no embeddings (requirements §10.11.3, item 1).
-            settings.Model.SelectedProtocol = settings.Model.Protocols.Single(p => p.Value == ChatProtocol.Messages);
+            // The model's connection is switched to Messages meanwhile, which has no embeddings (requirements §10.11.3, item 1).
+            // Artificial setup: saved directly, since the form no longer offers Messages for a connection with an embedding model.
+            await Models(app).SaveAsync(new ModelSettingsInput("Embed", embedding.BaseUrl, embedding.Model, "sk-a") { Kind = ModelKind.Embedding, Protocol = ChatProtocol.Messages },
+                ModelTarget.Existing(embedding), CancellationToken.None);
         }
         else
         {
             // The statement names a.example; the form moves the model's connection to b.example meanwhile.
+            await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
             settings.Model.BaseUrl = "https://b.example/v1";
             settings.Model.ApiKey = "sk-b";
+            await settings.Model.SaveCommand.ExecuteAsync(null);
         }
 
-        await settings.Model.SaveCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => connections.Connections.SelectMany(c => c.Models).Any(m => m.Settings.ModelConfigId == embedding.ModelConfigId
                                                                                                 && (m.Settings.Protocol, m.Settings.BaseUrl) != (embedding.Protocol, embedding.BaseUrl)));
 
@@ -271,7 +310,8 @@ public class MeaningSearchUiTests
     /// meaning-2-consent (a model elsewhere, before it is turned on),
     /// meaning-3-form (adding an embedding model), meaning-4-move (the statement before a save moves the chosen model
     /// elsewhere), meaning-5-turned-off (that save, declined), meaning-6-form-messages (adding a model on a Messages
-    /// connection) and meaning-7-stored-on-messages (a stored choice on one, marked), in each theme and language.
+    /// connection), meaning-7-stored-on-messages (a stored choice on one, marked) and meaning-8-protocol-picker (a saved
+    /// embedding model's protocol picker, Messages not enabled), in each theme and language.
     /// </summary>
     [AvaloniaTheory]
     [Trait("Category", "Gallery")]
@@ -382,6 +422,16 @@ public class MeaningSearchUiTests
                                           && connections.MeaningIndexStatus == UiText.MeaningIndexStatus(index.State));
             ShowAt("MeaningSearchRow", 300);
             Screenshots.Capture(window, $"meaning-7-stored-on-messages-{look}");
+
+            // The form of a saved embedding model, its protocol picker open: Messages is not enabled.
+            await settings.Model.ShowAsync(ModelTarget.Existing(local));
+            ShowAt("ModelFormHeading", 40);
+            var picker = Find<ComboBox>(view, "ProtocolPicker");
+            picker.IsDropDownOpen = true;
+            window.UpdateLayout();
+            Assert.False(picker.ContainerFromIndex(1)!.IsEnabled);
+            Screenshots.Capture(window, $"meaning-8-protocol-picker-{look}");
+            picker.IsDropDownOpen = false;
             window.Close();
         }
         finally

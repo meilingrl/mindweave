@@ -17,10 +17,22 @@ public sealed record CacheLifetimeChoice(CacheLifetime Value)
     public override string ToString() => Name;
 }
 
-/// <summary>One protocol in the picker, with its name.</summary>
-public sealed record ProtocolChoice(ChatProtocol Value)
+/// <summary>
+/// One protocol in the picker, with its name. Messages is not enabled while the connection holds an embedding model
+/// (requirements §10.11.3, item 1: the Messages protocol has no embeddings); <see cref="BlockedReason"/> is its tooltip then.
+/// </summary>
+public sealed partial class ProtocolChoice(ChatProtocol value) : ObservableObject
 {
+    public ChatProtocol Value { get; } = value;
+
     public string Name => UiText.ProtocolName(Value);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BlockedReason))]
+    public partial bool IsEnabled { get; set; } = true;
+
+    /// <summary>Why the protocol is not enabled; null while it is.</summary>
+    public string? BlockedReason => IsEnabled ? null : UiText.MessagesOnEmbeddingConnection;
 
     public override string ToString() => Name;
 }
@@ -309,6 +321,15 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// <summary>The protocols a connection can speak, for the picker (requirements §10.11.2, item 1).</summary>
     public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages), new(ChatProtocol.Responses)];
 
+    /// <summary>
+    /// Messages in the picker. It is not enabled while the connection shown holds an embedding model, the model edited or one
+    /// beside it: its models share the protocol, and the Messages protocol has no embeddings (requirements §10.11.3, item 1).
+    /// Neither the picker nor a preset sets it then; a protocol already stored is shown, not rewritten. A connection with chat
+    /// models only, and a model being added as an embedding model on a new connection (<see cref="CanChooseEmbeddingKind"/>),
+    /// are not affected.
+    /// </summary>
+    private ProtocolChoice MessagesChoice => Protocols[1];
+
     /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedProtocol), nameof(CanChooseEmbeddingKind), nameof(EmbeddingKindBlockedReason))]
@@ -320,9 +341,14 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         get => Protocols.First(p => p.Value == Protocol);
         set
         {
-            if (value is not null)
+            if (value is not null && value.IsEnabled)
             {
                 Protocol = value.Value;
+            }
+            else if (value is not null)
+            {
+                // Not enabled: the picker goes back to the protocol kept.
+                OnPropertyChanged(nameof(SelectedProtocol));
             }
         }
     }
@@ -835,7 +861,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _applyingPreset = true;
         BaseUrl = url;
         _applyingPreset = false;
-        Protocol = value.Protocol;
+        if (Protocols.Single(p => p.Value == value.Protocol).IsEnabled)
+        {
+            Protocol = value.Protocol;
+        }
 
         DropModels();
         if (followsPreset)
@@ -899,6 +928,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
         var connection = all.Where(m => m.ConnectionId == Target.ConnectionId).ToList();
         _connectionModels = connection.Count;
+        MessagesChoice.IsEnabled = !connection.Any(m => m.Kind == ModelKind.Embedding);
         CanRemoveModel = EditsSavedModel && _connectionModels > 1;
         OnPropertyChanged(nameof(Target));
         OnPropertyChanged(nameof(EditsSavedModel));

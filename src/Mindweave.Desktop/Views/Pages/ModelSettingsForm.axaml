@@ -36,6 +36,14 @@
           <ComboBox Name="ProtocolPicker" Classes="settings" MinWidth="240" HorizontalAlignment="Left"
                     ItemsSource="{Binding Protocols}" SelectedItem="{Binding SelectedProtocol}" AutomationProperties.Name="{x:Static t:UiText.ProtocolLabel}"
                     AutomationProperties.HelpText="{x:Static t:UiText.ProtocolHint}">
+            <!-- Messages is not enabled while the connection holds an embedding model (requirements §10.11.3, item 1); the tooltip says why. -->
+            <ComboBox.Styles>
+              <Style Selector="ComboBoxItem" x:DataType="vm:ProtocolChoice">
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="ToolTip.Tip" Value="{Binding BlockedReason}" />
+                <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+              </Style>
+            </ComboBox.Styles>
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ProtocolChoice">
                 <TextBlock Text="{Binding Name}" />

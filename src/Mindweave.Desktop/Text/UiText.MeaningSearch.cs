@@ -38,6 +38,11 @@ public static partial class UiText
         "The Messages protocol has no embeddings. Add an embedding model on a connection that speaks Chat Completions or Responses.",
         "Messages 协议没有向量接口。请在使用 Chat Completions 或 Responses 协议的连接上添加向量模型。");
 
+    /// <summary>On Messages in a connection's protocol picker, while the connection holds an embedding model.</summary>
+    public static string MessagesOnEmbeddingConnection => T(
+        "This connection holds an embedding model, and the Messages protocol has no embeddings. To use Messages, remove the embedding model first, or add another connection.",
+        "这个连接上有向量模型，而 Messages 协议没有向量接口。要使用 Messages，请先移除向量模型，或添加另一个连接。");
+
     public static string MeaningSearchSaveFailed => T("The model for search by meaning couldn’t be saved.", "语义检索的模型未能保存。");
 
     /// <summary>
