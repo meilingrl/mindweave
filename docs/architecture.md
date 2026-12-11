@@ -393,7 +393,7 @@ Accepting a summary operation fixes the message range. Answers queued or being g
 
 A node stores a stable ID, the workspace, the source conversation and the current version. A version stores the title, body, covered range, time, whether it was generated or edited by hand, and the actual model information. A node's identity does not change with updates, so versions do not pile up as duplicate nodes in the summary network.
 
-Node mark derivation [review completion · MW-C07]: unread = the current version has no read record; has a candidate update = a candidate version exists; has later content = the source conversation has finished messages after the range covered by the current version. The three are shown separately. When the current version changes, the marks follow the new version's own read record.
+Node mark derivation [review completion · MW-C07]: unread = the current version has no read record; has a candidate update = a candidate version exists; has later content = the source conversation has finished messages that stand after the range covered by the current version (a question taken back and its attempts do not count; requirements §7.1). The three are shown separately. When the current version changes, the marks follow the new version's own read record.
 
 Each conversation has at most one unfinished summary task and one version waiting for adoption. The next version is not generated before the candidate is handled. Only the currently adopted version is directly editable; candidates and history are read-only. Adopt first, then edit. When the adoption baseline has changed, explain the replacement and ask for confirmation.
 

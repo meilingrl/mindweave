@@ -179,7 +179,7 @@ Considered: dots with a summary only, as §10.2 is written (usable only where th
 - “总结” (Summarize) gets a second scope: the conversation alone, as today, or the conversation with all its branches. On a root conversation this is a summary of the whole exploration.
 - The result is the summary of that conversation's dot: the same summary node, ring, versions, candidates and read state. No new kind of node, and nothing new is drawn.
 - A version records that it covers branches, and up to where in each. This is a migration.
-- “有后续” (later content) then also reacts to finished answers in any covered branch, and to a branch created after the summary.
+- “有后续” (later content) then also reacts to finished answers that stand in any covered branch, and to a branch created after the summary.
 - When the exploration does not fit the model's context, branches that have a summary or a recap go in as that text and the rest in full. The summary states which branches it took in shortened form.
 - A summary with branches of an archived conversation follows the existing rule (D-021).
 - Writer's calls (2026-12-06, increment 5):
