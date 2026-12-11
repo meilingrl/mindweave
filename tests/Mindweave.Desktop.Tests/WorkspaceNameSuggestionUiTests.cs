@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
@@ -588,6 +589,32 @@ public class WorkspaceNameSuggestionUiTests
         Assert.False(Rows(window, "SuggestNamesHint")[0].IsEffectivelyVisible);
         Assert.DoesNotContain(app.Client.Requests, FakeChatClient.IsWorkspaceNaming);
         window.Close();
+    }
+
+    /// <summary>
+    /// Up to <see cref="WorkspaceNamePrompt.MaxCandidates"/> names come back, and one is a valid answer: the tooltips of
+    /// 建议名称 and 换一批 say "up to three", never "2–3" (agreed by the owner, 2026-12-12, X11).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(UiLanguage.English, "up to three")]
+    [InlineData(UiLanguage.Chinese, "最多 3 个")]
+    public void The_tooltips_say_the_model_offers_up_to_three_names(UiLanguage language, string upToThree)
+    {
+        Assert.Equal(3, WorkspaceNamePrompt.MaxCandidates);
+        var before = CurrentLanguage.Value;
+        try
+        {
+            CurrentLanguage.Set(language);
+            foreach (var tip in (string[])[UiText.SuggestNamesTip, UiText.SuggestOtherNamesTip])
+            {
+                Assert.Contains(upToThree, tip, StringComparison.Ordinal);
+                Assert.DoesNotContain("2–3", tip, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
     }
 
     [AvaloniaFact]
