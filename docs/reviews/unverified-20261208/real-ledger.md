@@ -22,3 +22,22 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 
 Total spent in this round: **0.13 USD** of the 2 USD approved (estimated 0.88 in the plan). Steps 8, 9 and 10 cost nothing:
 every request was refused, the relay's key with HTTP 403 GROUP_DELETED and claude-official's with HTTP 401.
+
+## Round 2 (2026-12-12)
+
+The owner approved running steps 8, 9 and 10 again on 2026-12-12, within the same 2 USD, with a cap of 0.80 USD for this
+round. The relay profile `anthropic` now names claude-opus-5-5, so the relay is priced at 1.5 times Opus 5.5's list price:
+6.00 / 30.00. claude-official is at the plan's prices: input 4.00, cache writes 5.00, output 20.00, cache reads counted at
+4.00. Rows marked "estimated" come from tests that print no token counts (a passing test's messages are hidden by the
+console logger); they are set high.
+
+| Step | Profile | Model | Requests | Input tokens | Output tokens | Price used | Cost USD | Running total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| — | claude-official | claude-opus-5-5 | The owner's own check before this round (`Workspace_names`, passed), as the owner reported it | — | — | 4.00 / 20.00 | about 0.0100 | 0.1374 |
+| 0 | anthropic (relay; Messages, then the model list) | claude-opus-5-5 | 3: 1 refused (HTTP 404 at the address without `/v1`), the model list (not a generation), and 1 streamed answer at `/v1` (estimated) | 100 | 800 | 6.00 / 30.00 | 0.0246 | 0.1620 |
+| 8 | anthropic (relay, chat_completions) | claude-opus-5-5 | 13 (5 of the 8 scenarios; stopped at the evaluation's cap of 0.40) | 23,574 (2,103 read from the cache, counted at the full price) | 7,780 | 6.00 / 30.00 | 0.3748 | 0.5368 |
+| 9 | claude-official (messages) | claude-opus-5-5 | 4 in 2 runs: 2 billed, 2 refused (HTTP 400, F13) | 2,590 (2,582 written to the cache) | 146 | 4.00 / 20.00; writes 5.00 | 0.0159 | 0.5527 |
+| 10 | claude-official (messages) | claude-opus-5-5 | about 18 in 6 tests (estimated) | 22,000 | 7,000 | 4.00 / 20.00 | 0.2280 | 0.7807 |
+
+Spent in round 2: **0.64 USD** of the round's 0.80 (0.6433 without the owner's own check). Total spent of the 2 USD
+approved: **0.78 USD**. 1.22 USD is left.
