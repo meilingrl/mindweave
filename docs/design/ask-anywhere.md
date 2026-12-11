@@ -191,7 +191,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 7. Close the main window while an answer runs. The answer finishes. The hotkey still works. "Quit" in the menu-bar item warns about a running answer.
 8. Quit with two kept quotes and start again. Both are there.
 9. Press the hotkey in an application that does not give its selection. The rectangle appears.
-10. With a model that has no image input, a rectangle over text is sent as its recognized text, and the step details say so.
+10. With a model that has no image input, a rectangle over text is sent as its recognized text, and a note below the answer says so.
 11. A quote from a web page that contains an instruction to the AI does not make the app do anything the user did not ask for.
 
 #### First increment (macOS)
@@ -256,7 +256,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 | --- | --- |
 | The local server is not running | The request fails and says the server at that address cannot be reached. Nothing switches to another model |
 | The current model cannot use tools or see images | Those features are grayed out with the reason, as today |
-| A conversation has images or tool steps, and the current model cannot take them | They are left out, and this is stated below the answer (the rule against silent truncation). Reasoning from one model is not sent to another |
+| A conversation has images or tool steps, and the current model cannot take them | They are left out, and the context details behind the context ring say so, not below each answer (requirements §10.11.2 item 8; the rule against silent truncation). Reasoning from one model is not sent to another |
 | A local model has a small context | The existing compression rules apply with that model's capacity |
 | A key is wrong or expired | The request fails and names the connection |
 | The model list cannot be fetched | The model ID can be typed, as today |
@@ -272,7 +272,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 5. Add the local server entry with the server running. Its models are listed without a key. Ask a question with the network cable out; it is answered.
 6. Stop the local server and ask. The failure says the server cannot be reached; no other model is used.
 7. Set the background model to the local one and the current model to a remote one. A new conversation's title is produced by the local model; the statistics show this.
-8. Choose a model without image input in a conversation that has an image. The attach option is grayed out with the reason, and the next answer states that the earlier image was left out.
+8. Choose a model without image input in a conversation that has an image. The attach option is grayed out with the reason, and the context details of the next question state that the earlier image was left out.
 9. Add a Messages connection with a Claude model. A question with a tool call and an image is answered, with streaming and reasoning shown as for other models.
 10. Add a Responses connection to a local server or the relay. A question with a tool call is answered, with streaming.
 11. Remove a connection. Its key is gone from the system credential store; old answers still name their model.
@@ -298,7 +298,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 
 #### How it works
 
-**The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on any saved connection; a model entry says whether it is a chat model or an embedding model. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
+**The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on a saved connection that speaks Chat Completions or Responses (the Messages protocol has no embeddings); a model entry says whether it is a chat model or an embedding model. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
 
 **The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment. The recognized text of a picture quote is part of its question. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
 

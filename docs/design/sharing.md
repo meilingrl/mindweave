@@ -1,6 +1,6 @@
 # Sharing a thinking path (design)
 
-**Status:** approved by the owner on 2026-11-25 (D-039). Step 1 (§12) is built: 1a in 0.6.13, 1b in 0.6.15. Step 2 is built: 2a in 0.6.18, 2b in 0.6.19. Step 3 is not. Discussed with the owner on 2026-11-24 and 11-25; every decision in §4 is the owner's unless it says "writer's call". It carries out [evolution.md](../evolution.md) D8 in the 0.6.x cycle. The requirements and architecture text that follows from it is listed in §13; the owner confirmed it on 2026-11-25.
+**Status:** approved by the owner on 2026-11-25 (D-039). Step 1 (§12) is built: 1a in 0.6.13, 1b in 0.6.15. Step 2 is built: 2a in 0.6.18, 2b in 0.6.19. Step 3 is built: 3a in 0.6.26, 3b in 0.6.27 ([sharing-backup.md](sharing-backup.md)). Discussed with the owner on 2026-11-24 and 11-25; every decision in §4 is the owner's unless it says "writer's call". It carries out [evolution.md](../evolution.md) D8 in the 0.6.x cycle. The requirements and architecture text that follows from it is listed in §13; the owner confirmed it on 2026-11-25.
 
 **Terms (2026-11-27, D-047).** Where this document says "device copy", it means the manual backup: the owner settled that sharing and the manual backup are one operation, export to and import from a file, and that neither is sync ([sharing-backup.md](sharing-backup.md) V5). The dated decisions below keep their wording.
 
@@ -192,7 +192,7 @@ The owner accepted these together:
 | Unit of a share | One path (a root down to one conversation); a set of conversations in one workspace; the whole workspace | The set: the other two are its ends |
 | Form | One HTML file; PDF; Markdown or a zip; a hosted link | HTML. A PDF loses the branching; Markdown is not readable for most recipients; a link needs a server |
 | Import | Separate formats for sharing, import and device copies; one exchange format under all three | One format: one writer, one importer |
-| A conversation continued on both sides | Interleave the messages; keep only the newer; the other continuation as a separate marked conversation | The separate conversation: nothing is mixed and nothing is lost |
+| A conversation continued on both sides | Interleave the messages; keep only the newer; the other continuation as a separate marked conversation | The separate conversation: nothing is mixed and nothing is lost. *Replaced on 2026-11-26 ([sharing-backup.md](sharing-backup.md) V2): a received conversation is read-only, so between people each side's continuation is its own branch; between the user's devices the questions join into one line by time.* |
 | Default content | Everything open; answers folded; questions only; titles only | Titles only by default; folded answers when the user chooses content |
 | The page's picture | Timeline; spatial view; both with a switch | Timeline: it reads left to right for a stranger and needs no saved places |
 | Record of shares | A list of past shares; none | None: the file is the record |
@@ -336,7 +336,7 @@ Step 2:
 8. A recipient imports a share with content into a new workspace and continues asking in one of its conversations.
 9. Importing the same file twice: the second time reports everything as already here and changes nothing.
 10. A newer share of the same exploration adds only the new conversations and messages.
-11. A conversation continued on both sides arrives once as a marked separate conversation; importing again adds nothing.
+11. Both sides continue a received conversation: the received conversation gains the sharer's messages, and the recipient's continuation is unchanged ([sharing-import.md](sharing-import.md) §9 item 9). Between the user's own devices the questions join into one line by time ([sharing-backup.md](sharing-backup.md) V2). Importing again adds nothing.
 12. A structure-only share arrives as an outline of directions.
 13. A damaged file, a file of another kind and a file of a newer format are each refused with nothing changed.
 
