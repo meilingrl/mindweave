@@ -177,6 +177,13 @@ internal sealed class SqliteManualBackupImportStore(SqliteDatabase database) : I
                 }
 
                 var held = stored.Conversations.GetValueOrDefault(conversation.Conversation.Id);
+                if (conversation.BecomesOwn)
+                {
+                    // The user's own in the package, here only received (V6): no longer read-only, where it is. The record of
+                    // the share goes with its last conversation (the trigger of import_conversation).
+                    connection.Execute(transaction, "DELETE FROM import_conversation WHERE conversation_id = $id;", ("$id", conversation.Conversation.Id.ToString()));
+                }
+
                 if (conversation.Fit == ManualBackupFit.Joins)
                 {
                     Renumber(conversation.Conversation.Id, held!.Messages, conversation.Line!);

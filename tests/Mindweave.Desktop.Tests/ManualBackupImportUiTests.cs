@@ -3,8 +3,11 @@ using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Import;
+using Mindweave.Application.Languages;
+using Mindweave.Application.Share;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
+using Mindweave.Infrastructure.Share;
 using static Mindweave.Desktop.Tests.UiTree;
 using Mindweave.Testing;
 
@@ -14,6 +17,7 @@ namespace Mindweave.Desktop.Tests;
 /// Importing a manual backup through the import dialog (docs/design/sharing-backup.md §5), with the real services: the same
 /// "Import…" and drop as a share, per workspace what will happen, and after it what was done.
 /// </summary>
+[Collection(Text.LanguageTests.Name)] // One test reads the dialog in both languages.
 public sealed class ManualBackupImportUiTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mindweave-backup-import-ui", Guid.NewGuid().ToString("N"));
@@ -142,6 +146,74 @@ public sealed class ManualBackupImportUiTests : IDisposable
         Assert.Equal(UiText.ImportBackupRunning, import.Problem);
         Assert.False(import.ImportCommand.CanExecute(null));
         held.Release.SetResult();
+    }
+
+    /// <summary>
+    /// Scenario 13 (V6), from the Windows test of 0.9.13: a share of two conversations imported into a new workspace, then
+    /// the backup of the workspace they were shared from. The dialog says they become the user's own, names the workspace
+    /// that holds them, counts them nowhere else, and says the backup's new workspace will be empty; after the import it
+    /// says so again. Light screenshots of both, for looking at (MINDWEAVE_SCREENSHOT_DIR).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(UiLanguage.Chinese, "“Windows check”，新工作区",
+        "2 个来自分享文件的会话是你自己的，导入后不再只读", "2 个会话已在工作区“Euler”中，留在原处", "新工作区导入后是空的",
+        "2 个来自分享文件的会话已是你自己的，不再只读", "2 个会话留在了工作区“Euler”中", "新工作区是空的")]
+    [InlineData(UiLanguage.English, "“Windows check”, a new workspace",
+        "2 conversations from a shared file are your own and will no longer be read-only", "2 conversations are already in the workspace “Euler” and will stay there", "The new workspace will be empty",
+        "2 conversations from a shared file are now your own and no longer read-only", "2 conversations stayed in the workspace “Euler”", "The new workspace is empty")]
+    public async Task A_backup_after_its_own_share_says_where_its_conversations_are_and_that_its_workspace_is_empty(
+        UiLanguage language, string heading, string own, string elsewhere, string empty, string ownDone, string elsewhereDone, string emptyDone)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language);
+        try
+        {
+            var share = Path.Combine(_dir, "share.html");
+            var package = Path.Combine(_dir, "backup.mwbackup");
+            await using (var there = DesktopHarness.Create())
+            {
+                there.ShowWindow(1100, 720);
+                var workspace = await there.StartWithWorkspaceAsync("Windows check");
+                await there.ConfigureModelAsync();
+                await ManualBackupScenario.StartAsync(there, workspace.Id, "Why is Euler's identity beautiful?");
+                await ManualBackupScenario.StartAsync(there, workspace.Id, "How is it used in circuits?");
+                var source = await there.Services.GetRequiredService<IShares>().ReadAsync(workspace.Id, CancellationToken.None);
+                var document = await there.Services.GetRequiredService<IShareContents>().BuildAsync("Euler", workspace.Id, source, ShareSelection.All(source.Parents), SharedParts.Day, "0.9.13", CancellationToken.None);
+                await File.WriteAllBytesAsync(share, SharePage.Encode(document, there.Services.GetRequiredService<IShareMarkdown>()), CancellationToken.None);
+                await ManualBackupScenario.SaveAsync(there, package);
+            }
+
+            await using var app = DesktopHarness.Create();
+            var window = app.ShowWindow(1100, 720);
+            await app.StartWithWorkspaceAsync("Import check");
+            var import = app.Root.Import;
+            await import.OpenAsync(share);
+            import.Targets.Single(t => t.Workspace is null).IsChosen = true;
+            await import.ImportCommand.ExecuteAsync(null);
+            Assert.False(import.IsOpen);
+
+            await import.OpenAsync(package);
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"backup-after-share-1-before-light-{(language == UiLanguage.English ? "en" : "zh")}");
+            var group = Assert.Single(import.BackupWorkspaces);
+            Assert.Equal(heading, group.Heading);
+            Assert.Equal([own, elsewhere, empty], group.Lines);
+
+            await import.ImportCommand.ExecuteAsync(null);
+
+            // The received conversation open behind the dialog is the user's own now: its input asks in it.
+            var page = Assert.IsType<Mindweave.Desktop.ViewModels.Conversations.ConversationViewModel>(app.Workbench.CurrentPage);
+            await UiWait.UntilAsync(() => !page.IsReceived && page.Composer.Placeholder == UiText.AskPlaceholder);
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"backup-after-share-2-after-light-{(language == UiLanguage.English ? "en" : "zh")}");
+            group = Assert.Single(import.BackupWorkspaces);
+            Assert.Equal(heading, group.Heading);
+            Assert.Equal([ownDone, elsewhereDone, emptyDone], group.Lines);
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
     }
 
     [AvaloniaFact]

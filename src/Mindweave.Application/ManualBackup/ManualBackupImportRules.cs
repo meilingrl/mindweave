@@ -190,7 +190,10 @@ public static class ManualBackupImportRules
             held.Node is null && content.History is not null,
             GainsSource: !held.HasSource && content.Source is { } source && parent is not null && CanLeaveFrom(source, parent, stored),
             elsewhere,
-            Running: (fit != ManualBackupFit.Same && held.HasUnfinished) || (fit == ManualBackupFit.Joins && held.IsSummarizing));
+            Running: (fit != ManualBackupFit.Same && held.HasUnfinished) || (fit == ManualBackupFit.Joins && held.IsSummarizing),
+            // Here only as received, and the user's own in the package: the user wrote it, so it is theirs again (V6). Its line
+            // still goes by its own numbers above, as both copies came from one line.
+            BecomesOwn: held.IsReceived && conversation.Received is null);
     }
 
     /// <summary>

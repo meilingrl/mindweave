@@ -300,13 +300,15 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     }
 
     /// <summary>
-    /// The Windows test of 0.9.13 (docs/reviews/windows-20261211, finding 1): a share of an exploration imported first, into a
-    /// new workspace, then the manual backup of the workspace it was shared from. The conversations keep their identity
-    /// through the share, so the backup finds them here in another workspace: they stay there and stay received (§2, 3b
-    /// points 7 and 9), and the backup's workspace is created with nothing in it (§2, requirements §10.7 manual backup 5).
+    /// Scenario 13 (V6), from the Windows test of 0.9.13 (docs/reviews/windows-20261211, finding 1): a share of an
+    /// exploration imported first, into a new workspace, then the manual backup of the workspace it was shared from. The
+    /// conversations keep their identity through the share, so the backup finds them here, received, in another workspace.
+    /// The backup holds them as the user's own, so they become the user's own where they are: a question in one is asked
+    /// in it, not in a continuation. The backup's workspace is created with nothing in it, and the same backup again adds
+    /// nothing.
     /// </summary>
     [Fact]
-    public async Task A_backup_after_its_own_share_creates_its_workspace_and_leaves_the_conversations_where_the_share_put_them()
+    public async Task A_backup_after_its_own_share_makes_the_received_conversations_its_own_where_they_are()
     {
         await using var a = await ChatHarness.StartAsync();
         a.Client.Reply("Euler's identity joins five constants.");
@@ -326,7 +328,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var read = await ReadAsync(b, package);
 
         var plan = Assert.Single((await Importer(b).PlanAsync(read, Ct)).Workspaces);
-        Assert.Equal((true, 0, 0, 2, 2), (plan.Create, plan.New, plan.GainsMessages, plan.Elsewhere, plan.AlreadyHere));
+        Assert.Equal((true, 0, 0, 2, 0, 2), (plan.Create, plan.New, plan.GainsMessages, plan.Elsewhere, plan.AlreadyHere, plan.BecomeOwn));
         var imported = await Importer(b).ImportAsync(read, Ct);
 
         Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
@@ -335,8 +337,16 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         foreach (var id in new[] { root, branch })
         {
             var held = (await b.Store.GetAsync(id, Ct))!;
-            Assert.Equal((shared.Id, true), (held.WorkspaceId, held.IsImported));
+            Assert.Equal((shared.Id, false), (held.WorkspaceId, held.IsImported));
         }
+
+        Assert.Equal(0, await CountAsync(b, "SELECT count(*) FROM import;"));
+        Assert.True((await Importer(b).PlanAsync(read, Ct)).IsEmpty);
+        b.Client.Reply("Because each is basic.");
+        var asked = await b.Conversations.AskAsync(root, "Why those five?", Ct);
+        Assert.True(asked.Accepted, asked.Rejection?.ToString());
+        Assert.Equal(root, asked.Conversation);
+        await b.WaitForAnswerAsync(asked.Answer!.Value);
     }
 
     /// <summary>Scenario 12 and §6: an original that does not match its hash is treated as missing; the rest arrives, and the dialog can say so.</summary>
