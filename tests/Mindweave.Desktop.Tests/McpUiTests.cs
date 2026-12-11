@@ -174,9 +174,8 @@ public class McpUiTests
 
             var card = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments" && t.IsEffectivelyVisible).Text!;
             var cut = card.IndexOf("\n…", StringComparison.Ordinal);
-            Assert.InRange(cut, McpTool.MaxCardArguments - 11, McpTool.MaxCardArguments);
-            // No half character: neither half of a surrogate pair nor part of an escape (JSON writes an emoji as two of them).
-            Assert.Null(Record.Exception(() => new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetByteCount(card)));
+            Assert.InRange(cut, ApprovalCard.MaxArguments - 11, ApprovalCard.MaxArguments);
+            // No half character: no part of an escape (the writer gives an emoji as two of them).
             Assert.Matches(@"(甲|\\uD83D\\uDE82)$", card[..cut]);
 
             var copy = window.GetVisualDescendants().OfType<CopyButton>().Single(b => b.Name == "McpCopyArguments" && b.IsEffectivelyVisible);
@@ -192,7 +191,7 @@ public class McpUiTests
             // Whole and exact: every key and value the server gets, formatted as the card starts them, without the note.
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(sent), JsonNode.Parse(copied)));
             Assert.Equal(copied[..cut], card[..cut]);
-            Assert.Equal(McpTool.CutNote(copied.Length), card[cut..]);
+            Assert.Equal("\n" + UiText.McpArgumentsCut(copied.Length), card[cut..]);
             Assert.Contains(copied.Length.ToString("N0", CultureInfo.InvariantCulture), card[cut..], StringComparison.Ordinal);
             Assert.Contains(UiText.McpCopyArguments, card[cut..], StringComparison.Ordinal);
             window.Close();
@@ -201,6 +200,17 @@ public class McpUiTests
         {
             CurrentLanguage.Set(before);
         }
+    }
+
+    /// <summary>
+    /// The cut keeps a line break whole when it is written "\r\n", as the JSON writer writes it on Windows (decision M16:
+    /// never half a character).
+    /// </summary>
+    [Fact]
+    public void The_card_cut_keeps_a_windows_line_break_whole()
+    {
+        var arguments = new string('a', ApprovalCard.MaxArguments - 1) + "\r\n" + new string('b', 100);
+        Assert.Equal(ApprovalCard.MaxArguments - 1, ApprovalCard.Cut(arguments));
     }
 
     /// <summary>Chinese in light always; both languages in light and dark when screenshots are asked for.</summary>

@@ -116,6 +116,11 @@ public static partial class UiText
     public static string McpApprovalArguments => T("Arguments to pass", "将传入的参数");
     public static string McpCopyArguments => T("Copy arguments", "复制参数");
 
+    /// <summary>The line under arguments the approval card cuts (decision M16): cut here, how long they are, and that the copy gives all.</summary>
+    public static string McpArgumentsCut(int length) => T(
+        string.Format(Culture, "… (Cut here. The arguments are {0:N0} characters long; “{1}” copies all of them.)", length, McpCopyArguments),
+        string.Format(Culture, "…（在此截断。参数共 {0:N0} 个字符，“{1}”会复制全部。）", length, McpCopyArguments));
+
     public static IReadOnlyList<string> McpRisks => [McpRiskLocalRead, McpRiskNetworkRead, McpRiskSideEffect];
 
     public static string McpState(McpServerState state) => state switch

@@ -105,7 +105,8 @@ public partial class LanguageSwitchTests
             var added = await servers.AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
             var tools = await app.Services.GetRequiredService<IMcpConnections>().StartAsync(added.Id, CancellationToken.None);
             await servers.EnableToolAsync(added.Id, tools.Single(t => t.Name == "write_note"), CancellationToken.None);
-            app.Client.CallTool("notes__write_note", JsonSerializer.Serialize(new { text = "周五前交报告" }));
+            // Long arguments: the card cuts them, and its note names "Copy arguments" (decision M16).
+            app.Client.CallTool("notes__write_note", JsonSerializer.Serialize(new { text = "周五前交报告" + new string('。', 5_000) }));
             app.ShellPage.Conversations.NewCommand.Execute(null);
             var fresh = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
             fresh.Composer.Text = "帮我记下：周五前交报告";
@@ -122,6 +123,10 @@ public partial class LanguageSwitchTests
             window.UpdateLayout();
             var allow = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApprovalAllow" && b.IsEffectivelyVisible);
             Assert.Equal("Allow", ButtonText(allow));
+            var arguments = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments" && t.IsEffectivelyVisible).Text!;
+            var whole = again.Messages[1].PendingApproval!.Target;
+            Assert.EndsWith("\n" + UiText.McpArgumentsCut(whole.Length), arguments, StringComparison.Ordinal);
+            Assert.Contains("“Copy arguments”", arguments, StringComparison.Ordinal);
 
             app.Client.Reply("已经记下了。");
             allow.Command!.Execute(null);

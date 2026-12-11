@@ -233,7 +233,7 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
 
     /// <summary>A call waiting for the user's approval (requirements §10.4.5, Q10): the card in the answer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasApproval), nameof(StatusText), nameof(IsThirdPartyApproval), nameof(ApprovalTitle))]
+    [NotifyPropertyChangedFor(nameof(HasApproval), nameof(StatusText), nameof(IsThirdPartyApproval), nameof(ApprovalTitle), nameof(ApprovalArguments))]
     [NotifyCanExecuteChangedFor(nameof(AllowCommand), nameof(DenyCommand))]
     public partial PendingApproval? PendingApproval { get; private set; }
 
@@ -243,6 +243,9 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     public bool IsThirdPartyApproval => PendingApproval?.IsThirdParty == true;
 
     public string ApprovalTitle => IsThirdPartyApproval ? UiText.McpApprovalTitle : UiText.ApprovalTitle;
+
+    /// <summary>A third-party call's arguments as the card shows them: cut when long, the note in the language on screen.</summary>
+    public string? ApprovalArguments => PendingApproval is { IsThirdParty: true } card ? ApprovalCard.Arguments(card.Target) : null;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(HasApproval))]
     private void Allow() => Decide(true);

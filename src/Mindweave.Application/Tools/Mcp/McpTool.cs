@@ -591,9 +591,6 @@ public static class McpMaterial
 /// </summary>
 public sealed class McpTool(McpServerConfig server, McpToolSetting setting, McpServerManager manager, McpOptions options) : ITool
 {
-    /// <summary>Characters of the arguments shown on the approval card (decision M16).</summary>
-    public const int MaxCardArguments = 4_000;
-
     private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -645,62 +642,12 @@ public sealed class McpTool(McpServerConfig server, McpToolSetting setting, McpS
     }
 
     /// <summary>
-    /// The card shows the arguments cut (decision M16: one long run laid out whole freezes the window), and
-    /// <see cref="PendingApproval.Arguments"/> keeps them whole, for "Copy arguments".
+    /// The card: the server, the tool and the whole formatted arguments; the card cuts long ones as it shows them (decision
+    /// M16), in the language on screen.
     /// </summary>
-    public PendingApproval DescribeApproval(string callId, string asks)
-    {
-        ArgumentNullException.ThrowIfNull(asks);
-        return new(callId, Name, CardArguments(asks)) { Server = server.Name, ToolTitle = setting.Name, Arguments = asks };
-    }
-
-    /// <summary>
-    /// The arguments as the card shows them: whole when they fit; else their start, never half a character, and
-    /// <see cref="CutNote"/>.
-    /// </summary>
-    public static string CardArguments(string arguments)
-    {
-        ArgumentNullException.ThrowIfNull(arguments);
-        if (arguments.Length <= MaxCardArguments)
-        {
-            return arguments;
-        }
-
-        // A character as the JSON is written: a surrogate pair, an escape ("\n", "\u00E9"), or the two escapes the
-        // writer gives a character past U+FFFF, such as an emoji ("\uD83D\uDE82"). Backslashes occur only in escapes.
-        var cut = 0;
-        for (var next = CharacterLength(arguments, 0); next <= MaxCardArguments; next = cut + CharacterLength(arguments, cut))
-        {
-            cut = next;
-        }
-
-        return arguments[..cut] + CutNote(arguments.Length);
-    }
-
-    /// <summary>The line under cut arguments: they are cut, how long they are, and that the copy action gives all of them.</summary>
-    public static string CutNote(int length) => T(
-        string.Create(CultureInfo.InvariantCulture, $"\n… (Cut here. The arguments are {length:N0} characters long; “Copy arguments” copies all of them.)"),
-        string.Create(CultureInfo.InvariantCulture, $"\n…（在此截断。参数共 {length:N0} 个字符，“复制参数”会复制全部。）"));
+    public PendingApproval DescribeApproval(string callId, string asks) => new(callId, Name, asks) { Server = server.Name, ToolTitle = setting.Name };
 
     public string? TargetOf(JsonElement arguments) => server.Name;
-
-    /// <summary>How many UTF-16 units of the written JSON, from <paramref name="at"/>, make one character as the card shows it.</summary>
-    private static int CharacterLength(string json, int at)
-    {
-        if (json[at] != '\\' || at + 1 >= json.Length)
-        {
-            return char.IsSurrogatePair(json, at) ? 2 : 1;
-        }
-
-        if (json[at + 1] != 'u' || at + 6 > json.Length)
-        {
-            return 2;
-        }
-
-        var high = ushort.TryParse(json.AsSpan(at + 2, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var unit)
-            && char.IsHighSurrogate((char)unit);
-        return high && at + 12 <= json.Length && json[at + 6] == '\\' && json[at + 7] == 'u' ? 12 : 6;
-    }
 
     /// <summary>Before a card: the server starts and still offers this tool as enabled (decision M6).</summary>
     public async Task PrepareAsync(ToolScope scope, CancellationToken cancellationToken)
