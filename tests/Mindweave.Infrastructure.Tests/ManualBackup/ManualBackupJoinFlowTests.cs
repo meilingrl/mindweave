@@ -30,7 +30,25 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         }
     }
 
-    public static TheoryData<int> Seeds() => [.. Enumerable.Range(1, 40)];
+    /// <summary>
+    /// Seeds chosen by what they draw (the join rule itself runs on 400 cases in Core's <c>ConversationJoinTests</c>; this
+    /// class shows that the stores and the package carry its result). A seed fixes every draw; the turns each one makes,
+    /// after the questions both sides start with:
+    /// <list type="bullet">
+    /// <item>7: b retries twice, asks, summarizes, summarizes again and adopts the candidate; a asks. Retries and summaries in one case.</item>
+    /// <item>28: a asks, summarizes, asks twice, then summarizes again and adopts the candidate; b asks.</item>
+    /// <item>23: both sides summarize, both ask in the empty branch, a branches.</item>
+    /// <item>14: b retries twice and summarizes, both ask in the empty branch; no extra start questions.</item>
+    /// <item>2: a long run of a's: asks, retries twice, asks in the empty branch, branches; b asks.</item>
+    /// <item>13: b branches from the last shared answer and retries a later one; a retries the branch's source answer.</item>
+    /// <item>30: ten turns, b branches twice and summarizes, both ask in the empty branch.</item>
+    /// <item>19, 33, 35: a summarizes, and a turn of b's joins the line before messages the summary knew, so its coverage ends early.</item>
+    /// <item>24, 26, 33: a branch held on one side is renumbered when the other side's turns join before its source.</item>
+    /// </list>
+    /// Of the first 40 seeds, only 19, 33 and 35 fail when either side's summary coverage is not recomputed, and only 24, 26
+    /// and 33 when a held branch range is not followed; keep a seed of each kind when changing this list.
+    /// </summary>
+    public static TheoryData<int> Seeds() => [2, 7, 13, 14, 19, 23, 24, 26, 28, 30, 33, 35];
 
     [Theory]
     [MemberData(nameof(Seeds))]

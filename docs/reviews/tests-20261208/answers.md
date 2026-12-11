@@ -1,0 +1,7 @@
+# Answers to the owner's questions, 2026-12-11
+
+The owner answered questions 29 to 36 on 2026-12-11. One row per question as it is done. Times are summed test time from one filtered run each on the shared Mac.
+
+| Question | What changed | Break check | Time before → after | Commit |
+| --- | --- | --- | --- | --- |
+| 29 (a) | `ManualBackupJoinFlowTests` runs 12 seeds chosen by what they draw instead of 40. Together they make every kind of turn on each side (question, retry, question in the empty branch, new branch, summary, adopted candidate), retries and summaries in one case, summaries on both sides, 0 to 2 start questions. Before choosing, four store breaks were run on all 40 seeds: summary coverage not recomputed for arriving versions failed only seeds 19, 33, 35, the same for held versions only 19, 33, 35, a held branch range not followed only 24, 26, 33; all six are kept. A fourth break (arriving retries stored without `supersedes`) failed no seed, because `RelinkAttempts` sets the link again after the import, so it is no check. The seed list's comment says what each seed draws. | `SqliteManualBackupImportStore`: arriving summary coverage stored as the package numbered it → seeds 19, 33, 35 fail; held branch range left unfollowed → seeds 24, 26, 33 fail; undone, 12 of 12 pass. | 14.9 s → 3.9 s (the review measured 129.7 s and 97.4 s for 40 seeds on 2026-12-08; the harness has grown faster since, so the saving is about 11 s, not 90 s) | test: run the manual backup join flow on 12 seeds chosen by what they draw |
