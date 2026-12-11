@@ -275,3 +275,21 @@ Branch `task/real-checks-2`, from `main` at `787bcbb` (0.9.14). Runs from 18:17 
 - **What is left of steps 8 to 10.** About 0.25 USD at the relay rate for the three scenarios left of step 8 (long-page
   covers passages-0.6.39-4); about 0.20 for step 10's flows on the relay. Step 9 waits for F13's fix, then about 0.20.
   1.22 USD of the 2 USD approval is left.
+
+### Step 9 after the F13 fix (2026-12-12)
+
+`RealCacheRunProbe` ran twice at 6921c65, the commit merged as 0.9.18, and passed both times (6 min 39 s and 6 min 40 s).
+Only the second run's report was saved: [round2-step09-final.txt](real-output/round2-step09-final.txt).
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| cache-0.6.47-1 | covered | Each request of the run read what the one before wrote: "#1 … read 0, written 1291", "#2 … read 1291, written 2312", "#3 … read 3603, written 2287", "#4 … read 5890, written 2287". The run completed with 3 tool calls. |
+| cache-0.6.47-2 | covered | After 6 minutes the next question read nothing from the cache and wrote the start again: "#1 Completed prompt 1889, read 0, written 1885"; its second request read that back ("read 1885"). |
+
+Across the 7 requests, 12,669 tokens were read from the cache and 11,288 written. The closing answer used 4,002 of the
+probe's 4,096 output tokens, most of them thinking. The app itself asks for 32,000 on Messages
+(`MessagesClient.DefaultOutputTokens`), so this limit is the probe's alone.
+
+Steps 9 and 10 on claude-official are now fully covered. What is left needs only the relay: the three step-8 scenarios
+(long-page covers passages-0.6.39-4) and step 10's flows on the relay, about 0.45 USD together. 0.54 USD of the
+approval is left.

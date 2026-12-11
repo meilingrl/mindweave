@@ -42,9 +42,14 @@ console logger); they are set high.
 | Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 2: `RealThinkingBindingProbe` without the fix, caching off; 1 billed, 1 refused (HTTP 400, the F13 message) | 1,295 | 211 | 4.00 / 20.00 | 0.0094 | 0.8461 |
 | Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 3: `RealThinkingBindingProbe` with the fix, passed | 11,262 | 796 | 4.00 / 20.00 | 0.0610 | 0.9071 |
 | Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 5: `RealCacheRunProbe` with the fix; requests 2 and 3 passed; the closing answer was cut at the probe's 1,024 output tokens twice, so the 6-minute part did not run | 27,229 (11,887 read from the cache, counted at the full price; 8,191 written) | 2,237 | 4.00 / 20.00; writes 5.00 | 0.1618 | 1.0689 |
+| Round 2, step 9 after the fix | claude-official (messages) | claude-opus-5-5 | 7: `RealCacheRunProbe` at the fix (6921c65), passed; its report was not saved, so its tokens are taken from the run below | 24,181 (estimated) | 4,385 (estimated) | 4.00 / 20.00; writes 5.00 | 0.1957 | 1.2646 |
+| Round 2, step 9 after the fix | claude-official (messages) | claude-opus-5-5 | 7: `RealCacheRunProbe` again with its report saved, passed | 24,181 (12,669 read from the cache, counted at the full price; 11,288 written) | 4,385 | 4.00 / 20.00; writes 5.00 | 0.1957 | 1.4603 |
 
 Spent in round 2: **0.64 USD** of the round's 0.80 (0.6433 without the owner's own check). Total spent of the 2 USD
 approved: **0.78 USD**. 1.22 USD is left.
 
 The F13 fix (2026-12-12, cap 0.30): **0.29 USD** (0.2882, of which 0.0560 estimated). Total spent of the 2 USD approved:
 **1.07 USD**. 0.93 USD is left.
+
+Step 9 after the F13 fix (2026-12-12): **0.39 USD** in two runs, the first estimated. Total spent of the 2 USD approved:
+**1.46 USD**. 0.54 USD is left.
