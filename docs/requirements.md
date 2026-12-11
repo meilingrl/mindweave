@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.69  
+**Version:** v0.70  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -156,7 +156,7 @@ Folding branches in the sidebar (v0.49) [user confirmed · 2026-12-05]:
 ### 6.2 Creating a branch from the original text
 
 1. The user selects a term, a sentence or a passage in a finished AI answer. "Finished" means completed, stopped, failed or interrupted, with that final state and the body already saved; an incomplete answer keeps its incomplete mark. An answer that is still growing needs to complete or be stopped first; older answers are not affected [review completion · MW-C05: aligned with the architecture's "a branch can be made only after the final state is saved successfully"].
-2. The user chooses “创建分支会话” (Create branch conversation). The system records the anchor, keeps a branch entry in the parent conversation through which the branch can be entered again, and saves the parent conversation's reading position.
+2. The user chooses “创建分支” (Create branch). The system records the anchor, keeps a branch entry in the parent conversation through which the branch can be entered again, and saves the parent conversation's reading position.
 3. After entering the child conversation, the user keeps asking questions without pasting the original text again as background.
 4. The child conversation uses the selected text and the necessary ancestor context up to the branch point. It does not automatically mix in unrelated sibling branches or content added to the parent conversation later.
 5. A child conversation can create further branches, and the user can always tell the current position and the way back.
@@ -180,7 +180,7 @@ Sent user messages and finished AI answers cannot be rewritten [review completio
 
 ### 6.4 Leaving a summary at any stage
 
-1. The user chooses “总结当前会话” (Summarize current conversation) on their own, without waiting until the exploration of the whole topic has ended. When this conversation has a queued or generating answer, it is first completed or stopped, and only then is the summary request accepted; the final-state body and the necessary background are frozen.
+1. The user chooses “总结此会话” (Summarize this conversation) on their own, without waiting until the exploration of the whole topic has ended. When this conversation has a queued or generating answer, it is first completed or stopped, and only then is the summary request accepted; the final-state body and the necessary background are frozen.
 2. The AI generates a title and a summary from a clearly defined content range. It keeps the question background, the main explanations, open questions and the uncertainty in the original answers. The summary reads the conversation whole while it fits the model; only a conversation too long for that has its earlier part read as context summaries, and the version then says so beside the range it covers.
 3. When the first generation succeeds, the summary is saved directly as an unread node, with no forced preview; the user can keep chatting. The node stores its source conversation, the range it covers and the generation time, and supports viewing, editing and returning to the original conversation.
 4. Generating a summary does not change the original conversation or end the exploration automatically. When generation fails, is canceled, or is interrupted by quitting or restarting, no partial summary is saved; it can be retried, and no node or version is produced that poses as a complete result [review completion · MW-C06].
@@ -208,7 +208,7 @@ States should be expressed in separate dimensions, rather than mixed into one "l
 
 Taking part in the original conversation does not mean the user has read its summary; having read the summary does not mean the user has read the whole original conversation either. A recommended direction that has not been generated is not existing knowledge. A generated candidate version can be marked read by the same rules, but it does not automatically become the adopted version.
 
-Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread and candidate update are shown on the dot of the summary's conversation, beside its summary ring (v0.25), and all of them in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. A question taken back and its attempts are not later content, in the conversation or in a covered branch (§10.10.6), since a summary leaves them out (§6.2) (v0.67). When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a mark of its own, by default a dashed ring (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
+Node marks in the summary network and in lists are derived from version states [review completion · MW-C07]; in the summary network, unread is shown on the dot of the summary's conversation, beside its summary ring (v0.25), and a candidate update as “↻” after the dot's title, so it hides with the titles when the network is zoomed out; all of them are in its details: **unread** means the current version has no read record; **has candidate update** means a candidate version exists, and it is shown separately from unread; **has later content** means the source conversation has finished messages after the range the current version covers. A question taken back and its attempts are not later content, in the conversation or in a covered branch (§10.10.6), since a summary leaves them out (§6.2) (v0.67). When the current version changes (adopting a candidate, setting as current, switching after deleting the current one), the unread mark follows the new current version's own read record. A conversation whose recap has questions left open wears a mark of its own, by default a dashed ring (§10.10.4); it is a mark of the conversation, not of a summary version, and says nothing about reading or understanding.
 
 ### 7.2 Conversation titles and two-level node naming
 
@@ -299,7 +299,7 @@ Import and export of whole conversations, with messages, branch sources, summari
 
 ### 9.5 Protecting branch sources
 
-- The first release does not provide rewriting original messages or moving branches, which would break branch entries. There are only three kinds of deletion: cleaning up summary versions, deleting conversations (including multi-select), and deleting a whole workspace. Any deletion that would also delete branches, summaries or attachments first lists the scope, is confirmed by the user and makes a backup first; see "Archiving and deleting conversations". After the first release there is also deleting a single summary link (§10.3.3), which deletes only that relation and does not touch lineage, conversations or summaries. Other operations, such as merging, must separately define how lineage references, child branches and summaries are handled.
+- The first release does not provide rewriting original messages or moving branches, which would break branch entries. There are only three kinds of deletion: cleaning up summary versions, deleting conversations (including multi-select), and deleting a whole workspace. Any deletion that would also delete branches, summaries or attachments first lists the scope, is confirmed by the user and makes a backup first; see "Archiving and deleting conversations". After the first release there are also deleting a single summary link (§10.3.3), which deletes only that relation and does not touch lineage, conversations or summaries, and “清除全部数据” (Erase all data, §10.8), which removes every backup with the data and so makes no backup; it offers to save a manual backup first instead. Other operations, such as merging, must separately define how lineage references, child branches and summaries are handled.
 
 ### 9.6 Context budget and automatic compression
 
@@ -422,7 +422,7 @@ On 2026-11-13 the user approved the direction of designing long text pastes, fil
 | Phase | Content | Prerequisites |
 | --- | --- | --- |
 | 1 | Resources and attachments: long text pastes become attachments automatically; files; images (only for models that can see images). No tools | None |
-| 2 | Runs and tool calls, with only two local tools: search attachments, search summaries | The model declares it can call tools; no new key needed |
+| 2 | Runs and tool calls, with three local tools: search attachments, search summaries, search conversations | The model declares it can call tools; no new key needed |
 | 3 | Web search and web fetch, with citations; search service settings | Phase 2; the user configures a search service |
 | 4 | Third-party tools (MCP client) and approval | Phase 2 |
 | 5 | Charts and diagrams the app draws from text the model writes (Mermaid) | None |
@@ -758,7 +758,7 @@ The user's decisions of 2026-11-27 (design in [Security, diagnostics and upkeep]
 1. A failure looks the same wherever it is shown: an answer, a summary, a tool step, the connection test, the web search test, an MCP server. It states what failed and the kind of failure, then says in one sentence what to do, with a link to the setting that fixes it when there is one.
 2. Details can be opened: the time, the model, the status the service returned, the service's request number, the duration and the service's own text. All of it can be selected, and one action copies it together with the app version and the system. It holds no conversation text and no key.
 3. A request the user did not start (an automatic title or name) fails silently on the page.
-4. Settings has a page “诊断” (Diagnostics), for diagnosing only (v0.39): the request list, the log folder and the diagnostic package. It lists recent requests with time, purpose, model, result and duration, failures first; a row opens the same details. The list holds no conversation content.
+4. Settings has a page “诊断” (Diagnostics), for diagnosing only (v0.39): the request list, the log folder and the diagnostic package. It lists recent requests with time, purpose, model, result and duration. It opens on failures only; a switch shows all. A row opens the same details. The list holds no conversation content.
 
 **Diagnostic package.**
 
@@ -976,7 +976,7 @@ After the first release, the limit of §9.4 to one configuration no longer holds
 
 #### 10.11.3 Search by meaning
 
-1. A third model setting, the model for search by meaning. It is empty by default, and then search works as before: by title for the user, by keyword for the tools. It can be set to an embedding model on any saved connection.
+1. A third model setting, the model for search by meaning. It is empty by default, and then search works as before: by title for the user, by keyword for the tools. It can be set to an embedding model on a saved connection that speaks Chat Completions or Responses; the Messages protocol has no embeddings.
 2. Before it is turned on with a connection that is not on this machine, Settings state that the text of all workspaces is sent there once, and about how much text that is (§9.4).
 3. The search covers, inside one workspace: the current versions of summaries, the questions and answers of conversations, and attachments. The recognized text of a picture quote is searched as part of its question, since it is the quote's text.
 4. The index is built in the background, with its progress in Settings; after an interruption it continues. New content is added once it is saved, and deleted content leaves the index. Choosing another model builds the index again.
@@ -1374,3 +1374,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.67 · 2026-12-11:** Following health check P9-5 and the owner's answer of 2026-12-11 to question 26 of 2026-12-09, (a): a question taken back, with its attempts, counted as later content of a summary by the letter of §7.1, so “有后续” (has later content) and the note that newer content is not included showed although a summary made again would leave the turn out (§6.2). §7.1 gains one sentence: a question taken back and its attempts are not later content, in the conversation or in a covered branch. Does not change the first-release scope and acceptance.
 - **v0.68 · 2026-12-11:** Following the requirements trace of 2026-12-08 (ch10-1-to-4-G3) and the owner's answer of 2026-12-11 to question 23 of 2026-12-09, (a): the §10.4.1 principle "Say clearly what was sent" promised, for every outbound request of a run, model requests included, the destination and what was sent, all in the step details, which is more than the detailed rules ask (§10.4.4 "Activity text and step details" item 2, §10.4.5, §10.4.6) and more than is built. It now says what those rules give: how an attachment was sent, below the answer or in the context details; one line per tool step with what it reached; the service a failed step was sent to; and model requests in the usage statistics, with no line in the step details. Does not change the first-release scope and acceptance.
 - **v0.69 · 2026-12-11:** Following the requirements trace of 2026-12-08 (ch11-G11) and the owner's answer of 2026-12-11 to question 25 of 2026-12-09, (b): chapter 11's last table was headed §10.7 but also held the rows of §10.9 and §10.11, and §10.8 and §10.10 had no acceptance in chapter 11. The rows of §10.9, §10.11.1, §10.11.2, §10.11.3 and §10.11.4 now sit under headings of their own, with no row's words changed, and one sentence says that the acceptance of §10.8 is in `diagnostics-and-upkeep.md` §2.7 and that of §10.10 in `return-and-review.md` "Acceptance scenarios". Does not change the first-release scope and acceptance.
+- **v0.70 · 2026-12-11:** Following the requirements trace of 2026-12-08 (ch04-06-G1, ch04-06-G2, ch07-09-G1, ch07-09-G5, ch10-1-to-4-G1, ch10-5-to-9-G1, ch10-10-to-12-G8) and the owner's answer of 2026-12-11 to question 24 of 2026-12-09, (b), seven sentences take what is built and designed: §6.2 item 2 and §6.4 item 1 name the actions by their shipped words “创建分支” and “总结此会话”; §7.1 shows a candidate update as “↻” after the dot's title, which hides with the titles when zoomed out; §9.5 names erasing all data and that it makes no backup; the §10.4.2 phase table gives phase 2 three local tools, as §10.4.4 does since v0.55; the §10.8 request list opens on failures only, with a switch for all; §10.11.3 item 1 allows an embedding model only on a Chat Completions or Responses connection. Does not change the first-release scope and acceptance.

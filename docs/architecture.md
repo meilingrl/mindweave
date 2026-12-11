@@ -157,7 +157,7 @@ The summary network draws every conversation and the real lineage between them; 
 
 ### 3.2 Unified conversation experience
 
-Root conversations and branch conversations use the same chat interface and message mechanism. What sets a branch apart is that it has a parent conversation, a message it branched from and a quoted selection, not a separate chat system.
+Root conversations and branch conversations use the same chat interface and message mechanism. What sets a branch apart is that it has a parent conversation, a message it branched from and, unless it is a continuation, a quoted selection, not a separate chat system.
 
 The unified conversation model needs to accommodate answers in progress. Finished messages, content being generated, and failed or canceled results cannot simply be treated as one kind of finished state.
 
@@ -165,7 +165,7 @@ The sidebar follows Codex: it is organized by titles, hierarchy, selection state
 
 ### 3.3 Anchors and reading positions
 
-- An anchor records which message of the parent conversation, and which passage of text, a branch came from; it is a persistent exploration relation.
+- An anchor records which message of the parent conversation, and which passage of text, a branch came from; a continuation has no passage and leaves from the end of its parent. It is a persistent exploration relation.
 - A reading position records where the user has currently read to in a conversation, and can be updated continuously.
 - “返回来源” (Back to source) locates and points out the branch entry; ordinary switching restores the target conversation's own reading position.
 - Entering a child conversation again from an existing entry does not create a new branch or a new bookmark.
@@ -357,7 +357,7 @@ Ordinary configuration is stored in SQLite, API keys in macOS Keychain / Windows
 
 The user enters the address and API key, explicitly fetches the models and then chooses one; on failure the manual entry is kept. Fetching models is separate from test requests that may be billed. The first release has one active configuration; a stable connection identity keeps the boundary for multiple connections in the future.
 
-When a task is accepted, it binds the configuration and credential version, and new settings affect only new tasks; when an old credential becomes invalid, the task fails explicitly and never secretly switches key or vendor. Updating an API key writes a new credential item and updates the connection's reference; the old credential item is cleaned up once no unfinished task references it [review suggestion · MW-C15]. Concrete version saving, reading and cleanup are handled by implementation design; there is no credential version management interface for users. Project export does not carry API keys; after moving to another machine, they are entered again. Clean-up of old credential items runs when settings are saved, when a task ends and at start-up. The credential service can list the items of its own channel; at start-up, items that no connection, search setting, MCP server or unfinished task refers to are deleted, and only their number is logged. A read from the system's store waits a bounded time and then fails the request as credential unavailable (requirements §10.8).
+When a task is accepted, it binds the configuration and credential version, and new settings affect only new tasks; when an old credential becomes invalid, the task fails explicitly and never secretly switches key or vendor. Updating an API key writes a new credential item and updates the connection's reference; the old credential item is cleaned up once no unfinished task references it [review suggestion · MW-C15]. Concrete version saving, reading and cleanup are handled by implementation design; there is no credential version management interface for users. Project export does not carry API keys; after moving to another machine, they are entered again. Clean-up of old credential items runs when settings are saved, when a task ends and at start-up. The credential service can list the items of its own channel; at start-up, items that this data folder once referred to and that no connection, search setting, MCP server or unfinished task refers to now are deleted, and only their number is logged. An item that another data folder of the same channel refers to is never deleted this way (requirements §10.8). A read from the system's store waits a bounded time and then fails the request as credential unavailable (requirements §10.8).
 
 ### 7.4 Long-term vision: built-in free AI experience with limits
 
@@ -601,7 +601,7 @@ On 2026-10-25 the independent review R4 was adopted. All changes relative to the
 
 ## 15. Agent platform: resources, runs and tools (after the first release)
 
-Product basis: [requirements](requirements.md) §10.4 (v0.16). This section describes the data model and mechanisms shared by the five phases. Phase 1 is written in enough detail to implement; the later phases are written in enough detail that phase 1 will not have to be overturned. It builds on seams already in place: E2 content blocks (`message_block`), E3 request tracking (`ai_request`) and E4 model capabilities (`ModelCapabilities`); see [evolution seams](design/evolution-seams.md). Migration numbers are taken in merge order. v14 went to the follow-up work on summary links (2026-11-17). The resource part of "migration A" below (phase 1) landed as v15 (2026-11-17, see [resources.md](design/resources.md)); the remaining tables landed as v16 with the phase 1 interface; "migration B" (phase 2) landed as v17 (see [runs-and-tools.md](design/runs-and-tools.md)).
+Product basis: [requirements](requirements.md) §10.4 (v0.16). This section describes the data model and mechanisms shared by the six phases. Phase 1 is written in enough detail to implement; the later phases are written in enough detail that phase 1 will not have to be overturned. It builds on seams already in place: E2 content blocks (`message_block`), E3 request tracking (`ai_request`) and E4 model capabilities (`ModelCapabilities`); see [evolution seams](design/evolution-seams.md). Migration numbers are taken in merge order. v14 went to the follow-up work on summary links (2026-11-17). The resource part of "migration A" below (phase 1) landed as v15 (2026-11-17, see [resources.md](design/resources.md)); the remaining tables landed as v16 with the phase 1 interface; "migration B" (phase 2) landed as v17 (see [runs-and-tools.md](design/runs-and-tools.md)).
 
 ### 15.1 Layers and dependencies
 
