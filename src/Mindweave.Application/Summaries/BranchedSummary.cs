@@ -1,6 +1,8 @@
 using System.Text;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
@@ -22,9 +24,12 @@ public enum SummaryScope
 /// </summary>
 /// <param name="Number">Its place in the list, from 1, which the request names it by.</param>
 /// <param name="ParentNumber">The branch it hangs under, or null when it hangs under the summarized conversation.</param>
-/// <param name="Messages">Its questions and complete answers up to <paramref name="ToSeq"/>, in order.</param>
+/// <param name="Messages">Its questions up to <paramref name="ToSeq"/>, each with the answer the branch itself sends, in order.</param>
 /// <param name="ShortText">Its summary or recap, or null when it has neither.</param>
-/// <param name="ShortCovers">The last message the short text covers; later ones go with it in full.</param>
+/// <param name="ShortCovers">
+/// The last message the short text covers; later ones go with it in full, and so does a question it ends at
+/// (<see cref="ConversationRules.SurelyRead"/>).
+/// </param>
 public sealed record BranchMaterial(
     DescendantBranch Branch, int Number, int? ParentNumber, IReadOnlyList<Message> Messages, int? ToSeq, string? ShortText, int ShortCovers);
 
@@ -34,17 +39,14 @@ public static class BranchedSummary
     /// <summary>Characters of a branch's name kept in the request.</summary>
     private const int NameLength = 40;
 
-    /// <summary>Characters of the passage a branch left from kept in the request.</summary>
-    private const int QuoteLength = 200;
-
     /// <summary>
-    /// The branch's material: what is finished in it up to now, questions and complete answers only (a failed or stopped answer
-    /// adds nothing a summary keeps), without a question taken back (D-061).
+    /// The branch's material: what is finished in it up to now, as the branch itself sends it
+    /// (<see cref="ConversationRules.SelectContext"/>): every question, one made only of quotes or attachments too, with the
+    /// latest attempt at answering it that has text, however it ended (D-051), never two attempts; without a question taken
+    /// back (D-061).
     /// </summary>
     public static IReadOnlyList<Message> Covered(IReadOnlyList<Message> messages, int? toSeq) =>
-        toSeq is not { } to
-            ? []
-            : [.. ConversationRules.Standing(messages).Where(m => m.Seq <= to && (m.Role == MessageRole.User || m.State == MessageState.Complete) && m.Text.Trim().Length > 0)];
+        toSeq is not { } to ? [] : ConversationRules.SelectContext([.. messages.Where(m => m.Seq <= to)]);
 
     /// <summary>The last “question” of a summary with branches: the branches, then the instruction. Never stored.</summary>
     public static string Request(IReadOnlyList<BranchMaterial> branches, IReadOnlySet<ConversationId> shortened)
@@ -93,20 +95,20 @@ public static class BranchedSummary
         var under = branch.ParentNumber is { } parent
             ? T($"under branch {parent}", $"从分支 {parent} 分出")
             : T("under the conversation", "从本会话分出");
-        var head = new StringBuilder(T($"[Branch {number}: {name}] ({under}", $"【分支 {number}：{name}】（{under}"));
+        var text = new StringBuilder(T($"[Branch {number}: {name}] ({under})", $"【分支 {number}：{name}】（{under}）")).Append('\n');
+        // The passage whole, as the branch's own first question sends it: the answer it is from may not be in the request (an
+        // attempt regenerated since, or a parent branch given as its short text).
         if (branch.Branch.Quote is { Length: > 0 } quote)
         {
-            var cut = ConversationRules.Shorten(quote.ReplaceLineEndings(" "), QuoteLength);
-            head.Append(T($", from the passage “{cut}”", $"，引用的段落：“{cut}”"));
+            text.Append(T("The passage it left from:", "引用的段落：")).Append('\n').Append(BranchContext.Quoted(quote)).Append('\n');
         }
 
-        head.Append(T(")", "）"));
-        var text = new StringBuilder(head.ToString()).Append('\n');
         var messages = branch.Messages;
         if (shortened && branch.ShortText is { } shortText)
         {
             text.Append(T("Given as its own summary or recap, not its messages:", "以下是这个分支已有的总结或回顾，不是原文：")).Append('\n').Append(shortText.Trim()).Append('\n');
-            messages = [.. messages.Where(m => m.Seq > branch.ShortCovers)];
+            var read = ConversationRules.SurelyRead(messages, branch.ShortCovers);
+            messages = [.. messages.Where(m => m.Seq > read)];
             if (messages.Count > 0)
             {
                 text.Append(T("Its messages after that:", "其后的消息：")).Append('\n');
@@ -117,9 +119,13 @@ public static class BranchedSummary
             text.Append(T("(No answer yet.)", "（还没有回答。）")).Append('\n');
         }
 
+        // Each message as the conversation's own messages are written (BranchContext): a question's quotes with their notes,
+        // its attachments (already their digest or opening), an answer's sources list, and the line after one cut off.
+        var phrases = ModelPhrases.Current;
         foreach (var message in messages)
         {
-            text.Append(message.Role == MessageRole.User ? T("Q: ", "问：") : T("A: ", "答：")).Append(message.Text.Trim()).Append('\n');
+            text.Append(message.Role == MessageRole.User ? T("Q: ", "问：") : T("A: ", "答："))
+                .Append(BranchContext.MessageText(message, phrases).Trim()).Append('\n');
         }
 
         return text.ToString().TrimEnd();

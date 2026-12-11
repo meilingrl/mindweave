@@ -146,6 +146,29 @@ public class McpServerTests
         Assert.Equal(("files__read", ToolRisk.NetworkRead), ((await h.Mcp.EnableToolAsync(server.Id, readOnly, Ct)).ModelName, ToolRisk.NetworkRead));
     }
 
+    /// <summary>
+    /// Health check 1.0, C2-1: the saved list names kinds and risks by words of its own, as every build so far wrote them, so a
+    /// renamed member cannot make every saved server read as none (and the list be overwritten at the next add).
+    /// </summary>
+    [Fact]
+    public async Task The_saved_server_list_reads_and_writes_its_kinds_and_risks_by_fixed_words()
+    {
+        const string stored = """[{"id":"s1","name":"Files","slug":"files","kind":"command","command":"npx","arguments":["-y","server"],"environment":["TOKEN"],"credential":"mcp/s1/ref","tools":[{"name":"read","modelName":"files__read","description":"Reads","schema":"{}","readOnly":true,"hash":"h1","defaultRisk":"localRead","risk":"sideEffect","enabled":true},{"name":"fetch","modelName":"files__fetch","schema":"{}","hash":"h2","defaultRisk":"networkRead","enabled":true}]},{"id":"s2","name":"Remote","slug":"remote","kind":"http","arguments":[],"environment":[],"url":"https://mcp.example.com/v1","header":"Authorization","tools":[{"name":"write","modelName":"remote__write","schema":"{}","hash":"h3","defaultRisk":"sideEffect","risk":"localRead","enabled":false,"disabledReason":"Gone."}]}]""";
+        await using var h = await ChatHarness.StartAsync();
+        await h.Preferences.SetAsync(McpServerSettings.Key, stored, Ct);
+
+        var servers = await h.Mcp.ListAsync(Ct);
+
+        Assert.Equal([McpServerKind.Command, McpServerKind.Http], servers.Select(s => s.Kind));
+        Assert.Equal(
+            [(ToolRisk.LocalRead, (ToolRisk?)ToolRisk.SideEffect), (ToolRisk.NetworkRead, null), (ToolRisk.SideEffect, ToolRisk.LocalRead)],
+            servers.SelectMany(s => s.Tools).Select(t => (t.DefaultRisk, t.ChosenRisk)));
+
+        // A change that leaves every value as it was writes the list again: the same text.
+        await h.Mcp.SetRiskAsync("s1", "read", ToolRisk.SideEffect, Ct);
+        Assert.Equal(stored, await h.Preferences.GetAsync(McpServerSettings.Key, Ct));
+    }
+
     [Fact]
     public async Task Starting_twice_at_once_starts_one_process()
     {

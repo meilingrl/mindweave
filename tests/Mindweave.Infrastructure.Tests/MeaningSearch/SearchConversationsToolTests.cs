@@ -113,7 +113,7 @@ public class SearchConversationsToolTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         var (earlier, cat) = await AskAsync(h, "说说生活", "小猫在窗台上晒太阳。");
         await AskAsync(h, "明天会怎样？", "明天会下雨。");
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
         Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
 

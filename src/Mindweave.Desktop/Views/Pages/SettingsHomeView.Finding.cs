@@ -97,7 +97,7 @@ public sealed partial class SettingsHomeView
     {
         var words = (FindSettingsBox.Text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var any = false;
-        foreach (var (_, section) in _categories)
+        foreach (var (category, section) in _categories)
         {
             var heading = section.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("section-heading"))?.Text;
 
@@ -107,17 +107,22 @@ public sealed partial class SettingsHomeView
             foreach (var item in section.GetLogicalDescendants().OfType<Control>().Where(c => c is SettingRow || c.Classes.Contains("settings-block")))
             {
                 var shows = all || Matches(words, WordsOf(item));
-                found |= shows;
                 if (item is SettingRow row)
                 {
+                    // A row not offered here (its IsVisible) is not found either.
                     row.IsFound = shows;
+                    found |= shows && row.IsVisible;
                 }
                 else
                 {
                     item.IsVisible = shows;
+                    found |= shows;
                 }
             }
 
+            // Nor is a section not offered here. Setting its IsVisible replaces its own binding, so that is read from its
+            // category, bound the same way and never set here.
+            found &= category.IsVisible;
             section.IsVisible = found;
             any |= found;
         }

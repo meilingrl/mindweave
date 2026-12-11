@@ -6,6 +6,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Credentials;
 using Mindweave.Application.Models;
 using Mindweave.Application.Startup;
+using Mindweave.Application.Storage;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
@@ -168,7 +169,7 @@ public class KeySweepTests
     public async Task Every_connection_counts_for_the_sweep_and_for_removing_all_keys()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
         Assert.NotEqual(other.ConnectionId, (await h.Models.GetAsync(Ct))!.ConnectionId);
         h.Credentials.Written.Clear();
 
@@ -243,6 +244,80 @@ public class KeySweepTests
         Assert.False(h.Credentials.Items.ContainsKey(search));
         Assert.True(h.Credentials.Items.ContainsKey("c/another-folders"));
         Assert.DoesNotContain(search, await SeenOfAsync(h.Preferences));
+    }
+
+    /// <summary>
+    /// Health check P3-2: a web search key and an MCP server's secrets, dropped in the run they were saved in while the key
+    /// store does not answer, go at the next start. No sweep saw them referred to, so the retired list is what holds them.
+    /// </summary>
+    [Fact]
+    public async Task Keys_the_store_did_not_delete_when_they_were_dropped_go_at_the_next_start()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+        await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
+        var server = await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
+        Assert.Equal(3, h.Credentials.Items.Count);
+
+        h.Credentials.Unavailable = true;
+        Assert.True(await h.WebSearch.RemoveKeyAsync(Ct)); // The key store kept it, and the removal says so (V04 b).
+        Assert.True(await h.Mcp.RemoveAsync(server.Id, Ct));
+        h.Credentials.Unavailable = false;
+        h.Credentials.Written.Clear();
+
+        var sweep = h.Get<KeySweep>();
+        sweep.SweepSoon();
+        await sweep.Latest;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
+    /// Health check P3-2, after review: a key the key store took for a save that storage then refused (busy here; full,
+    /// read-only or a cancellation alike) leaves the key store. The save stored no reference, so nothing names the item and
+    /// no cleanup or sweep would ever delete it. One save of each writer: a typed model key, the web search key, an MCP
+    /// server's secrets.
+    /// </summary>
+    [Fact]
+    public async Task A_key_written_for_a_save_storage_refused_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+
+        h.Database.BeforeCommitForTests = (_, _) => throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.WebSearch.SetKeyAsync("tvly-new", Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() =>
+            h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct));
+        h.Database.BeforeCommitForTests = null;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
+    /// U10's leftover: a key a save replaced leaves the key store though storage refused the write that retires it (busy here;
+    /// full or read-only alike). The reference is kept for the rest of the run, so a cleanup deletes the key.
+    /// </summary>
+    [Fact]
+    public async Task A_key_whose_retire_write_storage_refused_still_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+
+        // Storage takes the connection's write, which stops naming the old key, and refuses every write after it.
+        var commits = 0;
+        h.Database.BeforeCommitForTests = (_, _) =>
+        {
+            if (++commits > 1)
+            {
+                throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+            }
+        };
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        h.Database.BeforeCommitForTests = null;
+
+        await h.RetiredKeys.CleanUpAsync(Ct);
+
+        Assert.Equal("sk-new-typed", Assert.Single(h.Credentials.Items).Value);
     }
 
     /// <summary>

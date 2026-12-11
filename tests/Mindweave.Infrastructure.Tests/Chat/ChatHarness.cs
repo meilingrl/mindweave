@@ -26,6 +26,7 @@ internal sealed class ChatHarness : IAsyncDisposable
 {
     private readonly TempDataDirectory _dir;
     private readonly Core.Runs.RunLimits? _runLimits;
+    private readonly Func<IPreferenceStore, IPreferenceStore>? _wrapPreferences;
 
     // A real embedding service for the opt-in real-service probes; the fake otherwise.
     private readonly Application.Ai.IEmbeddingClient? _embeddings;
@@ -37,9 +38,10 @@ internal sealed class ChatHarness : IAsyncDisposable
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Application.Ai.IEmbeddingClient? embeddings = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null, Application.Ai.IEmbeddingClient? embeddings = null)
     {
         _runLimits = runLimits;
+        _wrapPreferences = wrapPreferences;
         _embeddings = embeddings;
         ActiveClient = client ?? Client;
         _dir = dir;
@@ -247,10 +249,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         IReadOnlyList<Application.Tools.ITool>? tools = null,
         Core.Runs.RunLimits? runLimits = null,
         Application.Tools.Mcp.McpOptions? mcpOptions = null,
+        Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null,
         Application.Ai.IEmbeddingClient? embeddings = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, embeddings);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, wrapPreferences, embeddings);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -604,6 +607,12 @@ internal sealed class ChatHarness : IAsyncDisposable
         {
             services.Replace(ServiceDescriptor.Singleton<Application.Preferences.IToolSettings>(sp =>
                 new FixedLimits(sp.GetRequiredService<Application.Preferences.ToolSettingsService>(), limits)));
+        }
+
+        // A preference store that fails for some keys.
+        if (_wrapPreferences is { } wrapPreferences)
+        {
+            services.Replace(ServiceDescriptor.Singleton<IPreferenceStore>(sp => wrapPreferences(new SqlitePreferenceStore(sp.GetRequiredService<SqliteDatabase>()))));
         }
 
         // Replaced after: the services write through the (possibly wrapped) store, while Store stays the real one.

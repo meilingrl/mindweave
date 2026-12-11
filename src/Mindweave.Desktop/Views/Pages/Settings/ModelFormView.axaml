@@ -47,6 +47,17 @@
         </StackPanel>
       </StackPanel>
     </Border>
+    <!-- Before a save that moves the model for search by meaning to another service elsewhere (requirements §10.11.3, item 2):
+         what will be sent there; the save waits for the answer. -->
+    <Border Name="MeaningMoveConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingMeaningMove}">
+      <StackPanel Spacing="8">
+        <TextBlock Name="MeaningMoveQuestion" TextWrapping="Wrap" Text="{Binding MeaningMoveQuestion}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="MeaningMoveKeep" Classes="primary small" Content="{x:Static t:UiText.SaveKeepingMeaningSearch}" Command="{Binding SaveKeepingMeaningSearchCommand}" />
+          <Button Name="MeaningMoveOff" Classes="quiet small" Content="{x:Static t:UiText.SaveTurningMeaningSearchOff}" Command="{Binding SaveTurningMeaningSearchOffCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <TextBlock Name="ModelStatus" v:Motion.Appear="Fade" Margin="2,0,0,0" Text="{Binding Status}" TextWrapping="Wrap" FontSize="13"
                Classes.muted="{Binding !StatusIsError}" Classes.error="{Binding StatusIsError}"
                IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />

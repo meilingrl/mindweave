@@ -249,6 +249,7 @@ public sealed partial class ConversationView : UserControl
         UpdateLayout();
         var source = page.TakeSourceFocus();
         var passage = source is null ? page.TakePassageFocus() : null;
+        Unfold(page, source?.SourceMessage ?? passage?.Message ?? HiddenPlace(page, position));
         RenderAround(page, source?.SourceMessage ?? passage?.Message ?? position?.Message);
 
         // An answer still being written when the page opens has its room already, so a position at its question can be restored.
@@ -274,6 +275,37 @@ public sealed partial class ConversationView : UserControl
         RestoredTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         _restored.TrySetResult();
         Dispatcher.UIThread.Post(() => RenderNext(page), DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// A message the page is brought to (a branch's source, a passage a search found, a quote's passage, a reading place
+    /// inside the fold) is shown even in a turn taken back: its folded line opens, as the reader's own click would (§6.2,
+    /// ch04-06-G4).
+    /// </summary>
+    private void Unfold(ConversationViewModel page, MessageId? message)
+    {
+        if (message is { } id && page.Messages.FirstOrDefault(m => m.Id == id)?.TakenBack is { IsOpen: false } turn)
+        {
+            turn.IsOpen = true;
+            UpdateLayout();
+        }
+    }
+
+    /// <summary>
+    /// The message of a reading place that a turn taken back hides while closed, as every new page of the conversation has
+    /// it: a place in an attempt's text, or below what its row shows while closed (the question under its line). A place on
+    /// the closed line itself is shown either way, so the turn stays closed. Null for any other place.
+    /// </summary>
+    private MessageId? HiddenPlace(ConversationViewModel page, ReadingPosition? position)
+    {
+        if (position is null || page.Messages.FirstOrDefault(m => m.Id == position.Message)?.TakenBack is not { IsOpen: false }
+            || Find(page, position.Message).Container is not { } container)
+        {
+            return null;
+        }
+
+        var locator = position.LocatorVersion == SourceAnchors.LocatorVersion ? SourceAnchors.DeserializeLocator(position.Locator) : null;
+        return locator is { IsMessageTop: false } || locator?.Within >= container.Bounds.Height ? position.Message : null;
     }
 
     /// <summary>
@@ -687,6 +719,7 @@ public sealed partial class ConversationView : UserControl
             return;
         }
 
+        Unfold(page, reveal.Passage?.Message ?? reveal.Question);
         if (reveal.Passage is not { } passage)
         {
             if (Find(page, reveal.Question).Container is { } question && TopOf(question) is { } y)

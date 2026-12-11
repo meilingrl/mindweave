@@ -66,7 +66,8 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ErasableCopyRowViewModel">
-                  <Grid ColumnSpacing="10" ToolTip.Tip="{Binding Hint}">
+                  <!-- A copy holding the data from before a restore says under its badge that it may be the only copy. -->
+                  <Grid ColumnSpacing="10" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding Hint}">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="EraseTime" />
                       <ColumnDefinition Width="*" />
@@ -78,6 +79,8 @@
                       <TextBlock Text="{Binding Badge}" TextWrapping="Wrap" />
                     </Border>
                     <TextBlock Grid.Column="2" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SizeText}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Name="EraseCopyWarning" Classes="warning" FontSize="12" Margin="0,3,0,0"
+                               Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

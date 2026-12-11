@@ -47,23 +47,32 @@ public sealed record ShareDayView(string Text, double X, double Y);
 /// <summary>Something a reader of the file can read: what it is, and how much of it.</summary>
 public sealed record ShareReadableRow(string Label, string Detail);
 
-/// <summary>A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with.</summary>
-public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableConversation conversation, string name, double x, double y, ShareDotViewModel? parent) : ViewModelBase
+/// <summary>
+/// A conversation in the dialog: a dot of the timeline with a tick and the name it would leave with. What it shows changes
+/// in place, when content is chosen or the conversation changes while the dialog is open, so the dialog does not draw every
+/// dot again.
+/// </summary>
+public sealed partial class ShareDotViewModel(ShareViewModel owner, ConversationId id, ShareDotViewModel? parent) : ViewModelBase
 {
-    public ConversationId Id { get; } = conversation.Id;
+    public ConversationId Id { get; } = id;
 
     public ShareDotViewModel? Parent { get; } = parent;
 
-    public string Name { get; } = name;
+    [ObservableProperty]
+    public partial string Name { get; private set; } = string.Empty;
 
     /// <summary>The dot's centre on the dialog's canvas.</summary>
-    public double X { get; } = x;
+    [ObservableProperty]
+    public partial double X { get; private set; }
 
-    public double Y { get; } = y;
+    [ObservableProperty]
+    public partial double Y { get; private set; }
 
-    public bool HasSummary { get; } = conversation.HasSummary;
+    [ObservableProperty]
+    public partial bool HasSummary { get; private set; }
 
-    public bool IsAnswering { get; } = conversation.IsAnswering;
+    [ObservableProperty]
+    public partial bool IsAnswering { get; private set; }
 
     private bool _isTicked;
 
@@ -83,6 +92,15 @@ public sealed partial class ShareDotViewModel(ShareViewModel owner, ShareableCon
     /// <summary>By what is shared of it and its branches (S7); the smallest size while it is not.</summary>
     [ObservableProperty]
     public partial double Radius { get; private set; }
+
+    internal void Place(ShareableConversation conversation, string name, double x, double y)
+    {
+        Name = name;
+        X = x;
+        Y = y;
+        HasSummary = conversation.HasSummary;
+        IsAnswering = conversation.IsAnswering;
+    }
 
     internal void Show(bool ticked, int weight)
     {
@@ -132,6 +150,9 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
     /// <summary>The document of what is ticked, with content, as the list shows it; null until it is read for these ticks.</summary>
     private ExchangeDocument? _content;
     private int _ticks;
+
+    /// <summary>The title the dialog gave the share; while the user has not changed it, it follows the ticks.</summary>
+    private string _givenTitle = string.Empty;
     private ShareSelection _selection = ShareSelection.Exploration(new Dictionary<ConversationId, ConversationId?>(), default);
 
     public ShareViewModel(IShares shares, IShareContents contents, IConversations conversations, ISummaries summaries, ISystemShell shell, AppEnvironment environment, TimeProvider time, ShareRequests requests, IUiDispatcher dispatcher)
@@ -188,8 +209,9 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
     [ObservableProperty]
     public partial bool IncludesContent { get; set; }
 
-    /// <summary>The line saying what does not leave.</summary>
-    public string LeavesOut => IncludesContent ? UiText.ShareContentLeavesOut : UiText.ShareLeavesOut;
+    /// <summary>The line saying what does not leave; with content it names each summary left out first (S6).</summary>
+    [ObservableProperty]
+    public partial string LeavesOut { get; private set; } = UiText.ShareLeavesOut;
 
     /// <summary>Every conversation of the workspace, in start order.</summary>
     [ObservableProperty]
@@ -261,7 +283,7 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         _opened++;
         _leftOut.Clear();
         _source = new ShareSource([], []);
-        Title = string.Empty;
+        _givenTitle = Title = string.Empty;
         Notice = null;
         IncludesContent = false;
         Draw();
@@ -279,15 +301,21 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         }
 
         _selection = ticked ? _selection.Tick(id) : _selection.Untick(id);
-        ShowSelection();
+
+        // A summary written with a branch stays home, its name too, while the branch is unticked (S6): names follow the ticks.
+        var byId = _source.Conversations.ToDictionary(c => c.Id);
+        if (Dots.Any(d => byId.TryGetValue(d.Id, out var c) && d.Name != NameOf(c)))
+        {
+            Draw();
+        }
+        else
+        {
+            ShowSelection();
+        }
     }
 
     /// <summary>Names go with the choice: with content a conversation without a title leaves by the name the app shows (§6.6, point 1).</summary>
-    partial void OnIncludesContentChanged(bool value)
-    {
-        OnPropertyChanged(nameof(LeavesOut));
-        Draw();
-    }
+    partial void OnIncludesContentChanged(bool value) => Draw();
 
     private bool CanSave() => !IsBusy && (!IncludesContent || _content is not null) && _selection.Ticked.Count > 0 && !string.IsNullOrWhiteSpace(Title);
 
@@ -411,8 +439,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         _opening = false;
         _source = source;
         _selection = ShareSelection.Exploration(source.Parents, _conversation);
+        _givenTitle = Title = string.Empty;
         Draw();
-        Title = Dots.FirstOrDefault(d => d.IsTicked && d.Parent is null)?.Name ?? string.Empty;
         Opened?.Invoke(this, EventArgs.Empty);
     }
 
@@ -486,8 +514,20 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         }
     }
 
+    /// <summary>
+    /// The share's title starts as the first ticked exploration's name, and follows the ticks and the names until the user
+    /// changes it.
+    /// </summary>
+    private void GiveTitle()
+    {
+        if (Title == _givenTitle)
+        {
+            _givenTitle = Title = Dots.FirstOrDefault(d => d.IsTicked && d.Parent is null)?.Name ?? string.Empty;
+        }
+    }
+
     private string NameOf(ShareableConversation conversation) =>
-        (IncludesContent ? conversation.ContentName : conversation.Name) ?? UiText.UntitledConversation;
+        conversation.NameWith(_selection.Ticked, IncludesContent) ?? UiText.UntitledConversation;
 
     /// <summary>Lays the dots out as the timeline does (session-network.md §5.1), wide enough for each tick and whole name.</summary>
     private void Draw()
@@ -502,22 +542,33 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         var top = places.Values.Select(p => p.Y).DefaultIfEmpty(0).Min();
         (double X, double Y) At(ConversationId id) => places.TryGetValue(id, out var p) ? (p.X + EdgeX, ((p.Y - top) * LaneScale) + EdgeTop) : default;
 
-        // From the roots down, so a parent's dot is there before its branches'.
+        // From the roots down, so a parent's dot is there before its branches'. The dot of a conversation still under the same
+        // parent is kept and changed in place, so a change of names (content chosen) or of conversations (an answer finished,
+        // a title, a summary) does not draw every dot again; only a conversation added or gone gives a new list.
         var byId = ordered.ToDictionary(c => c.Id);
         var branches = ordered.ToLookup(c => c.Parent is { } p && byId.ContainsKey(p) ? c.Parent : null);
+        var shown = Dots.ToDictionary(d => d.Id);
         var dots = new Dictionary<ConversationId, ShareDotViewModel>();
         var pending = new Queue<ShareableConversation>(branches[null]);
         while (pending.TryDequeue(out var next))
         {
             var (x, y) = At(next.Id);
-            dots[next.Id] = new ShareDotViewModel(this, next, NameOf(next), x, y, next.Parent is { } parent ? dots.GetValueOrDefault(parent) : null);
+            var parent = next.Parent is { } p ? dots.GetValueOrDefault(p) : null;
+            var dot = shown.TryGetValue(next.Id, out var kept) && kept.Parent == parent ? kept : new ShareDotViewModel(this, next.Id, parent);
+            dot.Place(next, NameOf(next), x, y);
+            dots[next.Id] = dot;
             foreach (var branch in branches[next.Id])
             {
                 pending.Enqueue(branch);
             }
         }
 
-        Dots = [.. ordered.Where(c => dots.ContainsKey(c.Id)).Select(c => dots[c.Id])];
+        List<ShareDotViewModel> drawn = [.. ordered.Where(c => dots.ContainsKey(c.Id)).Select(c => dots[c.Id])];
+        if (!drawn.SequenceEqual(Dots))
+        {
+            Dots = drawn;
+        }
+
         CanvasWidth = ordered.Select(c => At(c.Id).X + TickWidth + SummaryNetworkLayout.LabelWidth(NameOf(c))).DefaultIfEmpty(0).Max() + EdgeX;
         CanvasHeight = Dots.Select(d => d.Y).DefaultIfEmpty(0).Max() + EdgeBottom;
         var today = SummaryNetworkSession.LocalDay(_time.GetUtcNow());
@@ -536,6 +587,8 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         {
             dot.Show(ticked.Contains(dot.Id), weights.GetValueOrDefault(dot.Id, 1));
         }
+
+        GiveTitle();
 
         var dots = Dots.ToDictionary(d => d.Id);
         ShareLineView Line(ShareLineKind kind, ShareDotViewModel from, ShareDotViewModel to) =>
@@ -566,6 +619,16 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         AlsoHolds = IsReading ? string.Empty
             : document.Kind == ExchangeDocument.ContentKind ? UiText.ShareContentAlsoHolds(document.Links.Count, document.OwnCitations, document.AppVersion)
             : UiText.ShareAlsoHolds(document.Links.Count, document.AppVersion);
+        // Each by the name it leaves with and its summary's short name, which never leave (the owner, 2026-12-12). With a
+        // summary, the source's name is the summary's.
+        var offered = _source.Conversations.ToDictionary(c => c.Id);
+        var summariesLeftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id))
+            .Select(c => (Name: c.Name ?? UiText.UntitledConversation, Summary: offered.GetValueOrDefault(c.Id)?.Name))
+            .Select(n => n.Summary is null ? n.Name : UiText.ShareSummaryLeftOutName(n.Name, n.Summary))
+            .ToList();
+        LeavesOut = !IncludesContent ? UiText.ShareLeavesOut
+            : summariesLeftOut.Count == 0 ? UiText.ShareContentLeavesOut
+            : UiText.ShareContentLeavesOutWithSummaries(summariesLeftOut);
         SaveCommand.NotifyCanExecuteChanged();
     }
 

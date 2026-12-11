@@ -246,6 +246,21 @@ public class WebSearchUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// A step's title is laid out whole, so one too long to lay out is cut where it is shown, never inside a character:
+    /// a title stored before 取网页 cut its address (requirements §10.4.5), or one brought in by a backup or an exchange file.
+    /// </summary>
+    [Fact]
+    public void A_stored_step_title_too_long_to_lay_out_is_cut_where_it_is_shown()
+    {
+        const string start = "取网页：https://invented.example/";
+        var summary = start + new string('a', RunStepItem.MaxTitle - 1 - start.Length) + "😀" + new string('a', 60_000);
+
+        var step = Assert.Single(RunStepItem.From([new ToolCallBlock("c1", FetchPageTool.ToolName, "{}", ToolRisk.NetworkRead, summary)], null, null, null, null));
+
+        Assert.Equal(summary[..(RunStepItem.MaxTitle - 1)] + "…", step.Title);
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]
     public async Task Web_search_settings_keep_the_key_hidden_test_it_and_set_the_default(string theme)
@@ -303,6 +318,31 @@ public class WebSearchUiTests
         }
 
         Screenshots.Capture(window, $"web-07-settings-tools-off-{theme.ToLowerInvariant()}");
+        window.Close();
+    }
+
+    /// <summary>V04 (b): Remove key with the key store locked; web search stops naming the key, and the page says the key store kept it.</summary>
+    [AvaloniaFact]
+    public async Task Removing_the_key_while_the_key_store_is_locked_says_the_key_store_still_has_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await StartAsync(app, "Light", key: true);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        await settings.Tools!.Loaded;
+        var web = settings.Tools.Web!;
+        await web.Loaded;
+        Assert.True(web.HasKey);
+        app.Credentials.Unavailable = true;
+
+        await web.RemoveKeyCommand.ExecuteAsync(null);
+
+        Assert.Equal((UiText.WebSearchKeyLeft, false), (web.Status, web.StatusIsError));
+        Assert.False(web.HasKey);
+        Assert.Contains(app.Credentials.Items.Values, v => v == Key);
+        app.Credentials.Unavailable = false;
+        Assert.Null(await app.Services.GetRequiredService<IWebSearchSettings>().ReadKeyAsync(CancellationToken.None));
         window.Close();
     }
 

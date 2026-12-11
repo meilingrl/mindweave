@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Recommendations;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Services;
@@ -19,7 +20,19 @@ public sealed record HintTexts(
     string RetryName);
 
 /// <summary>Why a request brought nothing new, and whether 重试 or the way to 设置 follows it.</summary>
-public sealed record HintNote(string Text, bool CanRetry, bool NeedsSettings);
+public sealed record HintNote(string Text, bool CanRetry, bool NeedsSettings)
+{
+    /// <summary>
+    /// A request that was sent and failed with <paramref name="error"/> (null: it threw before the service said why): the way
+    /// to 设置 when that is where it is fixed (<see cref="TransientResult.FixedInSettings"/>), 重试 otherwise. Every page
+    /// with hints decides it here: recommendations, link suggestions, recaps and workspace names (health check C4-3).
+    /// </summary>
+    public static HintNote Failed(string text, GenerationErrorKind? error)
+    {
+        var settings = error is { } kind && TransientResult.FixedInSettings(kind);
+        return new HintNote(text, CanRetry: !settings, NeedsSettings: settings);
+    }
+}
 
 /// <summary>
 /// A request for hints asked of the model, as a page shows it (requirements §10.3 common rules; health review C3-6): a
@@ -135,10 +148,13 @@ public sealed partial class HintRequest : ViewModelBase
         }
 
         var text = _texts.Problem ?? throw new InvalidOperationException("A recommendation request needs its problem text.");
-        return new HintNote(
-            text(problem, outcome.Error),
-            CanRetry: problem is RecommendationProblem.Failed or RecommendationProblem.Empty or RecommendationProblem.StoragePaused,
-            NeedsSettings: problem is RecommendationProblem.NotConfigured or RecommendationProblem.Credentials);
+        var said = text(problem, outcome.Error);
+        return problem is RecommendationProblem.Failed or RecommendationProblem.Credentials
+            ? HintNote.Failed(said, outcome.Error)
+            : new HintNote(
+                said,
+                CanRetry: problem is RecommendationProblem.Empty or RecommendationProblem.StoragePaused,
+                NeedsSettings: problem is RecommendationProblem.NotConfigured);
     }
 
     /// <summary>

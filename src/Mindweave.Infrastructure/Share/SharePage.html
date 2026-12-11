@@ -21,7 +21,7 @@
 <link rel="icon" href="data:,">
 <title>Mindweave</title>
 {{#math}}
-<!-- KaTeX 0.19.1, which draws the formulas. Its fonts: Copyright (c) 2009-2010, Design Science, Inc.; Copyright (c) 2014-2018
+<!-- KaTeX, which draws the formulas. Its fonts: Copyright (c) 2009-2010, Design Science, Inc.; Copyright (c) 2014-2018
 Khan Academy, with Reserved Font Names KaTeX_*; SIL Open Font License 1.1 (scripts.sil.org/OFL), as named inside each font.
 
 {{katex-licence}}
@@ -275,6 +275,8 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "quote_note": "Note: {note}",
     "quote_from": "From {app}",
     "quote_from_window": "From {app}, “{window}”",
+    "quote_screen": "Screen picture",
+    "quote_clipboard": "Screen picture from the clipboard",
     "citations": ["{n} citation", "{n} citations"],
     "to_citation": "Citation {n}",
     "cite_attachment": "An attachment",
@@ -332,6 +334,8 @@ footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--divide
     "quote_note": "批注：{note}",
     "quote_from": "来自 {app}",
     "quote_from_window": "来自 {app}，“{window}”",
+    "quote_screen": "屏幕图片",
+    "quote_clipboard": "屏幕图片，来自 剪贴板",
     "citations": ["{n} 条出处", "{n} 条出处"],
     "to_citation": "出处 {n}",
     "cite_attachment": "一个附件",
@@ -728,12 +732,19 @@ function cited(c) {
   return $("li", { "data-cite": c.number }, `[${c.number}] `, what);
 }
 
+// A picture that names no application is kept with one of these stored names, in either language (QuoteSources in
+// Mindweave.Application.Quotes); the share carries it as its text alone, and it reads as a screen picture.
+const SCREEN = ["the screen", "屏幕"], CLIPBOARD = ["the clipboard", "剪贴板"];
+const quoteFrom = (t, f) => f.window == null && SCREEN.includes(f.application) ? t.quote_screen
+  : f.window == null && CLIPBOARD.includes(f.application) ? t.quote_clipboard
+  : say(f.window ? t.quote_from_window : t.quote_from, { app: f.application, window: f.window });
+
 function asked(m) {
   const { t } = words, names = m.attachments ?? [], quotes = m.quotes ?? [];
   return [
     quotes.length ? $("div", { class: "quotes" }, quotes.map(q => $("div", { class: "quote", "data-quote": q.number },
       $("span", { class: "num" }, `[${q.number}]`), q.text,
-      ...(q.from ? [$("div", { class: "source" }, say(q.from.window ? t.quote_from_window : t.quote_from, { app: q.from.application, window: q.from.window }))] : []),
+      ...(q.from ? [$("div", { class: "source" }, quoteFrom(t, q.from))] : []),
       ...(q.note ? [$("div", { class: "note" }, say(t.quote_note, { note: q.note }))] : [])))) : null,
     m.text ? $("div", { class: "q", title: words.time(new Date(m.at)) }, m.text) : null,
     names.length ? $("div", { class: "attrow" }, names.map(n => $("span", { class: "att" }, n === null ? t.pasted : say(t.attachment, { name: n })))) : null,

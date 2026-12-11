@@ -40,7 +40,10 @@ public static class ExtendPrompt
         [
             new ChatTurn(ChatRole.System, SystemPrompt()),
             new ChatTurn(ChatRole.User, UserText(input, focus)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(RecommendationInput input, ExtendFocus focus)

@@ -22,7 +22,6 @@ public static partial class ConversationRules
     /// </summary>
     public static readonly Text.TextLimit TitleLimit = new(MaxTitleLength, 12);
 
-    private static readonly string[] TitlePrefixes = ["标题：", "标题:", "Title:", "Title："];
     private static readonly char[] TitleTrailing = ['。', '.', '！', '!', '？', '?', '：', ':', '；', ';', '，', ','];
 
     /// <summary>
@@ -30,14 +29,31 @@ public static partial class ConversationRules
     /// readable, folded, but nothing that reads the conversation as history takes them: the context, summaries, recaps,
     /// shares.
     /// </summary>
-    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered)
+    /// <param name="ordered">The messages, in order.</param>
+    /// <param name="frozenAt">
+    /// For an ancestor's range frozen for a branch: when it was frozen, the time the next level was made. A turn whose
+    /// question was taken back since then stands, whole: a branch's context is fixed when it is made (§6.2), so an action in
+    /// the parent does not change what it sends. Only the turn the range ends in can have been taken back since, as only the
+    /// last question may be. A turn taken back before the branch was made is out of it like any other. Null: every turn taken
+    /// back is out.
+    /// </param>
+    public static IReadOnlyList<Message> Standing(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
-        return ordered.Any(m => m.IsTakenBack) ? [.. ordered.Where(m => !TakenBackTurns(ordered).Contains(m.Id))] : ordered;
+        if (!ordered.Any(m => m.IsTakenBack))
+        {
+            return ordered;
+        }
+
+        var takenBack = TakenBackTurns(ordered, frozenAt);
+        return [.. ordered.Where(m => !takenBack.Contains(m.Id))];
     }
 
-    /// <summary>Every message of a turn taken back: the question and the answers after it, until the next question.</summary>
-    public static IReadOnlySet<MessageId> TakenBackTurns(IReadOnlyList<Message> ordered)
+    /// <summary>
+    /// Every message of a turn taken back: the question and the answers after it, until the next question. With
+    /// <paramref name="frozenAt"/>, only of the turns taken back before it (<see cref="Standing"/>).
+    /// </summary>
+    public static IReadOnlySet<MessageId> TakenBackTurns(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new HashSet<MessageId>();
@@ -46,7 +62,7 @@ public static partial class ConversationRules
         {
             if (message.Role == MessageRole.User)
             {
-                inTurn = message.IsTakenBack;
+                inTurn = message.TakenBackAt is { } at && (frozenAt is not { } frozen || at < frozen);
             }
 
             if (inTurn)
@@ -74,14 +90,15 @@ public static partial class ConversationRules
     /// <summary>
     /// Messages sent as history: every user question, followed by the latest attempt at answering it that has text,
     /// however it ended (decision D-051: the model gets the text the user sees). An attempt with no text leaves the one
-    /// before it in place, as a share shows it; two attempts at one question are never both sent.
+    /// before it in place, as a share shows it; two attempts at one question are never both sent. Only messages that stand
+    /// are sent (<see cref="Standing"/>, with <paramref name="frozenAt"/>).
     /// </summary>
-    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered)
+    public static IReadOnlyList<Message> SelectContext(IReadOnlyList<Message> ordered, DateTimeOffset? frozenAt = null)
     {
         ArgumentNullException.ThrowIfNull(ordered);
         var result = new List<Message>(ordered.Count);
         Message? latestAnswer = null;
-        foreach (var message in Standing(ordered))
+        foreach (var message in Standing(ordered, frozenAt))
         {
             if (message.Role == MessageRole.User)
             {
@@ -127,10 +144,23 @@ public static partial class ConversationRules
         return ordered.Any(m => m.Role == MessageRole.Assistant && !m.IsFinished);
     }
 
+    /// <summary>
+    /// The last message that a recap or a summary version covering up to <paramref name="seq"/> surely read, after which
+    /// what reads on from it starts. A recap ends at an answer when written, and a version nearly always does. One that ends
+    /// at a question was moved there when a manual backup joined the line by time, and the question may be one it never
+    /// read: coverage never goes below the line's first message (<see cref="JoinedLine.Coverage"/>). So that question is
+    /// read again; at worst it is read twice.
+    /// </summary>
+    /// <param name="ordered">The messages, in order.</param>
+    public static int SurelyRead(IReadOnlyList<Message> ordered, int seq)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        return ordered.Any(m => m.Seq == seq && m.Role == MessageRole.User) ? seq - 1 : seq;
+    }
+
     /// <summary>Shown until an automatic or manual title exists; never stored.</summary>
     public static string FallbackTitle(string firstQuestion) => Shorten(firstQuestion, FallbackTitleLength);
 
-    /// <summary>Cleans a generated title: one line, no wrapping quotes or trailing punctuation, bounded length.</summary>
     /// <summary>
     /// Removes reasoning a model wrote into its text (<c>&lt;think&gt;…&lt;/think&gt;</c>, as some reasoning models do when
     /// served without a separate reasoning field) from text the program uses itself: titles, names, summaries (health check 2026-11-12). A reply
@@ -149,31 +179,55 @@ public static partial class ConversationRules
     [System.Text.RegularExpressions.GeneratedRegex(@"^<(think|thinking)>", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex UnclosedReasoning();
 
+    /// <summary>
+    /// Cleans a generated title: one line, without what <see cref="BareTitle"/> removes or trailing punctuation, bounded
+    /// length.
+    /// </summary>
     public static string? CleanGeneratedTitle(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
         var line = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
-        foreach (var prefix in TitlePrefixes)
-        {
-            if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                line = line[prefix.Length..];
-                break;
-            }
-        }
 
-        // Headings, wrappers and trailing punctuation can nest in any order ("**“标题”**。"): strip until stable.
+        // Trailing punctuation can sit outside a wrapper or inside one ("**“标题”**。"): strip until stable.
         string previous;
         do
         {
             previous = line;
-            line = Text.EnclosingMarks.Strip(line.Trim().TrimStart('#').Trim().TrimEnd(TitleTrailing));
+            line = BareTitle(line).TrimEnd(TitleTrailing);
         }
         while (line != previous);
 
         line = Shorten(line, TitleLimit);
         return line.Length == 0 ? null : line;
     }
+
+    /// <summary>
+    /// A generated title line without what a model writes around it: Markdown heading marks, quotes or emphasis around the
+    /// whole of it, and a label before it ("标题：", "標題：", "Title:"). These nest in any order ("**標題：火車歷史**",
+    /// "# 標題：火車歷史"), so they are stripped together until nothing changes. Conversation and summary titles both read
+    /// their title through this, so the two cannot treat a title differently (F2).
+    /// </summary>
+    internal static string BareTitle(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        string previous;
+        do
+        {
+            previous = line;
+            line = Text.EnclosingMarks.Strip(TitleLabel().Replace(line.Trim().TrimStart('#').Trim(), string.Empty, 1));
+        }
+        while (line != previous);
+
+        return line;
+    }
+
+    /// <summary>
+    /// A label before a generated title, in either script and with any colon a model writes: a personal note asking for
+    /// traditional characters makes it write "標題：" (real-service check 2026-12-08, F2), and traditional text from Hong
+    /// Kong often uses "︰" (U+FE30) as its colon.
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:标题|標題|title)\s*[:：︰]\s*", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex TitleLabel();
 
     private static bool IsInvisibleControl(char ch) =>
         ch is not ('\u200D' or '\u200C') && CharUnicodeInfo.GetUnicodeCategory(ch) is UnicodeCategory.Control or UnicodeCategory.Format;

@@ -17,8 +17,8 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <summary>
 /// How a run ends after a reply (health check batch 3, promise P4: a run always ends in a state the user can read and
 /// continue). The request's record, the step and the answer come from one decision (C2-1); a request cut by the run's time
-/// limit while writing leaves one answer (P4-2); a reply with no text of its own is not an answer (P4-3). Through the real
-/// store, coordinator and tools, with the fake provider.
+/// limit after a line or less goes to the last request, and one cut after more keeps that as the answer (P4-2); a reply with
+/// no text of its own is not an answer (P4-3). Through the real store, coordinator and tools, with the fake provider.
 /// </summary>
 public class RunEndingTests
 {
@@ -30,8 +30,13 @@ public class RunEndingTests
 
     private const string Answer = "瓦特改良了蒸汽机。";
 
-    /// <summary>How the model opens its answer, each time it starts it (P4-2).</summary>
-    private const string Opening = "瓦特改良了蒸汽机，";
+    /// <summary>
+    /// What a slow model has written of its answer when the run's time runs out (P4-2): far more than a line before a tool
+    /// call (<c>AnswerRunner.LeadLineTokens</c>), so it can only be the start of the answer.
+    /// </summary>
+    private const string Begun = "瓦特改良了蒸汽机，这使得工厂不再依赖水力，可以建在城市和煤矿附近。\n\n改良的关键是分离式冷凝器：蒸汽在单独的容器里冷凝，"
+        + "汽缸不必反复冷却再加热，煤的用量因此降到原来的四分之一左右。后来他又加上行星齿轮，把活塞的往复运动变成旋转运动，蒸汽机从此能带动纺纱机、"
+        + "鼓风机和轧钢机，";
 
     /// <summary>A run duration far below what Settings allows, so the time limit is reached within a test.</summary>
     private static readonly RunLimits ShortRun = RunLimits.Default with { Duration = TimeSpan.FromSeconds(3) };
@@ -138,34 +143,39 @@ public class RunEndingTests
     // P4-2: the run's time limit while a request writes.
 
     [Fact]
-    public async Task An_answering_round_cut_off_at_the_run_duration_leaves_one_answer_not_a_broken_one_and_then_another()
+    public async Task An_answer_cut_off_at_the_run_duration_after_tool_results_stays_one_answer_marked_incomplete()
     {
+        // More than a line is the start of the answer. Asking again would start it over after the broken one, and a model
+        // that took minutes to write this much would not finish it in the extra minute either: two broken halves.
         await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: ShortRun);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
-        var writing = h.Client.Hold(Opening, "这使得");
-        h.Client.Reply(Opening, "这使得工厂不再依赖水力。"); // What a request after the cut would write: the answer again.
+        var writing = h.Client.Hold(Begun);
+        h.Client.Reply(Begun + "纺织业从此进入了工厂时代。"); // What a last request would write: the answer again.
 
         var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.True(writing.Started.Task.IsCompleted);
-        Assert.Equal(1, answer.Text.Split(Opening).Length - 1);
-        Assert.Equal((MessageState.Stopped, GenerationErrorKind.Timeout, Opening + "这使得"), (answer.State, answer.ErrorKind, answer.Text));
+        Assert.Equal((MessageState.Stopped, GenerationErrorKind.Timeout, Begun), (answer.State, answer.ErrorKind, answer.Text));
         Assert.Equal(2, h.Client.Requests.Count(FakeChatClient.IsAnswer));
         var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
         Assert.Equal([RunStepState.Completed, RunStepState.Completed, RunStepState.Stopped], run.Steps.Select(s => s.State));
     }
 
     [Fact]
-    public async Task A_slow_first_request_cut_off_at_the_run_duration_is_one_incomplete_answer()
+    public async Task A_first_request_cut_off_at_the_run_duration_after_its_lead_line_goes_to_the_last_request_too()
     {
+        // Nothing found yet: the last request answers without results, and the note below the answer names the limit.
         await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: ShortRun);
-        h.Client.Hold(Opening, "这使得");
-        h.Client.Hold(Opening, "这使得工厂");
+        h.Client.HoldCalling([new ChatToolCall("call_x", SearchAttachmentsTool.ToolName, Query("蒸汽机"), true)], Lead);
+        h.Client.Reply(Answer);
 
-        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
-        Assert.Equal((MessageState.Stopped, GenerationErrorKind.Timeout, Opening + "这使得"), (answer.State, answer.ErrorKind, answer.Text));
-        Assert.Equal(1, h.Client.Requests.Count(FakeChatClient.IsAnswer));
+        Assert.Equal((MessageState.Complete, Lead + "\n\n" + Answer), (answer.State, answer.Text));
+        Assert.Equal(RunLimit.Duration, (await h.Runs.RunsAsync(conversation, Ct))[answer.Id].LimitReached);
+        var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
+        Assert.Equal(2, requests.Count);
+        Assert.False(requests[^1].HasTools);
     }
 
     [Fact]
@@ -182,6 +192,25 @@ public class RunEndingTests
         var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
         Assert.Equal(RunLimit.Duration, run.LimitReached);
         Assert.False(h.Client.Requests.Where(FakeChatClient.IsAnswer).Last().HasTools);
+    }
+
+    [Fact]
+    public async Task A_round_cut_off_at_the_run_duration_after_its_lead_line_and_before_its_call_still_goes_to_the_last_request()
+    {
+        await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: ShortRun);
+        h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"), Lead);
+        var calling = h.Client.HoldCalling([new ChatToolCall("call_x", SearchAttachmentsTool.ToolName, Query("信号灯"), true)], "我再查一下信号灯。");
+        h.Client.Reply(Answer);
+
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
+
+        Assert.True(calling.Started.Task.IsCompleted);
+        Assert.Equal((MessageState.Complete, (GenerationErrorKind?)null, true), (answer.State, answer.ErrorKind, answer.Text.EndsWith(Answer, StringComparison.Ordinal)));
+        var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
+        Assert.Equal(RunLimit.Duration, run.LimitReached);
+        var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
+        Assert.Equal(3, requests.Count);
+        Assert.False(requests[^1].HasTools);
     }
 
     /// <summary>The answer's request records in order (a run records each request before its next step).</summary>

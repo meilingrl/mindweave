@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
@@ -544,6 +545,27 @@ public class WorkspaceNameSuggestionUiTests
     }
 
     [AvaloniaFact]
+    public async Task A_refused_key_points_to_the_settings_with_no_retry_as_on_the_other_pages()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedAsync(app);
+        var page = await OpenPageAsync(app, window);
+        var row = page.Rows[0];
+        row.BeginRenameCommand.Execute(null);
+        window.UpdateLayout();
+
+        app.Client.WorkspaceNames.FailNext(GenerationErrorKind.Unauthorized);
+        UiInput.Click(window, Rows<Button>(window, "SuggestNamesButton")[0]);
+        await page.Suggesting;
+        window.UpdateLayout();
+        Assert.Equal(UiText.SuggestionsFailed(GenerationErrorKind.Unauthorized), Rows<Avalonia.Controls.TextBlock>(window, "SuggestionProblemText")[0].Text);
+        Assert.True(Rows(window, "SuggestSettingsButton")[0].IsEffectivelyVisible);
+        Assert.False(Rows(window, "RetrySuggestButton")[0].IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task An_empty_workspace_cannot_ask_and_says_why()
     {
         await using var app = DesktopHarness.Create();
@@ -567,6 +589,32 @@ public class WorkspaceNameSuggestionUiTests
         Assert.False(Rows(window, "SuggestNamesHint")[0].IsEffectivelyVisible);
         Assert.DoesNotContain(app.Client.Requests, FakeChatClient.IsWorkspaceNaming);
         window.Close();
+    }
+
+    /// <summary>
+    /// Up to <see cref="WorkspaceNamePrompt.MaxCandidates"/> names come back, and one is a valid answer: the tooltips of
+    /// 建议名称 and 换一批 say "up to three", never "2–3" (agreed by the owner, 2026-12-12, X11).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(UiLanguage.English, "up to three")]
+    [InlineData(UiLanguage.Chinese, "最多 3 个")]
+    public void The_tooltips_say_the_model_offers_up_to_three_names(UiLanguage language, string upToThree)
+    {
+        Assert.Equal(3, WorkspaceNamePrompt.MaxCandidates);
+        var before = CurrentLanguage.Value;
+        try
+        {
+            CurrentLanguage.Set(language);
+            foreach (var tip in (string[])[UiText.SuggestNamesTip, UiText.SuggestOtherNamesTip])
+            {
+                Assert.Contains(upToThree, tip, StringComparison.Ordinal);
+                Assert.DoesNotContain("2–3", tip, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
     }
 
     [AvaloniaFact]

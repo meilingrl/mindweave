@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
@@ -48,10 +49,13 @@ public static partial class UiText
         _ => null,
     };
 
-    /// <summary>Whether the model connection is where <paramref name="kind"/> is fixed (the block links there).</summary>
+    /// <summary>
+    /// Whether the model connection is where <paramref name="kind"/> is fixed (the block links there): every kind a hint
+    /// sends to 设置 (<see cref="TransientResult.FixedInSettings"/>), and the limits an answer or a summary can reach.
+    /// </summary>
     public static bool FixedInModelConnection(GenerationErrorKind kind) =>
-        kind is GenerationErrorKind.Unauthorized or GenerationErrorKind.ContextTooLong or GenerationErrorKind.InvalidResponse
-            or GenerationErrorKind.NotConfigured or GenerationErrorKind.OutputLimit or GenerationErrorKind.ModelNotFound;
+        TransientResult.FixedInSettings(kind)
+            || kind is GenerationErrorKind.ContextTooLong or GenerationErrorKind.InvalidResponse or GenerationErrorKind.OutputLimit;
 
     /// <summary>What to do about a failed web search, one sentence; null when its text already says it.</summary>
     public static string? SearchFailureAdvice(SearchFailureKind? kind) => kind switch

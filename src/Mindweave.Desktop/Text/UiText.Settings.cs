@@ -220,6 +220,24 @@ public static partial class UiText
         "Key removed. The model connection is not set up until you enter a key and save.",
         "密钥已移除。填写密钥并保存之前，模型连接处于未配置状态。");
 
+    /// <summary>
+    /// Said after a removal the system's key store did not finish (locked, the unlock prompt canceled, or no answer): what
+    /// was removed no longer uses the key, and the item is retired for a later cleanup (D2 §2.6). Shared by the model key,
+    /// Remove connection and the web search key. Windows Credential Manager has no lock, so there it names no unlocking.
+    /// </summary>
+    public static string KeyStoreKeptKey => OperatingSystem.IsWindows()
+        ? T(
+            "Windows Credential Manager didn’t delete the key. Mindweave tries again later.",
+            "Windows 凭据管理器没有删除这个密钥。Mindweave 稍后会再删除它。")
+        : T(
+            "The system’s key store didn’t delete the key (it may be locked). Mindweave deletes it later, once the key store is unlocked.",
+            "系统钥匙串没有删除这个密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它。");
+
+    /// <summary>移除密钥 of the model connection when the key store kept the item.</summary>
+    public static string ModelKeyLeft => T(
+        "The model connection no longer uses the key and is not set up until you enter a key and save. ",
+        "模型连接不再使用这个密钥，填写密钥并保存之前处于未配置状态。") + KeyStoreKeptKey;
+
     /// <summary>The connection is saved without a key: it was removed.</summary>
     public static string ModelKeyNotSet => T(
         "No key is saved, so the model connection is not set up. Enter the key and save.",
@@ -231,10 +249,6 @@ public static partial class UiText
         string.Format(CultureInfo.CurrentCulture, "有 {0} 个请求正在使用这个密钥。移除会停止它们，已收到的内容保留。", count));
     public static string StopAndRemoveKey => T("Stop them and remove", "停止并移除");
     public static string KeepKey => T("Cancel", "取消");
-
-    public static string ModelKeyRemoveFailed(string detail) => T(
-        $"The key couldn’t be removed: the system’s key store is unavailable ({detail}). Unlock it and try again; the key is still saved.",
-        $"未能移除密钥：系统的密钥存储不可用（{detail}）。请解锁后重试；密钥仍然保存着。");
 
     /// <summary>A key or secret longer than the system's store holds in one item; retrying cannot help (Windows: 2,560 bytes).</summary>
     public static string CredentialTooLong(int maxBytes) => T(

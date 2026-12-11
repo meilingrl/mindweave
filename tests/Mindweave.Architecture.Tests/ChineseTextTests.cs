@@ -17,8 +17,8 @@ public class ChineseTextTests
     /// </summary>
     private static readonly (string File, string Member, string Reason)[] Allowed =
     [
-        ("Mindweave.Core/Conversations/ConversationRules.cs", "TitlePrefixes", "accepts the title label a model writes in Chinese"),
-        ("Mindweave.Core/Summaries/SummaryRules.cs", "ParseGenerated", "accepts the title and short-name labels a model writes in Chinese"),
+        ("Mindweave.Core/Conversations/ConversationRules.cs", "TitleLabel", "accepts the title label a model writes in Chinese"),
+        ("Mindweave.Core/Summaries/SummaryRules.cs", "ParseGenerated", "accepts the short-name label a model writes in Chinese"),
         ("Mindweave.Core/Summaries/SummaryRules.cs", "DisplayName", "the mark joining a stored name's two parts, which are in the conversation's language"),
         ("Mindweave.Core/Text/EnclosingMarks.cs", "Pairs", "strips the Chinese quotes and title marks a model wraps around a name"),
         ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "Canonical", "accepts the Chinese field names a model writes"),
@@ -38,7 +38,7 @@ public class ChineseTextTests
         ("Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs", "Preamble", "skips the Chinese lead-in a model writes before its list"),
         ("Mindweave.Application/Tools/WebRun.cs", "PointsBack", "recognizes a Chinese question that refers back to earlier material"),
         ("Mindweave.Application/Summaries/MatchingSummaries.cs", "Common", "recognizes the Chinese question words that name no topic, in either interface language"),
-        ("Mindweave.Application/Summaries/MatchingSummaries.cs", "Particles", "recognizes Chinese particles and pronouns in a question, in either interface language"),
+        ("Mindweave.Core/Resources/SearchTerms.cs", "Particles", "recognizes Chinese particles and pronouns in a question or search, in either interface language"),
         ("Mindweave.Application/Tools/WebRun.cs", "Address", "ends an address at the Chinese punctuation that follows it in a question"),
         ("Mindweave.Application/Tools/ITool.cs", "ChinesePlaceholder", "an image placeholder is replaced in either language: the language may switch while a tool runs"),
         ("Mindweave.Infrastructure/Tools/GuardedPageFetcher.cs", "RobotCheckTitles", "recognizes the Chinese titles websites give a check for robots"),
@@ -46,6 +46,8 @@ public class ChineseTextTests
         ("Mindweave.Core/Conversations/ConversationRules.cs", "TitleTrailing", "trims the Chinese punctuation a model ends a title with"),
         ("Mindweave.Core/Conversations/CitationMarkers.cs", "IsSentenceEnd", "finds where a sentence a model wrote in Chinese ends"),
         ("Mindweave.Core/Resources/ResourceChunker.cs", "IsSentenceEnd", "finds where a sentence in an attached Chinese text ends"),
+        ("Mindweave.Infrastructure/Resources/PdfTextExtractor.cs", "Continues", "keeps a PDF line ending in a Chinese colon apart from the next"),
+        ("Mindweave.Infrastructure/Resources/PdfTextExtractor.cs", "ListMark", "recognizes Chinese list numbering at the start of a PDF line"),
         ("Mindweave.Core/Context/ResourceMaterial.cs", "PartList", "the list of part numbers used only inside Chinese text"),
         ("Mindweave.Application/Tools/PagePassages.cs", "Cut", "finds where a sentence on a Chinese web page ends"),
         ("Mindweave.Application/MeaningSearch/PassageSearch.cs", "Cut", "finds where a sentence in a Chinese passage begins"),
@@ -55,6 +57,9 @@ public class ChineseTextTests
         ("Mindweave.Application/SummaryLinks/LinkSuggestionPrompt.cs", "FromLines", "accepts Chinese separators in a model's answer"),
         ("Mindweave.Application/Workspaces/WorkspaceNameSuggestions.cs", "ParseCandidates", "skips a model's lead-in line ending in a Chinese colon"),
         ("Mindweave.Infrastructure/Platform/WindowsTextRecognizer.cs", "IsWide", "the character ranges that tell recognized Chinese text from Latin"),
+        ("Mindweave.Infrastructure/Ai/AiHttp.cs", "ModelNotFoundPattern", "recognizes the Chinese text a service refuses an unknown model with"),
+        ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "Marks", "quotes a summary's name inside text a model wrote in Chinese, whatever the interface language"),
+        ("Mindweave.Application/Recommendations/RecommendationPrompt.cs", "LabelInText", "accepts the Chinese marks a model puts around a summary's label"),
     ];
 
     [Fact]

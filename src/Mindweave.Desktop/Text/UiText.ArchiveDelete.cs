@@ -96,23 +96,43 @@ public static partial class UiText
 
     public static string DeleteWorkspaceTitle(string name) => T($"Delete workspace “{name}”?", $"删除工作区“{name}”？");
 
-    /// <summary>What goes with a workspace; its content links (requirements §10.3.3, §8.2) are named only when there are any.</summary>
-    public static string DeleteWorkspaceContents(int conversations, int summaries, int links = 0, int attachments = 0) => T(
-        Plural(conversations, "conversation", "conversations") + " (including branches and archived ones)"
-            + (links > 0 || attachments > 0 ? ", " : " and ") + Plural(summaries, "summary", "summaries")
-            + (links > 0 ? (attachments > 0 ? ", " : " and ") + Plural(links, "summary link", "summary links") : string.Empty)
-            + (attachments > 0 ? " and " + Plural(attachments, "attachment", "attachments") : string.Empty)
-            + " will be permanently deleted. This can’t be undone in the app. The backup made before deleting will be listed in “Data and storage”"
-            + (attachments > 0 ? " and includes the original attachment files" : string.Empty) + "." + BackupKeepsDeletedContent,
-        string.Format(
-            CultureInfo.CurrentCulture,
-            "{0} 个会话（含分支与已归档）、{1} 个总结{2}{3}将被永久删除，应用内无法撤销。删除前的备份会列在“数据与存储”中{4}。{5}",
-            conversations,
-            summaries,
-            links > 0 ? string.Format(CultureInfo.CurrentCulture, "、{0} 条内容关联", links) : string.Empty,
-            attachments > 0 ? string.Format(CultureInfo.CurrentCulture, "、{0} 个附件", attachments) : string.Empty,
-            attachments > 0 ? "，附件原件也在其中" : string.Empty,
-            BackupKeepsDeletedContent));
+    /// <summary>
+    /// What goes with a workspace; its content links (requirements §10.3.3, §8.2), attachments, and the screen pictures kept in it
+    /// whose quotes wait to be sent elsewhere (in the menu-bar item or another workspace's question) are named only when there are any.
+    /// </summary>
+    public static string DeleteWorkspaceContents(int conversations, int summaries, int links = 0, int attachments = 0, int pictures = 0)
+    {
+        var parts = new List<string>
+        {
+            T(
+                Plural(conversations, "conversation", "conversations") + " (including branches and archived ones)",
+                string.Format(CultureInfo.CurrentCulture, "{0} 个会话（含分支与已归档）", conversations)),
+            T(Plural(summaries, "summary", "summaries"), string.Format(CultureInfo.CurrentCulture, "{0} 个总结", summaries)),
+        };
+        if (links > 0)
+        {
+            parts.Add(T(Plural(links, "summary link", "summary links"), string.Format(CultureInfo.CurrentCulture, "{0} 条内容关联", links)));
+        }
+
+        if (attachments > 0)
+        {
+            parts.Add(T(Plural(attachments, "attachment", "attachments"), string.Format(CultureInfo.CurrentCulture, "{0} 个附件", attachments)));
+        }
+
+        if (pictures > 0)
+        {
+            parts.Add(T(
+                Plural(pictures, "screen picture", "screen pictures") + " waiting to be sent",
+                string.Format(CultureInfo.CurrentCulture, "{0} 张待发送的屏幕图片", pictures)));
+        }
+
+        var originals = attachments > 0 ? T(" and includes the original attachment files", "，附件原件也在其中") : string.Empty;
+        return T(
+            string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1]
+                + " will be permanently deleted. This can’t be undone in the app. The backup made before deleting will be listed in “Data and storage”"
+                + originals + "." + BackupKeepsDeletedContent,
+            string.Join("、", parts) + "将被永久删除，应用内无法撤销。删除前的备份会列在“数据与存储”中" + originals + "。" + BackupKeepsDeletedContent);
+    }
 
     public static string DeleteWorkspaceTypeName(string name) => T($"Type the workspace name “{name}” to confirm", $"输入工作区名称“{name}”以确认");
 

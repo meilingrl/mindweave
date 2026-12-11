@@ -79,7 +79,8 @@ internal sealed partial class AnswerRunner
         /// <summary>
         /// The next request: the run's system turn first (its instructions, the same in every step), then the turns so far
         /// (older results shortened as needed), then this step's note ending with <paramref name="line"/>, and the tools; the
-        /// last request (<paramref name="final"/>) offers none.
+        /// last request (<paramref name="final"/>) offers none, and neither does one after every tool was withdrawn, whose note
+        /// leaves the line out.
         /// </summary>
         public ChatRequest Next(bool final, string line)
         {
@@ -90,15 +91,20 @@ internal sealed partial class AnswerRunner
                 _instructions = AnswerPrompt.WithRun(_answerInstructions, RunPrompt.For(Run.Tools));
             }
 
-            var offered = final ? [] : Run.Tools.Where(t => !_withdrawn.Contains(t.Name)).ToList();
+            var left = Run.Tools.Where(t => !_withdrawn.Contains(t.Name)).ToList();
+            var offered = final ? [] : left;
 
-            // The last request offers none, but its history still holds the run's calls: the tools they were made with go
-            // along as withheld, the same list the request before offered (P4-1).
-            List<ITool> withheld = !final ? [] : Run.Tools.Where(t => !_withdrawn.Contains(t.Name)).ToList() is { Count: > 0 } left ? left : Run.Tools.ToList();
+            // A request that offers none still has the run's calls in its history: the last request, and a middle one after
+            // every tool was withdrawn. The run's tools go along as withheld: those not withdrawn, or the whole list once none
+            // is left (P4-1, D-052). Those not withdrawn are the list the request before offered, unless a tool was withdrawn
+            // or 检索附件 joined since.
+            List<ITool> withheld = offered.Count > 0 ? [] : left.Count > 0 ? left : [.. Run.Tools];
 
             // The run instructions (L1) open the request; it ends with the line, after the question or the latest results. The
-            // first request also brings the parts that belong to this question.
-            Note = _noted ? RequestNote.Of(line) : RequestNote.Of([.. _opening, line]);
+            // first request also brings the parts that belong to this question. A middle request that offers no tool has no
+            // allowance to state (L2): its note holds only those parts, and there is none when nothing is left.
+            var ending = final || offered.Count > 0 ? line : null;
+            Note = _noted ? RequestNote.Of([ending]) : RequestNote.Of([.. _opening, ending]);
             var sent = new List<ChatTurn>(Turns);
             foreach (var result in _results.Where(r => _shortened.Contains(r.TurnIndex)))
             {

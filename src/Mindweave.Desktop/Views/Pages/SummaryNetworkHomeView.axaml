@@ -352,6 +352,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- The recap is older than the conversation (v0.66 §10.10.3): the questions stay, said to be perhaps answered. -->
+            <TextBlock Name="RecapQuestionsMayBeAnswered" Classes="details-foot" Margin="0,4,0,0" Text="{x:Static t:UiText.MayBeAnsweredSinceNote}"
+                       IsVisible="{Binding Recap.MayBeAnswered, FallbackValue=False}" />
           </StackPanel>
 
           <!-- Where it came from, root first, on one line; unsummarized conversations are muted and say so, never passing for

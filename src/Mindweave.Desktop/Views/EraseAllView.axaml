@@ -56,7 +56,7 @@
           <Border Classes="notice warning">
             <DockPanel>
               <TextBlock Classes="notice-icon" Text="!" />
-              <TextBlock Name="EraseAllNotReached" Text="{x:Static t:UiText.EraseAllNotReached}" TextWrapping="Wrap" />
+              <TextBlock Name="EraseAllNotReached" Text="{Binding NotReached}" TextWrapping="Wrap" />
             </DockPanel>
           </Border>
         </StackPanel>

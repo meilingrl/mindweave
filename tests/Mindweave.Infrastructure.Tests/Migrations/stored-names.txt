@@ -514,6 +514,10 @@ value ChatProtocol chat_completions
 value ChatProtocol messages
 value ChatProtocol responses
 value CitationBlockKind citation
+value CitationKind attachment
+value CitationKind material
+value CitationKind summary
+value CitationKind web
 value DerivativeKind image_scaled
 value DerivativeKind ocr
 value DerivativeKind summary

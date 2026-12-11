@@ -16,8 +16,8 @@ public class ModelRolesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Task<ModelSettings> AddLocalAsync(ChatHarness h, string model = "qwen3:8b", int? window = null) =>
-        h.Models.SaveAsync(new ModelSettingsInput("Ollama", Local, model, null, window), ModelTarget.NewConnection, Ct);
+    private static async Task<ModelSettings> AddLocalAsync(ChatHarness h, string model = "qwen3:8b", int? window = null) =>
+        (await h.Models.SaveAsync(new ModelSettingsInput("Ollama", Local, model, null, window), ModelTarget.NewConnection, Ct)).Saved;
 
     [Fact]
     public async Task A_server_on_this_machine_is_saved_listed_and_asked_without_a_key()
@@ -54,7 +54,7 @@ public class ModelRolesTests
     {
         await using var h = await ChatHarness.StartAsync();
 
-        var local = await h.Models.SaveAsync(new ModelSettingsInput("LM", "http://127.0.0.1:1234/v1", "m", "lm-key"), ModelTarget.NewConnection, Ct);
+        var (local, _) = await h.Models.SaveAsync(new ModelSettingsInput("LM", "http://127.0.0.1:1234/v1", "m", "lm-key"), ModelTarget.NewConnection, Ct);
         await h.Models.DiscoverModelsAsync(local.ConnectionId, "http://127.0.0.1:1234/v1", null, Ct);
 
         Assert.Equal("lm-key", h.Credentials.Items[local.CredentialRef]);

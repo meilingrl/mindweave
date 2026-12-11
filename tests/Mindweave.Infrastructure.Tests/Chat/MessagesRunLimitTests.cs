@@ -12,10 +12,12 @@ using Mindweave.Infrastructure.Ai;
 namespace Mindweave.Infrastructure.Tests.Chat;
 
 /// <summary>
-/// Health check P4-1: a run on a Messages connection that reaches a limit after using tools
-/// (requirements §10.4.4 item 3: "the model answers from the results it has"). The real store, coordinator, tools and
-/// Messages adapter, against a stand-in for the Messages service that applies one rule of that service: a request whose
-/// history has <c>tool_use</c> or <c>tool_result</c> blocks must define <c>tools</c>, or it is refused with HTTP 400.
+/// Health check P4-1 and its 1.0 follow-up: every request of a run on a Messages connection that offers no tool while its
+/// history holds the run's calls, the one after a limit and the one after every tool was withdrawn (requirements §10.4.4,
+/// how a run proceeds, item 3: "the model answers from the results it has"; item 4: a tool that errors 3 times in a row is
+/// no longer offered). The real store, coordinator, tools and Messages adapter, against a stand-in for the Messages service
+/// that applies one rule of that service: a request whose history has <c>tool_use</c> or <c>tool_result</c> blocks must
+/// define <c>tools</c>, or it is refused with HTTP 400.
 /// </summary>
 public class MessagesRunLimitTests
 {
@@ -72,6 +74,29 @@ public class MessagesRunLimitTests
         Assert.Equal("瓦特改良了蒸汽机。", answer.Text);
     }
 
+    /// <summary>Every tool of the run is withdrawn after three failures in a row and no limit is reached; the next request still keeps the tool history.</summary>
+    [Fact]
+    public async Task A_run_on_Messages_whose_every_tool_is_withdrawn_answers_from_the_results_it_has()
+    {
+        // {"part": 1} has no query, so search_attachments fails each time and is withdrawn after the third call.
+        var service = new MessagesService { ToolInput = "{\"part\": 1}" };
+        using var http = new HttpClient(service);
+        await using var h = await ChatHarness.StartAsync(client: Client(http), model: Claude);
+
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
+
+        Assert.True(
+            answer.State == MessageState.Complete,
+            $"The answer ended as {answer.State}: {answer.ErrorKind} {answer.ErrorDetail}\nRequests of the run, in order:\n{service.Log()}");
+        Assert.Equal("瓦特改良了蒸汽机。", answer.Text);
+        Assert.DoesNotContain(service.Runs, r => r.Status == 400);
+
+        // Request 4 offers no tool, so it carries no allowance line (agent-loop.md L2): nothing after the results says tools may still be called.
+        Assert.True(service.Runs.Count == 4, service.Log());
+        Assert.DoesNotContain("[Allowance]", service.Runs[3].LastText, StringComparison.Ordinal);
+        Assert.DoesNotContain("【额度】", service.Runs[3].LastText, StringComparison.Ordinal);
+    }
+
     private static ProtocolChatClient Client(HttpClient http) =>
         new(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()));
 
@@ -87,8 +112,14 @@ public class MessagesRunLimitTests
         /// <summary>The model answers once the request carries this many tool results; null: it searches whenever it may.</summary>
         public int? AnswersAfterResults { get; init; }
 
-        /// <summary>The requests that belong to a run (they define tools or carry tool blocks), in order.</summary>
-        public List<(bool DefinesTools, int ToolUses, int ToolResults, int Status)> Runs { get; } = [];
+        /// <summary>The input of each tool call the model makes.</summary>
+        public string ToolInput { get; init; } = "{\"query\":\"蒸汽机\"}";
+
+        /// <summary>
+        /// The requests that belong to a run (they define tools or carry tool blocks), in order, with the text of the last message:
+        /// what the request adds after the results.
+        /// </summary>
+        public List<(bool DefinesTools, int ToolUses, int ToolResults, int Status, string LastText)> Runs { get; } = [];
 
         public string Log() => string.Join("\n", Runs.Select((r, i) =>
             $"  {i + 1}. tools defined: {r.DefinesTools}, tool_use blocks: {r.ToolUses}, tool_result blocks: {r.ToolResults} -> HTTP {r.Status}"));
@@ -104,12 +135,16 @@ public class MessagesRunLimitTests
             var uses = blocks.Count(t => t == "tool_use");
             var results = blocks.Count(t => t == "tool_result");
             var definesTools = body["tools"] is JsonArray { Count: > 0 };
+            var last = body["messages"]!.AsArray()[^1]!["content"];
+            var lastText = last is JsonArray parts
+                ? string.Concat(parts.Where(b => b?["type"]?.GetValue<string>() == "text").Select(b => b!["text"]!.GetValue<string>()))
+                : last?.GetValue<string>() ?? string.Empty;
 
             if (uses + results > 0 && !definesTools)
             {
                 lock (Runs)
                 {
-                    Runs.Add((definesTools, uses, results, 400));
+                    Runs.Add((definesTools, uses, results, 400, lastText));
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.BadRequest)
@@ -126,7 +161,7 @@ public class MessagesRunLimitTests
             {
                 lock (Runs)
                 {
-                    Runs.Add((definesTools, uses, results, 200));
+                    Runs.Add((definesTools, uses, results, 200, lastText));
                 }
             }
 
@@ -138,7 +173,7 @@ public class MessagesRunLimitTests
                 return Stream(
                     """{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}""",
                     "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_" + id + "\",\"name\":\"search_attachments\",\"input\":{}}}",
-                    """{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"蒸汽机\"}"}}""",
+                    "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":" + JsonValue.Create(ToolInput).ToJsonString() + "}}",
                     """{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":30}}""",
                     """{"type":"message_stop"}""");
             }

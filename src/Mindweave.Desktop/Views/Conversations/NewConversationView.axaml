@@ -57,6 +57,9 @@
                     <StackPanel Spacing="2">
                       <TextBlock Classes="recommended-question" Text="{Binding Text}" TextWrapping="Wrap" />
                       <TextBlock Classes="caption" Text="{Binding ConversationText}" TextTrimming="CharacterEllipsis" />
+                      <!-- Its recap is older than its conversation (v0.66 §10.10.3): still listed, said to be perhaps answered. -->
+                      <TextBlock Name="OpenQuestionMayBeAnswered" Classes="caption" Text="{x:Static t:UiText.MayBeAnsweredSince}"
+                                 IsVisible="{Binding MayBeAnswered}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </DockPanel>
                 </Button>

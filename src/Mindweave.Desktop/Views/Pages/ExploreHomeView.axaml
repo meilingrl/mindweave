@@ -11,10 +11,10 @@
         <PathIcon Data="{StaticResource IconExploreLarge}" />
       </Border>
       <Button Name="StartConversation" Classes="primary" Command="{Binding NewConversationCommand}" HorizontalAlignment="Center"
-              Padding="18,8" AutomationProperties.Name="{x:Static t:UiText.NewConversation}">
+              Padding="18,8" AutomationProperties.Name="{x:Static t:UiText.NewExploration}">
         <StackPanel Orientation="Horizontal" Spacing="7">
           <PathIcon Width="12" Height="12" Data="{StaticResource IconPlus}" />
-          <TextBlock Text="{x:Static t:UiText.NewConversation}" VerticalAlignment="Center" />
+          <TextBlock Text="{x:Static t:UiText.NewExploration}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
     </StackPanel>

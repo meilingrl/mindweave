@@ -530,7 +530,7 @@ public sealed partial class WorkspaceRowViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SuggestNamesCommand))]
     public partial NameSuggestionState SuggestionState { get; private set; }
 
-    /// <summary>The same names as chips to click (2–3, fewer when fewer were usable); shown under 更多建议.</summary>
+    /// <summary>The same names as chips to click (up to three, fewer when fewer were usable); shown under 更多建议.</summary>
     public ObservableCollection<NameSuggestionViewModel> Suggestions { get; } = [];
 
     /// <summary>Why there are no names: not configured, storage paused, the service failed, nothing usable came back.</summary>
@@ -655,8 +655,9 @@ public sealed partial class WorkspaceRowViewModel : ObservableObject, IDisposabl
                 ShowSuggestionProblem(UiText.SuggestionsUnavailable, retry: false);
                 break;
             default:
-                // A missing key is fixed in the settings; anything else may work on a second try.
-                ShowSuggestionProblem(UiText.SuggestionsFailed(result.Error), retry: true, settings: result.Error == GenerationErrorKind.NotConfigured);
+                // A missing or refused key or a model not found is fixed in the settings; anything else may work on a second try.
+                var note = HintNote.Failed(UiText.SuggestionsFailed(result.Error), result.Error);
+                ShowSuggestionProblem(note.Text, note.CanRetry, note.NeedsSettings);
                 break;
         }
     }

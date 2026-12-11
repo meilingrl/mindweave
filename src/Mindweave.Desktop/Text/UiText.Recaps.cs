@@ -1,3 +1,4 @@
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Core.Conversations;
@@ -45,8 +46,8 @@ public static partial class UiText
         RecapRequestProblem.NothingToRecap => T("Nothing to recap yet: the conversation has no finished answer.", "还没有可回顾的内容：这段会话还没有完成的回答。"),
         RecapRequestProblem.NotConfigured => T("No model is set up yet. Connect a model to write a recap.", "还没有配置模型，连接模型后才能写回顾。"),
         RecapRequestProblem.StoragePaused => RowStoragePaused,
-        RecapRequestProblem.Failed when outcome.Error is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable
-            => T($"Couldn’t write the recap: {ErrorKind(outcome.Error.Value)}. Check the API key in Settings.", $"没能写回顾：{ErrorKind(outcome.Error.Value)}，请在设置中检查 API 密钥。"),
+        RecapRequestProblem.Failed when outcome.Error is { } fixable && TransientResult.FixedInSettings(fixable)
+            => T($"Couldn’t write the recap: {ErrorKind(fixable)}. {FailureAdvice(fixable)}", $"没能写回顾：{ErrorKind(fixable)}。{FailureAdvice(fixable)}"),
         RecapRequestProblem.Failed when outcome.Error is { } kind => T($"Couldn’t write the recap: {ErrorKind(kind)}.", $"没能写回顾：{ErrorKind(kind)}。"),
         RecapRequestProblem.Unusable => T("The answer had no usable key point. Try again.", "回答里没有可用的要点，请重试。"),
         RecapRequestProblem.MovedOn => T("A new answer came while it was being written. Write it again.", "写的时候会话有了新回答，请再写一次。"),
@@ -60,12 +61,20 @@ public static partial class UiText
 
     // A question left open is asked in its own conversation (requirements §10.10.3): a click opens it with the question in the input.
     public static string AskOpenQuestionTip => T("Opens its conversation with this question in the input. Nothing is sent.", "打开所在会话，把这个问题放进输入框，不会发送。");
-    public static string AskOpenQuestionName(string question) => T($"Ask in its conversation: {question}", $"在所在会话中提问：{question}");
+    public static string AskOpenQuestionName(string question, bool mayBeAnswered = false) => mayBeAnswered
+        ? T($"Ask in its conversation: {question} (may have been answered since)", $"在所在会话中提问：{question}（之后可能已经回答过）")
+        : T($"Ask in its conversation: {question}", $"在所在会话中提问：{question}");
+
+    // A recap older than its conversation keeps its questions listed, said to be perhaps answered (requirements v0.66
+    // §10.10.3): on the new exploration page, on a branch's entry and in the network's details. Nothing guesses which.
+    public static string MayBeAnsweredSince => T("May have been answered since", "之后可能已经回答过");
+    public static string MayBeAnsweredSinceNote => T("May have been answered since.", "之后可能已经回答过。");
 
     // A branch's entry under the answer it left from (R3): the recap's key points, then its questions in one line.
     public static string RecapPoint(string point) => "· " + point;
-    public static string BranchOpenQuestions(IEnumerable<string> questions) =>
-        T("Left open: " + string.Join("; ", questions), "未解决：" + string.Join("；", questions));
+    public static string BranchOpenQuestions(IEnumerable<string> questions, bool mayBeAnswered = false) => mayBeAnswered
+        ? T("Left open (may have been answered since): " + string.Join("; ", questions), "未解决（之后可能已经回答过）：" + string.Join("；", questions))
+        : T("Left open: " + string.Join("; ", questions), "未解决：" + string.Join("；", questions));
 
     // The new exploration page (requirements §10.10.3, R4): up to three, above the recommended questions.
     public static string OpenQuestionsHeading => T("Questions left open", "未解决的问题");

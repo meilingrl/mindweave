@@ -24,7 +24,8 @@ public sealed record BranchEntry(ConversationId Child, string Text, bool Archive
 
 /// <summary>
 /// A branch's recap as its entry in the parent shows it (requirements §10.10, return-and-review.md R3): the key points one
-/// per line, then the questions left open in one line. Plain text, so an entry compares by value and a reload that
+/// per line, then the questions left open in one line, said to be perhaps answered since when the recap is older than the
+/// branch (v0.66 §10.10.3). Plain text, so an entry compares by value and a reload that
 /// finds the same recap keeps the row.
 /// </summary>
 public sealed record BranchRecap(string KeyPoints, string? Questions)
@@ -36,7 +37,7 @@ public sealed record BranchRecap(string KeyPoints, string? Questions)
     public static BranchRecap? Of(Application.Recaps.ConversationRecap? recap) =>
         recap is null || recap.KeyPoints.Count == 0 && recap.Questions.Count == 0 ? null : new BranchRecap(
             string.Join('\n', recap.KeyPoints.Select(UiText.RecapPoint)),
-            recap.Questions.Count == 0 ? null : UiText.BranchOpenQuestions(recap.Questions.Select(q => q.Text)));
+            recap.Questions.Count == 0 ? null : UiText.BranchOpenQuestions(recap.Questions.Select(q => q.Text), recap.Questions.Any(q => q.MayBeAnswered)));
 }
 
 /// <summary>
@@ -228,11 +229,11 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     /// The steps taken, "检索了 2 次附件 · 检索了 1 次总结", the running one included; what the run is doing now is said only
     /// in the status line (<see cref="StatusText"/>, requirements §10.4.4 v0.21).
     /// </summary>
-    public string ActivityText => UiText.RunActivity(ToolBlocks.OfType<ToolCallBlock>().Select(c => (c.Tool, (string?)c.Summary)));
+    public string ActivityText => UiText.RunActivity(ToolBlocks.OfType<ToolCallBlock>().Select(c => (c.Tool, (string?)RunStepItem.Shown(c.Summary))));
 
     /// <summary>A call waiting for the user's approval (requirements §10.4.5, Q10): the card in the answer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasApproval), nameof(StatusText), nameof(IsThirdPartyApproval), nameof(ApprovalTitle))]
+    [NotifyPropertyChangedFor(nameof(HasApproval), nameof(StatusText), nameof(IsThirdPartyApproval), nameof(ApprovalTitle), nameof(ApprovalArguments))]
     [NotifyCanExecuteChangedFor(nameof(AllowCommand), nameof(DenyCommand))]
     public partial PendingApproval? PendingApproval { get; private set; }
 
@@ -242,6 +243,9 @@ public sealed partial class MessageItemViewModel : ViewModelBase, IDisposable
     public bool IsThirdPartyApproval => PendingApproval?.IsThirdParty == true;
 
     public string ApprovalTitle => IsThirdPartyApproval ? UiText.McpApprovalTitle : UiText.ApprovalTitle;
+
+    /// <summary>A third-party call's arguments as the card shows them: cut when long, the note in the language on screen.</summary>
+    public string? ApprovalArguments => PendingApproval is { IsThirdParty: true } card ? ApprovalCard.Arguments(card.Target) : null;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(HasApproval))]
     private void Allow() => Decide(true);

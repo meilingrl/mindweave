@@ -45,6 +45,12 @@ public sealed record WorkspaceContents(bool Exists, int Conversations, int Summa
     /// <summary>Attachments sent in its conversations (requirements §10.4.3, stated in the confirmation).</summary>
     public int Attachments { get; init; }
 
+    /// <summary>
+    /// Quotes of screen pictures kept in it that wait to be sent elsewhere: in the menu-bar item, or in a question being
+    /// written in another workspace. They go with its resources (requirements §8.2: the confirmation states the scope).
+    /// </summary>
+    public int WaitingPictures { get; init; }
+
     /// <summary>Originals of all its resources: copied into the backup made before the delete (owner's Q4 decision).</summary>
     public IReadOnlyList<Core.Resources.ContentHash> ResourceHashes { get; init; } = [];
 }

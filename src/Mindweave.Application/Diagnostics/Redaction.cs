@@ -20,6 +20,18 @@ public static partial class Redaction
     /// <summary>Removes each of <paramref name="knownSecrets"/> (pass the longest first), then every credential-shaped token.</summary>
     public static string Scrub(string text, IReadOnlyList<string> knownSecrets)
     {
+        text = RemoveKnown(text, knownSecrets);
+        text = BearerToken().Replace(text, "${scheme} " + Mask);
+        text = PrefixedKey().Replace(text, Mask);
+        return LabelledSecret().Replace(text, "${label}${sep}" + Mask);
+    }
+
+    /// <summary>
+    /// Removes each of <paramref name="knownSecrets"/> (pass the longest first) and nothing else. For data the model reads and
+    /// passes back, such as a third-party tool's result (decision M15 of mcp.md): the shapes would mask page tokens and code.
+    /// </summary>
+    public static string RemoveKnown(string text, IReadOnlyList<string> knownSecrets)
+    {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(knownSecrets);
         foreach (var secret in knownSecrets)
@@ -30,9 +42,7 @@ public static partial class Redaction
             }
         }
 
-        text = BearerToken().Replace(text, "${scheme} " + Mask);
-        text = PrefixedKey().Replace(text, Mask);
-        return LabelledSecret().Replace(text, "${label}${sep}" + Mask);
+        return text;
     }
 
     [GeneratedRegex(@"(?<scheme>\b[Bb]earer)\s+[A-Za-z0-9._~+/=\-]{8,}")]

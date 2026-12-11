@@ -4,6 +4,7 @@
         xmlns:vm="using:Mindweave.Desktop.ViewModels.Quotes"
         xmlns:cvm="using:Mindweave.Desktop.ViewModels.Conversations"
         xmlns:t="using:Mindweave.Desktop.Text"
+        xmlns:core="using:Mindweave.Core.Conversations"
         x:Class="Mindweave.Desktop.Views.Quotes.QuotePanelWindow"
         x:DataType="vm:QuotePanelViewModel"
         Title="{x:Static t:UiText.QuotePanelTitle}"
@@ -52,8 +53,14 @@
                     </Border>
                     <TextBlock Classes="quote-text" Text="{Binding Excerpt}" ToolTip.Tip="{Binding Text}" />
                     <TextBlock Classes="quote-source" Text="{Binding SourceLine}" IsVisible="{Binding HasSource}" />
+                    <!-- A note takes no more than a quote's note may hold, so saving it here cuts nothing. Once it is full the
+                         line below says so, so the end of a longer paste is not lost unsaid; a long note scrolls in its field,
+                         as in the box, so the line stays in sight. -->
                     <TextBox Classes="quote-note" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
+                             MaxLength="{x:Static core:QuoteBlock.MaxNote}" MaxHeight="96"
                              AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" />
+                    <TextBlock Classes="warning" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" Text="{x:Static t:UiText.QuoteNoteFull}"
+                               IsVisible="{Binding IsNoteFull}" />
                   </StackPanel>
                 </DockPanel>
               </Border>

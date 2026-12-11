@@ -70,7 +70,7 @@ public interface IDiagnosticPackage
 /// The diagnostic package (D2 §2.2, requirements §10.8, architecture §17.2): a zip of plain files the user saves and sends by
 /// their own means. It is built from a list of allowed fields, never by serializing storage records (the E5 rule); the log and
 /// a request's error text are its only free text, scrubbed again with every stored key and the log with the home folder
-/// written as <c>~</c>. In the log an MCP
+/// written as <c>~</c>. In the log what local MCP servers wrote to standard error is left out, an MCP
 /// server's command and arguments are masked, and with model names and hosts left out they are replaced in the log and in a
 /// request's error text as in the tables. Without the database (the recovery page) it holds the summary and the logs only.
 /// </summary>
@@ -94,6 +94,14 @@ public sealed partial class DiagnosticPackageService(
 
     /// <summary>More requests than this in two weeks are cut, newest kept.</summary>
     public const int MaxRequests = 50_000;
+
+    /// <summary>How the app logs a line an MCP server wrote to standard error: "MCP server {name} (stderr): {line}".</summary>
+    private const string StandardErrorMark = " (stderr): ";
+
+    /// <summary>The MCP library's words before a failed server's last standard error lines.</summary>
+    private const string TailMark = "stderr tail:";
+
+    private const string LeftOut = "[left out]";
 
     /// <summary>What would leave: the number of request records and of log files, for the dialog.</summary>
     public async Task<DiagnosticPreview> PreviewAsync(bool dataAvailable, CancellationToken cancellationToken)
@@ -169,7 +177,7 @@ public sealed partial class DiagnosticPackageService(
         {
             foreach (var log in facts.ReadLogs())
             {
-                files.Add(new DiagnosticFile("logs/" + log.Name, names.Hide(WithoutCommandLines(ScrubLog(log.Text, scrub.Keys), servers))));
+                files.Add(new DiagnosticFile("logs/" + log.Name, names.Hide(WithoutCommandLines(ScrubLog(WithoutStandardError(log.Text), scrub.Keys), servers))));
             }
         }
 
@@ -218,6 +226,66 @@ public sealed partial class DiagnosticPackageService(
 
         return string.Concat(entries);
     }
+
+    /// <summary>
+    /// The log without what local MCP servers wrote to standard error (requirements §10.8; health check P2-4): a server may
+    /// echo a tool call's arguments, which come from the conversation. The app logs each such line as its own entry,
+    /// "MCP server {name} (stderr): {line}", and the MCP library ends a failed start's reason with the server's last lines
+    /// after "stderr tail:", to the end of the entry. Both stay in the local log; here the line, and the tail, read
+    /// "[left out]". The app's own note on a server's capped output stays. Older log lines have the same shape. A log over
+    /// the size read is its last part, which can begin inside an entry, in a line or a tail without the mark it is found by:
+    /// what comes before the first whole entry is dropped, so no later scrub sees it either. A whole file begins with one.
+    /// </summary>
+    internal static string WithoutStandardError(string log)
+    {
+        var lines = log.Split('\n');
+        var kept = new List<string>(lines.Length);
+        var inTail = true;
+        foreach (var raw in lines)
+        {
+            var line = raw.EndsWith('\r') ? raw[..^1] : raw;
+            var end = raw.Length > line.Length ? "\r" : string.Empty;
+            if (AppEntry().Match(line) is { Success: true } entry)
+            {
+                inTail = false;
+                var message = entry.Groups["message"].Value;
+                var at = message.IndexOf(StandardErrorMark, StringComparison.Ordinal);
+                if (message.StartsWith("MCP server ", StringComparison.Ordinal) && at >= 0
+                    && !CappedNote().IsMatch(message[(at + StandardErrorMark.Length)..]))
+                {
+                    kept.Add(entry.Groups["head"].Value + message[..(at + StandardErrorMark.Length)] + LeftOut + end);
+                    continue;
+                }
+            }
+            else if (inTail)
+            {
+                continue;
+            }
+
+            var tail = line.IndexOf(TailMark, StringComparison.OrdinalIgnoreCase);
+            if (tail >= 0)
+            {
+                inTail = true;
+                kept.Add(line[..(tail + TailMark.Length)] + " " + LeftOut + end);
+                continue;
+            }
+
+            kept.Add(raw);
+        }
+
+        return string.Join('\n', kept);
+    }
+
+    /// <summary>
+    /// A line that starts an entry of the file log (its format exactly: time to the millisecond, level, category), so a
+    /// server's own timestamped line inside a tail does not end it.
+    /// </summary>
+    [GeneratedRegex(@"^(?<head>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z [A-Z-]{3} \S+: )(?<message>.*)$")]
+    private static partial Regex AppEntry();
+
+    /// <summary>The app's note when a server wrote more lines than are logged.</summary>
+    [GeneratedRegex(@"^more than \d+ lines since it started; the rest is not logged$")]
+    private static partial Regex CappedNote();
 
     /// <summary>The start of a log entry: a line that begins with its UTC timestamp (the file log's format).</summary>
     [GeneratedRegex(@"(?=^\d{4}-\d{2}-\d{2}T\d{2}:\d{2})", RegexOptions.Multiline)]

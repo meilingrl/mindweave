@@ -23,16 +23,51 @@ public static partial class UiText
     public static string MeaningSearchLabel => T("Search by meaning", "语义检索");
     public static string MeaningSearchOff => T("Off: by keyword only", "关闭：只按关键词");
     public static string MeaningSearchHint => T(
-        "With an embedding model, searching summaries and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
-        "选了向量模型后，检索总结和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
+        "With an embedding model, searching summaries, conversations and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
+        "选了向量模型后，检索总结、会话和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
+    /// <summary>
+    /// A stored model for search by meaning on a Messages connection (requirements §10.11.3, item 1): shown as what is stored,
+    /// marked, since search by meaning fails with it. Settings no longer offer such a model.
+    /// </summary>
+    public static string MeaningSearchOnMessages(string connection, string model) => T(
+        $"{BackgroundModelEntry(connection, model)} (the Messages protocol has no embeddings)",
+        $"{BackgroundModelEntry(connection, model)}（Messages 协议没有向量接口）");
+
+    /// <summary>On the embedding kind in the model form, while the connection speaks Messages.</summary>
+    public static string EmbeddingKindOnMessages => T(
+        "The Messages protocol has no embeddings. Add an embedding model on a connection that speaks Chat Completions or Responses.",
+        "Messages 协议没有向量接口。请在使用 Chat Completions 或 Responses 协议的连接上添加向量模型。");
+
+    /// <summary>On Messages in a connection's protocol picker, while the connection holds an embedding model.</summary>
+    public static string MessagesOnEmbeddingConnection => T(
+        "This connection holds an embedding model, and the Messages protocol has no embeddings. To use Messages, add another connection.",
+        "这个连接上有向量模型，而 Messages 协议没有向量接口。要使用 Messages，请添加另一个连接。");
+
     public static string MeaningSearchSaveFailed => T("The model for search by meaning couldn’t be saved.", "语义检索的模型未能保存。");
 
-    /// <summary>What turning it on with a model elsewhere sends, asked before anything is sent (requirements §10.11.3, item 2).</summary>
+    /// <summary>
+    /// What turning it on with a model elsewhere sends, asked before anything is sent (requirements §10.11.3, items 2 and 3):
+    /// everything the index holds, which is summaries, conversations and attachments.
+    /// </summary>
     public static string MeaningSearchConsent(string connection, string host, long characters) => T(
-        $"{connection} ({host}) is not on this computer. To build the index, the text of all summaries and attachments in every workspace, about {Characters(characters)}, is sent there once. After that, each new piece of content and the words of each search are sent there.",
-        $"{connection}（{host}）不在这台电脑上。建立索引时，所有工作区的总结和附件的文字（约 {Characters(characters)}）会发送到那里一次；之后发送每段新内容和每次检索的词。");
+        $"{connection} ({host}) is not on this computer. To build the index, the text of all summaries, conversations and attachments in every workspace, about {Characters(characters)}, is sent there once. After that, each new piece of content and the words of each search are sent there.",
+        $"{connection}（{host}）不在这台电脑上。建立索引时，所有工作区的总结、会话和附件的文字（约 {Characters(characters)}）会发送到那里一次；之后发送每段新内容和每次检索的词。");
     public static string MeaningSearchTurnOn => T("Turn on", "开启");
     public static string MeaningSearchKeepOff => T("Cancel", "取消");
+
+    /// <summary>
+    /// Before a save moves the connection of the model for search by meaning to another service elsewhere (requirements
+    /// §10.11.3, item 2; health check P8-3): the statement for the new address.
+    /// </summary>
+    public static string MeaningSearchMoveConsent(string model, string connection, string host, long characters) =>
+        T($"Search by meaning uses {model} on this connection. ", $"语义检索使用这个连接上的 {model}。") + MeaningSearchConsent(connection, host, characters);
+    public static string SaveKeepingMeaningSearch => T("Save and keep it on", "保存并保持开启");
+    public static string SaveTurningMeaningSearchOff => T("Save and turn it off", "保存并关闭语义检索");
+
+    /// <summary>After a save that moved the model for search by meaning to <paramref name="host"/> without the user's yes.</summary>
+    public static string MeaningSearchTurnedOff(string host) => T(
+        $"Saved. Search by meaning is off, since its model is now at {host}, not on this computer. To turn it on there, choose it again under Search by meaning on this page.",
+        $"已保存。语义检索已关闭，因为它的模型现在在 {host}，不在这台电脑上。要在那里开启，请在本页的“语义检索”中再次选择它。");
 
     /// <summary>The index's state under the setting.</summary>
     public static string? MeaningIndexStatus(MeaningIndexState state)
@@ -41,15 +76,25 @@ public static partial class UiText
         var progress = T(
             string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} of {state.Total:N0} pieces"),
             string.Create(CultureInfo.InvariantCulture, $"{state.Done:N0} / {state.Total:N0} 段"));
+
+        // Content whose text the service refused (health check P8-5): set aside until the next start, found by keyword.
+        var setAside = state.SetAside > 0
+            ? T(
+                string.Create(CultureInfo.InvariantCulture, $" The service refused {state.SetAside:N0} of them; until Mindweave starts again they are found by keyword only."),
+                string.Create(CultureInfo.InvariantCulture, $"其中 {state.SetAside:N0} 段服务不接受；在 Mindweave 下次启动前，它们只按关键词查找。"))
+            : string.Empty;
         return state.Phase switch
         {
-            MeaningIndexPhase.Building => T($"Building the index: {progress}.", $"正在建立索引：{progress}。"),
+            MeaningIndexPhase.Building => T($"Building the index: {progress}.", $"正在建立索引：{progress}。") + setAside,
             MeaningIndexPhase.Waiting => T(
                 $"The service asked to slow down; building waits and goes on by itself. {progress}.",
-                $"服务要求放慢，建立索引会等待后自动继续。{progress}。"),
+                $"服务要求放慢，建立索引会等待后自动继续。{progress}。") + setAside,
             MeaningIndexPhase.Paused => T(
                 $"Building paused: {(state.Error is { } e ? ErrorKind(e) : "unknown error")}. It goes on by itself later; until then search uses what is indexed, and keywords for the rest. {progress}.",
-                $"建立索引已暂停：{(state.Error is { } c ? ErrorKind(c) : "未知错误")}。稍后会自动继续；在此之前，检索使用已建立的部分，其余按关键词。{progress}。"),
+                $"建立索引已暂停：{(state.Error is { } c ? ErrorKind(c) : "未知错误")}。稍后会自动继续；在此之前，检索使用已建立的部分，其余按关键词。{progress}。") + setAside,
+            MeaningIndexPhase.Ready when state.SetAside > 0 => T(
+                $"The index is ready: {progress}.{setAside} New content is added once it is saved.",
+                $"索引已就绪：{progress}。{setAside}新内容保存后会加入。"),
             MeaningIndexPhase.Ready => T(
                 string.Create(CultureInfo.InvariantCulture, $"The index is ready: {state.Total:N0} pieces. New content is added once it is saved."),
                 string.Create(CultureInfo.InvariantCulture, $"索引已就绪：共 {state.Total:N0} 段。新内容保存后会加入。")),

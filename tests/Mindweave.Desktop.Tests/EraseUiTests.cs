@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Startup;
@@ -48,6 +49,7 @@ public class EraseUiTests
         var copy = Assert.Single(dialog.Copies);
         Assert.Equal(deleted.BackupPath, copy.Copy.Backup!.Path);
         Assert.Equal(UiText.BackupBeforeConversationDelete, copy.Badge);
+        Assert.Null(copy.Warning);
         Assert.Equal(UiText.EraseStepDelete(1, copy.Copy.SizeBytes), dialog.DeleteStep);
         Assert.Equal(UiText.EraseStepBackup(replacesEarlier: false), dialog.BackupStep);
         Assert.Equal(UiText.EraseNotReached, Find<TextBlock>(window, "EraseNotReached").Text);
@@ -94,6 +96,49 @@ public class EraseUiTests
         Assert.IsType<ShellViewModel>(app.Root.Current);
         var listed = await app.Services.GetRequiredService<ConversationService>().ListAsync(workspace.Id, CancellationToken.None);
         Assert.Equal([kept], listed.Select(c => c.Conversation.Id));
+        window.Close();
+    }
+
+    /// <summary>
+    /// A "恢复前" backup holds what was written before the restore, so erasing lists it as holding deleted content; a
+    /// database a restore replaced is the same. The dialog says beside each that it may be the only copy (health-1.0 P1-1).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task After_a_restore_the_copies_of_the_data_from_before_it_are_marked_as_maybe_the_only_copy()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 1000);
+        var workspace = await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var conversations = app.Services.GetRequiredService<ConversationService>();
+        await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace.Id, "火车是怎么发明的？");
+        await app.Services.GetRequiredService<IDatabaseBackup>().BackupAsync(BackupReason.Migration, CancellationToken.None);
+        await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace.Id, "高铁为什么快？");
+
+        // The backup is restored from the storage page: the second question, never deleted, is now only in the "恢复前" backup.
+        var oldRoot = app.Root;
+        await app.OpenStorageAsync(window);
+        UiInput.Click(window, Find<Button>(window, "RestoreBackupButton"));
+        UiInput.Click(window, Find<Button>(window, "BackupRestoreConfirm"));
+        await UiWait.UntilAsync(() => !ReferenceEquals(app.Root, oldRoot));
+        await app.Session.LastRestore;
+        var beforeRestore = Assert.Single(app.Services.GetRequiredService<IBackupFiles>().ListBackups(), b => b.Reason == BackupReason.BeforeRestore);
+
+        // A restore on the startup recovery page leaves the replaced database instead, with no "恢复前" backup. Artificial
+        // setup: a copy of the same data under a replaced name stands in for one.
+        File.Copy(beforeRestore.Path, $"{app.Paths.DatabasePath}.replaced-20261201T080000000Z");
+
+        await app.OpenStorageAsync(window);
+        ClickErase(window);
+        var dialog = app.Root.Erase;
+        await dialog.Loading;
+        window.UpdateLayout();
+
+        Assert.Equal(2, dialog.Copies.Count);
+        Assert.Contains(dialog.Copies, c => c.Copy.Backup?.Path == beforeRestore.Path);
+        Assert.Contains(dialog.Copies, c => c.Copy.Leftover is not null);
+        var warnings = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == UiText.EraseOnlyCopyBeforeRestore && t.IsEffectivelyVisible);
+        Assert.Equal(2, warnings.Count());
         window.Close();
     }
 

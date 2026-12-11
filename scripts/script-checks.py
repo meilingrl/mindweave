@@ -5,8 +5,8 @@
 
 Test names, class names and failure messages hold Chinese. Windows gives a Python whose output is redirected the
 ANSI code page (cp1252 on CI), which cannot write it, and decodes a child's output with the same code page. These
-checks run test-shards.py and test-timings.py with that code page forced on their output and with Chinese in
-everything they read, and fail if a script stops, loses text or passes a damaged class name on.
+checks run test-shards.py, test-timings.py and perf-baseline.py with that code page forced on their output and with
+Chinese in everything they read, and fail if a script stops, loses text or passes a damaged class name on.
 
 The output side fails on every system without the fix. The reading side (the class list) can only fail on Windows,
 where the code page is real; CI runs these checks there.
@@ -15,6 +15,7 @@ On macOS they also run daily.sh (not in the source package) in a throw-away repo
 Every folder it uses is a temporary one, and its call that tells Launch Services about a bundle is taken out. They run
 release.sh the same way: its refusals before building, and its check of a made-up release. Nothing is built.
 """
+import json
 import os
 import plistlib
 import re
@@ -199,18 +200,75 @@ CI = os.path.join(os.path.dirname(SCRIPTS), ".github", "workflows", "ci.yml")
 @unittest.skipUnless(os.path.exists(CI), "the workflow is not in the source package")
 class CiShardTests(unittest.TestCase):
     """Health check finding P6-5: ci.yml writes the number of desktop shards twice. Raising only DESKTOP_SHARDS
-    leaves the classes of the shards no `part` names unrun on every machine, with every job green."""
+    leaves the classes of the shards no `part` names unrun on every machine, with every job green. So does a shard
+    count the desktop step does not take from DESKTOP_SHARDS, or a part one system leaves out (review of U40)."""
+
+    def setUp(self):
+        with open(CI, encoding="utf-8") as f:
+            # Without comments, which in YAML start a line or follow a space.
+            self.code = re.sub(r"(^|[ \t])#.*", "", f.read(), flags=re.M)
 
     def test_the_desktop_parts_are_exactly_the_shards_the_workflow_counts(self):
-        with open(CI, encoding="utf-8") as f:
-            text = f.read()
-        shards = re.search(r"^\s*DESKTOP_SHARDS:\s*(\d+)\s*$", text, re.M)
-        parts = re.search(r"^\s*part:\s*\[([^\]]*)\]", text, re.M)
-        self.assertIsNotNone(shards, "no DESKTOP_SHARDS in ci.yml")
+        # Set once: an env of the step, or a shell assignment, would override the job's env.
+        shards = re.findall(r"\bDESKTOP_SHARDS[ \t]*[:=](.*)", self.code)
+        self.assertEqual(1, len(shards), "ci.yml must set DESKTOP_SHARDS in exactly one place")
+        number = re.fullmatch(r"""[ \t]*(["']?)(\d+)\1[ \t]*""", shards[0])
+        self.assertIsNotNone(number, f"DESKTOP_SHARDS in ci.yml is not a plain number: {shards[0].strip()}")
+        parts = re.search(r"^\s*part:\s*\[([^\]]*)\]", self.code, re.M)
         self.assertIsNotNone(parts, "no part list in ci.yml")
         desktop = [part.strip() for part in parts.group(1).split(",") if part.strip().startswith("desktop-")]
-        expected = [f"desktop-{n}" for n in range(int(shards.group(1)))]
+        expected = [f"desktop-{n}" for n in range(int(number.group(2)))]
         self.assertEqual(expected, desktop, "the desktop parts of the matrix and DESKTOP_SHARDS in ci.yml disagree")
+        # Part desktop-n runs shard n of DESKTOP_SHARDS; a number written in the step would be a third copy.
+        self.assertEqual(['"$DESKTOP_SHARDS"'], re.findall(r"--shards[= \t]+(\S+)", self.code),
+                         'the desktop step must pass --shards "$DESKTOP_SHARDS", once')
+        self.assertEqual(['"${part#desktop-}"'], re.findall(r"--only[= \t]+(\S+)", self.code),
+                         'the desktop step must pass --only "${part#desktop-}", once')
+
+    def test_every_system_runs_every_desktop_part(self):
+        # A matrix include or exclude, or a condition, that names one desktop part can leave it unrun on a system.
+        named = [line.strip() for line in self.code.splitlines()
+                 if re.search(r"desktop-\d", line) and not re.match(r"\s*part:\s*\[", line)]
+        self.assertEqual([], named, "ci.yml names a desktop part outside the part list: each system must run them all")
+
+
+class PerfBaselineTests(unittest.TestCase):
+    """Health check finding P6-3: on a machine with a baseline, a case the run did not compare with it (a baseline case
+    renamed, skipped or dropped, or a measured case with no entry) was only printed, and compare stayed green. The
+    script runs as on Windows CI, whose code page cannot write the Chinese case names (review of U38)."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        os.makedirs(os.path.join(self.dir.name, "scripts"))
+        os.makedirs(os.path.join(self.dir.name, "tests", "perf-baselines"))
+        with open(os.path.join(SCRIPTS, "perf-baseline.py"), encoding="utf-8") as f:
+            script = f.read()
+        self.script = os.path.join(self.dir.name, "scripts", "perf-baseline.py")
+        with open(self.script, "w", encoding="utf-8") as f:
+            f.write(script)
+        cases = {"打开: 一": {"ms": 10.0, "moment": "Opening"}, "打开: 二": {"ms": 10.0, "moment": "Opening"}}
+        with open(os.path.join(self.dir.name, "tests", "perf-baselines", "mac.json"), "w", encoding="utf-8") as f:
+            json.dump({"machine": "mac", "cases": cases}, f, ensure_ascii=False)
+
+    def compare(self, machine, *results):
+        path = os.path.join(self.dir.name, "results.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps({"case": name, "ms": 10.0, "moment": "Opening"}, ensure_ascii=False) + "\n" for name in results)
+        code, out, err = run([sys.executable, self.script, "compare", path], self.dir.name,
+                             MINDWEAVE_PERF_MACHINE=machine, GITHUB_STEP_SUMMARY="")
+        return code, out + err
+
+    def test_a_case_left_uncompared_with_the_baseline_fails(self):
+        code, out = self.compare("mac", "打开: 一", "打开: 二")
+        self.assertEqual(0, code, f"every case compared and none slower passes\n{out}")
+        code, out = self.compare("mac", "打开: 一")
+        self.assertNotEqual(0, code, f"a baseline case that was not measured fails\n{out}")
+        self.assertNotEqual(2, code, f"and is not measured again as a slowdown would be\n{out}")
+        self.assertIn("打开: 二", out)
+        code, out = self.compare("mac", "打开: 一", "打开: 二", "打开: 三")
+        self.assertNotEqual(0, code, f"a measured case with no entry in the baseline fails\n{out}")
+        self.assertEqual(0, self.compare("runner", "打开: 一")[0], "with no baseline for the machine only the classes apply")
 
 
 MIGRATIONS = """

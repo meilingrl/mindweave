@@ -65,6 +65,62 @@ public class LinkSuggestionTests
         Assert.Null(LinkSuggestionPrompt.CleanNote(new string('例', 17)));
     }
 
+    /// <summary>
+    /// The labels are the prompt's, not the user's (real-service check F1, 2026-12-08): a reason or a note that names one
+    /// says the summary's name instead, in the quotes of the text's language. A label no listed summary has stays.
+    /// </summary>
+    [Fact]
+    public void A_label_in_a_reason_or_a_note_is_shown_as_the_summarys_name()
+    {
+        var output = """
+            [{"a":"S3","b":"S2","note":"S2的原因","reason":"S3把无砟轨道列为高铁快的原因，[S2]说明其稳定、少维护的优势。"},
+             {"a":"S1","b":"S4","note":"contrast","reason":"S1 explains the boiler that S4 and S9 leave out"}]
+            """;
+
+        var items = LinkSuggestionPrompt.Parse(output, Input(4), []);
+
+        Assert.Equal(
+            ["《总结3》把无砟轨道列为高铁快的原因，《总结2》说明其稳定、少维护的优势。", "“总结1” explains the boiler that “总结4” and S9 leave out"],
+            items.Select(i => i.Reason));
+        Assert.Equal(["《总结2》的原因", "contrast"], items.Select(i => i.Note));
+    }
+
+    /// <summary>
+    /// Review of U24: a label goes with its own marks only (【S1】, 《S4》), never with a mark that opens or closes more of
+    /// the text; a name inside marks of its own kind takes the inner ones (‘’, 〈〉); a lowercase label is a label; a name
+    /// never cuts an English reason; and a label the summaries' own text uses is content and stays.
+    /// </summary>
+    [Fact]
+    public void A_label_is_named_with_its_own_marks_only_never_cuts_a_reason_and_stays_when_the_summaries_use_it()
+    {
+        var input = new LinkSuggestionInput(
+        [
+            new RecommendationSource("S1", Node(1), Steam, Steam, "摘录"),
+            new RecommendationSource("S2", Node(2), "火车", "火车", "摘录"),
+            new RecommendationSource("S3", Node(3), "《红楼梦》人物", "《红楼梦》人物", "摘录"),
+            new RecommendationSource("S4", Node(4), "锅炉", "锅炉", "摘录"),
+            new RecommendationSource("S5", Node(5), "手机电池", "手机电池", "Galaxy S6 的电池为什么不耐用"),
+            new RecommendationSource("S6", Node(6), "快充", "快充", "摘录"),
+        ], 6, []);
+        var output = """
+            [{"a":"S1","b":"S2","note":"动力","reason":"正如“S2的说法”所述，【S1】是它的动力"},
+             {"a":"S3","b":"S4","note":"对照","reason":"S3里的贾府账目可与《S4》的耗煤对照"},
+             {"a":"S1","b":"S4","note":"contrast","reason":"“S1 and s4 differ” in scope: S1 describes the condenser that made the boilers in S4 practical for long hauls"},
+             {"a":"S5","b":"S6","note":"原因","reason":"Galaxy S6 的快充会缩短S5的寿命"}]
+            """;
+
+        var items = LinkSuggestionPrompt.Parse(output, input, []);
+
+        Assert.Equal(
+            [
+                "正如“《火车》的说法”所述，《蒸汽机》是它的动力",
+                "《〈红楼梦〉人物》里的贾府账目可与《锅炉》的耗煤对照",
+                "“‘蒸汽机’ and ‘锅炉’ differ” in scope: “蒸汽机” describes the condenser that made the boilers in “锅炉” practical for long hauls",
+                "Galaxy S6 的快充会缩短《手机电池》的寿命",
+            ],
+            items.Select(i => i.Reason));
+    }
+
     [Fact]
     public void A_summary_is_never_paired_with_one_on_its_own_line_of_descent_but_separate_branches_and_explorations_are()
     {

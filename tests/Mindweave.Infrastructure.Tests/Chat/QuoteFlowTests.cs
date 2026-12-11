@@ -198,6 +198,38 @@ public sealed class QuoteFlowTests : IDisposable
         Assert.Equal("Why [1]?", arrived.Text);
     }
 
+    /// <summary>
+    /// Health 1.0 P2-2: a quote's anchor has no size check on the way in, and the readers of 0.9.1 and before refuse a whole file
+    /// for one anchor over <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. A sent question must not make the manual
+    /// backup unreadable to them: the quote is written with its text and its answer, without the anchor. The written document is
+    /// checked, since this version's reader reads such an anchor as none whether or not it was written.
+    /// </summary>
+    [Fact]
+    public async Task A_quote_with_a_long_anchor_does_not_make_the_manual_backup_unreadable()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (id, answer) = await StartAsync(h);
+        var quote = new QuoteBlock(0, "a gauge of 1435 mm", null)
+        {
+            Passage = new QuotedPassage(answer.Id, 0, new string('x', Core.Branches.BranchRules.MaxAnchorLength + 1), 1, "test-profile"),
+        };
+        await AskAsync(h, id, new Question("Why [1]?") { Quotes = [quote] }, "Because of carts.");
+        var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
+        var path = Path.Combine(_dir, "long.mwbackup");
+
+        var saved = await ManualBackupFlow.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+
+        Assert.True(saved.NotReadBack is null, $"{saved.NotReadBack}: {saved.ReadBackReason}");
+        using var document = JsonDocument.Parse(ManualBackupFlow.Document(path, h.Workspace));
+        var written = document.RootElement.GetProperty("conversations").EnumerateArray()
+            .SelectMany(c => c.GetProperty("messages").EnumerateArray()).SelectMany(m => m.GetProperty("blocks").EnumerateArray())
+            .Single(b => b.GetProperty("type").GetString() == "quote");
+        var passage = written.GetProperty("passage");
+        Assert.Equal(
+            ("a gauge of 1435 mm", answer.Id.ToString(), ""),
+            (written.GetProperty("text").GetString(), passage.GetProperty("message").GetString(), passage.GetProperty("anchor").GetProperty("data").GetString()));
+    }
+
     /// <summary>D-054: the quotes in a conversation's input box survive quitting, in order, with their notes and passages.</summary>
     [Fact]
     public async Task A_composers_quotes_are_kept_in_order_and_replaced_whole()

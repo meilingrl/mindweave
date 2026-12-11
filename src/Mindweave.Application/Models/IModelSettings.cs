@@ -30,14 +30,17 @@ public interface IModelSettings
     /// <summary>The model for search by meaning (requirements §10.11.3); null means none: search by keyword only.</summary>
     Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken);
 
-    /// <summary>Chooses an embedding model for search by meaning, or none (null).</summary>
-    Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Chooses an embedding model for search by meaning, or none (null). One at a service elsewhere needs the user's yes to the
+    /// statement for its address (<paramref name="statedFor"/>; null: none was made); otherwise it is refused.
+    /// </summary>
+    Task SetEmbeddingAsync(string? modelConfigId, string? statedFor, CancellationToken cancellationToken);
 
     /// <summary>The explicit test of an embedding model: one short embedding request, which the provider may bill.</summary>
     Task<ConnectionTestResult> TestEmbeddingAsync(string? connectionId, string baseUrl, string model, string? typedKey, CancellationToken cancellationToken);
 
-    /// <summary>Saves one model and its connection's fields; returns what was saved.</summary>
-    Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
+    /// <summary>Saves one model and its connection's fields; returns what was saved and whether search by meaning was turned off.</summary>
+    Task<ModelSave> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken);
 
     /// <summary>Removes a connection, its models and its key; see <see cref="ConnectionRemovalOutcome"/> for when it is refused.</summary>
     Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken);
@@ -91,9 +94,10 @@ public interface IModelSettings
     Task<int> RequestsUsingKeyAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// 移除密钥 (D2 §2.3): deletes the saved key; the connection then reads as not configured. While requests use the key it
-    /// is removed only with <paramref name="stopRequests"/>, which stops them first. Throws
-    /// <see cref="Credentials.CredentialUnavailableException"/> when the key store is locked; nothing changes then.
+    /// 移除密钥 (D2 §2.3): the connection stops naming the saved key and reads as not configured, then the key is deleted from
+    /// the system's key store. While requests use the key it is removed only with <paramref name="stopRequests"/>, which stops
+    /// them first. A key store that is locked or does not answer does not stop the removal: the key is left to the next
+    /// cleanup (D2 §2.6), and <see cref="KeyRemoval.KeyLeft"/> says so.
     /// </summary>
     Task<KeyRemoval> RemoveKeyAsync(bool stopRequests, CancellationToken cancellationToken);
 

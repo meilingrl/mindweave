@@ -14,6 +14,15 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     private const string MessageColumns =
         "id, conversation_id, seq, role, state, revision, supersedes_id, error_kind, error_detail, created_at, completed_at, taken_back_at";
 
+    /// <summary>
+    /// A condition on an answer, <c>message <paramref name="answer"/></c>: the question of its turn was not taken back, so it
+    /// stands (requirements §6.2, <see cref="ConversationRules.Standing"/>).
+    /// </summary>
+    internal static string AnswerStands(string answer) => $"""
+        (SELECT q.taken_back_at FROM message q
+         WHERE q.conversation_id = {answer}.conversation_id AND q.role = 'user' AND q.seq < {answer}.seq ORDER BY q.seq DESC LIMIT 1) IS NULL
+        """;
+
     public Task<IReadOnlyList<ConversationSummary>> ListAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ConversationSummary>>(
             connection =>
@@ -22,9 +31,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
                     SELECT c.id, c.workspace_id, c.title, c.title_source, c.created_at, c.updated_at,
                            (SELECT substr(b.text, 1, {ConversationRules.FirstQuestionExcerptLength}) FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
                             WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1),
-                           (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant'
-                              AND (SELECT q.taken_back_at FROM message q
-                                   WHERE q.conversation_id = c.id AND q.role = 'user' AND q.seq < a.seq ORDER BY q.seq DESC LIMIT 1) IS NULL
+                           (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant' AND {AnswerStands("a")}
                             ORDER BY a.seq DESC LIMIT 1),
                            s.parent_id, s.quote,
                            EXISTS (SELECT 1 FROM conversation_archive a WHERE a.conversation_id = c.id),
@@ -532,7 +539,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
             CitationBlock citation => (SqlNames.CitationBlockKind, citation.Title,
                 JsonSerializer.Serialize(new CitationData(citation.Number, citation.Url?.AbsoluteUri, citation.FetchedAt?.ToUnixTimeMilliseconds(), citation.Start, citation.End)
                 {
-                    Kind = citation.Kind == CitationKind.Web ? null : citation.Kind.ToString().ToLowerInvariant(),
+                    Kind = citation.Kind == CitationKind.Web ? null : SqlNames.Of(citation.Kind),
                     Target = citation.Target,
                 }, BlockJson),
                 citation.Resource?.ToString()),
@@ -646,7 +653,7 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
     private static CitationBlock ReadCitation(string text, string? data, string? resource)
     {
         var d = (data is null ? null : JsonSerializer.Deserialize<CitationData>(data, BlockJson)) ?? throw new InvalidDataException("A citation block has no data.");
-        var kind = d.Kind is null ? CitationKind.Web : Enum.Parse<CitationKind>(d.Kind, ignoreCase: true);
+        var kind = d.Kind is null ? CitationKind.Web : SqlNames.ParseCitationKind(d.Kind);
         return new CitationBlock(
             d.Number, text, d.Url is null ? null : new Uri(d.Url, UriKind.Absolute), d.FetchedAt is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null,
             resource is null ? null : ResourceId.Parse(resource), d.Start, d.End)

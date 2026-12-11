@@ -19,6 +19,10 @@ public interface IReadingStateStore
     /// <summary>The quotes of the unsent draft in the composer's order, numbered from 1 (requirements §10.11.1, D-054).</summary>
     Task<IReadOnlyList<QuoteBlock>> GetDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the draft's quotes with <paramref name="quotes"/>, in order; none removes them. Ignored when the conversation is gone.</summary>
+    /// <summary>
+    /// Replaces the draft's quotes with <paramref name="quotes"/>, in order; none removes them. Ignored when the conversation is
+    /// gone. A quote whose picture is gone is left out: a picture stays a resource of the workspace it was taken in until it is
+    /// sent, and goes when that workspace is deleted.
+    /// </summary>
     Task SaveDraftQuotesAsync(ConversationId conversation, ViewerSlotKey slot, IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken);
 }

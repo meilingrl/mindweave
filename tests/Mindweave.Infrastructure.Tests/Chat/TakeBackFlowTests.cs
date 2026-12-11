@@ -1,5 +1,8 @@
 using Microsoft.Data.Sqlite;
+using Mindweave.Application.Ai;
+using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
@@ -111,6 +114,84 @@ public class TakeBackFlowTests
         Assert.Equal([file], ContentBlocks.AttachmentsOf(messages[^2].Blocks).Select(a => a.Resource));
         Assert.Equal([file], ContentBlocks.AttachmentsOf(messages[2].Blocks).Select(a => a.Resource));
         Assert.Empty(await h.Resources.GetDraftAsync(draft, Ct));
+    }
+
+    /// <summary>
+    /// Health check P5-1, case 1: a branch's context is frozen when it is made (§6.2), so a take-back in the parent
+    /// afterwards leaves the turn it left from whole in what the branch sends: the question goes with the answer.
+    /// </summary>
+    [Fact]
+    public async Task A_branch_from_an_attempt_taken_back_does_not_send_the_answer_without_its_question()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(root, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var stored = await h.Store.GetMessagesAsync(root, Ct);
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(stored[^1], "半句"), Ct)).Child;
+
+        Assert.NotNull(await h.Conversations.TakeBackAsync(root, stored[^2].Id, new DraftSlot(h.Workspace, root, "main"), Ct));
+        await h.AskAsync(child, "这半句是什么意思？");
+
+        var phrases = Mindweave.Application.Languages.ModelPhrases.Current;
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, "蒸汽机车谁造的？", "半句话\n\n" + phrases.AnswerCutOff, BranchContext.QuotedQuestion("半句", "这半句是什么意思？", phrases)],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
+    }
+
+    /// <summary>Health check P5-1, case 2: 新建分支 after a take-back leaves from the last message that stands.</summary>
+    [Fact]
+    public async Task A_new_branch_after_a_take_back_does_not_send_the_attempt_taken_back()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(root, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(root, Ct))[^2];
+        await h.Store.TakeBackAsync(root, question.Id, DateTimeOffset.UtcNow, null, Ct);
+
+        var child = (await h.Conversations.ContinueInBranchAsync(root, Ct)).Child;
+        await h.AskAsync(child, "三");
+
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, "三"],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
+    }
+
+    /// <summary>
+    /// Health check P5-1, case 2, in a branch whose only question was taken back: 新建分支 leaves from no message of it, and
+    /// the new branch still has what the branch has above it, and the branch's quote, which goes with the first question
+    /// after it in the chain, as the branch would send it: in the request, the title request and the summary's background.
+    /// </summary>
+    [Fact]
+    public async Task A_new_branch_of_a_quoted_branch_with_nothing_standing_carries_its_quote()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, first) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await h.BranchAsync(root, first, "火车");
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句话"]);
+        var failed = await h.Conversations.AskAsync(branch, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        await h.Store.TakeBackAsync(branch, (await h.Store.GetMessagesAsync(branch, Ct))[0].Id, DateTimeOffset.UtcNow, null, Ct);
+
+        var child = (await h.Conversations.ContinueInBranchAsync(branch, Ct)).Child;
+        h.Client.Reply("答");
+        await h.AskAsync(child, "三");
+
+        Assert.Equal(
+            ["火车是怎么发明的？", first.Text, BranchContext.QuotedQuestion("火车", "三", Mindweave.Application.Languages.ModelPhrases.Current)],
+            FakeChatClient.Dialogue(h.Client.Requests.Last(FakeChatClient.IsAnswer)).Select(t => t.Content));
+        // The title is asked with the quote too, as the branch's own would be.
+        static bool ChildTitle(ChatRequest r) => FakeChatClient.IsTitle(r) && r.Turns[^1].Content.Contains('三', StringComparison.Ordinal);
+        await ChatHarness.UntilAsync(() => Task.FromResult(h.Client.Requests.Any(ChildTitle)));
+        Assert.Contains("> 火车", h.Client.Requests.Last(ChildTitle).Turns[^1].Content, StringComparison.Ordinal);
+        // And its summary has it as the branch's background, with the answer it is from.
+        await h.SummarizeAsync(child);
+        Assert.Contains(
+            PromptLibrary.Get("summary-branch-background", ("quote", "火车"), ("excerpt", first.Text)),
+            h.Client.Requests.Last(FakeChatClient.IsKnowledgeSummary).Turns.Where(t => t.Role == ChatRole.System).Select(t => t.Content));
     }
 
     [Fact]

@@ -2,11 +2,13 @@ using System.Text.Json;
 using Mindweave.Application.MeaningSearch;
 using Mindweave.Application.Models;
 using Mindweave.Application.Resources;
+using Mindweave.Application.Runs;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Resources;
+using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
@@ -27,10 +29,10 @@ public class MeaningSearchTests
 
     private static async Task<ModelSettings> AddEmbeddingAsync(ChatHarness h, string model = "bge-m3", string url = Local, string? key = null, bool choose = true)
     {
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", url, model, key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", url, model, key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         if (choose)
         {
-            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
+            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, statedFor: url, Ct);
         }
 
         return saved;
@@ -45,6 +47,15 @@ public class MeaningSearchTests
         Assert.True((await h.SummaryService.SummarizeAsync(sent.Conversation, Ct)).Accepted);
         await ChatHarness.UntilAsync(async () => await h.SummaryService.ForConversationAsync(sent.Conversation, Ct) is not null);
         return (await h.SummaryService.ForConversationAsync(sent.Conversation, Ct))!;
+    }
+
+    /// <summary>An attachment: <paramref name="text"/> pasted and sent with a question (the index holds no draft not yet sent).</summary>
+    private static async Task<ResourceId> SentAttachmentAsync(ChatHarness h, string text)
+    {
+        var pasted = (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!.Resource.Id;
+        var sent = await h.Conversations.StartAsync(h.Workspace, "看看这份材料", [pasted], null, Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        return pasted;
     }
 
     private static Task<ToolOutput> SearchSummariesAsync(ChatHarness h, string query) =>
@@ -66,6 +77,12 @@ public class MeaningSearchTests
         h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE summary_version_id IS NOT NULL;"), CancellationToken.None);
 
     private static async Task BuiltAsync(ChatHarness h) => Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+    /// <summary>A service that refuses every request holding a text with <paramref name="marker"/>, as too long for its model (health check P8-5).</summary>
+    private static Func<IReadOnlyList<string>, Mindweave.Application.Ai.ChatClientException?> Refusing(string marker) =>
+        texts => texts.Any(t => t.Contains(marker, StringComparison.Ordinal))
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.ContextTooLong, "HTTP 400: the input is longer than the model allows", httpStatus: 400)
+            : null;
 
     [Fact]
     public async Task An_embedding_model_is_never_the_current_or_background_model_and_a_chat_model_never_searches_by_meaning()
@@ -101,7 +118,7 @@ public class MeaningSearchTests
         await using var h = await ChatHarness.StartAsync();
         var embedding = await AddEmbeddingAsync(h, choose: false);
 
-        var again = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3-v2", null) { Kind = ModelKind.Chat }, ModelTarget.Existing(embedding), Ct);
+        var (again, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3-v2", null) { Kind = ModelKind.Chat }, ModelTarget.Existing(embedding), Ct);
 
         Assert.Equal((ModelKind.Embedding, "bge-m3-v2"), (again.Kind, again.Model));
     }
@@ -111,7 +128,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await h.PasteAsync("第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
 
         await BuiltAsync(h);
         var summaries = await SearchSummariesAsync(h, "列车");
@@ -129,7 +146,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        await h.PasteAsync("第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
 
         await BuiltAsync(h);
@@ -152,6 +169,78 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task A_pass_sends_no_text_of_a_tool_result_and_the_vectors_of_what_is_no_longer_searched_go()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var (page, _) = await h.Get<RunServices>().StoreResultAsync(
+            new ToolScope(h.Workspace, conversation, []), "网页",
+            new ToolOutput("抓取的网页：蒸汽机的发明。", "", ResourceProvenance.External, []) { Origin = ResourceOrigin.Web }, Ct);
+        await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), "草稿里的材料：铁路的修建。", Ct);
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var failed = await h.Conversations.AskAsync(conversation, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[^2].Id;
+        await AddEmbeddingAsync(h);
+
+        await BuiltAsync(h);
+
+        // Summaries, questions and answers, and attachments are searched (requirements §10.11.3, item 3): not a fetched page,
+        // nor the attachment of a draft never sent.
+        Assert.Contains(h.Embeddings.Texts, t => t.Contains("火车是怎么发明的？", StringComparison.Ordinal));
+        Assert.DoesNotContain(h.Embeddings.Texts, t => t.Contains("抓取的网页", StringComparison.Ordinal) || t.Contains("草稿里的材料", StringComparison.Ordinal));
+
+        // What is no longer searched keeps no vector past the next pass, and none is read before it: a question taken back and
+        // its attempt, and a fetched page an earlier version indexed (written here by hand). Keyword search still finds the page.
+        Task<long> VectorsOf(string column, string owner) =>
+            h.Database.ReadAsync(c => c.Scalar<long>(null, $"SELECT count(*) FROM embedding WHERE {column} = $owner;", ("$owner", owner)), CancellationToken.None);
+        var attempt = failed.Answer!.Value.ToString();
+        Assert.True(await VectorsOf("message_id", question.ToString()) > 0 && await VectorsOf("message_id", attempt) > 0);
+        await h.Conversations.TakeBackAsync(conversation, question, null, Ct);
+        await h.Database.WriteAsync(
+            (c, t) => c.Execute(t, """
+                INSERT INTO embedding (workspace_id, resource_id, part, start_char, end_char, model, vector, created_at)
+                SELECT workspace_id, $page, 0, 0, 5, model, vector, created_at FROM embedding LIMIT 1;
+                """, ("$page", page.ToString())),
+            CancellationToken.None);
+        var close = await h.MeaningSearch.PassagesAsync(h.Workspace, "railway", 100, Ct);
+        Assert.DoesNotContain(close.Hits, hit => hit.Owner == question.ToString() || hit.Owner == attempt || hit.Owner == page.ToString());
+        Assert.Equal("找到 1 段", (await SearchAttachmentsAsync(h, page, "蒸汽机")).Detail);
+
+        await BuiltAsync(h);
+
+        Assert.Equal(0, await VectorsOf("message_id", question.ToString()));
+        Assert.Equal(0, await VectorsOf("message_id", attempt));
+        Assert.Equal(0, await VectorsOf("resource_id", page.ToString()));
+    }
+
+    /// <summary>
+    /// A question taken back stops acting (requirements §6.2): its attempt and its attachment, back in the draft, are searched
+    /// no more than the question itself, by keyword or by meaning, and none of their text is sent to be indexed.
+    /// </summary>
+    [Fact]
+    public async Task A_question_taken_back_leaves_its_attempt_and_its_attachment_out_of_the_index_and_the_search()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        var main = new DraftSlot(h.Workspace, conversation, "main");
+        var wrong = (await h.ResourceService.AttachPasteAsync(main, "错的文件：小猫晒太阳。", Ct)).Resource!.Resource.Id;
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句：小猫"]);
+        var failed = await h.Conversations.AskAsync(conversation, "按附件回答", [wrong], Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[^2].Id;
+        Assert.NotNull(await h.Conversations.TakeBackAsync(conversation, question, main, Ct));
+        await AddEmbeddingAsync(h);
+
+        await BuiltAsync(h);
+
+        Assert.Contains(h.Embeddings.Texts, t => t.Contains("火车是怎么发明的？", StringComparison.Ordinal));
+        Assert.DoesNotContain(h.Embeddings.Texts, t => t.Contains("小猫", StringComparison.Ordinal));
+        var found = await h.Get<PassageSearch>().SearchAsync(h.Workspace, "小猫", Ct);
+        Assert.DoesNotContain(found.Passages, p => p.Excerpt.Contains("小猫", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_summary_found_by_meaning_alone_is_returned_and_the_step_details_say_both_ways_were_used()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -168,10 +257,38 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task Searching_summaries_by_keyword_skips_what_nearly_every_text_holds_and_keeps_a_lone_character_word()
+    {
+        // C4-2: a lone 的, the letter a and the word of are in nearly every summary, so neither search counts them (the tool
+        // counted 的, and both counted a and of); a lone 猫, or 股 of A股, names what is searched for, so both keep it.
+        await using var h = await ChatHarness.StartAsync();
+        var study = await SummaryAsync(h, "学习方法", "间隔重复是一种学习的方法。");
+        var cat = await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳的午后。");
+        var stocks = await SummaryAsync(h, "A股行情", "今天A股大涨。");
+        await SummaryAsync(h, "Data pipelines", "Batch and stream processing of data.");
+        var illness = await SummaryAsync(h, "常见疾病", "感冒和发烧。");
+
+        foreach (var (query, expected) in new (string, Core.Summaries.SummaryNodeId[])[]
+        {
+            ("学习 的 方法", [study.Node.Id]),
+            ("的", []),
+            ("猫 疾病", [cat.Node.Id, illness.Node.Id]),
+            ("A股", [stocks.Node.Id]),
+            ("a history of rome", []),
+        })
+        {
+            var byTool = (await SearchSummariesAsync(h, query)).Findings.Select(f => f.Id);
+            var byUser = (await h.Get<PassageSearch>().SearchAsync(h.Workspace, query, Ct)).Passages.Where(p => p.Kind == PassageKind.Summary).Select(p => p.Summary!.Value);
+            Assert.Equal(expected, byUser);
+            Assert.Equal(byUser.Select(s => s.Value.ToString("D")), byTool);
+        }
+    }
+
+    [Fact]
     public async Task A_passage_found_by_meaning_alone_is_returned_from_the_attachment()
     {
         await using var h = await ChatHarness.StartAsync();
-        var resource = await h.PasteAsync(string.Join("\n\n", Enumerable.Range(0, 400).Select(i => $"第{i}句讲别的事情。")) + "\n\n最后一段：小猫喜欢晒太阳。");
+        var resource = await SentAttachmentAsync(h, string.Join("\n\n", Enumerable.Range(0, 400).Select(i => $"第{i}句讲别的事情。")) + "\n\n最后一段：小猫喜欢晒太阳。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
 
@@ -190,7 +307,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await h.PasteAsync("第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
 
@@ -276,6 +393,113 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task A_text_the_service_always_refuses_does_not_stop_the_index_for_the_content_behind_it()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
+        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+        h.Embeddings.Refuse = Refusing("服务不接受");
+
+        for (var i = 0; i < 4; i++)
+        {
+            await h.MeaningIndex.BuildAsync(Ct);
+        }
+
+        var state = h.MeaningIndex.State;
+        var requests = h.Embeddings.Requests.Select(r => r.Texts.Count + " texts, steam text included: " + r.Texts.Any(t => t.Contains("蒸汽机的发明", StringComparison.Ordinal)));
+        Assert.True(
+            await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None) > 0,
+            $"No attachment piece indexed. Done {state.Done} of {state.Total}, {state.Phase} {state.Error}; requests: {string.Join("; ", requests)}");
+        Assert.True(state.Done > 0);
+
+        // Found by a short text the service takes, then the refused request's texts one at a time; set aside and counted, and
+        // not sent again in this run.
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 1, 1), (state.Phase, state.Done, state.SetAside));
+        Assert.Equal(2 + state.Total, h.Embeddings.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Refused_texts_at_the_front_of_a_start_do_not_stop_the_content_behind_them()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        for (var i = 1; i <= 10; i++)
+        {
+            await SummaryAsync(h, $"第{i}段", "这一段服务不接受。");
+        }
+
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+        h.Embeddings.Refuse = Refusing("服务不接受");
+
+        // Summaries are read first: at every start the first request's worth of texts is refused one by one, none taken yet.
+        var reads = new PendingReads(h.EmbeddingStore);
+        using var index = h.Create<MeaningIndex>(reads);
+        var wait = await index.BuildAsync(Ct);
+
+        var state = index.State;
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 10, 10, (TimeSpan?)null), (state.Phase, state.Done, state.SetAside, wait));
+
+        // Set-aside content is left out where it is read: no read brings back more than a round's pieces.
+        Assert.Equal(10, reads.Largest);
+    }
+
+    [Fact]
+    public async Task A_service_that_starts_refusing_everything_partway_pauses_building_and_sets_nothing_aside()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        for (var i = 1; i <= 4; i++)
+        {
+            await SummaryAsync(h, $"第{i}段", "关于火车的班次。");
+        }
+
+        await AddEmbeddingAsync(h);
+
+        // The first request is taken; after it the service refuses every request in a way one text could cause.
+        var sent = 0;
+        h.Embeddings.Refuse = _ => ++sent > 1
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.InvalidResponse, "HTTP 400: bad request", httpStatus: 400)
+            : null;
+        var wait = await h.MeaningIndex.BuildAsync(Ct);
+
+        // The refused request and one short text, refused as well: the service refuses everything, and building pauses.
+        var paused = h.MeaningIndex.State;
+        Assert.Equal(
+            (MeaningIndexPhase.Paused, GenerationErrorKind.InvalidResponse, 0, 3, true),
+            (paused.Phase, paused.Error, paused.SetAside, h.Embeddings.Requests.Count, wait is not null));
+
+        h.Embeddings.Refuse = null;
+        await BuiltAsync(h);
+        Assert.Equal((MeaningIndexPhase.Ready, paused.Total, 0), (h.MeaningIndex.State.Phase, h.MeaningIndex.State.Done, h.MeaningIndex.State.SetAside));
+    }
+
+    [Fact]
+    public async Task A_limit_met_while_refused_texts_go_one_at_a_time_keeps_what_was_found()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
+        await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await AddEmbeddingAsync(h);
+
+        // The provider takes five requests in each period of its limit: fewer than the refused request and each of its texts alone.
+        var sent = 0;
+        var refusing = Refusing("服务不接受");
+        h.Embeddings.Refuse = texts => ++sent % 6 == 0
+            ? new Mindweave.Application.Ai.ChatClientException(GenerationErrorKind.QuotaOrRateLimited, "Too many requests", httpStatus: 429)
+            : refusing(texts);
+
+        for (var i = 0; i < 4; i++)
+        {
+            await h.MeaningIndex.BuildAsync(Ct);
+        }
+
+        var state = h.MeaningIndex.State;
+        Assert.Equal((MeaningIndexPhase.Ready, state.Total - 1, 1), (state.Phase, state.Done, state.SetAside));
+    }
+
+    [Fact]
     public async Task The_running_builder_goes_on_by_itself_after_a_failure_and_adds_new_content()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -348,6 +572,98 @@ public class MeaningSearchTests
     }
 
     [Fact]
+    public async Task Moving_the_chosen_local_model_to_an_address_elsewhere_sends_nothing_there_unstated()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        var local = await AddEmbeddingAsync(h);
+        await BuiltAsync(h);
+        Assert.True(await RowsAsync(h) > 0);
+
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://embed.example/v1", "bge-m3", "sk-embed") { Kind = ModelKind.Embedding },
+            ModelTarget.Existing(local), Ct);
+        await h.MeaningIndex.BuildAsync(Ct);
+
+        Assert.DoesNotContain(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://embed.example/v1");
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
+
+        // Chosen again, it moves on with the user's yes to the statement for the next address.
+        await h.Models.SetEmbeddingAsync(local.ModelConfigId, statedFor: "https://embed.example/v1", Ct);
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://other.example/v1", "bge-m3", "sk-other") { Kind = ModelKind.Embedding, MeaningSearchStatedFor = "https://other.example/v1" },
+            ModelTarget.Existing(local), Ct);
+        await BuiltAsync(h);
+
+        Assert.Contains(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://other.example/v1");
+    }
+
+    [Fact]
+    public async Task A_choice_made_while_a_move_elsewhere_is_saved_sends_nothing_there_unstated()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        var local = await AddEmbeddingAsync(h, choose: false);
+
+        // The user chooses the model, still on this computer, while the save that moves it waits on the key store.
+        h.Credentials.WhileWriting = () => h.Models.SetEmbeddingAsync(local.ModelConfigId, Ct);
+        await h.Models.SaveAsync(
+            new ModelSettingsInput("Embed", "https://embed.example/v1", "bge-m3", "sk-embed") { Kind = ModelKind.Embedding },
+            ModelTarget.Existing(local), Ct);
+        h.Credentials.WhileWriting = null;
+        await h.MeaningIndex.BuildAsync(Ct);
+
+        Assert.DoesNotContain(h.Embeddings.Requests, r => r.Model.BaseUrl == "https://embed.example/v1");
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
+
+        // Chosen once the save is done, by a list that still shows the model on this computer, or under a statement made for
+        // another address: refused.
+        var unstated = await Assert.ThrowsAsync<ModelSettingsException>(() => h.Models.SetEmbeddingAsync(local.ModelConfigId, statedFor: null, Ct));
+        var statedElsewhere = await Assert.ThrowsAsync<ModelSettingsException>(() => h.Models.SetEmbeddingAsync(local.ModelConfigId, "https://other.example/v1", Ct));
+        Assert.Equal(ModelSettingsProblem.MeaningSearchUnstated, unstated.Problem);
+        Assert.Equal(ModelSettingsProblem.MeaningSearchUnstated, statedElsewhere.Problem);
+        Assert.Null(await h.Models.GetEmbeddingAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Turning_the_setting_off_during_a_pass_sends_nothing_more()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        await SummaryAsync(h, "列车时刻", "关于火车的班次。");
+        var embedding = await AddEmbeddingAsync(h, url: "https://embed.example/v1", key: "sk-embed");
+        var index = h.Create<MeaningIndex>(new MeaningIndexOptions { BuildAtStart = false, PiecesPerRound = 1 });
+        try
+        {
+            // One piece per round: the summary, the question and the answer take three rounds, three requests.
+            var gate = h.Embeddings.Hold();
+            var build = index.BuildAsync(Ct);
+            await ChatHarness.UntilAsync(() => h.Embeddings.Requests.Count == 1);
+
+            // The user chooses Off while the first request is in flight; that one request may still finish.
+            await h.Models.SetEmbeddingAsync(null, Ct);
+            gate.TrySetResult();
+            await build;
+
+            Assert.Single(h.Embeddings.Requests);
+            Assert.Equal(MeaningIndexPhase.Off, index.State.Phase);
+
+            // Chosen again, the user chooses Off while a request's key is read (a keychain prompt answered after it): that
+            // request has not been sent, and it is not.
+            await h.Models.SetEmbeddingAsync(embedding.ModelConfigId, statedFor: "https://embed.example/v1", Ct);
+            h.Credentials.WhileReading = () => h.Models.SetEmbeddingAsync(null, Ct);
+            await index.BuildAsync(Ct);
+            h.Credentials.WhileReading = null;
+
+            Assert.Single(h.Embeddings.Requests);
+            Assert.Equal(MeaningIndexPhase.Off, index.State.Phase);
+        }
+        finally
+        {
+            index.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task Removing_the_connection_turns_search_by_meaning_off_and_its_vectors_go()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -409,13 +725,13 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         var node = await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await h.PasteAsync("第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
         var chunkRows = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None);
         Assert.True(chunkRows > 0);
 
-        await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM resource WHERE id = $id;", ("$id", resource.ToString())), CancellationToken.None);
+        await h.DeleteAsync((await h.Resources.GetAsync(resource, Ct))!.Resource.ConversationId!.Value);
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None));
 
         // A new version of the summary: the old version's vectors go and the new one is indexed.
@@ -444,5 +760,41 @@ public class MeaningSearchTests
         await h.WaitForAnswerAsync(sent.Answer!.Value);
         Assert.Null(await build);
         Assert.NotEmpty(h.Embeddings.Requests);
+    }
+
+    /// <summary>The store, noting the most content one read of pending content brought back.</summary>
+    private sealed class PendingReads(IEmbeddingStore store) : IEmbeddingStore
+    {
+        public int Largest { get; private set; }
+
+        public async Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, IReadOnlyCollection<PendingKey> skip, CancellationToken cancellationToken)
+        {
+            var pending = await store.PendingAsync(model, limit, skip, cancellationToken);
+            Largest = Math.Max(Largest, pending.Count);
+            return pending;
+        }
+
+        public Task<IReadOnlyList<PendingKey>> StillPendingAsync(string model, IReadOnlyCollection<PendingKey> keys, CancellationToken cancellationToken) =>
+            store.StillPendingAsync(model, keys, cancellationToken);
+
+        public Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken) => store.DeleteOthersAsync(model, cancellationToken);
+
+        public Task SaveAsync(string model, WorkspaceId workspace, IReadOnlyList<EmbeddedPiece> pieces, DateTimeOffset at, CancellationToken cancellationToken) =>
+            store.SaveAsync(model, workspace, pieces, at, cancellationToken);
+
+        public Task DeleteAsync(IReadOnlyCollection<(EmbeddedKind Kind, string Owner)> owners, CancellationToken cancellationToken) => store.DeleteAsync(owners, cancellationToken);
+
+        public Task<EmbeddingProgress> ProgressAsync(string model, CancellationToken cancellationToken) => store.ProgressAsync(model, cancellationToken);
+
+        public Task<long> IndexedCharactersAsync(CancellationToken cancellationToken) => store.IndexedCharactersAsync(cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> SummaryVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+            store.SummaryVectorsAsync(workspace, model, cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> WorkspaceVectorsAsync(WorkspaceId workspace, string model, CancellationToken cancellationToken) =>
+            store.WorkspaceVectorsAsync(workspace, model, cancellationToken);
+
+        public Task<IReadOnlyList<StoredEmbedding>> ChunkVectorsAsync(IReadOnlyCollection<ResourceId> resources, string model, CancellationToken cancellationToken) =>
+            store.ChunkVectorsAsync(resources, model, cancellationToken);
     }
 }
