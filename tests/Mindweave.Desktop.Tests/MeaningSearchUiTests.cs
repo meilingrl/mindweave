@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Languages;
@@ -118,6 +121,7 @@ public class MeaningSearchUiTests
     public async Task The_protocol_picker_does_not_enable_Messages_while_the_connection_holds_an_embedding_model(bool fromChatModel)
     {
         await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 760);
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var chatOnly = (await Models(app).GetAsync(CancellationToken.None))!;
@@ -130,8 +134,14 @@ public class MeaningSearchUiTests
         await form.ShowAsync(ModelTarget.Existing(fromChatModel ? chat : embedding));
         var messages = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
         Assert.Equal((false, UiText.MessagesOnEmbeddingConnection), (messages.IsEnabled, messages.BlockedReason));
-        form.SelectedProtocol = messages;
-        Assert.Equal(ChatProtocol.ChatCompletions, form.Protocol);
+
+        // The real picker, closed on Chat Completions: Down would land on Messages, and the picker goes back.
+        window.UpdateLayout();
+        var picker = Find<ComboBox>(window, "ProtocolPicker");
+        picker.Focus(NavigationMethod.Tab);
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((ChatProtocol.ChatCompletions, ChatProtocol.ChatCompletions), (Assert.IsType<ProtocolChoice>(picker.SelectedItem).Value, form.Protocol));
         form.Model = fromChatModel ? "qwen3.5" : "bge-m4";
         await form.SaveCommand.ExecuteAsync(null);
         Assert.All((await Models(app).ListAsync(CancellationToken.None)).Where(m => m.ConnectionId == embedding.ConnectionId),
@@ -147,6 +157,7 @@ public class MeaningSearchUiTests
         Assert.Equal((true, null), (messages.IsEnabled, messages.BlockedReason));
         form.SelectedProtocol = messages;
         Assert.Equal(ChatProtocol.Messages, form.Protocol);
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -335,20 +335,18 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     [NotifyPropertyChangedFor(nameof(SelectedProtocol), nameof(CanChooseEmbeddingKind), nameof(EmbeddingKindBlockedReason))]
     public partial ChatProtocol Protocol { get; set; } = ChatProtocol.ChatCompletions;
 
-    /// <summary>The picker's side of <see cref="Protocol"/>.</summary>
+    /// <summary>
+    /// The picker's side of <see cref="Protocol"/>. A protocol that is not enabled is not taken; the picker itself goes back
+    /// to the protocol kept (<c>ModelSettingsForm</c>), since a change notice raised inside the binding's own write is ignored.
+    /// </summary>
     public ProtocolChoice SelectedProtocol
     {
         get => Protocols.First(p => p.Value == Protocol);
         set
         {
-            if (value is not null && value.IsEnabled)
+            if (value is { IsEnabled: true })
             {
                 Protocol = value.Value;
-            }
-            else if (value is not null)
-            {
-                // Not enabled: the picker goes back to the protocol kept.
-                OnPropertyChanged(nameof(SelectedProtocol));
             }
         }
     }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mindweave.Desktop.ViewModels.Pages;
 
@@ -33,6 +34,7 @@ public sealed partial class ModelSettingsForm : UserControl
         ModelBox.LostFocus += OnModelBoxLostFocus;
         ModelList.AddHandler(PointerReleasedEvent, OnSuggestionReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         ModelPopup.Opened += OnModelListOpened;
+        ProtocolPicker.SelectionChanged += OnProtocolSelectionChanged;
     }
 
     public bool ShowsDetails
@@ -175,6 +177,20 @@ public sealed partial class ModelSettingsForm : UserControl
                 model.IsModelListOpen = false;
                 e.Handled = true;
                 break;
+        }
+    }
+
+    /// <summary>
+    /// A protocol that is not enabled (Messages on a connection with an embedding model, requirements §10.11.3, item 1) can
+    /// still land in the picker: a closed picker's arrow keys and wheel do not skip disabled items. The view model keeps its
+    /// protocol then, but the binding ignores a change notice raised inside its own write, so the picker would show a protocol
+    /// that is not the one saved. It goes back here, after the write. A disabled protocol that is the one stored stays shown.
+    /// </summary>
+    private void OnProtocolSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ProtocolPicker.SelectedItem is ProtocolChoice { IsEnabled: false } chosen && Model is { } model && model.SelectedProtocol != chosen)
+        {
+            Dispatcher.UIThread.Post(() => ProtocolPicker.SelectedItem = model.SelectedProtocol);
         }
     }
 
