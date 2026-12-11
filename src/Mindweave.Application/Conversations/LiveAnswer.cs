@@ -400,7 +400,8 @@ public sealed record LiveAnswerSnapshot(string Text, long Revision, MessageState
 
 /// <summary>
 /// A tool call waiting for approval: the call, the tool, and what is asked (for 取网页, the full address; for a third-party
-/// tool, its arguments as formatted JSON, with <see cref="Server"/> and the tool's own name in <see cref="ToolTitle"/>).
+/// tool, its arguments as formatted JSON, cut when long, with <see cref="Server"/> and the tool's own name in
+/// <see cref="ToolTitle"/>). Kept in memory only, as the card is.
 /// </summary>
 public sealed record PendingApproval(string CallId, string Tool, string Target)
 {
@@ -409,6 +410,9 @@ public sealed record PendingApproval(string CallId, string Tool, string Target)
 
     /// <summary>The tool's name at its server (phase 4).</summary>
     public string? ToolTitle { get; init; }
+
+    /// <summary>A third-party call's arguments as formatted JSON, whole, for "Copy arguments" (decision M16); null for a built-in tool.</summary>
+    public string? Arguments { get; init; }
 
     public bool IsThirdParty => Server is not null;
 }

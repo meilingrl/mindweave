@@ -110,6 +110,7 @@ public static partial class UiText
     public static string McpApprovalServer => T("Server", "服务器");
     public static string McpApprovalTool => T("Tool", "工具");
     public static string McpApprovalArguments => T("Arguments to pass", "将传入的参数");
+    public static string McpCopyArguments => T("Copy arguments", "复制参数");
 
     public static IReadOnlyList<string> McpRisks => [McpRiskLocalRead, McpRiskNetworkRead, McpRiskSideEffect];
 

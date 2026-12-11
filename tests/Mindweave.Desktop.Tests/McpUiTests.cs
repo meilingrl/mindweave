@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +17,7 @@ using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
+using Mindweave.Desktop.Views.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -113,6 +117,72 @@ public class McpUiTests
         _ = settings;
         window.Close();
     }
+
+    /// <summary>
+    /// Question 28 (W03, decision M16): long arguments are cut on the card, with a note that says so and how long they are;
+    /// the cut never leaves half a character; "Copy arguments" copies them whole and exact.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(CardLooks))]
+    public async Task Long_arguments_are_cut_on_the_card_and_copy_arguments_copies_them_whole(string language, string theme)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language == "en" ? UiLanguage.English : UiLanguage.Chinese);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = await StartAsync(app, theme);
+            var servers = app.Services.GetRequiredService<IMcpServers>();
+            var added = await servers.AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
+            var tools = await app.Services.GetRequiredService<IMcpConnections>().StartAsync(added.Id, CancellationToken.None);
+            await servers.EnableToolAsync(added.Id, tools.Single(t => t.Name == "write_note"), CancellationToken.None);
+
+            // About 10,000 characters, with emoji (each two halves) on both sides of the card's cut.
+            var note = new string('甲', 3_970) + string.Concat(Enumerable.Repeat("🚂", 40)) + new string('乙', 5_950);
+            var sent = Text(note);
+            app.Client.CallTool("notes__write_note", sent);
+            var composer = (await OpenNewAsync(app)).Composer;
+            composer.Text = "帮我记下这段长文字";
+            await composer.SendCommand.ExecuteAsync(null);
+            await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].HasApproval, timeoutMs: 20_000);
+            window.UpdateLayout();
+
+            var card = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments" && t.IsEffectivelyVisible).Text!;
+            var cut = card.IndexOf("\n…", StringComparison.Ordinal);
+            Assert.InRange(cut, McpTool.MaxCardArguments - 11, McpTool.MaxCardArguments);
+            // No half character: neither half of a surrogate pair nor part of an escape (JSON writes an emoji as two of them).
+            Assert.Null(Record.Exception(() => new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetByteCount(card)));
+            Assert.Matches(@"(甲|\\uD83D\\uDE82)$", card[..cut]);
+
+            var copy = window.GetVisualDescendants().OfType<CopyButton>().Single(b => b.Name == "McpCopyArguments" && b.IsEffectivelyVisible);
+            Assert.Equal(UiText.McpCopyArguments, copy.Label);
+            Screenshots.Capture(window, $"mcp-10-long-arguments-{language}-{theme.ToLowerInvariant()}");
+            window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments").FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"mcp-11-long-arguments-end-{language}-{theme.ToLowerInvariant()}");
+            UiInput.Click(window, copy);
+            await UiWait.UntilAsync(() => copy.ShowsCopied);
+            var copied = (await TopLevel.GetTopLevel(window)!.Clipboard!.TryGetTextAsync())!;
+
+            // Whole and exact: every key and value the server gets, formatted as the card starts them, without the note.
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(sent), JsonNode.Parse(copied)));
+            Assert.Equal(copied[..cut], card[..cut]);
+            Assert.Equal(McpTool.CutNote(copied.Length), card[cut..]);
+            Assert.Contains(copied.Length.ToString("N0", CultureInfo.InvariantCulture), card[cut..], StringComparison.Ordinal);
+            Assert.Contains(UiText.McpCopyArguments, card[cut..], StringComparison.Ordinal);
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>Chinese in light always; both languages in light and dark when screenshots are asked for.</summary>
+    public static TheoryData<string, string> CardLooks =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR"))
+            ? new() { { "zh", "Light" } }
+            : new() { { "zh", "Light" }, { "zh", "Dark" }, { "en", "Light" }, { "en", "Dark" } };
 
     [AvaloniaFact]
     public async Task A_draft_without_a_command_says_why_and_a_server_that_cannot_start_shows_its_error()
