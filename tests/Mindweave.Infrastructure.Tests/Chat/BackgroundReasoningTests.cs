@@ -14,12 +14,16 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// <summary>
 /// Local finding 1 (local servers review, 2026-12-10): a local reasoning model spent a title request's whole output limit on
 /// reasoning and came back cut off with no text, so the conversation stayed without a title. A request of the app's own that
-/// ends so is sent once more with a larger limit, within what the window leaves. The title goes through the real Chat
-/// Completions adapter, against a stand-in server.
+/// ends so is sent once more with a larger limit, within what the window leaves, only to a server on this computer (V05,
+/// the owner's answer of 2026-12-11): a service elsewhere is not sent a paid request the user did not see. The title goes
+/// through the real Chat Completions adapter, against a stand-in server.
 /// </summary>
 public class BackgroundReasoningTests
 {
     private const int Window = 16_384;
+
+    /// <summary>A server on this computer, where a request sent again for room costs nothing.</summary>
+    private const string Local = "http://127.0.0.1:8080/v1";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -30,7 +34,7 @@ public class BackgroundReasoningTests
         using var http = new HttpClient(server);
         await using var h = await ChatHarness.StartAsync(
             client: new ChatCompletionsClient(http, new ChatClientOptions()),
-            model: new ModelSettingsInput("local", "https://fake.example/v1", "qwen3.5-4b", "sk-test", Window));
+            model: new ModelSettingsInput("local", Local, "qwen3.5-4b", "sk-test", Window));
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
@@ -47,6 +51,29 @@ public class BackgroundReasoningTests
     }
 
     /// <summary>
+    /// A service elsewhere may bill each request, so a title cut off while reasoning is not asked again: the conversation
+    /// stays without a title, as before V05.
+    /// </summary>
+    [Fact]
+    public async Task A_title_cut_off_while_reasoning_at_a_service_elsewhere_is_not_asked_again()
+    {
+        var server = new StandInServer();
+        using var http = new HttpClient(server);
+        await using var h = await ChatHarness.StartAsync(
+            client: new ChatCompletionsClient(http, new ChatClientOptions()),
+            model: new ModelSettingsInput("remote", "https://fake.example/v1", "qwen3.5-4b", "sk-test", Window));
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await ChatHarness.UntilAsync(() => h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND state NOT IN ('queued', 'running');"),
+            CancellationToken.None).Result is not null);
+
+        Assert.Single(server.Titles);
+        Assert.Equal(TitleSource.None, (await h.Conversations.LoadAsync(sent.Conversation, Ct))!.Conversation.TitleSource);
+    }
+
+    /// <summary>
     /// A context summary already asks for all the room the window leaves, up to 16,384, and is asked once more after a
     /// cut-off. Only a window that leaves more than that beside its input has room to give the second request: here 32,000,
     /// with chunks of about 5,000. The model reasons just past the usual allowance.
@@ -54,7 +81,7 @@ public class BackgroundReasoningTests
     [Fact]
     public async Task A_context_summary_spent_on_reasoning_is_asked_again_with_the_room_the_window_leaves()
     {
-        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", 32_000));
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", Local, "fake-model", "sk-test", 32_000));
         h.Client.Reply(new string('史', 5_000));
         var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
@@ -80,7 +107,7 @@ public class BackgroundReasoningTests
     [Fact]
     public async Task An_attachment_digest_spent_on_reasoning_is_asked_again_with_the_room_the_window_leaves()
     {
-        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", 32_000));
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("fake", Local, "fake-model", "sk-test", 32_000));
         var text = string.Concat(Enumerable.Range(0, 200).Select(i => $"第{i}节。" + new string('村', 195) + "\n\n"));
         var paste = (await h.ResourceService.AttachPasteAsync(Application.Storage.DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!;
         h.Client.ResourceSummaries.ReasoningTokens = ContextCompressor.SummaryOutputTokens + 1;
@@ -103,7 +130,7 @@ public class BackgroundReasoningTests
         using var http = new HttpClient(server);
         await using var h = await ChatHarness.StartAsync(
             client: new ChatCompletionsClient(http, new ChatClientOptions()),
-            model: new ModelSettingsInput("local", "https://fake.example/v1", "qwen3:4b", "sk-test", 4_096));
+            model: new ModelSettingsInput("local", Local, "qwen3:4b", "sk-test", 4_096));
 
         var sent = await h.Conversations.StartAsync(h.Workspace, new string('火', 1_000), Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);

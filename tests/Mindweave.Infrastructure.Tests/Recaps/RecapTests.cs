@@ -1,5 +1,6 @@
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
@@ -327,7 +328,8 @@ public class RecapTests
     [Fact]
     public async Task A_recap_cut_off_while_reasoning_is_not_asked_again_once_automatic_recaps_are_turned_off()
     {
-        await using var h = await ChatHarness.StartAsync();
+        // A server on this computer: only there is such a recap asked again with more room (V05).
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("local", "http://127.0.0.1:8080/v1", "fake-model", "sk-test"));
         var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
         await h.AskAsync(heavy, "谁发明的");
         var last = await h.AskAsync(heavy, "为什么用蒸汽");

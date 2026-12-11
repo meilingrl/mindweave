@@ -8,7 +8,9 @@ namespace Mindweave.Application.Conversations;
 /// Local finding 1 (local servers review, 2026-12-10): a reasoning model can spend a request's whole output limit on
 /// reasoning and come back cut off with no text. Qwen3.5-4B on llama.cpp and LM Studio did so for every title at 1,024
 /// tokens and for half the context summaries. A request of the app's own (<see cref="ChatRequest.ForBackgroundWork"/>)
-/// that ends so is asked once more with more room; an answer and a summary are never changed.
+/// to a server on this computer that ends so is asked once more with more room; an answer and a summary are never
+/// changed. A service elsewhere is as before: it may bill each request, and the user did not ask for a second one (V05,
+/// the owner's answer of 2026-12-11).
 /// </summary>
 internal static class ReasoningRoom
 {
@@ -30,13 +32,15 @@ internal static class ReasoningRoom
     /// <summary>
     /// The request again with a larger output limit: <see cref="Factor"/> times its limit and at least the
     /// <see cref="ContextCompressor.SummaryOutputTokens"/> the summaries keep for reasoning models, within what the window
-    /// leaves beside the request's input. Null when the request is not background work, has no limit, or the window leaves
-    /// no more room than it had. For a caller that asks once more in any case (compression, digests).
+    /// leaves beside the request's input. Null when the request is not background work, goes to a service elsewhere
+    /// (<see cref="Models.ServiceAddress.IsOnThisMachine"/>), has no limit, or the window leaves no more room than it had.
+    /// For a caller that asks once more in any case (compression, digests): for a service elsewhere it asks with the room
+    /// it had.
     /// </summary>
     internal static ChatRequest? WithMoreRoom(ChatRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!request.ForBackgroundWork || request.Model.MaxOutputTokens is not { } limit)
+        if (!request.ForBackgroundWork || !Models.ServiceAddress.IsOnThisMachine(request.Model.BaseUrl) || request.Model.MaxOutputTokens is not { } limit)
         {
             return null;
         }
