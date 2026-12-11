@@ -25,7 +25,9 @@ public class RealCacheRunProbe
     {
         RealProbe.Gate("messages");
         var tool = new LedgerTool();
-        await using var h = await RealProbe.StartAsync(tools: [tool], maxOutputTokens: 1_024, cacheLifetime: CacheLifetime.FiveMinutes, capabilities: RealProbe.Capabilities(caching: true));
+
+        // 1,024 output tokens was too few for the closing answer: with adaptive thinking it was cut twice (2026-12-12, F13 fix).
+        await using var h = await RealProbe.StartAsync(tools: [tool], maxOutputTokens: 4_096, cacheLifetime: CacheLifetime.FiveMinutes, capabilities: RealProbe.Capabilities(caching: true));
         try
         {
             var (conversation, answer) = await RealProbe.AskAsync(h, null, "请依次用 read_ledger 工具读取第 1、2、3 册账本（每次读一册，读完一册再读下一册），然后用一句话告诉我三册里出现次数最多的站名。", mustComplete: false);
