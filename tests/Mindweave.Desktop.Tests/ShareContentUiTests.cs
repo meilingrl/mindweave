@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Resources;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
@@ -94,6 +95,28 @@ public sealed class ShareContentUiTests : IDisposable
         await IncludeAsync(share);
         Assert.Contains("warning", readable.Classes);
         Assert.True(readable.IsVisible);
+    }
+
+    /// <summary>
+    /// S6: the line on what is not in the file names a conversation whose summary stays home by both names, in either
+    /// language; one name when the two are the same (an implementation choice, so it is not said twice).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(UiLanguage.English, "Untitled conversation", "Whole line", "Untitled conversation (Whole line)")]
+    [InlineData(UiLanguage.Chinese, "未命名会话", "火车全程", "未命名会话（火车全程）")]
+    [InlineData(UiLanguage.English, "History of trains", "History of trains", "History of trains")]
+    public void A_summary_left_out_goes_by_both_names(UiLanguage language, string name, string summaryName, string expected)
+    {
+        var before = CurrentLanguage.Value;
+        try
+        {
+            CurrentLanguage.Set(language);
+            Assert.Equal(expected, UiText.ShareSummaryLeftOutName(name, summaryName));
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
     }
 
     /// <summary>

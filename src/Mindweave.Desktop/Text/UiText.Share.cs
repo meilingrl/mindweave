@@ -136,7 +136,8 @@ public static partial class UiText
 
     /// <summary>
     /// S6: in that line, a conversation whose summary stays home goes by both names: the one it leaves with and the summary's
-    /// short name, so two untitled ones read apart (the owner, 2026-12-12). One name when the two are the same.
+    /// short name, so two untitled ones read apart (the owner, 2026-12-12). One name when the two are the same, so it is not
+    /// said twice (an implementation choice, not the owner's).
     /// </summary>
     public static string ShareSummaryLeftOutName(string name, string summaryName) =>
         name == summaryName ? name : T(name + " (" + summaryName + ")", name + "（" + summaryName + "）");
