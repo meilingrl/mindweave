@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
@@ -171,7 +170,7 @@ public class CutOffPagesTests
         app.ShellPage.IsWorkspaceMenuOpen = true;
         await whole("import-menu");
         app.ShellPage.IsWorkspaceMenuOpen = false;
-        await OpenAsync(SharePage.Encode(ImportUiTests.Share));
+        await OpenAsync(SharePage.Encode(SampleShare.Share));
         await whole("import");
         app.Root.Import.CloseCommand.Execute(null);
         await OpenAsync("not a share"u8.ToArray());
@@ -179,10 +178,10 @@ public class CutOffPagesTests
         app.Root.Import.CloseCommand.Execute(null);
 
         // The longest names: the share's title is typed by someone else and has no limit of its own.
-        var longest = ImportUiTests.Share with
+        var longest = SampleShare.Share with
         {
             Title = LongName(ImportLimits.MaxNameLength),
-            Conversations = [.. ImportUiTests.Share.Conversations.Select(c => c with { Name = LongName(ConversationRules.MaxTitleLength) })],
+            Conversations = [.. SampleShare.Share.Conversations.Select(c => c with { Name = LongName(ConversationRules.MaxTitleLength) })],
         };
         await OpenAsync(SharePage.Encode(longest));
         await whole("longest-import");
@@ -190,7 +189,7 @@ public class CutOffPagesTests
         await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 3);
         await whole("longest-received");
         app.Workbench.SwitchWorkspace(app.Workbench.Workspaces[0].Id);
-        var more = longest with { Conversations = [.. longest.Conversations, new(ConversationId.New(), ImportUiTests.Root, null, longest.MadeAt, 0, false), new(ConversationId.New(), null, null, longest.MadeAt, 0, false)] };
+        var more = longest with { Conversations = [.. longest.Conversations, new(ConversationId.New(), SampleShare.Root, null, longest.MadeAt, 0, false), new(ConversationId.New(), null, null, longest.MadeAt, 0, false)] };
         await OpenAsync(SharePage.Encode(more));
         app.Root.Import.Targets[1].IsChosen = true;
         await whole("longest-import-skipped");
@@ -463,7 +462,7 @@ public class CutOffPagesTests
         CurrentLanguage.Set(language);
         try
         {
-            await using var scene = await WorkspaceNewsHintTests.Scene.StartAsync();
+            await using var scene = await NewsHintScene.StartAsync();
             foreach (var section in new[] { MainSection.Settings, MainSection.SummaryNetwork, MainSection.Explore })
             {
                 scene.Window.Width = 1100;

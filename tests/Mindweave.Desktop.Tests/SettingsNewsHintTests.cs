@@ -1,15 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
-using Scene = Mindweave.Desktop.Tests.WorkspaceNewsHintTests.Scene;
+using Scene = Mindweave.Desktop.Tests.NewsHintScene;
 
 namespace Mindweave.Desktop.Tests;
 

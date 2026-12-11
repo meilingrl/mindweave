@@ -1,25 +1,19 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Share;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Tools;
-using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
-using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
-using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Share;
 
@@ -161,14 +155,7 @@ public sealed class ShareContentFlowTests : IDisposable
         }
     }
 
-    private static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
-
-    /// <summary>The app's share contents, as the harness wires them.</summary>
-    internal static ShareContentService Contents(ChatHarness h) => (ShareContentService)h.Get<IShareContents>();
-
     /// <summary>A title comes in the background: the next one is queued only after it, so each conversation gets its own.</summary>
     private static Task UntilTitledAsync(ChatHarness h, ConversationId id, string title) =>
         ChatHarness.UntilAsync(async () => (await h.Store.GetAsync(id, Ct))?.Title == title);
-
 }

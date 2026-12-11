@@ -9,7 +9,6 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Conversations;
 using static Mindweave.Desktop.Tests.UiTree;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -29,7 +28,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 820);
-        await RecommendedQuestionsUiTests.SeedAsync(app);
+        await RecommendationScenario.SeedAsync(app);
         var root = await ConversationAsync(app, "火车是怎么发明的？");
         var sibling = await ConversationAsync(app, "铁轨用什么做？");
         var at = DateTimeOffset.UtcNow;
@@ -45,7 +44,7 @@ public class RecapReturnUiTests
 
         await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
 
-        var (page, view) = await RecommendedQuestionsUiTests.OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         await page.OpenQuestionsLoaded;
         window.UpdateLayout();
 

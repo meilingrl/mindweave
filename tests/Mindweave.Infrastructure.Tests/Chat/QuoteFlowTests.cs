@@ -10,10 +10,9 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Tests.Import;
 using Mindweave.Infrastructure.Tests.ManualBackup;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -179,10 +178,10 @@ public sealed class QuoteFlowTests : IDisposable
             Quotes = [Passage(answer, "a gauge of 1435 mm", "the odd number"), new QuoteBlock(0, "from nowhere", null) { Passage = new QuotedPassage(MessageId.New(), 0, "{}", 1, "p") }],
         }, "Because of carts.");
 
-        var source = await ImportContentFlowTests.Shares(sharer).ReadAsync(sharer.Workspace, Ct);
-        var document = await ShareContentFlowTests.Contents(sharer).BuildAsync("Rails", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, id), SharedParts.Day, "0.7.1", Ct);
+        var source = await Shares(sharer).ReadAsync(sharer.Workspace, Ct);
+        var document = await Contents(sharer).BuildAsync("Rails", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, id), SharedParts.Day, "0.7.1", Ct);
         var path = Path.Combine(_dir, "share.html");
-        await ImportContentFlowTests.Shares(sharer).SaveAsync(document, new ExportDestination("share.html", path, null), Ct);
+        await Shares(sharer).SaveAsync(document, new ExportDestination("share.html", path, null), Ct);
         Assert.Contains("\"quotes\"", await File.ReadAllTextAsync(path, Ct), StringComparison.Ordinal);
 
         var read = await new SharedFileReader().ReadAsync(path, Ct);
@@ -193,7 +192,7 @@ public sealed class QuoteFlowTests : IDisposable
         Assert.Null(shared.Quotes[1].Passage);
 
         await using var h = await ChatHarness.StartAsync();
-        Assert.Equal(ImportStatus.Imported, (await ImportContentFlowTests.Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct)).Status);
+        Assert.Equal(ImportStatus.Imported, (await Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct)).Status);
         var arrived = (await h.Store.GetMessagesAsync(id, Ct)).Single(m => m.Id == question.Id);
         Assert.Equal(shared.Quotes, arrived.Blocks.OfType<QuoteBlock>());
         Assert.Equal("Why [1]?", arrived.Text);

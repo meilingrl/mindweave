@@ -5,12 +5,10 @@ using Avalonia.Styling;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Storage;
-using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Summaries;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Infrastructure.Hosting;
 using Mindweave.Desktop.SummaryNetwork;
-using Mindweave.Desktop.Text;
 using Mindweave.Desktop.ViewModels.Pages;
 
 namespace Mindweave.Desktop.Tests;
@@ -62,7 +60,7 @@ public class SummaryNetworkShots
         {
             if (CurrentLanguage.Value != language)
             {
-                await LanguageSwitchTests.SwitchAsync(app, language);
+                await app.SwitchLanguageAsync(language);
             }
 
             var workspaces = await app.Services.GetRequiredService<IWorkspaceStore>().ListAsync(CancellationToken.None);

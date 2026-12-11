@@ -6,12 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Quotes;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
 using Mindweave.Desktop.Views.Quotes;
-using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -122,7 +120,7 @@ public class QuotingSettingsUiTests
             capture.IsAllowed = false;
             var (window, quoting) = await OpenAsync(app);
             using var owned = quoting;
-            await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
             var settings = await app.OpenSettingsAsync(window);
             var panel = settings.Quoting;
 

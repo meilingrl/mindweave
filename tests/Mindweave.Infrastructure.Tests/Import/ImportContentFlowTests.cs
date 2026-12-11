@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Exchange;
@@ -15,13 +14,12 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Import;
 
@@ -627,7 +625,7 @@ public sealed class ImportContentFlowTests : IDisposable
     private static async Task<ExchangeDocument> ShareAsync(ChatHarness h, ConversationId root)
     {
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
-        return await ShareContentFlowTests.Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
+        return await Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
     }
 
     private static async Task<(ConversationId Conversation, Message Answer)> StartAsync(ChatHarness h, string question, string reply)
@@ -697,10 +695,4 @@ public sealed class ImportContentFlowTests : IDisposable
             return string.Join('\n', rows);
         },
         Ct);
-
-    internal static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
-
-    internal static ImportService Imports(ChatHarness h) =>
-        new(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links);
 }

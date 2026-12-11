@@ -8,8 +8,8 @@ using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
 
@@ -122,7 +122,7 @@ public sealed class ReadBackTests : IDisposable
     {
         var shares = Shares(h, new SharePageWriter(new PlainMarkdown()));
         var source = await shares.ReadAsync(h.Workspace, Ct);
-        return await ShareContentFlowTests.Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
+        return await Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
     }
 
     private static ShareService Shares(ChatHarness h, ISharePageWriter page) =>

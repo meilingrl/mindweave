@@ -38,7 +38,7 @@ public class EraseAllUiTests
         await File.WriteAllTextAsync(Path.Combine(app.Paths.DataDirectory, "mcp", "server-1", "state.json"), Marker, CancellationToken.None);
         Assert.True(await new FileLanguageChoice(app.Paths.DataDirectory).WriteAsync(CurrentLanguage.Value));
         var language = await File.ReadAllTextAsync(Path.Combine(app.Paths.DataDirectory, FileLanguageChoice.FileName), CancellationToken.None);
-        Assert.True(EraseUiTests.MarkerInDataFolder(app, Marker), "The marker is in the data before the reset, or the test proves nothing.");
+        Assert.True(DataFolder.MarkerInDataFolder(app, Marker), "The marker is in the data before the reset, or the test proves nothing.");
         var oldRoot = app.Root;
 
         await app.OpenStorageAsync(window);
@@ -72,7 +72,7 @@ public class EraseAllUiTests
         // When a file could not be moved aside, the data opens as before and the shell says which file (0.6.65, Windows).
         Assert.True(app.Root.Current is OnboardingViewModel, app.Root.Current is ShellViewModel shell ? $"The data opened as before: {shell.RestoreNotice}" : app.Root.Current?.GetType().Name);
         Assert.Empty(app.Credentials.Items);
-        Assert.False(EraseUiTests.MarkerInDataFolder(app, Marker));
+        Assert.False(DataFolder.MarkerInDataFolder(app, Marker));
         Assert.Empty(Directory.GetDirectories(app.Paths.DataDirectory, "erasing-*"));
         Assert.Empty(Directory.GetFiles(app.Paths.DataDirectory, "mindweave.db.replaced-*"));
         Assert.False(Directory.Exists(Path.Combine(app.Paths.DataDirectory, "mcp")));
@@ -86,7 +86,7 @@ public class EraseAllUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
-        var seed = await BackupRestoreUiTests.SeedAsync(app);
+        var seed = await BackupScenario.SeedAsync(app);
         var oldRoot = app.Root;
         var dialog = app.Root.EraseAll;
         dialog.Open();

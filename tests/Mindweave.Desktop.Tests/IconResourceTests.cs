@@ -24,7 +24,7 @@ public partial class IconResourceTests
     [Fact]
     public void Every_PathIcon_in_the_views_and_styles_takes_its_data_from_an_icon_resource()
     {
-        var keys = IconKeys();
+        var keys = Icons.Keys();
         var problems = new List<string>();
         foreach (var file in Directory.EnumerateFiles(Desktop, "*.axaml", SearchOption.AllDirectories).Where(IsSource))
         {
@@ -97,7 +97,7 @@ public partial class IconResourceTests
         var text = string.Concat(Directory.EnumerateFiles(Desktop, "*.*", SearchOption.AllDirectories)
             .Where(f => (f.EndsWith(".axaml", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal)) && IsSource(f) && Path.GetFileName(f) != "Icons.axaml")
             .Select(File.ReadAllText));
-        var unused = IconKeys().Where(key => !Regex.IsMatch(text, $@"\b{key}\b")).ToList();
+        var unused = Icons.Keys().Where(key => !Regex.IsMatch(text, $@"\b{key}\b")).ToList();
         Assert.Empty(unused);
     }
 
@@ -112,14 +112,14 @@ public partial class IconResourceTests
 
         var drawn = XDocument.Parse(source).Root!.Elements("icon").Select(e => (string)e.Attribute("key")!).ToList();
         Assert.Equal(drawn.Count, drawn.Distinct().Count());
-        Assert.Equal(drawn.Order(), IconKeys().Order());
+        Assert.Equal(drawn.Order(), Icons.Keys().Order());
     }
 
     [AvaloniaFact]
     public void Every_icon_is_a_filled_outline_inside_the_16_unit_grid()
     {
         // The tree connector runs to the top edge, to meet the guide line of the row above.
-        foreach (var key in IconKeys().Where(k => k != "IconTreeBranch"))
+        foreach (var key in Icons.Keys().Where(k => k != "IconTreeBranch"))
         {
             Assert.True(Avalonia.Application.Current!.TryGetResource(key, ThemeVariant.Light, out var value), key);
             var bounds = Assert.IsAssignableFrom<Geometry>(value).Bounds;
@@ -246,19 +246,11 @@ public partial class IconResourceTests
         return row[(x * 4) + 3];
     }
 
-    /// <summary>The icon keys Themes/Icons.axaml defines.</summary>
-    internal static HashSet<string> IconKeys() =>
-        IconKey().Matches(File.ReadAllText(Path.Combine(Desktop, "Themes", "Icons.axaml")))
-            .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-
     private static bool IsSource(string path) =>
         !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
         && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
     private static string Shorten(string data) => data.Length > 24 ? data[..24] + "…" : data;
-
-    [GeneratedRegex(@"<StreamGeometry x:Key=""(Icon\w+)"">")]
-    private static partial Regex IconKey();
 
     [GeneratedRegex(@"<PathIcon\b[^>]*>", RegexOptions.Singleline)]
     private static partial Regex PathIconElement();

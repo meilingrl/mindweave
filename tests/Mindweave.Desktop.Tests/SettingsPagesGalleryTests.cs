@@ -32,7 +32,7 @@ public class SettingsPagesGalleryTests
             var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1100, 1180, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-            await BackupRestoreUiTests.SeedAsync(app);
+            await BackupScenario.SeedAsync(app);
 
             app.Workbench.Navigate(new Navigation.NavigationRequest(Navigation.MainSection.Settings));
             Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowDiagnosticsCommand.Execute(null);

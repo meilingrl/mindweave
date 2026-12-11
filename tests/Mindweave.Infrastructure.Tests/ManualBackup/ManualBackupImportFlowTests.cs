@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Import;
 using Mindweave.Application.ManualBackup;
@@ -18,17 +17,15 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Resources;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Export;
-using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.ManualBackup;
 using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
 using static Mindweave.Infrastructure.Tests.ManualBackup.ManualBackupFlow;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
 
@@ -462,7 +459,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await sharer.WaitForAnswerAsync(shared.Answer!.Value);
         var source = await new ShareService(sharer.Store, sharer.SummaryNodes, new SqliteSummaryNetworkStore(sharer.Database), new SqliteSummaryLinkStore(sharer.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance)
             .ReadAsync(sharer.Workspace, Ct);
-        var share = await ShareContentFlowTests.Contents(sharer).BuildAsync("Someone's share", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, shared.Conversation), SharedParts.Day, "0.7.0", Ct);
+        var share = await Contents(sharer).BuildAsync("Someone's share", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, shared.Conversation), SharedParts.Day, "0.7.0", Ct);
         var received = await new ImportService(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links)
             .ImportAsync(share, ImportTarget.Existing(h.Workspace), Ct);
         Assert.Equal(ImportStatus.Imported, received.Status);

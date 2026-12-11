@@ -12,9 +12,7 @@ using Mindweave.Core.Context;
 using MessageState = Mindweave.Core.Conversations.MessageState;
 using TextBlock = Avalonia.Controls.TextBlock;
 using Mindweave.Core.Models;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
 using Mindweave.Testing;
@@ -212,7 +210,7 @@ public class ModelConnectionsUiTests
         var blind = await AddConnectionAsync(app, "Blind", "https://blind.example/v1", "text-only", Caps());
         app.ShellPage.Conversations.NewCommand.Execute(null);
         var draft = await ForAsync(() => app.Workbench.CurrentPage is NewConversationViewModel { Composer.CanAttachImages: true } p ? p : null);
-        await draft.Composer.AttachImageAsync(AttachmentUiTests.Png(), "机车.png");
+        await draft.Composer.AttachImageAsync(SamplePicture.Png(), "机车.png");
         await UiWait.UntilAsync(() => draft.Composer.Attachments.All(c => c.IsReady));
         draft.Composer.Text = "这是什么机车？";
         await draft.Composer.SendCommand.ExecuteAsync(null);

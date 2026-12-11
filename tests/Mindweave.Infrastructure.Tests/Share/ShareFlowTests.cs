@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Share;
@@ -7,11 +6,9 @@ using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
-using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Share;
 
@@ -187,9 +184,6 @@ public sealed class ShareFlowTests : IDisposable
         {
         }
     }
-
-    private static ShareService Shares(ChatHarness h, IExportFileWriter? writer = null) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), writer ?? new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
 
     private static WorkspaceName MarkedName() => WorkspaceName.TryCreate("PLANTEDWORKSPACE", out var name, out _) ? name! : throw new InvalidOperationException();
 

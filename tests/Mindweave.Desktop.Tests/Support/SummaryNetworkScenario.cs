@@ -160,4 +160,21 @@ internal static class SummaryNetworkScenario
         await network.RecommendationsReloaded;
         window.UpdateLayout();
     }
+
+    public static async Task SetCreatedAsync(DesktopHarness app, ConversationId conversation, DateTime local)
+    {
+        var at = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUnixTimeMilliseconds();
+        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
+            (c, t) => c.Execute(t, "UPDATE conversation SET created_at = $at WHERE id = $id;", ("$at", at), ("$id", conversation.ToString())),
+            CancellationToken.None);
+    }
+
+    /// <summary>Adds answered-looking user questions to a conversation directly in storage, so its weight grows without asking the model.</summary>
+    public static async Task AddQuestionsAsync(DesktopHarness app, ConversationId conversation, int count) =>
+        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
+            (c, t) => Enumerable.Range(0, count).Sum(i => c.Execute(
+                t,
+                "INSERT INTO message (id, conversation_id, seq, role, state, created_at) VALUES ($id, $c, $seq, 'user', 'complete', 0);",
+                ("$id", Guid.NewGuid().ToString()), ("$c", conversation.ToString()), ("$seq", 1000 + i))),
+            CancellationToken.None);
 }

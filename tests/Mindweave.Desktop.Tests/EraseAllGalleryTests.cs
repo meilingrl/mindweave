@@ -37,7 +37,7 @@ public class EraseAllGalleryTests
             var variant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1100, 720, variant);
-            await BackupRestoreUiTests.SeedAsync(app);
+            await BackupScenario.SeedAsync(app);
 
             var storage = await app.OpenStorageAsync(window);
             storage.Refresh();

@@ -287,7 +287,7 @@ public partial class OutsideQuoteUiTests
             var model = Assert.IsType<QuotePanelViewModel>(quoting.Panel!.DataContext);
             model.Quotes[0].Note = "为什么？";
 
-            await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
             quoting.Ready();
 
             Assert.Equal(

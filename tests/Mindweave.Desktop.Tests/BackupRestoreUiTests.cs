@@ -13,7 +13,6 @@ using ConversationId = Mindweave.Core.Conversations.ConversationId;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
@@ -36,7 +35,7 @@ public class BackupRestoreUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var seed = await SeedAsync(app);
+        var seed = await BackupScenario.SeedAsync(app);
         var oldRoot = app.Root;
         var oldDatabase = app.Services.GetRequiredService<SqliteDatabase>();
         var oldWorkbench = app.Workbench;
@@ -199,7 +198,7 @@ public class BackupRestoreUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var seed = await SeedAsync(app);
+        var seed = await BackupScenario.SeedAsync(app);
         var oldRoot = app.Root;
         await app.OpenStorageAsync(window);
 
@@ -403,28 +402,6 @@ public class BackupRestoreUiTests
         Assert.Single(page.Rows);
         Assert.False(Find<Control>(window, "NoBackups").IsEffectivelyVisible);
         window.Close();
-    }
-
-    internal sealed record Seed(WorkspaceId Workspace, ConversationId Kept, ConversationId Deleted, ConversationId Later, BackupInfo Backup);
-
-    /// <summary>
-    /// Workspace "火车" with two conversations; a backup made before one of them is deleted (as a cascade delete makes);
-    /// then the delete, and a third conversation started after it.
-    /// </summary>
-    internal static async Task<Seed> SeedAsync(DesktopHarness app)
-    {
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var conversations = app.Services.GetRequiredService<ConversationService>();
-        var workspace = app.Workbench.CurrentWorkspace!.Id;
-        var kept = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "火车是怎么发明的？");
-        var deleted = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "铁轨用什么做？");
-        var path = await app.Services.GetRequiredService<IDatabaseBackup>().BackupAsync(BackupReason.BeforeConversationDelete, CancellationToken.None);
-        var deletion = app.Services.GetRequiredService<IConversationDeletion>();
-        Assert.True((await deletion.DeleteAsync(await deletion.InspectAsync([deleted], CancellationToken.None), CancellationToken.None)).IsDeleted);
-        var later = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "高铁为什么快？");
-        var backup = Assert.Single(app.Services.GetRequiredService<IBackupFiles>().ListBackups(), b => b.Path == path);
-        return new Seed(workspace, kept, deleted, later, backup);
     }
 
     private static async Task<string> FakeBackupAsync(DesktopHarness app, string stamp, string suffix, int bytes)

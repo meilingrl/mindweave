@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Preferences;
-using Mindweave.Desktop.Markdown;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Pages;
@@ -82,7 +81,7 @@ public class BoldColourTests
             var page = ThemeColour("WindowBackground", theme);
             foreach (var colour in Enum.GetValues<BoldColour>())
             {
-                var ratio = SourceHighlightThemeTests.Contrast(ThemeColour(AvaloniaThemeApplier.ResourceKey(colour), theme), page);
+                var ratio = Colours.Contrast(ThemeColour(AvaloniaThemeApplier.ResourceKey(colour), theme), page);
                 Assert.True(ratio >= 4.5, $"{theme} {colour}: {ratio:F2}:1");
             }
         }

@@ -18,7 +18,6 @@ using Mindweave.Core.Models;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
-using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -45,7 +44,7 @@ public class AttachmentUiTests
 
         Assert.True(composer.TryTakePaste(LongArticle, 0));
         await composer.AttachFilesAsync([Write(dir, "火车史笔记.md", "# 火车\n\n蒸汽机车的诞生。"), WriteBytes(dir, "铁路年表.docx", Docx("1825 年 斯托克顿—达灵顿铁路通车")), WriteBytes(dir, "资料.zip", [1, 2, 3])]);
-        await composer.AttachImageAsync(Png(), "机车照片.png");
+        await composer.AttachImageAsync(SamplePicture.Png(), "机车照片.png");
         await UiWait.UntilAsync(() => composer.Attachments.All(c => !c.IsWorking));
         composer.Text = "这几份材料里，蒸汽机车是哪年出现的？";
         window.UpdateLayout();
@@ -113,7 +112,7 @@ public class AttachmentUiTests
 
         Assert.False(composer.CanAttachImages);
         Assert.Equal(UiText.ImagesUnavailable, composer.ImageUnavailableReason);
-        await composer.AttachImageAsync(Png(), null);
+        await composer.AttachImageAsync(SamplePicture.Png(), null);
         Assert.Empty(composer.Attachments);
         Assert.Equal(UiText.PastedImageRefused, composer.AttachmentNotice);
         window.UpdateLayout();
@@ -391,23 +390,5 @@ public class AttachmentUiTests
         }
 
         return stream.ToArray();
-    }
-
-    /// <summary>A small picture: a sky, a hill and a sun.</summary>
-    internal static byte[] Png()
-    {
-        using var bitmap = new SkiaSharp.SKBitmap(240, 160);
-        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
-        {
-            canvas.Clear(new SkiaSharp.SKColor(0x9C, 0xC9, 0xF0));
-            using var hill = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0x5E, 0x9E, 0x6B), IsAntialias = true };
-            canvas.DrawOval(new SkiaSharp.SKRect(-40, 100, 280, 260), hill);
-            using var sun = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0xF6, 0xC2, 0x4A), IsAntialias = true };
-            canvas.DrawCircle(180, 45, 22, sun);
-        }
-
-        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
     }
 }

@@ -4,7 +4,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,14 +11,12 @@ using Mindweave.Application;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Startup;
-using Mindweave.Application.Statistics;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.SummaryLinks;
 using Mindweave.Application.Workspaces;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Reading;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
@@ -32,7 +29,6 @@ using Mindweave.Desktop.Views.Pages;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
-using Mindweave.Testing.Usage;
 using static Mindweave.Desktop.Tests.Scenes;
 using static Mindweave.Desktop.Tests.UiTree;
 
@@ -248,7 +244,7 @@ public partial class GalleryTests
         await page.Composer.SendCommand.ExecuteAsync(null);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
         var database = scene.App.Services.GetRequiredService<SqliteDatabase>();
-        await StoragePauseUiTests.FillDiskAsync(database);
+        await DiskScenario.FillDiskAsync(database);
         held.Finish("用来把开平煤矿的煤运到胥各庄。" + new string('　', 70_000));
         await UiWait.UntilAsync(() => page.IsStorageBlocked && page.Messages.Count == 4 && page.Messages[3] is { State: MessageState.Complete }, timeoutMs: 10_000);
         page.Composer.Text = "后来延长到了哪里？";
@@ -257,7 +253,7 @@ public partial class GalleryTests
         await SettleAsync(window);
         Capture(window, "g08-storage-paused");
 
-        await StoragePauseUiTests.FreeDiskAsync(database);
+        await DiskScenario.FreeDiskAsync(database);
         await UiWait.UntilAsync(() => !page.IsStorageBlocked, timeoutMs: 15_000);
         window.Close();
     }
@@ -1927,7 +1923,7 @@ public partial class GalleryTests
     {
         await SeedAsync(app, summaries: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await LinkSuggestionsUiTests.SuggestAsync(app, window, network,
+        await LinksMenu.SuggestAsync(app, window, network,
             ("动轮与速度", "高铁速度", "对比", "蒸汽机车和高铁都在追求更高的速度"),
             ("标准轨距", "无砟轨道", "轨道", "两者都关乎列车跑在什么样的轨道上"),
             ("缆索牵引", "动力分散", "动力方式", "固定动力与分散动力是两种牵引思路"));

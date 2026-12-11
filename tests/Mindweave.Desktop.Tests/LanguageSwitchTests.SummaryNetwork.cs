@@ -36,7 +36,7 @@ public partial class LanguageSwitchTests
             var panned = new Viewport(123, -45, 1.7);
             network.Session.Viewport = panned;
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(network, again);

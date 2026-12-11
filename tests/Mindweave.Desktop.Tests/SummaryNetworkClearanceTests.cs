@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.SummaryNetwork;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
@@ -162,10 +161,10 @@ public class SummaryNetworkClearanceTests
     {
         var (summarized, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var year = DateTime.Now.Year;
-        await SummaryNetworkDotCanvasTests.SetCreatedAsync(app, summarized, new DateTime(year, 11, 19, 12, 0, 0, DateTimeKind.Unspecified));
-        await SummaryNetworkDotCanvasTests.SetCreatedAsync(app, plain, new DateTime(year, 11, 20, 21, 38, 0, DateTimeKind.Unspecified));
-        await SummaryNetworkDotCanvasTests.AddQuestionsAsync(app, summarized, 99);
-        await SummaryNetworkDotCanvasTests.AddQuestionsAsync(app, plain, 49);
+        await SummaryNetworkScenario.SetCreatedAsync(app, summarized, new DateTime(year, 11, 19, 12, 0, 0, DateTimeKind.Unspecified));
+        await SummaryNetworkScenario.SetCreatedAsync(app, plain, new DateTime(year, 11, 20, 21, 38, 0, DateTimeKind.Unspecified));
+        await SummaryNetworkScenario.AddQuestionsAsync(app, summarized, 99);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, plain, 49);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await UiWait.UntilAsync(() => network.Nodes.Count == 3 && network.Nodes.All(n => n.Weight > 1 || !n.IsRoot));
         network.SetViewModeCommand.Execute(mode);

@@ -9,7 +9,6 @@ using Mindweave.Application.Languages;
 using Mindweave.Application.Recommendations;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Runs;
-using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
@@ -47,7 +46,7 @@ public partial class LanguageSwitchTests
             var settings = await app.OpenSettingsAsync(window);
             var view = app.Services;
             var choice = view.GetRequiredService<ILanguageChoice>();
-            var counts = ViewRebuildTests.HandlerCounts(app.Session.Root);
+            var counts = EventHandlers.HandlerCounts(app.Session.Root);
 
             // Settings is the last section replayed: the explore and network pages are built in the new view first.
             pages.Fail = route => route is SettingsHomeRoute;
@@ -64,7 +63,7 @@ public partial class LanguageSwitchTests
             Assert.Equal(UiLanguage.Chinese, await choice.ReadAsync());
 
             // Nothing the new view made is left listening to the services.
-            ViewRebuildTests.AssertSame(counts, ViewRebuildTests.HandlerCounts(app.Session.Root));
+            EventHandlers.AssertSame(counts, EventHandlers.HandlerCounts(app.Session.Root));
 
             // The old view is in the window again, in Chinese, with a notice beside the picker.
             window.UpdateLayout();
@@ -113,7 +112,7 @@ public partial class LanguageSwitchTests
                 }
             };
 
-            var switching = SwitchAsync(app, UiLanguage.English);
+            var switching = app.SwitchLanguageAsync(UiLanguage.English);
             await switching;
 
             Assert.True(switching.IsCompletedSuccessfully);
@@ -125,7 +124,7 @@ public partial class LanguageSwitchTests
             Assert.Equal(UiText.LanguageSwitchFailed, settings.LanguageStatus);
 
             fail = false;
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
             Assert.Equal(UiLanguage.English, CurrentLanguage.Value);
             window.Close();
         }
@@ -181,7 +180,7 @@ public partial class LanguageSwitchTests
         try
         {
             LanguageSwitch.WaitLimit = TimeSpan.FromMilliseconds(400);
-            var choice = new LanguageChoiceUiTests.ScriptedChoice { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+            var choice = new ScriptedChoice { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             var workspace = await app.StartWithWorkspaceAsync("火车");
@@ -282,7 +281,7 @@ public partial class LanguageSwitchTests
             await UiWait.UntilAsync(() => held.IsHolding);
             var old = app.Workbench;
 
-            var switching = SwitchAsync(app, UiLanguage.English);
+            var switching = app.SwitchLanguageAsync(UiLanguage.English);
             await UiWait.UntilAsync(() => Switch(app).IsWaiting);
             Assert.Equal(0, Switch(app).Rebuilds);
 
@@ -330,7 +329,7 @@ public partial class LanguageSwitchTests
             fresh.Composer.WebSearch.ChooseCommand.Execute(WebSearchMode.On);
             Assert.NotEqual(WebSearchMode.On, (await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().GetAsync(CancellationToken.None)).DefaultMode);
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var freshAgain = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(fresh, freshAgain);
@@ -378,7 +377,7 @@ public partial class LanguageSwitchTests
             Assert.True(counted.Opened > 0);
             var before = (counted.Opened, counted.NetworkOpened);
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
             await Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage).Loaded;
             var network = app.Workbench.AllPages().OfType<SummaryNetworkHomeViewModel>().Single();
             await network.Loaded;
@@ -417,7 +416,7 @@ public partial class LanguageSwitchTests
             await Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage).Loaded;
             var settings = await app.OpenSettingsAsync(window);
             await settings.Model.Loaded;
-            var before = ViewRebuildTests.HandlerCounts(app.Session.Root);
+            var before = EventHandlers.HandlerCounts(app.Session.Root);
 
             UiInput.Click(window, Find<RadioButton>(window, "LanguageChinese"));
             await Switch(app).Running;
@@ -428,7 +427,7 @@ public partial class LanguageSwitchTests
             await again.Loaded;
             await again.Model.Loaded;
             window.UpdateLayout();
-            ViewRebuildTests.AssertSame(before, ViewRebuildTests.HandlerCounts(app.Session.Root));
+            EventHandlers.AssertSame(before, EventHandlers.HandlerCounts(app.Session.Root));
             window.Close();
         }
         finally

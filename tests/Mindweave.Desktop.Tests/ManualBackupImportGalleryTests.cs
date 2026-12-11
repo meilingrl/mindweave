@@ -52,7 +52,7 @@ public class ManualBackupImportGalleryTests
             there.Client.Reply(T("Yeast makes gas, and the gluten holds it.", "酵母产生气体，面筋把气体留住。"));
             var bread = await conversations.StartAsync(second.Id, T("Why does bread rise?", "面包为什么会发起来？"), CancellationToken.None);
             await Until(there, bread.Conversation, bread.Answer!.Value);
-            await ManualBackupImportUiTests.SaveAsync(there, start);
+            await ManualBackupScenario.SaveAsync(there, start);
 
             // Here: a workspace of its own, then the backup.
             await using var app = DesktopHarness.Create();
@@ -70,12 +70,12 @@ public class ManualBackupImportGalleryTests
 
             // Both go on in the same conversation; the later backup is joined by time.
             there.Client.Reply(T("Stephenson kept the width for the Liverpool and Manchester Railway.", "斯蒂芬森在利物浦—曼彻斯特铁路上保留了这个宽度。"));
-            await ManualBackupImportUiTests.AskAsync(there, trains.Conversation, T("Who kept that width?", "是谁保留了这个宽度？"));
+            await ManualBackupScenario.AskAsync(there, trains.Conversation, T("Who kept that width?", "是谁保留了这个宽度？"));
             app.Client.Reply(T("Brunel's Great Western used 7 ft until 1892.", "布鲁内尔的大西部铁路用 7 英尺轨距，直到 1892 年。"));
-            await ManualBackupImportUiTests.AskAsync(app, trains.Conversation, T("Did anyone use a wider gauge?", "有人用过更宽的轨距吗？"));
+            await ManualBackupScenario.AskAsync(app, trains.Conversation, T("Did anyone use a wider gauge?", "有人用过更宽的轨距吗？"));
             there.Client.Reply(T("Parliament chose 4 ft 8½ in in 1846.", "议会在 1846 年选定了 4 英尺 8½ 英寸。"));
-            await ManualBackupImportUiTests.AskAsync(there, trains.Conversation, T("When did Britain settle it?", "英国是什么时候定下来的？"));
-            await ManualBackupImportUiTests.SaveAsync(there, later);
+            await ManualBackupScenario.AskAsync(there, trains.Conversation, T("When did Britain settle it?", "英国是什么时候定下来的？"));
+            await ManualBackupScenario.SaveAsync(there, later);
             await import.OpenAsync(later);
             window.UpdateLayout();
             Screenshots.Capture(window, $"backup-import-3-joined-dialog-{look}");

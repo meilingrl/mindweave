@@ -1,23 +1,18 @@
-using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Import;
-using Mindweave.Application.Resources;
 using Mindweave.Application.Share;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Resources;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Import;
 
@@ -423,7 +418,7 @@ public sealed class ImportFlowTests : IDisposable
         Assert.Equal(branch, structure.Conversations.Single(c => c.Id == sent.Conversation).Parent);
         Assert.Equal(0, structure.Conversations.Single(c => c.Id == branch).Questions);
 
-        var content = await Share.ShareContentFlowTests.Contents(h).BuildAsync("Back", h.Workspace, source, selection, Day, "0.7.0", Ct);
+        var content = await Contents(h).BuildAsync("Back", h.Workspace, source, selection, Day, "0.7.0", Ct);
         Assert.Null(content.Conversations.Single(c => c.Id == sent.Conversation).Content!.Source);
         Assert.Empty(content.Conversations.Single(c => c.Id == branch).Content!.Messages);
         Assert.Equal(2, content.Conversations.Single(c => c.Id == sent.Conversation).Content!.Messages.Count);
@@ -524,10 +519,4 @@ public sealed class ImportFlowTests : IDisposable
 
         return (child, reply);
     }
-
-    private static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
-
-    private static ImportService Imports(ChatHarness h) =>
-        new(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links);
 }

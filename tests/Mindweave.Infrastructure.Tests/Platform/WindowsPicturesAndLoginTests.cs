@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Quotes;
 using Mindweave.Infrastructure.Platform;
@@ -44,7 +43,7 @@ public sealed class WindowsPicturesAndLoginTests
         var recognizer = ScreenPictures.RecognizerForPlatform(log);
         Assert.True(recognizer.IsAvailable);
 
-        var text = await recognizer.RecognizeAsync(ScreenPictureTests.Picture("Gauge history"), TestContext.Current.CancellationToken);
+        var text = await recognizer.RecognizeAsync(TextPictures.Picture("Gauge history"), TestContext.Current.CancellationToken);
 
         Assert.SkipWhen(text.Length == 0 && log.Messages.Any(m => m.Contains("no text recognition", StringComparison.Ordinal)), "This Windows has no text recognition language.");
         Assert.Equal("Gauge history", text);

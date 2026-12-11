@@ -44,7 +44,7 @@ public class StatisticsPerformanceTests
 
         var service = new UsageStatisticsService(
             new SqliteStatisticsStore(h.Database), h.Settings, TimeProvider.System,
-            new UsageStatisticsOptions { Time = new ManualTime(now), Zone = Statistics.UsageStatisticsTests.Berlin });
+            new UsageStatisticsOptions { Time = new ManualTime(now), Zone = Statistics.TestZones.Berlin });
         var messages = shape.Conversations * shape.MessagesPerConversation;
         var all = await PerfCase.MedianAsync(async () =>
         {

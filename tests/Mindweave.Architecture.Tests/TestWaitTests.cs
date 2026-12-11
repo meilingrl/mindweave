@@ -13,7 +13,7 @@ public partial class TestWaitTests
     [Fact]
     public void Waits_in_tests_scale_with_TestWaits()
     {
-        var tests = Path.Combine(LayeringTests.RepositoryRoot(), "tests");
+        var tests = Path.Combine(Repository.Root(), "tests");
         var found = new List<string>();
         foreach (var path in Directory.EnumerateFiles(tests, "*.cs", SearchOption.AllDirectories))
         {

@@ -5,7 +5,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
-using Scene = Mindweave.Desktop.Tests.WorkspaceNewsHintTests.Scene;
+using Scene = Mindweave.Desktop.Tests.NewsHintScene;
 
 namespace Mindweave.Desktop.Tests;
 

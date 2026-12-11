@@ -15,7 +15,6 @@ using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Markdown;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
@@ -189,7 +188,7 @@ public class BranchMarksTests
     {
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
-            var ratio = SourceHighlightThemeTests.Contrast(ThemeColour("BranchMark", theme), ThemeColour("WindowBackground", theme));
+            var ratio = Colours.Contrast(ThemeColour("BranchMark", theme), ThemeColour("WindowBackground", theme));
             Assert.True(ratio >= 3, $"{theme}: mark on the page is {ratio:0.0}:1");
         }
     }
@@ -294,8 +293,8 @@ public class BranchMarksTests
 
             // Faint: the mark stands out from the rail more than the rail does from the page.
             var page_ = ThemeColour("WindowBackground", theme);
-            Assert.True(SourceHighlightThemeTests.Contrast(ThemeColour("BranchMarkRail", theme), page_) < 1.3, $"{theme}: rail too strong");
-            Assert.True(SourceHighlightThemeTests.Contrast(ThemeColour("BranchMark", theme), ThemeColour("BranchMarkRail", theme)) >= 2.5, $"{theme}: mark lost on the rail");
+            Assert.True(Colours.Contrast(ThemeColour("BranchMarkRail", theme), page_) < 1.3, $"{theme}: rail too strong");
+            Assert.True(Colours.Contrast(ThemeColour("BranchMark", theme), ThemeColour("BranchMarkRail", theme)) >= 2.5, $"{theme}: mark lost on the rail");
         }
 
         window.Close();

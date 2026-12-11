@@ -17,11 +17,9 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
 using Mindweave.Core.Summaries;
 using Mindweave.Desktop.Navigation;
-using Mindweave.Desktop.Services;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
-using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
@@ -61,7 +59,7 @@ public partial class LanguageSwitchTests
             clock.Advance(TimeSpan.FromSeconds(12));
             await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             // The rebuilt page attaches to the running answer.
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
@@ -114,7 +112,7 @@ public partial class LanguageSwitchTests
             await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].HasApproval, timeoutMs: 20_000);
             var page = (ConversationViewModel)app.Workbench.CurrentPage!;
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -151,7 +149,7 @@ public partial class LanguageSwitchTests
             var offset = await ScrollToAsync(window, 0.4);
             page.Composer.Text = "还没发出的追问";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -173,7 +171,7 @@ public partial class LanguageSwitchTests
             settings.ShowStorageDetailsCommand.Execute(null);
             Assert.IsType<StorageDetailsViewModel>(app.Workbench.CurrentPage);
 
-            await SwitchAsync(app, UiLanguage.Chinese);
+            await app.SwitchLanguageAsync(UiLanguage.Chinese);
 
             Assert.IsType<StorageDetailsViewModel>(app.Workbench.CurrentPage);
             Assert.Equal(MainSection.Settings, app.Workbench.CurrentSection);
@@ -220,7 +218,7 @@ public partial class LanguageSwitchTests
             summary.EditTitle = "改过的标题";
             summary.EditBody = "还没保存的修改";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(summary, again);
@@ -256,7 +254,7 @@ public partial class LanguageSwitchTests
             await page.Summary.SummarizeCommand.ExecuteAsync(null);
             await UiWait.UntilAsync(() => page.Summary.RunningSummary is not null);
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -296,7 +294,7 @@ public partial class LanguageSwitchTests
             settings.Tools.Mcp.NewName = "笔记";
             settings.Tools.Mcp.NewCommand = "notes-server";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(settings, again);
@@ -342,7 +340,7 @@ public partial class LanguageSwitchTests
             await network.LinksReloaded;
             await SettleAsync(window);
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
             var problems = new List<string>();
 
             // Explore: the home, then a conversation with its answer, branch entries and summary.
@@ -402,9 +400,6 @@ public partial class LanguageSwitchTests
             CurrentLanguage.Set(UiLanguage.Chinese);
         }
     }
-
-    internal static Task SwitchAsync(DesktopHarness app, UiLanguage language) =>
-        app.Services.GetRequiredService<LanguageSwitch>().SwitchAsync(language);
 
     private static async Task StartWithToolsAsync(DesktopHarness app)
     {

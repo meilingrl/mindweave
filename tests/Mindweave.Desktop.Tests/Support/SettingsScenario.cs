@@ -1,5 +1,8 @@
 using Avalonia.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 
@@ -41,4 +44,8 @@ internal static class SettingsScenario
         await Task.Yield();
         return page;
     }
+
+    /// <summary>Switches the interface language the way the settings page does.</summary>
+    public static Task SwitchLanguageAsync(this DesktopHarness app, UiLanguage language) =>
+        app.Services.GetRequiredService<LanguageSwitch>().SwitchAsync(language);
 }
