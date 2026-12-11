@@ -117,16 +117,16 @@ public class TextWidthTests
         var (window, _) = await OpenAsync(app, "Light");
         var scroller = Scroller(window);
         scroller.Offset = new Vector(0, 700);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         await Task.Delay(300); // The reading position is captured once scrolling has been still for a moment.
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var before = LineAtTop(window);
 
         app.Services.GetRequiredService<TextWidth>().Pixels = 480;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.Equal(before, LineAtTop(window));
         app.Services.GetRequiredService<TextWidth>().Pixels = null;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.Equal(before, LineAtTop(window));
         Assert.InRange(scroller.Offset.Y, 674, 726);
         window.Close();
@@ -141,7 +141,7 @@ public class TextWidthTests
         app.Services.GetRequiredService<TextWidth>().Pixels = 480;
         window.UpdateLayout();
         scroller.Offset = new Vector(0, 700);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.Equal(700, scroller.Offset.Y, 1);
         window.Close();
     }
@@ -152,14 +152,14 @@ public class TextWidthTests
         await using var app = DesktopHarness.Create();
         var (window, _) = await OpenAsync(app, "Light");
         window.Width = 1600;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var view = CurrentView(window);
         var list = Find<ItemsControl>(view, "MessageList");
         Assert.Equal(TextWidthService.Default, list.Bounds.Width, 1);
         Assert.Equal((view.Bounds.Width - TextWidthService.Default) / 2, list.TranslatePoint(default, view)!.Value.X, 1);
         Screenshots.Capture(window, "text-width-wide-window");
         app.Services.GetRequiredService<TextWidth>().Pixels = null;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(list.Bounds.Width > 1_200);
         window.Close();
     }
@@ -177,7 +177,7 @@ public class TextWidthTests
         page.Summary.OpenSummaryCommand.Execute(null);
         var summary = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
         await summary.Loaded;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var view = window.GetVisualDescendants().OfType<Mindweave.Desktop.Views.Pages.SummaryView>().Single();
         var body = Find<ContentControl>(view, "BodyHost");
         var header = Find<StackPanel>(view, "Header");
@@ -191,14 +191,14 @@ public class TextWidthTests
         window.MouseDown(from, MouseButton.Left);
         window.MouseMove(from - new Vector(150, 0));
         window.MouseUp(from - new Vector(150, 0), MouseButton.Left);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.InRange(body.Bounds.Width, TextWidthService.Default - 151, TextWidthService.Default - 149);
         Assert.Equal(0, body.TranslatePoint(default, Find<Grid>(view, "TextColumnArea"))!.Value.X, 1);
         Assert.Equal(TextWidthService.Default - 150, app.Services.GetRequiredService<TextWidth>().Pixels!.Value, 1);
 
         // The whole page: the grip stays reachable.
         app.Services.GetRequiredService<TextWidth>().Pixels = null;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(body.Bounds.Width > 1_100);
         Assert.True(grip.IsEffectivelyVisible);
         Assert.True(grip.TranslatePoint(new Point(grip.Bounds.Width, 0), view)!.Value.X <= view.Bounds.Width);
@@ -257,7 +257,7 @@ public class TextWidthTests
         await CurrentView(window).Restored;
         await UiWait.UntilAsync(() => page.Messages[^1] is { State: MessageState.Complete, IsLive: false });
         await UiWait.AnswersRenderedAsync(window);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         return (window, page);
     }
 
@@ -268,14 +268,5 @@ public class TextWidthTests
         var blocks = window.GetVisualDescendants().OfType<AnswerView>().Last(a => a.IsRendered && a.DataContext is MessageItemViewModel { IsAnswer: true })
             .GetVisualDescendants().OfType<LiveMarkdown.Avalonia.MarkdownTextBlock>();
         return blocks.First(b => b.TranslatePoint(new Point(0, b.Bounds.Height), scroller)!.Value.Y > 8).Inlines!.Text![..4];
-    }
-
-    private static async Task SettleAsync(Window window)
-    {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
     }
 }

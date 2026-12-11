@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Migrations;
 
@@ -43,7 +44,7 @@ public sealed class StoredNamesTests : IDisposable
 
         var latest = MigrationCatalog.Default.LatestVersion;
         var actual = Collect(_dir.Paths.DatabasePath);
-        var recordPath = Path.Combine(RepositoryRoot(), "tests", "Mindweave.Infrastructure.Tests", "Migrations", "stored-names.txt");
+        var recordPath = Path.Combine(Repository.Root(), "tests", "Mindweave.Infrastructure.Tests", "Migrations", "stored-names.txt");
         var lines = File.ReadAllLines(recordPath);
         var recordedVersion = int.Parse(lines.Single(l => l.StartsWith("schema ", StringComparison.Ordinal))["schema ".Length..], System.Globalization.CultureInfo.InvariantCulture);
         var recorded = lines.Where(l => l.Length > 0 && !l.StartsWith('#') && !l.StartsWith("schema ", StringComparison.Ordinal)).ToList();
@@ -160,18 +161,5 @@ public sealed class StoredNamesTests : IDisposable
         }
 
         return rows;
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Mindweave.slnx")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("The repository root (Mindweave.slnx) was not found above the test output.");
     }
 }

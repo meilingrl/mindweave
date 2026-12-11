@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-09T13:33:28.03237+00:00",
+  "model": "claude-sonnet-5-5 @ api.pinaic.com",
+  "answerPrompt": 4,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "two-readings",
+      "category": "讲解",
+      "failure": null,
+      "passed": 0,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "包含 59／58.6／五十九",
+          "passed": false,
+          "detail": ""
+        },
+        {
+          "name": "包含 176／一百七十六",
+          "passed": false,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1129,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 3.9861194,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1129
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    }
+  ]
+}

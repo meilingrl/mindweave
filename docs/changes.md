@@ -20,6 +20,39 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.12 · 2026-12-11
+
+- Added hang diagnostics for the tests (question 36 b): a desktop shard that hangs keeps its log and the process's stacks in `mindweave-hung-shards` under the temporary folder and prints the log's last 40 lines; a `ChatHarness` wait that runs out says how often it polled, its longest gap, how the thread pool stood and the processor time used (`WaitWatch`)
+- Added `SharePageTests` rows that run the share page's own script on a stand-in document under Jint 4.18.2, a test-only dependency, so `THIRD-PARTY-NOTICES.txt` is unchanged (question 32 a)
+- Added `SharedStepTests`: it fails when a test class reads what another test class holds
+- Added `scripts/release-signing.sha1`, the public fingerprint of the release signing certificate (yours, its own commit 54f6c43)
+- Changed the test suite's structure (question 31 a): steps used by more than one class live in shared files, opt-in tests skip with `Assert.SkipWhen` and are reported as not run, one HTTP fake, `Migrations/` and `Support/` folders
+- Changed `ManualBackupJoinFlowTests` to 12 seeds chosen by what they draw instead of 40 (question 29 a), and eight flow classes to copy seeded folders built once per run instead of building them per test (question 30 a); every break that failed before still fails
+- Removed ten duplicate failed-upgrade migration tests (the V10 one stays) and the zoomed-out date test, whose check moved into its neighbour (question 35 a); with 29 and 30, about 83 s less summed test time
+- Documents: the answers as built, with the breaks that turned each answer's tests red, in [tests-20261208/README.md](reviews/tests-20261208/README.md), "Owner's answers built (2026-12-11)", and [answers.md](reviews/tests-20261208/answers.md); [testing.md](design/testing.md) gains a table of the test categories, "Shared steps" and the hang diagnostics
+- Try: `scripts/test.sh full`
+- Not verified: the hang diagnostics on Windows, and what they print in a real hang, since none occurred; the gaps the README lists for 36 and for the join flow; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.11 · 2026-12-11
+
+- Added opt-in probes for real services (category `RealApi`): the stages of a real answer, conversation features, error responses, recommended nodes by tier, embedding services, answers drawn headless, reading further, the cache run and the stable start
+- Documents: the real-service checks of the unverified items, [real-README.md](reviews/unverified-20261208/real-README.md), 0.13 USD of the 2 USD approved: 14 items covered, among them search by meaning on two embedding services, a real model writing Mermaid and formulas and reading past the start of a long result; found: reasons that show internal labels (F1), a traditional "標題：" kept in titles (F2), an unknown model read as an invalid response on DeepSeek and GLM (F3), weak keyword matches above a strong meaning match (F7); STATUS.md drops what was covered
+- Try: nothing on screen changed
+- Not verified: anything over Messages, the cache points and reply quality, since the relay's and Anthropic's keys are refused (F10); the English prompts; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.10 · 2026-12-11
+
+- Added `scripts/release.sh`: from a clean tree at the commit tagged `v<version>`, it builds `Mindweave-<version>-macos-arm64.zip` (macOS 15 or later, signed with the self-signed certificate it makes once, not notarized), `Mindweave-<version>-windows-x64.zip` (not signed) and `SHA256SUMS.txt`, then checks both again; it prints the `gh release create … --draft` command and does not run it ([run-guide.md](design/run-guide.md), "Release downloads")
+- Changed the erase-all dialog's note: it names copies that other programs or scripts keep, not the daily build's script, since the text ships in release builds
+- Try: `scripts/release.sh build --unsigned --version 0.9.10`, which builds both zips from any commit, signed ad hoc and named as not for release
+- Not verified: a signed build, which needs `scripts/release.sh signing` first; the Windows zip on Windows hardware; whether saved keys are asked for again after an update without an Apple team ID; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.9 · 2026-12-11
+
+- Changed the source package (`scripts/package-source.sh`): it carries only `src/`, `tests/`, the build files, README, the licences and four documents (requirements, architecture, philosophy, the run guide); the rest of `docs/`, `scripts/` and `prototypes/` stay out by a few broad rules, so a new review batch or script needs no line in `.gitattributes`
+- Try: `scripts/package-source.sh`; the zip holds 1,298 files under `src/`, `tests/`, four documents and the build files
+- Not verified: Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`, not from this change); building the app from the unpacked package
+
 ## 0.9.8 · 2026-12-11
 
 - Added `RealLocalServerTests`, opt-in checks against a model server on this computer (category `RealApi`, gated to a local address)

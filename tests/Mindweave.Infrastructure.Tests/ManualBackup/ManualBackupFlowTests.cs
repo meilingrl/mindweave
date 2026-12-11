@@ -27,14 +27,13 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.ManualBackup.ManualBackupFlow;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
 
 /// <summary>Saving a manual backup through the real stores and the file (docs/design/sharing-backup.md §8, scenarios 1 to 3).</summary>
 public sealed partial class ManualBackupFlowTests : IDisposable
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 27, 9, 0, 0, TimeSpan.Zero);
-
     /// <summary>The connection's name, address and key are planted; the model's name is in the copy, as text.</summary>
     private static readonly ModelSettingsInput ToolModel = new(
         "PLANTEDCONNECTION", "https://planted-service.example/v1", "backup-model-1", "sk-PLANTEDKEY",
@@ -77,22 +76,22 @@ public sealed partial class ManualBackupFlowTests : IDisposable
         await ChatHarness.UntilAsync(async () => (await h.Store.GetAsync(root, Ct))?.Title == "Root title");
 
         // An answer tried again: both attempts travel.
-        var replaced = await AskAsync(h, root, "A second question?", "The first attempt, replaced");
+        var replaced = await h.AskAsync(root, "A second question?", "The first attempt, replaced");
         h.Client.Reply("The second attempt, which stands.");
         var retried = await h.Conversations.RetryAsync(root, replaced.Id, Ct);
         await h.WaitForAnswerAsync(retried.Answer!.Value);
 
         // A branch, archived.
-        var branch = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "standing answer"), Ct)).Child;
-        await AskAsync(h, branch, "The branch question?", "The branch answer.");
+        var branch = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "standing answer"), Ct)).Child;
+        await h.AskAsync(branch, "The branch question?", "The branch answer.");
         await h.Archive.ArchiveAsync(branch, Now, Ct);
 
         // A summary with an older version, the current one and a candidate.
-        await SummarizeAsync(h, root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
+        await h.SummarizeAsync(root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
         var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node;
-        await SummarizeAsync(h, root, "Title: The current title\nShort name: Trains\n\nThe current body");
+        await h.SummarizeAsync(root, "Title: The current title\nShort name: Trains\n\nThe current body");
         await h.SummaryService.AdoptAsync(node.Id, (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Pending!.Value, Ct);
-        await SummarizeAsync(h, root, "Title: PLANTEDCANDIDATE title\nShort name: PLANTEDCANDIDATENAME\n\nPLANTEDCANDIDATE body");
+        await h.SummarizeAsync(root, "Title: PLANTEDCANDIDATE title\nShort name: PLANTEDCANDIDATENAME\n\nPLANTEDCANDIDATE body");
 
         // What stays home: a draft, a recommendation, and a whole workspace left unticked.
         await h.ReadingStore.SaveDraftAsync(root, ViewerSlotKey.Primary, "PLANTEDDRAFT text", Now, Ct);
@@ -320,39 +319,6 @@ public sealed partial class ManualBackupFlowTests : IDisposable
         }
     }
 
-    /// <summary>The app's manual backups as the harness wires them, on a clock that stands still, so two copies can be compared.</summary>
-    internal static ManualBackupService Backups(ChatHarness h) => h.Create<ManualBackupService>(new FixedTime(Now));
-
-    /// <summary>As <see cref="Backups(ChatHarness)"/>, with <paramref name="readBack"/> in place of the app's own read-back of the written package.</summary>
-    internal static ManualBackupService Backups(ChatHarness h, Func<string, CancellationToken, Task<ManualBackupReading>> readBack) =>
-        h.Create<ManualBackupService>(new ManualBackupPackage(h.Blobs, h.Get<IExportFileWriter>(), h.Get<ISharePageWriter>()) { ReadBack = readBack }, new FixedTime(Now));
-
-    internal static Dictionary<string, byte[]> Entries(string path)
-    {
-        using var zip = ZipFile.OpenRead(path);
-        return zip.Entries.ToDictionary(e => e.FullName, e =>
-        {
-            using var stream = e.Open();
-            using var bytes = new MemoryStream();
-            stream.CopyTo(bytes);
-            return bytes.ToArray();
-        });
-    }
-
-    private static async Task<Message> AskAsync(ChatHarness h, ConversationId id, string question, string reply)
-    {
-        h.Client.Reply(reply);
-        return await h.AskAsync(id, question);
-    }
-
-    private static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
-    }
-
     [GeneratedRegex(@"^(manifest\.json|index\.html|workspaces/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(document\.json|index\.html)|originals/[0-9a-f]{64})$")]
     private static partial Regex EntryName();
 
@@ -364,10 +330,5 @@ public sealed partial class ManualBackupFlowTests : IDisposable
     private sealed class AtOnce<T>(Action<T> report) : IProgress<T>
     {
         public void Report(T value) => report(value);
-    }
-
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

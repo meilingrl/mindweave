@@ -19,7 +19,7 @@ using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 using static Mindweave.Desktop.Tests.UiTree;
 using ConversationId = Mindweave.Core.Conversations.ConversationId;
-using Scene = Mindweave.Desktop.Tests.WorkspaceNewsHintTests.Scene;
+using Scene = Mindweave.Desktop.Tests.NewsHintScene;
 
 namespace Mindweave.Desktop.Tests;
 

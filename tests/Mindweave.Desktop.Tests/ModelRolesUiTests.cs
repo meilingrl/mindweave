@@ -27,16 +27,6 @@ public class ModelRolesUiTests
 
     private static ModelSettingsService Models(DesktopHarness app) => app.Services.GetRequiredService<ModelSettingsService>();
 
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        await settings.Model.Loaded;
-        await settings.Connections!.Loaded;
-        return settings;
-    }
-
     /// <summary>Scenario 5: the local entry lists the server's models without a key and saves without one.</summary>
     [AvaloniaFact]
     public async Task The_local_server_entry_lists_its_models_without_a_key_and_reads_what_a_model_can_do()
@@ -48,7 +38,7 @@ public class ModelRolesUiTests
         app.Client.Describe = name => name == "llava:7b"
             ? new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ImageInput = true }, 8192)
             : null;
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
 
         await settings.Connections!.AddLocalServerCommand.ExecuteAsync(null);
@@ -83,7 +73,7 @@ public class ModelRolesUiTests
         app.ShellPage.Conversations.NewCommand.Execute(null);
         var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
         await draft.ModelNote!.Checked;
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
 
         Assert.False(draft.ModelNote.IsShown);
         Assert.Null(settings.Model.Status);
@@ -98,7 +88,7 @@ public class ModelRolesUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var local = await Models(app).SaveAsync(new ModelSettingsInput("Ollama", Local, "qwen3:8b", null), ModelTarget.NewConnection, CancellationToken.None);
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var list = settings.Connections!;
 
         Assert.Equal([UiText.BackgroundModelSame, "fake-model · fake", "qwen3:8b · Ollama"], list.BackgroundChoices.Select(c => c.Label));
@@ -123,7 +113,7 @@ public class ModelRolesUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 760);
         await app.StartWithWorkspaceAsync("火车");
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         window.UpdateLayout();
         var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
 
@@ -167,7 +157,7 @@ public class ModelRolesUiTests
             await Models(app).SetBackgroundAsync(local.ModelConfigId, CancellationToken.None);
             app.Client.Models = ["qwen3:8b", "llava:7b", "deepseek-r1:14b"];
             app.Client.Describe = _ => new ModelDetails(ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true, ReasoningOutput = true }, 4096);
-            var settings = await OpenSettingsAsync(app);
+            var settings = await app.OpenModelSettingsAsync();
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
             var scroller = Find<ScrollViewer>(view, "Scroller");
 
@@ -186,7 +176,7 @@ public class ModelRolesUiTests
             {
                 var first = fresh.ShowWindow(1100, 760, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
                 await fresh.StartWithWorkspaceAsync(language == UiLanguage.English ? "Railways" : "火车");
-                await OpenSettingsAsync(fresh);
+                await fresh.OpenModelSettingsAsync();
                 var firstView = first.GetVisualDescendants().OfType<SettingsHomeView>().Single();
                 var firstScroller = Find<ScrollViewer>(firstView, "Scroller");
                 first.UpdateLayout();

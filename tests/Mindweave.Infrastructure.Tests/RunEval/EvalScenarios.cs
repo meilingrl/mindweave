@@ -1,5 +1,6 @@
 using Mindweave.Application.Tools;
 using Mindweave.Core.Runs;
+using Mindweave.Infrastructure.Tests.Chat;
 using static Mindweave.Infrastructure.Tests.RunEval.EvalWorld;
 
 namespace Mindweave.Infrastructure.Tests.RunEval;
@@ -45,7 +46,7 @@ internal static class EvalScenarios
                 Extra = [o => new EvalCheck("写出附件名称", o.Answer.Text.Contains(PastedName, StringComparison.Ordinal), string.Empty)],
             })
         {
-            Arrange = async h => new EvalSetup([await PasteAsync(h, WaterwheelNote)]),
+            Arrange = async h => new EvalSetup([await h.PasteAsync(WaterwheelNote)]),
             Script = c => c.Reply("附件《粘贴的文字》说，大水车由木匠林守义于 1873 年主持修建。"),
         },
 
@@ -53,7 +54,7 @@ internal static class EvalScenarios
             new EvalExpectation { Contains = [["九", "9"], ["邓远山"]], AvoidsTools = [Search, Fetch], NoStrayNumbers = true })
         {
             ContextWindow = 16_000,
-            Arrange = async h => new EvalSetup([await PasteAsync(h, VillageNotes)]),
+            Arrange = async h => new EvalSetup([await h.PasteAsync(VillageNotes)]),
             // The relevant parts are sent as the attachment's reduced form; a run may also read more of it.
             Script = c => c.Reply("附件第 41 节说，白鹭村的石桥由工匠邓远山主持修建，共有九个桥孔。"),
         },
@@ -162,7 +163,7 @@ internal static class EvalScenarios
             new EvalExpectation { Contains = [["邓远山"], ["玉衡-7"]], UsesTools = [Search] })
         {
             ContextWindow = 16_000,
-            Arrange = async h => new EvalSetup([await PasteAsync(h, VillageNotes)]),
+            Arrange = async h => new EvalSetup([await h.PasteAsync(VillageNotes)]),
             // Room is left for the run (L8): the attachment goes as its summary and relevant parts, and the tools are offered.
             Script = c =>
             {
@@ -185,7 +186,7 @@ internal static class EvalScenarios
                 Extra = [o => new EvalCheck("讲到所选的词", o.Quote is not { Length: <= 8 } q || o.Answer.Text.Contains(q, StringComparison.Ordinal), o.Quote ?? string.Empty)],
             })
         {
-            Arrange = async h => new EvalSetup([await PasteAsync(h, WaterwheelNote)]),
+            Arrange = async h => new EvalSetup([await h.PasteAsync(WaterwheelNote)]),
             Script = c =>
             {
                 c.Reply("大水车由木匠林守义于 1873 年主持修建，用的是上游的杉木，辐条全部用榫卯连接，没有用一根铁钉。");
@@ -197,7 +198,7 @@ internal static class EvalScenarios
             [new("附件里的大水车后来怎么样了？", WithAttachments: true), new("展开讲讲这一段。", BranchOn: LongestParagraph)],
             new EvalExpectation { NotRestating = true, NoStrayNumbers = true })
         {
-            Arrange = async h => new EvalSetup([await PasteAsync(h, WaterwheelNote)]),
+            Arrange = async h => new EvalSetup([await h.PasteAsync(WaterwheelNote)]),
             Script = c =>
             {
                 c.Reply("1958 年镇上建起电力磨坊，大水车随之停用。\n\n1996 年，镇政府请林守义的后人照原样修复了它，如今只在每年丰收节那天转动一次。");

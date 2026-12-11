@@ -1,0 +1,130 @@
+=== step step02, profile default, filter RealConversationProbe, protocol from profile, 2026-12-09T11:49:47Z, exit 1, 91 s
+--- report lines
+[deepseek-flash] extend, summary dot: 3 added, problem  ; 无砟轨道在桥梁与路基过渡段如何控制沉降差？ [无砟轨道] (衔接刚度突变是病害关键。) | 沥青砂浆调整层老化后怎样影响轨道几何？ [无砟轨道] (材料耐久性决定维修周期。) | 无砟轨道道岔区温度裂缝如何监测和修补？ [无砟轨道] (道岔区受力复杂易开裂。)
+[deepseek-flash] extend, recap dot: 3 added, problem  ; 锅炉水位计如何防止缺水事故？ [蒸汽机车的锅炉] (关联锅炉安全运行) | 蒸汽机车的火管如何定期除垢？ [蒸汽机车的锅炉] (关系传热效率与寿命) | 锅炉蒸汽怎样驱动活塞产生牵引力？ [蒸汽机车的锅炉] (连接热能与机车动力)
+[deepseek-flash] USAGE conversation, extend: requests 2, in 554, out 1250, cache read 128, cache written 0, unreported 0; completed 2
+[deepseek-flash] recap: key points sent with the question True; answer '按工作区的会话要点，你定的是 **237 毫米**。  需要说明的是：这个数字来自应用自动生成的会话摘要（摘要里同时提到轨道板下面铺沥青砂浆调整层），但我刚检索了你的其他会话，用“轨道板”“无砟轨道”“轨道板厚度”等词都没找到原始讨论，所以没法回到当时的对话去核对。如果 237 毫米是你在其他渠道（比如设计文件、会议记…'
+[deepseek-flash] USAGE conversation, recap: requests 4, in 5158, out 537, cache read 3712, cache written 0, unreported 0; completed 4
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:02.60]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:04.87]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:05.74]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:12.33]     Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them [FAIL]
+[xUnit.net 00:00:12.33]       Failed: Network The SSL connection could not be established, see inner exception.
+[xUnit.net 00:00:12.33]       Stack Trace:
+[xUnit.net 00:00:12.34]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealProbe.cs(82,0): at Mindweave.Infrastructure.Tests.Chat.RealProbe.AskAsync(ChatHarness h, Nullable`1 conversation, String question, Boolean mustComplete)
+[xUnit.net 00:00:12.34]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(51,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them()
+[xUnit.net 00:00:12.34]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(56,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them()
+[xUnit.net 00:00:12.34]         --- End of stack trace from previous location ---
+  Failed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them [6 s]
+  Error Message:
+   Failed: Network The SSL connection could not be established, see inner exception.
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealProbe.AskAsync(ChatHarness h, Nullable`1 conversation, String question, Boolean mustComplete) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealProbe.cs:line 82
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 51
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 56
+--- End of stack trace from previous location ---
+  Passed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Extend_a_dot_with_a_summary_and_a_dot_with_a_recap [33 s]
+[xUnit.net 00:00:56.00]     Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary [FAIL]
+[xUnit.net 00:00:56.03]       System.TimeoutException : Condition not reached within 5000 ms: async () =>
+[xUnit.net 00:00:56.04]                   await h.SummaryService.LatestTaskAsync(conversation, Ct) is { State: GenerationTaskState.Completed } s && s.Id == outcome.Task (ChatFlow.cs:53).
+[xUnit.net 00:00:56.07]       Stack Trace:
+[xUnit.net 00:00:56.07]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/ChatHarness.cs(432,0): at Mindweave.Infrastructure.Tests.Chat.ChatHarness.UntilAsync(Func`1 condition, Int32 timeoutMs, String expression, String file, Int32 line)
+[xUnit.net 00:00:56.08]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/ChatFlow.cs(53,0): at Mindweave.Infrastructure.Tests.Chat.ChatFlow.SummarizeAsync(ChatHarness h, ConversationId conversation)
+[xUnit.net 00:00:56.08]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(106,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary()
+[xUnit.net 00:00:56.08]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(116,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary()
+[xUnit.net 00:00:56.08]         --- End of stack trace from previous location ---
+  Failed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary [9 s]
+  Error Message:
+   System.TimeoutException : Condition not reached within 5000 ms: async () =>
+            await h.SummaryService.LatestTaskAsync(conversation, Ct) is { State: GenerationTaskState.Completed } s && s.Id == outcome.Task (ChatFlow.cs:53).
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.ChatHarness.UntilAsync(Func`1 condition, Int32 timeoutMs, String expression, String file, Int32 line) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/ChatHarness.cs:line 432
+   at Mindweave.Infrastructure.Tests.Chat.ChatFlow.SummarizeAsync(ChatHarness h, ConversationId conversation) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/ChatFlow.cs:line 53
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 106
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 116
+--- End of stack trace from previous location ---
+[xUnit.net 00:01:02.79]     Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns [FAIL]
+[xUnit.net 00:01:02.79]       Failed: Network The SSL connection could not be established, see inner exception.
+[xUnit.net 00:01:02.80]       Stack Trace:
+[xUnit.net 00:01:02.80]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealProbe.cs(82,0): at Mindweave.Infrastructure.Tests.Chat.RealProbe.AskAsync(ChatHarness h, Nullable`1 conversation, String question, Boolean mustComplete)
+[xUnit.net 00:01:02.80]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(64,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns()
+[xUnit.net 00:01:02.80]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs(72,0): at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns()
+[xUnit.net 00:01:02.80]         --- End of stack trace from previous location ---
+  Failed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns [6 s]
+  Error Message:
+   Failed: Network The SSL connection could not be established, see inner exception.
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealProbe.AskAsync(ChatHarness h, Nullable`1 conversation, String question, Boolean mustComplete) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealProbe.cs:line 82
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 64
+   at Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealConversationProbe.cs:line 72
+--- End of stack trace from previous location ---
+[xUnit.net 00:01:15.69]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Recap_key_points_of_another_conversation_reach_the_answer [12 s]
+Test Run Failed.
+Total tests: 5
+     Passed: 2
+     Failed: 3
+ Total time: 1.2857 Minutes
+
+=== step step02, profile default, filter RealConversationProbe.Import, protocol from profile, 2026-12-09T11:52:08Z, exit 0, 45 s
+--- report lines
+[deepseek-flash] import: continued in its own conversation True; answer '琥珀，三岁。'
+[deepseek-flash] USAGE conversation, import: requests 1, in 963, out 37, cache read 640, cache written 0, unreported 0; completed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:03.48]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:09.81]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:12.80]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:23.45]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Import_a_question_after_received_turns_uses_them [9 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 25.3096 Seconds
+
+=== step step02, profile default, filter RealConversationProbe.New_branch, protocol from profile, 2026-12-09T11:52:44Z, exit 0, 35 s
+--- report lines
+[deepseek-flash] new branch: answer 'QX-2209'
+[deepseek-flash] USAGE conversation, new branch: requests 4, in 1320, out 364, cache read 640, cache written 0, unreported 0; completed 4
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:01.70]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:08.35]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:09.14]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:19.20]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.New_branch_a_question_uses_the_parents_turns [9 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 20.8247 Seconds
+
+=== step step02, profile default, filter RealConversationProbe.Personal_note, protocol from profile, 2026-12-09T11:53:29Z, exit 0, 44 s
+--- report lines
+[deepseek-flash] note: answer traditional 49 / simplified 0 '蒸汽機車的鍋爐是一個密閉的大容器，內部裝水；燃料在火箱中燃燒，產生高溫火焰與熱氣。這些熱氣會流經鍋爐內的一排排火管，把熱量傳給管外的水，使水沸騰變成高壓蒸汽。高…'; summary traditional 98 / simplified 0, title '標題：蒸汽機車鍋爐動力原理', body '這次了解到蒸汽機車鍋爐如何把燃料的熱量轉為蒸汽壓力，再經汽缸與活塞推動車輪；整體是能量形式逐步轉換的過程。  ## 問題背景 - 問題是蒸汽機車的鍋爐怎樣產生動…'
+[deepseek-flash] USAGE conversation, personal note: requests 3, in 960, out 1341, cache read 256, cache written 0, unreported 0; completed 3
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:01.45]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:06.40]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:07.23]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:23.12]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealConversationProbe.Personal_note_traditional_characters_in_the_answer_and_the_summary [15 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 25.1267 Seconds
+

@@ -19,9 +19,10 @@ namespace Mindweave.Desktop.Tests;
 /// Trial (prototypes/passage-search): two directions for the user's search by meaning (design ask-anywhere.md §7, first
 /// increment step 2), drawn over the real network page with fixed passages. A: the results take the details' place on the
 /// right. B: the results drop down under the search box. Each in the results, the moment while meaning is still searched,
-/// and when search by meaning was not available. Returns at once unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set.
+/// and when search by meaning was not available. Skipped unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set
+/// (<c>--filter Category=Gallery</c>).
 /// </summary>
-[Trait("Category", "Trial")]
+[Trait("Category", "Gallery")]
 [Collection(Text.LanguageTests.Name)]
 public class PassageSearchShots
 {
@@ -60,10 +61,7 @@ public class PassageSearchShots
     [MemberData(nameof(Looks))]
     public async Task Render_both_directions(string theme, UiLanguage language)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")), "Set MINDWEAVE_SCREENSHOT_DIR to render these shots.");
 
         var before = CurrentLanguage.Value;
         CurrentLanguage.Set(language);

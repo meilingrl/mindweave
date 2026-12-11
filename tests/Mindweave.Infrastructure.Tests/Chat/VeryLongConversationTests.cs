@@ -16,9 +16,6 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// </summary>
 public class VeryLongConversationTests(ITestOutputHelper output)
 {
-    /// <summary>About 1,000 estimated tokens.</summary>
-    private static readonly string LongAnswer = new('史', 1_000);
-
     /// <summary>A context summary as long as the prompt allows (600 characters).</summary>
     private static readonly string FullContextSummary = new('要', 600);
 
@@ -30,8 +27,8 @@ public class VeryLongConversationTests(ITestOutputHelper output)
     [InlineData(12_000)]
     public async Task A_conversation_of_60000_tokens_is_summarized_on_a_small_window(int capacity)
     {
-        await using var h = await ChatHarness.StartAsync();
-        var conversation = await LongConversationAsync(h, turns: 60);
+        var (h, conversation) = await LongConversation.StartAsync();
+        await using var harness = h;
         await SetCapacityAsync(h, capacity);
         var before = h.Client.Requests.Count;
 
@@ -48,8 +45,8 @@ public class VeryLongConversationTests(ITestOutputHelper output)
     [InlineData(12_000)]
     public async Task A_conversation_of_60000_tokens_can_be_continued_on_a_small_window(int capacity)
     {
-        await using var h = await ChatHarness.StartAsync();
-        var conversation = await LongConversationAsync(h, turns: 60);
+        var (h, conversation) = await LongConversation.StartAsync();
+        await using var harness = h;
         await SetCapacityAsync(h, capacity);
         var before = h.Client.Requests.Count;
 
@@ -60,8 +57,22 @@ public class VeryLongConversationTests(ITestOutputHelper output)
         Assert.All(h.Client.Requests.Skip(before), r => Assert.True(Fits(r), Size(r)));
     }
 
+    /// <summary>
+    /// The conversation of 60 turns written once on the default capacity and copied for each row: each row then stores
+    /// context summaries for its own capacity in its own copy.
+    /// </summary>
+    private static readonly SeededFolder<ConversationId> LongConversation = new("a conversation of 60 turns", async (h, _) =>
+    {
+        EnqueueFullContextSummaries(h);
+        var conversation = await h.LongConversationAsync(turns: 60);
+        await h.SettleAsync(conversation);
+        return conversation;
+    });
+
+    /// <summary>The capacity set, and every context summary the step asks for as long as allowed.</summary>
     private static async Task SetCapacityAsync(ChatHarness h, int capacity)
     {
+        EnqueueFullContextSummaries(h);
         var settings = (await h.Models.GetActiveSnapshotAsync(Ct))!;
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", settings.Model, null, capacity), Ct);
     }
@@ -76,23 +87,13 @@ public class VeryLongConversationTests(ITestOutputHelper output)
     private static string Size(ChatRequest r) =>
         $"{TokenEstimator.Request(r.Turns.Select(t => t.Content))} + {r.Model.MaxOutputTokens} over {r.Model.Capabilities.ContextWindowTokens}";
 
-    /// <summary>Written on the default capacity, every context summary as long as allowed.</summary>
-    private static async Task<ConversationId> LongConversationAsync(ChatHarness h, int turns)
+    private static void EnqueueFullContextSummaries(ChatHarness h)
     {
         for (var i = 0; i < 400; i++)
         {
             h.Client.ContextSummaries.Replies.Enqueue(FullContextSummary);
         }
-
-        h.Client.Reply(LongAnswer);
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
-        await h.WaitForAnswerAsync(sent.Answer!.Value);
-        for (var i = 1; i < turns; i++)
-        {
-            h.Client.Reply(LongAnswer);
-            await h.AskAsync(sent.Conversation, $"问题 {i}");
-        }
-
-        return sent.Conversation;
     }
+
+    /// <summary>Written on the default capacity, every context summary as long as allowed.</summary>
 }

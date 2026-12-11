@@ -43,7 +43,7 @@ public class StoragePauseUiTests
         await page.Composer.SendCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].Body == "第二个回答");
         var database = app.Services.GetRequiredService<SqliteDatabase>();
-        await FillDiskAsync(database);
+        await DiskScenario.FillDiskAsync(database);
         var tail = new string('a', 70_000);
         held.Finish(tail);
 
@@ -87,7 +87,7 @@ public class StoragePauseUiTests
         Assert.Equal("暂停时写下的问题", page.Composer.Text);
 
         // Space returns: the kept answer is written, and everything comes back without a restart.
-        await FreeDiskAsync(database);
+        await DiskScenario.FreeDiskAsync(database);
         await UiWait.UntilAsync(() => !page.IsStorageBlocked, timeoutMs: 15_000);
         window.UpdateLayout();
         Assert.False(notice.IsEffectivelyVisible);
@@ -154,24 +154,6 @@ public class StoragePauseUiTests
         window.UpdateLayout();
         return page;
     }
-
-    /// <summary>A real full disk on the writer connection: the file may not grow by a single page from now on.</summary>
-    internal static Task FillDiskAsync(SqliteDatabase database) =>
-        database.WriteAsync(
-            (c, t) =>
-            {
-                if (c.Scalar<long>(t, "PRAGMA freelist_count;") is var free and > 0)
-                {
-                    c.Execute(t, $"INSERT OR REPLACE INTO app_state (key, value) VALUES ('test-filler', hex(zeroblob({free * 4096 / 2})));");
-                }
-
-                var pages = c.Scalar<long>(t, "PRAGMA page_count;");
-                return c.Scalar<long>(t, $"PRAGMA max_page_count = {pages};");
-            },
-            CancellationToken.None);
-
-    internal static Task FreeDiskAsync(SqliteDatabase database) =>
-        database.WriteAsync((c, t) => c.Scalar<long>(t, "PRAGMA max_page_count = 4294967294;"), CancellationToken.None);
 
     private static void Select(Window window, AnswerView answer, string quote)
     {

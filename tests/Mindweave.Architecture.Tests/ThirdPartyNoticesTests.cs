@@ -6,7 +6,7 @@ namespace Mindweave.Architecture.Tests;
 /// </summary>
 public class ThirdPartyNoticesTests
 {
-    private static string Notices() => File.ReadAllText(Path.Combine(LayeringTests.RepositoryRoot(), "THIRD-PARTY-NOTICES.txt"));
+    private static string Notices() => File.ReadAllText(Path.Combine(Repository.Root(), "THIRD-PARTY-NOTICES.txt"));
 
     private static string[] Sections() => Notices().Split("\n\n" + new string('=', 100) + "\n\n");
 
@@ -27,7 +27,7 @@ public class ThirdPartyNoticesTests
     [Fact]
     public void Every_restored_package_has_a_section_at_its_version()
     {
-        var assets = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop", "obj", "project.assets.json");
+        var assets = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop", "obj", "project.assets.json");
         if (!File.Exists(assets))
         {
             return; // the source package before a restore

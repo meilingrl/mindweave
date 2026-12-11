@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -6,7 +5,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
-using Mindweave.Application.Conversations;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.Storage;
@@ -40,8 +38,8 @@ public class RecommendedQuestionsUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         var input = Input(view);
 
         // Three questions under the input, each a button with what it is; the first two say what they extend.
@@ -95,8 +93,8 @@ public class RecommendedQuestionsUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         var input = Input(view);
 
         UiInput.Click(window, QuestionButtons(view)[1]);
@@ -132,10 +130,10 @@ public class RecommendedQuestionsUiTests
 
         // Edited or not, the conversation remembers the recommendation and its basis (requirements §10.3.5).
         var made = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage).Id;
-        Assert.Equal((used.Id.ToString(), "question", used.Basis?.ToString()), await StartingAsync(app, made));
+        Assert.Equal((used.Id.ToString(), "question", used.Basis?.ToString()), await RecommendationScenario.StartingAsync(app, made));
 
         // Next time: the two left, the first the placeholder.
-        var (again, againView) = await OpenAsync(app, window);
+        var (again, againView) = await RecommendationScenario.OpenAsync(app, window);
         Assert.Equal([First, Second], again.Recommendations.Select(r => r.Question));
         Assert.Equal(First, Input(againView).Offered);
         window.Close();
@@ -146,8 +144,8 @@ public class RecommendedQuestionsUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
 
         UiInput.Click(window, QuestionButtons(view)[0]);
         Assert.Equal(First, page.Composer.Text);
@@ -158,7 +156,7 @@ public class RecommendedQuestionsUiTests
         await page.Marking;
 
         var made = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage).Id;
-        Assert.Equal(((string?)null, (string?)null, (string?)null), await StartingAsync(app, made));
+        Assert.Equal(((string?)null, (string?)null, (string?)null), await RecommendationScenario.StartingAsync(app, made));
         var rows = await Store(app).ListAsync(app.Workbench.CurrentWorkspace!.Id, RecommendationKind.Question, CancellationToken.None);
         Assert.Equal(RecommendationState.Pending, rows.Single(r => r.Question == First).State);
         window.Close();
@@ -169,8 +167,8 @@ public class RecommendedQuestionsUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         var input = Input(view);
 
         // 不感兴趣 from the keyboard: gone, remembered, and the focus moves to the question now in its place.
@@ -228,7 +226,7 @@ public class RecommendedQuestionsUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
 
         // Nothing yet, nothing said while the background is about to look (自动准备 on): the heading and 换一批 only.
         Assert.Empty(page.Recommendations);
@@ -282,7 +280,7 @@ public class RecommendedQuestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
         await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync((c, t) => c.Execute(t, "DELETE FROM app_state WHERE key = 'active_model_config_id';"), CancellationToken.None);
-        var (page, view) = await OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
         await app.Services.GetRequiredService<RecommendationService>().SettledAsync();
         await page.Reloaded;
@@ -311,7 +309,7 @@ public class RecommendedQuestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("空的");
         await app.ConfigureModelAsync();
-        var (page, view) = await OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         Assert.False(page.ShowsRecommendations);
         Assert.False(Find<StackPanel>(view, "RecommendationPanel").IsEffectivelyVisible);
         app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
@@ -335,7 +333,7 @@ public class RecommendedQuestionsUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 900);
-        await SeedAsync(app);
+        await RecommendationScenario.SeedAsync(app);
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
         await settings.Loaded;
@@ -362,7 +360,7 @@ public class RecommendedQuestionsUiTests
         Assert.True(await stored.GetNodesAsync(CancellationToken.None));
 
         // Off: 新探索 shows none, though some are kept, and the input offers nothing.
-        var (page, view) = await OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         Assert.False(page.ShowsRecommendations);
         Assert.False(Find<StackPanel>(view, "RecommendationPanel").IsEffectivelyVisible);
         Assert.Null(Input(view).Offered);
@@ -370,7 +368,7 @@ public class RecommendedQuestionsUiTests
         // Back on, with 自动准备 off: kept ones show; once they are gone, a line says how to get more.
         await stored.SetQuestionsAsync(true, CancellationToken.None);
         app.Workbench.GoBack();
-        (page, view) = await OpenAsync(app, window);
+        (page, view) = await RecommendationScenario.OpenAsync(app, window);
         Assert.Equal(3, page.Recommendations.Count);
         foreach (var left in new[] { 2, 1, 0 })
         {
@@ -400,8 +398,8 @@ public class RecommendedQuestionsUiTests
         // recommended questions off in 设置 left that page offering them, the placeholder included.
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 900);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         Assert.Equal(3, page.Recommendations.Count);
 
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
@@ -439,8 +437,8 @@ public class RecommendedQuestionsUiTests
         await using var app = DesktopHarness.Create(services =>
             services.AddSingleton<IRecommendationStore>(sp => store = new HeldRecommendationStore(new SqliteRecommendationStore(sp.GetRequiredService<SqliteDatabase>()))));
         var window = app.ShowWindow(1100, 900);
-        await SeedAsync(app);
-        var (page, view) = await OpenAsync(app, window);
+        await RecommendationScenario.SeedAsync(app);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         Assert.Equal(3, page.Recommendations.Count);
 
         // A reload reads the three, and is slow to land.
@@ -524,28 +522,6 @@ public class RecommendedQuestionsUiTests
             inner.SummaryOfAsync(conversation, bodyChars, cancellationToken);
     }
 
-    /// <summary>The network scenario's workspace with three questions made (by 换一批's request, as the fake answers it).</summary>
-    internal static async Task SeedAsync(DesktopHarness app)
-    {
-        await SummaryNetworkScenario.SeedAsync(app);
-        var outcome = await app.Services.GetRequiredService<IRecommendations>().RefreshQuestionsAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None);
-        Assert.Equal(new RecommendationOutcome(3), outcome);
-    }
-
-    internal static async Task<(NewConversationViewModel Page, NewConversationView View)> OpenAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var page = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        await page.Loaded;
-        window.UpdateLayout();
-        var view = window.GetVisualDescendants().OfType<NewConversationView>().Single();
-
-        // The page puts the focus in the input once it is loaded; waited for, so it does not move a focus set later.
-        await UiWait.UntilAsync(() => Input(view).IsFocused);
-        window.UpdateLayout();
-        return (page, view);
-    }
-
     private static GhostTextBox Input(NewConversationView view) => Find<GhostTextBox>(view, "Input");
 
     private static List<Button> QuestionButtons(NewConversationView view) =>
@@ -555,19 +531,6 @@ public class RecommendedQuestionsUiTests
         [.. view.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "IgnoreRecommendationButton")];
 
     private static IRecommendationStore Store(DesktopHarness app) => app.Services.GetRequiredService<IRecommendationStore>();
-
-    /// <summary>What the conversation remembers of the recommendation it was started from (requirements §10.3.5), or nulls.</summary>
-    internal static Task<(string? Recommendation, string? Kind, string? Basis)> StartingAsync(DesktopHarness app, Core.Conversations.ConversationId conversation) =>
-        app.Services.GetRequiredService<Infrastructure.Sqlite.SqliteDatabase>().ReadAsync(
-            c =>
-            {
-                using var command = c.Command(null, "SELECT recommendation_id, kind, basis_node_id FROM starting_recommendation WHERE conversation_id = $id;", ("$id", conversation.ToString()));
-                using var reader = command.ExecuteReader();
-                return reader.Read()
-                    ? (reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2))
-                    : ((string?)null, (string?)null, (string?)null);
-            },
-            CancellationToken.None);
 
     private static void Tab(Window window) => window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
 }

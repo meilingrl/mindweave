@@ -18,23 +18,13 @@ namespace Mindweave.Desktop.Tests;
 [Collection(Text.LanguageTests.Name)] // The gallery switches the language.
 public class MessagesConnectionUiTests
 {
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        await settings.Model.Loaded;
-        await settings.Connections!.Loaded;
-        return settings;
-    }
-
     [AvaloniaFact]
     public async Task The_anthropic_preset_speaks_messages_where_a_claude_model_reasons_and_caches()
     {
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
         Assert.Equal(ChatProtocol.ChatCompletions, form.Protocol);
@@ -70,7 +60,7 @@ public class MessagesConnectionUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         form.IsAdvancedOpen = true;
         Assert.False(form.ShowsCacheLifetime);
@@ -99,7 +89,7 @@ public class MessagesConnectionUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
 
@@ -148,7 +138,7 @@ public class MessagesConnectionUiTests
                     ModelCapabilities.DefaultsFor(ChatProtocol.Messages) with { ToolCalls = true, ImageInput = true, ReasoningOutput = true, PromptCaching = true })
                 { Protocol = ChatProtocol.Messages },
                 CancellationToken.None);
-            await OpenSettingsAsync(app);
+            await app.OpenModelSettingsAsync();
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
             var scroller = Find<ScrollViewer>(view, "Scroller");
             window.UpdateLayout();

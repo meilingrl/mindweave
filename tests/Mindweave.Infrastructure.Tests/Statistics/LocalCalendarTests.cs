@@ -5,7 +5,7 @@ namespace Mindweave.Infrastructure.Tests.Statistics;
 /// <summary>Local days in an explicit zone (2026-11-12), the base of the statistics page's buckets.</summary>
 public class LocalCalendarTests
 {
-    private static readonly TimeZoneInfo Berlin = UsageStatisticsTests.Berlin;
+    private static readonly TimeZoneInfo Berlin = TestZones.Berlin;
 
     [Fact]
     public void A_day_starts_at_local_midnight_with_that_day_s_offset()

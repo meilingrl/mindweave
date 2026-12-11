@@ -1,0 +1,22 @@
+=== step step07, profile default, filter RealReadFurtherProbe, protocol from profile, 2026-12-09T13:31:57Z, exit 0, 34 s
+--- report lines
+[deepseek-flash] run 2: Complete ; calls 4: fetch_inspection_report({}), search_attachments({"query": "第 87 号设备 绝缘电阻"}), search_attachments({"resource": "01a25b00-80f1-70d8-82c0-fe3cdefd1f5a", "part":…), search_attachments({"resource": "01a25b00-80f1-70d8-82c0-fe3cdefd1f5a", "part":…); planted reading in the answer True; answer '第 87 号设备的绝缘电阻读数是 **4.73 兆欧** [2]。  报告中的原样记录是：  > 第 87 号设备：位于 D 区 10 号机柜，外观无异常，运行温度 32 摄氏度，振动值 7.3 毫米每秒，绝缘电阻 4.73 兆欧，接地良好，巡检员 李师傅签字确认，备注：按计划继…'
+[deepseek-flash] USAGE read further, run 2: requests 5, in 16844, out 996, cache read 9344, cache written 0, unreported 0; completed 5
+[deepseek-flash] run 1: Complete ; calls 4: fetch_inspection_report({}), search_attachments({"query": "第 87 号设备 绝缘电阻"}), search_attachments({"resource": "01a25b00-c493-7348-a196-42e723c023be", "part":…), search_attachments({"resource": "01a25b00-c493-7348-a196-42e723c023be", "part":…); planted reading in the answer True; answer '第 87 号设备（位于 D 区 10 号机柜）的绝缘电阻读数是 **4.73 兆欧** [2]。  这条记录的其他字段是：运行温度 32 摄氏度、振动值 7.3 毫米每秒、接地良好，巡检员李师傅签字确认，备注为“按计划继续观察” [2]。  **一点提醒：** 这个读数在数值上明…'
+[deepseek-flash] USAGE read further, run 1: requests 5, in 16371, out 793, cache read 10368, cache written 0, unreported 0; completed 5
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.34]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.76]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.86]   Starting:    Mindweave.Infrastructure.Tests
+  Passed Mindweave.Infrastructure.Tests.Chat.RealReadFurtherProbe.The_model_reads_past_the_start_of_a_long_result(run: 2) [16 s]
+[xUnit.net 00:00:33.02]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealReadFurtherProbe.The_model_reads_past_the_start_of_a_long_result(run: 1) [15 s]
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 33.2178 Seconds
+

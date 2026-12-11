@@ -18,9 +18,9 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>
 /// Trial helper for the details (direction A, the owner, 2026-12-05): the network's details with real-looking content (a long title and question, a
 /// recap with key points and four questions left open, a three-step source path, a content link), light and dark.
-/// Returns at once unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set.
+/// Skipped unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set (<c>--filter Category=Gallery</c>).
 /// </summary>
-[Trait("Category", "Trial")]
+[Trait("Category", "Gallery")]
 public class DetailsPanelShots
 {
     public static TheoryData<string> Themes => new() { "Light", "Dark" };
@@ -29,10 +29,7 @@ public class DetailsPanelShots
     [MemberData(nameof(Themes))]
     public async Task Render_the_details_with_rich_content(string theme)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")), "Set MINDWEAVE_SCREENSHOT_DIR to render these shots.");
 
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1280, 820, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);

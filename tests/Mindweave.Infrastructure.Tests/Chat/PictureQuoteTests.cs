@@ -1,6 +1,5 @@
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
-using Mindweave.Application.Import;
 using Mindweave.Application.Models;
 using Mindweave.Application.Quotes;
 using Mindweave.Application.Share;
@@ -8,10 +7,9 @@ using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Tests.Import;
 using Mindweave.Infrastructure.Tests.ManualBackup;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -170,12 +168,12 @@ public sealed class PictureQuoteTests : IDisposable
         // A manual backup carries each picture: the quotes arrive as they were, with their pictures.
         var path = Path.Combine(_dir, "a.mwbackup");
         var all = (await a.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         await using (var b = await ChatHarness.StartAsync())
         {
-            var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(path, Ct);
+            var read = await ManualBackupFlow.Importer(b).ReadAsync(path, Ct);
             Assert.Null(read.Refusal);
-            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
+            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct)).Status);
             var there = (await b.Store.GetMessagesAsync(sent.Conversation, Ct)).Single(m => m.Id == question.Id);
             Assert.Equal(question.Blocks, there.Blocks);
             foreach (var quote in there.Blocks.OfType<QuoteBlock>())
@@ -185,10 +183,10 @@ public sealed class PictureQuoteTests : IDisposable
         }
 
         // A shared file carries the recognized text, or says a picture was left out, and where each came from.
-        var source = await ImportContentFlowTests.Shares(a).ReadAsync(a.Workspace, Ct);
-        var document = await ShareContentFlowTests.Contents(a).BuildAsync("Rails", a.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), SharedParts.Day, "0.7.9", Ct);
+        var source = await Shares(a).ReadAsync(a.Workspace, Ct);
+        var document = await Contents(a).BuildAsync("Rails", a.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), SharedParts.Day, "0.7.9", Ct);
         var share = Path.Combine(_dir, "share.html");
-        await ImportContentFlowTests.Shares(a).SaveAsync(document, new ExportDestination("share.html", share, null), Ct);
+        await Shares(a).SaveAsync(document, new ExportDestination("share.html", share, null), Ct);
         var shared = (await new SharedFileReader().ReadAsync(share, Ct)).Document!.Conversations.Single().Content!.Messages.Single(m => m.Id == question.Id);
         Assert.Equal(["Standard gauge: 1435 mm", ExchangeJson.PictureLeftOut], shared.Quotes.Select(q => q.Text));
         Assert.All(shared.Quotes, q => Assert.Equal((Preview, (QuotePicture?)null), (q.From, q.Picture)));

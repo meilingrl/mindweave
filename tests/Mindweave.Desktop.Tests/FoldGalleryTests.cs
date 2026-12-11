@@ -38,22 +38,22 @@ public class FoldGalleryTests
             services.AddSingleton<IClock>(time);
         });
         var window = app.ShowWindow(900, 600, theme);
-        var seed = await GalleryTests.SeedAsync(app);
+        var seed = await Scenes.SeedAsync(app);
         await app.Services.GetRequiredService<Application.Preferences.INewsAlerts>().SetInWorkspaceAsync(false, CancellationToken.None);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var list = app.ShellPage.Conversations;
-        await GalleryTests.OpenConversationAsync(app, window, seed.FirstRailway);
+        await Scenes.OpenConversationAsync(app, window, seed.FirstRailway);
         app.Client.Reply("这是一个新的回答。");
         await conversations.AskAsync(seed.Cable, "缆绳多久换一次？", CancellationToken.None);
         await UiWait.UntilAsync(() => Item(list, seed.Cable).IsUnread);
         list.Fold(Item(list, seed.Rainhill), true);
         list.Fold(Item(list, seed.HighSpeed), true);
         Away(window);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Screenshots.Capture(window, "fold-1-rest");
 
         Hover(window, Row(window, seed.Root));
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Screenshots.Capture(window, "fold-2-hover-open-row");
 
         await TipAsync(window, seed.HighSpeed, "fold-3-tip-folded");
@@ -76,10 +76,10 @@ public class FoldGalleryTests
 
         // The open conversation inside a fold: the folded row carries its look.
         list.Fold(Item(list, seed.Root), false);
-        await GalleryTests.OpenConversationAsync(app, window, seed.Gauge);
+        await Scenes.OpenConversationAsync(app, window, seed.Gauge);
         list.Fold(Item(list, seed.Root), true);
         Away(window);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Screenshots.Capture(window, "fold-6-open-inside-fold");
         window.Close();
     }
@@ -89,11 +89,11 @@ public class FoldGalleryTests
         var chevron = Chevron(window, row);
         Hover(window, chevron);
         ToolTip.SetIsOpen(chevron, true);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
         Screenshots.Capture(window, name);
         ToolTip.SetIsOpen(chevron, false);
         Away(window);
-        await GalleryTests.SettleAsync(window);
+        await Scenes.SettleAsync(window);
     }
 
     private static ConversationItemViewModel Item(ConversationListViewModel list, ConversationId id) => list.Items.Single(i => i.Id == id);

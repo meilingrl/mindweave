@@ -252,8 +252,8 @@ public class MotionTests
         // The ring stands out on both themes' surfaces (non-text contrast ≥ 3:1).
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
-            Assert.True(Contrast(ThemeColour("FocusRing", theme), ThemeColour("WindowBackground", theme)) >= 3, theme.ToString());
-            Assert.True(Contrast(ThemeColour("FocusRing", theme), ThemeColour("SidebarBackground", theme)) >= 3, theme.ToString());
+            Assert.True(Colours.Contrast(ThemeColour("FocusRing", theme), ThemeColour("WindowBackground", theme)) >= 3, theme.ToString());
+            Assert.True(Colours.Contrast(ThemeColour("FocusRing", theme), ThemeColour("SidebarBackground", theme)) >= 3, theme.ToString());
         }
 
         window.Close();
@@ -428,12 +428,4 @@ public class MotionTests
 
     private static Color Colour(Control control, string key) =>
         Assert.IsAssignableFrom<ISolidColorBrush>(control.FindResource(control.ActualThemeVariant, key)).Color;
-
-    private static double Contrast(Color a, Color b)
-    {
-        static double Channel(byte c) => c / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
-        var (high, low) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
-        return (high + 0.05) / (low + 0.05);
-    }
 }

@@ -37,7 +37,7 @@ public partial class UiTextSourceTests
                     continue;
                 }
 
-                foreach (var text in Texts(args[0].Expression).Where(t => Chinese().IsMatch(t) && !SameInBoth.Contains(t)))
+                foreach (var text in Texts(args[0].Expression).Where(t => SourceSyntax.Chinese().IsMatch(t) && !SameInBoth.Contains(t)))
                 {
                     problems.Add($"{file}:{Line(call)} English argument has Chinese: {text}");
                 }
@@ -53,15 +53,15 @@ public partial class UiTextSourceTests
         var problems = new List<string>();
         foreach (var (file, root) in UiTextFiles())
         {
-            foreach (var token in root.DescendantTokens().Where(IsText))
+            foreach (var token in root.DescendantTokens().Where(SourceSyntax.IsText))
             {
                 var text = token.ValueText;
-                if (!Chinese().IsMatch(text) || SameInBoth.Contains(text))
+                if (!SourceSyntax.Chinese().IsMatch(text) || SameInBoth.Contains(text))
                 {
                     continue;
                 }
 
-                if (!IsInSecondArgumentOfT(token) && !ReadsChinese.Any(r => r.File == file && r.Member == ChineseTextTests.MemberOf(token)))
+                if (!IsInSecondArgumentOfT(token) && !ReadsChinese.Any(r => r.File == file && r.Member == SourceSyntax.MemberOf(token)))
                 {
                     problems.Add($"{file}:{token.GetLocation().GetLineSpan().StartLinePosition.Line + 1} Chinese outside T(english, chinese): {text}");
                 }
@@ -81,7 +81,7 @@ public partial class UiTextSourceTests
         var problems = new List<string>();
         foreach (var (file, root) in UiTextFiles())
         {
-            foreach (var token in root.DescendantTokens().Where(IsText))
+            foreach (var token in root.DescendantTokens().Where(SourceSyntax.IsText))
             {
                 if (EnglishWords().IsMatch(token.ValueText) && !token.Parent!.AncestorsAndSelf().OfType<InvocationExpressionSyntax>().Any(IsT))
                 {
@@ -97,9 +97,9 @@ public partial class UiTextSourceTests
     [Fact]
     public void T_and_BilingualText_take_English_first_across_src()
     {
-        var src = Path.Combine(LayeringTests.RepositoryRoot(), "src");
+        var src = Path.Combine(Repository.Root(), "src");
         var problems = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Where(IsSource))
+        foreach (var path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Where(SourceSyntax.IsSource))
         {
             var root = CSharpSyntaxTree.ParseText(File.ReadAllText(path), new CSharpParseOptions(LanguageVersion.Preview), path, cancellationToken: TestContext.Current.CancellationToken).GetRoot(TestContext.Current.CancellationToken);
             var pairs = root.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(IsT).Select(c => c.ArgumentList.Arguments)
@@ -108,12 +108,12 @@ public partial class UiTextSourceTests
                     .Where(c => c.ArgumentList is not null).Select(c => c.ArgumentList!.Arguments));
             foreach (var args in pairs.Where(a => a.Count == 2))
             {
-                if (Texts(args[0].Expression).Any(t => Chinese().IsMatch(t) && !SameInBoth.Contains(t)))
+                if (Texts(args[0].Expression).Any(t => SourceSyntax.Chinese().IsMatch(t) && !SameInBoth.Contains(t)))
                 {
                     problems.Add($"{Path.GetRelativePath(src, path)}:{Line(args[0])} Chinese in the English argument");
                 }
 
-                if (Texts(args[1].Expression).Any(EnglishWords().IsMatch) && !Texts(args[1].Expression).Any(t => Chinese().IsMatch(t)))
+                if (Texts(args[1].Expression).Any(EnglishWords().IsMatch) && !Texts(args[1].Expression).Any(t => SourceSyntax.Chinese().IsMatch(t)))
                 {
                     problems.Add($"{Path.GetRelativePath(src, path)}:{Line(args[1])} English in the Chinese argument");
                 }
@@ -169,9 +169,9 @@ public partial class UiTextSourceTests
     [Fact]
     public void No_static_value_keeps_interface_text()
     {
-        var desktop = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop");
+        var desktop = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop");
         var problems = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(desktop, "*.cs", SearchOption.AllDirectories).Where(IsSource))
+        foreach (var path in Directory.EnumerateFiles(desktop, "*.cs", SearchOption.AllDirectories).Where(SourceSyntax.IsSource))
         {
             var inUiText = Path.GetFileName(path).StartsWith("UiText", StringComparison.Ordinal);
             var root = CSharpSyntaxTree.ParseText(File.ReadAllText(path), new CSharpParseOptions(LanguageVersion.Preview), path, cancellationToken: TestContext.Current.CancellationToken).GetRoot(TestContext.Current.CancellationToken);
@@ -217,25 +217,25 @@ public partial class UiTextSourceTests
     [Fact]
     public void Desktop_has_no_Chinese_outside_UiText()
     {
-        var desktop = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop");
+        var desktop = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop");
         var text = Path.Combine(desktop, "Text") + Path.DirectorySeparatorChar;
         var problems = new List<string>();
         foreach (var path in Directory.EnumerateFiles(desktop, "*.cs", SearchOption.AllDirectories)
-                     .Where(p => !p.StartsWith(text, StringComparison.Ordinal) && IsSource(p)))
+                     .Where(p => !p.StartsWith(text, StringComparison.Ordinal) && SourceSyntax.IsSource(p)))
         {
             var root = CSharpSyntaxTree.ParseText(File.ReadAllText(path), new CSharpParseOptions(LanguageVersion.Preview), path, cancellationToken: TestContext.Current.CancellationToken).GetRoot(TestContext.Current.CancellationToken);
-            foreach (var token in root.DescendantTokens().Where(t => IsText(t) || t.IsKind(SyntaxKind.CharacterLiteralToken)).Where(t => Chinese().IsMatch(t.ValueText)))
+            foreach (var token in root.DescendantTokens().Where(t => SourceSyntax.IsText(t) || t.IsKind(SyntaxKind.CharacterLiteralToken)).Where(t => SourceSyntax.Chinese().IsMatch(t.ValueText)))
             {
                 problems.Add($"{Path.GetRelativePath(desktop, path)}:{token.GetLocation().GetLineSpan().StartLinePosition.Line + 1} {token.ValueText}");
             }
         }
 
-        foreach (var path in Directory.EnumerateFiles(desktop, "*.axaml", SearchOption.AllDirectories).Where(IsSource))
+        foreach (var path in Directory.EnumerateFiles(desktop, "*.axaml", SearchOption.AllDirectories).Where(SourceSyntax.IsSource))
         {
             var lines = XmlComment().Replace(File.ReadAllText(path), m => new string('\n', m.Value.Count(c => c == '\n'))).Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
-                if (Chinese().IsMatch(lines[i]))
+                if (SourceSyntax.Chinese().IsMatch(lines[i]))
                 {
                     problems.Add($"{Path.GetRelativePath(desktop, path)}:{i + 1} {lines[i].Trim()}");
                 }
@@ -245,16 +245,12 @@ public partial class UiTextSourceTests
         Assert.True(problems.Count == 0, string.Join('\n', problems));
     }
 
-    internal static bool IsSource(string path) =>
-        !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
-
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex XmlComment();
 
     private static IEnumerable<(string File, SyntaxNode Root)> UiTextFiles()
     {
-        var folder = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop", "Text");
+        var folder = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop", "Text");
         foreach (var path in Directory.EnumerateFiles(folder, "UiText*.cs").Order(StringComparer.Ordinal))
         {
             var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(path), new CSharpParseOptions(LanguageVersion.Preview), path, cancellationToken: TestContext.Current.CancellationToken);
@@ -290,17 +286,7 @@ public partial class UiTextSourceTests
     /// <summary>
     /// The literal text in an expression: string and character literals and the text parts of interpolated strings.
     /// </summary>
-    private static IEnumerable<string> Texts(SyntaxNode node) => node.DescendantTokens().Where(IsText).Select(t => t.ValueText);
-
-    internal static bool IsText(SyntaxToken token) =>
-        token.IsKind(SyntaxKind.StringLiteralToken) || token.IsKind(SyntaxKind.InterpolatedStringTextToken)
-        || token.IsKind(SyntaxKind.CharacterLiteralToken)
-        || token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
-        || token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken);
+    private static IEnumerable<string> Texts(SyntaxNode node) => node.DescendantTokens().Where(SourceSyntax.IsText).Select(t => t.ValueText);
 
     private static int Line(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-
-    /// <summary>Chinese characters and full-width punctuation.</summary>
-    [GeneratedRegex(@"[　-〿㐀-䶿一-鿿＀-￯]")]
-    internal static partial Regex Chinese();
 }

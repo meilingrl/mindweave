@@ -27,8 +27,6 @@ public class RunFlowTests
         "fake", "https://fake.example/v1", "fake-model", "sk-test",
         Capabilities: ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true });
 
-    private const string Material = "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明：瓦特改良了蒸汽机。\n\n第三段讲信号灯。";
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string Query(string q) => JsonSerializer.Serialize(new { query = q });
@@ -40,7 +38,7 @@ public class RunFlowTests
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"), "我先查一下附件。");
         h.Client.Reply("根据附件，瓦特改良了蒸汽机。");
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.Equal(MessageState.Complete, answer.State);
         Assert.Equal("我先查一下附件。\n\n根据附件，瓦特改良了蒸汽机。", answer.Text);
@@ -84,7 +82,7 @@ public class RunFlowTests
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机："));
         h.Client.Reply("好的。");
 
-        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         var result = answer.Blocks.OfType<ToolResultBlock>().Single();
         var stored = (await h.ResourceService.GetAsync(result.Resource!.Value, Ct))!;
@@ -96,7 +94,7 @@ public class RunFlowTests
     {
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.Reply("瓦特改良了蒸汽机。");
-        var (conversation, _) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (conversation, _) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         var usage = (await h.Conversations.GetContextUsageAsync(conversation, Ct))!;
 
@@ -112,7 +110,7 @@ public class RunFlowTests
     public async Task A_part_of_an_attachment_is_read_by_its_handle()
     {
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
-        var resource = await PasteAsync(h, Material);
+        var resource = await h.PasteAsync(ChatFlow.Material);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, JsonSerializer.Serialize(new { resource = resource.ToString(), part = 1 }));
         h.Client.Reply("读到了。");
 
@@ -151,7 +149,7 @@ public class RunFlowTests
     public async Task Without_declared_tool_calls_or_with_tools_turned_off_an_answer_is_a_single_request_as_before()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "问");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("问");
         Assert.Equal(MessageState.Complete, answer.State);
         Assert.False(Assert.Single(h.Client.Requests, FakeChatClient.IsAnswer).HasTools);
         Assert.Empty(await h.Runs.RunsAsync(conversation, Ct));
@@ -159,7 +157,7 @@ public class RunFlowTests
 
         await h.Models.SaveAsync(ToolModel, Ct);
         await h.ToolSettings.SetEnabledAsync(false, Ct);
-        var (second, _) = await AskWithAttachmentAsync(h, "再问");
+        var (second, _) = await h.AskWithAttachmentAsync("再问");
         Assert.All(h.Client.Requests.Where(FakeChatClient.IsAnswer), r => Assert.False(r.HasTools));
         Assert.Empty(await h.Runs.RunsAsync(second, Ct));
     }
@@ -182,7 +180,7 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.KeepCalling = (SearchAttachmentsTool.ToolName, Query("蒸汽机"));
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机？");
 
         var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
         Assert.Equal(RunLimits.Default.ModelRequests, requests.Count);
@@ -204,7 +202,7 @@ public class RunFlowTests
         h.Client.CallTools("", [.. Enumerable.Range(1, 5).Select(i => new ChatToolCall($"c{i}", SearchAttachmentsTool.ToolName, Query("蒸汽机")))]);
         h.Client.Reply("够了。");
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机？");
 
         Assert.Equal("够了。", answer.Text);
         var results = answer.Blocks.OfType<ToolResultBlock>().ToList();
@@ -224,7 +222,7 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel, runLimits: RunLimits.Default with { Tokens = 1 });
         h.Client.KeepCalling = (SearchAttachmentsTool.ToolName, Query("蒸汽机"));
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机？");
 
         var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
         Assert.Equal(2, requests.Count);
@@ -243,7 +241,7 @@ public class RunFlowTests
         h.Client.CallTool("delete_everything", "{}");
         h.Client.Reply("我直接回答。");
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "问");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("问");
 
         Assert.Equal((MessageState.Complete, "我直接回答。"), (answer.State, answer.Text));
         var results = answer.Blocks.OfType<ToolResultBlock>().ToList();
@@ -267,7 +265,7 @@ public class RunFlowTests
         }
 
         h.Client.Reply("算了。");
-        var (_, answer) = await AskWithAttachmentAsync(h, "问");
+        var (_, answer) = await h.AskWithAttachmentAsync("问");
 
         Assert.Equal(MessageState.Complete, answer.State);
         var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
@@ -301,7 +299,7 @@ public class RunFlowTests
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"), "先查。");
         var held = h.Client.Hold("查到了");
 
-        var resource = await PasteAsync(h, Material);
+        var resource = await h.PasteAsync(ChatFlow.Material);
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", [resource], null, Ct);
         await held.Started.Task.WaitAsync(Ct);
         await ChatHarness.UntilAsync(() => h.Conversations.Observe(sent.Answer!.Value)?.Snapshot().Text.EndsWith("查到了", StringComparison.Ordinal) == true);
@@ -402,7 +400,7 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         h.Client.Reply("第一次。");
-        var (conversation, first) = await AskWithAttachmentAsync(h, "蒸汽机？");
+        var (conversation, first) = await h.AskWithAttachmentAsync("蒸汽机？");
 
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         h.Client.Reply("第二次。");
@@ -425,7 +423,7 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"), "先查。");
         h.Client.Reply("瓦特。");
-        var (conversation, first) = await AskWithAttachmentAsync(h, "谁改良了蒸汽机？");
+        var (conversation, first) = await h.AskWithAttachmentAsync("谁改良了蒸汽机？");
 
         h.Client.Reply("1769 年。");
         var count = h.Client.Requests.Count(FakeChatClient.IsAnswer);
@@ -467,7 +465,7 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         await h.ToolSettings.SetLimitsAsync(RunLimits.Default with { ModelRequests = 3 }, Ct);
         h.Client.KeepCalling = (SearchAttachmentsTool.ToolName, Query("蒸汽机"));
-        var resource = await PasteAsync(h, Material);
+        var resource = await h.PasteAsync(ChatFlow.Material);
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", [resource], null, Ct);
         await h.ToolSettings.SetLimitsAsync(RunLimits.Default, Ct);
 
@@ -482,7 +480,7 @@ public class RunFlowTests
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("信号灯"));
         h.Client.Reply("好。");
-        await AskWithAttachmentAsync(h, "问");
+        await h.AskWithAttachmentAsync("问");
         var plain = await h.Conversations.StartAsync(h.Workspace, "不带附件的问题", Ct);
         await h.WaitForAnswerAsync(plain.Answer!.Value);
 
@@ -498,11 +496,11 @@ public class RunFlowTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         h.Client.Reply("好。");
-        var (conversation, _) = await AskWithAttachmentAsync(h, "问");
+        var (conversation, _) = await h.AskWithAttachmentAsync("问");
 
         // Offered a tool, called none: not an answer that used tools.
         h.Client.Reply("不用查。");
-        await AskWithAttachmentAsync(h, "再问");
+        await h.AskWithAttachmentAsync("再问");
 
         // An attachment digest made for the answer is a request of the same task, but not one of the answer's.
         var task = await h.Database.ReadAsync(
@@ -517,17 +515,6 @@ public class RunFlowTests
     }
 
     private static string AnswerRunnerFinalInstruction => "【本次运行已达到上限】";
-
-    private static async Task<ResourceId> PasteAsync(ChatHarness h, string text) =>
-        (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!.Resource.Id;
-
-    private static async Task<(ConversationId Conversation, Message Answer)> AskWithAttachmentAsync(ChatHarness h, string question)
-    {
-        var resource = await PasteAsync(h, Material);
-        var sent = await h.Conversations.StartAsync(h.Workspace, question, [resource], null, Ct);
-        Assert.True(sent.Accepted, sent.Rejection?.ToString());
-        return (sent.Conversation, await h.WaitForAnswerAsync(sent.Answer!.Value));
-    }
 
     /// <summary>A tool that waits until opened (or until its time limit, or a stop); counts how many calls are running.</summary>
     private sealed class GatedTool(string name, TimeSpan timeout, ToolRisk risk = ToolRisk.LocalRead) : ITool

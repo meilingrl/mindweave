@@ -57,7 +57,7 @@ public class SettingsFindingTests
 
         // By its name.
         box.Text = "正文";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<Border>(window, "TextWidthPicker").IsEffectivelyVisible);
         Assert.False(Find<Border>(window, "AppearancePicker").IsEffectivelyVisible);
         Assert.False(Find<StackPanel>(window, "DataSection").IsEffectivelyVisible);
@@ -65,33 +65,33 @@ public class SettingsFindingTests
 
         // By a choice it offers, and by its explanation (a sound is "响" once).
         box.Text = "梅紫";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<Border>(window, "BoldColourPicker").IsEffectivelyVisible);
         box.Text = "响一次";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<CheckBox>(window, "NewsSoundToggle").IsEffectivelyVisible);
         Assert.False(Find<CheckBox>(window, "NewsInWorkspaceToggle").IsEffectivelyVisible);
 
         // By its category: all of it.
         box.Text = "外观";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<Border>(window, "AppearancePicker").IsEffectivelyVisible);
         Assert.True(Find<Border>(window, "TextWidthPicker").IsEffectivelyVisible);
 
         // Inside a form.
         box.Text = "密钥";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<TextBox>(window, "ApiKey").IsEffectivelyVisible);
 
         box.Text = "没有这样的设置";
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var nothing = Find<TextBlock>(window, "NothingFound");
         Assert.True(nothing.IsEffectivelyVisible);
         Assert.Equal(UiText.NoSettingFound("没有这样的设置"), nothing.Text);
 
         Assert.True(box.Focus());
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.False(nothing.IsEffectivelyVisible);
         Assert.True(Find<Border>(window, "AppearancePicker").IsEffectivelyVisible);
         Assert.True(Find<StackPanel>(window, "DataSection").IsEffectivelyVisible);
@@ -140,7 +140,7 @@ public class SettingsFindingTests
         await using var app = DesktopHarness.Create();
         var window = await OpenAsync(app);
         window.Width = 720;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.False(Find<RadioButton>(window, "CategoryAppearance").IsEffectivelyVisible);
         var box = Find<TextBox>(window, "FindSettingsBox");
         var picker = Find<Border>(window, "BoldColourPicker");
@@ -159,19 +159,9 @@ public class SettingsFindingTests
 
         // And back beside it once there is room.
         window.Width = 1100;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(label.TranslatePoint(new Point(label.Bounds.Width, 0), window)!.Value.X <= picker.TranslatePoint(default, window)!.Value.X);
         window.Close();
-    }
-
-    /// <summary>The window's size and the box's text change are told to the page through the dispatcher.</summary>
-    private static async Task SettleAsync(Window window)
-    {
-        for (var settle = 0; settle < 3; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
     }
 
     /// <summary>
@@ -196,18 +186,18 @@ public class SettingsFindingTests
         var window = await OpenAsync(app);
         window.RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
         window.Width = width;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var scroller = Find<ScrollViewer>(Page(window), "Scroller");
         scroller.ScrollToEnd();
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var last = Find<Button>(window, "ManageWorkspacesButton");
         window.MouseMove(last.TranslatePoint(new Point(40, 10), window)!.Value);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(last.IsPointerOver);
         Screenshots.Capture(window, $"settings-entry-hover-{width}-{theme.ToLowerInvariant()}");
         window.MouseMove(new Point(5, 5));
         Assert.True(last.Focus(NavigationMethod.Tab));
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Screenshots.Capture(window, $"settings-entry-focus-{width}-{theme.ToLowerInvariant()}");
 
         var plain = Find<StackPanel>(window, "AppearanceSection").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == UiText.ThemeLabel);
