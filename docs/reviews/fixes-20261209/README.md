@@ -1,6 +1,6 @@
-# Fixes after the compute day: the batch report, 2026-12-09 to 2026-12-11
+# Fixes after the compute day: the batch report, 2026-12-09 to 2026-12-12
 
-Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2); round 3 (10 units, W01 to W10), built for the owner's answers of 2026-12-11, is in [Round 3](#round-3); round 4 (12 units, X01 to X12), built for the owner's answers given after round 3, is in [Round 4](#round-4) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
+Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2); round 3 (10 units, W01 to W10), built for the owner's answers of 2026-12-11, is in [Round 3](#round-3); round 4 (12 units, X01 to X12), built for the owner's answers given after round 3, is in [Round 4](#round-4); round 5 (4 units, Y01 to Y04), built for the owner's answers of 2026-12-12, is in [Round 5](#round-5) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
 
 | File | Holds |
 | --- | --- |
@@ -13,6 +13,7 @@ Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7
 | [fixes-3.md](fixes-3.md) | Round 3: one row per unit, in the form of fixes.md |
 | [plan-4.md](plan-4.md) | Round 4's plan: the owner's answers after round 3, the 12 units, and what is kept as it is |
 | [fixes-4.md](fixes-4.md) | Round 4: one row per unit, in the form of fixes.md, and the rows kept as they are |
+| [fixes-5.md](fixes-5.md) | Round 5: one row per unit, in the form of fixes.md |
 | [requirements-diff.md](requirements-diff.md) | For the owner: every change to the requirements, the architecture and the decisions on this branch, as before and after, and the choices still open |
 
 ## Result
@@ -366,3 +367,66 @@ Nothing new. V14 stays off this branch (above). Questions 29 to 52 and 56 still 
 - **The app itself**: no unit was tried in the running app; the looks were drawn by tests only, and the owner has not seen round 4's.
 - **Real services**: no paid service was called. V15's cache miss and its cost rest on Anthropic's documentation, not on a real call. X06 ran against a stand-in that answers in parallel, so the tests show the cancellation, not that a server running one request at a time lets the answer through sooner.
 - **The owner's data**: no migration and no stored name changed. X07 writes its line into the text of a quote it cuts, a form every quote already has. An older answer's flowchart with a link longer than 3 now shows as text (X09).
+
+## Round 5
+
+Built on 2026-12-12 for the owner's answers to round 4's open choices, given that day: "Yes, merge it", to "Accept the looks and my seven recommendations, then merge?". Round 4's looks (X03's card, X04's picker, X10's box) are accepted. There is no plan file: each answer is one unit, Y01 to Y04, and the three answers that keep something as it is have no unit. Built after `main` 0.9.13 was merged in (`bfe36e9`). One row per unit is in [fixes-5.md](fixes-5.md); this section is the summary. Every change to the requirements, the architecture and the decisions, all five rounds, is set out for the owner in [requirements-diff.md](requirements-diff.md).
+
+### Result
+
+- **4 units planned, 4 built.** After `bfe36e9`: 4 unit commits, 1 requirements commit (v0.81, with web-search.md W17), 2 design commits (ask-anywhere.md, W17 again), 3 follow-up commits after review and this report: 11 commits.
+- **Review:** Y04 sound. Y01, Y02 and Y03 with problems; each has one follow-up commit ("Fixes: Y<nn>, after review: …"), and Y02's documents a commit of their own. For Y01, Y02 and Y03 the reviewer ran the unit's test on its parent commit and saw it fail for the finding's reason; Y03's committed test does not compile on its parent, so the reviewer ran it with the two lines that need the new members removed.
+- **Requirements, architecture and decisions:** requirements v0.81 (§10.4.5, X03 (a)), marked "agreed by the owner, 2026-12-12 (X03)". No architecture or decisions change. Design notes, each in a commit of its own unless fixed with its code after review: web-search.md W17 (twice), ask-anywhere.md "The setting", sharing.md S6 and S7 (with Y01's follow-up).
+- **Tests:** Y01 to Y04 each have a test that fails without the fix. The follow-ups add one per problem they close (Y02 two) or make the unit's test drive the real control (Y03); Y01's new theory is coverage of what is built.
+
+### Units
+
+| Unit | Answer | Outcome | Review | Follow-up |
+| --- | --- | --- | --- | --- |
+| Y01 | X01, the "Not in it" line, (c) | With content, the share dialog's "Not in it" line names a conversation whose summary stays home by both names: “未命名会话（火车全程）” / "Untitled conversation (Whole line)". One name when the two are the same. Only that line; the dots, the share's title and the file are as built. No requirement change. `85c917b`. | Problems: sharing.md S6 and S7 still described the old line; the one-name rule for equal names goes past answer (c) and had no test, nor did the English form; the gallery seeded equal names, so the screenshot showed one name. | `39f4971`: sharing.md S6 and S7; a theory over the English form, the Chinese form and equal names; the gallery's root is titled unlike its summary, so the screenshot shows both. The one-name rule is Mac Claude's own choice, for the owner to reject (below). |
+| Y02 | X03, 取网页 (fetch_page), (a) | fetch_page reads no address longer than 4,000 characters, before any card; the model gets the reason in both languages and the run goes on; the step's title is cut there, never half a character. Requirements v0.81 and W17 (`660752c`); code `a157935`. | Problems: the address was counted with its fragment, which is never sent, so the model was told a false reason; the limit also refuses addresses that never get a card (pasted by the user, from search results or a page's links), wider than the question was framed; the code also counted the address as written, which §10.4.5 does not say; step titles stored before the rule, or brought in by a backup or an exchange file, were not cut. | `246cbc5` (W17), `f5bb110`: counted only as sent, without the fragment; a title is cut where a step is shown (4,100 characters, room for the tool's name). Two new tests. The wider scope is for the owner (below). |
+| Y03 | X04, (a) | The model form's protocol picker does not enable Messages while the connection holds an embedding model, with a tooltip saying why; the Anthropic preset fills only its address there. `ask-anywhere.md` "The setting" (`a82f8a3`); code `b14faf8`. No requirement change (§10.11.3 item 1 already says it). | Problems: the real picker could still show Messages (Down or the wheel on the closed picker) while Chat Completions was saved, since the view model's change notice inside the binding's write is ignored; "Red before" in fixes-5.md came from a hand-adapted run; the tooltip told the user to remove the embedding model, which the form cannot do when it is the connection's only model; the preset quietly keeps the protocol, past the answer. | `f54fe66`: the picker goes back itself after the write; the test presses Down on the real, closed picker; the tooltip now ends "To use Messages, add another connection."; the row is corrected. The preset is for the owner (below). |
+| Y04 | X11 | The tooltips and help text of “建议名称” (Suggest names) and “换一批” (Suggest others) say "up to three" names, both languages. `ee90a06`. | Sound. | None. |
+
+### Kept as they are
+
+By the owner's answers of 2026-12-12; no unit and no change:
+
+- **X01, a share of structure only:** the conversation goes by its own name there too while its summary stays home (v0.76). Such a share's "Not in it" line is the fixed text, which names no conversation, so Y01 changes nothing there.
+- **X03, "exact":** “复制参数” (Copy arguments) copies the card's formatted JSON, escapes and all; parsed, it equals what the server gets.
+- **X06:** any user work for the same server cancels a request sent again only for room, or keeps it from being sent; architecture §6 as written in round 4 (`2e389c9`).
+
+The three "to know" items of round 4 (X09, X12, X05) stand as reported.
+
+### For the owner
+
+Two points came up in round 5's review, past the answers. Each is built as said here; neither changes the requirements unless you choose so.
+
+- **Y02, the reach of the 4,000-character limit.** It applies to every fetch_page address, also one read freely: pasted by you, from search results or from a page's links. §10.4.5 and W17 say so; your question and the v0.81 entry framed it as the card case. Options: keep, one rule (a real page address is far shorter); or apply it only where a card would be shown (the step's title is cut either way). Recommended and built: keep.
+- **Y03, the Anthropic preset on a connection with an embedding model.** It moves the address to api.anthropic.com and quietly keeps Chat Completions. Options: keep; refuse the preset there too, its item not enabled with the picker's tooltip; or apply the address and say why the protocol stayed. Recommended: refuse it, one rule for both pickers. Built: keep.
+- **Y01, one name when the two are the same:** Mac Claude's own choice, so a name is not said twice. Say if you want both names always.
+- **To know:** on a closed protocol picker, Down from Chat Completions lands on Messages and goes back, so Responses is reached by opening the list, where disabled items are skipped.
+- **Look, not yet seen by you:** Y01's dialog with both names and Y03's picker, both languages, drawn by their tests and not committed. To draw them again:
+
+```
+MINDWEAVE_SCREENSHOT_DIR=$HOME/Desktop/fix-shots-5 MSBUILDDISABLENODEREUSE=1 dotnet test tests/Mindweave.Desktop.Tests -m:4 --filter "FullyQualifiedName~ShareContentGalleryTests|FullyQualifiedName~MeaningSearchUiTests"
+```
+
+- **Windows,** for the Windows tester by this branch's SHA: the protocol picker's going back from Messages and its tooltip on a disabled item (Y03).
+
+### How to try
+
+In `mindweave.worktrees/fix-findings`, as for round 1:
+
+```
+scripts/daily.sh trial task/fix-findings --rebuild
+```
+
+### Not verified
+
+- **The full suite:** run once on this round, after this report, alone on this Mac; its result goes to the merge, not into this file.
+- **Windows hardware:** nothing of this branch ran on Windows.
+- **CI:** the branch is not pushed, so no workflow has run.
+- **The app itself:** no unit was tried in the running app; the looks were drawn by tests only.
+- **Real services:** no paid service was called. fetch_page's limit ran against a stand-in.
+- **The owner's data:** no migration and no stored value rewritten. A long stored step title is cut only where it is shown; an embedding model already on Messages is shown, not rewritten.

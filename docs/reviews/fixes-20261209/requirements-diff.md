@@ -1,8 +1,8 @@
 # For the owner: what this branch changes in the requirements, the architecture and the decisions
 
-Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 4) to `docs/requirements.md` (v0.59 to v0.80), `docs/architecture.md` and `docs/design/decisions.md`. Grouped by question of the list of 2026-12-09. Each change is given as the sentence before and after; a new sentence has no "before". The revision history (§14) gains one entry per version and is not repeated here.
+Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 5) to `docs/requirements.md` (v0.59 to v0.81), `docs/architecture.md` and `docs/design/decisions.md`. Grouped by question of the list of 2026-12-09. Each change is given as the sentence before and after; a new sentence has no "before". The revision history (§14) gains one entry per version and is not repeated here.
 
-Every change here is agreed; none waits for a yes. The owner answered questions 16, 20, 22 to 28 and 55 on 2026-12-11; 13, 18 (b, narrowed) and 34 on 2026-12-10 ("Keep them all"); 7 (a), for health finding P2-3, on 2026-12-10; and, after round 3, on 2026-12-11, question 24 (b), question 28 in the owner's own words, and the recommendations of every other open choice. Round 4's changes are in their own part, after rounds 1 to 3. Proposal v0.61 (question 16 (a)) was reverted and is not here.
+Every change here is agreed; none waits for a yes. The owner answered questions 16, 20, 22 to 28 and 55 on 2026-12-11; 13, 18 (b, narrowed) and 34 on 2026-12-10 ("Keep them all"); 7 (a), for health finding P2-3, on 2026-12-10; and, after round 3, on 2026-12-11, question 24 (b), question 28 in the owner's own words, and the recommendations of every other open choice; and, after round 4, on 2026-12-12, every choice round 4 left open ("Yes, merge it", to "Accept the looks and my seven recommendations, then merge?"). Round 4's and round 5's changes are each in their own part, after rounds 1 to 3. Proposal v0.61 (question 16 (a)) was reverted and is not here.
 
 ## Agreed in rounds 1 to 3
 
@@ -152,20 +152,47 @@ Built for the owner's answers given after round 3 (plan-4.md, fixes-4.md). Every
 - D-052. New dated item: "2026-12-11, agreed by the owner (V15 …): the last request's messages miss the cache, and the miss is accepted. Anthropic's prompt caching documentation (read 2026-12-11) says a change of `tool_choice` drops the messages cache and keeps the tools and system caches. The last request of a Claude run turns `auto` into `none`, so it sends the conversation and the run's results uncached; this entry first said the run's cache held. Such a request marks only the instructions for the cache, not the messages: a mark there would write them again at the writing price (about twice the input price for the default hour, 1.25 times for five minutes), and only a further request with `none`, after a reply with no answer, would read them. Keeping `tool_choice: auto` on that request, with the instruction alone, would keep the cache but offer tools, against requirements §10.4.4, how a run proceeds, item 3. So R8 stays and the miss is accepted: one uncached request in a run that reaches a limit, or after every tool was withdrawn. This closes the cache point D-049 left to prompt caching step 3. Not checked on a real call."
 - `runs-and-tools.md` R8's reason says the same. The sentence on cache marks follows a code change made after review (`17e391e`): the request marks only the instructions, so the miss costs what an uncached request costs, as the choice was described to you.
 
+## Round 5: agreed by the owner, 2026-12-12
+
+Round 4's open choices, each with the owner's answer of 2026-12-12 and what changed for it (README, Round 5; fixes-5.md). Only X03 changes the requirements; its commit says "agreed by the owner, 2026-12-12 (X03)". The others change UI text or a design note, or nothing.
+
+### X03, the 取网页 (fetch_page) card: (a) (v0.81 `660752c`)
+
+- §10.4.5 "URLs that need approval (Q10)". New, after "It shows the full URL and offers “允许” (Allow) and “拒绝” (Deny).": "An address longer than 4,000 characters, counted as it is sent (a character outside ASCII counts as its encoding), is never read and gets no card: the model gets the reason as the call's result and continues, and the step's title shows the address's first 4,000 characters (v0.81)."
+- Design only: `web-search.md` W17 says how (the address without its fragment, which is never sent; after review, `246cbc5`, the length as written no longer counts), and that a step title longer than 4,100 characters is cut where it is shown, for titles stored before the rule.
+- The limit applies to every fetch_page address, also one read freely, as the sentence says; the v0.81 entry speaks of the card. This is set out in README, Round 5, "For the owner"; kept unless you say otherwise.
+
+### X01, the "Not in it" line: (c) both
+
+- No requirement change: the §10.7 sentence "With content, it also names each conversation whose summary is left out." stands; the line never leaves the app.
+- UI text. Before: the conversation's name as it leaves, e.g. “未命名会话”. After: that name, then the summary's short name in brackets: “未命名会话（火车全程）”, "Untitled conversation (Whole line)"; one name when the two are the same (Mac Claude's choice).
+- Design only: `sharing.md` S6 (the Summary row) and S7 say so (`39f4971`).
+
+### X01, a share of structure only: keep
+
+- No change. v0.76's sentence of §10.7 stands: the conversation "carries its own title, or “未命名会话” (Untitled conversation), in a share with content and in a structure-only share alike".
+
+### X03, "exact": (a) keep
+
+- No change. §10.4.6 item 3 (v0.77) stands: “复制参数” (Copy arguments) "copies the whole formatted arguments, every key and value the server gets".
+
+### X04, an embedding model left on a Messages connection: (a)
+
+- No requirement change: §10.11.3 item 1 already says an embedding model is on a connection "that speaks Chat Completions or Responses; the Messages protocol has no embeddings".
+- Design only: `ask-anywhere.md` "The setting" (`a82f8a3`). New, after "… (the kind is not enabled, and its tooltip says why).": "From the other side, the protocol picker does not enable Messages while the connection holds an embedding model, since its models share the protocol; the tooltip says why, and a preset whose protocol is Messages fills only its address there. A connection with chat models only is not affected." Before: "(its connection's protocol changed after it was chosen, or an older version stored it)". After: "(an older version could store one)".
+
+### X06, what gives way: keep
+
+- No change. Architecture §6 as round 4 wrote it (`2e389c9`) stands: "user work for that server cancels it once queued, and it is not sent while such work runs or waits".
+
+### X11, two tooltips: "up to three"
+
+- No requirement change (v0.80 already says up to three). UI text, both languages. Before: "The model offers 2–3 names to choose from." / “由模型给出 2–3 个名称供选择”. After: "The model offers up to three names to choose from." / “由模型给出最多 3 个名称供选择”; “换一批” (Suggest others) the same.
+
+### To know, nothing to choose
+
+- X09, X12 and X05 stand as round 4 reported them.
+
 ## Open choices
 
-What round 4's building and review found for you. Every choice listed before round 4 is answered; what was kept is in fixes-4.md, "Kept as they are". V14 (the 220 roots speed case) is Mac Claude's, not yours. None of these is built beyond what its row in fixes-4.md says.
-
-- **X01, the "Not in it" line.** With content, the dialog names each conversation whose summary stays home. It names it as it leaves, so an untitled one reads “未命名会话” (Untitled conversation), and two such read the same. The line never leaves your app. Options: (a) as built, matching the dots and the file; (b) the summary's short name, which leaks nothing there but names nothing on the canvas; (c) both, e.g. 未命名会话（火车全程）. Recommended: (c).
-- **X01, a share of structure only.** The rule applies there too, since the summary's short name left such a share as well. If your answer meant shares with content only, one condition goes. Recommended: keep both.
-- **X03, the 取网页 (fetch_page) card.** It shows a model-written address whole, with no cut and no scroll; one of about 65,000 characters could freeze the window about 2 s (scaled, not measured), and the step's title is the same. §10.4.5 says the card "shows the full URL". Options: (a) fetch_page refuses an address longer than a limit such as 4,000 characters, before any card, with the reason to the model, and the step's title is cut at that limit; (b) the card cuts a long address as it cuts arguments, with "Copy address"; (c) leave it. Recommended: (a). A requirement changes with (a) or (b).
-- **X03, "exact".** The copy is the card's formatted JSON: an emoji comes out as two escapes, and quotes, backslashes and control characters are escaped. Parsed, it equals what the server gets; pasted to read, it shows escapes. The note's length counts this text, and on Windows its line breaks are `\r\n`. Options: (a) keep; (b) show and copy characters past U+FFFF as themselves. Recommended: (a).
-- **X04, an embedding model left on a Messages connection.** Settings can still do it without a word: the form of a saved embedding model lets its protocol be set to Messages, and a chat model's form that switches a shared connection to Messages carries a sibling embedding model along. The model is then no longer offered for search by meaning. Options: (a) the protocol picker does not enable Messages while the connection holds an embedding model, with a tooltip saying why; (b) the save goes through and its status line says that model can no longer be used for search by meaning; (c) leave it. Recommended: (a).
-- **X06, what gives way.** Your words were "a waiting question cancels a retry". What is built is wider: any user work for that server cancels it or keeps it from being sent: a summary, a recommendation, link suggestion or workspace name you asked for, and a run going on after its approval; also a question whose own model is elsewhere when its model for background work is on that server. Options: keep, or narrow it to questions. Recommended: keep; your work comes first.
-- **X11, two tooltips.** “建议名称” (Suggest names) and “换一批” say the model offers "2–3" names; up to three are offered, and one is a valid result. Recommended: say "up to three" (UI text, both languages).
-
-To know, nothing to choose:
-
-- **X09:** an older answer whose flowchart has a link of length 4 or 5 now shows as text with "Not drawn: the diagram is too large.", since charts are read again from the message text.
-- **X12:** the code change that makes a last request mark only the instructions was made without asking: it makes the described choice true and can only lower the cost.
-- **X05:** "this computer" is a loopback address. A local gateway to a paid service at 127.0.0.1 still gets the second request; a free server on another machine of your network does not.
+None is open. Every choice listed before has an answer, above. Round 5's review raised two points past the answers, the reach of fetch_page's limit (Y02) and the Anthropic preset on a connection with an embedding model (Y03); neither changes the requirements, the architecture or the decisions as built, and both are in README, Round 5, "For the owner".
