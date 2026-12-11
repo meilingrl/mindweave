@@ -19,7 +19,7 @@ public class RealThinkingBindingProbe
     {
         RealProbe.Gate("messages");
         var recorder = new RealProbe.Recorder(RealProbe.Client());
-        var tool = new RealCacheRunProbe.LedgerTool(entries: 75);
+        var tool = new RealProbe.LedgerTool(entries: 75);
         await using var h = await RealProbe.StartAsync(client: recorder, tools: [tool], maxOutputTokens: 1_024, runLimits: RunLimits.Default with { ModelRequests = 2 }, capabilities: RealProbe.Capabilities(caching: false));
         try
         {

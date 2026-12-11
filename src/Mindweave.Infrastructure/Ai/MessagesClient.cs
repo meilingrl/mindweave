@@ -173,7 +173,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                 [.. calls.Select(c => new ChatToolCall(c.Id ?? $"call_{Guid.NewGuid():N}", c.Name ?? string.Empty, c.Arguments, IsObject(c.Arguments)))],
                 reasoning.Length == 0 ? null : reasoning)
             {
-                ReasoningState = thinking.Count == 0 ? null : new JsonObject { [ConversationKey] = conversation, [BlocksKey] = thinking }.ToJsonString(),
+                ReasoningState = thinking.Count == 0 ? null : new JsonObject { [ConversationField] = conversation, [BlocksField] = thinking }.ToJsonString(),
             };
         }
 
@@ -399,7 +399,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             // written in. A state without one (a bare list of blocks) goes back as it is.
             var (bound, thinking) = JsonNode.Parse(state) switch
             {
-                JsonObject o when o[BlocksKey] is JsonArray blocks => (o[ConversationKey]?.GetValue<string>(), blocks),
+                JsonObject o when o[BlocksField] is JsonArray blocks => (o[ConversationField]?.GetValue<string>(), blocks),
                 JsonArray blocks => (null, blocks),
                 _ => (null, new JsonArray()),
             };
@@ -450,9 +450,9 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     private const string ConversationTag = "__conversation";
 
     /// <summary>The reasoning state's fields: the conversation the reply's thinking was written in, and its blocks.</summary>
-    private const string ConversationKey = "conversation";
+    private const string ConversationField = "conversation";
 
-    private const string BlocksKey = "blocks";
+    private const string BlocksField = "blocks";
 
     /// <summary>
     /// The request's cache points (architecture §18.5) as the protocol's marks, for a model that declares prompt caching and a

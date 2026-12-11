@@ -1,10 +1,5 @@
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
-using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
-using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -24,7 +19,7 @@ public class RealCacheRunProbe
     public async Task Cache_points_move_along_a_run_and_expire_after_five_minutes()
     {
         RealProbe.Gate("messages");
-        var tool = new LedgerTool();
+        var tool = new RealProbe.LedgerTool();
 
         // 1,024 output tokens was too few for the closing answer: with adaptive thinking it was cut twice (2026-12-12, F13 fix).
         await using var h = await RealProbe.StartAsync(tools: [tool], maxOutputTokens: 4_096, cacheLifetime: CacheLifetime.FiveMinutes, capabilities: RealProbe.Capabilities(caching: true));
@@ -52,45 +47,5 @@ public class RealCacheRunProbe
             CancellationToken.None);
         var records = await h.Requests.ForTaskAsync(task, RealProbe.Ct);
         return string.Join("; ", records.Select((r, i) => $"#{i + 1} {r.Outcome} prompt {r.PromptTokens}, read {r.CacheReadTokens}, written {r.CacheWriteTokens}, output {r.CompletionTokens}"));
-    }
-
-    /// <summary>
-    /// Returns one volume of numbered entries: 60 by default, about 1,770 tokens by the app's estimate, under the 2,000-token
-    /// cut, so each is sent whole; 75 (about 2,210) are cut (RealThinkingBindingProbe).
-    /// </summary>
-    internal sealed class LedgerTool(int entries = 60) : ITool
-    {
-        private int _calls;
-
-        public int Calls => Volatile.Read(ref _calls);
-
-        public string Name => "read_ledger";
-
-        public string DisplayName => "read_ledger";
-
-        public string Description => "Reads one volume (1, 2 or 3) of the railway station ledger.";
-
-        public string ParametersSchema => """{"type":"object","properties":{"volume":{"type":"integer"}},"required":["volume"]}""";
-
-        public ToolRisk Risk => ToolRisk.LocalRead;
-
-        public TimeSpan Timeout => TimeSpan.FromSeconds(20);
-
-        public Task<bool> IsAvailableAsync(ToolScope scope, CancellationToken cancellationToken) => Task.FromResult(true);
-
-        public string Describe(JsonElement arguments) => arguments.TryGetProperty("volume", out var v) ? v.ToString() : string.Empty;
-
-        public Task<ToolOutput> ExecuteAsync(ToolScope scope, JsonElement arguments, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _calls);
-            var volume = arguments.TryGetProperty("volume", out var v) && v.TryGetInt32(out var n) ? n : 1;
-            var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"Ledger volume {volume}\n"));
-            for (var i = 1; i <= entries; i++)
-            {
-                text.Append(CultureInfo.InvariantCulture, $"Entry {volume}-{i}: in year {1820 + ((i * volume) % 90)} the train from station {(i * 7 * volume) % 41} to station {(i * 11 + volume) % 37} carried {(i * 37 * volume) % 900} passengers.\n");
-            }
-
-            return Task.FromResult(new ToolOutput(text.ToString(), $"volume {volume}", ResourceProvenance.Workspace, []));
-        }
     }
 }
