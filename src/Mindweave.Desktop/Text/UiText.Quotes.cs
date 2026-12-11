@@ -56,8 +56,8 @@ public static partial class UiText
     public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
     public static string ClearPictureSource => T("Clear app and window", "清除应用和窗口");
     public static string ClearPictureSourceHint => T(
-        "The rectangle may not be over this window. Cleared, the picture is kept as a screen picture.",
-        "截取的区域不一定在这个窗口上。清除后，图片作为屏幕图片保留。");
+        "The rectangle may not be over the window named above. Cleared, the picture is kept as a screen picture.",
+        "截取的区域不一定在上面所列的窗口上。清除后，图片作为屏幕图片保留。");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
         "这张图片无法保存，没有保留。");
