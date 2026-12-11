@@ -119,6 +119,31 @@ public class McpUiTests
     }
 
     /// <summary>
+    /// V04 (b), X02 after review: removing a server while the key store is locked says its keys are still there; a later
+    /// removal the key store finishes clears that line, so it never reads as about the second server.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_removal_the_key_store_finishes_clears_the_line_a_locked_one_left()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        var servers = app.Services.GetRequiredService<IMcpServers>();
+        await servers.AddAsync(FakeMcp.Command("first", new Dictionary<string, string> { ["TOKEN"] = "first-secret-value" }), CancellationToken.None);
+        await servers.AddAsync(FakeMcp.Command("second", new Dictionary<string, string> { ["TOKEN"] = "second-secret-value" }), CancellationToken.None);
+        using var mcp = new McpServersPanel(servers, app.Services.GetRequiredService<IMcpConnections>(), app.Services.GetRequiredService<Services.IUiDispatcher>());
+        await mcp.Loaded;
+
+        app.Credentials.Unavailable = true;
+        await mcp.Servers.Single(s => s.Name == "first").RemoveCommand.ExecuteAsync(null);
+        Assert.Equal((UiText.McpRemovedKeysLeft, false), (mcp.Status, mcp.StatusIsError));
+
+        app.Credentials.Unavailable = false;
+        await mcp.Servers.Single(s => s.Name == "second").RemoveCommand.ExecuteAsync(null);
+        Assert.Empty(mcp.Servers);
+        Assert.Null(mcp.Status);
+    }
+
+    /// <summary>
     /// Question 28 (W03, decision M16): long arguments are cut on the card, with a note that says so and how long they are;
     /// the cut never leaves half a character; "Copy arguments" copies them whole and exact.
     /// </summary>

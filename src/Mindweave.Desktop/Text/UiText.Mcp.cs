@@ -64,9 +64,13 @@ public static partial class UiText
     public static string McpRemove => T("Remove", "移除");
     public static string McpRemoveConfirm => T("Yes, remove", "确定移除");
     /// <summary>Said after removing a server whose keys the system's key store did not delete (locked); they go at a later cleanup.</summary>
-    public static string McpRemovedKeysLeft => T(
-        "Server removed. The system’s key store didn’t delete its keys (it may be locked). Mindweave deletes them later, once the key store is unlocked.",
-        "服务器已移除。系统钥匙串没有删除它的密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它们。");
+    public static string McpRemovedKeysLeft => OperatingSystem.IsWindows()
+        ? T(
+            "Server removed. Windows Credential Manager didn’t delete its keys. Mindweave tries again later.",
+            "服务器已移除。Windows 凭据管理器没有删除它的密钥。Mindweave 稍后会再删除它们。")
+        : T(
+            "Server removed. The system’s key store didn’t delete its keys (it may be locked). Mindweave deletes them later, once the key store is unlocked.",
+            "服务器已移除。系统钥匙串没有删除它的密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它们。");
     public static string McpRemoveHint => T(
         "Removing a server stops it and deletes its keys and working folder; tool results already saved in conversations are kept.",
         "移除后停止它并删除它的密钥与工作目录；会话里已保存的工具结果保留。");

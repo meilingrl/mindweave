@@ -223,11 +223,15 @@ public static partial class UiText
     /// <summary>
     /// Said after a removal the system's key store did not finish (locked, the unlock prompt canceled, or no answer): what
     /// was removed no longer uses the key, and the item is retired for a later cleanup (D2 §2.6). Shared by the model key,
-    /// Remove connection and the web search key.
+    /// Remove connection and the web search key. Windows Credential Manager has no lock, so there it names no unlocking.
     /// </summary>
-    public static string KeyStoreKeptKey => T(
-        "The system’s key store didn’t delete the key (it may be locked). Mindweave deletes it later, once the key store is unlocked.",
-        "系统钥匙串没有删除这个密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它。");
+    public static string KeyStoreKeptKey => OperatingSystem.IsWindows()
+        ? T(
+            "Windows Credential Manager didn’t delete the key. Mindweave tries again later.",
+            "Windows 凭据管理器没有删除这个密钥。Mindweave 稍后会再删除它。")
+        : T(
+            "The system’s key store didn’t delete the key (it may be locked). Mindweave deletes it later, once the key store is unlocked.",
+            "系统钥匙串没有删除这个密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它。");
 
     /// <summary>移除密钥 of the model connection when the key store kept the item.</summary>
     public static string ModelKeyLeft => T(
