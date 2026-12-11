@@ -6,12 +6,12 @@ points. Each was checked here against the code, the requirements and the designs
 
 | # | Finding | Outcome |
 | --- | --- | --- |
-| 1 | A manual backup imported after a share of the same conversations creates its workspace and no conversations | As designed and built; the design does not weigh this case. **The owner's choice**, options below |
+| 1 | A manual backup imported after a share of the same conversations creates its workspace and no conversations | As designed; the design did not weigh this case. The owner chose 1b + 2b on 2026-12-11; built (requirements v0.60, sharing-backup.md V6) |
 | 2 | The release build's version line has no commit and no date | By design (D-033, versioning.md) |
 | 3 | Choosing a fetched model did not fill the model box | Not reproduced with a pointer click; UI Automation's Select only highlights the item |
 | 4 | A received conversation's input says "在这里提问，在你自己的会话中继续…" | By design; the task text quoted the other placeholder |
 
-No file under `src/` changed. One test was added (finding 1).
+Finding 1 changed the requirements (v0.60), the design (sharing-backup.md V6) and the import; findings 2 to 4 changed nothing.
 
 ## Finding 1: the manual backup after its own share
 
@@ -99,14 +99,43 @@ Two questions, which can be decided apart.
 moving anything. 2b fixes what misled the tester and keeps the workspace rule simple. With 1b the workspace still comes
 out empty in this sequence, and 2b says so before the user imports.
 
-### Test
+### The owner's choice and what was built
 
-`ManualBackupImportFlowTests.A_backup_after_its_own_share_creates_its_workspace_and_leaves_the_conversations_where_the_share_put_them`
-(tests/Mindweave.Infrastructure.Tests/ManualBackup/ManualBackupImportFlowTests.cs) repeats the sequence on fresh folders:
-folder A makes a root and a branch, shares the exploration and saves the backup; folder B imports the share into a new
-workspace, then the backup. It pins the plan (workspace created, 0 new, 2 elsewhere, 2 counted as already here) and the
-result as built: the workspace is created and empty, and both conversations stay in the share's workspace, received.
-If the owner chooses 1b or 2c, this test is where the change shows first.
+The owner chose **1b + 2b** on 2026-12-11 ("Yes, 1b + 2b"). The documents changed first, in a commit of their own:
+requirements v0.60 (§10.7, manual backup 2), architecture §16.4, sharing-backup.md V6 with §2, §5, 3b points 7 and 16
+and scenario 13, and D-067.
+
+- **1b.** A conversation the backup holds as the user's own (no `received` in the package), which this folder holds only
+  as received, loses its received mark in the import's transaction (`ManualBackupConversationPlan.BecomesOwn`; the store
+  deletes its `import_conversation` row). The record of the share goes with its last conversation, by the existing
+  trigger. It stays in its workspace. Its line is still matched at its own numbers, as both copies came from one line.
+- **Its messages' import marks go with it.** There is no mark per message: the "导入" on an answer and the received
+  input text both come from the conversation. Messages already here are left as they are, so those answers keep no
+  model name. A conversation the backup holds as received stays received, and one that does not fit keeps its mark.
+- **2b.** A conversation in another workspace is no longer also counted as already here. Its line names the workspace
+  that holds it: "2 个会话已在工作区“Euler”中，留在原处" / "2 conversations are already in the workspace “Euler” and will
+  stay there". A new workspace that nothing comes into has the line "新工作区导入后是空的" / "The new workspace will be
+  empty". The received conversations that become the user's own have their own line ("2 个来自分享文件的会话是你自己的，
+  导入后不再只读" / "2 conversations from a shared file are your own and will no longer be read-only"). After the import
+  all three are said again in the past.
+- A conversation page open behind the dialog follows: its input asks in it, and an answer offers a retry.
+
+Screenshots for the owner's look (light, both languages, not committed): the dialog before and after the import, made
+by the Desktop test below with `MINDWEAVE_SCREENSHOT_DIR`.
+
+### Tests
+
+- `ManualBackupImportFlowTests.A_backup_after_its_own_share_makes_the_received_conversations_its_own_where_they_are`
+  (tests/Mindweave.Infrastructure.Tests/ManualBackup/ManualBackupImportFlowTests.cs) replaces the as-built test of the
+  first commit. Folder A makes a root and a branch, shares the exploration and saves the backup; folder B imports the
+  share into a new workspace, then the backup. It checks the plan (workspace created, 0 new, 2 elsewhere, 0 already here,
+  2 becoming the user's own), then the result: the workspace is created and empty, both conversations stay in the
+  share's workspace and are no longer received, the share's record is gone, the same backup again adds nothing, and a
+  question in the root is asked in it. It failed first on the plan (2 already here, 0 becoming the user's own).
+- `ManualBackupImportUiTests.A_backup_after_its_own_share_says_where_its_conversations_are_and_that_its_workspace_is_empty`
+  (tests/Mindweave.Desktop.Tests/ManualBackupImportUiTests.cs), in Chinese and in English: the same sequence through the
+  import dialog, with the dialog's lines before and after the import as literal text, and the open page following. It
+  failed first with the old dialog line ("2 个会话在这里的其他工作区中，留在原处").
 
 ## Finding 2: the release build's version line
 
