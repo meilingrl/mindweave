@@ -24,7 +24,15 @@ public enum OpenQuestionState
 }
 
 /// <summary>A question left open (未解决的问题) of a conversation's recap.</summary>
-public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation, string Text, OpenQuestionState State);
+public sealed record OpenQuestion(OpenQuestionId Id, ConversationId Conversation, string Text, OpenQuestionState State)
+{
+    /// <summary>
+    /// Its recap is older than the conversation (<see cref="ConversationRecap.IsOlder"/>): an answer that stands came after it,
+    /// so the question may have been answered since. It stays listed, with that said; nothing guesses which one was answered
+    /// (requirements v0.66 §10.10.3).
+    /// </summary>
+    public bool MayBeAnswered { get; init; }
+}
 
 /// <summary>An open question as the new exploration page lists it: with the title of the conversation it belongs to (null while untitled).</summary>
 public sealed record WaitingQuestion(OpenQuestion Question, string? ConversationTitle);

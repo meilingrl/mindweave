@@ -61,12 +61,20 @@ public static partial class UiText
 
     // A question left open is asked in its own conversation (requirements §10.10.3): a click opens it with the question in the input.
     public static string AskOpenQuestionTip => T("Opens its conversation with this question in the input. Nothing is sent.", "打开所在会话，把这个问题放进输入框，不会发送。");
-    public static string AskOpenQuestionName(string question) => T($"Ask in its conversation: {question}", $"在所在会话中提问：{question}");
+    public static string AskOpenQuestionName(string question, bool mayBeAnswered = false) => mayBeAnswered
+        ? T($"Ask in its conversation: {question} (may have been answered since)", $"在所在会话中提问：{question}（之后可能已经回答过）")
+        : T($"Ask in its conversation: {question}", $"在所在会话中提问：{question}");
+
+    // A recap older than its conversation keeps its questions listed, said to be perhaps answered (requirements v0.66
+    // §10.10.3): on the new exploration page, on a branch's entry and in the network's details. Nothing guesses which.
+    public static string MayBeAnsweredSince => T("May have been answered since", "之后可能已经回答过");
+    public static string MayBeAnsweredSinceNote => T("May have been answered since.", "之后可能已经回答过。");
 
     // A branch's entry under the answer it left from (R3): the recap's key points, then its questions in one line.
     public static string RecapPoint(string point) => "· " + point;
-    public static string BranchOpenQuestions(IEnumerable<string> questions) =>
-        T("Left open: " + string.Join("; ", questions), "未解决：" + string.Join("；", questions));
+    public static string BranchOpenQuestions(IEnumerable<string> questions, bool mayBeAnswered = false) => mayBeAnswered
+        ? T("Left open (may have been answered since): " + string.Join("; ", questions), "未解决（之后可能已经回答过）：" + string.Join("；", questions))
+        : T("Left open: " + string.Join("; ", questions), "未解决：" + string.Join("；", questions));
 
     // The new exploration page (requirements §10.10.3, R4): up to three, above the recommended questions.
     public static string OpenQuestionsHeading => T("Questions left open", "未解决的问题");

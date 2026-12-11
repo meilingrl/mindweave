@@ -130,8 +130,9 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             connection =>
             {
                 // Newest recap first, each recap's questions in the order written; an archived conversation's wait (§10.10.3).
+                // A recap older than its conversation keeps its questions, each said to be perhaps answered (v0.66).
                 using var command = connection.Command(null, $"""
-                    SELECT q.id, q.conversation_id, q.question, c.title
+                    SELECT q.id, q.conversation_id, q.question, c.title, {LaterAnswer("p")}
                     FROM recap_question q
                     JOIN recap p ON p.conversation_id = q.conversation_id
                     JOIN conversation c ON c.id = q.conversation_id
@@ -145,7 +146,10 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
                 {
                     var conversation = ConversationId.Parse(reader.GetString(1));
                     list.Add(new WaitingQuestion(
-                        new OpenQuestion(OpenQuestionId.Parse(reader.GetString(0)), conversation, reader.GetString(2), OpenQuestionState.Open),
+                        new OpenQuestion(OpenQuestionId.Parse(reader.GetString(0)), conversation, reader.GetString(2), OpenQuestionState.Open)
+                        {
+                            MayBeAnswered = reader.GetInt64(4) != 0,
+                        },
                         reader.IsDBNull(3) ? null : reader.GetString(3)));
                 }
 
@@ -153,11 +157,21 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
             },
             cancellationToken);
 
+    /// <summary>
+    /// Whether the conversation of <c>recap</c> (an alias of the recap table) has a complete answer that stands after what it
+    /// covers: the recap is older (§10.10.1), and its open questions may have been answered since (v0.66 §10.10.3).
+    /// </summary>
+    private static string LaterAnswer(string recap) => $"""
+        EXISTS (SELECT 1 FROM message m
+                WHERE m.conversation_id = {recap}.conversation_id AND m.role = 'assistant' AND m.state = 'complete'
+                  AND m.seq > {recap}.covers_seq AND {CompleteAnswerStands})
+        """;
+
     private static ConversationRecap? Read(SqliteConnection connection, ConversationId conversation)
     {
         var id = ("$c", (object?)conversation.ToString());
-        using var command = connection.Command(null, """
-            SELECT key_points, covers_seq, generation_id, generated_at FROM recap WHERE conversation_id = $c;
+        using var command = connection.Command(null, $"""
+            SELECT p.key_points, p.covers_seq, p.generation_id, p.generated_at, {LaterAnswer("p")} FROM recap p WHERE p.conversation_id = $c;
             """, id);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
@@ -169,6 +183,7 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         var coversSeq = reader.GetInt32(1);
         var generation = Guid.ParseExact(reader.GetString(2), "D");
         var at = reader.Time(3);
+        var later = reader.GetInt64(4) != 0;
 
         using var questions = connection.Command(null, """
             SELECT id, question FROM recap_question WHERE conversation_id = $c AND state = 'open' ORDER BY seq, rowid;
@@ -177,12 +192,9 @@ internal sealed class SqliteRecapStore(SqliteDatabase database) : IRecapStore
         var open = new List<OpenQuestion>();
         while (rows.Read())
         {
-            open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open));
+            open.Add(new OpenQuestion(OpenQuestionId.Parse(rows.GetString(0)), conversation, rows.GetString(1), OpenQuestionState.Open) { MayBeAnswered = later });
         }
 
-        var later = connection.Scalar<long>(null, $"""
-            SELECT count(*) FROM message m WHERE m.conversation_id = $c AND m.role = 'assistant' AND m.state = 'complete' AND m.seq > $covers AND {CompleteAnswerStands};
-            """, id, ("$covers", coversSeq)) > 0;
         return new ConversationRecap(conversation, keyPoints, open, coversSeq, generation, at) { IsOlder = later };
     }
 

@@ -129,10 +129,12 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         settings.Changed += OnSettingsChanged;
         Loaded = LoadAsync();
 
-        // Questions left open: a recap written or a question ended, or a conversation archived, restored or deleted.
+        // Questions left open: a recap written or a question ended, or a conversation archived, restored or deleted; and a
+        // listed question's conversation answered or titled since (its recap may now be older, v0.66 §10.10.3).
         _openLoad = new SerialRefresh(LoadOpenQuestionsAsync);
         recaps.Changed += OnRecapsChanged;
         conversations.VisibilityChanged += OnVisibilityChanged;
+        conversations.ConversationChanged += OnConversationChanged;
         OpenQuestionsLoaded = _openLoad.Request();
 
         // Opening 新探索 may prepare questions (a paid request). A page built in place of one a language switch
@@ -281,6 +283,7 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         Hints.PropertyChanged -= OnHintsChanged;
         _recaps.Changed -= OnRecapsChanged;
         _conversationsForModel.VisibilityChanged -= OnVisibilityChanged;
+        _conversationsForModel.ConversationChanged -= OnConversationChanged;
         _conversationsForModel.ModelChanged -= OnModelChanged;
         ModelNote.Dispose();
         Composer.WebSearch?.Dispose();
@@ -535,6 +538,21 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
         }
     }
 
+    /// <summary>Raised on worker threads, for any conversation: only one whose question is listed reloads the list.</summary>
+    private void OnConversationChanged(object? sender, Mindweave.Core.Conversations.ConversationId changed)
+    {
+        if (!_disposed)
+        {
+            _dispatcher.Post(() =>
+            {
+                if (!_disposed && OpenQuestions.Any(q => q.Question.Conversation == changed))
+                {
+                    OpenQuestionsLoaded = _openLoad.Request();
+                }
+            });
+        }
+    }
+
     private async Task LoadOpenQuestionsAsync()
     {
         if (_disposed)
@@ -555,7 +573,8 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
             return;
         }
 
-        if (_disposed || waiting.Select(w => w.Question.Id).SequenceEqual(OpenQuestions.Select(q => q.Question.Id)))
+        // Compared whole: the same questions with a new title, or now perhaps answered, are shown again.
+        if (_disposed || waiting.SequenceEqual(OpenQuestions.Select(q => q.Waiting)))
         {
             return;
         }
@@ -576,14 +595,19 @@ public sealed partial class NewConversationViewModel : PageViewModel, IDisposabl
 /// <summary>A question left open, above the recommended questions: it names its conversation (R4).</summary>
 public sealed partial class WaitingQuestionViewModel(NewConversationViewModel page, WaitingQuestion waiting) : ViewModelBase
 {
-    public OpenQuestion Question { get; } = (waiting ?? throw new ArgumentNullException(nameof(waiting))).Question;
+    public WaitingQuestion Waiting { get; } = waiting ?? throw new ArgumentNullException(nameof(waiting));
+
+    public OpenQuestion Question => Waiting.Question;
 
     public string Text => Question.Text;
 
     /// <summary>"所在会话：…", with the conversation's title, or 新会话 while it has none.</summary>
     public string ConversationText { get; } = UiText.OpenQuestionFrom(waiting.ConversationTitle ?? UiText.NewConversation);
 
-    public string AskName => UiText.AskOpenQuestionName(Question.Text);
+    /// <summary>Its recap is older than its conversation: the row says it may have been answered since (v0.66 §10.10.3).</summary>
+    public bool MayBeAnswered => Question.MayBeAnswered;
+
+    public string AskName => UiText.AskOpenQuestionName(Question.Text, MayBeAnswered);
 
     public string DismissName => UiText.IgnoreRecommendationName(Question.Text);
 
