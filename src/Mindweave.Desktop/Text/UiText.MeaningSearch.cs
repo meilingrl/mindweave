@@ -25,6 +25,19 @@ public static partial class UiText
     public static string MeaningSearchHint => T(
         "With an embedding model, searching summaries, conversations and attachments also finds what matches in meaning, not only in words. Choose one that handles both Chinese and English; add it with Add model, as an embedding model.",
         "选了向量模型后，检索总结、会话和附件时也会找出意思相近、用词不同的内容。请选择能同时处理中文和英文的模型；用“添加模型”添加，类型选“向量模型”。");
+    /// <summary>
+    /// A stored model for search by meaning on a Messages connection (requirements §10.11.3, item 1): shown as what is stored,
+    /// marked, since search by meaning fails with it. Settings no longer offer such a model.
+    /// </summary>
+    public static string MeaningSearchOnMessages(string connection, string model) => T(
+        $"{BackgroundModelEntry(connection, model)} (the Messages protocol has no embeddings)",
+        $"{BackgroundModelEntry(connection, model)}（Messages 协议没有向量接口）");
+
+    /// <summary>On the embedding kind in the model form, while the connection speaks Messages.</summary>
+    public static string EmbeddingKindOnMessages => T(
+        "The Messages protocol has no embeddings. Add an embedding model on a connection that speaks Chat Completions or Responses.",
+        "Messages 协议没有向量接口。请在使用 Chat Completions 或 Responses 协议的连接上添加向量模型。");
+
     public static string MeaningSearchSaveFailed => T("The model for search by meaning couldn’t be saved.", "语义检索的模型未能保存。");
 
     /// <summary>

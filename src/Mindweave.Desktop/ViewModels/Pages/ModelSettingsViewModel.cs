@@ -275,7 +275,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         get => Kind == ModelKind.Embedding;
         set
         {
-            if (value)
+            if (value && CanChooseEmbeddingKind)
             {
                 Kind = ModelKind.Embedding;
             }
@@ -284,6 +284,15 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>The kind is chosen for a model being added; a saved model's kind is shown in the list instead.</summary>
     public bool CanChooseKind => !EditsSavedModel;
+
+    /// <summary>
+    /// A connection that speaks Messages has no embeddings (requirements §10.11.3, item 1), so a model added to one is a chat
+    /// model: the embedding kind is not enabled, and choosing Messages for a model being added as one makes it a chat model.
+    /// </summary>
+    public bool CanChooseEmbeddingKind => Protocol != ChatProtocol.Messages;
+
+    /// <summary>The embedding kind's tooltip while it is not enabled; null otherwise.</summary>
+    public string? EmbeddingKindBlockedReason => CanChooseEmbeddingKind ? null : UiText.EmbeddingKindOnMessages;
 
     /// <summary>The answer's settings (context, capabilities, output limit, cache) apply to a chat model only.</summary>
     public bool ShowsChatFields => Kind == ModelKind.Chat;
@@ -302,7 +311,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedProtocol))]
+    [NotifyPropertyChangedFor(nameof(SelectedProtocol), nameof(CanChooseEmbeddingKind), nameof(EmbeddingKindBlockedReason))]
     public partial ChatProtocol Protocol { get; set; } = ChatProtocol.ChatCompletions;
 
     /// <summary>The picker's side of <see cref="Protocol"/>.</summary>
@@ -320,6 +329,11 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     partial void OnProtocolChanged(ChatProtocol value)
     {
+        if (!CanChooseEmbeddingKind && CanChooseKind && Kind == ModelKind.Embedding)
+        {
+            Kind = ModelKind.Chat;
+        }
+
         FillCapabilities();
         OnPropertyChanged(nameof(ShowsCacheLifetime));
     }

@@ -79,6 +79,50 @@ public class MeaningSearchUiTests
     }
 
     [AvaloniaFact]
+    public async Task Only_a_model_on_a_Chat_Completions_or_Responses_connection_is_offered_and_a_stored_Messages_one_shows_marked()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var offered = await AddEmbeddingAsync(app, Local, null);
+        var (messages, _) = await Models(app).SaveAsync(
+            new ModelSettingsInput("Claude", "https://api.anthropic.com", "bge-m3", "sk-ant") { Kind = ModelKind.Embedding, Protocol = ChatProtocol.Messages },
+            ModelTarget.NewConnection, CancellationToken.None);
+        var settings = await OpenSettingsAsync(app);
+        var connections = settings.Connections!;
+
+        Assert.Equal([null, offered.ModelConfigId], connections.EmbeddingChoices.Select(c => c.ModelConfigId));
+
+        // Artificial setup: stored as it was before Settings stopped offering it (or its connection's protocol changed since).
+        await Models(app).SetEmbeddingAsync(messages.ModelConfigId, messages.BaseUrl, CancellationToken.None);
+        await UiWait.UntilAsync(() => connections.Embedding?.ModelConfigId == messages.ModelConfigId);
+
+        Assert.Equal(UiText.MeaningSearchOnMessages("Claude", "bge-m3"), connections.Embedding!.Label);
+        Assert.Equal([null, offered.ModelConfigId, messages.ModelConfigId], connections.EmbeddingChoices.Select(c => c.ModelConfigId));
+        Assert.Equal(messages.ModelConfigId, (await Models(app).GetEmbeddingAsync(CancellationToken.None))!.ModelConfigId);
+    }
+
+    [AvaloniaFact]
+    public async Task The_model_form_does_not_offer_the_embedding_kind_on_a_Messages_connection()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = await OpenSettingsAsync(app);
+        var form = settings.Model;
+        await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
+        form.IsEmbeddingKind = true;
+        Assert.True(form.CanChooseEmbeddingKind);
+
+        form.SelectedProtocol = form.Protocols.Single(p => p.Value == ChatProtocol.Messages);
+
+        Assert.Equal((false, ModelKind.Chat), (form.CanChooseEmbeddingKind, form.Kind));
+        Assert.Equal(UiText.EmbeddingKindOnMessages, form.EmbeddingKindBlockedReason);
+        form.SelectedProtocol = form.Protocols.Single(p => p.Value == ChatProtocol.Responses);
+        Assert.Equal((true, null), (form.CanChooseEmbeddingKind, form.EmbeddingKindBlockedReason));
+    }
+
+    [AvaloniaFact]
     public async Task A_model_on_this_computer_is_chosen_at_once_and_the_index_state_is_shown()
     {
         await using var app = DesktopHarness.Create();
@@ -224,7 +268,8 @@ public class MeaningSearchUiTests
     /// meaning-1-setting (chosen, index ready), meaning-1-set-aside (ready, one question the service refused set aside),
     /// meaning-2-consent (a model elsewhere, before it is turned on),
     /// meaning-3-form (adding an embedding model), meaning-4-move (the statement before a save moves the chosen model
-    /// elsewhere) and meaning-5-turned-off (that save, declined), in each theme and language.
+    /// elsewhere), meaning-5-turned-off (that save, declined), meaning-6-form-messages (adding a model on a Messages
+    /// connection) and meaning-7-stored-on-messages (a stored choice on one, marked), in each theme and language.
     /// </summary>
     [AvaloniaTheory]
     [Trait("Category", "Gallery")]
@@ -316,6 +361,21 @@ public class MeaningSearchUiTests
             await settings.Model.SaveTurningMeaningSearchOffCommand.ExecuteAsync(null);
             ShowAt("ModelStatus", 420);
             Screenshots.Capture(window, $"meaning-5-turned-off-{look}");
+
+            // Adding a model on a Messages connection: the embedding kind is not enabled.
+            await connections.AddConnectionCommand.ExecuteAsync(null);
+            settings.Model.SelectedProvider = ProviderPresets.Anthropic;
+            ShowAt("ModelFormHeading", 40);
+            Screenshots.Capture(window, $"meaning-6-form-messages-{look}");
+
+            // A stored choice on a Messages connection (artificial setup): shown as stored, marked.
+            var (messages, _) = await Models(app).SaveAsync(
+                new ModelSettingsInput("Claude", "https://api.anthropic.com", "bge-m3", "sk-test") { Kind = ModelKind.Embedding, Protocol = ChatProtocol.Messages },
+                ModelTarget.NewConnection, CancellationToken.None);
+            await Models(app).SetEmbeddingAsync(messages.ModelConfigId, messages.BaseUrl, CancellationToken.None);
+            await UiWait.UntilAsync(() => connections.Embedding?.OnMessages == true);
+            ShowAt("MeaningSearchRow", 300);
+            Screenshots.Capture(window, $"meaning-7-stored-on-messages-{look}");
             window.Close();
         }
         finally

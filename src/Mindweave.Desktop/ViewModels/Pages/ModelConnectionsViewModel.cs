@@ -76,8 +76,11 @@ public sealed record BackgroundChoice(string? ModelConfigId, string Label)
     public override string ToString() => Label;
 }
 
-/// <summary>One choice of the model for search by meaning: off (null) or a saved embedding model.</summary>
-public sealed record EmbeddingChoice(string? ModelConfigId, string Label)
+/// <summary>
+/// One choice of the model for search by meaning: off (null) or a saved embedding model. <paramref name="OnMessages"/> marks
+/// the stored choice of a model on a Messages connection, which is shown but never offered (requirements §10.11.3, item 1).
+/// </summary>
+public sealed record EmbeddingChoice(string? ModelConfigId, string Label, bool OnMessages = false)
 {
     public override string ToString() => Label;
 }
@@ -160,7 +163,12 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         }
     }
 
-    /// <summary>The choices for the model for search by meaning: off first, then every saved embedding model.</summary>
+    /// <summary>
+    /// The choices for the model for search by meaning: off first, then every saved embedding model on a connection that speaks
+    /// Chat Completions or Responses (requirements §10.11.3, item 1). A stored choice on a Messages connection, saved before
+    /// Settings stopped offering one or since its connection's protocol changed, is not rewritten: it comes last, marked, so
+    /// the setting shows what is stored.
+    /// </summary>
     [ObservableProperty]
     public partial IReadOnlyList<EmbeddingChoice> EmbeddingChoices { get; private set; } = [];
 
@@ -207,6 +215,13 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         MeaningConsent = null;
         if (choice.ModelConfigId == _savedEmbedding)
         {
+            return;
+        }
+
+        if (choice.OnMessages)
+        {
+            // Shown only while it is the stored choice: once another is saved, it is not chosen again.
+            ShowEmbedding(_savedEmbedding);
             return;
         }
 
@@ -450,8 +465,10 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
         _showingBackground = false;
 
         // A choice waiting for consent stays on screen while the list is read again, unless its model's connection moved to
-        // another service since: the statement names the address it was made for (health check P8-3).
-        if (_awaitingConsent is { } waiting && !all.Any(m => m.ModelConfigId == waiting.ModelConfigId && ServiceAddress.SameService(m.BaseUrl, _consentFor)))
+        // another service since: the statement names the address it was made for (health check P8-3). Nor once the
+        // connection speaks Messages, which has no embeddings.
+        if (_awaitingConsent is { } waiting && !all.Any(m => m.ModelConfigId == waiting.ModelConfigId && ServiceAddress.SameService(m.BaseUrl, _consentFor)
+                                                                && m.Protocol != Core.Models.ChatProtocol.Messages))
         {
             _awaitingConsent = null;
             MeaningConsent = null;
@@ -459,7 +476,19 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 
         _savedEmbedding = embedding;
         _showingEmbedding = true;
-        EmbeddingChoices = [new EmbeddingChoice(null, UiText.MeaningSearchOff), .. all.Where(m => m.Kind == Core.Models.ModelKind.Embedding).Select(m => new EmbeddingChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model)))];
+        var embeddingModels = all.Where(m => m.Kind == Core.Models.ModelKind.Embedding).ToList();
+        List<EmbeddingChoice> embeddingChoices =
+        [
+            new EmbeddingChoice(null, UiText.MeaningSearchOff),
+            .. embeddingModels.Where(m => m.Protocol != Core.Models.ChatProtocol.Messages)
+                .Select(m => new EmbeddingChoice(m.ModelConfigId, UiText.BackgroundModelEntry(m.ConnectionName, m.Model))),
+        ];
+        if (embeddingModels.FirstOrDefault(m => m.ModelConfigId == embedding && m.Protocol == Core.Models.ChatProtocol.Messages) is { } stored)
+        {
+            embeddingChoices.Add(new EmbeddingChoice(stored.ModelConfigId, UiText.MeaningSearchOnMessages(stored.ConnectionName, stored.Model), OnMessages: true));
+        }
+
+        EmbeddingChoices = embeddingChoices;
         Embedding = EmbeddingChoices.FirstOrDefault(c => c.ModelConfigId == (_awaitingConsent?.ModelConfigId ?? embedding)) ?? EmbeddingChoices[0];
         _showingEmbedding = false;
         Refreshed?.Invoke(this, EventArgs.Empty);

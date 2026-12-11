@@ -87,12 +87,14 @@
             <ColumnDefinition Width="Auto" MinWidth="96" SharedSizeGroup="SettingsLabel" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
-          <!-- 类型 (requirements §10.11.3, item 1): chosen when a model is added; an embedding model is used only for search by meaning. -->
+          <!-- 类型 (requirements §10.11.3, item 1): chosen when a model is added; an embedding model is used only for search by meaning,
+               and only on a connection that speaks Chat Completions or Responses (the tooltip says why on Messages). -->
           <TextBlock Classes="field-label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{x:Static t:UiText.ModelKindLabel}" />
           <StackPanel Grid.Column="1" Name="ModelKindChoice" Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="16">
               <RadioButton Name="ChatKind" GroupName="ModelKind" IsChecked="{Binding IsChatKind}" Content="{x:Static t:UiText.ChatModelKind}" />
-              <RadioButton Name="EmbeddingKind" GroupName="ModelKind" IsChecked="{Binding IsEmbeddingKind}" Content="{x:Static t:UiText.EmbeddingModelKind}" />
+              <RadioButton Name="EmbeddingKind" GroupName="ModelKind" IsChecked="{Binding IsEmbeddingKind}" Content="{x:Static t:UiText.EmbeddingModelKind}"
+                           IsEnabled="{Binding CanChooseEmbeddingKind}" ToolTip.Tip="{Binding EmbeddingKindBlockedReason}" ToolTip.ShowOnDisabled="True" />
             </StackPanel>
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static t:UiText.ModelKindHint}" />
           </StackPanel>
