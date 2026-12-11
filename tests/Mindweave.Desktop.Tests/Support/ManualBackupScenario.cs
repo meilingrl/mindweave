@@ -16,20 +16,24 @@ internal static class ManualBackupScenario
         var first = await app.StartWithWorkspaceAsync(firstName);
         await app.ConfigureModelAsync();
         var second = await app.Services.GetRequiredService<IWorkspaces>().CreateAsync(WorkspaceName.FromStored(secondName), CancellationToken.None);
-        var conversations = app.Services.GetRequiredService<IConversations>();
-        foreach (var (workspace, question) in new[] { (first.Id, "A question in the first workspace?"), (second.Id, "A question in the second workspace?") })
+        await StartAsync(app, first.Id, "A question in the first workspace?");
+        await StartAsync(app, second.Id, "A question in the second workspace?");
+        return (first, second);
+    }
+
+    /// <summary>A new conversation in <paramref name="workspace"/>, once its answer is finished.</summary>
+    public static async Task<ConversationId> StartAsync(DesktopHarness app, WorkspaceId workspace, string question)
+    {
+        var sent = await app.Services.GetRequiredService<IConversations>().StartAsync(workspace, question, CancellationToken.None);
+        Assert.True(sent.Accepted);
+        var store = app.Services.GetRequiredService<Application.Storage.IConversationStore>();
+        for (var tries = 0; !(await store.GetMessagesAsync(sent.Conversation, CancellationToken.None)).Any(m => m.Id == sent.Answer && m.IsFinished); tries++)
         {
-            var sent = await conversations.StartAsync(workspace, question, CancellationToken.None);
-            Assert.True(sent.Accepted);
-            var store = app.Services.GetRequiredService<Application.Storage.IConversationStore>();
-            for (var tries = 0; !(await store.GetMessagesAsync(sent.Conversation, CancellationToken.None)).Any(m => m.Id == sent.Answer && m.IsFinished); tries++)
-            {
-                Assert.True(tries < 500, "The answer did not finish.");
-                await Task.Delay(10, CancellationToken.None);
-            }
+            Assert.True(tries < 500, "The answer did not finish.");
+            await Task.Delay(10, CancellationToken.None);
         }
 
-        return (first, second);
+        return sent.Conversation;
     }
 
     public static async Task SaveAsync(DesktopHarness app, string path)

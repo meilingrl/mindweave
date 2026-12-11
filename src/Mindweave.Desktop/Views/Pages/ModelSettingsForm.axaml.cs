@@ -34,7 +34,21 @@ public sealed partial class ModelSettingsForm : UserControl
         ModelBox.LostFocus += OnModelBoxLostFocus;
         ModelList.AddHandler(PointerReleasedEvent, OnSuggestionReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         ModelPopup.Opened += OnModelListOpened;
-        ProtocolPicker.SelectionChanged += OnProtocolSelectionChanged;
+        foreach (var picker in new[] { ProviderPicker, ProtocolPicker })
+        {
+            picker.AddHandler(KeyDownEvent, OnPickerKeyDown, RoutingStrategies.Tunnel);
+            picker.AddHandler(PointerWheelChangedEvent, OnPickerWheel, RoutingStrategies.Tunnel);
+            picker.SelectionChanged += OnPickerSelectionChanged;
+        }
+
+        ProviderPicker.ContainerPrepared += (_, e) => MarkPreset(e.Container);
+        ProviderPicker.DropDownOpened += (_, _) =>
+        {
+            foreach (var container in ProviderPicker.GetRealizedContainers())
+            {
+                MarkPreset(container);
+            }
+        };
     }
 
     public bool ShowsDetails
@@ -181,16 +195,80 @@ public sealed partial class ModelSettingsForm : UserControl
     }
 
     /// <summary>
-    /// A protocol that is not enabled (Messages on a connection with an embedding model, requirements §10.11.3, item 1) can
-    /// still land in the picker: a closed picker's arrow keys and wheel do not skip disabled items. The view model keeps its
-    /// protocol then, but the binding ignores a change notice raised inside its own write, so the picker would show a protocol
-    /// that is not the one saved. It goes back here, after the write. A disabled protocol that is the one stored stays shown.
+    /// Whether an item of the provider or protocol picker can be chosen: Messages, and a preset whose protocol is Messages, are
+    /// not while the connection holds an embedding model (requirements §10.11.3, item 1).
     /// </summary>
-    private void OnProtocolSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private bool IsChoosable(object? item) => item switch
     {
-        if (ProtocolPicker.SelectedItem is ProtocolChoice { IsEnabled: false } chosen && Model is { } model && model.SelectedProtocol != chosen)
+        ProtocolChoice protocol => protocol.IsEnabled,
+        ProviderPreset preset => Model?.CanChoosePreset(preset) != false,
+        _ => true,
+    };
+
+    /// <summary>A preset's item is not enabled while it cannot be chosen; its tooltip says why, as the protocol picker's does.</summary>
+    private void MarkPreset(Control container)
+    {
+        if (ProviderPicker.ItemFromContainer(container) is ProviderPreset preset && Model is { } model)
         {
-            Dispatcher.UIThread.Post(() => ProtocolPicker.SelectedItem = model.SelectedProtocol);
+            container.IsEnabled = model.CanChoosePreset(preset);
+            ToolTip.SetTip(container, model.PresetBlockedReason(preset));
+            ToolTip.SetShowOnDisabled(container, true);
+        }
+    }
+
+    /// <summary>
+    /// Up and Down on a closed picker move to the next item that can be chosen. The picker's own step does not skip a disabled
+    /// item while it is closed, since no item has a container then.
+    /// </summary>
+    private void OnPickerKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is ComboBox { IsDropDownOpen: false } picker && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Down or Key.Up)
+        {
+            Step(picker, e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The wheel on a focused, closed picker steps the same way: down to the next item, up to the one before.</summary>
+    private void OnPickerWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (sender is ComboBox { IsDropDownOpen: false, IsFocused: true } picker && e.Delta.Y != 0)
+        {
+            Step(picker, e.Delta.Y < 0 ? 1 : -1);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Selects the nearest item in <paramref name="direction"/> that can be chosen; at the end of the list nothing moves.</summary>
+    private void Step(ComboBox picker, int direction)
+    {
+        for (var i = picker.SelectedIndex + direction; i >= 0 && i < picker.ItemCount; i += direction)
+        {
+            if (IsChoosable(picker.Items[i]))
+            {
+                picker.SelectedIndex = i;
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// An item that cannot be chosen may still land in a picker by another way (typing its first letter, say). The view model
+    /// keeps what it had, but the binding ignores a change notice raised inside its own write, so the picker would show what
+    /// is not kept. It goes back here, after the write. A protocol that is not enabled but stored, or a preset matched by its
+    /// typed address, stays shown.
+    /// </summary>
+    private void OnPickerSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox picker || Model is not { } model || IsChoosable(picker.SelectedItem))
+        {
+            return;
+        }
+
+        object? kept = picker == ProtocolPicker ? model.SelectedProtocol : model.SelectedProvider;
+        if (!Equals(picker.SelectedItem, kept))
+        {
+            Dispatcher.UIThread.Post(() => picker.SelectedItem = kept);
         }
     }
 

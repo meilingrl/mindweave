@@ -351,6 +351,56 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(Document(package, made.Workspace), Document(await SaveAsync(b, "b"), made.Workspace));
     }
 
+    /// <summary>
+    /// Scenario 13 (V6), from the Windows test of 0.9.13 (docs/reviews/windows-20261211, finding 1): a share of an
+    /// exploration imported first, into a new workspace, then the manual backup of the workspace it was shared from. The
+    /// conversations keep their identity through the share, so the backup finds them here, received, in another workspace.
+    /// The backup holds them as the user's own, so they become the user's own where they are: a question in one is asked
+    /// in it, not in a continuation. The backup's workspace is created with nothing in it, and the same backup again adds
+    /// nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_backup_after_its_own_share_makes_the_received_conversations_its_own_where_they_are()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        a.Client.Reply("Euler's identity joins five constants.");
+        var sent = await a.Conversations.StartAsync(a.Workspace, "Why is Euler's identity beautiful?", Ct);
+        var root = sent.Conversation;
+        var answer = await a.WaitForAnswerAsync(sent.Answer!.Value);
+        await a.TitleEndedAsync(root);
+        var branch = (await a.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "five constants"), Ct)).Child;
+        await AskAsync(a, branch, "Which five?", "e, i, π, 1 and 0.");
+        var source = await Shares(a).ReadAsync(a.Workspace, Ct);
+        var share = await Contents(a).BuildAsync("Euler", a.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.9.13", Ct);
+        var package = await SaveAsync(a, "a");
+
+        await using var b = await ChatHarness.StartAsync();
+        var shared = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("Euler"), SharedParts.Day);
+        Assert.Equal(ImportStatus.Imported, (await Imports(b).ImportAsync(share, ImportTarget.New(shared), Ct)).Status);
+        var read = await ReadAsync(b, package);
+
+        var plan = Assert.Single((await Importer(b).PlanAsync(read, Ct)).Workspaces);
+        Assert.Equal((true, 0, 0, 2, 0, 2), (plan.Create, plan.New, plan.GainsMessages, plan.Elsewhere, plan.AlreadyHere, plan.BecomeOwn));
+        var imported = await Importer(b).ImportAsync(read, Ct);
+
+        Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
+        Assert.Equal([a.Workspace], imported.Created.Select(w => w.Id));
+        Assert.Empty(await b.Store.ListAsync(a.Workspace, Ct));
+        foreach (var id in new[] { root, branch })
+        {
+            var held = (await b.Store.GetAsync(id, Ct))!;
+            Assert.Equal((shared.Id, false), (held.WorkspaceId, held.IsImported));
+        }
+
+        Assert.Equal(0, await CountAsync(b, "SELECT count(*) FROM import;"));
+        Assert.True((await Importer(b).PlanAsync(read, Ct)).IsEmpty);
+        b.Client.Reply("Because each is basic.");
+        var asked = await b.Conversations.AskAsync(root, "Why those five?", Ct);
+        Assert.True(asked.Accepted, asked.Rejection?.ToString());
+        Assert.Equal(root, asked.Conversation);
+        await b.WaitForAnswerAsync(asked.Answer!.Value);
+    }
+
     /// <summary>Scenario 12 and §6: an original that does not match its hash is treated as missing; the rest arrives, and the dialog can say so.</summary>
     [Fact]
     public async Task An_original_that_does_not_match_its_hash_arrives_as_missing()

@@ -464,3 +464,9 @@ You chose "Finish the network" as the next line. For lifting `MINDWEAVE_SESSION_
 - **Why.** You judged the macOS build not ready to give to other people ("not good enough yet").
 - **What it means.** 1.0.0 has no Apple Developer ID and is not notarized. Other people install and use Mindweave through GitHub. Your own daily build stays as it is: a locally signed `Mindweave.app`.
 - **Reconsider** when the macOS build is meant for other people; that needs a paid Developer ID and notarization.
+
+## D-067 A manual backup makes a received copy of the user's own conversations theirs (you, 2026-12-11)
+
+- **Why.** The Windows test of 0.9.13 imported a share of a workspace's exploration, then that workspace's manual backup. The conversations stayed received and read-only under the share's name, and the backup's workspace was created empty, with a dialog that did not say so ([windows-20261211](../reviews/windows-20261211/README.md), finding 1).
+- **Decided** ("Yes, 1b + 2b"). A conversation held here only as received, which the backup holds as the user's own, becomes the user's own where it is. The dialog counts a conversation that stays in another workspace once, names that workspace, and says when a new workspace will be empty, before and after the import.
+- **Where.** Requirements v0.82 (§10.7, manual backup 2), architecture §16.4, [sharing-backup.md](sharing-backup.md) V6.

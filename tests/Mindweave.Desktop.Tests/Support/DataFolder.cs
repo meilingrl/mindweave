@@ -1,4 +1,5 @@
 using System.Text;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -21,26 +22,6 @@ internal static class DataFolder
     /// </summary>
     public static bool HoldsContent(string file) => !file.EndsWith("-shm", StringComparison.Ordinal);
 
-    /// <summary>
-    /// A file the app may hold open or be writing just then. It is opened with full sharing, which Windows requires while
-    /// the database holds it (File.ReadAllBytes asks the writer to give up its write access); a busy one is tried again
-    /// for a moment.
-    /// </summary>
-    public static byte[] ReadWhileOpen(string file)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var memory = new MemoryStream();
-                stream.CopyTo(memory);
-                return memory.ToArray();
-            }
-            catch (IOException) when (attempt < 20 && File.Exists(file))
-            {
-                Thread.Sleep(50);
-            }
-        }
-    }
+    /// <summary>A file the app may hold open or be writing just then (<see cref="OpenFile"/>).</summary>
+    public static byte[] ReadWhileOpen(string file) => OpenFile.ReadAllBytes(file);
 }

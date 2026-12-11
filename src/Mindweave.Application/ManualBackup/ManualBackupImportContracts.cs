@@ -111,6 +111,7 @@ public enum ManualBackupFit
 /// <param name="GainsSource">It is a branch here without the message it left from, which the package names.</param>
 /// <param name="Elsewhere">It is here in another workspace than the package says; it stays there.</param>
 /// <param name="Running">An answer is being written in it and it would gain messages, or a summary of it is being written and it would be joined.</param>
+/// <param name="BecomesOwn">It is here only as received, and the package holds it as the user's own: it loses its received mark where it is (V6).</param>
 public sealed record ManualBackupConversationPlan(
     ExchangeConversation Conversation,
     WorkspaceId Workspace,
@@ -121,10 +122,11 @@ public sealed record ManualBackupConversationPlan(
     bool NewSummary,
     bool GainsSource,
     bool Elsewhere,
-    bool Running)
+    bool Running,
+    bool BecomesOwn = false)
 {
     /// <summary>Anything of it is written.</summary>
-    public bool Writes => Fit is ManualBackupFit.New or ManualBackupFit.Appends or ManualBackupFit.Joins || Versions.Count > 0 || GainsSource;
+    public bool Writes => Fit is ManualBackupFit.New or ManualBackupFit.Appends or ManualBackupFit.Joins || Versions.Count > 0 || GainsSource || BecomesOwn;
 }
 
 /// <summary>What an import does with one workspace of the package.</summary>
@@ -143,11 +145,22 @@ public sealed record ManualBackupWorkspacePlan(ExchangeDocument Document, bool C
     public int Joined => Conversations.Count(c => c.Fit == ManualBackupFit.Joins);
 
     /// <summary>Here, and gains only summary versions or the message a branch left from.</summary>
-    public int GainsOther => Conversations.Count(c => c.Fit == ManualBackupFit.Same && c.Writes);
+    public int GainsOther => Conversations.Count(c => c.Fit == ManualBackupFit.Same && (c.Versions.Count > 0 || c.GainsSource));
 
-    public int AlreadyHere => Conversations.Count(c => c.Fit == ManualBackupFit.Same && !c.Writes);
+    /// <summary>Here in this workspace, and nothing of it changes; one in another workspace is counted by <see cref="ElsewhereIn"/> instead (V6).</summary>
+    public int AlreadyHere => Conversations.Count(c => c.Fit == ManualBackupFit.Same && !c.Writes && !c.Elsewhere);
 
     public int Elsewhere => Conversations.Count(c => c.Elsewhere);
+
+    /// <summary>The conversations that are here in another workspace and stay there, by the workspace that holds them (V6).</summary>
+    public IReadOnlyList<(WorkspaceId Workspace, int Count)> ElsewhereIn =>
+        [.. Conversations.Where(c => c.Elsewhere).GroupBy(c => c.Workspace).Select(g => (g.Key, g.Count()))];
+
+    /// <summary>Here only as received, and the user's own after the import (V6).</summary>
+    public int BecomeOwn => Conversations.Count(c => c.BecomesOwn);
+
+    /// <summary>A workspace that is created and that none of the package's conversations comes into (V6).</summary>
+    public bool CreatedEmpty => Create && !Conversations.Any(c => c.Fit != ManualBackupFit.Unfit && c.Workspace == Workspace.Id);
 
     public int Unfit => Conversations.Count(c => c.Fit == ManualBackupFit.Unfit);
 

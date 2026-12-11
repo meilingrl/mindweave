@@ -119,13 +119,13 @@ public sealed partial class ManualBackupImportService(
                 }
             }
 
-            var (made, arrived, extended, joined) = (result.Workspaces.Count(w => w.Create), result.Workspaces.Sum(w => w.New), result.Workspaces.Sum(w => w.GainsMessages), result.Workspaces.Sum(w => w.Joined));
-            LogImported(logger, made, arrived, extended, joined, missing);
+            var (made, arrived, extended, joined, own) = (result.Workspaces.Count(w => w.Create), result.Workspaces.Sum(w => w.New), result.Workspaces.Sum(w => w.GainsMessages), result.Workspaces.Sum(w => w.Joined), result.Workspaces.Sum(w => w.BecomeOwn));
+            LogImported(logger, made, arrived, extended, joined, own, missing);
         }
 
         return result;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Imported a manual backup: {Workspaces} workspaces and {Conversations} conversations are new, {Gained} gained messages, {Joined} were joined by time, {Missing} originals missing")]
-    private static partial void LogImported(ILogger logger, int workspaces, int conversations, int gained, int joined, int missing);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Imported a manual backup: {Workspaces} workspaces and {Conversations} conversations are new, {Gained} gained messages, {Joined} were joined by time, {Own} received ones became the user's own, {Missing} originals missing")]
+    private static partial void LogImported(ILogger logger, int workspaces, int conversations, int gained, int joined, int own, int missing);
 }
