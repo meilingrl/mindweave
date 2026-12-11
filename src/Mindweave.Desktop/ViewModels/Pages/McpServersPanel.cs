@@ -616,6 +616,7 @@ public sealed partial class McpToolItem : ViewModelBase
     {
         Tool = tool;
         _server = server;
+        Inputs = [.. McpMaterial.Inputs(tool.InputSchema).Select(UiText.McpToolInput)];
         Show(setting);
     }
 
@@ -658,6 +659,11 @@ public sealed partial class McpToolItem : ViewModelBase
     public string Description => (Tool.Description ?? Tool.Title ?? string.Empty).ReplaceLineEndings(" ");
 
     public bool HasDescription => Description.Length > 0;
+
+    /// <summary>Each input and the server's text about it, as the model is given them (decision M10), on or off.</summary>
+    public IReadOnlyList<string> Inputs { get; } = [];
+
+    public bool HasInputs => Inputs.Count > 0;
 
     public bool DeclaresReadOnly => Tool.DeclaresReadOnly;
 

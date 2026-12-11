@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
@@ -315,6 +316,52 @@ public class McpUiTests
         Assert.Equal(2, again.VisibleTools.Count);
         window.Close();
     }
+
+    /// <summary>
+    /// Health check 1.0, finding P11-4 (question 27 (a)): the model is given a tool's input schema with the server's
+    /// descriptions in it, so the tool's row shows each input and its description before the tool is turned on, and after.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Languages))]
+    public async Task A_tool_row_shows_its_inputs_and_their_descriptions_whether_it_is_on_or_off(string language)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language == "en" ? UiLanguage.English : UiLanguage.Chinese);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = await StartAsync(app, "Light");
+            await app.Services.GetRequiredService<IMcpServers>().AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
+            var (_, mcp) = await OpenSettingsAsync(app, window);
+            var server = Assert.Single(mcp.Servers);
+            await server.StartCommand.ExecuteAsync(null);
+            await UiWait.UntilAsync(() => server.State == McpServerState.Connected && server.Tools.Count == 13, timeoutMs: 20_000);
+            var echo = server.Tools.Single(t => t.Name == "echo");
+            Assert.False(echo.IsOn);
+
+            bool Shown() => window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == "text — 要原样返回的文字。");
+            window.UpdateLayout();
+            Assert.True(Shown(), "The row of a tool that is off does not show its input's description.");
+            Find<StackPanel>(window, "McpSection").BringIntoView();
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"mcp-09-tool-inputs-{language}");
+
+            echo.IsOn = true;
+            await UiWait.UntilAsync(() => server.Tools.SingleOrDefault(t => t.Name == "echo") is { IsOn: true }, timeoutMs: 20_000);
+            window.UpdateLayout();
+            Assert.True(Shown(), "The row of a tool that is on does not show its input's description.");
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>Chinese always; English only when screenshots are asked for.</summary>
+    public static TheoryData<string> Languages =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "zh" } : new() { "zh", "en" };
 
     /// <summary>
     /// Health check 0.7, finding P3-3: a header for a plain http address that is not on this computer goes over the network

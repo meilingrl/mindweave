@@ -73,6 +73,16 @@ public static partial class UiText
     public static string McpToolsFilterPlaceholder => T("Filter tools", "筛选工具");
     public static string McpToolsNoneEnabled => T("No tools enabled yet. Expand the list to choose some.", "还没有启用的工具，展开后选择。");
     public static string McpToolsNoMatch => T("No tool names or descriptions match.", "没有名称或说明匹配的工具。");
+    public static string McpToolInputs => T("Inputs", "输入项");
+
+    /// <summary>"name — the server's text"; the name alone when it has none, the text alone for the schema itself.</summary>
+    public static string McpToolInput(McpInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var text = input.Text.ReplaceLineEndings(" ");
+        return input.Name.Length == 0 ? text : text.Length == 0 ? input.Name : input.Name + " — " + text;
+    }
+
     public static string McpDeclaresReadOnly => T("Declared read-only by the server", "服务器声明只读");
     public static string McpEnableTool => T("Enable", "启用");
     public static string McpRiskLabel => T("Risk", "风险");
