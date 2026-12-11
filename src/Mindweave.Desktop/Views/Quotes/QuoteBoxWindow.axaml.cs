@@ -7,8 +7,9 @@ using Mindweave.Desktop.ViewModels.Quotes;
 namespace Mindweave.Desktop.Views.Quotes;
 
 /// <summary>
-/// The box near the pointer (requirements §10.11.1). Return keeps the quote, Esc discards it, and the box closes itself when
-/// its view model says it is done. It opens beside <see cref="ShowNear"/>'s point and stays on the screen.
+/// The box near the pointer (requirements §10.11.1). Return keeps the quote (or presses the focused button), Esc discards it,
+/// and the box closes itself when its view model says it is done. It opens beside <see cref="ShowNear"/>'s point and stays on
+/// the screen.
 /// </summary>
 public sealed partial class QuoteBoxWindow : Window
 {
@@ -83,8 +84,9 @@ public sealed partial class QuoteBoxWindow : Window
             box.DiscardCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key is Key.Enter or Key.Return && e.KeyModifiers == KeyModifiers.None && box.Keeps)
+        else if (e.Key is Key.Enter or Key.Return && e.KeyModifiers == KeyModifiers.None && box.Keeps && e.Source is not Button)
         {
+            // Return on a focused button (the link that clears the application and window) presses that button instead.
             if (box.KeepCommand.CanExecute(null))
             {
                 box.KeepCommand.Execute(null);

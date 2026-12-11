@@ -34,8 +34,9 @@
             </Border>
             <TextBlock Name="QuoteBoxRecognized" Classes="quote-text" Text="{Binding RecognizedLine}" MaxLines="4" />
             <TextBlock Name="QuoteBoxPictureSource" Classes="quote-source" Text="{Binding SourceLine}" />
-            <!-- The window in front need not be what the rectangle covers: the user can clear it before keeping. -->
-            <Button Name="QuoteBoxClearSource" Classes="link caption-link" HorizontalAlignment="Left"
+            <!-- The window in front need not be what the rectangle covers: the user can clear it before keeping. No padding or
+                 border, so the link's text lines up with the source line above it. -->
+            <Button Name="QuoteBoxClearSource" Classes="link caption-link" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
                     Content="{x:Static t:UiText.ClearPictureSource}" Command="{Binding ClearSourceCommand}"
                     IsVisible="{Binding CanClearSource}" ToolTip.Tip="{x:Static t:UiText.ClearPictureSourceHint}"
                     Click="OnClearSource" />

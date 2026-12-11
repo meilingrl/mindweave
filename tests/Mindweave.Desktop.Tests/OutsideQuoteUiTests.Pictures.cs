@@ -102,11 +102,18 @@ public partial class OutsideQuoteUiTests
         // Cleared first: kept as from the screen.
         box = await PressAsync();
         Screenshots.Capture(box, "quotes-outside-picture-box-window");
+        // As a keyboard user does it: Shift+Tab from the note to the link, then Return. Return on the link clears the
+        // window and keeps nothing yet; the keyboard goes back to the note.
         var clear = Find<Button>(box, "QuoteBoxClearSource");
-        clear.Command!.Execute(null);
+        Assert.True(Find<TextBox>(box, "QuoteBoxNote").IsFocused);
+        box.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, null);
+        Assert.True(clear.IsFocused);
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         box.UpdateLayout();
+        Assert.NotNull(quoting.Box);
         Assert.Equal("屏幕图片", Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxPictureSource").Text);
         Assert.False(clear.IsEffectivelyVisible);
+        Assert.True(Find<TextBox>(box, "QuoteBoxNote").IsFocused);
         Screenshots.Capture(box, "quotes-outside-picture-box-cleared");
         await KeepAsync(box);
         var kept = app.Services.GetRequiredService<PendingQuotes>().Quotes;
