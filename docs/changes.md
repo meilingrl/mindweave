@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.19 · 2026-12-12
+
+- Documents: step 9 of the real-service checks after the F13 fix, in [real-README.md](reviews/unverified-20261208/real-README.md), "Step 9 after the F13 fix": the cache points move along a whole run on Claude's own service, and after 6 minutes nothing is read and the start is written again (cache-0.6.47-1 and -2 covered); 0.39 USD in two runs, 1.46 of the 2 USD approved
+- Try: nothing on screen changed
+- Not verified: the three scenarios of the evaluation and the flows on the relay, about 0.45 USD; the cache on Windows; Windows and Linux, until CI runs on this push
+
 ## 0.9.18 · 2026-12-12
 
 - Fixed a tool run on a Messages connection with reasoning, refused at the request after its tools, instructions or earlier results changed, for example when 检索附件 (search_attachments) joins after a cut result or a failing tool is withdrawn (F13): thinking written before such a change is no longer sent back; later thinking still is
