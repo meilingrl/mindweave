@@ -447,6 +447,37 @@ public class WebRunFlowTests
         Assert.Equal(["A", "B"], ContentBlocks.CitationsOf(answer.Blocks).Select(c => c.Title));
     }
 
+    /// <summary>
+    /// An address longer than 4,000 characters is refused before any card, with the reason to the model, and the step's
+    /// title is cut at that limit (requirements §10.4.5, X03 (a)): laying out one of about 65,000 characters froze the window.
+    /// The second is short as written but long once its Chinese is encoded, which is what a card would show.
+    /// </summary>
+    [Fact]
+    public async Task An_address_over_four_thousand_characters_is_refused_before_any_card_and_its_title_is_cut()
+    {
+        await using var h = await StartAsync();
+        var written = "https://invented.example/" + new string('a', 5_000);
+        var encoded = "https://invented.example/" + string.Concat(Enumerable.Repeat("蒸汽机", 500));
+        h.Client.CallTool(FetchPageTool.ToolName, Url(written));
+        h.Client.CallTool(FetchPageTool.ToolName, Url(encoded));
+        h.Client.Reply("地址太长，没有读取。");
+
+        var sent = await h.Conversations.StartAsync(h.Workspace, "问", [], null, new SendOptions(WebSearchMode.Auto), Ct);
+        var live = h.Conversations.Observe(sent.Answer!.Value)!;
+        var answer = await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.IsFinished || live.Snapshot().PendingApproval is not null);
+
+        Assert.Null(live.Snapshot().PendingApproval?.Tool);
+        Assert.Equal(MessageState.Complete, answer.State);
+        Assert.Empty(h.Pages.Fetched);
+        Assert.All(answer.Blocks.OfType<ToolResultBlock>(), r => Assert.Equal(ToolResultStatus.Failed, r.Status));
+        var told = FakeChatClient.Dialogue(h.Client.Requests.Where(FakeChatClient.IsAnswer).Last()).Where(t => !string.IsNullOrEmpty(t.ToolCallId)).ToList();
+        Assert.Equal(2, told.Count);
+        Assert.All(told, m => Assert.Contains("4,000", m.Content, StringComparison.Ordinal));
+        var titles = answer.Blocks.OfType<ToolCallBlock>().Select(c => c.Summary).ToList();
+        Assert.EndsWith("：" + written[..4_000] + "…", titles[0], StringComparison.Ordinal);
+        Assert.EndsWith("：" + encoded, titles[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_page_refused_by_the_reader_is_an_error_the_model_sees_and_the_run_goes_on()
     {

@@ -201,6 +201,12 @@ public sealed class FetchPageTool(IWebPageFetcher fetcher, TimeProvider? time = 
 {
     public const string ToolName = "fetch_page";
 
+    /// <summary>
+    /// The longest address read, as written and as sent (encoded) alike (requirements §10.4.5, X03 (a)): a longer one is
+    /// refused before any card, as laying it out whole could freeze the window; the step's title shows its start.
+    /// </summary>
+    public const int MaxAddress = 4_000;
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     public string Name => ToolName;
@@ -240,7 +246,14 @@ public sealed class FetchPageTool(IWebPageFetcher fetcher, TimeProvider? time = 
     {
         try
         {
-            return ToolArguments.Text(arguments, "url") ?? string.Empty;
+            var text = ToolArguments.Text(arguments, "url") ?? string.Empty;
+            if (text.Length <= MaxAddress)
+            {
+                return text;
+            }
+
+            // Never half a character.
+            return text[..(char.IsHighSurrogate(text[MaxAddress - 1]) ? MaxAddress - 1 : MaxAddress)] + "…";
         }
         catch (ToolInputException)
         {
@@ -334,14 +347,29 @@ public sealed class FetchPageTool(IWebPageFetcher fetcher, TimeProvider? time = 
             return null;
         }
 
+        if (text.Length > MaxAddress)
+        {
+            throw TooLong();
+        }
+
         if (!Uri.TryCreate(text, UriKind.Absolute, out var url))
         {
             throw new ToolInputException(T("url is not a full URL; it should start with http:// or https://.", "url 不是完整的网址，应以 http:// 或 https:// 开头。"));
         }
 
+        // What is sent, and what a card would show, is the encoded address: a character outside ASCII becomes several.
+        if (url.AbsoluteUri.Length > MaxAddress)
+        {
+            throw TooLong();
+        }
+
         // A fragment is never sent: it names a place in the page, not another page.
         return url.Fragment.Length > 0 && url.IsAbsoluteUri ? new UriBuilder(url) { Fragment = string.Empty }.Uri : url;
     }
+
+    private static ToolInputException TooLong() => new(T(
+        string.Create(CultureInfo.InvariantCulture, $"url is longer than {MaxAddress:N0} characters as sent (a character outside ASCII counts as its encoding), and no longer address is read. The page was not read; use a shorter address, such as one from the search results."),
+        string.Create(CultureInfo.InvariantCulture, $"url 发送时超过 {MaxAddress:N0} 个字符（ASCII 以外的字符按编码后的长度计），更长的网址不会读取。没有读取这个网页；请换一个短一些的网址，例如搜索结果中的网址。")));
 
     /// <summary>"Title · about 3,200 characters" for step details.</summary>
     private static string Size(FetchedPage page)
