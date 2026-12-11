@@ -342,6 +342,33 @@ public class MessagesClientTests
         Assert.NotNull(last[1]!["cache_control"]);
     }
 
+    /// <summary>
+    /// D-052: a request that sends tool_choice none (R8) misses the messages cache, which the change of tool_choice drops, so
+    /// a mark there would only write the messages again at the writing price (twice the input price for an hour). Only the
+    /// instructions, which the tools open, are marked.
+    /// </summary>
+    [Fact]
+    public void A_request_with_none_to_call_marks_only_the_instructions()
+    {
+        var tools = new[] { new ChatTool("search_attachments", "检索附件", """{"type":"object","properties":{"query":{"type":"string"}}}""") };
+        ChatTurn[] turns =
+        [
+            new(ChatRole.System, "指令"),
+            new(ChatRole.User, "问"),
+            new(ChatRole.Assistant, string.Empty) { ToolCalls = [new ChatToolCall("t1", "search_attachments", """{"query":"q"}""")] },
+            new(ChatRole.Tool, "结果") { ToolCallId = "t1" },
+            new(ChatRole.User, "<app-notes>请直接回答</app-notes>"),
+        ];
+
+        var none = MessagesClient.Body(new ChatRequest(Claude, turns) { WithheldTools = tools, CachePoints = [0, 3, 4] });
+        var auto = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = tools, CachePoints = [0, 3, 4] });
+
+        Assert.Equal("none", none["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.NotNull(none["system"]!.AsArray()[0]!["cache_control"]);
+        Assert.DoesNotContain("cache_control", none["messages"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Contains("cache_control", auto["messages"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(CacheLifetime.FiveMinutes, true, true, false)]
     [InlineData(CacheLifetime.Off, true, false, false)]
