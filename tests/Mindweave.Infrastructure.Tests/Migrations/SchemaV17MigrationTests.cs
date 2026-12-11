@@ -3,7 +3,7 @@ using Mindweave.Application.Startup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading version-16 data to the run schema (architecture §15.3, §15.12, docs/design/runs-and-tools.md): existing tasks

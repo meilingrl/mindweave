@@ -3,7 +3,7 @@ using Mindweave.Application.Startup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading version-20 data so a connection may speak Messages (requirements §10.11.2, item 1; architecture §7.5): the

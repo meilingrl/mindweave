@@ -101,7 +101,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？"], DateTimeOffset.UtcNow);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         network.Select(summarized);
@@ -135,7 +135,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (root, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (root, branch, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, branch, ["第一台机车由特里维西克制造", "它跑在矿山的铁轨上"], ["它比马车快多少？"], DateTimeOffset.UtcNow);
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(root)));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);

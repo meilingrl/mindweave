@@ -92,7 +92,7 @@ public class RealApiTests
         var source = await h.WaitForAnswerAsync(root.Answer!.Value, timeoutMs: 120_000);
         Assert.Contains("赤狐", source.Text, StringComparison.Ordinal);
         var quote = source.Text[source.Text.IndexOf("乙方案", StringComparison.Ordinal)..].Trim();
-        var branch = await h.Conversations.CreateBranchAsync(root.Conversation, BranchFlowTests.Selection(source, quote), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(root.Conversation, ChatFlow.Selection(source, quote), Ct);
         Assert.True(branch.Accepted);
 
         var asked = await h.Conversations.AskAsync(branch.Child, "这段内容里提到的代号是什么？只回答代号。", Ct);

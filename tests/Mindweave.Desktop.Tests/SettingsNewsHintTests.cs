@@ -115,21 +115,14 @@ public class SettingsNewsHintTests
 
     private static async Task<SettingsHomeViewModel> OpenSettingsAsync(Scene scene)
     {
-        scene.App.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(scene.App.Workbench.CurrentPage);
-        await settings.Loaded;
+        var settings = await scene.App.OpenSettingsAsync();
         await SettleAsync(scene.Window);
         return settings;
     }
 
     private static async Task SettleAsync(Window window)
     {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
-
+        await UiWait.LayoutSettledAsync(window);
         window.CaptureRenderedFrame()?.Dispose();
     }
 }

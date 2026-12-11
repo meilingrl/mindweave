@@ -58,9 +58,9 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
         var package = await SaveAsync(a, "a");
 
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(package, Ct);
+        var read = await ManualBackupFlow.Importer(b).ReadAsync(package, Ct);
         Assert.Null(read.Refusal);
-        var imported = await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct);
+        var imported = await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct);
         Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
         var there = (await b.Store.GetMessagesAsync(made.Branch, Ct)).SelectMany(m => m.Blocks).OfType<CitationBlock>().Single();
         Assert.Equal(root.File, there.Resource);
@@ -77,18 +77,18 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
         await using var a = await ChatHarness.StartAsync(model: ToolModel);
         var root = await RootAsync(a);
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        var first = await ManualBackupImportFlowTests.ReadAsync(b, await SaveAsync(a, "a"));
-        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(first, Ct)).Status);
+        var first = await ManualBackupFlow.ReadAsync(b, await SaveAsync(a, "a"));
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(first, Ct)).Status);
 
         var made = await BranchAsync(a, root);
         Assert.Equal(root.File, Assert.Single(made.Answer.Blocks.OfType<CitationBlock>()).Resource);
         var later = await SaveAsync(a, "a2");
 
-        var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(later, Ct);
+        var read = await ManualBackupFlow.Importer(b).ReadAsync(later, Ct);
         Assert.Null(read.Refusal);
-        var plan = (await ManualBackupImportFlowTests.Importer(b).PlanAsync(read.File!, Ct)).Workspaces.Single();
+        var plan = (await ManualBackupFlow.Importer(b).PlanAsync(read.File!, Ct)).Workspaces.Single();
         Assert.Equal(ManualBackupFit.New, plan.Conversations.Single(c => c.Conversation.Id == made.Branch).Fit);
-        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct)).Status);
         var there = (await b.Store.GetMessagesAsync(made.Branch, Ct)).SelectMany(m => m.Blocks).OfType<CitationBlock>().Single();
         Assert.Equal(root.File, there.Resource);
     }
@@ -112,7 +112,7 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
     /// <summary>A branch from the root's answer; its answer searches the attachments, finds the root's file, and cites it.</summary>
     private static async Task<(ConversationId Branch, Message Answer)> BranchAsync(ChatHarness h, Root root)
     {
-        var branch = (await h.Conversations.CreateBranchAsync(root.Id, BranchFlowTests.Selection(root.Answer, "standing answer"), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(root.Id, ChatFlow.Selection(root.Answer, "standing answer"), Ct)).Child;
         h.Client.CallTool(SearchAttachmentsTool.ToolName, JsonSerializer.Serialize(new { query = "gauge" }));
         h.Client.Reply("The gauge is 1435 millimetres[1].");
         var asked = await h.Conversations.AskAsync(branch, "How wide is the gauge?", [], new SendOptions(WebSearchMode.Off), Ct);
@@ -126,7 +126,7 @@ public sealed class ManualBackupParentCitationReproTests : IDisposable
     {
         var path = Path.Combine(_dir, name + ".mwbackup");
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         return path;
     }
 }

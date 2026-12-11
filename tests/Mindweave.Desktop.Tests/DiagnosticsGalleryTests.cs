@@ -114,7 +114,7 @@ public class DiagnosticsGalleryTests
             app.Credentials.Items["c/left-behind"] = "sk-old";
 
             // Requirements v0.39 §10.8: removing them all is in 数据与存储, as the lighter choice beside erasing.
-            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+            var storage = await app.OpenStorageAsync(window);
 
             async Task ShotAsync(string name, string control)
             {

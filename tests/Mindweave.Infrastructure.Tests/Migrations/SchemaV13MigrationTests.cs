@@ -4,7 +4,7 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-12 data to summary links and link suggestions (2026-11-16, requirements §10.3.3–10.3.4): what

@@ -124,7 +124,7 @@ public sealed class InPlaceRestoreTests : IDisposable
 
         var missing = Bad(4);
 
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
         foreach (var (problem, path) in new[]
@@ -145,7 +145,7 @@ public sealed class InPlaceRestoreTests : IDisposable
         Assert.True(result.Open.IsReady);
         Assert.Equal(["after backup", "in backup"], await NamesAsync(database));
         await database.CloseAsync();
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.Empty(Directory.GetFiles(_dir.Paths.DataDirectory, "mindweave.db.replaced-*"));
         Assert.False(File.Exists(_dir.Paths.DatabasePath + ".restoring"));
     }
@@ -155,13 +155,13 @@ public sealed class InPlaceRestoreTests : IDisposable
     public async Task Checking_a_backup_changes_nothing()
     {
         var (backup, _) = await SeedAsync();
-        var before = await HashAsync(backup.Path);
+        var before = await TempDataDirectory.HashAsync(backup.Path);
         var files = Directory.GetFiles(_dir.Paths.BackupDirectory);
 
         await using var database = _dir.Database();
         Assert.Equal(BackupProblem.None, database.Check(backup));
 
-        Assert.Equal(before, await HashAsync(backup.Path));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(backup.Path));
         Assert.Equal(files, Directory.GetFiles(_dir.Paths.BackupDirectory));
     }
 
@@ -272,6 +272,4 @@ public sealed class InPlaceRestoreTests : IDisposable
             },
             Ct);
 
-    private static async Task<string> HashAsync(string path) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
 }

@@ -24,7 +24,7 @@ public partial class LanguageSwitchTests
         {
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1100, 720);
-            var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+            var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
             var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
             await UiWait.UntilAsync(() => network.Nodes.Count == 3);
             window.UpdateLayout();

@@ -113,7 +113,7 @@ public class LinkSuggestionTests
         h.Client.Knowledge.Replies.Enqueue($"标题：{Steam}\n短名：{Steam}\n\n正文");
         var parent = await h.SummarizeAsync(root);
         var answer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
-        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "q"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "q"), Ct)).Child;
         await h.Conversations.AskAsync(child, "效率呢？", Ct);
         await h.SettleAsync(child);
         h.Client.Knowledge.Replies.Enqueue("标题：效率\n短名：效率\n\n正文");

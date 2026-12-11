@@ -41,7 +41,7 @@ public class EraseUiTests
         Assert.True(deleted.IsDeleted);
         Assert.True(MarkerInDataFolder(app), "The backup made before the delete keeps the marker, or the test proves nothing.");
 
-        var page = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         ClickErase(window);
         var dialog = app.Root.Erase;
         Assert.True(dialog.IsOpen);
@@ -108,7 +108,7 @@ public class EraseUiTests
         var seed = await BackupRestoreUiTests.SeedAsync(app);
         var database = app.Services.GetRequiredService<SqliteDatabase>();
         database.FreeSpaceForTests = _ => 1;
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         ClickErase(window);
         var dialog = app.Root.Erase;
@@ -146,7 +146,7 @@ public class EraseUiTests
         await BackupRestoreUiTests.SeedAsync(app);
         var running = await ExitScenario.RunningAnswerAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         var dialog = app.Root.Erase;
         ClickErase(window);
@@ -178,7 +178,7 @@ public class EraseUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
         await app.StartWithWorkspaceAsync("火车");
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         ClickErase(window);
         var dialog = app.Root.Erase;

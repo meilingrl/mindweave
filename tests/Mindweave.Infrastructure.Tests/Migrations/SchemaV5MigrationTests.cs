@@ -3,7 +3,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>Upgrading real version-4 data: existing tasks sent no summaries, existing traces have no token counts.</summary>
 public sealed class SchemaV5MigrationTests : IDisposable

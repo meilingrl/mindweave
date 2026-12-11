@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-8 data to request token estimates: older requests keep their billed counts but have no

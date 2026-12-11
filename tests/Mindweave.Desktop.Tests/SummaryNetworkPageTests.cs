@@ -43,7 +43,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        await SeedAsync(app);
+        await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
@@ -85,7 +85,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SeedAsync(app);
+        await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
         UiInput.Click(window, Find<RadioButton>(view, "TimelineViewButton"));
@@ -116,7 +116,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        await SeedAsync(app);
+        await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await OpenAsync(app, window);
         var view = PageView(window);
 
@@ -156,7 +156,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        var (summarized, _, plain) = await SeedAsync(app);
+        var (summarized, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
         SummaryNetworkNode NodeOf(ConversationId conversation) => network.Session.Projection.Nodes.Single(n => n.Conversation == conversation);
@@ -199,7 +199,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (_, _, plain) = await SeedAsync(app);
+        var (_, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var workspace = app.Workbench.CurrentWorkspace!.Id;
@@ -283,7 +283,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        var (_, _, plain) = await SeedAsync(app);
+        var (_, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await app.Services.GetRequiredService<ConversationService>().RenameAsync(plain, "摄影入门", CancellationToken.None);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
@@ -310,7 +310,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        var (_, _, plain) = await SeedAsync(app);
+        var (_, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var question = string.Concat(Enumerable.Range(0, 200).Select(i => $"第{i}个问题。"));
         var longOne = await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, question);
@@ -377,7 +377,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (summarized, _, _) = await SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
@@ -396,7 +396,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        var (summarized, _, _) = await SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
         IEnumerable<string?> Visible() => view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text);
@@ -415,7 +415,7 @@ public class SummaryNetworkPageTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (_, _, plain) = await SeedAsync(app);
+        var (_, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
 
@@ -440,7 +440,7 @@ public class SummaryNetworkPageTests
         // Later content is a mark of the details (requirements §7.1; D-038).
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, Theme(theme));
-        var (summarized, _, plain) = await SeedAsync(app);
+        var (summarized, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
         var view = PageView(window);
         SummaryNetworkNode NodeOf(ConversationId conversation) => network.Session.Projection.Nodes.Single(n => n.Conversation == conversation);
@@ -474,33 +474,5 @@ public class SummaryNetworkPageTests
         await UiWait.UntilAsync(() => network.Nodes.Count == dots);
         window.UpdateLayout();
         return network;
-    }
-
-    /// <summary>Two roots on the same day: the first with a branch and a summary, the second with neither.</summary>
-    internal static async Task<(ConversationId Summarized, ConversationId Branch, ConversationId Plain)> SeedAsync(DesktopHarness app)
-    {
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var conversations = app.Services.GetRequiredService<ConversationService>();
-        var workspace = app.Workbench.CurrentWorkspace!.Id;
-        var root = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "火车是怎么发明的？");
-        var branch = await SummaryNetworkScenario.BranchAsync(app, conversations, root, "谁造了第一台？");
-        var plain = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "摄影怎么入门？");
-        var summaries = app.Services.GetRequiredService<SummaryService>();
-        app.Client.Knowledge.Replies.Enqueue("标题：火车起源的详细说明\n短名：火车起源\n\n正文");
-        var outcome = await summaries.SummarizeAsync(root, CancellationToken.None);
-        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
-        await UiWait.UntilAsync(() => summaries.LatestTaskAsync(root, CancellationToken.None).Result is { State: GenerationTaskState.Completed });
-
-        // Every answer seen: the hints they popped up go, so none covers the details panel in the screenshots.
-        var marks = app.Services.GetRequiredService<ConversationMarksService>();
-        await UiWait.UntilAsync(() => new[] { root, branch, plain }.All(marks.IsUnread));
-        foreach (var id in new[] { root, branch, plain })
-        {
-            marks.MarkSeen(id);
-        }
-
-        await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
-        return (root, branch, plain);
     }
 }

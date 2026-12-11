@@ -75,10 +75,10 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
             await AskAsync(a, root, log);
         }
 
-        var empty = (await a.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(first, "Answer 0"), Ct)).Child;
+        var empty = (await a.Conversations.CreateBranchAsync(root, ChatFlow.Selection(first, "Answer 0"), Ct)).Child;
         var package = Path.Combine(_dir, "start.mwbackup");
-        await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("start", package, null), null, Ct);
-        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(b, package), Ct)).Status);
+        await ManualBackupFlow.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("start", package, null), null, Ct);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(await ManualBackupFlow.ReadAsync(b, package), Ct)).Status);
 
         // Each side goes on in its own way; the times are the clock's, in the order the turns happen.
         var branches = new List<ConversationId> { empty };
@@ -104,13 +104,13 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
                     break;
                 case 3:
                     var answer = messages.Last(m => m.Role == MessageRole.Assistant);
-                    var branch = (await side.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, answer.Text), Ct)).Child;
+                    var branch = (await side.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, answer.Text), Ct)).Child;
                     await AskAsync(side, branch, log);
                     branches.Add(branch);
                     break;
                 case 4:
                     var known = messages.Select(m => m.Id).ToHashSet();
-                    await ManualBackupImportFlowTests.SummarizeAsync(side, root, $"Title: Summary {log.Count}\nShort name: S{log.Count}\n\nWhat was asked so far");
+                    await side.SummarizeAsync(root, $"Title: Summary {log.Count}\nShort name: S{log.Count}\n\nWhat was asked so far");
                     // A candidate stays home (§1); adopted, it is a saved version and travels.
                     var node = (await side.SummaryNodes.ForConversationAsync(root, Ct))!.Node;
                     if (node.Pending is { } candidate)
@@ -129,10 +129,10 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         // Both ways at once: each side's backup is saved before either imports.
         var fromA = Path.Combine(_dir, "a.mwbackup");
         var fromB = Path.Combine(_dir, "b.mwbackup");
-        await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("a", fromA, null), null, Ct);
-        await ManualBackupFlowTests.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b", fromB, null), null, Ct);
-        await ManualBackupImportFlowTests.Importer(a).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(a, fromB), Ct);
-        await ManualBackupImportFlowTests.Importer(b).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(b, fromA), Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("a", fromA, null), null, Ct);
+        await ManualBackupFlow.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b", fromB, null), null, Ct);
+        await ManualBackupFlow.Importer(a).ImportAsync(await ManualBackupFlow.ReadAsync(a, fromB), Ct);
+        await ManualBackupFlow.Importer(b).ImportAsync(await ManualBackupFlow.ReadAsync(b, fromA), Ct);
 
         foreach (var conversation in new[] { root, empty })
         {
@@ -174,8 +174,8 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         {
             var source = await a.Branches.GetSourceAsync(branch, Ct);
             Assert.Equal(source, await b.Branches.GetSourceAsync(branch, Ct));
-            var ranges = await ManualBackupImportFlowTests.RangesAsync(a, branch);
-            Assert.Equal(ranges, await ManualBackupImportFlowTests.RangesAsync(b, branch));
+            var ranges = await ManualBackupFlow.RangesAsync(a, branch);
+            Assert.Equal(ranges, await ManualBackupFlow.RangesAsync(b, branch));
             Assert.Equal((root, final[source!.SourceMessage!.Value]), ranges.Single(r => r.Item1 == root));
         }
 
@@ -199,21 +199,21 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
         }
 
         // A second exchange adds nothing and numbers nothing anew.
-        var stateA = await ManualBackupImportFlowTests.StateAsync(a);
-        var stateB = await ManualBackupImportFlowTests.StateAsync(b);
+        var stateA = await ManualBackupFlow.StateAsync(a);
+        var stateB = await ManualBackupFlow.StateAsync(b);
         var againA = Path.Combine(_dir, "a2.mwbackup");
         var againB = Path.Combine(_dir, "b2.mwbackup");
-        await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("a2", againA, null), null, Ct);
-        await ManualBackupFlowTests.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b2", againB, null), null, Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync([a.Workspace], new Application.Export.ExportDestination("a2", againA, null), null, Ct);
+        await ManualBackupFlow.Backups(b).SaveAsync([a.Workspace], new Application.Export.ExportDestination("b2", againB, null), null, Ct);
         foreach (var (side, other) in new[] { (a, againB), (b, againA), (a, fromB), (b, fromA) })
         {
-            var read = await ManualBackupImportFlowTests.ReadAsync(side, other);
-            Assert.True((await ManualBackupImportFlowTests.Importer(side).PlanAsync(read, Ct)).IsEmpty);
-            Assert.Equal(ManualBackupImportStatus.NothingNew, (await ManualBackupImportFlowTests.Importer(side).ImportAsync(read, Ct)).Status);
+            var read = await ManualBackupFlow.ReadAsync(side, other);
+            Assert.True((await ManualBackupFlow.Importer(side).PlanAsync(read, Ct)).IsEmpty);
+            Assert.Equal(ManualBackupImportStatus.NothingNew, (await ManualBackupFlow.Importer(side).ImportAsync(read, Ct)).Status);
         }
 
-        Assert.Equal(stateA, await ManualBackupImportFlowTests.StateAsync(a));
-        Assert.Equal(stateB, await ManualBackupImportFlowTests.StateAsync(b));
+        Assert.Equal(stateA, await ManualBackupFlow.StateAsync(a));
+        Assert.Equal(stateB, await ManualBackupFlow.StateAsync(b));
     }
 
     private static async Task AskAsync(ChatHarness side, ConversationId conversation, Log log)

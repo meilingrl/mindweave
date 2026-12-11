@@ -6,7 +6,7 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-10 data to the recommendation store (2026-11-12, requirements §10.3): everything before is

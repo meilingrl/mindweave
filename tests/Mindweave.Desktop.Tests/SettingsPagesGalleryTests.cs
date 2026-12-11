@@ -42,7 +42,7 @@ public class SettingsPagesGalleryTests
             Screenshots.Capture(window, $"pages-1-diagnostics-{look}");
 
             app.Workbench.GoBack();
-            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+            var storage = await app.OpenStorageAsync(window);
             storage.Refresh();
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();

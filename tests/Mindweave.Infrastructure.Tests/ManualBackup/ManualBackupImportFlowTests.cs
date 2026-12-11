@@ -28,6 +28,7 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.ManualBackup.ManualBackupFlow;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
 
@@ -223,7 +224,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await Importer(b).ImportAsync(await ReadAsync(b, made.Package), Ct);
 
         var later = await AskAsync(a, made.Root, "A later question?", "A later answer.");
-        var twig = (await a.Conversations.CreateBranchAsync(made.Root, BranchFlowTests.Selection(later, "later answer"), Ct)).Child;
+        var twig = (await a.Conversations.CreateBranchAsync(made.Root, ChatFlow.Selection(later, "later answer"), Ct)).Child;
         var path = Path.Combine(_dir, "later.txt");
         await File.WriteAllTextAsync(path, "A later attachment", Ct);
         var file = (await a.ResourceService.AttachFileAsync(new DraftSlot(a.Workspace, twig, ViewerSlotKey.Primary.ToString()), path, Ct)).Resource!;
@@ -259,7 +260,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         // There: renamed, the branch restored from the archive, and a third summary version made current.
         await a.Conversations.RenameAsync(made.Root, "The title there", Ct);
         await a.Archive.RestoreAsync(made.Branch, Ct);
-        await SummarizeAsync(a, made.Root, "Title: The third title\nShort name: Third\n\nThe third body");
+        await a.SummarizeAsync(made.Root, "Title: The third title\nShort name: Third\n\nThe third body");
         var node = (await a.SummaryService.ForConversationAsync(made.Root, Ct))!.Node;
         await a.SummaryService.AdoptAsync(node.Id, node.Pending!.Value, Ct);
 
@@ -440,16 +441,16 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var retried = await h.Conversations.RetryAsync(root, replaced.Id, Ct);
         await h.WaitForAnswerAsync(retried.Answer!.Value);
 
-        var branch = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "standing answer"), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "standing answer"), Ct)).Child;
         await AskAsync(h, branch, "The branch question?", "The branch answer.");
         await h.TitleEndedAsync(branch);
 
-        await SummarizeAsync(h, root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
+        await h.SummarizeAsync(root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
         var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node;
-        await SummarizeAsync(h, root, "Title: The current title\nShort name: Trains\n\nThe current body");
+        await h.SummarizeAsync(root, "Title: The current title\nShort name: Trains\n\nThe current body");
         await h.SummaryService.AdoptAsync(node.Id, (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Pending!.Value, Ct);
         await h.SummaryService.SetReadAsync(node.Id, (await h.SummaryNodes.GetAsync(node.Id, Ct))!.Saved[0].Id, true, Ct);
-        await SummarizeAsync(h, branch, "Title: The branch summary\n\nOf the branch");
+        await h.SummarizeAsync(branch, "Title: The branch summary\n\nOf the branch");
         await h.Links.CreateAsync(node.Id, (await h.SummaryService.ForConversationAsync(branch, Ct))!.Node.Id, "both", Ct);
         await h.Archive.ArchiveAsync(branch, DateTimeOffset.UtcNow, Ct);
 
@@ -474,27 +475,16 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     {
         var path = Path.Combine(directory, name + ".mwbackup");
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         return path;
     }
 
-    internal static async Task<ManualBackupFile> ReadAsync(ChatHarness h, string path)
-    {
-        var read = await Importer(h).ReadAsync(path, Ct);
-        Assert.Null(read.Refusal);
-        return read.File!;
-    }
-
-    internal static ManualBackupImportService Importer(ChatHarness h) =>
-        new(new ManualBackupReader(), new SqliteManualBackupImportStore(h.Database), h.Blobs, h.Conversations, h.Reading, h.Health, new SystemClock(),
-            NullLogger<ManualBackupImportService>.Instance, h.SummaryService, h.Links);
-
     /// <summary>One workspace's document as the package holds it.</summary>
-    internal static string Document(string package, WorkspaceId workspace) => Encoding.UTF8.GetString(ManualBackupFlowTests.Entries(package)[ManualBackupPackage.DocumentEntry(workspace)]);
+    internal static string Document(string package, WorkspaceId workspace) => Encoding.UTF8.GetString(Entries(package)[ManualBackupPackage.DocumentEntry(workspace)]);
 
     private static List<(string Id, string Name)> Workspaces(string package)
     {
-        using var manifest = JsonDocument.Parse(ManualBackupFlowTests.Entries(package)[ManualBackupPackage.ManifestEntry]);
+        using var manifest = JsonDocument.Parse(Entries(package)[ManualBackupPackage.ManifestEntry]);
         return [.. manifest.RootElement.GetProperty("workspaces").EnumerateArray().Select(w => (w.GetProperty("id").GetString()!, w.GetProperty("name").GetString()!))];
     }
 
@@ -508,52 +498,9 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         return answer;
     }
 
-    internal static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
-    }
-
-    internal static Task<IReadOnlyList<(ConversationId, int)>> RangesAsync(ChatHarness h, ConversationId id) => h.Database.ReadAsync<IReadOnlyList<(ConversationId, int)>>(
-        connection => [.. SqliteBranchStore.ReadRanges(connection, null, id).Select(r => (r.Ancestor, r.MaxSeq))], Ct);
-
     private static Task<long> CountAsync(ChatHarness h, string sql) => h.Database.ReadAsync(connection => connection.Scalar<long>(null, sql), Ct);
 
     private static Task<string> ArchivedAsync(ChatHarness h) => ReadRowsAsync(h, "SELECT conversation_id FROM conversation_archive ORDER BY 1;");
-
-    /// <summary>Every row an import could touch.</summary>
-    internal static async Task<string> StateAsync(ChatHarness h, params string[] tables)
-    {
-        var all = tables.Length > 0 ? tables :
-        [
-            "workspace", "conversation", "branch_source", "branch_context_range", "import", "import_conversation", "conversation_archive", "message", "message_block",
-            "summary_node", "summary_version", "summary_read_state", "summary_link", "resource", "resource_derivative", "resource_chunk", "generation_task", "run_step",
-        ];
-        var state = new List<string>();
-        foreach (var table in all)
-        {
-            state.Add(table + "\n" + await ReadRowsAsync(h, $"SELECT * FROM {table} ORDER BY 1, 2;"));
-        }
-
-        return string.Join('\n', state);
-    }
-
-    private static Task<string> ReadRowsAsync(ChatHarness h, string sql) => h.Database.ReadAsync(
-        connection =>
-        {
-            using var command = connection.Command(null, sql);
-            using var reader = command.ExecuteReader();
-            var rows = new List<string>();
-            while (reader.Read())
-            {
-                rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount).Select(i => reader.GetValue(i).ToString())));
-            }
-
-            return string.Join('\n', rows);
-        },
-        Ct);
 
     private string Copy(string package, string name)
     {

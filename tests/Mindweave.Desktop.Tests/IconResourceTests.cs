@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -18,7 +19,7 @@ namespace Mindweave.Desktop.Tests;
 /// </summary>
 public partial class IconResourceTests
 {
-    private static readonly string Desktop = Path.Combine(RepositoryRoot(), "src", "Mindweave.Desktop");
+    private static readonly string Desktop = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop");
 
     [Fact]
     public void Every_PathIcon_in_the_views_and_styles_takes_its_data_from_an_icon_resource()
@@ -255,17 +256,6 @@ public partial class IconResourceTests
         && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
     private static string Shorten(string data) => data.Length > 24 ? data[..24] + "…" : data;
-
-    internal static string RepositoryRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Mindweave.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-    }
 
     [GeneratedRegex(@"<StreamGeometry x:Key=""(Icon\w+)"">")]
     private static partial Regex IconKey();

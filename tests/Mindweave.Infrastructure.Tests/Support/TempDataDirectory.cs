@@ -23,6 +23,10 @@ public sealed class TempDataDirectory : IDisposable
     /// <summary>Opens the database file directly, bypassing the application, for assertions and setup.</summary>
     public SqliteConnection Raw() => SqliteConnections.OpenReadWrite(Paths.DatabasePath);
 
+    /// <summary>The SHA-256 of the file at <paramref name="path"/>, to show a file was or was not changed.</summary>
+    public static async Task<string> HashAsync(string path) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -3,7 +3,7 @@ using Mindweave.Application.Startup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-14 data to resources (evolution D5 phase 1, docs/design/resources.md). It is v15: the

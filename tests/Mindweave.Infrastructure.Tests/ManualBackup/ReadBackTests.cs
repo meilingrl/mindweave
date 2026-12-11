@@ -42,7 +42,7 @@ public sealed class ReadBackTests : IDisposable
         await using var h = await ChatHarness.StartAsync();
         await h.RootWithAnswerAsync("How did trains begin?");
         string? seen = null;
-        var real = ManualBackupFlowTests.Backups(h, async (temp, ct) =>
+        var real = ManualBackupFlow.Backups(h, async (temp, ct) =>
         {
             seen = temp;
             Assert.True(File.Exists(temp));
@@ -63,14 +63,14 @@ public sealed class ReadBackTests : IDisposable
     {
         await using var h = await ChatHarness.StartAsync();
         await h.RootWithAnswerAsync("How did trains begin?");
-        var refusing = ManualBackupFlowTests.Backups(h, (_, _) => Task.FromResult(ManualBackupReading.Refused(ImportRefusal.Damaged, "a rule")));
+        var refusing = ManualBackupFlow.Backups(h, (_, _) => Task.FromResult(ManualBackupReading.Refused(ImportRefusal.Damaged, "a rule")));
         var path = Path.Combine(_dir, "b.mwbackup");
 
         var saved = await refusing.SaveAsync(await AllAsync(h), new ExportDestination("b", path, null), null, Ct);
 
         Assert.Equal((ImportRefusal.Damaged, "a rule"), (saved.NotReadBack, saved.ReadBackReason));
         Assert.True(File.Exists(path));
-        Assert.Null((await ManualBackupImportFlowTests.Importer(h).ReadAsync(path, Ct)).Refusal); // the file itself is whole
+        Assert.Null((await ManualBackupFlow.Importer(h).ReadAsync(path, Ct)).Refusal); // the file itself is whole
     }
 
     [Fact]

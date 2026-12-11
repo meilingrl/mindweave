@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text.Json;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Models;
@@ -60,7 +59,7 @@ public class RealMessagesTests
     {
         Gate();
         var text = new System.Text.StringBuilder();
-        var request = new ChatRequest(Snapshot(), [new ChatTurn(ChatRole.User, "What single colour fills this image? Answer with one English word.", [new ChatImage("image/png", RedSquare())])]);
+        var request = new ChatRequest(Snapshot(), [new ChatTurn(ChatRole.User, "What single colour fills this image? Answer with one English word.", [new ChatImage("image/png", RealProbe.RedSquare())])]);
         await foreach (var item in Client().StreamAsync(request, Key!, Ct))
         {
             if (item is ChatStreamEvent.TextDelta delta)
@@ -77,7 +76,7 @@ public class RealMessagesTests
     public async Task A_run_calls_a_tool_and_answers_from_its_result()
     {
         Gate();
-        var recorder = new Recorder(new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, new ChatClientOptions()), Client()));
+        var recorder = new RealProbe.Recorder(new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, new ChatClientOptions()), Client()));
         var tool = new YearTool();
         await using var h = await ChatHarness.StartAsync(
             client: recorder,
@@ -104,7 +103,7 @@ public class RealMessagesTests
     public async Task A_run_at_its_request_limit_after_a_tool_call_answers_from_the_result()
     {
         Gate();
-        var recorder = new Recorder(new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, new ChatClientOptions()), Client()));
+        var recorder = new RealProbe.Recorder(new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(ChatCompletionsClient.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, new ChatClientOptions()), Client()));
         var tool = new YearTool();
         await using var h = await ChatHarness.StartAsync(
             client: recorder,
@@ -124,59 +123,6 @@ public class RealMessagesTests
         Assert.False(requests[^1].HasTools);
         Assert.NotNull(requests[^1].WithheldTools);
         TestContext.Current.SendDiagnosticMessage($"answer: {answer.Text}");
-    }
-
-    /// <summary>A 64×64 red PNG, written here so the test carries no binary file (GPT-6 names a 16×16 square at random, 2026-12-07).</summary>
-    private static byte[] RedSquare()
-    {
-        const int size = 64;
-        var raw = new MemoryStream();
-        for (var y = 0; y < size; y++)
-        {
-            raw.WriteByte(0);
-            for (var x = 0; x < size; x++)
-            {
-                raw.Write([0xE0, 0x10, 0x10]);
-            }
-        }
-
-        var png = new MemoryStream();
-        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-        Chunk(png, "IHDR", [0, 0, 0, size, 0, 0, 0, size, 8, 2, 0, 0, 0]);
-        var data = new MemoryStream();
-        using (var z = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            z.Write(raw.ToArray());
-        }
-
-        Chunk(png, "IDAT", data.ToArray());
-        Chunk(png, "IEND", []);
-        return png.ToArray();
-
-        static void Chunk(MemoryStream png, string type, byte[] body)
-        {
-            var typed = System.Text.Encoding.ASCII.GetBytes(type).Concat(body).ToArray();
-            png.Write(BigEndian((uint)body.Length));
-            png.Write(typed);
-            png.Write(BigEndian(Crc(typed)));
-        }
-
-        static uint Crc(byte[] bytes)
-        {
-            var crc = 0xFFFFFFFFu;
-            foreach (var b in bytes)
-            {
-                crc ^= b;
-                for (var k = 0; k < 8; k++)
-                {
-                    crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-                }
-            }
-
-            return ~crc;
-        }
-
-        static byte[] BigEndian(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
     }
 
     private sealed class YearTool : ITool
@@ -206,18 +152,5 @@ public class RealMessagesTests
             Interlocked.Increment(ref _calls);
             return Task.FromResult(new ToolOutput("The first steam locomotive ran in 1804 (Trevithick, Penydarren).", "1804", ResourceProvenance.Workspace, []));
         }
-    }
-
-    private sealed class Recorder(IChatClient inner) : IChatClient
-    {
-        public System.Collections.Concurrent.ConcurrentQueue<ChatRequest> Requests { get; } = new();
-
-        public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
-        {
-            Requests.Enqueue(request);
-            return inner.StreamAsync(request, apiKey, cancellationToken);
-        }
-
-        public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken) => inner.ListModelsAsync(baseUrl, apiKey, cancellationToken);
     }
 }

@@ -93,7 +93,7 @@ public class ConversationDeleteFlowTests
         await using var harness = h;
         var (child, grandchild) = await ChildrenAsync(h, root);
         var rootAnswer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
-        var sibling = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(rootAnswer, "q"), Ct)).Child;
+        var sibling = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "q"), Ct)).Child;
 
         // A context summary owned by the root (it covers the root's messages) that both branches reuse, and one owned by
         // the branch that goes.
@@ -257,7 +257,7 @@ public class ConversationDeleteFlowTests
 
         // A new branch after the confirmation was shown: deleting would take more than the user saw.
         var rootAnswer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
-        var late = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(rootAnswer, "q"), Ct)).Child;
+        var late = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "q"), Ct)).Child;
         var before = await WorkspaceSeed.SnapshotAsync(h.Database);
 
         var outcome = await h.ConversationDeletion.DeleteAsync(confirmed, Ct);
@@ -316,7 +316,7 @@ public class ConversationDeleteFlowTests
         await using var harness = h;
         var rootAnswer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
         var backup = new HookedBackup(h.Database, async () =>
-            Assert.True((await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(rootAnswer, "q"), Ct)).Accepted));
+            Assert.True((await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "q"), Ct)).Accepted));
         var deletion = Deletion(h, backup);
         var scope = await deletion.InspectAsync([root], Ct);
 
@@ -352,7 +352,7 @@ public class ConversationDeleteFlowTests
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
         var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
         await ChatHarness.UntilAsync(() => h.Client.Requests.Any(Testing.FakeChatClient.IsTitle));
-        var child = (await h.Conversations.CreateBranchAsync(sent.Conversation, BranchFlowTests.Selection(answer, "q"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(sent.Conversation, ChatFlow.Selection(answer, "q"), Ct)).Child;
 
         var outcome = await h.DeleteAsync(sent.Conversation);
 

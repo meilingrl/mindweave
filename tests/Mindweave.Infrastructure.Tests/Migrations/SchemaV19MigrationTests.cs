@@ -4,7 +4,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading version-18 data for import (docs/design/sharing-import.md §6): every branch keeps its source, its frozen ranges

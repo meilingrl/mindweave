@@ -42,7 +42,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Sibling), "对比", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         window.UpdateLayout();
@@ -102,7 +102,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Leaf), null, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         var positions = network.Session.Positions.ToDictionary(p => p.Key, p => p.Value);
@@ -477,7 +477,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await SuggestAsync(app, window, network, (Leaf, Sibling, "原因", "二"));
         var canvas = CanvasOf(window);
         network.SelectSuggestion(network.Suggestions!.Items[0].Id);

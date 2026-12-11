@@ -69,15 +69,15 @@ public sealed class ManualBackupPerformanceTests : IDisposable
         // Saving: every conversation read, the document and the readable page built, the originals copied, the package read back.
         var package = Path.Combine(_dir, "Mindweave.mwbackup");
         var saving = Stopwatch.StartNew();
-        var saved = await ManualBackupFlowTests.Backups(a).SaveAsync([a.Workspace], new ExportDestination("backup", package, null), null, Ct);
+        var saved = await ManualBackupFlow.Backups(a).SaveAsync([a.Workspace], new ExportDestination("backup", package, null), null, Ct);
         saving.Stop();
         Assert.Equal((1, conversations, files, 0, null), (saved.Workspaces, saved.Conversations, saved.Originals, saved.MissingOriginals, saved.NotReadBack));
 
         // Importing into an empty folder, as the dialog does: read with every original hashed, planned, then written.
         await using var b = await ChatHarness.StartAsync();
-        var importer = ManualBackupImportFlowTests.Importer(b);
+        var importer = ManualBackupFlow.Importer(b);
         var importing = Stopwatch.StartNew();
-        var read = await ManualBackupImportFlowTests.ReadAsync(b, package);
+        var read = await ManualBackupFlow.ReadAsync(b, package);
         var plan = await importer.PlanAsync(read, Ct);
         var imported = await importer.ImportAsync(read, Ct);
         importing.Stop();

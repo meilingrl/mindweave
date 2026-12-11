@@ -4,7 +4,7 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-13 data for conversations started from a recommendation (2026-11-17, requirements §10.3.5):

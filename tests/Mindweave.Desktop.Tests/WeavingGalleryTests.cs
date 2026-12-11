@@ -23,10 +23,7 @@ public class WeavingGalleryTests
     public void G40_weaving_indicator_through_every_stage()
     {
         var target = Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR");
-        if (string.IsNullOrEmpty(target))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(target), "Set MINDWEAVE_SCREENSHOT_DIR to render the gallery.");
 
         var directory = Path.Combine(target, "weaving" + (Environment.GetEnvironmentVariable("MINDWEAVE_GALLERY_THEME") is "Dark" ? "-dark" : string.Empty));
         Directory.CreateDirectory(directory);

@@ -33,7 +33,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1000, 520);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             Assert.True(settings.IsChinese);
             Assert.Equal("English", Label(Find<RadioButton>(window, "LanguageEnglish")));
             Assert.Equal("简体中文", Label(Find<RadioButton>(window, "LanguageChinese")));
@@ -124,7 +124,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            await OpenSettingsAsync(app, window);
+            await app.OpenSettingsAsync(window);
             var (open, most) = (0, 0);
             app.Session.ViewDetaching += (_, _) => most = Math.Max(most, ++open);
             app.Session.ViewReplaced += (_, _) => open--;
@@ -185,7 +185,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
 
             settings.IsEnglish = true;
             await UiWait.UntilAsync(() => choice.Writes.Count == 1);
@@ -221,7 +221,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             var detached = 0;
             app.Session.ViewDetaching += (_, _) => detached++;
 
@@ -254,7 +254,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            await OpenSettingsAsync(app, window);
+            await app.OpenSettingsAsync(window);
 
             UiInput.Click(window, Find<RadioButton>(window, "LanguageEnglish"));
             await Switch(app).Running;
@@ -304,15 +304,6 @@ public class LanguageChoiceUiTests
     }
 
     private static LanguageSwitch Switch(DesktopHarness app) => app.Services.GetRequiredService<LanguageSwitch>();
-
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        window.UpdateLayout();
-        return settings;
-    }
 
     private static async Task SettleAsync(Window window, SettingsHomeViewModel page)
     {

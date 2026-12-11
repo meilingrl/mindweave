@@ -68,7 +68,7 @@ public class EraseGalleryTests
             var laterScope = await app.Services.GetRequiredService<Application.Conversations.IConversationDeletion>().InspectAsync([later], CancellationToken.None);
             await app.Services.GetRequiredService<Application.Conversations.IConversationDeletion>().DeleteAsync(laterScope, CancellationToken.None);
 
-            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+            var storage = await app.OpenStorageAsync(window);
             storage.Refresh();
             window.UpdateLayout();
             Find<Button>(window, "EraseDeletedButton").BringIntoView();

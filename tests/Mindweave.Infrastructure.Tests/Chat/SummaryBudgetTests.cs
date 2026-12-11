@@ -14,9 +14,6 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// </summary>
 public class SummaryBudgetTests(ITestOutputHelper output)
 {
-    /// <summary>About 1,000 estimated tokens.</summary>
-    private static readonly string LongAnswer = new('史', 1_000);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
@@ -27,7 +24,7 @@ public class SummaryBudgetTests(ITestOutputHelper output)
     public async Task A_conversation_that_an_answer_still_sends_whole_is_summarized_from_its_whole_text()
     {
         await using var h = await ChatHarness.StartAsync();
-        var conversation = await LongConversationAsync(h, turns: 13);
+        var conversation = await h.LongConversationAsync(turns: 13);
 
         // What the context ring shows: not compressed, and well inside the answer's budget.
         var ring = (await h.Conversations.GetContextUsageAsync(conversation, Ct))!;
@@ -65,7 +62,7 @@ public class SummaryBudgetTests(ITestOutputHelper output)
     public async Task A_conversation_too_long_for_the_summary_is_read_partly_from_context_summaries_and_the_version_says_so()
     {
         await using var h = await ChatHarness.StartAsync();
-        var conversation = await LongConversationAsync(h, turns: 24);
+        var conversation = await h.LongConversationAsync(turns: 24);
 
         var node = await h.SummarizeAsync(conversation);
 
@@ -89,7 +86,7 @@ public class SummaryBudgetTests(ITestOutputHelper output)
     public async Task A_conversation_too_long_even_compressed_refuses_the_summary_before_anything_is_sent()
     {
         await using var h = await ChatHarness.StartAsync();
-        var conversation = await LongConversationAsync(h, turns: 20);
+        var conversation = await h.LongConversationAsync(turns: 20);
         var settings = (await h.Models.GetActiveSnapshotAsync(Ct))!;
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", settings.Model, null, 2_000), Ct);
         Assert.Empty(await h.Summaries.ListAsync([conversation], Ct));
@@ -170,19 +167,5 @@ public class SummaryBudgetTests(ITestOutputHelper output)
         var request = h.Client.Requests.Single(FakeChatClient.IsKnowledgeSummary);
         Assert.True(Fits(request), $"{TokenEstimator.Request(request.Turns.Select(t => t.Content))} + {request.Model.MaxOutputTokens} over {capacity}");
         Assert.False((await h.SummaryService.GetAsync(node, Ct))!.Versions.Single().MadeFromContextSummaries);
-    }
-
-    private static async Task<ConversationId> LongConversationAsync(ChatHarness h, int turns)
-    {
-        h.Client.Reply(LongAnswer);
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
-        await h.WaitForAnswerAsync(sent.Answer!.Value);
-        for (var i = 1; i < turns; i++)
-        {
-            h.Client.Reply(LongAnswer);
-            await h.AskAsync(sent.Conversation, $"问题 {i}");
-        }
-
-        return sent.Conversation;
     }
 }

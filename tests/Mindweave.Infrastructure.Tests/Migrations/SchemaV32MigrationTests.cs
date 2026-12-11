@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Version 32 (return and review, increment 4: “延伸” (Extend), requirements §10.10.5): a recommended node may record the dot

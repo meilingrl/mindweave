@@ -3,7 +3,7 @@ using Mindweave.Application.Startup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading version-19 data with the cached input of a request (prompt caching step 1, requirements §10.11.4, architecture

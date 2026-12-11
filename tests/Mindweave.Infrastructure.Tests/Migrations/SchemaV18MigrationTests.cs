@@ -6,7 +6,7 @@ using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading version-17 data with exploration places (design session-network §16, D-035): the table starts empty and

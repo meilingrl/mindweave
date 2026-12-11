@@ -56,7 +56,7 @@ public partial class LanguageSwitchTests
             await app.StartWithWorkspaceAsync("火车");
             await app.ConfigureModelAsync();
             var held = app.Client.Hold("第一句。");
-            var page = await AskAsync(app, held, "火车是怎么发明的？");
+            var page = await app.AskHeldAsync(held, "火车是怎么发明的？");
             await UiWait.UntilAsync(() => page.Messages[1].IsStreaming);
             clock.Advance(TimeSpan.FromSeconds(12));
             await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
@@ -412,18 +412,6 @@ public partial class LanguageSwitchTests
         var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
             new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
-    }
-
-    private static async Task<ConversationViewModel> AskAsync(DesktopHarness app, FakeChatClient.HeldReply held, string question)
-    {
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        draft.Composer.Text = question;
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        await UiWait.UntilAsync(() => page.Messages.Count == 2);
-        return page;
     }
 
     private static async Task<ConversationViewModel> ConversationAsync(DesktopHarness app, Window window, string question, string answer)

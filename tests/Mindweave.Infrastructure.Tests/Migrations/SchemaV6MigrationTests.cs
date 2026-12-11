@@ -3,7 +3,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-5 data: the task table is rebuilt for the new kinds without losing tasks or their request

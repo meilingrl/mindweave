@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Version 24 (quoting, D-054): the table of quotes that wait to be sent. Version-23 data is kept as it was; a quote belongs to

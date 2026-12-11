@@ -43,10 +43,10 @@ public sealed class ShareFlowTests : IDisposable
         await UntilTitledAsync(h, root.Conversation);
 
         // A branch that keeps the share's rules hardest: no title of its own, so the app would show its quote or question.
-        var untitled = (await h.Conversations.CreateBranchAsync(root.Conversation, BranchFlowTests.Selection(root.Answer, "PLANTEDQUOTE"), Ct)).Child;
+        var untitled = (await h.Conversations.CreateBranchAsync(root.Conversation, ChatFlow.Selection(root.Answer, "PLANTEDQUOTE"), Ct)).Child;
 
         h.Client.Titles.Replies.Enqueue("PLANTEDUNTICKED title");
-        var unticked = (await h.Conversations.CreateBranchAsync(root.Conversation, BranchFlowTests.Selection(root.Answer, "PLANTEDANSWER"), Ct)).Child;
+        var unticked = (await h.Conversations.CreateBranchAsync(root.Conversation, ChatFlow.Selection(root.Answer, "PLANTEDANSWER"), Ct)).Child;
         await h.WaitForAnswerAsync((await h.Conversations.AskAsync(unticked, "PLANTEDBRANCHQUESTION?", Ct)).Answer!.Value);
         await UntilTitledAsync(h, unticked);
 

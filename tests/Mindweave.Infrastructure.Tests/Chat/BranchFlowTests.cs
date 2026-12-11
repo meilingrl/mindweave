@@ -16,7 +16,7 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, source) = await h.RootWithAnswerAsync("火车怎么来的？");
-        var child = (await h.Conversations.CreateBranchAsync(root, Selection(source, source.Text[..2]), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, source.Text[..2]), Ct)).Child;
 
         var usage = (await h.Conversations.GetContextUsageAsync(child, Ct))!;
         Assert.Equal([ContextUsageKind.Ancestors, ContextUsageKind.Instructions], usage.Parts.Select(p => p.Kind));
@@ -28,9 +28,9 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, rootAnswer) = await h.RootWithAnswerAsync("一");
-        var child = (await h.Conversations.CreateBranchAsync(root, Selection(rootAnswer, "一"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "一"), Ct)).Child;
         var childAnswer = await h.AskAsync(child, "二");
-        var grandchild = (await h.Conversations.CreateBranchAsync(child, Selection(childAnswer, "二"), Ct)).Child;
+        var grandchild = (await h.Conversations.CreateBranchAsync(child, ChatFlow.Selection(childAnswer, "二"), Ct)).Child;
         await h.AskAsync(grandchild, "三");
         var content = (await h.Conversations.LoadAsync(grandchild, Ct))!;
 
@@ -63,7 +63,7 @@ public class BranchFlowTests
             (c, t) => c.Execute(t, "DELETE FROM message_block WHERE message_id = $id;", ("$id", first.Id.ToString())),
             Ct);
 
-        var branch = await h.Conversations.CreateBranchAsync(root, Selection(later, "二"), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(later, "二"), Ct);
 
         Assert.Null(branch.Rejection);
         Assert.NotNull(await h.Store.GetAsync(branch.Child, Ct));
@@ -75,7 +75,7 @@ public class BranchFlowTests
         await using var h = await ChatHarness.StartAsync();
         var (root, source) = await h.RootWithAnswerAsync("火车是怎么发明的？");
 
-        var branch = await h.Conversations.CreateBranchAsync(root, Selection(source, "火车"), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "火车"), Ct);
         Assert.True(branch.Accepted);
         var child = await h.Conversations.LoadAsync(branch.Child, Ct);
         Assert.Empty(child!.Messages);
@@ -102,9 +102,9 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, rootAnswer) = await h.RootWithAnswerAsync("一");
-        var child = (await h.Conversations.CreateBranchAsync(root, Selection(rootAnswer, "一"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "一"), Ct)).Child;
         var childAnswer = await h.AskAsync(child, "二");
-        var grandchild = (await h.Conversations.CreateBranchAsync(child, Selection(childAnswer, "二"), Ct)).Child;
+        var grandchild = (await h.Conversations.CreateBranchAsync(child, ChatFlow.Selection(childAnswer, "二"), Ct)).Child;
 
         // Later growth of the ancestors must not leak into the grandchild.
         await h.AskAsync(root, "根后来的问题");
@@ -131,7 +131,7 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, source) = await h.RootWithAnswerAsync("问");
-        var child = (await h.Conversations.CreateBranchAsync(root, Selection(source, "问"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "问"), Ct)).Child;
 
         h.Client.Reply("新的回答");
         var retry = await h.Conversations.RetryAsync(root, source.Id, Ct);
@@ -141,7 +141,7 @@ public class BranchFlowTests
         Assert.Equal(["问", "答：问", "关于上文中的这段内容：\n> 问\n\n追问"], FakeChatClient.Dialogue(LastAnswerRequest(h)).Select(t => t.Content));
 
         // The superseded attempt can still be branched from (§6.2).
-        Assert.True((await h.Conversations.CreateBranchAsync(root, Selection(source, "问"), Ct)).Accepted);
+        Assert.True((await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "问"), Ct)).Accepted);
     }
 
     [Fact]
@@ -155,13 +155,13 @@ public class BranchFlowTests
         var running = await h.Conversations.AskAsync(root, "再问", Ct);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
 
-        Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.CreateBranchAsync(other, Selection(answer, "问"), Ct)).Rejection);
-        Assert.Equal(BranchRejection.NotAnAnswer, (await h.Conversations.CreateBranchAsync(root, Selection(question, "问"), Ct)).Rejection);
+        Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.CreateBranchAsync(other, ChatFlow.Selection(answer, "问"), Ct)).Rejection);
+        Assert.Equal(BranchRejection.NotAnAnswer, (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(question, "问"), Ct)).Rejection);
         var streaming = (await h.GetMessageAsync(running.Answer!.Value))!;
-        Assert.Equal(BranchRejection.AnswerNotFinished, (await h.Conversations.CreateBranchAsync(root, Selection(streaming, "半句"), Ct)).Rejection);
-        Assert.Equal(BranchRejection.EmptyQuote, (await h.Conversations.CreateBranchAsync(root, Selection(answer, " "), Ct)).Rejection);
-        Assert.Equal(BranchRejection.EmptyAnswer, (await h.Conversations.CreateBranchAsync(root, Selection(answer, "问") with { SourceBlock = 3 }, Ct)).Rejection);
-        Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.CreateBranchAsync(ConversationId.New(), Selection(answer, "问"), Ct)).Rejection);
+        Assert.Equal(BranchRejection.AnswerNotFinished, (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(streaming, "半句"), Ct)).Rejection);
+        Assert.Equal(BranchRejection.EmptyQuote, (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, " "), Ct)).Rejection);
+        Assert.Equal(BranchRejection.EmptyAnswer, (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "问") with { SourceBlock = 3 }, Ct)).Rejection);
+        Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.CreateBranchAsync(ConversationId.New(), ChatFlow.Selection(answer, "问"), Ct)).Rejection);
 
         held.Finish();
         await h.WaitForAnswerAsync(running.Answer!.Value);
@@ -174,8 +174,8 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, answer) = await h.RootWithAnswerAsync("问");
-        var first = (await h.Conversations.CreateBranchAsync(root, Selection(answer, "甲"), Ct)).Child;
-        var second = (await h.Conversations.CreateBranchAsync(root, Selection(answer, "乙"), Ct)).Child;
+        var first = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "甲"), Ct)).Child;
+        var second = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "乙"), Ct)).Child;
 
         var children = await h.Conversations.ListBranchesAsync(root, Ct);
         Assert.Equal([first, second], children.Select(c => c.Child));
@@ -194,7 +194,7 @@ public class BranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, answer) = await h.RootWithAnswerAsync("问");
-        var child = (await h.Conversations.CreateBranchAsync(root, Selection(answer, "蒸汽机"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "蒸汽机"), Ct)).Child;
         await h.AskAsync(child, "谁发明的");
 
         await ChatHarness.UntilAsync(() => h.Client.Requests.Count(FakeChatClient.IsTitle) == 2);
@@ -213,7 +213,7 @@ public class BranchFlowTests
         {
             var (r, answer) = await h.RootWithAnswerAsync("问");
             root = r;
-            child = (await h.Conversations.CreateBranchAsync(root, Selection(answer, "问"), Ct)).Child;
+            child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "问"), Ct)).Child;
         }
 
         await using var reopened = await ChatHarness.StartAsync(directory: dir);
@@ -221,9 +221,6 @@ public class BranchFlowTests
         await reopened.AskAsync(child, "接着");
         Assert.Equal(3, FakeChatClient.Dialogue(LastAnswerRequest(reopened)).Count);
     }
-
-    internal static BranchSelection Selection(Message source, string quote) =>
-        new(source.Id, 0, quote, "{\"v\":1}", 1, "test-profile");
 
     private static ChatRequest LastAnswerRequest(ChatHarness h) => h.Client.Requests.Last(FakeChatClient.IsAnswer);
 }

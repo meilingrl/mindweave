@@ -276,7 +276,7 @@ public sealed class ImportFlowTests : IDisposable
         var next = await h.Conversations.AskAsync(sent.Conversation, "And then?", Ct);
         Assert.Equal(sent.Conversation, next.Conversation);
         await h.WaitForAnswerAsync(next.Answer!.Value);
-        var twig = (await h.Conversations.CreateBranchAsync(sent.Conversation, BranchFlowTests.Selection(answer, "ordinary"), Ct)).Child;
+        var twig = (await h.Conversations.CreateBranchAsync(sent.Conversation, ChatFlow.Selection(answer, "ordinary"), Ct)).Child;
         Assert.Equal([sent.Conversation], (await h.Branches.GetAncestorContextAsync(twig, Ct)).Select(s => s.Conversation));
     }
 
@@ -514,7 +514,7 @@ public sealed class ImportFlowTests : IDisposable
 
     private static async Task<(ConversationId Conversation, Message Answer)> BranchAsync(ChatHarness h, ConversationId parent, Message answer, string? title)
     {
-        var child = (await h.Conversations.CreateBranchAsync(parent, BranchFlowTests.Selection(answer, answer.Text[..4]), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(parent, ChatFlow.Selection(answer, answer.Text[..4]), Ct)).Child;
         var sent = await h.Conversations.AskAsync(child, "And this?", Ct);
         var reply = await h.WaitForAnswerAsync(sent.Answer!.Value);
         if (title is not null)

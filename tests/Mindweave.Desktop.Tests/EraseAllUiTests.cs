@@ -41,7 +41,7 @@ public class EraseAllUiTests
         Assert.True(EraseUiTests.MarkerInDataFolder(app, Marker), "The marker is in the data before the reset, or the test proves nothing.");
         var oldRoot = app.Root;
 
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         ClickEraseAll(window);
         var dialog = app.Root.EraseAll;
         Assert.True(dialog.IsOpen);
@@ -165,7 +165,7 @@ public class EraseAllUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
         await app.StartWithWorkspaceAsync("铁路史");
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         window.UpdateLayout();
         var view = window.GetVisualDescendants().OfType<Views.Pages.StorageDetailsView>().Single();
 
@@ -192,7 +192,7 @@ public class EraseAllUiTests
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
         app.Credentials.Items["c/left-behind"] = "sk-old";
-        var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var storage = await app.OpenStorageAsync(window);
         window.UpdateLayout();
         var button = Find<Button>(window, "RemoveAllKeys");
         Assert.True(button.IsEffectivelyVisible);

@@ -40,7 +40,7 @@ public class BackupRestoreUiTests
         var oldRoot = app.Root;
         var oldDatabase = app.Services.GetRequiredService<SqliteDatabase>();
         var oldWorkbench = app.Workbench;
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         var row = Assert.Single(page.Rows);
         Assert.Equal(seed.Backup.Path, row.Entry.Backup!.Path);
         Assert.Equal(UiText.BackupBeforeConversationDelete, row.Badge);
@@ -151,7 +151,7 @@ public class BackupRestoreUiTests
         await app.StartWithWorkspaceAsync("火车");
         Directory.CreateDirectory(app.Paths.BackupDirectory);
         await File.WriteAllBytesAsync(Path.Combine(app.Paths.BackupDirectory, $"mindweave-v{Current + 1}-20261110T080000000Z.db"), new byte[2048], TestContext.Current.CancellationToken);
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
 
         var row = Assert.Single(page.Rows);
         Assert.False(row.CanRestore);
@@ -177,7 +177,7 @@ public class BackupRestoreUiTests
         Directory.CreateDirectory(app.Paths.BackupDirectory);
         await File.WriteAllTextAsync(Path.Combine(app.Paths.BackupDirectory, $"mindweave-v{Current}-20261110T080000000Z.db"), "not a database", TestContext.Current.CancellationToken);
         var oldRoot = app.Root;
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
 
         UiInput.Click(window, Find<Button>(window, "RestoreBackupButton"));
         UiInput.Click(window, Find<Button>(window, "BackupRestoreConfirm"));
@@ -201,7 +201,7 @@ public class BackupRestoreUiTests
         var window = app.ShowWindow(1100, 720);
         var seed = await SeedAsync(app);
         var oldRoot = app.Root;
-        await OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         // The next session's database fails to move the files (on Windows, a file held open elsewhere).
         app.Session.ViewReplaced += (_, _) =>
@@ -232,7 +232,7 @@ public class BackupRestoreUiTests
         var newestBeforeRestore = await FakeBackupAsync(app, "20261104T080000000Z", "-before-restore", 60 * 1024);
         var leftover = $"{app.Paths.DatabasePath}.replaced-20261104T080000000Z";
         await File.WriteAllBytesAsync(leftover, new byte[30 * 1024], TestContext.Current.CancellationToken);
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         Assert.Equal(5, page.Rows.Count);
         Assert.Equal(UiText.BackupsTotal(4, 1, 640 * 1024), Find<TextBlock>(window, "BackupsTotal").Text);
         Assert.False(Find<Button>(window, "DeleteSelectedBackups").IsVisible);
@@ -309,7 +309,7 @@ public class BackupRestoreUiTests
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车");
         var path = await FakeBackupAsync(app, "20261101T080000000Z", "-before-conversation-delete", 4096);
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         var dialog = app.Root.BackupDeletion;
         page.DeleteCommand.Execute(page.Rows[0]);
         Assert.Equal([UiText.DeleteOnlyCopyOfConversations], dialog.Warnings);
@@ -348,7 +348,7 @@ public class BackupRestoreUiTests
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车");
         await FakeBackupAsync(app, "20261101T080000000Z", "-before-restore", 4096);
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         var row = Assert.Single(page.Rows);
         Assert.Equal(UiText.BackupBeforeRestore, row.Badge);
         Assert.Contains("accent", Find<Border>(window, "BackupBadge").Classes);
@@ -389,7 +389,7 @@ public class BackupRestoreUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车");
-        var page = await OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         Assert.Empty(page.Rows);
         Assert.True(Find<Control>(window, "NoBackups").IsEffectivelyVisible);
 
@@ -425,17 +425,6 @@ public class BackupRestoreUiTests
         var later = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "高铁为什么快？");
         var backup = Assert.Single(app.Services.GetRequiredService<IBackupFiles>().ListBackups(), b => b.Path == path);
         return new Seed(workspace, kept, deleted, later, backup);
-    }
-
-    internal static async Task<StorageDetailsViewModel> OpenStorageAsync(DesktopHarness app, MainWindow window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        window.UpdateLayout();
-        Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage).ShowStorageDetailsCommand.Execute(null);
-        var page = Assert.IsType<StorageDetailsViewModel>(app.Workbench.CurrentPage);
-        window.UpdateLayout();
-        await Task.Yield();
-        return page;
     }
 
     private static async Task<string> FakeBackupAsync(DesktopHarness app, string stamp, string suffix, int bytes)

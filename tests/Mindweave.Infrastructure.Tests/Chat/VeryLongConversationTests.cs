@@ -16,9 +16,6 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// </summary>
 public class VeryLongConversationTests(ITestOutputHelper output)
 {
-    /// <summary>About 1,000 estimated tokens.</summary>
-    private static readonly string LongAnswer = new('史', 1_000);
-
     /// <summary>A context summary as long as the prompt allows (600 characters).</summary>
     private static readonly string FullContextSummary = new('要', 600);
 
@@ -66,7 +63,8 @@ public class VeryLongConversationTests(ITestOutputHelper output)
     /// </summary>
     private static readonly SeededFolder<ConversationId> LongConversation = new("a conversation of 60 turns", async (h, _) =>
     {
-        var conversation = await LongConversationAsync(h, turns: 60);
+        EnqueueFullContextSummaries(h);
+        var conversation = await h.LongConversationAsync(turns: 60);
         await h.SettleAsync(conversation);
         return conversation;
     });
@@ -98,18 +96,4 @@ public class VeryLongConversationTests(ITestOutputHelper output)
     }
 
     /// <summary>Written on the default capacity, every context summary as long as allowed.</summary>
-    private static async Task<ConversationId> LongConversationAsync(ChatHarness h, int turns)
-    {
-        EnqueueFullContextSummaries(h);
-        h.Client.Reply(LongAnswer);
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
-        await h.WaitForAnswerAsync(sent.Answer!.Value);
-        for (var i = 1; i < turns; i++)
-        {
-            h.Client.Reply(LongAnswer);
-            await h.AskAsync(sent.Conversation, $"问题 {i}");
-        }
-
-        return sent.Conversation;
-    }
 }

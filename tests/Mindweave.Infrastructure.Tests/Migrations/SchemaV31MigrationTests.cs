@@ -1,7 +1,7 @@
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Version 31 (owner, 2026-12-07): nothing changes shape; the version rises so that a failure stored with the error kind

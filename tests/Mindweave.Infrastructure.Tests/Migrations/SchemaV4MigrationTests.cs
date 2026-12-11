@@ -15,7 +15,7 @@ using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 using Mindweave.Testing;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>Upgrading real version-3 data: existing answers can be branched from and read positions stored.</summary>
 public sealed class SchemaV4MigrationTests : IDisposable

@@ -57,8 +57,8 @@ public sealed class ImportContentFlowTests : IDisposable
         await sharer.WaitForAnswerAsync(retried.Answer!.Value);
         var branch = await BranchAsync(sharer, root.Conversation, root.Answer, "steam engines", "Who built one?", "Newcomen did.");
         var twig = await BranchAsync(sharer, branch.Conversation, branch.Answer, "Newcomen", "When?", "In 1712.");
-        await SummarizeAsync(sharer, root.Conversation, "Title: Trains\n\nFrom steam on.");
-        await SummarizeAsync(sharer, twig.Conversation, "Title: Newcomen\n\nAn ironmonger.");
+        await sharer.SummarizeAsync(root.Conversation, "Title: Trains\n\nFrom steam on.");
+        await sharer.SummarizeAsync(twig.Conversation, "Title: Newcomen\n\nAn ironmonger.");
         await sharer.Links.CreateAsync(await NodeAsync(sharer, root.Conversation), await NodeAsync(sharer, twig.Conversation), "the start", Ct);
         var first = await ShareAsync(sharer, root.Conversation);
 
@@ -92,7 +92,7 @@ public sealed class ImportContentFlowTests : IDisposable
         Assert.Equal(before, await StateAsync(h));
         await AskAsync(sharer, root.Conversation, "And today?", "Faster than ever.");
         var later = await BranchAsync(sharer, twig.Conversation, twig.Answer, "1712", "Where?", "In Dudley.");
-        await SummarizeAsync(sharer, root.Conversation, "Title: Trains so far\n\nFrom steam to today.");
+        await sharer.SummarizeAsync(root.Conversation, "Title: Trains so far\n\nFrom steam to today.");
         await sharer.SummaryService.AdoptAsync(await NodeAsync(sharer, root.Conversation), (await sharer.SummaryService.ForConversationAsync(root.Conversation, Ct))!.Node.Pending!.Value, Ct);
         var second = await ShareAsync(sharer, root.Conversation);
 
@@ -224,10 +224,10 @@ public sealed class ImportContentFlowTests : IDisposable
         var (root, branch, _, document) = ThePath();
         await ImportAsync(h, document);
         var mine = await AskAsync(h, branch.Id, "Why?", "Heat.", opens: true);
-        await SummarizeAsync(h, branch.Id, "Title: My summary\n\nOf theirs.");
-        await SummarizeAsync(h, mine.ConversationId, "Title: Mine\n\nOf mine.");
+        await h.SummarizeAsync(branch.Id, "Title: My summary\n\nOf theirs.");
+        await h.SummarizeAsync(mine.ConversationId, "Title: Mine\n\nOf mine.");
         var answer = (await h.Store.GetMessagesAsync(root.Id, Ct))[1];
-        Assert.True((await h.Conversations.CreateBranchAsync(root.Id, BranchFlowTests.Selection(answer, "rails"), Ct)).Accepted);
+        Assert.True((await h.Conversations.CreateBranchAsync(root.Id, ChatFlow.Selection(answer, "rails"), Ct)).Accepted);
         await h.Conversations.RenameAsync(root.Id, "Renamed", Ct);
         await h.SettleAsync(mine.ConversationId);
 
@@ -337,7 +337,7 @@ public sealed class ImportContentFlowTests : IDisposable
         var (root, _, _, document) = ThePath();
         await ImportAsync(h, document);
         await h.Conversations.RenameAsync(root.Id, "My name for it", Ct);
-        await SummarizeAsync(h, root.Id, "Title: My summary\n\nIn my words.");
+        await h.SummarizeAsync(root.Id, "Title: My summary\n\nIn my words.");
         await h.Conversations.ArchiveAsync(root.Id, Ct);
         var mine = (await h.SummaryNodes.ForConversationAsync(root.Id, Ct))!;
         var theirs = SharedParts.Summary("Theirs", 1);
@@ -416,7 +416,7 @@ public sealed class ImportContentFlowTests : IDisposable
         var mine = await AskForAsync(own, "https://mine.example/b", "And mine.");
         var answer = await h.WaitForAnswerAsync(mine.Sent.Answer!.Value);
         Assert.Equal(ToolResultStatus.Succeeded, answer.Blocks.OfType<ToolResultBlock>().Single().Status);
-        var twig = (await h.Conversations.CreateBranchAsync(own, BranchFlowTests.Selection(answer, "Read"), Ct)).Child;
+        var twig = (await h.Conversations.CreateBranchAsync(own, ChatFlow.Selection(answer, "Read"), Ct)).Child;
         await WaitsAsync(await AskForAsync(twig, "https://theirs.example/a", "Here too?"));
     }
 
@@ -562,7 +562,7 @@ public sealed class ImportContentFlowTests : IDisposable
         await using var h = await ChatHarness.StartAsync();
         var root = await StartAsync(h, "How did trains begin?", "With steam.");
         var branch = await BranchAsync(h, root.Conversation, root.Answer, "steam", "Why?", "Heat.");
-        await SummarizeAsync(h, root.Conversation, "Title: Trains\n\nBody");
+        await h.SummarizeAsync(root.Conversation, "Title: Trains\n\nBody");
         var file = await ShareAsync(h, root.Conversation);
         await AskAsync(h, root.Conversation, "More?", "More.");
         var before = await StateAsync(h);
@@ -654,16 +654,8 @@ public sealed class ImportContentFlowTests : IDisposable
 
     private static async Task<(ConversationId Conversation, Message Answer)> BranchAsync(ChatHarness h, ConversationId parent, Message answer, string quote, string question, string reply)
     {
-        var child = (await h.Conversations.CreateBranchAsync(parent, BranchFlowTests.Selection(answer, quote), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(parent, ChatFlow.Selection(answer, quote), Ct)).Child;
         return (child, await AskAsync(h, child, question, reply));
-    }
-
-    private static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
     }
 
     private static async Task<SummaryNodeId> NodeAsync(ChatHarness h, ConversationId id) => (await h.SummaryNodes.ForConversationAsync(id, Ct))!.Node.Id;

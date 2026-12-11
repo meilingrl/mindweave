@@ -5,7 +5,7 @@ using Mindweave.Core.Models;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>Upgrading real version-2 data: bodies become text blocks, stored details lose any key.</summary>
 public sealed class SchemaV3MigrationTests : IDisposable

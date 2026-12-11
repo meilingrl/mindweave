@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Quotes;
 using Mindweave.Infrastructure.Platform;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Platform;
 
@@ -39,7 +40,7 @@ public sealed class WindowsPicturesAndLoginTests
     public async Task Windows_recognizes_english_text_when_it_has_a_recognition_language()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
-        var log = new ListLogger();
+        var log = new ListLogger<WindowsPicturesAndLoginTests>();
         var recognizer = ScreenPictures.RecognizerForPlatform(log);
         Assert.True(recognizer.IsAvailable);
 
@@ -130,24 +131,5 @@ public sealed class WindowsPicturesAndLoginTests
         public void Delete(string name) => Values.Remove(name);
 
         public bool TurnedOff(string name) => Off.Contains(name);
-    }
-
-    private sealed class ListLogger : ILogger
-    {
-        public List<string> Messages { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            lock (Messages)
-            {
-                Messages.Add(formatter(state, exception));
-            }
-        }
     }
 }

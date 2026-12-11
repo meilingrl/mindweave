@@ -170,12 +170,12 @@ public sealed class PictureQuoteTests : IDisposable
         // A manual backup carries each picture: the quotes arrive as they were, with their pictures.
         var path = Path.Combine(_dir, "a.mwbackup");
         var all = (await a.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         await using (var b = await ChatHarness.StartAsync())
         {
-            var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(path, Ct);
+            var read = await ManualBackupFlow.Importer(b).ReadAsync(path, Ct);
             Assert.Null(read.Refusal);
-            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
+            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct)).Status);
             var there = (await b.Store.GetMessagesAsync(sent.Conversation, Ct)).Single(m => m.Id == question.Id);
             Assert.Equal(question.Blocks, there.Blocks);
             foreach (var quote in there.Blocks.OfType<QuoteBlock>())

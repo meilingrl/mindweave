@@ -46,14 +46,14 @@ public class StatisticsPerformanceTests
             new SqliteStatisticsStore(h.Database), h.Settings, TimeProvider.System,
             new UsageStatisticsOptions { Time = new ManualTime(now), Zone = Statistics.UsageStatisticsTests.Berlin });
         var messages = shape.Conversations * shape.MessagesPerConversation;
-        var all = await MedianAsync(async () =>
+        var all = await PerfCase.MedianAsync(async () =>
         {
             var report = await service.LoadAsync(null, UsagePeriod.Daily, Ct);
             Assert.Equal(messages / 2, report.Activity.Questions);
             Assert.Equal(shape.Requests, report.Usage.RequestsEver);
         });
-        var monthly = await MedianAsync(async () => Assert.Equal(12, (await service.LoadAsync(null, UsagePeriod.Monthly, Ct)).Usage.Buckets.Count));
-        var scoped = await MedianAsync(async () => Assert.True((await service.LoadAsync(h.Workspace, UsagePeriod.Monthly, Ct)).Activity.Questions > 0));
+        var monthly = await PerfCase.MedianAsync(async () => Assert.Equal(12, (await service.LoadAsync(null, UsagePeriod.Monthly, Ct)).Usage.Buckets.Count));
+        var scoped = await PerfCase.MedianAsync(async () => Assert.True((await service.LoadAsync(h.Workspace, UsagePeriod.Monthly, Ct)).Activity.Questions > 0));
 
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"{shape}: seed {seeding.ElapsedMilliseconds} ms, all/daily {all.TotalMilliseconds:F1} ms, all/monthly {monthly.TotalMilliseconds:F1} ms, workspace/monthly {scoped.TotalMilliseconds:F1} ms");
@@ -152,20 +152,5 @@ public class StatisticsPerformanceTests
                 return 0;
             },
             CancellationToken.None);
-    }
-
-    /// <summary>One warm-up, then the median of five runs.</summary>
-    private static async Task<TimeSpan> MedianAsync(Func<Task> action)
-    {
-        await action();
-        var samples = new List<TimeSpan>();
-        for (var i = 0; i < 5; i++)
-        {
-            var watch = Stopwatch.StartNew();
-            await action();
-            samples.Add(watch.Elapsed);
-        }
-
-        return samples.Order().ElementAt(samples.Count / 2);
     }
 }

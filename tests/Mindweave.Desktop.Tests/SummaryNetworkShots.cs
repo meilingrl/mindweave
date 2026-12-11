@@ -18,8 +18,8 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>
 /// Trial helper: renders every workspace of a COPY of real data in both views of the network, at the opening
 /// viewport and after "Show all", with one summarised dot selected, in English and in Chinese (light), and in one
-/// workspace dark. Writes <c>metrics.txt</c> (the §6.4 checks of the spatial arrangement) next to the shots. Returns at
-/// once unless <c>MINDWEAVE_TRIAL_DATA</c> names the copy's folder; shots go to <c>MINDWEAVE_SCREENSHOT_DIR</c>.
+/// workspace dark. Writes <c>metrics.txt</c> (the §6.4 checks of the spatial arrangement) next to the shots. Skipped
+/// unless <c>MINDWEAVE_TRIAL_DATA</c> names the copy's folder; shots go to <c>MINDWEAVE_SCREENSHOT_DIR</c>.
 /// </summary>
 [Trait("Category", "Trial")]
 [Collection(Text.LanguageTests.Name)]
@@ -29,10 +29,7 @@ public class SummaryNetworkShots
     public async Task Render_each_workspace_in_both_views()
     {
         var data = Environment.GetEnvironmentVariable("MINDWEAVE_TRIAL_DATA");
-        if (string.IsNullOrEmpty(data))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(data), "Set MINDWEAVE_TRIAL_DATA to the folder of a copy of the data to render it.");
 
         var shots = Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR");
         Assert.False(string.IsNullOrEmpty(shots), "MINDWEAVE_TRIAL_DATA is set, so MINDWEAVE_SCREENSHOT_DIR must name the folder for the shots.");

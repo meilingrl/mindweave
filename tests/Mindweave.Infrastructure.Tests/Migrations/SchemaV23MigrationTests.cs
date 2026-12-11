@@ -1,7 +1,7 @@
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Version 23 (several connections, step 4): nothing changes shape; the version rises so that a connection stored with the

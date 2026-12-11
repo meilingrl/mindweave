@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Version 29 (D-038): the saved node positions of the earlier summary-only network view are dropped. Version-28 data with

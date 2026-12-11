@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Mindweave.Infrastructure.Sqlite.Migrations;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Migrations;
 
@@ -16,7 +17,7 @@ public partial class MigrationFingerprintTests
     [Fact]
     public void Released_migrations_are_never_edited_and_new_ones_are_recorded()
     {
-        var root = RepositoryRoot();
+        var root = Repository.Root();
         var source = File.ReadAllText(Path.Combine(root, "src", "Mindweave.Infrastructure", "Sqlite", "Migrations", "SchemaMigrations.cs"));
         var actual = Fingerprints(source);
         Assert.Equal(MigrationCatalog.Default.LatestVersion, actual.Count);
@@ -53,19 +54,6 @@ public partial class MigrationFingerprintTests
         }
 
         return result;
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Mindweave.slnx")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("The repository root (Mindweave.slnx) was not found above the test output.");
     }
 
     [GeneratedRegex(@"^[ \t]+(?:Migration\.Sql|new)\((\d+), """, RegexOptions.Multiline)]

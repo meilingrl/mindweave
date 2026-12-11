@@ -6,7 +6,7 @@ using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-9 data to requests without a task (2026-11-11): every request keeps its task, timings and token

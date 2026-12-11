@@ -160,7 +160,7 @@ public class SummaryNetworkClearanceTests
     /// </summary>
     private static async Task<(SummaryNetworkHomeViewModel Network, SummaryNetworkCanvas Canvas)> HeavyTwoDaysAsync(DesktopHarness app, MainWindow window, SummaryNetworkViewMode mode)
     {
-        var (summarized, _, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var year = DateTime.Now.Year;
         await SummaryNetworkDotCanvasTests.SetCreatedAsync(app, summarized, new DateTime(year, 11, 19, 12, 0, 0, DateTimeKind.Unspecified));
         await SummaryNetworkDotCanvasTests.SetCreatedAsync(app, plain, new DateTime(year, 11, 20, 21, 38, 0, DateTimeKind.Unspecified));

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Models;
 using Mindweave.Application.Tools;
@@ -191,5 +192,64 @@ internal static class RealProbe
         }
 
         public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken) => inner.ListModelsAsync(baseUrl, apiKey, cancellationToken);
+    }
+
+    /// <summary>A red square (see <see cref="Square"/>).</summary>
+    public static byte[] RedSquare() => Square(0xE0, 0x10, 0x10);
+
+    /// <summary>
+    /// A 64×64 PNG of one colour, written here so the test carries no binary file. GPT-6 named a 16×16 square at random
+    /// (blue, white, lavender for the same bytes; 2026-12-07); 256×256 it named right every time.
+    /// </summary>
+    public static byte[] Square(byte red, byte green, byte blue)
+    {
+        const int size = 64;
+        var raw = new MemoryStream();
+        for (var y = 0; y < size; y++)
+        {
+            raw.WriteByte(0);
+            for (var x = 0; x < size; x++)
+            {
+                raw.Write([red, green, blue]);
+            }
+        }
+
+        var png = new MemoryStream();
+        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Chunk(png, "IHDR", [0, 0, 0, size, 0, 0, 0, size, 8, 2, 0, 0, 0]);
+        var data = new MemoryStream();
+        using (var z = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(raw.ToArray());
+        }
+
+        Chunk(png, "IDAT", data.ToArray());
+        Chunk(png, "IEND", []);
+        return png.ToArray();
+
+        static void Chunk(MemoryStream png, string type, byte[] body)
+        {
+            var typed = System.Text.Encoding.ASCII.GetBytes(type).Concat(body).ToArray();
+            png.Write(BigEndian((uint)body.Length));
+            png.Write(typed);
+            png.Write(BigEndian(Crc(typed)));
+        }
+
+        static uint Crc(byte[] bytes)
+        {
+            var crc = 0xFFFFFFFFu;
+            foreach (var b in bytes)
+            {
+                crc ^= b;
+                for (var k = 0; k < 8; k++)
+                {
+                    crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+                }
+            }
+
+            return ~crc;
+        }
+
+        static byte[] BigEndian(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
     }
 }

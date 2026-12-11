@@ -50,7 +50,7 @@ public sealed class TransactionKillTests : IDisposable
 
         await using var database = await ReopenAsync(before);
         var branches = new SqliteBranchStore(database);
-        await branches.CreateAsync(parent, child, BranchFlowTests.Selection((await new SqliteConversationStore(database).GetMessagesAsync(parent, Ct)).Single(m => m.Id == source), "q"), DateTimeOffset.UtcNow, Ct);
+        await branches.CreateAsync(parent, child, ChatFlow.Selection((await new SqliteConversationStore(database).GetMessagesAsync(parent, Ct)).Single(m => m.Id == source), "q"), DateTimeOffset.UtcNow, Ct);
         Assert.Equal(parent, (await branches.GetSourceAsync(child, Ct))!.Parent);
         Assert.Equal(2, await CountAsync(database, "SELECT count(*) FROM branch_context_range WHERE child_id = $id;", ("$id", child.ToString())));
         await StorageFaults.AssertIntactAsync(database);

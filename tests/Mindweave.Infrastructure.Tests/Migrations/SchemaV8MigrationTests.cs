@@ -3,7 +3,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-namespace Mindweave.Infrastructure.Tests;
+namespace Mindweave.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Upgrading real version-7 data to the archive table: a verified backup is taken first, nothing is archived

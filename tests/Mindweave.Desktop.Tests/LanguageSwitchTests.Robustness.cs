@@ -44,10 +44,7 @@ public partial class LanguageSwitchTests
             await ConversationAsync(app, window, "火车是怎么发明的？", "蒸汽机车。");
             app.ShellPage.ShowSectionCommand.Execute(MainSection.SummaryNetwork);
             await Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage).Loaded;
-            app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-            var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-            await settings.Loaded;
-            window.UpdateLayout();
+            var settings = await app.OpenSettingsAsync(window);
             var view = app.Services;
             var choice = view.GetRequiredService<ILanguageChoice>();
             var counts = ViewRebuildTests.HandlerCounts(app.Session.Root);
@@ -105,7 +102,7 @@ public partial class LanguageSwitchTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             var view = app.Services;
             var fail = true;
             app.Session.ViewDetaching += (_, _) =>
@@ -147,7 +144,7 @@ public partial class LanguageSwitchTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1000, 720);
             var workspace = await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             app.Root.WorkspaceDeletion.Open(workspace);
             await app.Root.WorkspaceDeletion.Loading;
 
@@ -188,7 +185,7 @@ public partial class LanguageSwitchTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             var workspace = await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
 
             // The choice is being written when a dialog opens: the rebuild waits for the dialog, which stays open.
             settings.IsEnglish = true;
@@ -230,7 +227,7 @@ public partial class LanguageSwitchTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1000, 720);
             var workspace = await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             var told = new List<string?>();
             settings.PropertyChanged += (_, e) => told.Add(e.PropertyName);
             app.Root.WorkspaceDeletion.Open(workspace);
@@ -418,7 +415,7 @@ public partial class LanguageSwitchTests
             await ConversationAsync(app, window, "How were trains invented?", "Steam.");
             app.ShellPage.ShowSectionCommand.Execute(MainSection.SummaryNetwork);
             await Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage).Loaded;
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             await settings.Model.Loaded;
             var before = ViewRebuildTests.HandlerCounts(app.Session.Root);
 
@@ -441,15 +438,6 @@ public partial class LanguageSwitchTests
     }
 
     private static LanguageSwitch Switch(DesktopHarness app) => app.Services.GetRequiredService<LanguageSwitch>();
-
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        window.UpdateLayout();
-        return settings;
-    }
 
     /// <summary>The real pages, except that a route <see cref="Fail"/> picks cannot be built.</summary>
     private sealed class FailingPages

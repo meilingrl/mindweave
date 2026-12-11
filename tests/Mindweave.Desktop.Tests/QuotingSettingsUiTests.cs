@@ -32,7 +32,7 @@ public class QuotingSettingsUiTests
         await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var login, out var reader, out var capture));
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
         Assert.True(panel.IsShown);
         Assert.True(Find<StackPanel>(window, "QuotingSection").IsEffectivelyVisible);
@@ -85,7 +85,7 @@ public class QuotingSettingsUiTests
         shortcut.Held.Add(new Shortcut(ShortcutModifiers.Control | ShortcutModifiers.Option, "E"));
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
         var box = Find<Button>(window, "ShortcutBox");
         box.Focus();
@@ -123,7 +123,7 @@ public class QuotingSettingsUiTests
             var (window, quoting) = await OpenAsync(app);
             using var owned = quoting;
             await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             var panel = settings.Quoting;
 
             Assert.Equal("Allow it under Accessibility. Until then, the shortcut takes a rectangle of the screen instead.", panel.ReadingCaption);
@@ -156,7 +156,7 @@ public class QuotingSettingsUiTests
         await UiWait.UntilAsync(() => quoting.Registration == ShortcutRegistration.Taken);
         Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用", ShortcutLine(quoting));
 
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用，现在不起作用，请换一个。", settings.Quoting.ShortcutStatus);
     }
 
@@ -169,7 +169,7 @@ public class QuotingSettingsUiTests
         capture.IsAllowed = false;
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
 
         Find<CheckBox>(window, "StartAtLoginToggle").IsChecked = true;
@@ -204,7 +204,7 @@ public class QuotingSettingsUiTests
         login.State = LoginItemState.NotAvailable;
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         Assert.False(Find<CheckBox>(window, "StartAtLoginToggle").IsEnabled);
         Assert.Equal("只有安装好的 Mindweave 能在登录时启动。", settings.Quoting.LoginCaption);
     }
@@ -216,7 +216,7 @@ public class QuotingSettingsUiTests
         shortcut.IsAvailable = false;
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车历史");
-        await OpenSettingsAsync(app, window);
+        await app.OpenSettingsAsync(window);
         Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
         Assert.False(Find<RadioButton>(window, "CategoryQuoting").IsVisible);
     }
@@ -261,15 +261,6 @@ public class QuotingSettingsUiTests
         quoting.Ready();
         await UiWait.UntilAsync(() => quoting.Menu is not null && quoting.Registration != ShortcutRegistration.NotAvailable);
         return (window, quoting);
-    }
-
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        window.UpdateLayout();
-        return settings;
     }
 
     private static Action<IServiceCollection> Fakes(out FakeShortcut shortcut, out FakeLoginItem login, out FakeReader reader, out FakeCapture capture)

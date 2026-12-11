@@ -1,10 +1,18 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 
-namespace Mindweave.Infrastructure.Tests.Tools;
+namespace Mindweave.Infrastructure.Tests;
 
 /// <summary>One request as the fake handler saw it.</summary>
-internal sealed record SeenRequest(HttpMethod Method, Uri Uri, IReadOnlyDictionary<string, string> Headers, string Body);
+internal sealed record SeenRequest(HttpMethod Method, Uri Uri, IReadOnlyDictionary<string, string> Headers, string Body)
+{
+    /// <summary>The Authorization header as sent, or null when there was none.</summary>
+    public string? Authorization => Headers.GetValueOrDefault("Authorization");
+
+    /// <summary>The body parsed as a JSON object; an empty body is an empty object.</summary>
+    public JsonObject Json => JsonNode.Parse(Body.Length == 0 ? "{}" : Body) as JsonObject ?? [];
+}
 
 /// <summary>An HttpMessageHandler that answers from a function and records every request; nothing touches the network.</summary>
 internal sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler

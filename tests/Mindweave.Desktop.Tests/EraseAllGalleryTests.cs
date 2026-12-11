@@ -39,7 +39,7 @@ public class EraseAllGalleryTests
             var window = app.ShowWindow(1100, 720, variant);
             await BackupRestoreUiTests.SeedAsync(app);
 
-            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+            var storage = await app.OpenStorageAsync(window);
             storage.Refresh();
             window.UpdateLayout();
             Find<Button>(window, "EraseAllButton").BringIntoView();
