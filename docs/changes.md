@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.18 · 2026-12-12
+
+- Fixed a tool run on a Messages connection with reasoning, refused at the request after its tools, instructions or earlier results changed, for example when 检索附件 (search_attachments) joins after a cut result or a failing tool is withdrawn (F13): thinking written before such a change is no longer sent back; later thinking still is
+- Documents: [f13-20261212](reviews/f13-20261212/README.md), the cause (Claude binds each thinking block to the conversation before it; caching was not the cause), the fix, the tests and the spend, 0.29 USD, 1.07 of the 2 USD approved; runs-and-tools.md §3 and ask-anywhere.md describe the rule
+- Try: on a Claude connection over Messages with reasoning on, ask a question whose tool result is too long to send whole: the answer arrives
+- Not verified: a withdrawn tool and a shortened result against the real service (checked offline only); the cache along a whole run and its 5-minute expiry, which need one more paid run; Windows and Linux, until CI runs on this push
+
 ## 0.9.17 · 2026-12-12
 
 - Documents: round 2 of the real-service checks, steps 8 to 10, in [real-README.md](reviews/unverified-20261208/real-README.md), "Round 2 (2026-12-12)", with the re-entered keys: 0.64 USD, 0.78 of the 2 USD approved. Covered: the summary-title search with a real model, and the Messages flows on Claude's own service; in part, reply quality (5 of 8 scenarios on Claude Opus 5.5 through the relay, every check passed). Found: a tool run over Messages with reasoning and prompt caching fails at its second request with an invalid thinking signature (F13); a relay may serve Messages only under `/v1` (F12)

@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -22,7 +23,9 @@ namespace Mindweave.Infrastructure.Ai;
 /// <item>Reasoning: a model that declares reasoning output is asked to think adaptively with a readable summary, which is
 /// streamed as reasoning. The thinking blocks of a reply that asked for tools, with their signatures, travel with the calls
 /// (<see cref="ChatStreamEvent.ToolCalls.ReasoningState"/>) and are sent back unchanged with them, only to the same model in
-/// the same run; never stored.</item>
+/// the same run; never stored. The service binds each block to the conversation it was written in: the instructions, the
+/// tools and every message before it. A run that changes one of them (检索附件 joins, a tool is withdrawn, an older result
+/// is shortened) would be refused for every earlier block, so those blocks are left out of the request (defect F13).</item>
 /// <item>Usage: the protocol counts cached input apart; the whole input is their sum (<see cref="ChatStreamEvent.Usage"/>).</item>
 /// </list>
 /// </summary>
@@ -46,7 +49,8 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
 
     private async IAsyncEnumerable<ChatStreamEvent> StreamCoreAsync(ChatRequest request, string apiKey, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var response = await SendAsync(request, apiKey, cancellationToken).ConfigureAwait(false);
+        var sent = new StrongBox<string>(string.Empty);
+        using var response = await SendAsync(request, sent, apiKey, cancellationToken).ConfigureAwait(false);
         yield return new ChatStreamEvent.ResponseStarted((int)response.StatusCode, AiHttp.ProviderRequestId(response));
 
         using var events = await AiHttp.Events.OpenAsync(response, options.IdleTimeout, cancellationToken).ConfigureAwait(false);
@@ -122,7 +126,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                     break;
                 case "message_stop" when !completed:
                     completed = true;
-                    foreach (var finish in Finish(stop, blocks))
+                    foreach (var finish in Finish(stop, blocks, sent.Value ?? string.Empty))
                     {
                         yield return finish;
                     }
@@ -152,11 +156,11 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     }
 
     /// <summary>
-    /// The events of a finish: the tool calls asked for, with the thinking that came with them, then the completion. A reply
-    /// cut at its limit, or refused by the service's safeguards, is cut off; calls in it are not handed on, and the completion
-    /// says one had started.
+    /// The events of a finish: the tool calls asked for, with the thinking that came with them and the conversation it was
+    /// written in (<paramref name="conversation"/>), then the completion. A reply cut at its limit, or refused by the service's
+    /// safeguards, is cut off; calls in it are not handed on, and the completion says one had started.
     /// </summary>
-    private static IEnumerable<ChatStreamEvent> Finish(string? stop, Dictionary<int, Block> blocks)
+    private static IEnumerable<ChatStreamEvent> Finish(string? stop, Dictionary<int, Block> blocks, string conversation)
     {
         var cut = stop is "max_tokens" or "model_context_window_exceeded" or "refusal" or "pause_turn";
         var ordered = blocks.OrderBy(b => b.Key).Select(b => b.Value).ToList();
@@ -169,7 +173,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                 [.. calls.Select(c => new ChatToolCall(c.Id ?? $"call_{Guid.NewGuid():N}", c.Name ?? string.Empty, c.Arguments, IsObject(c.Arguments)))],
                 reasoning.Length == 0 ? null : reasoning)
             {
-                ReasoningState = thinking.Count == 0 ? null : thinking.ToJsonString(),
+                ReasoningState = thinking.Count == 0 ? null : new JsonObject { [ConversationField] = conversation, [BlocksField] = thinking }.ToJsonString(),
             };
         }
 
@@ -177,14 +181,17 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     }
 
     /// <summary>The request, once more within a lower output limit when the service states one (the protocol requires a limit).</summary>
-    private Task<HttpResponseMessage> SendAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken) =>
-        AiHttp.WithinOutputLimitAsync(request.Model.MaxOutputTokens ?? DefaultOutputTokens, required: true, limit => SendOnceAsync(request, limit!.Value, apiKey, cancellationToken));
+    /// <param name="sent">Set to the conversation the request carries, which a reply's thinking is bound to.</param>
+    private Task<HttpResponseMessage> SendAsync(ChatRequest request, StrongBox<string> sent, string apiKey, CancellationToken cancellationToken) =>
+        AiHttp.WithinOutputLimitAsync(request.Model.MaxOutputTokens ?? DefaultOutputTokens, required: true, limit => SendOnceAsync(request, limit!.Value, sent, apiKey, cancellationToken));
 
-    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, int outputLimit, string apiKey, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendOnceAsync(ChatRequest request, int outputLimit, StrongBox<string> sent, string apiKey, CancellationToken cancellationToken)
     {
+        var body = Body(request, outputLimit, out var conversation);
+        sent.Value = conversation;
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{request.Model.BaseUrl.TrimEnd('/')}/messages"))
         {
-            Content = JsonContent.Create(Body(request, outputLimit)),
+            Content = JsonContent.Create(body),
         };
         if (apiKey.Length > 0)
         {
@@ -198,9 +205,12 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     }
 
     /// <summary>The request body (internal for tests).</summary>
-    internal static JsonObject Body(ChatRequest request) => Body(request, request.Model.MaxOutputTokens ?? DefaultOutputTokens);
+    internal static JsonObject Body(ChatRequest request) => Body(request, request.Model.MaxOutputTokens ?? DefaultOutputTokens, out _);
 
-    private static JsonObject Body(ChatRequest request, int outputLimit)
+    /// <summary>The request body, and the conversation it carries (<see cref="Conversations"/>), which a reply's thinking is bound to.</summary>
+    internal static JsonObject Body(ChatRequest request, out string conversation) => Body(request, request.Model.MaxOutputTokens ?? DefaultOutputTokens, out conversation);
+
+    private static JsonObject Body(ChatRequest request, int outputLimit, out string conversation)
     {
         var system = new StringBuilder();
         var messages = new JsonArray();
@@ -301,9 +311,78 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             body["tool_choice"] = new JsonObject { ["type"] = request.HasTools ? "auto" : "none" };
         }
 
+        conversation = KeepBoundThinking(body, messages);
         MarkCachePoints(request, body, messages, leadingSystem, messagesToo: body["tool_choice"]?["type"]?.GetValue<string>() != "none");
         return body;
     }
+
+    /// <summary>
+    /// Leaves out the thinking the service would refuse (defect F13): a block is bound to the conversation it was written in,
+    /// the instructions, the tools and every message before it, but not the thinking in them. When that conversation is no
+    /// longer what this request sends before the block, every thinking block up to it goes: the service checks each block
+    /// against the one before it too, so only a leading run of blocks may be left out. Returns the conversation the whole
+    /// request carries, for the thinking of its reply.
+    /// </summary>
+    private static string KeepBoundThinking(JsonObject body, JsonArray messages)
+    {
+        var conversations = Conversations(body, messages);
+        var stale = -1;
+        for (var i = 0; i < messages.Count; i++)
+        {
+            if (((JsonArray)messages[i]!["content"]!).OfType<JsonObject>().Any(b => b[ConversationTag] is JsonValue bound && bound.GetValue<string>() != conversations[i]))
+            {
+                stale = i;
+            }
+        }
+
+        for (var i = 0; i < messages.Count; i++)
+        {
+            var content = (JsonArray)messages[i]!["content"]!;
+            foreach (var block in content.OfType<JsonObject>().ToList())
+            {
+                if (i <= stale && IsThinking(block))
+                {
+                    content.Remove(block);
+                }
+
+                block.Remove(ConversationTag);
+            }
+        }
+
+        return conversations[^1];
+    }
+
+    /// <summary>
+    /// The conversation before each message, as the service binds thinking to it: <c>[i]</c> covers the instructions, the
+    /// tools and messages <c>0..i-1</c>, without thinking, cache marks or this adapter's tags; the last covers every message.
+    /// A digest, so what is kept with the thinking is short and holds nothing of the conversation.
+    /// </summary>
+    internal static string[] Conversations(JsonObject body, JsonArray messages)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        void Add(JsonNode? node) => hash.AppendData(Encoding.UTF8.GetBytes((Bare(node)?.ToJsonString() ?? "null") + "\n"));
+        Add(body["system"]);
+        Add(body["tools"]);
+        var conversations = new string[messages.Count + 1];
+        for (var i = 0; i < messages.Count; i++)
+        {
+            conversations[i] = Convert.ToHexString(hash.GetCurrentHash());
+            Add(messages[i]);
+        }
+
+        conversations[^1] = Convert.ToHexString(hash.GetCurrentHash());
+        return conversations;
+    }
+
+    /// <summary>A copy of <paramref name="node"/> without thinking blocks, cache marks and this adapter's tags.</summary>
+    private static JsonNode? Bare(JsonNode? node) => node switch
+    {
+        JsonObject o => new JsonObject(o.Where(p => p.Key is not ("cache_control" or TurnTag or ConversationTag)).Select(p => KeyValuePair.Create(p.Key, Bare(p.Value)))),
+        JsonArray a => new JsonArray([.. a.Where(b => !(b is JsonObject block && IsThinking(block))).Select(Bare)]),
+        _ => node?.DeepClone(),
+    };
+
+    private static bool IsThinking(JsonObject block) => block["type"]?.GetValue<string>() is "thinking" or "redacted_thinking";
 
     private static List<JsonNode?> Content(ChatTurn turn)
     {
@@ -314,13 +393,24 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             return content;
         }
 
-        if (turn.Role == ChatRole.Assistant && turn.ToolCalls is { Count: > 0 } && turn.ReasoningState is { } state
-            && JsonNode.Parse(state) is JsonArray thinking)
+        if (turn.Role == ChatRole.Assistant && turn.ToolCalls is { Count: > 0 } && turn.ReasoningState is { } state)
         {
-            // The thinking that led to the calls, unchanged, first (the protocol checks it).
+            // The thinking that led to the calls, unchanged, first (the protocol checks it), tagged with the conversation it was
+            // written in. A state without one (a bare list of blocks) goes back as it is.
+            var (bound, thinking) = JsonNode.Parse(state) switch
+            {
+                JsonObject o when o[BlocksField] is JsonArray blocks => (o[ConversationField]?.GetValue<string>(), blocks),
+                JsonArray blocks => (null, blocks),
+                _ => (null, new JsonArray()),
+            };
             foreach (var block in thinking.ToList())
             {
                 thinking.Remove(block);
+                if (bound is not null && block is JsonObject tagged)
+                {
+                    tagged[ConversationTag] = bound;
+                }
+
                 content.Add(block);
             }
         }
@@ -355,6 +445,14 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
 
     /// <summary>The temporary property that tells which turn a block came from.</summary>
     private const string TurnTag = "__turn";
+
+    /// <summary>The temporary property that tells which conversation a thinking block was written in.</summary>
+    private const string ConversationTag = "__conversation";
+
+    /// <summary>The reasoning state's fields: the conversation the reply's thinking was written in, and its blocks.</summary>
+    private const string ConversationField = "conversation";
+
+    private const string BlocksField = "blocks";
 
     /// <summary>
     /// The request's cache points (architecture §18.5) as the protocol's marks, for a model that declares prompt caching and a

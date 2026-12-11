@@ -93,12 +93,16 @@ public class MessagesClientTests
             """{"type":"message_stop"}""")));
         var client = new MessagesClient(new HttpClient(handler), new ChatClientOptions());
 
-        var events = await CollectAsync(client, new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "查")]) { Tools = [new ChatTool("search_summaries", "搜索", """{"type":"object","properties":{"query":{"type":"string"}}}""")] });
+        var request = new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "查")]) { Tools = [new ChatTool("search_summaries", "搜索", """{"type":"object","properties":{"query":{"type":"string"}}}""")] };
+        var events = await CollectAsync(client, request);
 
         var calls = Assert.Single(events.OfType<ChatStreamEvent.ToolCalls>());
         Assert.Equal([new ChatToolCall("toolu_1", "search_summaries", """{"query":"蒸汽"}"""), new ChatToolCall("toolu_2", "now", "{}")], calls.Calls);
         Assert.Equal("要查一下。", calls.Reasoning);
-        var thinking = Assert.Single(JsonNode.Parse(calls.ReasoningState!)!.AsArray());
+        var state = JsonNode.Parse(calls.ReasoningState!)!.AsObject();
+        MessagesClient.Body(request, out var conversation);
+        Assert.Equal(conversation, state["conversation"]!.GetValue<string>());
+        var thinking = Assert.Single(state["blocks"]!.AsArray());
         Assert.Equal(("thinking", "要查一下。", "abc"), (thinking!["type"]!.GetValue<string>(), thinking["thinking"]!.GetValue<string>(), thinking["signature"]!.GetValue<string>()));
         var tools = handler.Requests[0].Json["tools"]!.AsArray();
         Assert.Equal("search_summaries", tools[0]!["name"]!.GetValue<string>());
@@ -137,6 +141,45 @@ public class MessagesClientTests
         var results = messages[2]!["content"]!.AsArray();
         Assert.Equal(["tool_result", "tool_result", "text"], results.Select(b => b!["type"]!.GetValue<string>()));
         Assert.Equal(["toolu_1", "toolu_2"], results.Take(2).Select(b => b!["tool_use_id"]!.GetValue<string>()));
+    }
+
+    /// <summary>
+    /// Defect F13: thinking goes back only to the conversation it was written in. A block written before the tools changed is
+    /// left out, and so is every block before it; one written after the change still goes back.
+    /// </summary>
+    [Fact]
+    public void Thinking_written_before_the_tools_changed_is_left_out_and_later_thinking_goes_back()
+    {
+        ChatTool[] one = [new("a", "A", "{}")], two = [new("a", "A", "{}"), new("b", "B", "{}")];
+        List<ChatTurn> turns = [new(ChatRole.System, "你是助手。"), new(ChatRole.User, "问")];
+        MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = one }, out var first);
+        turns.Add(Reply("toolu_1", "s1", first));
+        turns.Add(new ChatTurn(ChatRole.Tool, "结果一") { ToolCallId = "toolu_1" });
+        MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = two }, out var second);
+        turns.Add(Reply("toolu_2", "s2", second));
+        turns.Add(new ChatTurn(ChatRole.Tool, "结果二") { ToolCallId = "toolu_2" });
+
+        var body = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = two, CachePoints = [0, 1, 3, 5] });
+
+        var messages = body["messages"]!.AsArray();
+        Assert.Equal(["tool_use"], messages[1]!["content"]!.AsArray().Select(b => b!["type"]!.GetValue<string>()));
+        Assert.Equal(["thinking", "tool_use"], messages[3]!["content"]!.AsArray().Select(b => b!["type"]!.GetValue<string>()));
+        Assert.Equal("s2", messages[3]!["content"]![0]!["signature"]!.GetValue<string>());
+        Assert.DoesNotContain("__", body.ToJsonString(), StringComparison.Ordinal);
+
+        // Back to one tool: the conversation of the second block is gone too, so neither goes back.
+        var neither = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = one })["messages"]!.AsArray();
+        Assert.DoesNotContain(neither.SelectMany(m => m!["content"]!.AsArray()), b => b!["type"]!.GetValue<string>() == "thinking");
+
+        static ChatTurn Reply(string id, string signature, string conversation) => new(ChatRole.Assistant, string.Empty)
+        {
+            ToolCalls = [new ChatToolCall(id, "a", "{}")],
+            ReasoningState = new JsonObject
+            {
+                ["conversation"] = conversation,
+                ["blocks"] = new JsonArray(new JsonObject { ["type"] = "thinking", ["thinking"] = "想", ["signature"] = signature }),
+            }.ToJsonString(),
+        };
     }
 
     [Fact]
