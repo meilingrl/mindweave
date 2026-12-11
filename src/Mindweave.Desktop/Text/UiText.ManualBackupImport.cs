@@ -22,8 +22,8 @@ public static partial class UiText
     {
         var day = DayLabel(DateOnly.FromDateTime(madeAt.ToLocalTime().DateTime), today ?? DateOnly.FromDateTime(DateTime.Now));
         return T(
-            "Saved on " + day + ". Everything in it is your own. Importing only adds what is missing here: nothing here is changed or deleted, and where the two differ, what is here stays.",
-            day + "保存。其中的内容都是你自己的。导入只补上这里缺少的：不改动、不删除这里已有的；两边不一致时，保留这里的。");
+            "Saved on " + day + ". Everything in it is your own. Importing only adds what is missing here: nothing here is deleted, and where the two differ, what is here stays.",
+            day + "保存。其中的内容都是你自己的。导入只补上这里缺少的：不删除这里已有的；两边不一致时，保留这里的。");
     }
 
     /// <summary>A workspace of the backup, heading its lines.</summary>
