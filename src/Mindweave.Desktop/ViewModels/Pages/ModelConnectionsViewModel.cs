@@ -165,9 +165,9 @@ public sealed partial class ModelConnectionsViewModel : ViewModelBase, IDisposab
 
     /// <summary>
     /// The choices for the model for search by meaning: off first, then every saved embedding model on a connection that speaks
-    /// Chat Completions or Responses (requirements §10.11.3, item 1). A stored choice on a Messages connection, saved before
-    /// Settings stopped offering one or since its connection's protocol changed, is not rewritten: it comes last, marked, so
-    /// the setting shows what is stored.
+    /// Chat Completions or Responses (requirements §10.11.3, item 1). A stored choice on a Messages connection (its connection's
+    /// protocol changed after it was chosen, or an older version stored it) is not rewritten: it comes last, marked, so the
+    /// setting shows what is stored.
     /// </summary>
     [ObservableProperty]
     public partial IReadOnlyList<EmbeddingChoice> EmbeddingChoices { get; private set; } = [];

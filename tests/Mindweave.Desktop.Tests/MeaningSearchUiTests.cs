@@ -93,7 +93,7 @@ public class MeaningSearchUiTests
 
         Assert.Equal([null, offered.ModelConfigId], connections.EmbeddingChoices.Select(c => c.ModelConfigId));
 
-        // Artificial setup: stored as it was before Settings stopped offering it (or its connection's protocol changed since).
+        // Artificial setup: stored directly, as an older version could (Settings no longer offer it).
         await Models(app).SetEmbeddingAsync(messages.ModelConfigId, messages.BaseUrl, CancellationToken.None);
         await UiWait.UntilAsync(() => connections.Embedding?.ModelConfigId == messages.ModelConfigId);
 
@@ -175,8 +175,10 @@ public class MeaningSearchUiTests
         Assert.Null(await Models(app).GetEmbeddingAsync(CancellationToken.None));
     }
 
-    [AvaloniaFact]
-    public async Task A_statement_waiting_in_the_list_is_withdrawn_once_its_model_moves_to_another_service()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_statement_waiting_in_the_list_is_withdrawn_once_its_model_moves_to_another_service_or_to_Messages(bool toMessages)
     {
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
@@ -188,12 +190,22 @@ public class MeaningSearchUiTests
         await connections.EmbeddingSaved;
         Assert.Equal(UiText.MeaningSearchConsent("Embed", "a.example", 0), connections.MeaningConsent);
 
-        // The statement names a.example; the form moves the model's connection to b.example meanwhile.
         await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
-        settings.Model.BaseUrl = "https://b.example/v1";
-        settings.Model.ApiKey = "sk-b";
+        if (toMessages)
+        {
+            // The form switches the model's connection to Messages meanwhile, which has no embeddings (requirements §10.11.3, item 1).
+            settings.Model.SelectedProtocol = settings.Model.Protocols.Single(p => p.Value == ChatProtocol.Messages);
+        }
+        else
+        {
+            // The statement names a.example; the form moves the model's connection to b.example meanwhile.
+            settings.Model.BaseUrl = "https://b.example/v1";
+            settings.Model.ApiKey = "sk-b";
+        }
+
         await settings.Model.SaveCommand.ExecuteAsync(null);
-        await UiWait.UntilAsync(() => connections.Connections.Any(c => c.Details.StartsWith("b.example", StringComparison.Ordinal)));
+        await UiWait.UntilAsync(() => connections.Connections.SelectMany(c => c.Models).Any(m => m.Settings.ModelConfigId == embedding.ModelConfigId
+                                                                                                && (m.Settings.Protocol, m.Settings.BaseUrl) != (embedding.Protocol, embedding.BaseUrl)));
 
         Assert.Null(connections.MeaningConsent);
         await connections.ConfirmMeaningSearchCommand.ExecuteAsync(null);
@@ -368,12 +380,16 @@ public class MeaningSearchUiTests
             ShowAt("ModelFormHeading", 40);
             Screenshots.Capture(window, $"meaning-6-form-messages-{look}");
 
-            // A stored choice on a Messages connection (artificial setup): shown as stored, marked.
+            // A stored choice on a Messages connection (artificial setup): shown as stored, marked. The fake refuses it as the
+            // embeddings client does, so the index line under it is the one the real app shows.
+            app.Embeddings.Refuse = _ => new Application.Ai.ChatClientException(Core.Conversations.GenerationErrorKind.InvalidResponse,
+                "The Messages protocol has no embeddings. Choose an embedding model on a connection that speaks Chat Completions or Responses.");
             var (messages, _) = await Models(app).SaveAsync(
                 new ModelSettingsInput("Claude", "https://api.anthropic.com", "bge-m3", "sk-test") { Kind = ModelKind.Embedding, Protocol = ChatProtocol.Messages },
                 ModelTarget.NewConnection, CancellationToken.None);
             await Models(app).SetEmbeddingAsync(messages.ModelConfigId, messages.BaseUrl, CancellationToken.None);
-            await UiWait.UntilAsync(() => connections.Embedding?.OnMessages == true);
+            await UiWait.UntilAsync(() => connections.Embedding?.OnMessages == true && index.State is { Phase: Application.MeaningSearch.MeaningIndexPhase.Paused, Model: "bge-m3" }
+                                          && connections.MeaningIndexStatus == UiText.MeaningIndexStatus(index.State));
             ShowAt("MeaningSearchRow", 300);
             Screenshots.Capture(window, $"meaning-7-stored-on-messages-{look}");
             window.Close();
