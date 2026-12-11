@@ -432,6 +432,7 @@ This step helps with every provider that caches on its own, at no extra price.
 | The next question comes after the lifetime has passed | The start is written again at the writing price; the statistics show it |
 | The current model is switched | The new model starts with an empty cache, because caches are per model |
 | The tools offered change between two questions | With Messages, the cache is missed from the start for that question; tools stand first in that protocol |
+| The tools or the instructions change within a run (检索附件 joins, a tool is withdrawn) | With Messages, the cache is missed from that request on, and the thinking written before the change is not sent back: Claude refuses it there ([runs-and-tools.md](runs-and-tools.md) §3, defect F13) |
 | Part of the context is compressed | One miss from that point, then stable again |
 
 #### Acceptance scenarios
