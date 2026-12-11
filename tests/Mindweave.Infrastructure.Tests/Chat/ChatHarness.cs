@@ -263,6 +263,33 @@ internal sealed class ChatHarness : IAsyncDisposable
         return harness;
     }
 
+    /// <summary>
+    /// Starts on a copy of a <see cref="SeededFolder{T}"/>: adds no workspace and takes the seed's, and holds the seed's
+    /// keys, which lived only in the memory of the harness that built it. The model is the seed's, as saved.
+    /// </summary>
+    internal static async Task<ChatHarness> StartOnCopyAsync(
+        TempDataDirectory directory,
+        bool ownsDirectory,
+        WorkspaceId workspace,
+        IReadOnlyDictionary<string, (string Secret, DateTimeOffset? Written)> keys,
+        int? slots,
+        TimeSpan? storageRetry)
+    {
+        var harness = new ChatHarness(directory, ownsDirectory, null, null, null, slots, storageRetry);
+        foreach (var (reference, (secret, written)) in keys)
+        {
+            harness.Credentials.Items[reference] = secret;
+            if (written is { } at)
+            {
+                harness.Credentials.Written[reference] = at;
+            }
+        }
+
+        Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
+        harness.Workspace = workspace;
+        return harness;
+    }
+
     public async Task<Message> WaitForAnswerAsync(MessageId answer, Func<Message, bool>? until = null, int timeoutMs = 5000)
     {
         until ??= m => m.IsFinished;

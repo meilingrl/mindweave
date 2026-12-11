@@ -27,10 +27,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_a_workspace_removes_every_row_of_it_and_leaves_every_other_row_as_it_was()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        await WorkspaceSeed.FillAsync(h, other);
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, (_, other, _)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
         var inspected = await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct);
         Assert.Equal((true, 3, 2), (inspected.Exists, inspected.Conversations, inspected.Summaries));
         Assert.Empty(inspected.Busy);
@@ -86,8 +84,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task The_backup_made_first_holds_the_whole_workspace_and_is_listed_for_restoring()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
 
         var outcome = await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct);
 
@@ -105,8 +103,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_is_refused_while_an_answer_or_a_summary_in_it_is_running_or_queued_and_changes_nothing()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var other = (await h.Conversations.StartAsync(h.Workspace, "蒸汽机车的锅炉为什么会爆炸？", Ct)).Conversation;
         await h.SettleAsync(other);
         var held = h.Client.Hold("半句");
@@ -141,8 +139,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task The_check_inside_the_transaction_refuses_work_that_started_after_the_first_look()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问一句", Ct);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
@@ -159,8 +157,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task A_refusal_inside_the_transaction_leaves_no_backup_behind()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var held = h.Client.Hold("半句");
         Application.Conversations.SendOutcome? running = null;
 
@@ -196,8 +194,8 @@ public class WorkspaceDeleteFlowTests
     [InlineData(11, true)] // SQLITE_CORRUPT
     public async Task A_storage_error_in_the_delete_keeps_the_backup_unless_the_disk_is_full(int sqliteCode, bool kept)
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var armed = 0;
         h.Database.BeforeCommitForTests = (_, _) =>
         {
@@ -230,10 +228,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_a_workspace_announces_each_of_its_conversations_as_deleted()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        await WorkspaceSeed.FillAsync(h, other);
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, (_, other, _)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
         var mine = (await h.Store.ListAsync(h.Workspace, Ct)).Select(c => c.Conversation.Id).ToHashSet();
         var deleted = new System.Collections.Concurrent.ConcurrentBag<ConversationId>();
         h.Conversations.Deleted += (_, id) => deleted.Add(id);
@@ -247,8 +243,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_is_refused_while_storage_is_paused()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var before = await WorkspaceSeed.SnapshotAsync(h.Database);
 
         h.Health.Report(new StorageWriteException(StorageFailureKind.Full, "disk full", null));
@@ -261,8 +257,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task When_the_backup_fails_nothing_is_deleted()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var before = await WorkspaceSeed.SnapshotAsync(h.Database);
 
         // A file where the backup directory should be: the backup cannot be written.
@@ -355,6 +351,23 @@ public class WorkspaceDeleteFlowTests
 internal static class WorkspaceSeed
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>The harness's workspace filled once (<see cref="FillAsync"/>), copied for each test; the seed is its root.</summary>
+    public static SeededFolder<ConversationId> Filled { get; } = new("one workspace filled", (h, _) => FillAsync(h, h.Workspace));
+
+    /// <summary>
+    /// A second workspace 摄影史 added and filled, then the harness's own filled, in that order: the last page and the last
+    /// workspace are the harness's own, which the delete tests take away.
+    /// </summary>
+    public static SeededFolder<TwoFilled> TwoWorkspaces { get; } = new("two workspaces filled", async (h, _) =>
+    {
+        var other = await AddWorkspaceAsync(h, "摄影史");
+        await FillAsync(h, other);
+        return new TwoFilled(h.Workspace, other, await FillAsync(h, h.Workspace));
+    });
+
+    /// <summary>What <see cref="TwoWorkspaces"/> made: the harness's workspace, the other one, and the root filled in its own.</summary>
+    public sealed record TwoFilled(WorkspaceId Own, WorkspaceId Other, ConversationId Root);
 
     public static async Task<WorkspaceId> AddWorkspaceAsync(ChatHarness h, string name)
     {
