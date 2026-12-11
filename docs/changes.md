@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.13 · 2026-12-11
+
+- Fixed the summary page in a short window (720 × 437.5, 200 percent zoom on a small screen): the open history kept only its header and the summary text got no room. Now the text keeps at least 120 px and the history its header and about a row and a half; when that does not fit, the page scrolls as a whole. When everything fits, it draws as before. This is the Linux CI failure in `CutOffPagesTests.Summary` (Chinese) since 0.9.7
+- Try: `MINDWEAVE_DATA_DIR=/tmp/mw-try dotnet run --project src/Mindweave.Desktop`, zoom to 200 percent in a small window, and open a summary with its history open: the text and at least one history row show, and the page scrolls
+- Not verified: by your eye in a real window; Windows and Linux, until CI runs on this push
+
 ## 0.9.12 · 2026-12-11
 
 - Added hang diagnostics for the tests (question 36 b): a desktop shard that hangs keeps its log and the process's stacks in `mindweave-hung-shards` under the temporary folder and prints the log's last 40 lines; a `ChatHarness` wait that runs out says how often it polled, its longest gap, how the thread pool stood and the processor time used (`WaitWatch`)
