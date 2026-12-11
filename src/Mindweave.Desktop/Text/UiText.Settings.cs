@@ -220,6 +220,20 @@ public static partial class UiText
         "Key removed. The model connection is not set up until you enter a key and save.",
         "密钥已移除。填写密钥并保存之前，模型连接处于未配置状态。");
 
+    /// <summary>
+    /// Said after a removal the system's key store did not finish (locked, the unlock prompt canceled, or no answer): what
+    /// was removed no longer uses the key, and the item is retired for a later cleanup (D2 §2.6). Shared by the model key,
+    /// Remove connection and the web search key.
+    /// </summary>
+    public static string KeyStoreKeptKey => T(
+        "The system’s key store didn’t delete the key (it may be locked). Mindweave deletes it later, once the key store is unlocked.",
+        "系统钥匙串没有删除这个密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它。");
+
+    /// <summary>移除密钥 of the model connection when the key store kept the item.</summary>
+    public static string ModelKeyLeft => T(
+        "The model connection no longer uses the key and is not set up until you enter a key and save. ",
+        "模型连接不再使用这个密钥，填写密钥并保存之前处于未配置状态。") + KeyStoreKeptKey;
+
     /// <summary>The connection is saved without a key: it was removed.</summary>
     public static string ModelKeyNotSet => T(
         "No key is saved, so the model connection is not set up. Enter the key and save.",

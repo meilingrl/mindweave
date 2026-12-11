@@ -471,7 +471,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     {
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
-        // A key store that is locked or does not answer leaves the item for the next cleanup (D2 §2.6).
+        // A key store that is locked or does not answer leaves the item for the next cleanup (D2 §2.6); the page says so.
         var removal = Target.ConnectionId is { } connection
             ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
             : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
@@ -483,7 +483,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
 
         await LoadAsync();
-        Report(UiText.ModelKeyRemoved, isError: false);
+        Report(removal.KeyLeft ? UiText.ModelKeyLeft : UiText.ModelKeyRemoved, isError: false);
     });
 
     /// <summary>移除连接: asks first, then removes the connection with its models and key (requirements §10.11.2, item 9).</summary>
@@ -544,7 +544,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         // What was shown is gone: the form shows the current model (or a new connection when none is left).
         var connection = _removingConnection;
         await ShowCurrentAsync();
-        Report(connection ? UiText.ConnectionRemoved : UiText.ModelRemoved, isError: false);
+        Report(!connection ? UiText.ModelRemoved : removal.KeyLeft ? UiText.ConnectionRemovedKeyLeft : UiText.ConnectionRemoved, isError: false);
     });
 
     [RelayCommand(CanExecute = nameof(IsIdle))]

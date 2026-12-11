@@ -117,9 +117,10 @@ public sealed partial class WebSearchSettingsPanel : ViewModelBase, Navigation.I
     [RelayCommand(CanExecute = nameof(HasKey))]
     private Task RemoveKeyAsync() => RunAsync(async () =>
     {
-        await _settings.RemoveKeyAsync(CancellationToken.None);
+        // A key store that is locked or does not answer leaves the item for a later cleanup (D2 §2.6); the page says so.
+        var left = await _settings.RemoveKeyAsync(CancellationToken.None);
         HasKey = false;
-        return (UiText.WebSearchKeyRemoved, false);
+        return (left ? UiText.WebSearchKeyLeft : UiText.WebSearchKeyRemoved, false);
     });
 
     private bool CanTest() => !IsTesting;

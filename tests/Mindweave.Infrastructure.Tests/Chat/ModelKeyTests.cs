@@ -139,8 +139,9 @@ public class ModelKeyTests
 
         var keyRemoval = h.Models.RemoveKeyAsync(current.ConnectionId, stopRequests: false, Ct);
         var connectionRemoval = h.Models.RemoveConnectionAsync(other.ConnectionId, stopRequests: false, Ct);
-        Assert.True((await keyRemoval).Removed);
-        Assert.Equal(ConnectionRemovalOutcome.Removed, (await connectionRemoval).Outcome);
+        // Each says the key store kept the key, so the page does not say it is gone (V04 b).
+        Assert.Equal(new KeyRemoval(Removed: true, RequestsUsingKey: 0, KeyLeft: true), await keyRemoval);
+        Assert.Equal(new ConnectionRemoval(ConnectionRemovalOutcome.Removed, KeyLeft: true), await connectionRemoval);
 
         answered.SetResult();
         await ChatHarness.UntilAsync(() => h.Credentials.Items.IsEmpty);

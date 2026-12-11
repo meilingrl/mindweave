@@ -37,7 +37,11 @@ public interface IWebSearchSettings
     /// <summary>Stores a new key under a new reference and retires the old one.</summary>
     Task SetKeyAsync(string key, CancellationToken cancellationToken);
 
-    Task RemoveKeyAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Stops naming the key, then deletes it. Returns whether the system's key store kept the item (locked, or no answer):
+    /// it is then retired for a later cleanup (D2 §2.6).
+    /// </summary>
+    Task<bool> RemoveKeyAsync(CancellationToken cancellationToken);
 
     Task<WebSearchMode> GetDefaultModeAsync(CancellationToken cancellationToken);
 
@@ -140,12 +144,13 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         Notify.All(Changed, this, _logger);
     }
 
-    public async Task RemoveKeyAsync(CancellationToken cancellationToken)
+    public async Task<bool> RemoveKeyAsync(CancellationToken cancellationToken)
     {
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, string.Empty, cancellationToken).ConfigureAwait(false);
-        await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
+        var left = await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
+        return left;
     }
 
     public async Task<WebSearchMode> GetDefaultModeAsync(CancellationToken cancellationToken) =>

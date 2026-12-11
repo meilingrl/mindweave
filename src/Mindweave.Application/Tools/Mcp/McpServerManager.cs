@@ -78,7 +78,8 @@ public interface IMcpConnections
 
     Task StopAsync(string serverId);
 
-    Task RemoveAsync(string serverId, CancellationToken cancellationToken);
+    /// <summary>Stops and removes a server; returns whether the system's key store kept its secrets (see <see cref="IMcpServers.RemoveAsync"/>).</summary>
+    Task<bool> RemoveAsync(string serverId, CancellationToken cancellationToken);
 
     /// <summary>A server's status changed (raised on any thread), with its ID.</summary>
     event EventHandler<string>? StatusChanged;
@@ -165,7 +166,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     }
 
     /// <summary>移除: stops the server, then removes it with its secrets and working folder (decision M4).</summary>
-    public async Task RemoveAsync(string serverId, CancellationToken cancellationToken)
+    public async Task<bool> RemoveAsync(string serverId, CancellationToken cancellationToken)
     {
         await StopAsync(serverId).ConfigureAwait(false);
         lock (_gate)
@@ -173,8 +174,9 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             _entries.Remove(serverId);
         }
 
-        await _servers.RemoveAsync(serverId, cancellationToken).ConfigureAwait(false);
+        var left = await _servers.RemoveAsync(serverId, cancellationToken).ConfigureAwait(false);
         Raise(serverId);
+        return left;
     }
 
     /// <summary>

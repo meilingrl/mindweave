@@ -75,8 +75,11 @@ public interface IMcpServers
     /// <summary>Saves a server after the user confirmed <see cref="Preview"/>; it is not started. Throws <see cref="ArgumentException"/> for a draft that cannot be added.</summary>
     Task<McpServerConfig> AddAsync(McpServerDraft draft, CancellationToken cancellationToken);
 
-    /// <summary>Removes a server, its secrets and its working folder (decision M4). The manager stops it first.</summary>
-    Task RemoveAsync(string id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Removes a server, its secrets and its working folder (decision M4). The manager stops it first. Returns whether the
+    /// system's key store kept the secrets (locked, or no answer): they are then retired for a later cleanup (D2 §2.6).
+    /// </summary>
+    Task<bool> RemoveAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
     /// The secret values for a connection. Throws <see cref="CredentialUnavailableException"/> when the store cannot be read,
@@ -267,7 +270,7 @@ public sealed class McpServerSettings(
         return server;
     }
 
-    public async Task RemoveAsync(string id, CancellationToken cancellationToken)
+    public async Task<bool> RemoveAsync(string id, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         McpServerConfig? removed;
@@ -277,7 +280,7 @@ public sealed class McpServerSettings(
             removed = all.FirstOrDefault(s => s.Id == id);
             if (removed is null)
             {
-                return;
+                return false;
             }
 
             all.Remove(removed);
@@ -288,9 +291,10 @@ public sealed class McpServerSettings(
             _gate.Release();
         }
 
-        await retired.DeleteDroppedAsync(removed.Credential).ConfigureAwait(false);
+        var left = await retired.DeleteDroppedAsync(removed.Credential).ConfigureAwait(false);
         connector.DeleteWorkingDirectory(id);
         Notify.All(Changed, this, logger);
+        return left;
     }
 
     public async Task<McpServerSecrets> ReadSecretsAsync(McpServerConfig server, CancellationToken cancellationToken)

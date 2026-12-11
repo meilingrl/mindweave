@@ -97,7 +97,7 @@ public interface IModelSettings
     /// 移除密钥 (D2 §2.3): the connection stops naming the saved key and reads as not configured, then the key is deleted from
     /// the system's key store. While requests use the key it is removed only with <paramref name="stopRequests"/>, which stops
     /// them first. A key store that is locked or does not answer does not stop the removal: the key is left to the next
-    /// cleanup (D2 §2.6).
+    /// cleanup (D2 §2.6), and <see cref="KeyRemoval.KeyLeft"/> says so.
     /// </summary>
     Task<KeyRemoval> RemoveKeyAsync(bool stopRequests, CancellationToken cancellationToken);
 

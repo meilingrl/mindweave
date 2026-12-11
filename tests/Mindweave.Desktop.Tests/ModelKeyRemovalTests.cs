@@ -65,6 +65,28 @@ public class ModelKeyRemovalTests
         await UiWait.UntilAsync(() => !draft.ModelNote.IsShown);
     }
 
+    /// <summary>
+    /// V04 (b): with the key store locked the connection still stops naming the key, and the page says the key store kept it
+    /// and that it goes once unlocked, not "Key removed." (D2 §2.6).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Removing_the_key_while_the_key_store_is_locked_says_the_key_store_still_has_it()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
+        await settings.Loaded;
+        app.Credentials.Unavailable = true;
+
+        await settings.RemoveKeyCommand.ExecuteAsync(null);
+
+        Assert.Equal((UiText.ModelKeyLeft, false), (settings.Status, settings.StatusIsError));
+        Assert.False(settings.CanRemoveKey);
+        Assert.Single(app.Credentials.Items);
+        Assert.All(await app.Services.GetRequiredService<IModelSettings>().ListAsync(CancellationToken.None), m => Assert.Equal(string.Empty, m.CredentialRef));
+    }
+
     [AvaloniaFact]
     public async Task A_key_in_use_is_removed_only_after_the_user_agrees_to_stop_its_requests()
     {

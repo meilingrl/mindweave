@@ -306,6 +306,31 @@ public class WebSearchUiTests
         window.Close();
     }
 
+    /// <summary>V04 (b): Remove key with the key store locked; web search stops naming the key, and the page says the key store kept it.</summary>
+    [AvaloniaFact]
+    public async Task Removing_the_key_while_the_key_store_is_locked_says_the_key_store_still_has_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await StartAsync(app, "Light", key: true);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        await settings.Tools!.Loaded;
+        var web = settings.Tools.Web!;
+        await web.Loaded;
+        Assert.True(web.HasKey);
+        app.Credentials.Unavailable = true;
+
+        await web.RemoveKeyCommand.ExecuteAsync(null);
+
+        Assert.Equal((UiText.WebSearchKeyLeft, false), (web.Status, web.StatusIsError));
+        Assert.False(web.HasKey);
+        Assert.Contains(app.Credentials.Items.Values, v => v == Key);
+        app.Credentials.Unavailable = false;
+        Assert.Null(await app.Services.GetRequiredService<IWebSearchSettings>().ReadKeyAsync(CancellationToken.None));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task The_statistics_page_names_the_web_tools()
     {

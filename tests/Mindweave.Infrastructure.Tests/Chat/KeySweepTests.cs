@@ -260,8 +260,8 @@ public class KeySweepTests
         Assert.Equal(3, h.Credentials.Items.Count);
 
         h.Credentials.Unavailable = true;
-        await h.WebSearch.RemoveKeyAsync(Ct);
-        await h.Mcp.RemoveAsync(server.Id, Ct);
+        Assert.True(await h.WebSearch.RemoveKeyAsync(Ct)); // The key store kept it, and the removal says so (V04 b).
+        Assert.True(await h.Mcp.RemoveAsync(server.Id, Ct));
         h.Credentials.Unavailable = false;
         h.Credentials.Written.Clear();
 

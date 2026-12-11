@@ -66,22 +66,25 @@ public sealed partial class RetiredCredentials(
     /// connection's key once its requests are stopped). A key store that is locked or does not answer leaves it retired, for
     /// the next cleanup: nothing names it any more, so no start-up sweep would delete it (health check P3-2). Callers stop
     /// naming the reference first, so a delete the key store finishes after the wait leaves nothing naming a missing item.
+    /// Returns whether the key store kept the item (it is then retired), so the page can say the key is not gone yet.
     /// </summary>
-    public async Task DeleteDroppedAsync(string? reference)
+    public async Task<bool> DeleteDroppedAsync(string? reference)
     {
         if (string.IsNullOrEmpty(reference))
         {
-            return;
+            return false;
         }
 
         try
         {
             await credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
+            return false;
         }
         catch (CredentialUnavailableException ex)
         {
             LogCleanupDeferred(logger, ex);
             await RetireAsync(reference).ConfigureAwait(false);
+            return true;
         }
     }
 

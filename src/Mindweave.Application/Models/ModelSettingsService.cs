@@ -127,8 +127,12 @@ public static class ServiceAddress
         !SameService(savedBaseUrl, baseUrl) && !IsOnThisMachine(baseUrl);
 }
 
-/// <summary>What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.</summary>
-public sealed record KeyRemoval(bool Removed, int RequestsUsingKey);
+/// <summary>
+/// What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.
+/// <paramref name="KeyLeft"/>: removed, but the system's key store did not delete the item (locked, or no answer); it is
+/// retired for a later cleanup (D2 §2.6).
+/// </summary>
+public sealed record KeyRemoval(bool Removed, int RequestsUsingKey, bool KeyLeft = false);
 
 /// <summary>
 /// What a save wrote, and whether it turned search by meaning off: the model chosen for it went with its connection to a
@@ -178,7 +182,8 @@ public enum ConnectionRemovalOutcome
 }
 
 /// <summary>What removing a connection or a model did, and how many requests use the key when that is why not.</summary>
-public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int RequestsUsingKey = 0);
+/// <param name="KeyLeft">Removed, but the system's key store did not delete the connection's key; it is retired for a later cleanup.</param>
+public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int RequestsUsingKey = 0, bool KeyLeft = false);
 
 /// <summary>
 /// The saved connections and their models, and which of them is the current model (requirements §10.11.2; architecture
@@ -549,10 +554,10 @@ public sealed partial class ModelSettingsService(
 
         // Nothing names the key once the connection is gone, and only then is the key deleted (see RemoveKeyAsync).
         await store.DeleteConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
-        await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
+        var left = await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         LogConnectionRemoved(logger, models.Count);
         Notify.All(Changed, this, logger);
-        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed, KeyLeft: left);
     }
 
     /// <summary>
@@ -608,7 +613,8 @@ public sealed partial class ModelSettingsService(
     /// Removes a connection's saved key (D2 §2.3). While requests use it nothing happens unless <paramref name="stopRequests"/>:
     /// they are counted for the user to decide. Otherwise those requests are stopped, the connection stops naming the key, and
     /// only then is the item deleted from the system's key store, as for the web search key and an MCP server's secrets. A key
-    /// store that is locked or does not answer leaves the item retired, and the next cleanup deletes it (D2 §2.6).
+    /// store that is locked or does not answer leaves the item retired, and the next cleanup deletes it (D2 §2.6); the
+    /// removal then says so (<see cref="KeyRemoval.KeyLeft"/>).
     /// </summary>
     public async Task<KeyRemoval> RemoveKeyAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
@@ -633,9 +639,9 @@ public sealed partial class ModelSettingsService(
         // connection, so this write drops it for every model of it. A task accepted between the stop and the write still names
         // the reference; when it ends it finds no key and says so.
         await store.SaveAsync(models[0] with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
+        var left = await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
-        return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
+        return new KeyRemoval(Removed: true, RequestsUsingKey: 0, KeyLeft: left);
     }
 
     /// <summary>Lists models for the current model's connection; see the overload with a connection.</summary>

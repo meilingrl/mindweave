@@ -210,6 +210,9 @@ public sealed partial class McpServersPanel : ViewModelBase, IDisposable, Naviga
         }
     }
 
+    /// <summary>Shows a line under the list, as after adding a server.</summary>
+    internal void Report(string status, bool isError) => (Status, StatusIsError) = (status, isError);
+
     /// <summary>Reads the servers again (after adding or removing one).</summary>
     public async Task ReloadAsync()
     {
@@ -496,8 +499,13 @@ public sealed partial class McpServerItem : ViewModelBase
     [RelayCommand]
     private async Task RemoveAsync()
     {
-        await _connections.RemoveAsync(Server.Id, CancellationToken.None);
+        var left = await _connections.RemoveAsync(Server.Id, CancellationToken.None);
         await _panel.ReloadAsync();
+        if (left)
+        {
+            // The key store kept the server's keys (locked): they go at a later cleanup (D2 §2.6).
+            _panel.Report(UiText.McpRemovedKeysLeft, isError: false);
+        }
     }
 
     internal async Task EnableAsync(McpToolInfo tool, bool enabled)
