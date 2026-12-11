@@ -150,7 +150,8 @@ internal sealed partial class AnswerRunner
 
             var final = reached is not null || lastLine is not null;
 
-            // The request ends with the budget line (L2), or for the last request with the instruction to answer (R8, L6).
+            // The request ends with the budget line (L2), or for the last request with the instruction to answer (R8, L6); one
+            // that offers no tool because every tool was withdrawn ends with neither (the composer leaves the line out).
             var line = reached is not null ? FinalInstruction : lastLine ?? RunPrompt.BudgetLine(limits, requests, calls);
             var next = composer.Next(final, line);
             while (ChatTurns.Estimate(next) > budget.Available && composer.Shorten(live.Snapshot().Text))

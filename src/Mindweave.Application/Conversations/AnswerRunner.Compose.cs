@@ -79,7 +79,8 @@ internal sealed partial class AnswerRunner
         /// <summary>
         /// The next request: the run's system turn first (its instructions, the same in every step), then the turns so far
         /// (older results shortened as needed), then this step's note ending with <paramref name="line"/>, and the tools; the
-        /// last request (<paramref name="final"/>) offers none, and neither does one after every tool was withdrawn.
+        /// last request (<paramref name="final"/>) offers none, and neither does one after every tool was withdrawn, whose note
+        /// leaves the line out.
         /// </summary>
         public ChatRequest Next(bool final, string line)
         {
@@ -100,8 +101,10 @@ internal sealed partial class AnswerRunner
             List<ITool> withheld = offered.Count > 0 ? [] : left.Count > 0 ? left : [.. Run.Tools];
 
             // The run instructions (L1) open the request; it ends with the line, after the question or the latest results. The
-            // first request also brings the parts that belong to this question.
-            Note = _noted ? RequestNote.Of(line) : RequestNote.Of([.. _opening, line]);
+            // first request also brings the parts that belong to this question. A middle request that offers no tool has no
+            // allowance to state (L2): its note holds only those parts, and there is none when nothing is left.
+            var ending = final || offered.Count > 0 ? line : null;
+            Note = _noted ? RequestNote.Of([ending]) : RequestNote.Of([.. _opening, ending]);
             var sent = new List<ChatTurn>(Turns);
             foreach (var result in _results.Where(r => _shortened.Contains(r.TurnIndex)))
             {
