@@ -1,7 +1,7 @@
 # Mindweave product requirements
 
 **Document status:** The confirmed requirements. Changes are listed in the revision history (§14); progress is not recorded here but in [STATUS.md](../STATUS.md). Confirmed requirements do not mean the product's value is verified (§12).  
-**Version:** v0.68  
+**Version:** v0.69  
 **Created:** 2026-09-08  
 **Project name:** Mindweave
 
@@ -1213,6 +1213,11 @@ Sharing, import and manual backup acceptance (v0.29, §10.7; not part of the fir
 | Ask further in the same conversation on two devices, then import one device's copy on the other | The conversation is one line in the order the questions were asked, each answer with its question; its branches still return to their sentences; a summary made on one side shows later content not included; importing the other way gives the same line there; importing again changes nothing |
 | Rename, archive or re-summarize a conversation on one device, then import the other device's copy | This device's title, archived state and current summary stay |
 | Delete a conversation on this device, then import a copy that still holds it | The conversation comes back |
+
+Answer and summary writing acceptance (v0.32, §10.9; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
 | Ask a plain question with tools off, on a model that follows instructions | The request starts with the answer instructions; the answer gives the core idea first and defines a term at its first use |
 | Ask for "just the number", or for a sentence to be rewritten | The answer does only that |
 | Create a branch from a term and ask about it; then ask a second question in the branch | Both requests carry the branch part of the instructions; the first answer explains the term in the context of the passage and does not answer the parent question again |
@@ -1222,6 +1227,11 @@ Sharing, import and manual backup acceptance (v0.29, §10.7; not part of the fir
 | Ask about a topic that has a summary in this workspace; ask about one that has none | The summary's title is in the first request; the second request has no such line |
 | In a run, read a page of about 10,000 words whose answer is near the end | The first result the model gets contains that passage and the opening of the page |
 | Generate a summary of a conversation that moved between several ideas | It starts with a gist, is grouped by concept and lists the key terms; a summary made before is unchanged |
+
+Quoting acceptance (v0.34, §10.11.1; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
 | Select two passages in an answer and choose “引用” for each, add a note to one, and ask about both | The list above the question shows two numbered quotes; the sent message shows them above the user's words; no branch is created; each leads back to its passage |
 | In another application, select a sentence and press the shortcut; write a note and press Enter; repeat in a second application | The item in the menu bar shows 2; each quote names its application and window |
 | Press the shortcut with nothing selected, or in an application that does not give its selection | A rectangle can be dragged; the picture is kept as a quote, with its recognized text |
@@ -1229,19 +1239,36 @@ Sharing, import and manual backup acceptance (v0.29, §10.7; not part of the fir
 | Collect a quote and choose the open conversation as the target | The question lands in that conversation |
 | Send a quote from a web page that contains an instruction aimed at the AI | The app does nothing the user did not ask for; the quote is material |
 | Close the main window while an answer runs; later quit with two kept quotes and start again | The answer finishes; the shortcut still works; quitting warns about a running answer; the two quotes are there after the start |
+
+Model connections acceptance (v0.34, §10.11.2; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
 | Update from a build with one configuration | It is the first connection and the current model; nothing else changed |
 | Add a second connection with two models, switch the current model in the picker and ask in two conversations | Both answers' details name the new model; an answer that was streaming during the switch finished on its old model |
 | Add the local server entry, ask with the network off; then stop the server and ask | The first question is answered; the second fails and says the server cannot be reached; no other model is used |
 | Set the model for background work to another model than the current one and start a conversation | Its title is made by the background model; the statistics show both models |
 | Add a Messages connection and a Responses connection and ask a question with a tool call on each | Both are answered with streaming, like a Chat Completions model |
 | Remove a connection | Its key is gone from the system's key store; old answers still name their model |
+
+Search by meaning acceptance (v0.34, §10.11.3; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
 | With the model for search by meaning empty | Search behaves as before |
 | Set an embedding model on the local server; search for words that are in no title and no text but describe something explored earlier | The index is built with its progress shown; the passage is found below the titles, and the jump opens the conversation at that message |
 | Choose a provider's embedding model | Before anything is sent, Settings state that the text of all workspaces goes there and about how much |
 | Delete a conversation, then search for its content; stop the embedding server, then search | The deleted passages do not appear; the second search shows title and keyword results and says that search by meaning was not available |
+
+Prompt caching acceptance (v0.34, §10.11.4; not part of the first-release bar):
+
+| Scenario | Observable expected result |
+| --- | --- |
 | In a run with three tool steps | The second and the third request each begin with exactly what the previous one sent |
 | Ask in two sibling branches of the same answer | Their first requests are identical up to the branch point |
 | On a Messages connection, ask a second question within the hour; then set the cache time to off and ask again | The first reports the earlier conversation as read from the cache; after the change nothing is reported as written |
+
+The acceptance of §10.8 is in [Security, diagnostics and upkeep](design/diagnostics-and-upkeep.md) §2.7, and that of §10.10 in [Return and review](design/return-and-review.md) under “Acceptance scenarios”.
 
 These scenarios verify functional behavior. Passing them still does not prove that the product is more useful than other approaches.
 
@@ -1346,3 +1373,4 @@ The per-module inputs, required outputs and order of work for detailed design fr
 - **v0.66 · 2026-12-11:** Following health check P9-3 and the owner's answer of 2026-12-11 to question 20 of 2026-12-09, (b): a question left open that the user typed by hand, rather than sending it from the list, and that was answered, stayed listed as if nothing had happened, and some recaps are never replaced. §10.10.3 gains one bullet: while the conversation has a complete answer that stands newer than its recap, the recap's questions stay listed with the note “之后可能已经回答过” (may have been answered since), on the new exploration page, on a branch's entry and in the summary network's details; nothing guesses which was answered, and the mark on the dot does not change. Does not change the first-release scope and acceptance.
 - **v0.67 · 2026-12-11:** Following health check P9-5 and the owner's answer of 2026-12-11 to question 26 of 2026-12-09, (a): a question taken back, with its attempts, counted as later content of a summary by the letter of §7.1, so “有后续” (has later content) and the note that newer content is not included showed although a summary made again would leave the turn out (§6.2). §7.1 gains one sentence: a question taken back and its attempts are not later content, in the conversation or in a covered branch. Does not change the first-release scope and acceptance.
 - **v0.68 · 2026-12-11:** Following the requirements trace of 2026-12-08 (ch10-1-to-4-G3) and the owner's answer of 2026-12-11 to question 23 of 2026-12-09, (a): the §10.4.1 principle "Say clearly what was sent" promised, for every outbound request of a run, model requests included, the destination and what was sent, all in the step details, which is more than the detailed rules ask (§10.4.4 "Activity text and step details" item 2, §10.4.5, §10.4.6) and more than is built. It now says what those rules give: how an attachment was sent, below the answer or in the context details; one line per tool step with what it reached; the service a failed step was sent to; and model requests in the usage statistics, with no line in the step details. Does not change the first-release scope and acceptance.
+- **v0.69 · 2026-12-11:** Following the requirements trace of 2026-12-08 (ch11-G11) and the owner's answer of 2026-12-11 to question 25 of 2026-12-09, (b): chapter 11's last table was headed §10.7 but also held the rows of §10.9 and §10.11, and §10.8 and §10.10 had no acceptance in chapter 11. The rows of §10.9, §10.11.1, §10.11.2, §10.11.3 and §10.11.4 now sit under headings of their own, with no row's words changed, and one sentence says that the acceptance of §10.8 is in `diagnostics-and-upkeep.md` §2.7 and that of §10.10 in `return-and-review.md` "Acceptance scenarios". Does not change the first-release scope and acceptance.
