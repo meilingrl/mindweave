@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mindweave.Application.Exchange;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Share;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Share;
 
@@ -91,6 +93,46 @@ public sealed partial class SharePageTests
         Assert.Equal("Untitled conversation", english.GetProperty("untitled").GetString());
         Assert.All(english.EnumerateObject(), p => Assert.DoesNotMatch("[\\u4e00-\\u9fff]", p.Value.ToString()));
     }
+
+    /// <summary>
+    /// The page's own script runs and fills the page: a script error leaves a reader a blank page, which no other test sees.
+    /// The look, the dark theme and printing stay hand checks.
+    /// </summary>
+    [Theory]
+    [InlineData(ExchangeDocument.StructureKind)]
+    [InlineData(ExchangeDocument.ContentKind)]
+    public void Its_script_draws_the_header_the_path_and_the_outline(string kind)
+    {
+        var withContent = kind == ExchangeDocument.ContentKind;
+        var page = PageScript.Run(withContent ? SharePage.Format(WithContent(), new PlainMarkdown()) : SharePage.Format(Document()));
+
+        Assert.Equal("Trains", page.GetProperty("title").GetString());
+        Assert.Equal("light", page.GetProperty("theme").GetString());
+        Assert.Equal(["Trains"], Strings(page, "heading"));
+        Assert.EndsWith(" · 1 exploration · 2 conversations · 4 questions", Assert.Single(Strings(page, "facts")), StringComparison.Ordinal);
+        Assert.Equal(["History of trains", "Untitled conversation"], Strings(page, "dots"));
+        Assert.Equal(["edge", "edge link"], Strings(page, "edges"));
+        Assert.Equal(["History of trainshas a summary", "Untitled conversation"], Strings(page, "outline"));
+
+        // With content, the first conversation is open to read: its question, its answer and its summary.
+        Assert.Equal(withContent ? ["History of trains"] : [], Strings(page, "reading"));
+        Assert.Equal(withContent ? ["Why rails?"] : [], Strings(page, "questions"));
+        Assert.Equal(withContent ? 2 : 0, page.GetProperty("answers").GetInt32());
+    }
+
+    private static ExchangeDocument WithContent()
+    {
+        var question = new ExchangeMessage(MessageId.New(), 0, MessageRole.User, Day, MessageState.Complete, "Why rails?");
+        var answer = new ExchangeMessage(MessageId.New(), 1, MessageRole.Assistant, Day, MessageState.Complete, "Because of rails[1].")
+        {
+            Citations = [new(1, CitationKind.Web, "Page", new Uri("https://example.org/a"))],
+        };
+        var root = Root with { Content = new([question, answer], null, new(SummaryVersionId.New(), "Rails", "Body", Day, 1)) };
+        var branch = Branch with { Content = new([], new(answer.Id, "rails", null, null), null) };
+        return Document() with { Kind = ExchangeDocument.ContentKind, Conversations = [root, branch] };
+    }
+
+    private static string[] Strings(JsonElement page, string name) => [.. page.GetProperty(name).EnumerateArray().Select(e => e.GetString()!)];
 
     private static string[] Names(JsonElement element) => [.. element.EnumerateObject().Select(p => p.Name)];
 
