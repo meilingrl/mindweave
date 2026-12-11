@@ -45,8 +45,9 @@ public sealed class ManualBackupJoinFlowTests : IDisposable
     /// <item>19, 33, 35: a summarizes, and a turn of b's joins the line before messages the summary knew, so its coverage ends early.</item>
     /// <item>24, 26, 33: a branch held on one side is renumbered when the other side's turns join before its source.</item>
     /// </list>
-    /// Of the first 40 seeds, only 19, 33 and 35 fail when either side's summary coverage is not recomputed, and only 24, 26
-    /// and 33 when a held branch range is not followed; keep a seed of each kind when changing this list.
+    /// Of the first 40 seeds, only 19, 33 and 35 fail when either side's summary coverage is not recomputed, only 24, 26
+    /// and 33 when a held branch range is not followed, and only 23 when arriving summary versions are not numbered after
+    /// the ones already held; keep a seed of each kind, and seed 23, when changing this list.
     /// </summary>
     public static TheoryData<int> Seeds() => [2, 7, 13, 14, 19, 23, 24, 26, 28, 30, 33, 35];
 
