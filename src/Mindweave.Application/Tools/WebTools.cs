@@ -202,8 +202,8 @@ public sealed class FetchPageTool(IWebPageFetcher fetcher, TimeProvider? time = 
     public const string ToolName = "fetch_page";
 
     /// <summary>
-    /// The longest address read, as written and as sent (encoded) alike (requirements §10.4.5, X03 (a)): a longer one is
-    /// refused before any card, as laying it out whole could freeze the window; the step's title shows its start.
+    /// The longest address read, counted as it is sent: encoded, without its fragment (requirements §10.4.5, X03 (a)). A
+    /// longer one is refused before any card, as laying it out whole could freeze the window; the step's title shows its start.
     /// </summary>
     public const int MaxAddress = 4_000;
 
@@ -347,24 +347,16 @@ public sealed class FetchPageTool(IWebPageFetcher fetcher, TimeProvider? time = 
             return null;
         }
 
-        if (text.Length > MaxAddress)
-        {
-            throw TooLong();
-        }
-
         if (!Uri.TryCreate(text, UriKind.Absolute, out var url))
         {
             throw new ToolInputException(T("url is not a full URL; it should start with http:// or https://.", "url 不是完整的网址，应以 http:// 或 https:// 开头。"));
         }
 
-        // What is sent, and what a card would show, is the encoded address: a character outside ASCII becomes several.
-        if (url.AbsoluteUri.Length > MaxAddress)
-        {
-            throw TooLong();
-        }
-
         // A fragment is never sent: it names a place in the page, not another page.
-        return url.Fragment.Length > 0 && url.IsAbsoluteUri ? new UriBuilder(url) { Fragment = string.Empty }.Uri : url;
+        var sent = url.Fragment.Length > 0 ? new UriBuilder(url) { Fragment = string.Empty }.Uri : url;
+
+        // Counted as it is sent, which is also what a card would show: a character outside ASCII becomes its encoding.
+        return sent.AbsoluteUri.Length > MaxAddress ? throw TooLong() : sent;
     }
 
     private static ToolInputException TooLong() => new(T(

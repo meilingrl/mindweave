@@ -450,13 +450,14 @@ public class WebRunFlowTests
     /// <summary>
     /// An address longer than 4,000 characters is refused before any card, with the reason to the model, and the step's
     /// title is cut at that limit (requirements §10.4.5, X03 (a)): laying out one of about 65,000 characters froze the window.
-    /// The second is short as written but long once its Chinese is encoded, which is what a card would show.
+    /// The second is short as written but long once its Chinese is encoded, which is what a card would show. The first has
+    /// a character outside the BMP across the cut, which the title keeps whole.
     /// </summary>
     [Fact]
     public async Task An_address_over_four_thousand_characters_is_refused_before_any_card_and_its_title_is_cut()
     {
         await using var h = await StartAsync();
-        var written = "https://invented.example/" + new string('a', 5_000);
+        var written = "https://invented.example/" + new string('a', 3_974) + "😀" + new string('a', 1_000);
         var encoded = "https://invented.example/" + string.Concat(Enumerable.Repeat("蒸汽机", 500));
         h.Client.CallTool(FetchPageTool.ToolName, Url(written));
         h.Client.CallTool(FetchPageTool.ToolName, Url(encoded));
@@ -474,8 +475,27 @@ public class WebRunFlowTests
         Assert.Equal(2, told.Count);
         Assert.All(told, m => Assert.Contains("4,000", m.Content, StringComparison.Ordinal));
         var titles = answer.Blocks.OfType<ToolCallBlock>().Select(c => c.Summary).ToList();
-        Assert.EndsWith("：" + written[..4_000] + "…", titles[0], StringComparison.Ordinal);
+        Assert.EndsWith("：" + written[..3_999] + "…", titles[0], StringComparison.Ordinal);
         Assert.EndsWith("：" + encoded, titles[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A fragment is never sent, so it does not count toward the 4,000 characters (requirements §10.4.5): this one is
+    /// 4,500 characters as written and about 40,000 once encoded, yet what is read is the page before it.
+    /// </summary>
+    [Fact]
+    public async Task A_long_fragment_does_not_count_as_it_is_never_sent()
+    {
+        await using var h = await StartAsync();
+        h.Pages.Page("https://a.example/", "A", "A 的正文。");
+        h.Client.CallTool(FetchPageTool.ToolName, Url("https://a.example/#" + new string('蒸', 4_500)));
+        h.Client.Reply("见[1]。");
+
+        var (_, answer) = await AskAsync(h, "读 https://a.example/");
+
+        Assert.Equal(MessageState.Complete, answer.State);
+        Assert.Equal(ToolResultStatus.Succeeded, answer.Blocks.OfType<ToolResultBlock>().Single().Status);
+        Assert.Equal("https://a.example/", Assert.Single(h.Pages.Fetched).AbsoluteUri);
     }
 
     [Fact]

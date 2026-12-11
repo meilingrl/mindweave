@@ -246,6 +246,21 @@ public class WebSearchUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// A step's title is laid out whole, so one too long to lay out is cut where it is shown, never inside a character:
+    /// a title stored before 取网页 cut its address (requirements §10.4.5), or one brought in by a backup or an exchange file.
+    /// </summary>
+    [Fact]
+    public void A_stored_step_title_too_long_to_lay_out_is_cut_where_it_is_shown()
+    {
+        const string start = "取网页：https://invented.example/";
+        var summary = start + new string('a', RunStepItem.MaxTitle - 1 - start.Length) + "😀" + new string('a', 60_000);
+
+        var step = Assert.Single(RunStepItem.From([new ToolCallBlock("c1", FetchPageTool.ToolName, "{}", ToolRisk.NetworkRead, summary)], null, null, null, null));
+
+        Assert.Equal(summary[..(RunStepItem.MaxTitle - 1)] + "…", step.Title);
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]
     public async Task Web_search_settings_keep_the_key_hidden_test_it_and_set_the_default(string theme)
