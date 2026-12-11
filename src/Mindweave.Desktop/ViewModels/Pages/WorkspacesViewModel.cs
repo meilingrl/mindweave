@@ -530,7 +530,7 @@ public sealed partial class WorkspaceRowViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SuggestNamesCommand))]
     public partial NameSuggestionState SuggestionState { get; private set; }
 
-    /// <summary>The same names as chips to click (2–3, fewer when fewer were usable); shown under 更多建议.</summary>
+    /// <summary>The same names as chips to click (up to three, fewer when fewer were usable); shown under 更多建议.</summary>
     public ObservableCollection<NameSuggestionViewModel> Suggestions { get; } = [];
 
     /// <summary>Why there are no names: not configured, storage paused, the service failed, nothing usable came back.</summary>

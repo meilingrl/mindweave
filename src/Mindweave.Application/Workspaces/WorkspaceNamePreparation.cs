@@ -10,7 +10,7 @@ using Mindweave.Core.Workspaces;
 namespace Mindweave.Application.Workspaces;
 
 /// <summary>
-/// A workspace's last suggested names (2026-11-11): 2–3 candidates, when they were made, and from how many titled
+/// A workspace's last suggested names (2026-11-11): one to three candidates, when they were made, and from how many titled
 /// conversations, so a rename can show one at once and the background knows when they are worth making again.
 /// </summary>
 public sealed record PreparedNames(IReadOnlyList<WorkspaceName> Names, DateTimeOffset At, int TitledConversations);
