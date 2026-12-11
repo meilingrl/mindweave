@@ -24,8 +24,8 @@
       </Transitions>
     </Setter>
   </Style>
-  <!-- A message's actions fade in and out with the pointer. Typed selectors, as in Conversation.axaml. -->
-  <Style Selector="StackPanel.message :is(Button).reveal, StackPanel.message TextBlock.reveal, StackPanel.message StackPanel.reveal">
+  <!-- A message's actions fade in and out with the pointer. Their rows by name, as in Conversation.axaml. -->
+  <Style Selector="StackPanel.message StackPanel#QuestionMeta, StackPanel.message StackPanel#AnswerActions">
     <Setter Property="Transitions">
       <Transitions>
         <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
