@@ -175,11 +175,13 @@ public partial class OutsideQuoteUiTests
         box.UpdateLayout();
         var cut = Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxCut");
         Assert.True(cut.IsEffectivelyVisible);
-        Assert.Equal("识别出的文字只保留前 20,000 字。", cut.Text);
+        Assert.Equal("识别出的文字超过 20,000 字：只保留前一部分，末尾注明已截断。", cut.Text);
 
         box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await UiWait.UntilAsync(() => quoting.Box is null);
-        Assert.Equal(QuoteBlock.MaxText, Assert.Single(pending.Quotes).Text.Length);
+        var kept = Assert.Single(pending.Quotes).Text;
+        Assert.EndsWith("字\n【已截断：只保留了前一部分。】", kept, StringComparison.Ordinal);
+        Assert.True(kept.Length <= QuoteBlock.MaxText);
     }
 
     [AvaloniaFact]

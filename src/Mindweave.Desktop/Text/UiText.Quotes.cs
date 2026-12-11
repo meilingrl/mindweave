@@ -19,16 +19,17 @@ public static partial class UiText
         "已有 20 条引用在等待，请先发送或移除一些。");
     /// <summary>
     /// What keeping cuts, said in the box before Return: the selection or a picture's recognized text over a quote's limit,
-    /// the note over a note's; null when nothing is cut.
+    /// the note over a note's; null when nothing is cut. What is kept ends with a line saying it was cut
+    /// (<see cref="Application.Quotes.PendingQuotes.CutLine"/>), within the limit.
     /// </summary>
     public static string? QuoteCut(bool textCut, bool picture, bool noteCut)
     {
         var text = Limit(Core.Conversations.QuoteBlock.MaxText);
         var note = Limit(Core.Conversations.QuoteBlock.MaxNote);
         var textLine = !textCut ? null
-            : picture ? T($"Only the first {text} characters of the recognized text are kept.", $"识别出的文字只保留前 {text} 字。")
-            : T($"Only the first {text} characters of the selection are kept.", $"选中的文字只保留前 {text} 字。");
-        var noteLine = noteCut ? T($"Only the first {note} characters of the note are kept.", $"批注只保留前 {note} 字。") : null;
+            : picture ? T($"The recognized text is over {text} characters: only its first part is kept, ending with a line that says it was cut.", $"识别出的文字超过 {text} 字：只保留前一部分，末尾注明已截断。")
+            : T($"The selection is over {text} characters: only its first part is kept, ending with a line that says it was cut.", $"选中的文字超过 {text} 字：只保留前一部分，末尾注明已截断。");
+        var noteLine = noteCut ? T($"The note is over {note} characters: only its first part is kept, ending with a line that says it was cut.", $"批注超过 {note} 字：只保留前一部分，末尾注明已截断。") : null;
         return textLine is null ? noteLine : noteLine is null ? textLine : textLine + T(" ", "") + noteLine;
 
         static string Limit(int count) => count.ToString("N0", CultureInfo.InvariantCulture);

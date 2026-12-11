@@ -141,11 +141,13 @@ public partial class OutsideQuoteUiTests
         reader.Next = SelectionReading.Of(new string('字', QuoteBlock.MaxText) + "结尾在这里", Safari);
         shortcut.Press();
         var box = quoting.Box!;
-        Assert.True(Says(box, "选中的文字只保留前 20,000 字。"));
+        Assert.True(Says(box, "选中的文字超过 20,000 字：只保留前一部分，末尾注明已截断。"));
         Screenshots.Capture(box, "quotes-outside-box-cut");
         box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await UiWait.UntilAsync(() => quoting.Box is null);
-        Assert.Equal(new string('字', QuoteBlock.MaxText), Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes).Text);
+        var kept = Assert.Single(app.Services.GetRequiredService<PendingQuotes>().Quotes).Text;
+        Assert.EndsWith("字\n【已截断：只保留了前一部分。】", kept, StringComparison.Ordinal);
+        Assert.True(kept.Length <= QuoteBlock.MaxText);
 
         // A note pasted into the panel past the limit: the field keeps the first part, and says that is all it takes.
         AskItem(quoting).Command!.Execute(null);
