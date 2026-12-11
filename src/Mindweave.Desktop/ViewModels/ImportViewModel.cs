@@ -243,7 +243,7 @@ public sealed partial class ImportViewModel(
         ImportCommand.NotifyCanExecuteChanged();
     }
 
-    private static IEnumerable<string> Lines(ManualBackupWorkspacePlan plan)
+    private IEnumerable<string> Lines(ManualBackupWorkspacePlan plan)
     {
         if (plan.New > 0)
         {
@@ -265,6 +265,11 @@ public sealed partial class ImportViewModel(
             yield return UiText.ImportGainsMore(plan.GainsOther);
         }
 
+        if (plan.BecomeOwn > 0)
+        {
+            yield return UiText.ImportBackupBecomesOwn(plan.BecomeOwn);
+        }
+
         if (plan.Links.Count > 0)
         {
             yield return UiText.ImportLinks(plan.Links.Count);
@@ -275,9 +280,14 @@ public sealed partial class ImportViewModel(
             yield return UiText.ImportHere(plan.AlreadyHere);
         }
 
-        if (plan.Elsewhere > 0)
+        foreach (var (workspace, count) in plan.ElsewhereIn)
         {
-            yield return UiText.ImportBackupElsewhere(plan.Elsewhere);
+            yield return UiText.ImportBackupElsewhereIn(count, NameOf(workspace));
+        }
+
+        if (plan.CreatedEmpty)
+        {
+            yield return UiText.ImportBackupEmpty;
         }
 
         if (plan.Unfit > 0)
@@ -286,7 +296,7 @@ public sealed partial class ImportViewModel(
         }
     }
 
-    private static IEnumerable<string> Done(ManualBackupWorkspacePlan plan)
+    private IEnumerable<string> Done(ManualBackupWorkspacePlan plan)
     {
         if (plan.New > 0)
         {
@@ -308,9 +318,25 @@ public sealed partial class ImportViewModel(
             yield return UiText.ImportBackupDoneMore(plan.GainsOther);
         }
 
+        if (plan.BecomeOwn > 0)
+        {
+            yield return UiText.ImportBackupDoneOwn(plan.BecomeOwn);
+        }
+
         if (plan.Links.Count > 0)
         {
             yield return UiText.ImportBackupDoneLinks(plan.Links.Count);
+        }
+
+        // Where things stayed, and an empty new workspace, are said again (V6).
+        foreach (var (workspace, count) in plan.ElsewhereIn)
+        {
+            yield return UiText.ImportBackupDoneElsewhereIn(count, NameOf(workspace));
+        }
+
+        if (plan.CreatedEmpty)
+        {
+            yield return UiText.ImportBackupDoneEmpty;
         }
     }
 

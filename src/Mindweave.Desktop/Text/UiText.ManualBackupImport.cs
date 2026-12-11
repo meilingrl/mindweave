@@ -22,8 +22,8 @@ public static partial class UiText
     {
         var day = DayLabel(DateOnly.FromDateTime(madeAt.ToLocalTime().DateTime), today ?? DateOnly.FromDateTime(DateTime.Now));
         return T(
-            "Saved on " + day + ". Everything in it is your own. Importing only adds what is missing here: nothing here is changed or deleted, and where the two differ, what is here stays.",
-            day + "保存。其中的内容都是你自己的。导入只补上这里缺少的：不改动、不删除这里已有的；两边不一致时，保留这里的。");
+            "Saved on " + day + ". Everything in it is your own. Importing only adds what is missing here: nothing here is deleted, and where the two differ, what is here stays.",
+            day + "保存。其中的内容都是你自己的。导入只补上这里缺少的：不删除这里已有的；两边不一致时，保留这里的。");
     }
 
     /// <summary>A workspace of the backup, heading its lines.</summary>
@@ -35,9 +35,18 @@ public static partial class UiText
         Plural(count, "conversation", "conversations") + " went on both here and in the backup: the questions will be joined into one line, in the order they were asked",
         string.Format(CultureInfo.InvariantCulture, "{0} 个会话在这里和备份中都继续过：两边的提问会按提问的先后合成一条", count));
 
-    public static string ImportBackupElsewhere(int count) => T(
-        Plural(count, "conversation is", "conversations are") + " in another workspace here and will stay there",
-        string.Format(CultureInfo.InvariantCulture, "{0} 个会话在这里的其他工作区中，留在原处", count));
+    /// <summary>Conversations here in another workspace, which stay there (V6): counted once, with the workspace's name.</summary>
+    public static string ImportBackupElsewhereIn(int count, string workspace) => T(
+        Plural(count, "conversation is", "conversations are") + " already in the workspace “" + workspace + "” and will stay there",
+        string.Format(CultureInfo.InvariantCulture, "{0} 个会话已在工作区“{1}”中，留在原处", count, workspace));
+
+    /// <summary>Conversations received here from a shared file that the backup holds as the user's own (V6).</summary>
+    public static string ImportBackupBecomesOwn(int count) => T(
+        Plural(count, "conversation", "conversations") + " from a shared file " + (count == 1 ? "is" : "are") + " your own and will no longer be read-only",
+        string.Format(CultureInfo.InvariantCulture, "{0} 个来自分享文件的会话是你自己的，导入后不再只读", count));
+
+    /// <summary>A new workspace that none of the backup's conversations comes into (V6).</summary>
+    public static string ImportBackupEmpty => T("The new workspace will be empty", "新工作区导入后是空的");
 
     public static string ImportBackupMismatched(int count) => T(
         Plural(count, "attachment original in the file is", "attachment originals in the file are") + " damaged. " + (count == 1 ? "That attachment arrives" : "Those attachments arrive") + " without " + (count == 1 ? "its original" : "their originals") + ".",
@@ -67,6 +76,16 @@ public static partial class UiText
     public static string ImportBackupDoneMore(int count) => T(
         Plural(count, "conversation", "conversations") + " gained summary versions or the sentence " + (count == 1 ? "it" : "they") + " left from",
         string.Format(CultureInfo.InvariantCulture, "{0} 个会话增加了总结版本或分出的原句", count));
+
+    public static string ImportBackupDoneOwn(int count) => T(
+        Plural(count, "conversation", "conversations") + " from a shared file " + (count == 1 ? "is" : "are") + " now your own and no longer read-only",
+        string.Format(CultureInfo.InvariantCulture, "{0} 个来自分享文件的会话已是你自己的，不再只读", count));
+
+    public static string ImportBackupDoneElsewhereIn(int count, string workspace) => T(
+        Plural(count, "conversation", "conversations") + " stayed in the workspace “" + workspace + "”",
+        string.Format(CultureInfo.InvariantCulture, "{0} 个会话留在了工作区“{1}”中", count, workspace));
+
+    public static string ImportBackupDoneEmpty => T("The new workspace is empty", "新工作区是空的");
 
     public static string ImportBackupDoneLinks(int count) => T(
         Plural(count, "link between summaries was", "links between summaries were") + " added",

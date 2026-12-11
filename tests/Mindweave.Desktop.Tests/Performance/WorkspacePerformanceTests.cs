@@ -191,14 +191,10 @@ public class WorkspacePerformanceTests
             Assert.Null(PerfCase.Check("network: open the page of 1,000 conversations", Median(networks), PerfMoment.Opening));
             Assert.Null(PerfCase.Check("share: open the dialog on 1,000 conversations", Median(shares), PerfMoment.Opening));
 
-            // At the edge of its class or past it on the development Mac (2026-12-09, unverified sweep share-0.6.13-5:
-            // 1,033-1,436 ms with other worktrees busy, the open above 826-874 ms), nearly all of it on the UI thread:
-            // recorded so the baseline still flags a slowdown, reported rather than failed until it is worked on.
-            var content = PerfCase.Check("share: tick content on 1,000 conversations", Median(contents), PerfMoment.Opening);
-            if (content is not null)
-            {
-                Report("Known, not yet worked on: " + content);
-            }
+            // Was at the edge of its class or past it (2026-12-09, unverified sweep share-0.6.13-5: 1,033-1,436 ms, nearly
+            // all of it on the UI thread). Since 2026-12-11 (V12 of the fix rounds) the dialog lets go of its dots and
+            // ticking content moves them instead of drawing them again: about 275-284 ms in Release, so it fails past its class.
+            Assert.Null(PerfCase.Check("share: tick content on 1,000 conversations", Median(contents), PerfMoment.Opening));
         }
     }
 

@@ -324,11 +324,21 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// <summary>
     /// Messages in the picker. It is not enabled while the connection shown holds an embedding model, the model edited or one
     /// beside it: its models share the protocol, and the Messages protocol has no embeddings (requirements §10.11.3, item 1).
-    /// Neither the picker nor a preset sets it then; a protocol already stored is shown, not rewritten. A connection with chat
+    /// Neither the picker nor a preset sets it then (a preset whose protocol is Messages is not enabled either,
+    /// <see cref="CanChoosePreset"/>); a protocol already stored is shown, not rewritten. A connection with chat
     /// models only, and a model being added as an embedding model on a new connection (<see cref="CanChooseEmbeddingKind"/>),
     /// are not affected.
     /// </summary>
     private ProtocolChoice MessagesChoice => Protocols[1];
+
+    /// <summary>
+    /// Whether a preset can be chosen: one whose protocol is Messages cannot while <see cref="MessagesChoice"/> is not enabled,
+    /// for the same reason, so both pickers follow one rule. Typing the preset's address still matches it.
+    /// </summary>
+    public bool CanChoosePreset(ProviderPreset preset) => preset.Protocol != ChatProtocol.Messages || MessagesChoice.IsEnabled;
+
+    /// <summary>Why a preset cannot be chosen, for its tooltip; null while it can.</summary>
+    public string? PresetBlockedReason(ProviderPreset preset) => CanChoosePreset(preset) ? null : UiText.MessagesOnEmbeddingConnection;
 
     /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
     [ObservableProperty]
@@ -800,7 +810,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
         if (!_applyingPreset)
         {
-            SelectedProvider = value.Trim().Length == 0 ? null : ProviderPresets.Match(value) ?? ProviderPresets.Custom;
+            SelectedProvider = PresetFor(value);
         }
 
         FillCapabilities();
@@ -842,10 +852,22 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         IsModelListOpen = false;
     }
 
+    /// <summary>The preset an address matches: none while it is empty, Custom for any other address.</summary>
+    private static ProviderPreset? PresetFor(string baseUrl) =>
+        baseUrl.Trim().Length == 0 ? null : ProviderPresets.Match(baseUrl) ?? ProviderPresets.Custom;
+
     partial void OnSelectedProviderChanged(ProviderPreset? value)
     {
         if (value?.BaseUrl is not { } url || ProviderPresets.Match(BaseUrl) == value)
         {
+            return;
+        }
+
+        if (!CanChoosePreset(value))
+        {
+            // Not enabled: nothing of the preset applies, and the preset goes back to the address's. The picker follows in
+            // ModelSettingsForm, since a change notice raised inside the binding's own write is ignored.
+            SelectedProvider = PresetFor(BaseUrl);
             return;
         }
 
@@ -859,10 +881,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _applyingPreset = true;
         BaseUrl = url;
         _applyingPreset = false;
-        if (Protocols.Single(p => p.Value == value.Protocol).IsEnabled)
-        {
-            Protocol = value.Protocol;
-        }
+        Protocol = value.Protocol;
 
         DropModels();
         if (followsPreset)
