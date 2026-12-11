@@ -1,0 +1,3 @@
+# SHA-1 fingerprint of the certificate "Mindweave Release Signing" that releases are signed with (scripts/release.sh).
+# Public. The release check requires it. Never replace it while a backup of the key exists.
+A9E65158106CEF6EC3C2E5526EEEC54C834332F3
