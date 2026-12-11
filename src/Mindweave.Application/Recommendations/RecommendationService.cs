@@ -129,11 +129,12 @@ public sealed class RecommendationOptions
 /// <summary>
 /// Makes and keeps recommendations (requirements §10.3; architecture "首版后的推荐"). Each request is workspace-level
 /// background work through the generation coordinator: idle priority, so it starts only when no answer, title or summary
-/// waits, and it is not interrupted once it runs; recorded for its workspace (<c>recommend-questions</c>,
-/// <c>recommend-nodes</c>). At most one request per workspace at a time (a second one waits for the first; the same kind
-/// joins it). Input is titles and short excerpts only (<see cref="RecommendationPrompt"/>). A result is written only if
-/// the workspace (and each item's basis summary) still exists; deleting the workspace stops its request. Nothing is
-/// re-sent after a restart; a failure is kept only in memory, to be mentioned quietly on the page.
+/// waits, and it is not interrupted once it runs, except a second request sent only for room (architecture §6); recorded
+/// for its workspace (<c>recommend-questions</c>, <c>recommend-nodes</c>). At most one request per workspace at a time (a
+/// second one waits for the first; the same kind joins it). Input is titles and short excerpts only
+/// (<see cref="RecommendationPrompt"/>). A result is written only if the workspace (and each item's basis summary) still
+/// exists; deleting the workspace stops its request. Nothing is re-sent after a restart; a failure is kept only in memory,
+/// to be mentioned quietly on the page.
 /// </summary>
 public sealed partial class RecommendationService : IRecommendations, IDisposable
 {

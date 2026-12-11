@@ -191,11 +191,14 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
 /// there is none, arrives through <see cref="Output"/> and is handed to the caller as a <see cref="TransientResult"/>
 /// (<see cref="GenerationCoordinator.TryRequestTransientAsync"/>). Idle work that must not be interrupted once it runs
 /// (recommendations, architecture §6: "已在运行的不打断") sets <paramref name="Yields"/> false: it still starts only when no
-/// user or background work waits, but keeps its slot until it ends. Work sent because a setting is on (an automatic recap,
-/// recommendations and workspace names prepared in advance) gives <paramref name="StillWanted"/>, which reads that setting:
-/// it is asked once the work has its slot, after any wait for other work, and again once the key is read, just before the
-/// request is sent; false sends nothing, and <see cref="Output"/> ends with null. It is asked once more before a second
-/// request with more room for a reasoning model's cut-off reply: false sends none, and the work ends as that failure.
+/// user or background work waits, but keeps its slot until it ends. Its second request sent only for room is the exception
+/// (architecture §6; V05 B iii): user work for that service cancels it, or it is not sent, and the work ends as its first
+/// request ended (<see cref="GenerationRequests.RequestCompleteTextAsync"/>). Work sent because a setting is on (an
+/// automatic recap, recommendations and workspace names prepared in advance) gives <paramref name="StillWanted"/>, which
+/// reads that setting: it is asked once the work has its slot, after any wait for other work, and again once the key is
+/// read, just before the request is sent; false sends nothing, and <see cref="Output"/> ends with null. It is asked once
+/// more before a second request with more room for a reasoning model's cut-off reply: false sends none, and the work ends
+/// as that failure.
 /// </summary>
 public sealed record TransientWork(ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true, Func<CancellationToken, Task<bool>>? StillWanted = null)
     : GenerationWork(Request, Priority)

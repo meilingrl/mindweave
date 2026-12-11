@@ -284,11 +284,12 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     /// <paramref name="priority"/> (user when asked for, idle when prepared in advance), and returns its complete text, or
     /// why there is none (health check C4-1): refused when new work is refused or an exit stopped it, when storage paused
     /// before it was sent, or when idle work gave its slot up (never when <paramref name="yields"/> is false: such idle work
-    /// waits its turn but is not interrupted once it runs); failed when the service failed or its output was cut off or
-    /// empty. The request is recorded for <paramref name="attribution"/> when one is given. Work sent because a setting is on
-    /// gives <paramref name="stillWanted"/> (<see cref="TransientWork.StillWanted"/>): refused as withdrawn, with nothing
-    /// sent, when the setting was turned off while it waited. Cancelling <paramref name="cancellationToken"/> takes it off the
-    /// queue or stops it, and the returned task is then cancelled. A defect still throws.
+    /// waits its turn but is not interrupted once it runs, except a second request sent only for room); failed when the
+    /// service failed or its output was cut off or empty. The request is recorded for <paramref name="attribution"/> when
+    /// one is given. Work sent because a setting is on gives <paramref name="stillWanted"/>
+    /// (<see cref="TransientWork.StillWanted"/>): refused as withdrawn, with nothing sent, when the setting was turned off
+    /// while it waited. Cancelling <paramref name="cancellationToken"/> takes it off the queue or stops it, and the returned
+    /// task is then cancelled. A defect still throws.
     /// </summary>
     internal async Task<TransientResult> TryRequestTransientAsync(ChatRequest request, CancellationToken cancellationToken, GenerationPriority priority = GenerationPriority.User, RequestAttribution? attribution = null, bool yields = true, Func<CancellationToken, Task<bool>>? stillWanted = null)
     {

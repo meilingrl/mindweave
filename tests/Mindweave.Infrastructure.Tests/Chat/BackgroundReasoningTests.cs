@@ -180,17 +180,61 @@ public class BackgroundReasoningTests
     }
 
     /// <summary>
-    /// A Chat Completions server whose model reasons: the first title request spends its whole limit on reasoning
-    /// (<c>reasoning_content</c>, then <c>finish_reason: length</c>); every later one writes the title, after
-    /// <paramref name="holdRetry"/> when one is given, unless it is cancelled first. Answers are written.
+    /// The other half of V05 B (iii): a title whose first request comes back cut off while the user's next answer runs is
+    /// not asked again. Only one title request is sent, and the title ends as that request ended.
     /// </summary>
-    private sealed class StandInServer(string answer = "斯蒂芬森造出了实用的蒸汽机车。", TimeSpan? holdRetry = null) : HttpMessageHandler
+    [Fact]
+    public async Task A_title_cut_off_while_an_answer_runs_is_not_asked_again()
     {
+        var releaseTitle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseAnswer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new StandInServer(firstTitleHeldUntil: releaseTitle.Task, laterAnswersHeldUntil: releaseAnswer.Task);
+        using var http = new HttpClient(server);
+        await using var h = await ChatHarness.StartAsync(
+            client: new ChatCompletionsClient(http, new ChatClientOptions()),
+            model: new ModelSettingsInput("local", Local, "qwen3.5-4b", "sk-test", Window));
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await ChatHarness.UntilAsync(() => !server.Titles.IsEmpty);
+
+        var second = await h.Conversations.AskAsync(sent.Conversation, "第一台蒸汽机车叫什么？", Ct);
+        await server.LaterAnswerSent.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        releaseTitle.SetResult();
+        await ChatHarness.UntilAsync(() => h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND state NOT IN ('queued', 'running');"),
+            CancellationToken.None).Result is not null);
+        releaseAnswer.SetResult();
+        await h.WaitForAnswerAsync(second.Answer!.Value);
+
+        Assert.Single(server.Titles);
+        Assert.Equal(TitleSource.None, (await h.Conversations.LoadAsync(sent.Conversation, Ct))!.Conversation.TitleSource);
+        var outcomes = await h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT group_concat(r.outcome, ',') FROM ai_request r JOIN generation_task t ON t.id = r.task_id WHERE t.kind = 'title';"),
+            CancellationToken.None);
+        Assert.Equal("failed", outcomes);
+    }
+
+    /// <summary>
+    /// A Chat Completions server whose model reasons: the first title request spends its whole limit on reasoning
+    /// (<c>reasoning_content</c>, then <c>finish_reason: length</c>), once <paramref name="firstTitleHeldUntil"/> completes when
+    /// one is given; every later one writes the title, after <paramref name="holdRetry"/> when one is given, unless it is
+    /// cancelled first. Answers are written; every one after the first once <paramref name="laterAnswersHeldUntil"/> completes
+    /// when one is given.
+    /// </summary>
+    private sealed class StandInServer(
+        string answer = "斯蒂芬森造出了实用的蒸汽机车。", TimeSpan? holdRetry = null, Task? firstTitleHeldUntil = null, Task? laterAnswersHeldUntil = null)
+        : HttpMessageHandler
+    {
+        private int _answers;
+
         /// <summary>The bodies of the title requests, in order.</summary>
         public ConcurrentQueue<JsonNode> Titles { get; } = new();
 
         /// <summary>Completed once a held title request is cancelled.</summary>
         public TaskCompletionSource RetryCancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Completed once an answer after the first is sent, and held.</summary>
+        public TaskCompletionSource LaterAnswerSent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -206,6 +250,11 @@ public class BackgroundReasoningTests
             {
                 Titles.Enqueue(body);
                 var first = Titles.Count == 1;
+                if (first && firstTitleHeldUntil is { } held)
+                {
+                    await held.WaitAsync(cancellationToken);
+                }
+
                 if (!first && holdRetry is { } hold)
                 {
                     using (cancellationToken.Register(() => RetryCancelled.TrySetResult()))
@@ -220,6 +269,12 @@ public class BackgroundReasoningTests
             }
             else
             {
+                if (Interlocked.Increment(ref _answers) > 1 && laterAnswersHeldUntil is { } held)
+                {
+                    LaterAnswerSent.TrySetResult();
+                    await held.WaitAsync(cancellationToken);
+                }
+
                 stream = Delta("content", answer) + Finish("stop");
             }
 
