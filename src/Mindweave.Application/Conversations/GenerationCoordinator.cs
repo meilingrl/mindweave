@@ -32,6 +32,9 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     // Answers that ended, waiting to leave _live once no terminal write is kept unsaved (performance-8). Guarded by _gate.
     private readonly List<LiveAnswer> _ended = [];
 
+    // Requests sent only for room, running now, with their task and service (V05 B iii). Guarded by _gate.
+    private readonly List<(GenerationTaskId Task, string BaseUrl, CancellationTokenSource Cancellation)> _roomRetries = [];
+
     // The exit's cancellation of queued work, still writing; a later stop waits for it too (gap-lifecycle-3).
     private Task _cancellingQueued = Task.CompletedTask;
     private readonly StorageHealth _health;
@@ -64,6 +67,7 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
         _writes = new TerminalWrites(health, logger);
         _answers = new AnswerRunner(store, requests, _writes, health, clock, options, this, logger) { Slots = this };
         _tasks = new TaskRunners(store, requests, _writes, health, clock, this, logger);
+        requests.Coordinator = this;
         health.Changed += (_, _) =>
         {
             // Accepted work never sent waits while storage is blocked (D2) and starts once it recovers.
@@ -263,6 +267,11 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             }
 
             QueueFor(work.Priority).AddLast(work);
+        }
+
+        if (work.Priority == GenerationPriority.User)
+        {
+            CancelRoomRetriesFor(work);
         }
 
         Pump();
@@ -718,9 +727,10 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
     {
         TaskCompletionSource slot;
         LinkedListNode<(Running, TaskCompletionSource)>? node = null;
+        Running? running;
         lock (_gate)
         {
-            if (!_running.TryGetValue(task, out var running) || !running.Parked)
+            if (!_running.TryGetValue(task, out running) || !running.Parked)
             {
                 return;
             }
@@ -737,6 +747,8 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             }
         }
 
+        // A run going on after its approval is user work again: it waits for, or takes, a slot (architecture §15.5).
+        CancelRoomRetriesFor(running.Work);
         try
         {
             await slot.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -758,6 +770,69 @@ public sealed partial class GenerationCoordinator : IGenerationExit, IGeneration
             RaiseChanged();
         }
     }
+
+    /// <summary>
+    /// The request <paramref name="task"/> sends again only for room (<see cref="GenerationRequests.RequestCompleteTextAsync"/>)
+    /// to <paramref name="model"/>'s service: its own cancellation, which <paramref name="stop"/> cancels too, and which user
+    /// work for that service cancels once it is queued or goes on; or none, and it is not sent, while such work runs or
+    /// waits (V05 B iii, the owner's answer of 2026-12-11).
+    /// </summary>
+    internal CancellationToken? StartRoomRetry(GenerationTaskId task, Core.Models.ModelSnapshot model, CancellationToken stop)
+    {
+        lock (_gate)
+        {
+            // Checked and added under the lock that queues work, so user work queued meanwhile either finds it here and
+            // cancels it, or is found by this check.
+            if (_userQueue.Any(w => w.Id != task && OnService(w, model.BaseUrl))
+                || _running.Values.Any(r => r.Work.Priority == GenerationPriority.User && !r.Parked && r.Work.Id != task && OnService(r.Work, model.BaseUrl))
+                || _resuming.Any(r => OnService(r.Run.Work, model.BaseUrl)))
+            {
+                return null;
+            }
+
+            // Not disposed: user work may still cancel it after the request ended, as a run's own token source.
+            var retry = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            _roomRetries.Add((task, model.BaseUrl, retry));
+            return retry.Token;
+        }
+    }
+
+    /// <summary>The request <see cref="StartRoomRetry"/> started with <paramref name="retry"/> has ended.</summary>
+    internal void EndRoomRetry(GenerationTaskId task, CancellationToken retry)
+    {
+        lock (_gate)
+        {
+            _roomRetries.RemoveAll(r => r.Task == task && r.Cancellation.Token == retry);
+        }
+    }
+
+    /// <summary>
+    /// User work for <paramref name="work"/>'s service is queued or goes on: every request sent only for room to that service
+    /// is cancelled (V05 B iii, the owner's answer of 2026-12-11). A local server that runs one request at a time would
+    /// otherwise make the user wait behind one that may reason for minutes. Called after the work is queued, outside the lock.
+    /// </summary>
+    private void CancelRoomRetriesFor(GenerationWork work)
+    {
+        List<CancellationTokenSource> cancelled;
+        lock (_gate)
+        {
+            cancelled = [.. _roomRetries.Where(r => r.Task != work.Id && OnService(work, r.BaseUrl)).Select(r => r.Cancellation)];
+        }
+
+        // Cancelled outside the lock: the stream's cancellation callbacks run synchronously.
+        foreach (var retry in cancelled)
+        {
+            retry.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="work"/> sends to the service at <paramref name="baseUrl"/>: with its own model, or with the
+    /// model for background work its task's compression and digests go to (architecture §7.5).
+    /// </summary>
+    private static bool OnService(GenerationWork work, string baseUrl) =>
+        Models.ServiceAddress.SameService(work.Model.BaseUrl, baseUrl)
+        || (work is TaskWork { Task.Background: { } background } && Models.ServiceAddress.SameService(background.BaseUrl, baseUrl));
 
     private async Task RunAsync(Running running)
     {

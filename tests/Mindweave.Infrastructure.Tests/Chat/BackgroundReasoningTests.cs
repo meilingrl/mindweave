@@ -142,13 +142,55 @@ public class BackgroundReasoningTests
     }
 
     /// <summary>
-    /// A Chat Completions server whose model reasons: the first title request spends its whole limit on reasoning
-    /// (<c>reasoning_content</c>, then <c>finish_reason: length</c>); every later one writes the title. Answers are written.
+    /// A local server that runs one request at a time queues the user's next question behind a title's second request,
+    /// which may reason for minutes (V05 B, the owner's answer of 2026-12-11: the question comes first). The question
+    /// cancels that request: the title ends as its first request ended, and the second is recorded as stopped.
     /// </summary>
-    private sealed class StandInServer(string answer = "斯蒂芬森造出了实用的蒸汽机车。") : HttpMessageHandler
+    [Fact]
+    public async Task A_question_cancels_a_title_asked_again_for_room()
+    {
+        var server = new StandInServer(holdRetry: TimeSpan.FromSeconds(10));
+        using var http = new HttpClient(server);
+        await using var h = await ChatHarness.StartAsync(
+            client: new ChatCompletionsClient(http, new ChatClientOptions()),
+            model: new ModelSettingsInput("local", Local, "qwen3.5-4b", "sk-test", Window));
+        var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await ChatHarness.UntilAsync(() => server.Titles.Count == 2);
+
+        await h.AskAsync(sent.Conversation, "第一台蒸汽机车叫什么？");
+
+        Assert.True(server.RetryCancelled.Task.IsCompleted, "the title's second request was still held when the answer ended");
+        await ChatHarness.UntilAsync(() => h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND state NOT IN ('queued', 'running');"),
+            CancellationToken.None).Result is not null);
+        Assert.Equal(TitleSource.None, (await h.Conversations.LoadAsync(sent.Conversation, Ct))!.Conversation.TitleSource);
+        var detail = await h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT state || ': ' || error_detail FROM generation_task WHERE kind = 'title';"),
+            CancellationToken.None);
+        Assert.Contains(detail, new[]
+        {
+            "failed: 模型把输出上限全部用于思考，没有写出内容，未保存。",
+            "failed: The model spent its whole output limit on reasoning and wrote nothing; nothing was saved.",
+        });
+        var outcomes = await h.Database.ReadAsync(
+            c => c.Scalar<string?>(null, "SELECT group_concat(outcome, ',') FROM (SELECT r.outcome FROM ai_request r JOIN generation_task t ON t.id = r.task_id WHERE t.kind = 'title' ORDER BY r.started_at);"),
+            CancellationToken.None);
+        Assert.Equal("failed,stopped", outcomes);
+    }
+
+    /// <summary>
+    /// A Chat Completions server whose model reasons: the first title request spends its whole limit on reasoning
+    /// (<c>reasoning_content</c>, then <c>finish_reason: length</c>); every later one writes the title, after
+    /// <paramref name="holdRetry"/> when one is given, unless it is cancelled first. Answers are written.
+    /// </summary>
+    private sealed class StandInServer(string answer = "斯蒂芬森造出了实用的蒸汽机车。", TimeSpan? holdRetry = null) : HttpMessageHandler
     {
         /// <summary>The bodies of the title requests, in order.</summary>
         public ConcurrentQueue<JsonNode> Titles { get; } = new();
+
+        /// <summary>Completed once a held title request is cancelled.</summary>
+        public TaskCompletionSource RetryCancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -163,7 +205,16 @@ public class BackgroundReasoningTests
             if (system.Contains("起一个简短标题", StringComparison.Ordinal) || system.Contains("Give the conversation below a short title", StringComparison.Ordinal))
             {
                 Titles.Enqueue(body);
-                stream = Titles.Count == 1
+                var first = Titles.Count == 1;
+                if (!first && holdRetry is { } hold)
+                {
+                    using (cancellationToken.Register(() => RetryCancelled.TrySetResult()))
+                    {
+                        await Task.Delay(hold, cancellationToken);
+                    }
+                }
+
+                stream = first
                     ? Delta("reasoning_content", "用户问火车的发明。") + Delta("reasoning_content", "标题要短，想想……") + Finish("length")
                     : Delta("content", "火车的发明") + Finish("stop");
             }
