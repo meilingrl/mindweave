@@ -32,6 +32,12 @@ public interface ISelectionReader
     /// <summary>Whether this platform can read another application's selection at all.</summary>
     bool IsAvailable { get; }
 
+    /// <summary>
+    /// Whether the system asks the user's permission for it (macOS: accessibility). Where it does not (Windows), Settings
+    /// shows no permission row.
+    /// </summary>
+    bool AsksPermission { get; }
+
     /// <summary>Whether the system allows it now; it can change while Mindweave runs.</summary>
     bool IsAllowed { get; }
 

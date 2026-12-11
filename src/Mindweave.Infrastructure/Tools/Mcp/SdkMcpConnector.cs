@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Tools.Mcp;
+using Mindweave.Infrastructure.Ai;
 using Mindweave.Infrastructure.Hosting;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -156,7 +157,7 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
             {
                 AllowAutoRedirect = false,
                 UseCookies = false,
-                UseProxy = !IsLoopback(url),
+                UseProxy = !LoopbackDirectProxy.IsLoopback(url), // Never a proxy for this machine: the model client's check.
                 ConnectTimeout = TimeSpan.FromSeconds(30),
             };
             var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
@@ -262,9 +263,6 @@ public sealed class SdkMcpConnector(AppPaths paths, string? version = null) : IM
 
         return null;
     }
-
-    private static bool IsLoopback(Uri url) =>
-        url.IsLoopback || (IPAddress.TryParse(url.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
 
     private static string Folder(string serverId) =>
         new([.. serverId.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')]);

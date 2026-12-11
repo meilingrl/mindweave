@@ -24,7 +24,7 @@ public class PassageSearchTests
 
     private static async Task ChooseEmbeddingAsync(ChatHarness h)
     {
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
     }
 
@@ -115,6 +115,84 @@ public class PassageSearchTests
         Assert.Empty(first.Marks);
         var text = (await h.GetMessageAsync(answer))!.Text;
         Assert.Contains("小猫在窗台上晒太阳", text[first.Start..first.End], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_stored_tool_result_does_not_take_the_place_of_an_answer_found_by_meaning()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _, answer) = await AskAsync(h, "说说生活", "小猫在窗台上晒太阳。");
+        // A fetched page about the cat, long enough for more than 16 chunks; it is never attached, so the search never shows it.
+        var page = string.Join("\n\n", Enumerable.Range(0, 20).Select(i => $"第{i}节：小猫。" + new string('字', 850)));
+        await h.Get<Application.Runs.RunServices>().StoreResultAsync(
+            new Application.Tools.ToolScope(h.Workspace, conversation, []), "网页",
+            new Application.Tools.ToolOutput(page, "", Core.Resources.ResourceProvenance.External, []) { Origin = Core.Resources.ResourceOrigin.Web }, Ct);
+        await ChooseEmbeddingAsync(h);
+        Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+        var found = await SearchAsync(h, "kitten");
+
+        Assert.Equal(MeaningOutcome.Used, found.Outcome);
+        Assert.Contains(found.Passages, p => p.Message == answer);
+    }
+
+    [Fact]
+    public async Task Parts_clearly_closer_in_meaning_come_before_weak_keyword_matches_on_common_pairs()
+    {
+        // The real-service check of 2026-12-08 (F7): two parts that share only 一次 and 用了 with the question came above the
+        // battery part, which meaning ranked first by a clear lead. Every part with such a lead comes first, not only the closest.
+        await using var h = await ChatHarness.StartAsync();
+        h.Embeddings.Meanings.Add(["手机", "电池"]);
+        await AskAsync(h, "说说番茄工作法", "工作二十五分钟后休息五分钟，每四轮长休息一次，帮助保持专注。");
+        await AskAsync(h, "说说标准轨距", "1435 毫米的轨距沿用了英国矿山马车的轮距。");
+        var (battery, _, _) = await AskAsync(h, "说说锂电池", "锂电池反复充放电使电极材料结构变化，满充满放和高温都会加速容量衰减。");
+        var (fast, _, _) = await AskAsync(h, "快充伤电池吗？", "快充时电池发热更多，长期会加快老化。");
+        await ChooseEmbeddingAsync(h);
+        Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+
+        var found = await SearchAsync(h, "手机用了两年为什么充一次电用不了多久？");
+
+        Assert.Equal(MeaningOutcome.Used, found.Outcome);
+        Assert.All(found.Passages.Take(4), p => Assert.True(p.Conversation == battery || p.Conversation == fast, p.Excerpt));
+    }
+
+    [Fact]
+    public async Task Content_not_indexed_yet_keeps_its_place_by_keyword()
+    {
+        // Its closeness in meaning is unknown, so no part found by meaning passes it.
+        await using var h = await ChatHarness.StartAsync();
+        await AskAsync(h, "家里的猫爱吃什么？", "小猫喜欢吃鱼。");
+        await AskAsync(h, "明天会怎样？", "明天会下雨。");
+        await ChooseEmbeddingAsync(h);
+        Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
+        var (vaccine, _, _) = await AskAsync(h, "猫疫苗的批号是多少？", "这批猫疫苗的批号是 QX-2209。");
+
+        var found = await SearchAsync(h, "猫疫苗的批号是多少");
+
+        Assert.Equal(MeaningOutcome.Used, found.Outcome);
+        Assert.Equal(vaccine, found.Passages[0].Conversation);
+    }
+
+    [Fact]
+    public async Task A_summary_with_the_words_in_its_title_comes_before_a_newer_one_with_them_in_its_body()
+    {
+        // C4-2: the user's search ranks summaries by keyword as 检索总结 does, titles weighing more than bodies.
+        await using var h = await ChatHarness.StartAsync();
+        var titled = await SummarizedAsync(h, "标题：蒸汽机车\n\n讲火车头的构造。");
+        var mentioned = await SummarizedAsync(h, "标题：铁路旅行\n\n乘坐蒸汽机车的感受。");
+
+        var found = await SearchAsync(h, "蒸汽机车");
+
+        Assert.Equal([titled, mentioned], found.Passages.Where(p => p.Kind == PassageKind.Summary).Select(p => p.Summary!.Value));
+    }
+
+    private static async Task<Core.Summaries.SummaryNodeId> SummarizedAsync(ChatHarness h, string summary)
+    {
+        h.Client.Knowledge.Replies.Enqueue(summary);
+        var (conversation, _, _) = await AskAsync(h, "说说这个", "好的。");
+        Assert.True((await h.SummaryService.SummarizeAsync(conversation, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await h.SummaryService.ForConversationAsync(conversation, Ct) is not null);
+        return (await h.SummaryService.ForConversationAsync(conversation, Ct))!.Node.Id;
     }
 
     [Fact]

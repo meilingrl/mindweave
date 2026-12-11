@@ -107,6 +107,7 @@ public static class CompositionRoot
         services.AddSingleton<SummaryNetwork.SummaryNetworkSessions>();
         services.TryAddSingleton(new ExitOptions());
         services.TryAddSingleton(new WorkspaceNewsOptions());
+        services.TryAddSingleton(EraseAllOptions.Read(typeof(CompositionRoot).Assembly)); // Tests give their own.
 
         // The view providers built on this root take every registration made here (see AddRootServices).
         var registrations = new RootRegistrations();

@@ -86,6 +86,18 @@
                             </WrapPanel>
                             <TextBlock Classes="caption" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                        IsVisible="{Binding HasDescription}" ToolTip.Tip="{Binding Description}" />
+                            <!-- What the model is also given about the tool (decision M10): each input and the server's text about it. -->
+                            <Grid Name="McpToolInputs" ColumnDefinitions="Auto,*" IsVisible="{Binding HasInputs}">
+                              <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,0,8,0" Text="{x:Static t:UiText.McpToolInputs}" />
+                              <ItemsControl Grid.Column="1" ItemsSource="{Binding Inputs}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding}" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Grid>
                             <TextBlock Name="McpToolDisabledReason" Classes="caption warning" FontSize="12" Text="{Binding DisabledReason}" TextWrapping="Wrap"
                                        IsVisible="{Binding HasDisabledReason}" />
                           </StackPanel>

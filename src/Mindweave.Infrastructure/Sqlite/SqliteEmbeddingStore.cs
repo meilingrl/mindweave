@@ -10,14 +10,27 @@ namespace Mindweave.Infrastructure.Sqlite;
 /// <summary>The table <c>embedding</c> (architecture §18.4): one model's vectors, beside the content they belong to.</summary>
 internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbeddingStore
 {
+    /// <summary>
+    /// A stored vector whose content is no longer searched, as a condition on the embedding row <paramref name="e"/>: a
+    /// summary's earlier version, a question taken back after it was indexed or an attempt to answer it, or a resource that is
+    /// not an attachment of a message that stands (a tool result or a draft's attachment, which earlier versions indexed, or
+    /// one only a question taken back holds). Such a vector is never read, and the next pass deletes it. A message's other
+    /// conditions in <see cref="SqlitePassageStore.Searchable"/> do not change once it is indexed. Each part is true or false,
+    /// never null, so the condition can be negated.
+    /// </summary>
+    private static string Unsearched(string e) => $"""
+        ({e}.summary_version_id IS NOT NULL AND {e}.summary_version_id NOT IN (SELECT current_version_id FROM summary_node))
+        OR ({e}.message_id IS NOT NULL AND {e}.message_id IN (SELECT um.id FROM message um WHERE NOT {SqlitePassageStore.Stands("um")}))
+        OR ({e}.resource_id IS NOT NULL AND NOT {SqlitePassageStore.Attached($"{e}.resource_id")})
+        """;
+
     public async Task<int> DeleteOthersAsync(string? model, CancellationToken cancellationToken)
     {
         // Read first: with nothing to delete (most passes, and always while no model is chosen) nothing is written.
         var any = await database.ReadAsync(
-                connection => connection.Scalar<long>(null, """
+                connection => connection.Scalar<long>(null, $"""
                     SELECT EXISTS (SELECT 1 FROM embedding WHERE $model IS NULL OR model <> $model)
-                        OR EXISTS (SELECT 1 FROM embedding WHERE summary_version_id IS NOT NULL
-                                   AND summary_version_id NOT IN (SELECT current_version_id FROM summary_node));
+                        OR EXISTS (SELECT 1 FROM embedding WHERE {Unsearched("embedding")});
                     """, ("$model", model)),
                 cancellationToken)
             .ConfigureAwait(false);
@@ -32,29 +45,37 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                 var deleted = model is null
                     ? connection.Execute(transaction, "DELETE FROM embedding;")
                     : connection.Execute(transaction, "DELETE FROM embedding WHERE model <> $model;", ("$model", model));
-
-                // A summary's earlier versions are not searched: their vectors go once another version is current.
-                return deleted + connection.Execute(transaction, """
-                    DELETE FROM embedding
-                    WHERE summary_version_id IS NOT NULL
-                      AND summary_version_id NOT IN (SELECT current_version_id FROM summary_node);
-                    """);
+                return deleted + connection.Execute(transaction, $"DELETE FROM embedding WHERE {Unsearched("embedding")};");
             },
             cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, CancellationToken cancellationToken) =>
-        database.ReadAsync<IReadOnlyList<PendingContent>>(
+    /// <summary>The keys of one kind as a JSON array for <c>json_each</c>: owners, or for chunks [resource, ordinal] pairs.</summary>
+    private static string Keys(IReadOnlyCollection<PendingKey> keys, EmbeddedKind kind) => kind == EmbeddedKind.Chunk
+        ? JsonSerializer.Serialize(keys.Where(k => k.Kind == kind).Select(k => new object[] { k.Owner, k.Part }))
+        : JsonSerializer.Serialize(keys.Where(k => k.Kind == kind).Select(k => k.Owner));
+
+    /// <summary>A chunk <c>c</c> among the [resource, ordinal] pairs of the JSON array in <paramref name="parameter"/>.</summary>
+    private static string ChunkIn(string parameter) =>
+        $"(c.resource_id, c.ordinal) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({parameter}))";
+
+    public Task<IReadOnlyList<PendingContent>> PendingAsync(string model, int limit, IReadOnlyCollection<PendingKey> skip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(skip);
+        var (skipSummaries, skipMessages, skipChunks) = (Keys(skip, EmbeddedKind.Summary), Keys(skip, EmbeddedKind.Message), Keys(skip, EmbeddedKind.Chunk));
+        return database.ReadAsync<IReadOnlyList<PendingContent>>(
             connection =>
             {
+                // What is skipped is left out here, so a long list of it costs no reading of its rows or texts.
                 var pending = new List<PendingContent>();
                 using (var summaries = connection.Command(null, """
                     SELECT n.workspace_id, v.id, v.title, v.body
                     FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
                     WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model)
+                      AND v.id NOT IN (SELECT value FROM json_each($skip))
                     ORDER BY n.workspace_id, n.created_at, n.rowid
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit)))
+                    """, ("$model", model), ("$skip", skipSummaries), ("$limit", limit)))
                 using (var reader = summaries.ExecuteReader())
                 {
                     while (reader.Read())
@@ -75,9 +96,10 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     FROM message m JOIN conversation c ON c.id = m.conversation_id
                     WHERE {SqlitePassageStore.Searchable}
                       AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)
+                      AND m.id NOT IN (SELECT value FROM json_each($skip))
                     ORDER BY c.workspace_id, m.created_at, m.rowid
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                    """, ("$model", model), ("$skip", skipMessages), ("$limit", limit - pending.Count)))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -100,14 +122,17 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                     return pending;
                 }
 
+                // Then the chunks of attachments: not of tool results, nor of a draft not yet sent or a question taken back (item 3).
                 var chunks = new List<(string Workspace, string Resource, int Ordinal, int Start, int End)>();
-                using (var command = connection.Command(null, """
+                using (var command = connection.Command(null, $"""
                     SELECT r.workspace_id, c.resource_id, c.ordinal, c.start_char, c.end_char
                     FROM resource_chunk c JOIN resource r ON r.id = c.resource_id
-                    WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model)
+                    WHERE {SqlitePassageStore.Attached("c.resource_id")}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model)
+                      AND NOT {ChunkIn("$skip")}
                     ORDER BY r.workspace_id, r.created_at, c.resource_id, c.ordinal
                     LIMIT $limit;
-                    """, ("$model", model), ("$limit", limit - pending.Count)))
+                    """, ("$model", model), ("$skip", skipChunks), ("$limit", limit - pending.Count)))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -139,6 +164,49 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                 return pending;
             },
             cancellationToken);
+    }
+
+    public Task<IReadOnlyList<PendingKey>> StillPendingAsync(string model, IReadOnlyCollection<PendingKey> keys, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<PendingKey>>([]);
+        }
+
+        var (summaries, messages, chunks) = (Keys(keys, EmbeddedKind.Summary), Keys(keys, EmbeddedKind.Message), Keys(keys, EmbeddedKind.Chunk));
+        return database.ReadAsync<IReadOnlyList<PendingKey>>(
+            connection =>
+            {
+                // The conditions of PendingAsync, on these keys alone.
+                using var command = connection.Command(null, $"""
+                    SELECT 0, v.id, 0
+                    FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id
+                    WHERE v.id IN (SELECT value FROM json_each($summaries))
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.summary_version_id = v.id AND e.model = $model)
+                    UNION ALL
+                    SELECT 1, m.id, 0
+                    FROM message m
+                    WHERE m.id IN (SELECT value FROM json_each($messages)) AND {SqlitePassageStore.Searchable}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model)
+                    UNION ALL
+                    SELECT 2, c.resource_id, c.ordinal
+                    FROM resource_chunk c
+                    WHERE {ChunkIn("$chunks")} AND {SqlitePassageStore.Attached("c.resource_id")}
+                      AND NOT EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model);
+                    """, ("$model", model), ("$summaries", summaries), ("$messages", messages), ("$chunks", chunks));
+                using var reader = command.ExecuteReader();
+                var still = new List<PendingKey>();
+                while (reader.Read())
+                {
+                    var kind = reader.GetInt32(0) switch { 0 => EmbeddedKind.Summary, 1 => EmbeddedKind.Message, _ => EmbeddedKind.Chunk };
+                    still.Add(new PendingKey(kind, reader.GetString(1), reader.GetInt32(2)));
+                }
+
+                return still;
+            },
+            cancellationToken);
+    }
 
     public Task SaveAsync(string model, WorkspaceId workspace, IReadOnlyList<EmbeddedPiece> pieces, DateTimeOffset at, CancellationToken cancellationToken)
     {
@@ -186,7 +254,7 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
             connection =>
             {
                 var total = connection.Scalar<long>(null, $"""
-                    SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk)
+                    SELECT (SELECT count(*) FROM summary_node) + (SELECT count(*) FROM resource_chunk c WHERE {SqlitePassageStore.Attached("c.resource_id")})
                          + (SELECT count(*) FROM message m WHERE {SqlitePassageStore.Searchable});
                     """);
                 var done = connection.Scalar<long>(null, $"""
@@ -195,7 +263,8 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
                          + (SELECT count(*) FROM message m
                             WHERE {SqlitePassageStore.Searchable} AND EXISTS (SELECT 1 FROM embedding e WHERE e.message_id = m.id AND e.model = $model))
                          + (SELECT count(*) FROM resource_chunk c
-                            WHERE EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model));
+                            WHERE {SqlitePassageStore.Attached("c.resource_id")}
+                              AND EXISTS (SELECT 1 FROM embedding e WHERE e.resource_id = c.resource_id AND e.part = c.ordinal AND e.model = $model));
                     """, ("$model", model));
                 return new EmbeddingProgress((int)done, (int)total);
             },
@@ -205,7 +274,7 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
         database.ReadAsync(
             connection => connection.Scalar<long>(null, $"""
                 SELECT ifnull((SELECT sum(length(v.title) + length(v.body)) FROM summary_node n JOIN summary_version v ON v.id = n.current_version_id), 0)
-                     + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c), 0)
+                     + ifnull((SELECT sum(c.end_char - c.start_char) FROM resource_chunk c WHERE {SqlitePassageStore.Attached("c.resource_id")}), 0)
                      + ifnull((SELECT sum(length(b.text)) FROM message m JOIN message_block b ON b.message_id = m.id
                                WHERE {SqlitePassageStore.Searchable} AND b.kind IN ('{SqlNames.TextBlockKind}', '{SqlNames.QuoteBlockKind}')), 0);
                 """),
@@ -228,13 +297,12 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
         database.ReadAsync<IReadOnlyList<StoredEmbedding>>(
             connection =>
             {
-                // A summary's earlier versions are not searched, even before the builder's next pass deletes their vectors.
-                using var command = connection.Command(null, """
+                // What is no longer searched is not read, even before the builder's next pass deletes its vectors.
+                using var command = connection.Command(null, $"""
                     SELECT CASE WHEN e.summary_version_id IS NOT NULL THEN 0 WHEN e.message_id IS NOT NULL THEN 1 ELSE 2 END,
                            coalesce(e.summary_version_id, e.message_id, e.resource_id), e.part, e.start_char, e.end_char, e.vector
                     FROM embedding e
-                    WHERE e.workspace_id = $workspace AND e.model = $model
-                      AND (e.summary_version_id IS NULL OR e.summary_version_id IN (SELECT current_version_id FROM summary_node));
+                    WHERE e.workspace_id = $workspace AND e.model = $model AND NOT ({Unsearched("e")});
                     """, ("$workspace", workspace.ToString()), ("$model", model));
                 using var reader = command.ExecuteReader();
                 var list = new List<StoredEmbedding>();
@@ -256,10 +324,10 @@ internal sealed class SqliteEmbeddingStore(SqliteDatabase database) : IEmbedding
             : database.ReadAsync<IReadOnlyList<StoredEmbedding>>(
                 connection =>
                 {
-                    using var command = connection.Command(null, """
+                    using var command = connection.Command(null, $"""
                         SELECT e.resource_id, e.part, e.start_char, e.end_char, e.vector
                         FROM embedding e
-                        WHERE e.resource_id IN (SELECT value FROM json_each($ids)) AND e.model = $model;
+                        WHERE e.resource_id IN (SELECT value FROM json_each($ids)) AND e.model = $model AND NOT ({Unsearched("e")});
                         """, ("$ids", JsonSerializer.Serialize(resources.Select(r => r.ToString()))), ("$model", model));
                     return Read(command, EmbeddedKind.Chunk);
                 },

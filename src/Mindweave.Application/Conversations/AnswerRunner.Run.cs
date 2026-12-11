@@ -60,6 +60,16 @@ internal sealed partial class AnswerRunner
         "[The previous reply was empty] Do not call any more tools; answer the user's question directly from the tool results already obtained. If the information is not enough, say what is missing.",
         "【上一轮回复是空的】请不要再调用工具，根据已经取得的工具结果直接回答用户的问题；信息不足时说明还缺什么。");
 
+    /// <summary>
+    /// The most a request cut by the run's time limit may have written, in estimated tokens, and still go to the last request
+    /// (health 1.0 P4-2). A stream gives no tool call before it finishes, so a line this short may be one written before a
+    /// call, not the start of the answer; the last request then answers after it. More is the start of the answer, kept as
+    /// the answer and marked incomplete: asking again would start it over after the broken one, and a model that took
+    /// minutes to write it would not finish in the extra minute either (P4-2 of 2026-12-02). So at most this much of an
+    /// answer shows twice, when a start of the answer this short was taken for such a line.
+    /// </summary>
+    internal const int LeadLineTokens = 100;
+
     /// <summary>The longest a retry waits for a service that asked to slow down (L5).</summary>
     internal static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(20);
 
@@ -140,7 +150,8 @@ internal sealed partial class AnswerRunner
 
             var final = reached is not null || lastLine is not null;
 
-            // The request ends with the budget line (L2), or for the last request with the instruction to answer (R8, L6).
+            // The request ends with the budget line (L2), or for the last request with the instruction to answer (R8, L6); one
+            // that offers no tool because every tool was withdrawn ends with neither (the composer leaves the line out).
             var line = reached is not null ? FinalInstruction : lastLine ?? RunPrompt.BudgetLine(limits, requests, calls);
             var next = composer.Next(final, line);
             while (ChatTurns.Estimate(next) > budget.Available && composer.Shorten(live.Snapshot().Text))
@@ -244,10 +255,12 @@ internal sealed partial class AnswerRunner
             }
             else if (timedOut)
             {
-                if (final || text.Length > 0)
+                if (final || TokenEstimator.Estimate(text.ToString().Trim()) > LeadLineTokens)
                 {
-                    // The last request ran out of time, or a middle one was cut while it wrote: what it wrote stays as the
-                    // answer, marked incomplete. Asking again would start a second answer after the broken one (P4-2).
+                    // The last request ran out of time, or a middle one was cut after it wrote more than a line: what it
+                    // wrote is the start of the answer and stays as the answer, marked incomplete (LeadLineTokens). Cut after
+                    // a line or less, before tool results or after them, it goes to the last request below; what it wrote
+                    // stays in the answer and is not sent again, as for a middle round cut at its length.
                     verdict = new RunEnding(
                         MessageState.Stopped,
                         GenerationErrorKind.Timeout,
@@ -341,7 +354,8 @@ internal sealed partial class AnswerRunner
             retried = false;
             if (timedOut || last is not null)
             {
-                // To the last request: the duration was reached before this one wrote anything, or it brought no answer.
+                // To the last request: the duration was reached before this one wrote more than a line, or it brought no
+                // answer.
                 lastLine ??= last;
                 continue;
             }

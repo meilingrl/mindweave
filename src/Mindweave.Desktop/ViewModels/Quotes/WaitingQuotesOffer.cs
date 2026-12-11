@@ -30,6 +30,7 @@ public sealed partial class WaitingQuotesOffer : ViewModelBase, IDisposable
         _composer = composer;
         Count = pending.Count;
         pending.Changed += OnPendingChanged;
+        pending.PicturesGone += OnPicturesGone;
     }
 
     [ObservableProperty]
@@ -45,7 +46,11 @@ public sealed partial class WaitingQuotesOffer : ViewModelBase, IDisposable
 
     public string Label => UiText.AddWaitingQuotes(Count);
 
-    public void Dispose() => _pending.Changed -= OnPendingChanged;
+    public void Dispose()
+    {
+        _pending.Changed -= OnPendingChanged;
+        _pending.PicturesGone -= OnPicturesGone;
+    }
 
     /// <summary>Takes as many waiting quotes as the list has room for, in their order; the rest keep waiting.</summary>
     [RelayCommand]
@@ -79,4 +84,27 @@ public sealed partial class WaitingQuotesOffer : ViewModelBase, IDisposable
     }
 
     private void OnPendingChanged(object? sender, EventArgs e) => _dispatcher.Post(() => Count = _pending.Count);
+
+    /// <summary>A workspace was deleted: this question lets go of the pictures quoted from it (the offer serves every composer that takes quotes).</summary>
+    private void OnPicturesGone(object? sender, EventArgs e) => _dispatcher.Post(() => _ = DropGonePicturesAsync());
+
+    private async Task DropGonePicturesAsync()
+    {
+        var quoted = _composer.Quotes.Select(q => q.Picture).ToList();
+        if (quoted.All(p => p is null))
+        {
+            return;
+        }
+
+        try
+        {
+            _composer.DropPictures(await _pending.GoneAsync(quoted, CancellationToken.None));
+        }
+#pragma warning disable CA1031 // The look failed: the quote stays, and Send says it is missing if it is.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            DesktopLog.Swallowed(swallowed);
+        }
+    }
 }

@@ -3,6 +3,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Prompts;
+using Mindweave.Application.Storage;
 using Mindweave.Core.Context;
 using Mindweave.Testing;
 
@@ -56,6 +57,20 @@ public class PersonalNoteTests
         h.Client.Knowledge.Replies.Enqueue("标题：蒸汽机车\n短名：机车\n\n正文");
         await h.SummarizeAsync(root);
         Assert.DoesNotContain("<user-note>", h.Client.Requests.Last(FakeChatClient.IsKnowledgeSummary).Turns[0].Content, StringComparison.Ordinal);
+    }
+
+    /// <summary>Health check C2-5: a note that cannot be read is left out of an answer and of a summary alike.</summary>
+    [Fact]
+    public async Task A_note_that_cannot_be_read_is_left_out_and_the_answer_and_summary_go_on()
+    {
+        await using var h = await ChatHarness.StartAsync(wrapPreferences: store => new UnreadableNote(store));
+
+        var (root, _) = await h.RootWithAnswerAsync("火车是怎么发明的？");
+        Assert.Equal(new ChatTurn(ChatRole.System, AnswerPrompt.Fixed), h.Client.Requests.Last(FakeChatClient.IsAnswer).Turns[0]);
+
+        await h.SettleAsync(root);
+        await h.SummarizeAsync(root);
+        Assert.Equal(PromptLibrary.Get("summary"), h.Client.Requests.Last(FakeChatClient.IsKnowledgeSummary).Turns[0].Content);
     }
 
     [Fact]
@@ -121,4 +136,15 @@ public class PersonalNoteTests
             CurrentLanguage.Set(UiLanguage.Chinese);
         }
     }
+}
+
+/// <summary>The app's preferences, except that reading the personal note fails.</summary>
+internal sealed class UnreadableNote(IPreferenceStore inner) : IPreferenceStore
+{
+    public Task<string?> GetAsync(string key, CancellationToken cancellationToken) =>
+        key == PersonalNoteService.Key ? throw new InvalidOperationException("The note cannot be read.") : inner.GetAsync(key, cancellationToken);
+
+    public Task SetAsync(string key, string value, CancellationToken cancellationToken) => inner.SetAsync(key, value, cancellationToken);
+
+    public Task RemoveAsync(string key, CancellationToken cancellationToken) => inner.RemoveAsync(key, cancellationToken);
 }

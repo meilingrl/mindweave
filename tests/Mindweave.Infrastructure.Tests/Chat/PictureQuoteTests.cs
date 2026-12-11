@@ -3,7 +3,9 @@ using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Quotes;
 using Mindweave.Application.Share;
+using Mindweave.Application.Workspaces;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Reading;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Import;
@@ -150,6 +152,57 @@ public sealed class PictureQuoteTests : IDisposable
         var again = await h.Conversations.StartAsync(h.Workspace, new Question("Once more [1]?") { Quotes = [quote] }, Ct);
         await h.WaitForAnswerAsync(again.Answer!.Value);
         Assert.NotEqual(quote.Picture.Resource, StoredPicture(await h.Store.GetMessagesAsync(again.Conversation, Ct)).Resource);
+    }
+
+    /// <summary>Health check P7-1: a waiting picture goes with the workspace it was kept in, and the list lets it go.</summary>
+    [Fact]
+    public async Task Deleting_the_workspace_of_a_waiting_picture_leaves_a_list_that_still_takes_quotes()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var other = (await h.WorkspaceService.CreateAsync(WorkspaceName.FromStored("Trains"), Ct)).Id;
+        var quotes = h.Get<PendingQuotes>();
+        Assert.Equal(PendingQuoteOutcome.Kept, await quotes.AddPictureAsync(other, Png, "Standard gauge: 1435 mm", Preview, null, Ct));
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(other, Ct)).Status);
+
+        // A later quote is kept, or at least refused as not saved; nothing escapes the list.
+        PendingQuoteOutcome? outcome = null;
+        var thrown = await Record.ExceptionAsync(async () => outcome = await quotes.AddAsync("A later quote", Preview, null, Ct));
+        Assert.Null(thrown);
+        Assert.Equal(PendingQuoteOutcome.Kept, outcome);
+        Assert.Equal(["A later quote"], quotes.Quotes.Select(q => q.Text));
+    }
+
+    /// <summary>
+    /// Health check P7-1, a composer's form: a picture taken into a composer stays where it was kept until it is sent, so a
+    /// composer may quote a picture of another workspace. Once that workspace is deleted, the draft held in memory lets it go,
+    /// so the page opened again does not show it (V10), and a composer that still holds it still saves its other quotes.
+    /// </summary>
+    [Fact]
+    public async Task A_composer_quoting_a_picture_of_a_deleted_workspace_still_saves_its_other_quotes()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Reply("It began in 1825.");
+        var sent = await h.Conversations.StartAsync(h.Workspace, "How did railways begin?", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.TitleEndedAsync(sent.Conversation);
+        var other = (await h.WorkspaceService.CreateAsync(WorkspaceName.FromStored("Trains"), Ct)).Id;
+        var quotes = h.Get<PendingQuotes>();
+        Assert.Equal(PendingQuoteOutcome.Kept, await quotes.AddPictureAsync(other, Png, "Standard gauge: 1435 mm", Preview, null, Ct));
+        var picture = quotes.Quotes[0];
+
+        // Taken into the composer as the offer above the input takes it: out of the waiting list, into the draft's quotes.
+        h.Reading.SetDraftQuotes(sent.Conversation, ViewerSlotKey.Primary, [picture]);
+        Assert.True(await h.Reading.FlushAsync());
+        Assert.True(await quotes.ChangeAsync(_ => [], Ct));
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(other, Ct)).Status);
+        Assert.Empty(await h.Reading.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct));
+
+        // A composer still holds the picture quote when a text quote is added after it.
+        h.Reading.SetDraftQuotes(sent.Conversation, ViewerSlotKey.Primary, [picture, new QuoteBlock(2, "A later quote", null) { From = Preview }]);
+        Assert.True(await h.Reading.FlushAsync());
+        Assert.Equal(["A later quote"], (await h.ReadingStore.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct)).Select(q => q.Text));
     }
 
     [Fact]

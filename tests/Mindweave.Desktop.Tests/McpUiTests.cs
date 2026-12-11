@@ -1,9 +1,13 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
@@ -13,6 +17,7 @@ using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
+using Mindweave.Desktop.Views.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -112,6 +117,107 @@ public class McpUiTests
         _ = settings;
         window.Close();
     }
+
+    /// <summary>
+    /// V04 (b), X02 after review: removing a server while the key store is locked says its keys are still there; a later
+    /// removal the key store finishes clears that line, so it never reads as about the second server.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_removal_the_key_store_finishes_clears_the_line_a_locked_one_left()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        var servers = app.Services.GetRequiredService<IMcpServers>();
+        await servers.AddAsync(FakeMcp.Command("first", new Dictionary<string, string> { ["TOKEN"] = "first-secret-value" }), CancellationToken.None);
+        await servers.AddAsync(FakeMcp.Command("second", new Dictionary<string, string> { ["TOKEN"] = "second-secret-value" }), CancellationToken.None);
+        using var mcp = new McpServersPanel(servers, app.Services.GetRequiredService<IMcpConnections>(), app.Services.GetRequiredService<Services.IUiDispatcher>());
+        await mcp.Loaded;
+
+        app.Credentials.Unavailable = true;
+        await mcp.Servers.Single(s => s.Name == "first").RemoveCommand.ExecuteAsync(null);
+        Assert.Equal((UiText.McpRemovedKeysLeft, false), (mcp.Status, mcp.StatusIsError));
+
+        app.Credentials.Unavailable = false;
+        await mcp.Servers.Single(s => s.Name == "second").RemoveCommand.ExecuteAsync(null);
+        Assert.Empty(mcp.Servers);
+        Assert.Null(mcp.Status);
+    }
+
+    /// <summary>
+    /// Question 28 (W03, decision M16): long arguments are cut on the card, with a note that says so and how long they are;
+    /// the cut never leaves half a character; "Copy arguments" copies them whole and exact.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(CardLooks))]
+    public async Task Long_arguments_are_cut_on_the_card_and_copy_arguments_copies_them_whole(string language, string theme)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language == "en" ? UiLanguage.English : UiLanguage.Chinese);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = await StartAsync(app, theme);
+            var servers = app.Services.GetRequiredService<IMcpServers>();
+            var added = await servers.AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
+            var tools = await app.Services.GetRequiredService<IMcpConnections>().StartAsync(added.Id, CancellationToken.None);
+            await servers.EnableToolAsync(added.Id, tools.Single(t => t.Name == "write_note"), CancellationToken.None);
+
+            // About 10,000 characters, with emoji (each two halves) on both sides of the card's cut.
+            var note = new string('甲', 3_970) + string.Concat(Enumerable.Repeat("🚂", 40)) + new string('乙', 5_950);
+            var sent = Text(note);
+            app.Client.CallTool("notes__write_note", sent);
+            var composer = (await OpenNewAsync(app)).Composer;
+            composer.Text = "帮我记下这段长文字";
+            await composer.SendCommand.ExecuteAsync(null);
+            await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].HasApproval, timeoutMs: 20_000);
+            window.UpdateLayout();
+
+            var card = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments" && t.IsEffectivelyVisible).Text!;
+            var cut = card.IndexOf("\n…", StringComparison.Ordinal);
+            Assert.InRange(cut, ApprovalCard.MaxArguments - 11, ApprovalCard.MaxArguments);
+            // No half character: no part of an escape (the writer gives an emoji as two of them).
+            Assert.Matches(@"(甲|\\uD83D\\uDE82)$", card[..cut]);
+
+            var copy = window.GetVisualDescendants().OfType<CopyButton>().Single(b => b.Name == "McpCopyArguments" && b.IsEffectivelyVisible);
+            Assert.Equal(UiText.McpCopyArguments, copy.Label);
+            Screenshots.Capture(window, $"mcp-10-long-arguments-{language}-{theme.ToLowerInvariant()}");
+            window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments").FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"mcp-11-long-arguments-end-{language}-{theme.ToLowerInvariant()}");
+            UiInput.Click(window, copy);
+            await UiWait.UntilAsync(() => copy.ShowsCopied);
+            var copied = (await TopLevel.GetTopLevel(window)!.Clipboard!.TryGetTextAsync())!;
+
+            // Whole and exact: every key and value the server gets, formatted as the card starts them, without the note.
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(sent), JsonNode.Parse(copied)));
+            Assert.Equal(copied[..cut], card[..cut]);
+            Assert.Equal("\n" + UiText.McpArgumentsCut(copied.Length), card[cut..]);
+            Assert.Contains(copied.Length.ToString("N0", CultureInfo.InvariantCulture), card[cut..], StringComparison.Ordinal);
+            Assert.Contains(UiText.McpCopyArguments, card[cut..], StringComparison.Ordinal);
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>
+    /// The cut keeps a line break whole when it is written "\r\n", as the JSON writer writes it on Windows (decision M16:
+    /// never half a character).
+    /// </summary>
+    [Fact]
+    public void The_card_cut_keeps_a_windows_line_break_whole()
+    {
+        var arguments = new string('a', ApprovalCard.MaxArguments - 1) + "\r\n" + new string('b', 100);
+        Assert.Equal(ApprovalCard.MaxArguments - 1, ApprovalCard.Cut(arguments));
+    }
+
+    /// <summary>Chinese in light always; both languages in light and dark when screenshots are asked for.</summary>
+    public static TheoryData<string, string> CardLooks =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR"))
+            ? new() { { "zh", "Light" } }
+            : new() { { "zh", "Light" }, { "zh", "Dark" }, { "en", "Light" }, { "en", "Dark" } };
 
     [AvaloniaFact]
     public async Task A_draft_without_a_command_says_why_and_a_server_that_cannot_start_shows_its_error()
@@ -315,6 +421,54 @@ public class McpUiTests
         Assert.Equal(2, again.VisibleTools.Count);
         window.Close();
     }
+
+    /// <summary>
+    /// Health check 1.0, finding P11-4 (question 27 (a)): the model is given a tool's input schema with the server's
+    /// descriptions in it, so the tool's row shows each input and its description before the tool is turned on, and after.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Languages))]
+    public async Task A_tool_row_shows_its_inputs_and_their_descriptions_whether_it_is_on_or_off(string language)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language == "en" ? UiLanguage.English : UiLanguage.Chinese);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = await StartAsync(app, "Light");
+            await app.Services.GetRequiredService<IMcpServers>().AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
+            var (_, mcp) = await OpenSettingsAsync(app, window);
+            var server = Assert.Single(mcp.Servers);
+            await server.StartCommand.ExecuteAsync(null);
+            await UiWait.UntilAsync(() => server.State == McpServerState.Connected && server.Tools.Count == 13, timeoutMs: 20_000);
+            var echo = server.Tools.Single(t => t.Name == "echo");
+            Assert.False(echo.IsOn);
+
+            bool Shown() => window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == "text — 要原样返回的文字。");
+            window.UpdateLayout();
+            Assert.True(Shown(), "The row of a tool that is off does not show its input's description.");
+            Find<StackPanel>(window, "McpSection").BringIntoView();
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"mcp-09-tool-inputs-{language}");
+
+            echo.IsOn = true;
+            await UiWait.UntilAsync(() => server.Tools.SingleOrDefault(t => t.Name == "echo") is { IsOn: true }, timeoutMs: 20_000);
+            window.UpdateLayout();
+            Assert.True(Shown(), "The row of a tool that is on does not show its input's description.");
+            var mode = new McpInput("mode", "how") { Values = [new(McpValueKind.OneOf, "a | b"), new(McpValueKind.Default, "a"), new(McpValueKind.Pattern, "^[ab]$")] };
+            Assert.Equal(language == "en" ? "mode — how · one of: a | b · default: a · pattern: ^[ab]$" : "mode — how · 可选值：a | b · 默认：a · 须匹配：^[ab]$", UiText.McpToolInput(mode));
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>Chinese always; English only when screenshots are asked for.</summary>
+    public static TheoryData<string> Languages =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "zh" } : new() { "zh", "en" };
 
     /// <summary>
     /// Health check 0.7, finding P3-3: a header for a plain http address that is not on this computer goes over the network

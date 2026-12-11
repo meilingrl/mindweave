@@ -5,6 +5,7 @@ using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Share;
 using Mindweave.Application.Storage;
+using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
@@ -13,6 +14,7 @@ using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
+using Mindweave.Application.Exchange;
 using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Share;
@@ -142,6 +144,52 @@ public sealed class ShareContentFlowTests : IDisposable
         await h.DeleteAsync(sent.Conversation);
 
         Assert.Empty((await Contents(h).BuildAsync("T", h.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), Now, "1", Ct)).Conversations);
+    }
+
+    /// <summary>S7: a summary written with an unticked branch does not carry that branch out (health 1.0, P2-1).</summary>
+    [Fact]
+    public async Task A_summary_with_branches_does_not_carry_an_unticked_branch()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (root, answer) = await h.RootWithAnswerAsync("The root question?");
+        var shared = await h.BranchAsync(root, answer, "root");
+        await h.AskAsync(shared, "The shared branch question?");
+        var unticked = await h.BranchAsync(root, answer, "question");
+        await h.AskAsync(unticked, "PLANTEDUNTICKED question?", "PLANTEDUNTICKED answer");
+
+        h.Client.Knowledge.Replies.Enqueue("Title: The whole exploration\nShort name: PLANTEDNAME\n\nThe private branch found PLANTEDFROMBRANCH.");
+        var outcome = await h.SummaryService.SummarizeAsync(root, SummaryScope.WithBranches, Ct);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        await ChatHarness.UntilAsync(async () =>
+            await h.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed } s && s.Id == outcome.Task);
+
+        // The summary was written from the unticked branch and covers it.
+        Assert.Contains("PLANTEDUNTICKED question?", h.Client.Requests.Single(FakeChatClient.IsKnowledgeSummary).Turns[^1].Content, StringComparison.Ordinal);
+        var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        Assert.Contains((await h.SummaryService.GetAsync(node, Ct))!.Current.Branches, b => b.Conversation == unticked);
+
+        var source = await Shares(h).ReadAsync(h.Workspace, Ct);
+
+        // Control: with every branch ticked, the summary leaves.
+        var whole = await Contents(h).BuildAsync("T", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), Now, "1.0.0", Ct);
+        await Shares(h).SaveAsync(whole, new ExportDestination("share.html", Target, null), Ct);
+        Assert.Contains("PLANTEDFROMBRANCH", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Target, Ct)), StringComparison.Ordinal);
+        Assert.Equal("PLANTEDNAME", whole.Conversations.Single(c => c.Id == root).Name);
+
+        // With the branch unticked, the summary's title, body and short name stay home, and the dialog is told which summary
+        // that is. The conversation goes by its own title, or none (requirements §10.7), with content and without.
+        var selection = ShareSelection.Exploration(source.Parents, root).Untick(unticked);
+        var document = await Contents(h).BuildAsync("T", h.Workspace, source, selection, Now, "1.0.0", Ct);
+        await Shares(h).SaveAsync(document, new ExportDestination("share.html", Target, null), Ct);
+        var html = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Target, Ct));
+        Assert.DoesNotContain("PLANTEDUNTICKED", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("PLANTEDFROMBRANCH", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("PLANTEDNAME", html, StringComparison.Ordinal);
+        Assert.Equal([root], document.SummariesLeftOut);
+        var title = (await h.Store.GetAsync(root, Ct))!.Title;
+        Assert.NotEqual("PLANTEDNAME", title);
+        Assert.Equal(title, document.Conversations.Single(c => c.Id == root).Name);
+        Assert.Equal(title, ExchangeDocument.Structure("T", source, selection, Now, "1.0.0").Conversations.Single(c => c.Id == root).Name);
     }
 
     public void Dispose()

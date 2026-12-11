@@ -4,8 +4,9 @@ namespace Mindweave.Testing;
 
 /// <summary>
 /// How much longer a perceptible class (<see cref="PerfCase"/>) is allowed on this machine. The classes are what a person
-/// notices on the development machines; on a CI runner each is three times as long, a coarse guard only, since the
-/// baseline of the runner's own machine is the real check there (D-051, docs/design/testing.md "Performance").
+/// notices on the development machines; on a CI runner each is three times as long, a coarse guard only. CI has no
+/// baseline (its hardware changes from run to run); the 25% comparison runs on the development Mac (D-051,
+/// docs/design/testing.md "Performance").
 /// <c>MINDWEAVE_PERF_BUDGET_SCALE</c> (a whole number, 1 or more) sets the factor anywhere.
 /// </summary>
 public static class PerfBudget

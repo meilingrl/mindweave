@@ -29,8 +29,9 @@ public static class SummaryRules
     public static readonly TextLimit ShortTitleLimit = new(MaxShortTitleLength, 4);
 
     /// <summary>
-    /// Splits generated output into title, optional short title and body: the first non-empty line, with an optional
-    /// "标题：" or "Title:" prefix and Markdown heading marks removed, is the title; a following "短名：" or "Short name:" line,
+    /// Splits generated output into title, optional short title and body: the first non-empty line, without the label,
+    /// heading marks and wrappers a model writes around it (<see cref="ConversationRules.BareTitle"/>, shared with
+    /// conversation titles), is the title; a following "短名：" or "Short name:" line,
     /// if any, is the network label; the rest is the body. Null when title or body is empty. English markers are matched
     /// in any case (docs/design/bilingual-ui.md §5: the output is read whichever language the prompt was in).
     /// </summary>
@@ -44,7 +45,7 @@ public static class SummaryRules
             return null;
         }
 
-        var title = Clean(StripPrefix(lines[first].Trim().TrimStart('#').Trim(), "标题：", "标题:", "Title:", "Title："));
+        var title = ConversationRules.BareTitle(lines[first]);
         var rest = first + 1;
         string? shortTitle = null;
         var next = Array.FindIndex(lines, rest, l => l.Trim().Length > 0);
@@ -199,14 +200,23 @@ public static class SummaryRules
     public static SummaryMarkers Markers(SummaryNode node, int currentToSeq, SummaryReadState? currentRead, int? lastFinishedSeq, bool laterInBranches = false)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(currentRead is not { IsRead: true }, node.Pending is not null, laterInBranches || (lastFinishedSeq is { } last && last > currentToSeq));
+        return new(currentRead is not { IsRead: true }, node.Pending is not null, HasLaterContent(currentToSeq, lastFinishedSeq, laterInBranches));
     }
 
     /// <summary>
+    /// Whether a version ending at <paramref name="toSeq"/> misses later content: a finished message of the conversation that
+    /// stands (§6.2: not a question taken back nor an attempt at one) after it or, for a version with branches,
+    /// <paramref name="laterInBranches"/> (§10.10.6). The node's mark asks this of the current version (requirements §7.1);
+    /// the summary page's note asks it of the version on screen.
+    /// </summary>
+    public static bool HasLaterContent(int toSeq, int? lastFinishedSeq, bool laterInBranches) =>
+        laterInBranches || (lastFinishedSeq is { } last && last > toSeq);
+
+    /// <summary>
     /// Whether a version with branches has later content in them (requirements §10.10.6): a covered branch that still exists
-    /// has a finished message after its fixed range, or a conversation that is not covered now hangs under the summarized
+    /// has a finished message that stands after its fixed range, or a conversation that is not covered now hangs under the summarized
     /// conversation or a covered branch. <paramref name="lastFinished"/> gives each existing covered branch's last finished
-    /// message (absent when it has none); <paramref name="uncoveredChildren"/> counts the visible branches of the covered
+    /// message that stands (absent when it has none); <paramref name="uncoveredChildren"/> counts the visible branches of the covered
     /// conversations that the version does not cover. False for a version of the conversation alone.
     /// </summary>
     public static bool LaterInBranches(IReadOnlyList<SummaryCoveredBranch> covered, IReadOnlyDictionary<ConversationId, int> lastFinished, int uncoveredChildren)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Mindweave.Application.Summaries;
 using Mindweave.Core.Summaries;
 using static Mindweave.Application.Languages.Bilingual;
 
@@ -8,7 +9,30 @@ namespace Mindweave.Application.Export;
 /// <summary>The optional source note of an exported version: where it came from, without any internal identity.</summary>
 /// <param name="CoveredMessages">How many messages of the source conversation the version covers, counted from 1.</param>
 /// <param name="CreatedAt">When the version was created, in the time zone it is to be shown in.</param>
-public sealed record ExportSource(string ConversationName, int CoveredMessages, int VersionSeq, SummaryOrigin Origin, DateTimeOffset CreatedAt);
+/// <param name="Branches">The branches the version covers with its conversation (§10.10.6), as counts; null for a version of the conversation alone.</param>
+/// <param name="FromContextSummaries">The conversation's earlier messages reached the model as context summaries (health check P5-1).</param>
+public sealed record ExportSource(
+    string ConversationName,
+    int CoveredMessages,
+    int VersionSeq,
+    SummaryOrigin Origin,
+    DateTimeOffset CreatedAt,
+    ExportBranches? Branches = null,
+    bool FromContextSummaries = false);
+
+/// <summary>
+/// The covered branches of an exported version as the app's label counts them: how many, how many went to the model as
+/// their summary or recap, and how many were deleted since. Counts only, so no branch's identity reaches the file.
+/// </summary>
+public sealed record ExportBranches(int Count, int Shortened, int Deleted)
+{
+    /// <summary>The counts of a version's covered branches; null when it covers none.</summary>
+    public static ExportBranches? Of(IReadOnlyList<SummaryCoveredBranch> branches)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+        return branches.Count == 0 ? null : new(branches.Count, branches.Count(b => b.Shortened), branches.Count(b => b.Deleted));
+    }
+}
 
 /// <summary>
 /// What goes into an exported file: a format of its own, never a stored record (E5's rule for anything leaving the
@@ -49,20 +73,27 @@ public static class SummaryMarkdown
         return text.ToString();
     }
 
-    /// <summary>The source note, in the interface language at the time of the export.</summary>
+    /// <summary>
+    /// The source note, in the interface language at the time of the export. Its coverage says what the version's label
+    /// in the app says (health check 1.0 P9-2): the branches it covers and whether earlier messages were read as context
+    /// summaries, in the words the label takes from the same place (<see cref="SummaryCoverageWords"/>).
+    /// </summary>
     private static string SourceLine(ExportSource source)
     {
         var name = Plain(source.ConversationName);
         var edited = source.Origin == SummaryOrigin.Edited;
+        var coverage = (source.Branches is { } branches ? " · " + SummaryCoverageWords.CoveredBranches(branches.Count, branches.Shortened, branches.Deleted) : string.Empty)
+            + (source.FromContextSummaries ? " · " + SummaryCoverageWords.FromContextSummaries : string.Empty);
         return T(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Source conversation: {name} · covers up to message {source.CoveredMessages} · version {source.VersionSeq} ({(edited ? "edited" : "generated")}) · created {source.CreatedAt:yyyy-MM-dd HH:mm} · exported from Mindweave"),
+                $"Source conversation: {name} · covers up to message {source.CoveredMessages}{coverage} · version {source.VersionSeq} ({(edited ? "edited" : "generated")}) · created {source.CreatedAt:yyyy-MM-dd HH:mm} · exported from Mindweave"),
             string.Format(
                 CultureInfo.InvariantCulture,
-                "来源会话：{0} · 覆盖到第 {1} 条消息 · 第 {2} 版（{3}） · 创建于 {4:yyyy-MM-dd HH:mm} · 导出自 Mindweave",
+                "来源会话：{0} · 覆盖到第 {1} 条消息{2} · 第 {3} 版（{4}） · 创建于 {5:yyyy-MM-dd HH:mm} · 导出自 Mindweave",
                 name,
                 source.CoveredMessages,
+                coverage,
                 source.VersionSeq,
                 edited ? "手改" : "生成",
                 source.CreatedAt));

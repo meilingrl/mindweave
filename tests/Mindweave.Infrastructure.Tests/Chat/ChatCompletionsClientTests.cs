@@ -40,6 +40,54 @@ public class ChatCompletionsClientTests
         Assert.Equal("user", body["messages"]![0]!["role"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// Local finding 1 (2026-12-10): a local reasoning model spent background requests' whole limits on reasoning. llama.cpp
+    /// reads <c>chat_template_kwargs</c> per request and Qwen's template then skips reasoning; LM Studio and Ollama take the
+    /// field and ignore it. Only background work to a server on this computer carries it; one that refuses it is asked again
+    /// without it.
+    /// </summary>
+    [Fact]
+    public async Task Background_work_to_a_server_on_this_computer_asks_it_not_to_reason()
+    {
+        var handler = new FakeHandler(request => request.RequestUri!.Port == 9000 && request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Extra inputs are not permitted: chat_template_kwargs\"}}") }
+            : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        var local = Model with { BaseUrl = "http://127.0.0.1:8080/v1" };
+        ChatTurn[] turns = [new(ChatRole.System, "Give the conversation below a short title."), new(ChatRole.User, "hi")];
+
+        await CollectRequest(client, new ChatRequest(local, turns) { ForBackgroundWork = true });
+        await CollectRequest(client, new ChatRequest(local, turns));
+        await CollectRequest(client, new ChatRequest(Model, turns) { ForBackgroundWork = true });
+        var strict = await CollectRequest(client, new ChatRequest(Model with { BaseUrl = "http://localhost:9000/v1" }, turns) { ForBackgroundWork = true });
+
+        var kwargs = handler.Requests.Select(r => JsonNode.Parse(r.Body)!["chat_template_kwargs"]?.ToJsonString() ?? "none").ToArray();
+        Assert.Equal(["{\"enable_thinking\":false}", "none", "none", "{\"enable_thinking\":false}", "none"], kwargs);
+        Assert.Equal("好", Assert.Single(strict.OfType<ChatStreamEvent.TextDelta>()).Text);
+    }
+
+    /// <summary>
+    /// A local relay may refuse the field without naming it, or turn the refusal into a server error (review of V05,
+    /// 2026-12-11): every background request to it then failed, compression and so the answer too. A refusal that is not
+    /// about the key, the quota, the model or the context's length is asked again without the field, and once that is
+    /// answered, the address is not sent the field again.
+    /// </summary>
+    [Fact]
+    public async Task A_local_server_that_refuses_the_field_in_any_words_is_asked_without_it_from_then_on()
+    {
+        var handler = new FakeHandler(request => request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("{\"error\":{\"message\":\"upstream request failed\"}}") }
+            : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
+        var relay = new ChatRequest(Model with { BaseUrl = "http://127.0.0.1:4000/v1" }, [new(ChatRole.User, "hi")]) { ForBackgroundWork = true };
+
+        var first = await CollectRequest(client, relay);
+        var second = await CollectRequest(client, relay);
+
+        Assert.Equal(["field", "none", "none"], handler.Requests.Select(r => JsonNode.Parse(r.Body)!["chat_template_kwargs"] is null ? "none" : "field"));
+        Assert.Equal(["好", "好"], first.Concat(second).OfType<ChatStreamEvent.TextDelta>().Select(e => e.Text));
+    }
+
     [Fact]
     public async Task Reasoning_is_passed_on_as_its_length_only_and_never_as_text()
     {
@@ -198,6 +246,45 @@ public class ChatCompletionsClientTests
         var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
 
         Assert.Equal(kind, error.Kind);
+    }
+
+    /// <summary>
+    /// Real-service check F3 (2026-12-08): DeepSeek and GLM refuse an unknown model with HTTP 400 and no model_not_found
+    /// code; their text says so. The messages are as recorded; the codes around them are what each service sends for any
+    /// refused request. OpenRouter (a preset) and Mistral (through Custom) word it their own way. A dot inside a model's name
+    /// does not end the sentence. A model's missing feature, or a missing tool the model called, is not a missing model, and
+    /// the service's own context-limit code wins over a guess from the text.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"error\":{\"message\":\"The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed mindweave-no-such-model.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"code\":\"1211\",\"message\":\"模型不存在，请检查模型代码。\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"模型 glm-x 不存在\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"The model `glm-5.3x` does not exist.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"openai/gpt-9.1 is not a valid model ID\",\"code\":400}}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"object\":\"error\",\"message\":\"Invalid model: mistral-large-x\",\"type\":\"invalid_model\",\"param\":null,\"code\":\"1500\"}", GenerationErrorKind.ModelNotFound)]
+    [InlineData("{\"error\":{\"message\":\"This model does not support image input.\",\"type\":\"invalid_request_error\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"The function called by the model was not found in tools\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"模型调用的工具不存在\"}}", GenerationErrorKind.InvalidResponse)]
+    [InlineData("{\"error\":{\"message\":\"Your prompt is too long for this model: the request mentions a model that was not found in the cache\",\"code\":\"context_length_exceeded\"}}", GenerationErrorKind.ContextTooLong)]
+    public async Task A_refusal_whose_text_says_the_model_does_not_exist_is_model_not_found(string body, GenerationErrorKind kind)
+    {
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(body) })));
+
+        Assert.Equal(kind, error.Kind);
+    }
+
+    /// <summary>
+    /// As for the context limit, only the part of a refusal that is shown is read for a missing model: a validation error that
+    /// echoes a long input mentioning one is not.
+    /// </summary>
+    [Fact]
+    public async Task Only_the_shown_part_of_a_refusal_says_the_model_does_not_exist()
+    {
+        var body = $"{{\"detail\":[{{\"msg\":\"Input should be a valid list\",\"input\":\"{new string('x', 700)} my build says the model was not found\"}}]}}";
+
+        var error = await Assert.ThrowsAsync<ChatClientException>(() => Collect(Client(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(body) })));
+
+        Assert.Equal(GenerationErrorKind.InvalidResponse, error.Kind);
     }
 
     /// <summary>Low finding ai-client-10: an error sent after a success status keeps what its code says.</summary>

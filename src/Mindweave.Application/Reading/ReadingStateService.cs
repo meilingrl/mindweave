@@ -256,6 +256,59 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
     }
 
     /// <summary>
+    /// The drafts held in memory let go of the quotes whose picture went with a deleted workspace (<paramref name="gone"/> says
+    /// which of the pictures they quote are gone), so a page opened later does not show one. Their stored rows went with the
+    /// picture; a draft that changes is written again as it is now. Called after a delete that has already happened, so a failed
+    /// look is logged and the drafts stay as they are: Send refuses a picture that is gone.
+    /// </summary>
+    public async Task ForgetGonePicturesAsync(Func<IEnumerable<QuotePicture?>, CancellationToken, Task<IReadOnlySet<Core.Resources.ResourceId>>> gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        List<QuotePicture?> held;
+        lock (_gate)
+        {
+            held = [.. _draftQuotes.Values.SelectMany(quotes => quotes).Select(q => q.Picture).OfType<QuotePicture>()];
+        }
+
+        if (held.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlySet<Core.Resources.ResourceId> resources;
+        try
+        {
+            resources = await gone(held, CancellationToken.None).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Called after a delete that has already happened; see summary.
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            LogGonePicturesNotForgotten(_logger, failure);
+            return;
+        }
+
+        if (resources.Count == 0)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            foreach (var (key, quotes) in _draftQuotes.ToList())
+            {
+                if (quotes.Any(q => q.Picture is { } p && resources.Contains(p.Resource)))
+                {
+                    _draftQuotes[key] = [.. quotes.Where(q => q.Picture is not { } p || !resources.Contains(p.Resource)).Select((q, i) => q with { Number = i + 1 })];
+                    _dirtyDraftQuotes.Add(key);
+                }
+            }
+        }
+
+        ScheduleSave();
+    }
+
+    /// <summary>
     /// Conversations that are new here, under identities that may have been deleted before (import brings them back): nothing
     /// kept in memory for the old ones may show in them.
     /// </summary>
@@ -407,6 +460,9 @@ public sealed partial class ReadingStateService : IReadingState, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "New-exploration draft of workspace {Workspace} could not be read or saved")]
     private static partial void LogNewDraftFailed(ILogger logger, Exception exception, Core.Workspaces.WorkspaceId workspace);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The drafts' quotes could not be checked for pictures that are gone; they stay as they were")]
+    private static partial void LogGonePicturesNotForgotten(ILogger logger, Exception failure);
 
     private void ScheduleSave()
     {

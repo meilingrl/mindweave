@@ -41,6 +41,49 @@ public sealed class PendingQuoteTests
     }
 
     [Fact]
+    public async Task A_quote_or_note_over_the_limit_is_not_kept_cut_as_if_it_were_whole()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var quotes = h.Get<PendingQuotes>();
+        var text = new string('x', QuoteBlock.MaxText) + "THE END";
+        var note = new string('n', QuoteBlock.MaxNote) + "NOTE END";
+
+        Assert.Equal(PendingQuoteOutcome.Cut, await quotes.AddAsync(text, Safari, note, Ct));
+
+        var kept = Assert.Single(quotes.Quotes);
+        Assert.StartsWith(text[..(QuoteBlock.MaxText - 100)], kept.Text, StringComparison.Ordinal);
+        Assert.StartsWith(note[..(QuoteBlock.MaxNote - 100)], kept.Note, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A cut text or note ends with a line saying it was cut, within its limit, so the user and the model both see that only the
+    /// first part is there.
+    /// </summary>
+    [Fact]
+    public async Task A_quote_or_note_cut_at_its_limit_ends_with_a_line_saying_so_which_reaches_the_model()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var quotes = h.Get<PendingQuotes>();
+        const string Line = "【已截断：只保留了前一部分。】";
+
+        Assert.Equal(PendingQuoteOutcome.Cut, await quotes.AddAsync(new string('x', 20_007), Safari, new string('n', 2_100), Ct));
+
+        var kept = Assert.Single(quotes.Quotes);
+        Assert.EndsWith("x\n" + Line, kept.Text, StringComparison.Ordinal);
+        Assert.EndsWith("n\n" + Line, kept.Note, StringComparison.Ordinal);
+        Assert.InRange(kept.Text.Length, QuoteBlock.MaxText - 100, QuoteBlock.MaxText);
+        Assert.InRange(kept.Note!.Length, QuoteBlock.MaxNote - 100, QuoteBlock.MaxNote);
+
+        // The composer takes it as it is (nothing over a limit), and the model gets both lines with the quote.
+        h.Client.Reply("Only the first part.");
+        var sent = await h.Conversations.StartAsync(h.Workspace, new Question("What is [1]?") { Quotes = quotes.Quotes }, Ct);
+        Assert.True(sent.Accepted, sent.Rejection?.ToString());
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        var turn = FakeChatClient.Dialogue(h.Client.Requests.Where(FakeChatClient.IsAnswer).Last())[^1].Content;
+        Assert.Equal(2, turn.Split(Line).Length - 1);
+    }
+
+    [Fact]
     public async Task Waiting_quotes_and_a_composers_quotes_share_the_table_without_touching_each_other()
     {
         await using var h = await ChatHarness.StartAsync();

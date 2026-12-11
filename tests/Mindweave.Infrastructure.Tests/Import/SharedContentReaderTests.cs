@@ -33,7 +33,7 @@ public sealed class SharedContentReaderTests : IDisposable
 
     private static readonly ExchangeMessage Earlier = SharedParts.Answer(1, "Earlier.", MessageState.Failed) with { Id = Id(3), ReplacedBy = Told.Id };
 
-    private static readonly ExchangeConversation Root = SharedParts.Conversation(null, "Trains", null, Asked, Earlier, Told).With(SharedParts.Summary("Trains", 7));
+    private static readonly ExchangeConversation Root = SharedParts.Conversation(null, "Trains", null, Asked, Earlier, Told).With(SharedParts.Summary("Trains", 3));
     private static readonly ExchangeConversation Branch = SharedParts.Conversation(Root, null, new(Earlier.Id, "Earlier", new(0, 12), new(1, "livemarkdown-2.5.1/cjk-emphasis-1", "{\"v\":1}")), SharedParts.Question(0, "Branch?"), SharedParts.Answer(1, "Yes.", MessageState.Stopped));
     private static readonly ExchangeConversation Continued = SharedParts.Conversation(Root, "Mine", new(Told.Id, null, null, null), SharedParts.Question(0, "More?"));
     private static readonly ExchangeConversation Empty = SharedParts.Conversation(Branch, "Empty", null);
@@ -71,8 +71,7 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"seq\":3", "\"seq\":-3" },
         { "\"seq\":3", "\"seq\":2147483647" },
         { "\"seq\":3", "\"seq\":\"3\"" },
-        { "\"role\":\"answer\"", "\"role\":\"system\"" },
-        { "\"state\":\"interrupted\"", "\"state\":\"streaming\"" },
+        { "\"role\":\"answer\"", "\"role\":\"Answer\"" },
         { "\"state\":\"interrupted\"", "\"state\":\"cancelled\"" },
         { "\"state\":\"failed\"", "\"state\":null" },
         { "\"text\":\"So [1][2].\"", "\"text\":\" \"" },
@@ -84,7 +83,6 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"number\":1", "\"number\":0" },
         { "\"number\":1", "\"number\":1000" },
         { "\"number\":1", "\"number\":2" },
-        { "\"kind\":\"web\"", "\"kind\":\"file\"" },
         { "\"url\":\"https:", "\"url\":\"file:" },
         { "\"url\":\"https:", "\"url\":\"javascript:" },
         { "\"url\":\"https://example.org/a", "\"url\":\"a" },
@@ -96,8 +94,8 @@ public sealed class SharedContentReaderTests : IDisposable
         { "\"quote\":\"Earlier\"", "\"quote\":7" },
         { "\"offset\":12", "\"offset\":-1" },
         { "\"block\":0", "\"block\":\"0\"" },
-        { "\"to_seq\":7", "\"to_seq\":-1" },
-        { "\"to_seq\":7", "\"upto\":7" },
+        { "\"to_seq\":3", "\"to_seq\":-1" },
+        { "\"to_seq\":3", "\"upto\":3" },
         { "\"body\":\"The text of Trains\"", "\"body\":\"\"" },
         { "\"title\":\"Trains\"", "\"title\":\"\\u0007\"" },
         { "\"note\":\"关联\"", "\"note\":\"more than sixteen characters\"" },
@@ -109,6 +107,22 @@ public sealed class SharedContentReaderTests : IDisposable
     public async Task Damaged_contents_are_refused(string was, string becomes)
     {
         Assert.Equal(ImportRefusal.Damaged, (await ReadAsync(Changed(was, becomes))).Refusal);
+    }
+
+    /// <summary>
+    /// Health 1.0 P2-3: a newer Mindweave may add a name within the format's version (architecture §16.2), so a kind of
+    /// document, a role, a state or a kind of citation this version does not know comes from a newer Mindweave, not from damage.
+    /// A name the format has for another place stays damage (a cancelled answer, in <see cref="Damage"/>), and so does a string
+    /// no writer makes a name of (a role in capitals).
+    /// </summary>
+    [Theory]
+    [InlineData("\"kind\":\"content\"", "\"kind\":\"later\"")]
+    [InlineData("\"role\":\"answer\"", "\"role\":\"later\"")]
+    [InlineData("\"state\":\"interrupted\"", "\"state\":\"later\"")]
+    [InlineData("\"kind\":\"web\"", "\"kind\":\"later\"")]
+    public async Task A_name_this_version_does_not_know_is_from_a_newer_format(string was, string becomes)
+    {
+        Assert.Equal(ImportRefusal.NewerFormat, (await ReadAsync(Changed(was, becomes))).Refusal);
     }
 
     [Fact]
@@ -126,6 +140,25 @@ public sealed class SharedContentReaderTests : IDisposable
         {
             Assert.Equal(ImportRefusal.Damaged, (await ReadAsync(SharePage.Format(document, new PlainMarkdown()))).Refusal);
         }
+    }
+
+    /// <summary>
+    /// Versions 0.7.5 to 0.9.1 wrote a quote's passage anchor whole, however long; the writer now leaves one over the limit out
+    /// (health 1.0 P2-2). A share made by them is read: the quote keeps its text and its answer, without the anchor. The manual
+    /// backup reads a quote's passage through the same <c>ExchangeJson</c> code, so this test stands for both readers. A
+    /// branch's anchor keeps the limit (<see cref="What_is_over_the_apps_limits_is_damaged"/>).
+    /// </summary>
+    [Fact]
+    public async Task A_quote_whose_anchor_is_over_the_limit_is_read_without_it()
+    {
+        var quote = new QuoteBlock(1, "So", null) { Passage = new QuotedPassage(Told.Id, 0, "the-quoted-anchor", 1, "p") };
+        var html = SharePage.Format(SharedParts.Document(Root.And(SharedParts.Question(4, "Why [1]?") with { Quotes = [quote] })), new PlainMarkdown());
+        Assert.Contains("\"data\":\"the-quoted-anchor\"", html, StringComparison.Ordinal);
+
+        var read = await ReadAsync(html.Replace("the-quoted-anchor", new string('1', BranchRules.MaxAnchorLength + 1), StringComparison.Ordinal));
+
+        Assert.True(read.Refusal is null, $"{read.Refusal}: {read.Reason}");
+        Assert.Equal(quote with { Passage = quote.Passage with { AnchorJson = "" } }, read.Document!.Conversations[0].Content!.Messages[^1].Quotes.Single());
     }
 
     /// <summary>Counts of nothing are no counts: there is no line to show.</summary>

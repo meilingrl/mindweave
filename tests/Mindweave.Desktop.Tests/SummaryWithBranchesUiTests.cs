@@ -115,6 +115,52 @@ public class SummaryWithBranchesUiTests
     }
 
     /// <summary>
+    /// P9-4: the note on later content is about the version on screen. A candidate with branches that covers everything has
+    /// none, though the current version of the conversation alone misses the new answer; once the candidate is adopted, the
+    /// older version opened from the history has it, in the wording for a version of the conversation alone.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_candidate_that_covers_everything_is_not_said_to_miss_later_content()
+    {
+        CurrentLanguage.Set(UiLanguage.Chinese);
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var root = await WithBranchAsync(app, await app.StartWithConversationAsync(waitForTitle: true));
+        await root.Summary.SummarizeCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => root.Summary.HasSummary && root.Summary.RunningSummary is null);
+        await AskAsync(root, "后来呢？");
+        await root.Summary.SummarizeWithBranchesCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => root.Summary.SummaryMarkersText?.Contains(UiText.MarkerCandidate, StringComparison.Ordinal) == true);
+        var summary = await OpenSummaryAsync(app, root);
+        await UiWait.UntilAsync(() => summary.HasCandidate);
+        window.UpdateLayout();
+        var view = window.GetVisualDescendants().OfType<SummaryView>().Single();
+        Assert.True(Find<TextBlock>(view, "LaterContentNote").IsEffectivelyVisible, "precondition: the current version misses the new answer");
+        var older = summary.Shown!.Id;
+
+        summary.ShowCandidateCommand.Execute(null);
+        window.UpdateLayout();
+        var detail = (await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<Application.Summaries.SummaryService>(app.Services).GetAsync(summary.Node, CancellationToken.None))!;
+        Assert.True(summary.ShownIsCandidate);
+        Assert.True(summary.Shown!.CoversBranches);
+        Assert.Equal(detail.LastFinishedSeq, summary.Shown.ToSeq); // the candidate covers everything
+        var note = Find<TextBlock>(view, "LaterContentNote");
+        Assert.False(note.IsEffectivelyVisible, $"note under the candidate: {note.Text}");
+        Assert.True(Find<Control>(view, "LaterBadge").IsEffectivelyVisible, "the badge is the node's mark (§7.1)");
+
+        // Adopted, the current version is up to date; the older one opened from the history still misses the new answer.
+        await summary.AdoptCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => !summary.HasCandidate && summary.ShownIsCurrent && !summary.HasLaterContent);
+        summary.ShowVersionCommand.Execute(older);
+        window.UpdateLayout();
+        Assert.False(summary.ShownIsCurrent);
+        Assert.True(note.IsEffectivelyVisible, "the older version misses the new answer");
+        Assert.Equal(UiText.LaterContentNote, note.Text);
+        window.Close();
+    }
+
+    /// <summary>
     /// The conversation page's summary entry follows its summary's branches at any depth: a finished answer in a covered
     /// branch of a branch, which the page does not show, still turns on “有后续” there.
     /// </summary>
@@ -167,7 +213,8 @@ public class SummaryWithBranchesUiTests
 
     /// <summary>
     /// For looking at (MINDWEAVE_SCREENSHOT_DIR, <c>--filter FullyQualifiedName~SummaryWithBranchesUiTests.Gallery</c>): the
-    /// scope menu on the conversation page, and the summary page with a version that covers branches, the history opened.
+    /// scope menu on the conversation page, the summary page with a version that covers branches, the history opened, and
+    /// a candidate that covers the newer content on screen.
     /// </summary>
     [AvaloniaTheory]
     [Trait("Category", "Gallery")]
@@ -202,6 +249,16 @@ public class SummaryWithBranchesUiTests
             history.IsExpanded = true;
             window.UpdateLayout();
             Screenshots.Capture(window, $"summary-with-branches-page-{suffix}");
+
+            // A candidate that covers the new answer: the node's badge stays, the note under the candidate does not (P9-4).
+            root = await OpenAsync(app, root.Id);
+            await root.Summary.SummarizeWithBranchesCommand.ExecuteAsync(null);
+            await UiWait.UntilAsync(() => root.Summary.SummaryMarkersText?.Contains(UiText.MarkerCandidate, StringComparison.Ordinal) == true);
+            var summary = await OpenSummaryAsync(app, root);
+            await UiWait.UntilAsync(() => summary.HasCandidate);
+            summary.ShowCandidateCommand.Execute(null);
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"summary-with-branches-candidate-{suffix}");
             window.Close();
         }
         finally

@@ -78,7 +78,8 @@ public interface IMcpConnections
 
     Task StopAsync(string serverId);
 
-    Task RemoveAsync(string serverId, CancellationToken cancellationToken);
+    /// <summary>Stops and removes a server; returns whether the system's key store kept its secrets (see <see cref="IMcpServers.RemoveAsync"/>).</summary>
+    Task<bool> RemoveAsync(string serverId, CancellationToken cancellationToken);
 
     /// <summary>A server's status changed (raised on any thread), with its ID.</summary>
     event EventHandler<string>? StatusChanged;
@@ -88,8 +89,9 @@ public interface IMcpConnections
 /// Keeps the connections to third-party servers (architecture §15.14, decision M11): a server is started (or connected to) on
 /// demand, once at a time; when it exits, the next connection waits 1, 2, 4… up to 60 seconds; after five exits within ten
 /// minutes it is not restarted until the user starts it. Every connection is closed when the app quits (the host disposes
-/// this). Its standard error goes to the log without secrets (decision M13); what it logs about a server names neither its
-/// command nor its arguments (requirements §10.8).
+/// this). Its standard error goes to the log without its secrets (decision M13), and its tools' results to the caller without
+/// its stored values (decision M15); what it logs about a server names neither its command nor its arguments (requirements
+/// §10.8).
 /// </summary>
 public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
 {
@@ -164,7 +166,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
     }
 
     /// <summary>移除: stops the server, then removes it with its secrets and working folder (decision M4).</summary>
-    public async Task RemoveAsync(string serverId, CancellationToken cancellationToken)
+    public async Task<bool> RemoveAsync(string serverId, CancellationToken cancellationToken)
     {
         await StopAsync(serverId).ConfigureAwait(false);
         lock (_gate)
@@ -172,13 +174,15 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             _entries.Remove(serverId);
         }
 
-        await _servers.RemoveAsync(serverId, cancellationToken).ConfigureAwait(false);
+        var left = await _servers.RemoveAsync(serverId, cancellationToken).ConfigureAwait(false);
         Raise(serverId);
+        return left;
     }
 
     /// <summary>
     /// Calls an enabled tool (starting the server on demand). Before the call the server's list is compared with the
-    /// definition the user enabled (decision M6); a changed or vanished tool is turned off and the call refused. Throws
+    /// definition the user enabled (decision M6); a changed or vanished tool is turned off and the call refused. The result
+    /// comes back without the server's stored values, an error result too (decision M15). Throws
     /// <see cref="McpServerException"/> (<see cref="McpFailureKind.CallTimeout"/> or <see cref="McpFailureKind.ConnectionLost"/>
     /// once the call went out) or <see cref="ToolFailureException"/> for a changed definition.
     /// </summary>
@@ -342,7 +346,7 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
             IReadOnlyList<McpToolInfo> tools;
             try
             {
-                connection = await _connector.ConnectAsync(launch, limit.Token).ConfigureAwait(false);
+                connection = new Scrubbed(await _connector.ConnectAsync(launch, limit.Token).ConfigureAwait(false), secrets);
                 tools = await connection.ListToolsAsync(limit.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!_shutdown.IsCancellationRequested)
@@ -564,6 +568,27 @@ public sealed partial class McpServerManager : IMcpConnections, IAsyncDisposable
         public McpServerStatus Status() => new(State, Error, [.. StandardError], Connection is null ? null : Tools);
     }
 
+    /// <summary>
+    /// A connection whose tool results come back without the server's stored values (decision M15, requirements §10.4.6 item
+    /// 1): a result is the server's own words, and from here it goes to the model, the stored answer, its result resource, the
+    /// step's error detail and backups. An error result is cleaned the same way, before it becomes the call's failure.
+    /// </summary>
+    private sealed class Scrubbed(IMcpConnection inner, McpServerSecrets secrets) : IMcpConnection
+    {
+        public Task<BilingualText?> Closed => inner.Closed;
+
+        public Task<IReadOnlyList<McpToolInfo>> ListToolsAsync(CancellationToken cancellationToken) => inner.ListToolsAsync(cancellationToken);
+
+        public async Task<McpCallResult> CallToolAsync(string name, JsonElement arguments, CancellationToken cancellationToken) =>
+            secrets.RemoveValues(await inner.CallToolAsync(name, arguments, cancellationToken).ConfigureAwait(false));
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+
+    /// <summary>
+    /// The diagnostic package finds these lines by this shape and leaves their text out, and keeps the note below by its words
+    /// (<see cref="DiagnosticPackageService"/>): a change here is a change there.
+    /// </summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "MCP server {Server} (stderr): {Line}")]
     private static partial void LogStandardError(ILogger logger, string server, string line);
 

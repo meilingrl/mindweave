@@ -12,7 +12,8 @@ namespace Mindweave.Infrastructure.Import;
 
 /// <summary>
 /// Reads the exchange document out of a shared file (architecture §16.4): the bytes of its data block and nothing else. No
-/// part of the page is run or drawn. Fields this version does not know are passed over, as a format version allows.
+/// part of the page is run or drawn. Fields this version does not know are passed over, as a format version allows; a name
+/// the format chooses from that it does not know is a newer Mindweave's (§16.2).
 /// </summary>
 public sealed class SharedFileReader : ISharedFileReader
 {
@@ -69,6 +70,11 @@ public sealed class SharedFileReader : ISharedFileReader
             using var parsed = JsonDocument.Parse(bytes.AsMemory(from, to - from));
             return Read(parsed.RootElement);
         }
+        catch (NewerFormatException ex)
+        {
+            // A name only a newer Mindweave writes (architecture §16.2).
+            return SharedFileReading.Refused(ImportRefusal.NewerFormat, ex.Message);
+        }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
         {
             // A missing field, a value of another type, or text that is no text.
@@ -124,15 +130,10 @@ public sealed class SharedFileReader : ISharedFileReader
             return SharedFileReading.Refused(ImportRefusal.Damaged, "a format version below 1");
         }
 
-        var kind = root.GetProperty("kind").GetString();
-        switch (kind)
+        var kind = Kind(root.GetProperty("kind"));
+        if (kind == ExchangeDocument.DeviceKind)
         {
-            case ExchangeDocument.StructureKind or ExchangeDocument.ContentKind:
-                break;
-            case ExchangeDocument.DeviceKind:
-                return SharedFileReading.Refused(ImportRefusal.DeviceCopy);
-            default:
-                return SharedFileReading.Refused(ImportRefusal.Damaged, "an unknown kind of document");
+            return SharedFileReading.Refused(ImportRefusal.DeviceCopy);
         }
 
         var conversations = root.GetProperty("conversations");
@@ -198,7 +199,7 @@ public sealed class SharedFileReader : ISharedFileReader
             {
                 "question" => MessageRole.User,
                 "answer" => MessageRole.Assistant,
-                _ => throw new FormatException("A message is a question or an answer."),
+                var other => throw Unknown(other, "A message's role this version does not know."),
             },
             Instant(message.GetProperty("at")),
             Text(message.GetProperty("state")) switch
@@ -207,7 +208,8 @@ public sealed class SharedFileReader : ISharedFileReader
                 "stopped" => MessageState.Stopped,
                 "interrupted" => MessageState.Interrupted,
                 "failed" => MessageState.Failed,
-                _ => throw new FormatException("A shared message is finished and has text."),
+                "cancelled" => throw new FormatException("A shared message is finished and has text."),
+                var other => throw Unknown(other, "A message's state this version does not know."),
             },
             Body(message.GetProperty("text")))
         {
@@ -247,7 +249,7 @@ public sealed class SharedFileReader : ISharedFileReader
             "attachment" => CitationKind.Attachment,
             "summary" => CitationKind.Summary,
             "material" => CitationKind.Material,
-            _ => throw new FormatException("A citation is of something else."),
+            var other => throw Unknown(other, "A kind of citation this version does not know."),
         };
         var number = Number(citation.GetProperty("number"));
         return new ExchangeCitation(

@@ -34,6 +34,12 @@
             </Border>
             <TextBlock Name="QuoteBoxRecognized" Classes="quote-text" Text="{Binding RecognizedLine}" MaxLines="4" />
             <TextBlock Name="QuoteBoxPictureSource" Classes="quote-source" Text="{Binding SourceLine}" />
+            <!-- The window in front need not be what the rectangle covers: the user can clear it before keeping. No padding or
+                 border, so the link's text lines up with the source line above it. -->
+            <Button Name="QuoteBoxClearSource" Classes="link caption-link" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
+                    Content="{x:Static t:UiText.ClearPictureSource}" Command="{Binding ClearSourceCommand}"
+                    IsVisible="{Binding CanClearSource}" ToolTip.Tip="{x:Static t:UiText.ClearPictureSourceHint}"
+                    Click="OnClearSource" />
           </StackPanel>
         </Border>
       </StackPanel>
@@ -41,6 +47,8 @@
       <StackPanel Spacing="8" IsVisible="{Binding Keeps}">
         <TextBox Name="QuoteBoxNote" Text="{Binding Note}" PlaceholderText="{x:Static t:UiText.QuoteNotePlaceholder}"
                  AutomationProperties.Name="{x:Static t:UiText.QuoteNotePlaceholder}" TextWrapping="Wrap" MaxHeight="96" />
+        <TextBlock Name="QuoteBoxCut" Classes="warning" TextWrapping="Wrap" FontSize="12" Text="{Binding CutNotice}"
+                   IsVisible="{Binding CutNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="caption" Foreground="{DynamicResource MutedText}" FontSize="11" Text="{x:Static t:UiText.QuoteBoxHint}" />
       </StackPanel>
 

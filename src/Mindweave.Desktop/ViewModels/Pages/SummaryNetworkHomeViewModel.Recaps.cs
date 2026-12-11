@@ -9,12 +9,15 @@ using Mindweave.Desktop.Text;
 
 namespace Mindweave.Desktop.ViewModels.Pages;
 
-/// <summary>A question left open, as the details list it: a click asks it in its conversation; “不感兴趣” (not interested) ends it.</summary>
-public sealed record RecapQuestionItem(OpenQuestionId Id, ConversationId Conversation, string Text)
+/// <summary>
+/// A question left open, as the details list it: a click asks it in its conversation; “不感兴趣” (not interested) ends it.
+/// <paramref name="MayBeAnswered"/>: its recap is older than the conversation (v0.66 §10.10.3).
+/// </summary>
+public sealed record RecapQuestionItem(OpenQuestionId Id, ConversationId Conversation, string Text, bool MayBeAnswered = false)
 {
     public string DismissName => UiText.IgnoreRecommendationName(Text);
 
-    public string AskName => UiText.AskOpenQuestionName(Text);
+    public string AskName => UiText.AskOpenQuestionName(Text, MayBeAnswered);
 
     public OpenQuestion Question => new(Id, Conversation, Text, OpenQuestionState.Open);
 }
@@ -30,6 +33,9 @@ public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<stri
 
     public string QuestionsHeading => UiText.RecapOpenQuestions(Questions.Count);
 
+    /// <summary>The recap is older than the conversation: its questions stay listed, said to be perhaps answered since (v0.66 §10.10.3).</summary>
+    public bool MayBeAnswered => Questions.Any(q => q.MayBeAnswered);
+
     /// <summary>
     /// Says the same as <paramref name="other"/>. A page load that finds the recap unchanged keeps the one shown, so its
     /// buttons are not replaced under the pointer (a second “不感兴趣” pressed just as the page reloaded did nothing).
@@ -40,7 +46,7 @@ public sealed record RecapDetail(ConversationId Conversation, IReadOnlyList<stri
 
     /// <summary>Everything in one line for a screen reader.</summary>
     public string Spoken => string.Join(" ", HasQuestions
-        ? [UiText.RecapHeading, .. KeyPoints, QuestionsHeading, .. Questions.Select(q => q.Text)]
+        ? [UiText.RecapHeading, .. KeyPoints, QuestionsHeading, .. Questions.Select(q => q.Text), .. MayBeAnswered ? [UiText.MayBeAnsweredSinceNote] : (string[])[]]
         : (string[])[UiText.RecapHeading, .. KeyPoints]);
 }
 
@@ -188,8 +194,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         null or RecapRequestProblem.UpToDate => null,
         RecapRequestProblem.NothingToRecap => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: false),
         RecapRequestProblem.NotConfigured => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
-        RecapRequestProblem.Failed when outcome.Error is GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured
-            => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: false, NeedsSettings: true),
+        RecapRequestProblem.Failed => HintNote.Failed(UiText.RecapNotWritten(outcome), outcome.Error),
         _ => new HintNote(UiText.RecapNotWritten(outcome), CanRetry: true, NeedsSettings: false),
     };
 
@@ -305,7 +310,7 @@ public sealed partial class SummaryNetworkHomeViewModel
         var next = recap is null ? null : new RecapDetail(
             conversation,
             recap.KeyPoints,
-            [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, conversation, q.Text))],
+            [.. recap.Questions.Select(q => new RecapQuestionItem(q.Id, conversation, q.Text, q.MayBeAnswered))],
             recap.IsOlder);
         if (next is null || Recap is not { } shown || !shown.SameAs(next))
         {

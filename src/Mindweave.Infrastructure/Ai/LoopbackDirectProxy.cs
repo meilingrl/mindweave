@@ -4,7 +4,8 @@ namespace Mindweave.Infrastructure.Ai;
 
 /// <summary>
 /// The proxy the environment names, except for this machine: a model server on this machine is always reached directly, so
-/// its key and the questions never go to a proxy (requirements §10.11.2, health check P3-5). The MCP transport does the same.
+/// its key and the questions never go to a proxy (requirements §10.11.2, health check P3-5). The MCP connector decides a tool
+/// server's proxy with the same check (P6-2).
 /// A <c>no_proxy</c> list is not enough: it is matched by spelling, and an IPv6 loopback address in it is not honoured.
 /// </summary>
 internal sealed class LoopbackDirectProxy(IWebProxy inner) : IWebProxy

@@ -1,10 +1,12 @@
 using System.IO.Compression;
+using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Export;
 using Mindweave.Application.ManualBackup;
 using Mindweave.Application.Share;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.ManualBackup;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
@@ -41,6 +43,9 @@ internal static class ManualBackupFlow
             return bytes.ToArray();
         });
     }
+
+    /// <summary>One workspace's document as the package at <paramref name="package"/> holds it.</summary>
+    public static string Document(string package, WorkspaceId workspace) => Encoding.UTF8.GetString(Entries(package)[ManualBackupPackage.DocumentEntry(workspace)]);
 
     /// <summary>The app's manual backup import, on the harness's stores.</summary>
     public static ManualBackupImportService Importer(ChatHarness h) =>

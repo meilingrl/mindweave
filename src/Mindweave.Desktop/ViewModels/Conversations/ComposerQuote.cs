@@ -55,7 +55,14 @@ public sealed partial class ComposerQuote : ViewModelBase
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNoteFull))]
     public partial string Note { get; set; }
+
+    /// <summary>
+    /// The note is as long as a quote's note may be. The quote panel's note field takes no more and says so, so a longer paste
+    /// is not cut unsaid; the composer's field takes more, and sending then refuses the question with the reason.
+    /// </summary>
+    public bool IsNoteFull => Note.Length >= QuoteBlock.MaxNote;
 
     /// <summary>For a quote from outside: the application and window it came from.</summary>
     public string? SourceLine => _quote.From is { } from ? IsPicture ? UiText.PictureSourceLine(from) : UiText.QuoteSourceLine(from) : null;

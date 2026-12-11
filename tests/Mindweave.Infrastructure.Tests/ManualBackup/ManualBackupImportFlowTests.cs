@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Import;
 using Mindweave.Application.ManualBackup;
@@ -153,6 +154,37 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     }
 
     /// <summary>
+    /// Review of 2026-12-08, import-0.6.18-7: a version's coverage, and each branch's, never names a message the package does not hold for
+    /// that conversation, here too where the branch gains nothing, so what is asked here later is shown as later content.
+    /// </summary>
+    [Fact]
+    public async Task A_summary_never_covers_past_the_messages_its_file_holds()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (root, answer) = await a.RootWithAnswerAsync("How did trains begin?");
+        var branch = await a.BranchAsync(root, answer, "trains");
+        await a.AskAsync(branch, "Who built the first?");
+        await using var b = await ChatHarness.StartAsync();
+        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "before")), Ct);
+        Assert.True((await a.SummaryService.SummarizeAsync(root, Application.Summaries.SummaryScope.WithBranches, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await a.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
+        var package = await SaveAsync(a, "a");
+        Rewrite(package, ManualBackupPackage.DocumentEntry(a.Workspace), bytes => Edited(bytes, json =>
+        {
+            var version = json["conversations"]!.AsArray().Single(c => c!["summary_history"] is not null)!["summary_history"]!["versions"]![0]!;
+            version["to_seq"] = 1000;
+            version["branches"]![0]!["to_seq"] = 1000;
+        }));
+
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, package), Ct)).Status);
+
+        var arrived = (await b.SummaryService.ForConversationAsync(root, Ct))!;
+        Assert.Equal((1, 1), (arrived.Current.ToSeq, Assert.Single((await b.SummaryService.GetAsync(arrived.Node.Id, Ct))!.Current.Branches).ToSeq));
+        await b.AskAsync(branch, "And then?");
+        Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
+    }
+
+    /// <summary>
     /// A covered branch whose line is joined: the other device asked in it first, so the line is numbered anew. On both
     /// devices the summary then covers the branch up to the message before that earlier question, the summary's row stored
     /// here and the one arriving alike.
@@ -209,6 +241,26 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var arrived = await b.Store.GetMessagesAsync(conversation, Ct);
         Assert.Equal([null, null, at, null], arrived.Select(m => m.TakenBackAt));
         Assert.Equal(Document(first, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
+    }
+
+    /// <summary>
+    /// 新建分支 of a branch with nothing standing leaves from no message and has what the branch has above it (data-model.md);
+    /// it arrives with that context, not as a branch that may use nothing of any ancestor.
+    /// </summary>
+    [Fact]
+    public async Task A_continuation_of_a_branch_with_nothing_standing_arrives_with_its_context()
+    {
+        await using var a = await ChatHarness.StartAsync(model: ToolModel);
+        var (root, answer) = await a.RootWithAnswerAsync("火车是怎么发明的？");
+        var branch = await a.BranchAsync(root, answer, "火车");
+        var child = (await a.Conversations.ContinueInBranchAsync(branch, Ct)).Child;
+        await AskAsync(a, child, "三", "答");
+        var saved = await SaveAsync(a, "a");
+
+        await using var b = await ChatHarness.StartAsync(model: ToolModel);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, saved), Ct)).Status);
+
+        Assert.Equal(await RangesAsync(a, child), await RangesAsync(b, child));
     }
 
     /// <summary>Scenario 6: more questions, a new branch and a new attachment on the first device; a later backup adds only these.</summary>
@@ -405,6 +457,52 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(before, await StateAsync(b));
     }
 
+    /// <summary>
+    /// §6, health 1.0 P2-3: a newer Mindweave may add a block kind or a stored name within the format's version (architecture
+    /// §16.2), so a name this version does not know, wherever the reader meets one, comes from a newer Mindweave and not from
+    /// damage. A name the format has for another place stays damage, and so does a string no writer makes a name of.
+    /// </summary>
+    [Fact]
+    public async Task A_value_from_a_later_version_is_refused_as_a_newer_format()
+    {
+        var made = await MadeFolder.SeedAsync();
+        var package = made.Package;
+        await using var b = await ChatHarness.StartAsync(model: ToolModel);
+        var before = await StateAsync(b);
+
+        var document = ManualBackupPackage.DocumentEntry(made.Workspace);
+        static JsonNode Question(JsonNode json) => json["conversations"]![0]!["messages"]![0]!;
+        static JsonNode Citation(JsonNode json) => json["conversations"]!.AsArray().SelectMany(c => c!["messages"]!.AsArray()).SelectMany(m => m!["blocks"]!.AsArray())
+            .First(b => (string?)b!["type"] == "citation")!;
+        var edits = new (string Name, string Entry, Action<JsonNode> Edit)[]
+        {
+            ("block kind", document, json => Question(json)["blocks"]![0]!["type"] = "later"),
+            ("stored name", document, json => json["resources"]![0]!["origin"] = "later"),
+            ("role", document, json => Question(json)["role"] = "later"),
+            ("state", document, json => Question(json)["state"] = "later"),
+            ("citation kind", document, json => Citation(json)["kind"] = "later"),
+            ("kind of document", document, json => json["kind"] = "later"),
+            ("version of a document", document, json => json["version"] = 2),
+            ("kind in the manifest", ManualBackupPackage.ManifestEntry, json => json["kind"] = "later"),
+            ("kind of a share", document, json => json["kind"] = ExchangeDocument.ContentKind),
+            ("block kind that is no name", document, json => Question(json)["blocks"]![0]!["type"] = ""),
+        };
+        var refused = new List<string>();
+        var reasons = new List<string>();
+        foreach (var (name, entry, edit) in edits)
+        {
+            var path = Copy(package, name.Replace(' ', '-'));
+            Rewrite(path, entry, bytes => Edited(bytes, edit));
+            var read = await Importer(b).ReadAsync(path, Ct);
+            refused.Add($"{name}: {read.Refusal}");
+            reasons.Add($"{name}: {read.Refusal} ({read.Reason})");
+        }
+
+        string[] expected = [.. edits[..^2].Select(e => $"{e.Name}: {ImportRefusal.NewerFormat}"), .. edits[^2..].Select(e => $"{e.Name}: {ImportRefusal.Damaged}")];
+        Assert.True(expected.SequenceEqual(refused), string.Join('\n', reasons));
+        Assert.Equal(before, await StateAsync(b));
+    }
+
     /// <summary>§6: while an answer is being written in a conversation that would gain messages, the import waits; nothing is written.</summary>
     [Fact]
     public async Task An_answer_being_written_where_messages_would_arrive_holds_the_import()
@@ -525,9 +623,6 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         return path;
     }
-
-    /// <summary>One workspace's document as the package holds it.</summary>
-    internal static string Document(string package, WorkspaceId workspace) => Encoding.UTF8.GetString(Entries(package)[ManualBackupPackage.DocumentEntry(workspace)]);
 
     private static List<(string Id, string Name)> Workspaces(string package)
     {

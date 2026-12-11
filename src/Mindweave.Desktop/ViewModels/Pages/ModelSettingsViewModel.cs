@@ -17,10 +17,22 @@ public sealed record CacheLifetimeChoice(CacheLifetime Value)
     public override string ToString() => Name;
 }
 
-/// <summary>One protocol in the picker, with its name.</summary>
-public sealed record ProtocolChoice(ChatProtocol Value)
+/// <summary>
+/// One protocol in the picker, with its name. Messages is not enabled while the connection holds an embedding model
+/// (requirements §10.11.3, item 1: the Messages protocol has no embeddings); <see cref="BlockedReason"/> is its tooltip then.
+/// </summary>
+public sealed partial class ProtocolChoice(ChatProtocol value) : ObservableObject
 {
+    public ChatProtocol Value { get; } = value;
+
     public string Name => UiText.ProtocolName(Value);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BlockedReason))]
+    public partial bool IsEnabled { get; set; } = true;
+
+    /// <summary>Why the protocol is not enabled; null while it is.</summary>
+    public string? BlockedReason => IsEnabled ? null : UiText.MessagesOnEmbeddingConnection;
 
     public override string ToString() => Name;
 }
@@ -57,9 +69,19 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// <summary>The address the fetched models came from; a different host drops them.</summary>
     private string? _modelsFrom;
 
-    public ModelSettingsViewModel(IModelSettings settings)
+    /// <summary>
+    /// For the amount the statement before a move names. Without it (first-run onboarding, where no model for search by
+    /// meaning is chosen yet) a save that moves that model elsewhere turns search by meaning off and says so.
+    /// </summary>
+    private readonly Application.MeaningSearch.IMeaningIndex? _index;
+
+    /// <summary>The address the statement waiting for the user's answer (<see cref="MeaningMoveQuestion"/>) was made for.</summary>
+    private string? _meaningStatedFor;
+
+    public ModelSettingsViewModel(IModelSettings settings, Application.MeaningSearch.IMeaningIndex? index = null)
     {
         _settings = settings;
+        _index = index;
         Loaded = LoadAsync();
     }
 
@@ -118,6 +140,8 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
         RemovalQuestion = null;
+        MeaningMoveQuestion = null;
+        _meaningStatedFor = null;
         Status = null;
         Failure = null;
         DropModels();
@@ -263,7 +287,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         get => Kind == ModelKind.Embedding;
         set
         {
-            if (value)
+            if (value && CanChooseEmbeddingKind)
             {
                 Kind = ModelKind.Embedding;
             }
@@ -272,6 +296,15 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     /// <summary>The kind is chosen for a model being added; a saved model's kind is shown in the list instead.</summary>
     public bool CanChooseKind => !EditsSavedModel;
+
+    /// <summary>
+    /// A connection that speaks Messages has no embeddings (requirements §10.11.3, item 1), so a model added to one is a chat
+    /// model: the embedding kind is not enabled, and choosing Messages for a model being added as one makes it a chat model.
+    /// </summary>
+    public bool CanChooseEmbeddingKind => Protocol != ChatProtocol.Messages;
+
+    /// <summary>The embedding kind's tooltip while it is not enabled; null otherwise.</summary>
+    public string? EmbeddingKindBlockedReason => CanChooseEmbeddingKind ? null : UiText.EmbeddingKindOnMessages;
 
     /// <summary>The answer's settings (context, capabilities, output limit, cache) apply to a chat model only.</summary>
     public bool ShowsChatFields => Kind == ModelKind.Chat;
@@ -288,18 +321,30 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     /// <summary>The protocols a connection can speak, for the picker (requirements §10.11.2, item 1).</summary>
     public IReadOnlyList<ProtocolChoice> Protocols { get; } = [new(ChatProtocol.ChatCompletions), new(ChatProtocol.Messages), new(ChatProtocol.Responses)];
 
+    /// <summary>
+    /// Messages in the picker. It is not enabled while the connection shown holds an embedding model, the model edited or one
+    /// beside it: its models share the protocol, and the Messages protocol has no embeddings (requirements §10.11.3, item 1).
+    /// Neither the picker nor a preset sets it then; a protocol already stored is shown, not rewritten. A connection with chat
+    /// models only, and a model being added as an embedding model on a new connection (<see cref="CanChooseEmbeddingKind"/>),
+    /// are not affected.
+    /// </summary>
+    private ProtocolChoice MessagesChoice => Protocols[1];
+
     /// <summary>The protocol of the connection shown; a preset sets it, and it can be chosen for any address.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedProtocol))]
+    [NotifyPropertyChangedFor(nameof(SelectedProtocol), nameof(CanChooseEmbeddingKind), nameof(EmbeddingKindBlockedReason))]
     public partial ChatProtocol Protocol { get; set; } = ChatProtocol.ChatCompletions;
 
-    /// <summary>The picker's side of <see cref="Protocol"/>.</summary>
+    /// <summary>
+    /// The picker's side of <see cref="Protocol"/>. A protocol that is not enabled is not taken; the picker itself goes back
+    /// to the protocol kept (<c>ModelSettingsForm</c>), since a change notice raised inside the binding's own write is ignored.
+    /// </summary>
     public ProtocolChoice SelectedProtocol
     {
         get => Protocols.First(p => p.Value == Protocol);
         set
         {
-            if (value is not null)
+            if (value is { IsEnabled: true })
             {
                 Protocol = value.Value;
             }
@@ -308,6 +353,11 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     partial void OnProtocolChanged(ChatProtocol value)
     {
+        if (!CanChooseEmbeddingKind && CanChooseKind && Kind == ModelKind.Embedding)
+        {
+            Kind = ModelKind.Chat;
+        }
+
         FillCapabilities();
         OnPropertyChanged(nameof(ShowsCacheLifetime));
     }
@@ -415,8 +465,19 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscoverCommand), nameof(TestCommand), nameof(RemoveKeyCommand), nameof(ConfirmKeyRemovalCommand),
-        nameof(RemoveConnectionCommand), nameof(RemoveModelCommand), nameof(ConfirmRemovalCommand))]
+        nameof(RemoveConnectionCommand), nameof(RemoveModelCommand), nameof(ConfirmRemovalCommand),
+        nameof(SaveKeepingMeaningSearchCommand), nameof(SaveTurningMeaningSearchOffCommand))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// The statement shown before a save that moves the connection of the model for search by meaning to another service
+    /// elsewhere (requirements §10.11.3, item 2): the save waits for the user's answer, keep it on there or turn it off.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingMeaningMove))]
+    public partial string? MeaningMoveQuestion { get; private set; }
+
+    public bool IsConfirmingMeaningMove => MeaningMoveQuestion is not null;
 
     /// <summary>The saved connection names a key (found or not), so 移除密钥 is offered (D2 §2.3).</summary>
     [ObservableProperty]
@@ -448,20 +509,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     {
         IsConfirmingKeyRemoval = false;
         KeyRemovalQuestion = null;
-        KeyRemoval removal;
-        try
-        {
-            removal = Target.ConnectionId is { } connection
-                ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
-                : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
-        }
-        catch (CredentialUnavailableException ex)
-        {
-            // The key and the settings are as they were (D2 §2.6).
-            Report(UiText.ModelKeyRemoveFailed(ex.Message), isError: true);
-            return;
-        }
-
+        // A key store that is locked or does not answer leaves the item for the next cleanup (D2 §2.6); the page says so.
+        var removal = Target.ConnectionId is { } connection
+            ? await _settings.RemoveKeyAsync(connection, stopRequests, CancellationToken.None)
+            : new KeyRemoval(Removed: true, RequestsUsingKey: 0);
         if (!removal.Removed)
         {
             KeyRemovalQuestion = UiText.ModelKeyInUse(removal.RequestsUsingKey);
@@ -470,7 +521,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         }
 
         await LoadAsync();
-        Report(UiText.ModelKeyRemoved, isError: false);
+        Report(removal.KeyLeft ? UiText.ModelKeyLeft : UiText.ModelKeyRemoved, isError: false);
     });
 
     /// <summary>移除连接: asks first, then removes the connection with its models and key (requirements §10.11.2, item 9).</summary>
@@ -509,18 +560,9 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     private Task ConfirmRemovalAsync() => RunAsync(async () =>
     {
         RemovalQuestion = null;
-        ConnectionRemoval removal;
-        try
-        {
-            removal = _removingConnection
-                ? await _settings.RemoveConnectionAsync(Target.ConnectionId!, _stopRequestsOnRemoval, CancellationToken.None)
-                : await _settings.RemoveModelAsync(Target.ModelConfigId!, CancellationToken.None);
-        }
-        catch (CredentialUnavailableException ex)
-        {
-            Report(UiText.ModelKeyRemoveFailed(ex.Message), isError: true);
-            return;
-        }
+        var removal = _removingConnection
+            ? await _settings.RemoveConnectionAsync(Target.ConnectionId!, _stopRequestsOnRemoval, CancellationToken.None)
+            : await _settings.RemoveModelAsync(Target.ModelConfigId!, CancellationToken.None);
 
         switch (removal.Outcome)
         {
@@ -540,18 +582,85 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         // What was shown is gone: the form shows the current model (or a new connection when none is left).
         var connection = _removingConnection;
         await ShowCurrentAsync();
-        Report(connection ? UiText.ConnectionRemoved : UiText.ModelRemoved, isError: false);
+        Report(!connection ? UiText.ModelRemoved : removal.KeyLeft ? UiText.ConnectionRemovedKeyLeft : UiText.ConnectionRemoved, isError: false);
     });
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task SaveAsync() => RunAsync(async () =>
+    {
+        _ = TakeMeaningMoveAnswer();
+        if (await MeaningMoveStatementAsync() is { } statement)
+        {
+            // Nothing is saved until the user answers.
+            MeaningMoveQuestion = statement;
+            return;
+        }
+
+        await SaveFormAsync(meaningSearchStatedFor: null);
+    });
+
+    /// <summary>The user's yes to the statement before the move: saved, and search by meaning goes on at the new address.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task SaveKeepingMeaningSearchAsync() => RunAsync(() => SaveFormAsync(TakeMeaningMoveAnswer()));
+
+    /// <summary>The user's no: saved, and search by meaning is turned off.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task SaveTurningMeaningSearchOffAsync() => RunAsync(() =>
+    {
+        _ = TakeMeaningMoveAnswer();
+        return SaveFormAsync(meaningSearchStatedFor: null);
+    });
+
+    /// <summary>The address the waiting statement was made for; the question closes.</summary>
+    private string? TakeMeaningMoveAnswer()
+    {
+        var stated = _meaningStatedFor;
+        _meaningStatedFor = null;
+        MeaningMoveQuestion = null;
+        return stated;
+    }
+
+    /// <summary>
+    /// The statement of requirements §10.11.3, item 2, when this save would move the connection of the model for search by
+    /// meaning to another service elsewhere (health check P8-3); null otherwise, or when the amount cannot be read: the save
+    /// then turns search by meaning off and says so.
+    /// </summary>
+    private async Task<string?> MeaningMoveStatementAsync()
+    {
+        var baseUrl = ModelSettingsService.NormalizeBaseUrl(BaseUrl);
+        if (_index is null || Target.ConnectionId is not { } connection
+            || await _settings.GetEmbeddingAsync(CancellationToken.None) is not { } embedding
+            || embedding.ConnectionId != connection || !ServiceAddress.MovesElsewhere(embedding.BaseUrl, baseUrl))
+        {
+            return null;
+        }
+
+        long characters;
+        try
+        {
+            characters = await _index.IndexedCharactersAsync(CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Without the amount there is no statement: the save turns search by meaning off and says so.
+        catch (Exception swallowed)
+#pragma warning restore CA1031
+        {
+            Services.DesktopLog.Swallowed(swallowed);
+            return null;
+        }
+
+        _meaningStatedFor = baseUrl;
+        var host = Conversations.ModelPicker.HostOf(baseUrl);
+        return UiText.MeaningSearchMoveConsent(embedding.Model, Name.Trim() is { Length: > 0 } name ? name : new Uri(baseUrl).Host, host, characters);
+    }
+
+    private async Task SaveFormAsync(string? meaningSearchStatedFor)
     {
         var declared = _capabilities
             .With(ModelCapability.ToolCalls, DeclaresToolCalls)
             .With(ModelCapability.ImageInput, DeclaresImageInput);
         var wasCurrent = _saved is not null && EditsSavedModel
                          && (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == Target.ModelConfigId;
-        var saved = await _settings.SaveAsync(
+        var (saved, turnedOff) = await _settings.SaveAsync(
             new ModelSettingsInput(
                 Name,
                 BaseUrl,
@@ -560,16 +669,20 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
                 ParseTokens(ContextWindow, ModelSettingsProblem.InvalidContextWindow),
                 declared,
                 ParseTokens(OutputLimit, ModelSettingsProblem.InvalidOutputLimit))
-            { Protocol = Protocol, CacheLifetime = CacheLifetime, Kind = Kind },
+            { Protocol = Protocol, CacheLifetime = CacheLifetime, Kind = Kind, MeaningSearchStatedFor = meaningSearchStatedFor },
             Target,
             CancellationToken.None);
         _target = ModelTarget.Existing(saved);
         ApiKey = string.Empty;
         await LoadAsync();
         var isCurrent = (await _settings.GetAsync(CancellationToken.None))?.ModelConfigId == saved.ModelConfigId;
-        Report(saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved : isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved, isError: false);
+        Report(
+            turnedOff ? UiText.MeaningSearchTurnedOff(Conversations.ModelPicker.HostOf(saved.BaseUrl))
+            : saved.Kind == ModelKind.Embedding ? UiText.EmbeddingModelSaved
+            : isCurrent || wasCurrent ? UiText.SettingsSaved : UiText.ModelSaved,
+            isError: false);
         Saved?.Invoke(this, EventArgs.Empty);
-    });
+    }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task DiscoverAsync() => RunAsync(async () =>
@@ -675,6 +788,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
     partial void OnBaseUrlChanged(string value)
     {
+        // A statement before a move names the address it was made for.
+        MeaningMoveQuestion = null;
+        _meaningStatedFor = null;
+
         // Models fetched from another host do not belong to this one, however the address changed.
         if (_modelsFrom is not null && !ServiceAddress.SameService(_modelsFrom, value))
         {
@@ -742,7 +859,10 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
         _applyingPreset = true;
         BaseUrl = url;
         _applyingPreset = false;
-        Protocol = value.Protocol;
+        if (Protocols.Single(p => p.Value == value.Protocol).IsEnabled)
+        {
+            Protocol = value.Protocol;
+        }
 
         DropModels();
         if (followsPreset)
@@ -806,6 +926,7 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
 
         var connection = all.Where(m => m.ConnectionId == Target.ConnectionId).ToList();
         _connectionModels = connection.Count;
+        MessagesChoice.IsEnabled = !connection.Any(m => m.Kind == ModelKind.Embedding);
         CanRemoveModel = EditsSavedModel && _connectionModels > 1;
         OnPropertyChanged(nameof(Target));
         OnPropertyChanged(nameof(EditsSavedModel));

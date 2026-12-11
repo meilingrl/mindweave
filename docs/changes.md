@@ -20,6 +20,27 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.14 · 2026-12-12
+
+- Added “复制参数” (Copy arguments) on every third-party tool card: it copies the whole formatted arguments, while the card keeps its 4,000-character cut and says the whole length (requirements v0.77)
+- Added each third-party tool's inputs to Settings; a tool's input schema reaches the model under the server's note, its descriptions and titles cut to 1,000 characters in all (v0.65)
+- Changed sharing: a summary written with an unticked branch stays home (v0.60); a conversation whose summary stays home goes by its own title or "Untitled conversation", and with content the "Not in it" line names it by both names (v0.76); a quote anchor over the readers' limit is left out of shares and manual backups
+- Changed a question taken back: it stops acting in a new branch, the run's scope, search, recaps and a summary's later content (v0.67); an older recap's open questions stay listed with "May have been answered since" (v0.66)
+- Changed background work on a server on this computer: a reasoning model cut off with no text is asked once more with more room and asked not to reason, and any user work for that server cancels such a retry (architecture §6)
+- Changed search: a clear winner by meaning comes before weak keyword matches; the search tools take the user's terms, lone Chinese keywords included; search by meaning offers only embedding models on Chat Completions or Responses connections, and the model form's protocol picker follows (v0.70)
+- Changed fetch_page: an address longer than 4,000 characters is never read and gets no card; the model gets the reason (v0.81)
+- Changed removing a key or a connection: the order stays, and the page says when the system's key store kept the key, which goes at a later cleanup
+- Changed the PDF reader: a paragraph's wrapped lines are joined; new attachments store their text as `pdfpig/2`, older ones keep theirs
+- Changed the longest link a flowchart may draw to length 3; an older answer with a longer link shows as text
+- Changed speed: ticking content in the share dialog on 1,000 conversations takes about 0.28 s instead of 1.2 s, with a flat heap; the summary-title search before an answer about 20 ms instead of 180 ms, except the first in each workspace; two explorations of 500 branches are laid out in about 0.19 s instead of about 4 s
+- Changed the erase notice in builds made by `scripts/daily.sh`: it names "the copies the script that made this build keeps", since `scripts/release.sh` refuses "daily build" in the libraries
+- Fixed reasons that showed the prompts' labels such as "S2" (F1), titles that kept "標題：" (F2), and an unknown model on DeepSeek or GLM read as an invalid response (F3)
+- Fixed privacy and keys: a third-party tool's result loses its server's stored secrets; the diagnostic package leaves out what local MCP servers wrote to standard error; a key dropped in the run it was saved in leaves the key store; moving or turning off search by meaning sends nothing more unstated
+- Fixed conversations and files: a join that renumbers a conversation moves its recap; a received summary never covers past the messages its file holds; a file naming something its reader does not know reads as from a newer version, not as damaged; a 新建分支 (New branch) continuation of a quoted branch carries the quote; a quote or note cut at its limit ends with a line saying so
+- Documents: [fixes-20261209](reviews/fixes-20261209/README.md), five rounds, 82 units, each reviewed with a test that fails without it; requirements v0.59 → v0.81, architecture §6, §8, §15.5, §15.7 and §16.2, decisions D-029, D-049 and D-052, each marked agreed by you, with before and after in [requirements-diff.md](reviews/fixes-20261209/requirements-diff.md)
+- Try: `scripts/daily.sh trial main --rebuild`, a build of `main` on a copy of your daily data
+- Not verified: the units in the running app (each was checked by its tests); the looks of round 5 (the share dialog with both names, the protocol picker), not seen by you; real services (no paid call: the F7 margin on the real question, OpenRouter's and Mistral's refusals, the cache claim of D-052); Windows hardware (the protocol picker and the window label go to the Windows tester); continuations made by older builds are not repaired; Windows and Linux, until CI runs on this push
+
 ## 0.9.13 · 2026-12-11
 
 - Fixed the summary page in a short window (720 × 437.5, 200 percent zoom on a small screen): the open history kept only its header and the summary text got no room. Now the text keeps at least 120 px and the history its header and about a row and a half; when that does not fit, the page scrolls as a whole. When everything fits, it draws as before. This is the Linux CI failure in `CutOffPagesTests.Summary` (Chinese) since 0.9.7

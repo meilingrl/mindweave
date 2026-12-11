@@ -275,17 +275,20 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             body["system"] = system.ToString();
         }
 
-        MarkCachePoints(request, body, messages, leadingSystem);
-
         if (request.Model.Capabilities.Has(ModelCapability.ReasoningOutput))
         {
             // Reasoning shown while the answer is written: adaptive thinking with a readable summary.
             body["thinking"] = new JsonObject { ["type"] = "adaptive", ["display"] = "summarized" };
         }
 
-        // The service refuses tool_use and tool_result blocks in a request that defines no tools. A request that may call
-        // none but carries a run's calls (decision R8, the last request of a run) sends the same tools with "none": the
-        // model cannot call them, and the start of the request stays what the run's earlier requests cached (P4-1).
+        // The service refuses tool_use and tool_result blocks in a request that defines no tools. Every request that may call
+        // none but carries a run's calls (decision R8: the last request of a run, or one after every tool was withdrawn)
+        // sends the withheld tools with "none", so the model cannot call them (P4-1). When they are the tools the request
+        // before offered, the tools and system text that open the request are read from the run's cache; when a withdrawn
+        // tool or 检索附件 made them differ, they are not. The messages are not read from it either way: the service drops
+        // their cache when tool_choice changes (Anthropic's prompt caching documentation), so such a request marks only the
+        // instructions: a mark on the messages would write them again at the writing price (twice the input price for an
+        // hour), and only a further request with none, after a reply with no answer, would read them (D-052).
         var withheld = !request.HasTools && request.WithheldTools is { Count: > 0 } && request.Turns.Any(t => t.Role == ChatRole.Tool || t.ToolCalls is { Count: > 0 });
         if ((request.HasTools || withheld) && request.Model.Capabilities.Has(ModelCapability.ToolCalls))
         {
@@ -298,6 +301,7 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
             body["tool_choice"] = new JsonObject { ["type"] = request.HasTools ? "auto" : "none" };
         }
 
+        MarkCachePoints(request, body, messages, leadingSystem, messagesToo: body["tool_choice"]?["type"]?.GetValue<string>() != "none");
         return body;
     }
 
@@ -355,9 +359,10 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
     /// <summary>
     /// The request's cache points (architecture §18.5) as the protocol's marks, for a model that declares prompt caching and a
     /// connection whose lifetime is not off: on the instructions (tools render before them, so they are included), and on the
-    /// last block of each other marked turn. Five minutes is the protocol's default; an hour is asked for by name.
+    /// last block of each other marked turn, unless <paramref name="messagesToo"/> is false. Five minutes is the protocol's
+    /// default; an hour is asked for by name.
     /// </summary>
-    private static void MarkCachePoints(ChatRequest request, JsonObject body, JsonArray messages, int leadingSystem)
+    private static void MarkCachePoints(ChatRequest request, JsonObject body, JsonArray messages, int leadingSystem, bool messagesToo)
     {
         var blocks = messages.SelectMany(m => ((JsonArray)m!["content"]!).OfType<JsonObject>()).ToList();
         var points = request.CachePoints ?? [];
@@ -371,6 +376,11 @@ public sealed class MessagesClient(HttpClient http, ChatClientOptions options) :
                 if (point <= leadingSystem && body["system"]?.GetValue<string>() is { } instructions)
                 {
                     body["system"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = instructions, ["cache_control"] = mark });
+                    continue;
+                }
+
+                if (!messagesToo)
+                {
                     continue;
                 }
 

@@ -402,11 +402,13 @@ public sealed partial class RecapService : IRecaps, IRecapChecks, IDisposable
             return Written.Skipped;
         }
 
+        // The choice is read again once the request has its idle slot: turned off while it waited, nothing is sent.
         var result = await _generation.TryRequestTransientAsync(
             RecapPrompt.Request(model, input),
             stop,
             GenerationPriority.Idle,
-            new RequestAttribution(workspace, RequestAttribution.Recap)).ConfigureAwait(false);
+            new RequestAttribution(workspace, RequestAttribution.Recap),
+            stillWanted: _settings.GetAutoAsync).ConfigureAwait(false);
         if (result is not TransientResult.Done { Text: var output })
         {
             LogNotWritten(_logger, result);

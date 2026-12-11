@@ -259,6 +259,30 @@ public class RecommendedNodeTests
     }
 
     [Fact]
+    public async Task A_node_request_waiting_for_its_slot_when_the_nodes_are_hidden_sends_nothing()
+    {
+        await using var h = await ChatHarness.StartAsync(slots: 1);
+        await SummariesAsync(h, new UsageSeed(h.Database), 1);
+        var (other, _) = await h.RootWithAnswerAsync("火车多快");
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+
+        // An answer holds the only slot; the node request prepared on opening the network waits behind it at idle priority.
+        var held = h.Client.Hold("…");
+        var sent = await h.Conversations.AskAsync(other, "为什么", Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        h.Recommendations.SummaryNetworkOpened(h.Workspace);
+        h.PreparationTime.Advance(Delay);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
+
+        await h.Recommendations.SetNodesHiddenAsync(h.Workspace, true, Ct);
+        held.Finish();
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.Recommendations.SettledAsync();
+
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsNodeRecommendation);
+    }
+
+    [Fact]
     public async Task Turned_off_or_without_auto_preparation_nothing_is_asked_by_itself()
     {
         await using var h = await ChatHarness.StartAsync();

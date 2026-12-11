@@ -52,6 +52,61 @@ public sealed class DocumentExtractionTests
     }
 
     [Fact]
+    public void A_pdf_joins_only_the_lines_a_paragraph_wraps_over()
+    {
+        // A line every 15 points: a heading, a paragraph wrapped over three lines and a table as wide as the text; after a
+        // gap, a full line ending in a colon, a list whose marks are drawn (so not in the text), and steps the first of which
+        // fills its line.
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(PageSize.A4);
+        var y = 760.0;
+        void Line(params (string Text, double X)[] cells)
+        {
+            foreach (var (text, x) in cells)
+            {
+                page.AddText(text, 12, new PdfPoint(x, y), font);
+            }
+
+            y -= 15;
+        }
+
+        // The last column ends where the paragraph's widest line does.
+        double RightAligned(string text) => 488 - page.MeasureText(text, 12, new PdfPoint(0, 0), font)[^1].EndBaseLine.X;
+        Line(("Results", 60));
+        Line(("The table below lists the satellites of the series, the year each of them entered", 60));
+        Line(("service and the design life planned for it at launch, as the second department set", 60));
+        Line(("it out in the report of the last stage.", 60));
+        foreach (var (name, year, life) in new[] { ("Satellite", "In service", "Design life (years)"), ("Fenghuo-1", "2015", "4"), ("Fenghuo-2", "2019", "5") })
+        {
+            Line((name, 60), (year, 250), (life, RightAligned(life)));
+        }
+
+        y -= 15;
+        Line(("Before the next launch the institute will check each of these satellites in turn:", 60));
+        Line(("the orbit and its drift,", 72));
+        Line(("the power.", 72));
+        Line(("1. Check the orbit of each satellite against the plan made at launch and its drift.", 60));
+        Line(("2. Check the power.", 60));
+
+        Assert.Equal(
+            """
+            Results
+            The table below lists the satellites of the series, the year each of them entered service and the design life planned for it at launch, as the second department set it out in the report of the last stage.
+            Satellite In service Design life (years)
+            Fenghuo-1 2015 4
+            Fenghuo-2 2019 5
+
+            Before the next launch the institute will check each of these satellites in turn:
+            the orbit and its drift,
+            the power.
+            1. Check the orbit of each satellite against the plan made at launch and its drift.
+            2. Check the power.
+            """,
+            Pdf.Extract(builder.Build(), MediaTypes.Pdf).Text);
+    }
+
+    [Fact]
     public void A_pdf_longer_than_the_page_limit_is_cut_there_and_marked_truncated()
     {
         var bytes = BuildPdf(["Page one has some text"], ["Page two has some text"], ["Page three has some text"]);

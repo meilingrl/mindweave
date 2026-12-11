@@ -18,6 +18,13 @@ public static partial class SpatialLayout
         private int width;
         private bool[] occupied = [];
         private int[] distance = [];
+
+        // The grid in tiles of TileSide × TileSide cells, each with the smallest distance in it: a part of a molecule that
+        // lies on tiles all farther than its gap fits without a look at its cells.
+        private const int TileShift = 4;
+        private const int TileSide = 1 << TileShift;
+        private int tiles;
+        private int[] tileNearest = [];
         private readonly List<(int X, int Y)> placedCells = [];
         private int maxGapCells;
 
@@ -25,7 +32,9 @@ public static partial class SpatialLayout
         {
             public required (double X, double Y, int Side)[] Dots { get; init; }
 
-            public required (int X, int Y)[] Cells { get; init; }
+            public required Cover Cover { get; init; }
+
+            public (int X, int Y)[] Cells => Cover.Cells;
 
             public required int GapCells { get; set; }
 
@@ -351,7 +360,10 @@ public static partial class SpatialLayout
         private int by0;
         private int bw;
 
-        /// <summary>The exploration as it now lies: the grid cells of its dots, titles and lines, nearest its centre first.</summary>
+        /// <summary>
+        /// The exploration as it now lies: the grid cells of its dots, titles and lines, nearest its centre first, kept in
+        /// blocks (<see cref="Cover"/>).
+        /// </summary>
         private Shape Capture(int root)
         {
             // A bitmap over the cells the exploration can touch: its dots, its titles and the lines between its dots.
@@ -423,7 +435,7 @@ public static partial class SpatialLayout
             return new Shape
             {
                 Dots = [.. preorder[start[root]..end[root]].Select(i => (x[i], y[i], side[i]))],
-                Cells = cells,
+                Cover = new Cover(cells),
                 GapCells = GapCells(root),
                 RootX = x[root],
                 RootY = y[root],
@@ -445,10 +457,62 @@ public static partial class SpatialLayout
         private bool Fits(Shape shape, int ox, int oy)
         {
             var limit = shape.GapCells * 3;
-            foreach (var (cx, cy) in shape.Cells)
+            var cover = shape.Cover;
+            // Places tried one after another mostly fail on a block that failed lately, so those are checked first.
+            var recent = cover.Recent;
+            foreach (var block in recent)
             {
-                var gx = cx + ox + half;
-                var gy = cy + oy + half;
+                if (block >= 0 && !BlockFits(cover, block, limit, ox, oy))
+                {
+                    return false;
+                }
+            }
+
+            for (var block = 0; block < cover.Blocks.Length; block++)
+            {
+                if (!BlockFits(cover, block, limit, ox, oy))
+                {
+                    Array.Copy(recent, 0, recent, 1, recent.Length - 1);
+                    recent[0] = block;
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Whether one block of a shape keeps its gap: at once when the tiles under its box do, else cell by cell.</summary>
+        private bool BlockFits(Cover cover, int block, int limit, int ox, int oy)
+        {
+            var (x0, y0, x1, y1, first, last) = cover.Blocks[block];
+            // Cells beyond the grid are free (see Commit).
+            var gx0 = Math.Max(0, x0 + ox + half);
+            var gy0 = Math.Max(0, y0 + oy + half);
+            var gx1 = Math.Min(width - 1, x1 + ox + half);
+            var gy1 = Math.Min(width - 1, y1 + oy + half);
+            if (gx0 > gx1 || gy0 > gy1)
+            {
+                return true;
+            }
+
+            var nearest = int.MaxValue;
+            for (var ty = gy0 >> TileShift; ty <= gy1 >> TileShift; ty++)
+            {
+                for (var tx = gx0 >> TileShift; tx <= gx1 >> TileShift; tx++)
+                {
+                    nearest = Math.Min(nearest, tileNearest[(ty * tiles) + tx]);
+                }
+            }
+
+            if (nearest > limit)
+            {
+                return true;
+            }
+
+            for (var c = first; c < last; c++)
+            {
+                var gx = cover.Cells[c].X + ox + half;
+                var gy = cover.Cells[c].Y + oy + half;
                 if (gx >= 0 && gy >= 0 && gx < width && gy < width && distance[(gy * width) + gx] <= limit)
                 {
                     return false;
@@ -491,9 +555,12 @@ public static partial class SpatialLayout
             occupied = new bool[width * width];
             distance = new int[width * width];
             Array.Fill(distance, int.MaxValue / 2);
+            tiles = (width + TileSide - 1) / TileSide;
+            tileNearest = new int[tiles * tiles];
+            Array.Fill(tileNearest, int.MaxValue / 2);
             foreach (var (cx, cy) in placedCells)
             {
-                occupied[((cy + half) * width) + cx + half] = true;
+                Occupy(((cy + half) * width) + cx + half);
             }
 
             UpdateDistances(0, 0, width - 1, width - 1);
@@ -520,31 +587,22 @@ public static partial class SpatialLayout
 
             foreach (var (cx, cy) in shape.Cells)
             {
-                occupied[((cy + oy + half) * width) + cx + ox + half] = true;
+                Occupy(((cy + oy + half) * width) + cx + ox + half);
             }
 
             UpdateDistances(x0 + half - margin, y0 + half - margin, x1 + half + margin, y1 + half + margin);
         }
 
+        private void Occupy(int k) => (occupied[k], distance[k]) = (true, 0);
+
         /// <summary>
         /// Chamfer distances in a window, both passes. Only distances up to the largest gap matter, and every path that
-        /// short from a new cell stays inside its window, so updating just the window is enough.
+        /// short from a new cell stays inside its window, so updating just the window is enough. Distances only shrink, so
+        /// each tile's smallest is kept up to date on the way.
         /// </summary>
         private void UpdateDistances(int wx0, int wy0, int wx1, int wy1)
         {
             (wx0, wy0, wx1, wy1) = (Math.Max(0, wx0), Math.Max(0, wy0), Math.Min(width - 1, wx1), Math.Min(width - 1, wy1));
-            for (var gy = wy0; gy <= wy1; gy++)
-            {
-                for (var gx = wx0; gx <= wx1; gx++)
-                {
-                    var k = (gy * width) + gx;
-                    if (occupied[k])
-                    {
-                        distance[k] = 0;
-                    }
-                }
-            }
-
             for (var gy = wy0; gy <= wy1; gy++)
             {
                 for (var gx = wx0; gx <= wx1; gx++)
@@ -576,6 +634,8 @@ public static partial class SpatialLayout
 
             for (var gy = wy1; gy >= wy0; gy--)
             {
+                var tileRow = (gy >> TileShift) * tiles;
+                var nearest = int.MaxValue;
                 for (var gx = wx1; gx >= wx0; gx--)
                 {
                     var k = (gy * width) + gx;
@@ -600,8 +660,70 @@ public static partial class SpatialLayout
                     }
 
                     distance[k] = v;
+                    nearest = Math.Min(nearest, v);
+                    if ((gx & (TileSide - 1)) == 0 || gx == wx0)
+                    {
+                        // The end of the row's part of a tile: lower the tile's smallest distance.
+                        var tile = tileRow + (gx >> TileShift);
+                        tileNearest[tile] = Math.Min(tileNearest[tile], nearest);
+                        nearest = int.MaxValue;
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// A shape's cells in blocks of <see cref="TileSide"/> × <see cref="TileSide"/>, each with the box its cells span.
+        /// Blocks come in the order of their first cell, and cells keep their order within a block, so the first cell stays
+        /// the one nearest the centre.
+        /// </summary>
+        private sealed class Cover
+        {
+            public Cover((int X, int Y)[] cells)
+            {
+                var number = new Dictionary<(int, int), int>();
+                var blockOf = new int[cells.Length];
+                for (var c = 0; c < cells.Length; c++)
+                {
+                    var key = (cells[c].X >> TileShift, cells[c].Y >> TileShift);
+                    if (!number.TryGetValue(key, out var block))
+                    {
+                        number[key] = block = number.Count;
+                    }
+
+                    blockOf[c] = block;
+                }
+
+                var next = new int[number.Count];
+                foreach (var block in blockOf)
+                {
+                    next[block]++;
+                }
+
+                Blocks = new (int, int, int, int, int, int)[number.Count];
+                for (int block = 0, at = 0; block < number.Count; block++)
+                {
+                    Blocks[block] = (int.MaxValue, int.MaxValue, int.MinValue, int.MinValue, at, at + next[block]);
+                    (next[block], at) = (at, at + next[block]);
+                }
+
+                Cells = new (int X, int Y)[cells.Length];
+                for (var c = 0; c < cells.Length; c++)
+                {
+                    var block = blockOf[c];
+                    var (x, y) = cells[c];
+                    Cells[next[block]++] = (x, y);
+                    var (x0, y0, x1, y1, first, last) = Blocks[block];
+                    Blocks[block] = (Math.Min(x0, x), Math.Min(y0, y), Math.Max(x1, x), Math.Max(y1, y), first, last);
+                }
+            }
+
+            public (int X, int Y)[] Cells { get; }
+
+            public (int X0, int Y0, int X1, int Y1, int First, int Last)[] Blocks { get; }
+
+            /// <summary>The blocks that last kept a place from fitting, the latest first; -1 for none.</summary>
+            public int[] Recent { get; } = [-1, -1, -1, -1];
         }
     }
 }

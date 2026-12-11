@@ -3,6 +3,11 @@ using System.Text;
 using Mindweave.Application.Tools;
 using Mindweave.Core.Context;
 using Mindweave.Core.Resources;
+using Mindweave.Infrastructure.Resources;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 
 namespace Mindweave.Infrastructure.Tests.Tools;
 
@@ -118,6 +123,48 @@ public class PagePassagesTests
 
         var excerpt = PagePassages.Select(english.ToString(), ["What is the DESIGN LIFE of qingluan-7?"], Size);
         Assert.Contains("its design life is nine years", excerpt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_sentence_a_pdf_wraps_over_lines_reaches_the_excerpt_whole()
+    {
+        // Twelve pages of paragraphs that wrap over three lines where the next word would not fit, as a PDF wraps; the
+        // answer breaks after "is".
+        string[] answer =
+        [
+            "The Qingluan-7 weather satellite entered service this year after tests in",
+            "orbit. Built by the second design department of the institute, its design life is",
+            "nine years, after which it will be moved to a higher orbit and retired.",
+        ];
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        for (var number = 1; number <= 12; number++)
+        {
+            var page = builder.AddPage(PageSize.A4);
+            for (var paragraph = 0; paragraph < 5; paragraph++)
+            {
+                var n = ((number - 1) * 5) + paragraph + 1;
+                string[] lines = n == 43 ? answer :
+                [
+                    string.Create(CultureInfo.InvariantCulture, $"At meeting {n} the institute reviewed the progress of the last stage and"),
+                    "set the priorities of the next one, noting delays in the delivery of parts",
+                    "and agreeing on budgets, staff and the schedule for the coming quarter.",
+                ];
+                for (var line = 0; line < lines.Length; line++)
+                {
+                    page.AddText(lines[line], 12, new PdfPoint(60, 760 - (paragraph * 70) - (line * 15)), font);
+                }
+            }
+        }
+
+        var text = new PdfTextExtractor().Extract(builder.Build(), MediaTypes.Pdf).Text!;
+        var excerpt = PagePassages.Select("[1] report.pdf\nURL: https://example.org/report.pdf\n\n" + text, ["What is the design life of Qingluan-7?"], Size);
+
+        Assert.Contains("its design life is nine years", excerpt, StringComparison.Ordinal);
+
+        // Two lines join with nothing where Chinese text meets Chinese text or a mark it shares with other scripts.
+        (string, string)[] joints = [("青鸾-7 卫星的设计", "寿命为九年。"), ("他说：", "“设计寿命为九年。”"), ("问题——", "九年"), ("its design life is", "nine years")];
+        Assert.Equal(["", "", "", " "], joints.Select(j => PdfTextExtractor.Joint(j.Item1, j.Item2)));
     }
 
     [Fact]

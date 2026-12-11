@@ -37,6 +37,14 @@ public static partial class UiText
             string.Format(Culture, "Delete the {0} below that still hold deleted content ({1}), with the attachment copies beside them:", Plural(copies, "backup", "backups"), FormatSize(bytes)),
             string.Format(CultureInfo.CurrentCulture, "删除下列 {0} 份仍保留已删除内容的备份（共 {1}），连同其中的附件原件：", copies, FormatSize(bytes)));
 
+    /// <summary>
+    /// Beside a listed "恢复前" backup or a database a restore replaced: it holds the data from before that restore, so it may
+    /// be the only copy of more than deleted content, as the backup list warns (health-1.0 P1-1).
+    /// </summary>
+    public static string EraseOnlyCopyBeforeRestore => T(
+        "Not only deleted content: this may be the only copy of what was written before that restore.",
+        "不只是已删除的内容：这可能是那次恢复前所写内容唯一的副本。");
+
     public static string EraseNotReached => T(
         "This can’t be undone. It doesn’t reach copies made outside Mindweave, by the system or by you: Time Machine or File History, a synced folder, a file you shared or exported. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
         "此操作无法撤销。它不涉及 Mindweave 之外由系统或你自己做的副本：时间机器或文件历史记录、同步文件夹、你分享或导出的文件。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。");

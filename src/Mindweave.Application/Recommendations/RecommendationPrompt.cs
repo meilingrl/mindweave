@@ -167,7 +167,10 @@ public static partial class RecommendationPrompt
         [
             new ChatTurn(ChatRole.System, SystemPrompt(ask)),
             new ChatTurn(ChatRole.User, UserText(input)),
-        ]);
+        ])
+        {
+            ForBackgroundWork = true,
+        };
     }
 
     public static string UserText(RecommendationInput input)
@@ -223,7 +226,9 @@ public static partial class RecommendationPrompt
     /// The usable items in the output, in its order, at most <paramref name="ask"/>'s count: a JSON array (possibly in a
     /// code fence or after a lead-in), or else one item per line ("问题 | 理由 | S2"). A question is one line of a sensible
     /// length; a reason too long is dropped; a basis label not in <paramref name="input"/> is none, and for a node an item
-    /// without a basis is dropped. Repeats of <paramref name="avoid"/> (normalized) and of each other are dropped.
+    /// without a basis is dropped. Repeats of <paramref name="avoid"/> (normalized) and of each other are dropped. A label
+    /// in a question or a reason is then replaced by its summary's name (<see cref="NameLabels"/>): the limits are judged
+    /// on the text as the model wrote it, so a name, long or in the other script, never drops or cuts it.
     /// </summary>
     public static IReadOnlyList<NewRecommendation> Parse(string output, RecommendationInput input, RecommendationAsk ask, IReadOnlySet<string> avoid)
     {
@@ -232,11 +237,12 @@ public static partial class RecommendationPrompt
         ArgumentNullException.ThrowIfNull(ask);
         ArgumentNullException.ThrowIfNull(avoid);
         var labels = input.Summaries.ToDictionary(s => s.Label, s => s.Node, StringComparer.OrdinalIgnoreCase);
+        var names = LabelNames(input.Summaries, input.Conversations);
         var seen = new HashSet<string>(avoid, StringComparer.Ordinal);
         var items = new List<NewRecommendation>();
         foreach (var (rawQuestion, rawReason, rawBasis) in FromJson(output) ?? FromJsonFields(output) ?? FromLines(output))
         {
-            var question = CleanQuestion(rawQuestion);
+            var question = CleanQuestion(rawQuestion) is { } written ? NameLabels(written, names) : null;
             if (question is null || !seen.Add(RecommendationText.Normalize(question)))
             {
                 continue;
@@ -254,7 +260,7 @@ public static partial class RecommendationPrompt
                 reason = null;
             }
 
-            items.Add(new NewRecommendation(question, reason, basis));
+            items.Add(new NewRecommendation(question, reason is null ? null : NameLabels(reason, names), basis));
             if (items.Count == ask.Count)
             {
                 break;
@@ -263,6 +269,73 @@ public static partial class RecommendationPrompt
 
         return items;
     }
+
+    /// <summary>
+    /// Each listed summary's name by its label ("S3"), for <see cref="NameLabels"/>. A label that the text sent as content
+    /// also uses (a summary's name, title or excerpt, or <paramref name="alsoSent"/>: "AWS S3", "Galaxy S4") is left out,
+    /// since in the answer it may be that content rather than the label (review of U24).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> LabelNames(IReadOnlyList<RecommendationSource> summaries, IEnumerable<string> alsoSent)
+    {
+        ArgumentNullException.ThrowIfNull(summaries);
+        ArgumentNullException.ThrowIfNull(alsoSent);
+        var names = summaries.ToDictionary(s => s.Label, s => s.Name, StringComparer.OrdinalIgnoreCase);
+        if (names.Count > 0)
+        {
+            foreach (var text in summaries.SelectMany(s => new[] { s.Name, s.Title, s.Excerpt }).Concat(alsoSent))
+            {
+                foreach (Match m in LabelInText().Matches(text))
+                {
+                    names.Remove(LabelOf(m));
+                }
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with each label in <paramref name="names"/> replaced by that summary's name: a bare label
+    /// ("S3", "s3"), or one in marks of its own ("[S3]", "《S3》", "“S3”", "「S3」", "【S3】") together with them. The name
+    /// goes in 《》 when the text as written has CJK characters and in “” otherwise, with its own marks of that kind made
+    /// the inner ones (〈〉, ‘’); inside an open mark of that kind it goes in the inner ones. The labels are the prompt's,
+    /// not the user's (real-service check F1, 2026-12-08), and a model sometimes writes them into what is shown. Any other
+    /// label stays.
+    /// </summary>
+    public static string NameLabels(string text, IReadOnlyDictionary<string, string> names)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(names);
+        if (names.Count == 0)
+        {
+            return text;
+        }
+
+        var marks = Marks(TextLimit.HasCjk(text));
+        return LabelInText().Replace(text, m =>
+        {
+            if (!names.TryGetValue(LabelOf(m), out var name))
+            {
+                return m.Value;
+            }
+
+            // Inside an open mark of the kind the name would take ("“S1 and S2 differ”"), it takes the inner kind.
+            var before = text.AsSpan(0, m.Index);
+            if (before.Count(marks.Open) > before.Count(marks.Close))
+            {
+                return $"{marks.InnerOpen}{name}{marks.InnerClose}";
+            }
+
+            var bare = EnclosingMarks.Encloses(name, marks.Open.ToString(), marks.Close.ToString()) ? name[1..^1] : name;
+            return $"{marks.Open}{bare.Replace(marks.Open, marks.InnerOpen).Replace(marks.Close, marks.InnerClose)}{marks.Close}";
+        });
+    }
+
+    /// <summary>The marks a name takes in text with CJK characters (《》, inner 〈〉) or in other text (“”, inner ‘’).</summary>
+    private static (char Open, char Close, char InnerOpen, char InnerClose) Marks(bool cjk) =>
+        cjk ? ('《', '》', '〈', '〉') : ('“', '”', '‘', '’');
+
+    private static string LabelOf(Match label) => "S" + label.Groups["n"].Value;
 
     private static string? CleanQuestion(string? raw)
     {
@@ -344,6 +417,13 @@ public static partial class RecommendationPrompt
     /// <summary>"S2", "延伸自：S2", "Basis: S2", "extends S2", "[S2]" as a basis label.</summary>
     [GeneratedRegex(@"^\s*(?:延伸自|依据|basis|extends(?:\s+from)?)?\s*[:：]?\s*\[?\s*[Ss]\s*(\d{1,2})\s*\]?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex BasisLabel();
+
+    /// <summary>
+    /// A summary's label inside text, in either case: in a pair of marks of its own ("[S3]", "《S3》", "“S3”", "「S3」",
+    /// "【S3】"), or bare and not part of a longer word or number ("S3"). A mark that opens or closes more text is not its own.
+    /// </summary>
+    [GeneratedRegex(@"\[[Ss](?<n>\d{1,3})\]|《[Ss](?<n>\d{1,3})》|“[Ss](?<n>\d{1,3})”|「[Ss](?<n>\d{1,3})」|【[Ss](?<n>\d{1,3})】|(?<![A-Za-z0-9])[Ss](?<n>\d{1,3})(?![A-Za-z0-9])")]
+    private static partial Regex LabelInText();
 
     /// <summary>"理由：" before a reason.</summary>
     [GeneratedRegex(@"^(?:推荐理由|理由|reason)\s*[:：]\s*", RegexOptions.IgnoreCase)]

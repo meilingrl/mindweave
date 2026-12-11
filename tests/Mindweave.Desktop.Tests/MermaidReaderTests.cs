@@ -55,6 +55,7 @@ public class MermaidReaderTests
     [Theory]
     [InlineData("A --> B", "Solid", "None", "Arrow", 1)]
     [InlineData("A --- B", "Solid", "None", "None", 1)]
+    [InlineData("A -- t --- B", "Solid", "None", "None", 1)]
     [InlineData("A ---> B", "Solid", "None", "Arrow", 2)]
     [InlineData("A ==> B", "Thick", "None", "Arrow", 1)]
     [InlineData("A -.-> B", "Dotted", "None", "Arrow", 1)]
@@ -215,5 +216,14 @@ public class MermaidReaderTests
         var many = "graph TD\n" + string.Join('\n', Enumerable.Range(0, FlowchartReader.MaxNodes + 1).Select(i => $"N{i} --> N{i + 1}"));
         Assert.Equal(ChartProblem.TooLarge, Fails(many).Problem);
         Assert.Equal(ChartProblem.TooLarge, Fails("graph TD\nA --> B\n" + new string('%', MermaidReader.MaxLength)).Problem);
+    }
+
+    [Fact]
+    public void A_link_longer_than_length_3_is_not_drawn()
+    {
+        Assert.Equal(3, Assert.Single(Read<FlowChart>("graph TD\nA ----> B").Edges).Length);
+        Assert.Equal(ChartProblem.TooLarge, Fails("graph TD\nA -----> B").Problem);
+        Assert.Equal(3, Assert.Single(Read<FlowChart>("graph TD\nA ----- B").Edges).Length);
+        Assert.Equal(ChartProblem.TooLarge, Fails("graph TD\nA ------ B").Problem);
     }
 }

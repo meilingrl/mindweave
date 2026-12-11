@@ -96,6 +96,7 @@ public static partial class UiText
     public static string WebSearchDefault => T("Default for the switch beside the input box", "输入框开关的默认档");
     public static string WebSearchKeySaved => T("Key saved", "密钥已保存");
     public static string WebSearchKeyRemoved => T("Key removed", "密钥已移除");
+    public static string WebSearchKeyLeft => T("Web search no longer uses the key. ", "网络搜索不再使用这个密钥。") + KeyStoreKeptKey;
     public static string WebSearchSaveFailed => T("Couldn’t save. Check that the system credential store is available.", "未能保存，请检查系统凭据是否可用。");
 
     /// <summary>The name of a 出处 as a person reads it: a page's title, or Attachment “…” / 附件《…》 and so on.</summary>

@@ -96,8 +96,8 @@ public class RealEmbeddingProbe
         await using var h = await RealProbe.StartAsync(embeddings: client);
         try
         {
-            var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", RealProbe.Url!, EmbeddingModel!, RealProbe.Key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, RealProbe.Ct);
-            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, RealProbe.Ct);
+            var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", RealProbe.Url!, EmbeddingModel!, RealProbe.Key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, RealProbe.Ct);
+            await h.Models.SetEmbeddingAsync(saved.ModelConfigId, saved.BaseUrl, RealProbe.Ct);
 
             var seed = new UsageSeed(h.Database);
             var versions = new List<string>();

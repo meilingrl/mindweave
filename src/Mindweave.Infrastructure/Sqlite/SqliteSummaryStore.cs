@@ -17,8 +17,11 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
     private const string NodeColumns = "id, workspace_id, conversation_id, current_version_id, pending_version_id, base_title, display_name, name_source, created_at, updated_at";
     private const string VersionColumns = "id, node_id, seq, title, body, to_seq, origin, baseline_id, task_id, model, created_at, short_title";
 
-    /// <summary>Message states that are final; coverage and "later content" count only these.</summary>
-    private const string Finished = "state NOT IN ('pending', 'streaming')";
+    /// <summary>
+    /// A message that can be later content of a summary (requirements §7.1), as a condition on <c>message <paramref name="m"/></c>:
+    /// final, and standing, since a summary leaves out a question taken back and its attempts (§6.2).
+    /// </summary>
+    private static string LaterContent(string m) => $"{m}.state NOT IN ('pending', 'streaming') AND {SqlitePassageStore.Stands(m)}";
 
     public Task<IReadOnlyList<SummaryEntry>> ListAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<SummaryEntry>>(
@@ -420,13 +423,15 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
         var running = connection.Scalar<long>(transaction,
             "SELECT count(*) FROM generation_task WHERE conversation_id = $conv AND kind = 'summary' AND state IN ('queued', 'running');",
             ("$conv", node.Conversation.ToString())) > 0;
-        return new(
-            node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running,
-            LaterInBranches(connection, transaction, node.Conversation, node.Current, versions.Single(v => v.Id == node.Current).Branches));
+        // Each version with branches, not the current one alone: the page's note is about the version on screen (P9-4).
+        return new(node, versions, ReadStates(connection, transaction, [.. versions.Select(v => v.Id)]), draft, LastFinishedSeq(connection, transaction, node.Conversation), running)
+        {
+            LaterInBranches = versions.Where(v => LaterInBranches(connection, transaction, node.Conversation, v.Id, v.Branches)).Select(v => v.Id).ToHashSet(),
+        };
     }
 
     private static int? LastFinishedSeq(SqliteConnection connection, SqliteTransaction? transaction, ConversationId conversation) =>
-        connection.Scalar<int?>(transaction, $"SELECT max(seq) FROM message WHERE conversation_id = $conv AND {Finished};", ("$conv", conversation.ToString()));
+        connection.Scalar<int?>(transaction, $"SELECT max(m.seq) FROM message m WHERE m.conversation_id = $conv AND {LaterContent("m")};", ("$conv", conversation.ToString()));
 
     /// <summary>The branches a version covers (requirements §10.10.6), each marked when it no longer exists.</summary>
     private static List<SummaryCoveredBranch> CoveredBranches(SqliteConnection connection, SqliteTransaction? transaction, SummaryVersionId version)
@@ -447,7 +452,7 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
 
     /// <summary>
     /// Whether the version, made with branches, has later content in them (requirements §10.10.6; <see cref="SummaryRules.LaterInBranches"/>):
-    /// a covered branch's finished messages after its range, or a visible branch under a covered conversation that the version
+    /// a covered branch's finished messages that stand after its range, or a visible branch under a covered conversation that the version
     /// does not cover. No query for a version of the conversation alone (<paramref name="covered"/> empty).
     /// </summary>
     private static bool LaterInBranches(
@@ -460,7 +465,7 @@ internal sealed class SqliteSummaryStore(SqliteDatabase database) : ISummaryStor
 
         var lastFinished = new Dictionary<ConversationId, int>();
         using (var command = connection.Command(transaction, $"""
-            SELECT b.conversation_id, (SELECT max(m.seq) FROM message m WHERE m.conversation_id = b.conversation_id AND m.{Finished})
+            SELECT b.conversation_id, (SELECT max(m.seq) FROM message m WHERE m.conversation_id = b.conversation_id AND {LaterContent("m")})
             FROM summary_version_branch b WHERE b.version_id = $v;
             """, ("$v", version.ToString())))
         using (var reader = command.ExecuteReader())

@@ -1,8 +1,11 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Ai;
+using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
+using Mindweave.Infrastructure.Export;
 using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -74,6 +77,11 @@ public class SummaryBudgetTests(ITestOutputHelper output)
 
         var detail = (await h.SummaryService.GetAsync(node, Ct))!;
         Assert.True(detail.Versions.Single().MadeFromContextSummaries);
+
+        // An exported file's source note says so too, in the label's words (health check 1.0 P9-2).
+        var export = new SummaryExportService(h.SummaryNodes, h.Store, new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<SummaryExportService>.Instance);
+        var file = SummaryMarkdown.Format(await export.ReadAsync(node, detail.Node.Current, _ => "长对话", Ct));
+        Assert.Contains("> 来源会话：长对话 · 覆盖到第 48 条消息 · 较早的对话按压缩摘要读入 · 第 1 版（生成）", file, StringComparison.Ordinal);
     }
 
     /// <summary>

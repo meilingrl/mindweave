@@ -10,7 +10,7 @@ namespace Mindweave.Application.Storage;
 /// </summary>
 /// <param name="LastAnswerAt">When its last answer finished, in any final state; null while none has.</param>
 /// <param name="LastReadAt">When its reading position last moved; null when it was never read.</param>
-/// <param name="LastCompleteSeq">The sequence number of its last complete answer; null when there is none.</param>
+/// <param name="LastCompleteSeq">The sequence number of its last complete answer that stands (§6.2); null when there is none.</param>
 /// <param name="RecapCoversSeq">The last message its recap covers; null when it has no recap.</param>
 public sealed record RecapTimes(
     ConversationId Conversation,
@@ -38,7 +38,10 @@ public interface IRecapStore
     /// <summary>How many recaps were written at or after <paramref name="since"/> (the limit per day).</summary>
     Task<int> CountWrittenSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 
-    /// <summary>The conversation's recap with its open questions; null when it has none.</summary>
+    /// <summary>
+    /// The conversation's recap with its open questions; null when it has none. When it is older than the conversation
+    /// (<see cref="ConversationRecap.IsOlder"/>), each of its questions may have been answered since.
+    /// </summary>
     Task<ConversationRecap?> GetAsync(ConversationId conversation, CancellationToken cancellationToken);
 
     /// <summary>The recaps of those of <paramref name="conversations"/> that have one (the branch entries of a page).</summary>
@@ -46,7 +49,8 @@ public interface IRecapStore
 
     /// <summary>
     /// Up to <paramref name="limit"/> open questions of the workspace, newest recap first and each recap's in the order
-    /// written; those of an archived conversation, or one under an archived one, are left out.
+    /// written; those of an archived conversation, or one under an archived one, are left out. Each says whether it
+    /// may have been answered since (<see cref="OpenQuestion.MayBeAnswered"/>): its recap is older than its conversation.
     /// </summary>
     Task<IReadOnlyList<WaitingQuestion>> OpenQuestionsAsync(WorkspaceId workspace, int limit, CancellationToken cancellationToken);
 

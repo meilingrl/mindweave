@@ -6,12 +6,12 @@ points. Each was checked here against the code, the requirements and the designs
 
 | # | Finding | Outcome |
 | --- | --- | --- |
-| 1 | A manual backup imported after a share of the same conversations creates its workspace and no conversations | As designed; the design did not weigh this case. The owner chose 1b + 2b on 2026-12-11; built (requirements v0.60, sharing-backup.md V6) |
+| 1 | A manual backup imported after a share of the same conversations creates its workspace and no conversations | As designed; the design did not weigh this case. The owner chose 1b + 2b on 2026-12-11; built (requirements v0.82, sharing-backup.md V6) |
 | 2 | The release build's version line has no commit and no date | By design (D-033, versioning.md) |
 | 3 | Choosing a fetched model did not fill the model box | Not reproduced with a pointer click; UI Automation's Select only highlights the item |
 | 4 | A received conversation's input says "在这里提问，在你自己的会话中继续…" | By design; the task text quoted the other placeholder |
 
-Finding 1 changed the requirements (v0.60), the design (sharing-backup.md V6) and the import; findings 2 to 4 changed nothing.
+Finding 1 changed the requirements (v0.82), the design (sharing-backup.md V6) and the import; findings 2 to 4 changed nothing.
 
 ## Finding 1: the manual backup after its own share
 
@@ -102,7 +102,7 @@ out empty in this sequence, and 2b says so before the user imports.
 ### The owner's choice and what was built
 
 The owner chose **1b + 2b** on 2026-12-11 ("Yes, 1b + 2b"). The documents changed first, in a commit of their own:
-requirements v0.60 (§10.7, manual backup 2), architecture §16.4, sharing-backup.md V6 with §2, §5, 3b points 7 and 16
+requirements v0.82 (§10.7, manual backup 2; v0.60 on the branch until main was merged in, so commit `09f4381` says v0.60), architecture §16.4, sharing-backup.md V6 with §2, §5, 3b points 7 and 16
 and scenario 13, and D-067.
 
 - **1b.** A conversation the backup holds as the user's own (no `received` in the package), which this folder holds only

@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Quotes;
 using Mindweave.Application.Resources;
@@ -58,6 +59,129 @@ public partial class OutsideQuoteUiTests
         Assert.Equal(("Standard gauge 1435 mm", "这张表", PreviewPdf), (kept.Text, kept.Note, kept.From));
         Assert.NotNull(kept.Picture);
         await UiWait.UntilAsync(() => Waiting(quoting) == "1 条引用等待提问");
+    }
+
+    /// <summary>
+    /// Question 16 (b) of 2026-12-09: a rectangle is kept with the application and window that were in front, as the box
+    /// shows them. The rectangle can lie over any window, so the box can clear them first: the picture is then kept as from
+    /// the screen, and shown and described to the model as a screen picture with no application.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_rectangle_keeps_the_window_in_front_unless_the_box_clears_it()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
+        var (_, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+        var mail = new QuoteSource("Mail", "Re: pay review");
+        recognizer.Text = "Standard gauge 1435 mm";
+
+        async Task<Window> PressAsync()
+        {
+            capture.Next = ScreenCapture.Of(Picture("Standard gauge 1435 mm"));
+            reader.Next = SelectionReading.Failed(SelectionFailure.NothingGiven, mail);
+            shortcut.Press();
+            await UiWait.UntilAsync(() => quoting.Box is not null);
+            var model = Assert.IsType<QuoteBoxViewModel>(quoting.Box!.DataContext);
+            await UiWait.UntilAsync(() => !model.IsRecognizing);
+            quoting.Box.UpdateLayout();
+            return quoting.Box;
+        }
+
+        async Task KeepAsync(Window box)
+        {
+            box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await UiWait.UntilAsync(() => quoting.Box is null);
+        }
+
+        // Kept as the box shows it: with the window that was in front.
+        var box = await PressAsync();
+        Assert.Equal("屏幕图片，来自 Mail，“Re: pay review”", Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxPictureSource").Text);
+        Assert.True(Find<Button>(box, "QuoteBoxClearSource").IsEffectivelyVisible);
+        await KeepAsync(box);
+
+        // Cleared first: kept as from the screen.
+        box = await PressAsync();
+        Screenshots.Capture(box, "quotes-outside-picture-box-window");
+        // As a keyboard user does it: Shift+Tab from the note to the link, then Return. Return on the link clears the
+        // window and keeps nothing yet; the keyboard goes back to the note.
+        var clear = Find<Button>(box, "QuoteBoxClearSource");
+        Assert.True(Find<TextBox>(box, "QuoteBoxNote").IsFocused);
+        box.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, null);
+        Assert.True(clear.IsFocused);
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        box.UpdateLayout();
+        Assert.NotNull(quoting.Box);
+        Assert.Equal("屏幕图片", Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxPictureSource").Text);
+        Assert.False(clear.IsEffectivelyVisible);
+        Assert.True(Find<TextBox>(box, "QuoteBoxNote").IsFocused);
+        Screenshots.Capture(box, "quotes-outside-picture-box-cleared");
+        await KeepAsync(box);
+        var kept = app.Services.GetRequiredService<PendingQuotes>().Quotes;
+        Assert.Equal([mail, new QuoteSource("屏幕", null)], kept.Select(q => q.From));
+
+        // Described the same way where the quote waits and to the model.
+        AskItem(quoting).Command!.Execute(null);
+        var panel = Assert.IsType<QuotePanelViewModel>(Assert.IsType<QuotePanelWindow>(quoting.Panel).DataContext);
+        Assert.Equal(["屏幕图片，来自 Mail，“Re: pay review”", "屏幕图片"], panel.Quotes.Select(q => q.SourceLine));
+        Assert.Contains("其他应用（Mail，“Re: pay review”）", ModelPhrases.Current.QuoteOrigin(kept[0]), StringComparison.Ordinal);
+        Assert.StartsWith("用户截取的屏幕图片；", ModelPhrases.Current.QuoteOrigin(kept[1]), StringComparison.Ordinal);
+        quoting.Panel!.Close();
+
+        // The same box in English, for the owner's look.
+        try
+        {
+            CurrentLanguage.Set(UiLanguage.English);
+            box = await PressAsync();
+            Assert.Equal("Screen picture from Mail, “Re: pay review”", Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxPictureSource").Text);
+            Screenshots.Capture(box, "quotes-outside-picture-box-window-en");
+            Find<Button>(box, "QuoteBoxClearSource").Command!.Execute(null);
+            box.UpdateLayout();
+            Assert.Equal("Screen picture", Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxPictureSource").Text);
+            Screenshots.Capture(box, "quotes-outside-picture-box-cleared-en");
+            box.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        }
+        finally
+        {
+            CurrentLanguage.Set(UiLanguage.Chinese);
+        }
+    }
+
+    /// <summary>
+    /// Health check P7-2: Return pressed while the box still says it is recognizing, and the text then found is over a quote's
+    /// limit. The box says so first and keeps nothing yet; the next Return keeps the first part.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Recognized_text_over_the_limit_that_comes_after_return_is_said_before_the_picture_is_kept()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var reader, out var capture, out var recognizer));
+        var (_, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+        var pending = app.Services.GetRequiredService<PendingQuotes>();
+        capture.Next = ScreenCapture.Of(Picture("Gauges"));
+        var recognition = recognizer.Later = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        reader.Next = SelectionReading.Failed(SelectionFailure.NothingGiven, PreviewPdf);
+        shortcut.Press();
+        await UiWait.UntilAsync(() => quoting.Box is not null);
+        var box = quoting.Box!;
+        var model = Assert.IsType<QuoteBoxViewModel>(box.DataContext);
+        Assert.True(model.IsRecognizing);
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        recognition.SetResult(new string('字', QuoteBlock.MaxText + 500));
+        await UiWait.UntilAsync(() => !model.KeepCommand.IsRunning && !model.IsRecognizing);
+
+        Assert.Same(box, quoting.Box);
+        Assert.Empty(pending.Quotes);
+        box.UpdateLayout();
+        var cut = Find<Avalonia.Controls.TextBlock>(box, "QuoteBoxCut");
+        Assert.True(cut.IsEffectivelyVisible);
+        Assert.Equal("识别出的文字超过 20,000 字：只保留前一部分，末尾注明已截断。", cut.Text);
+
+        box.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await UiWait.UntilAsync(() => quoting.Box is null);
+        var kept = Assert.Single(pending.Quotes).Text;
+        Assert.EndsWith("字\n【已截断：只保留了前一部分。】", kept, StringComparison.Ordinal);
+        Assert.True(kept.Length <= QuoteBlock.MaxText);
     }
 
     [AvaloniaFact]
@@ -216,6 +340,8 @@ public partial class OutsideQuoteUiTests
 
         public bool IsAvailable { get; init; } = true;
 
+        public bool AsksPermission => true;
+
         public bool IsAllowed => Allowed;
 
         public void AskToAllow() => Asked++;
@@ -235,8 +361,11 @@ public partial class OutsideQuoteUiTests
     {
         public string Text { get; set; } = string.Empty;
 
+        /// <summary>When set, recognition finishes only once the test gives its result.</summary>
+        public TaskCompletionSource<string>? Later { get; set; }
+
         public bool IsAvailable => true;
 
-        public Task<string> RecognizeAsync(byte[] png, CancellationToken cancellationToken) => Task.FromResult(Text);
+        public Task<string> RecognizeAsync(byte[] png, CancellationToken cancellationToken) => Later?.Task ?? Task.FromResult(Text);
     }
 }

@@ -73,13 +73,17 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
 
                 var conversation = new Conversation(child, parentConversation.WorkspaceId, null, TitleSource.None, at, at);
                 SqliteConversationStore.InsertConversation(connection, transaction, conversation);
-                if (messages.Count == 0)
+
+                // It leaves from the last message that stands: a turn taken back is no longer sent (§6.2), so the range ends
+                // before it.
+                var standing = ConversationRules.Standing(messages);
+                if (standing.Count == 0)
                 {
-                    InsertWithoutSource(connection, transaction, child, parent, at);
+                    InsertContinuationOfNothing(connection, transaction, child, parent, at);
                     return conversation;
                 }
 
-                var last = messages.MaxBy(m => m.Seq)!;
+                var last = standing.MaxBy(m => m.Seq)!;
                 connection.Execute(transaction,
                     "INSERT INTO branch_source (child_id, parent_id, source_message_id, created_at) VALUES ($child, $parent, $message, $at);",
                     ("$child", child.ToString()), ("$parent", parent.ToString()), ("$message", last.Id.ToString()), ("$at", at.Ms()));
@@ -87,6 +91,25 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
                 return conversation;
             },
             cancellationToken);
+
+    /// <summary>
+    /// Makes a stored conversation a continuation of a parent with nothing standing: it leaves from no message and takes the
+    /// parent's frozen ranges, with nothing of the parent, so it has what the parent has above it. Of an empty received
+    /// parent it has nothing of any ancestor, as asking in it does (decision I4).
+    /// </summary>
+    internal static void InsertContinuationOfNothing(SqliteConnection connection, SqliteTransaction transaction, ConversationId child, ConversationId parent, DateTimeOffset at)
+    {
+        if (SqliteImportStore.IsReceived(connection, transaction, parent))
+        {
+            InsertWithoutSource(connection, transaction, child, parent, at);
+            return;
+        }
+
+        connection.Execute(transaction,
+            "INSERT INTO branch_source (child_id, parent_id, created_at) VALUES ($child, $parent, $at);",
+            ("$child", child.ToString()), ("$parent", parent.ToString()), ("$at", at.Ms()));
+        InsertRanges(connection, transaction, child, BranchRules.RangesForChild(parent, ReadRanges(connection, transaction, parent), BranchContextRange.Nothing));
+    }
 
     /// <summary>Makes a stored conversation a branch that left from no message: its parent only, and nothing of any ancestor.</summary>
     internal static void InsertWithoutSource(SqliteConnection connection, SqliteTransaction transaction, ConversationId child, ConversationId parent, DateTimeOffset at)
@@ -277,16 +300,28 @@ internal sealed class SqliteBranchStore(SqliteDatabase database) : IBranchStore
 
     public Task<IReadOnlyList<ContextSegment>> GetAncestorContextAsync(ConversationId conversation, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ContextSegment>>(
-            connection => ReadRanges(connection, null, conversation)
-                .Where(range => range.MaxSeq != BranchContextRange.Nothing)
-                .Select(range => new ContextSegment(
-                    range.Ancestor,
-                    GetSource(connection, range.Ancestor)?.Quote,
-                    SqliteConversationStore.GetMessages(connection, null, range.Ancestor, range.MaxSeq))
-                {
-                    IsReceived = SqliteImportStore.IsReceived(connection, null, range.Ancestor),
-                })
-                .ToArray(),
+            connection =>
+            {
+                var ranges = ReadRanges(connection, null, conversation);
+
+                // An ancestor's range was frozen when the next level down was made (BranchRules.RangesForChild): a question
+                // taken back is compared with that time. A level that gives nothing still gives its quote while the answer
+                // it quotes goes, the level above's: a branch with nothing standing, continued (BranchContext.Carry).
+                var below = ranges.Skip(1).Select(r => r.Ancestor).Append(conversation).ToList();
+                return ranges
+                    .Select((range, i) => (Range: range, Below: below[i], Quote: GetSource(connection, range.Ancestor)?.Quote,
+                        AboveGives: i > 0 && ranges[i - 1].MaxSeq != BranchContextRange.Nothing))
+                    .Where(level => level.Range.MaxSeq != BranchContextRange.Nothing || (level.Quote is not null && level.AboveGives))
+                    .Select(level => new ContextSegment(
+                        level.Range.Ancestor,
+                        level.Quote,
+                        level.Range.MaxSeq == BranchContextRange.Nothing ? [] : SqliteConversationStore.GetMessages(connection, null, level.Range.Ancestor, level.Range.MaxSeq))
+                    {
+                        IsReceived = SqliteImportStore.IsReceived(connection, null, level.Range.Ancestor),
+                        FrozenAt = GetSource(connection, level.Below)?.CreatedAt,
+                    })
+                    .ToArray();
+            },
             cancellationToken);
 
     public Task<IReadOnlyList<LineageEntry>> GetLineageAsync(ConversationId conversation, CancellationToken cancellationToken) =>

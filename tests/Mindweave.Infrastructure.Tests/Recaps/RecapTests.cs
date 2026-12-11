@@ -1,5 +1,6 @@
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Models;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Recommendations;
@@ -298,6 +299,58 @@ public class RecapTests
     }
 
     [Fact]
+    public async Task A_recap_waiting_for_its_slot_when_automatic_recaps_are_turned_off_sends_nothing()
+    {
+        await using var h = await ChatHarness.StartAsync(slots: 1);
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
+        var (other, _) = await h.RootWithAnswerAsync("火车多快");
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+        var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
+
+        // An answer holds the only slot; the due recap waits behind it at idle priority.
+        var held = h.Client.Hold("…");
+        var sent = await h.Conversations.AskAsync(other, "为什么", Ct);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        var check = service.CheckAsync(Ct);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
+
+        await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
+        held.Finish();
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+
+        Assert.Equal(0, await check);
+        Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    [Fact]
+    public async Task A_recap_cut_off_while_reasoning_is_not_asked_again_once_automatic_recaps_are_turned_off()
+    {
+        // A server on this computer: only there is such a recap asked again with more room (V05).
+        await using var h = await ChatHarness.StartAsync(model: new ModelSettingsInput("local", "http://127.0.0.1:8080/v1", "fake-model", "sk-test"));
+        var (heavy, _) = await h.RootWithAnswerAsync("蒸汽机车何时发明");
+        await h.AskAsync(heavy, "谁发明的");
+        var last = await h.AskAsync(heavy, "为什么用蒸汽");
+        await BranchTwiceAsync(h, heavy);
+        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
+        var service = Service(h, new MovingClock(last.CompletedAt!.Value + RecapSchedule.Rest + TimeSpan.FromMinutes(1)));
+
+        // A reasoning model spends the recap's whole limit on reasoning; 自动写回顾 goes off while that first request runs.
+        h.Client.Recaps.ReasoningTokens = RecapPrompt.OutputTokens + 1;
+        var gate = h.Client.Recaps.Hold();
+        var check = service.CheckAsync(Ct);
+        await ChatHarness.UntilAsync(() => h.Client.Requests.Any(FakeChatClient.IsRecap));
+
+        await h.Get<IRecapSettings>().SetAutoAsync(false, Ct);
+        gate.SetResult();
+
+        Assert.Equal(0, await check);
+        Assert.Single(h.Client.Requests, FakeChatClient.IsRecap);
+    }
+
+    [Fact]
     public async Task Once_started_the_check_runs_at_start_and_again_each_interval()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -360,6 +413,30 @@ public class RecapTests
         h.Client.Recaps.FailNext(GenerationErrorKind.Network);
         Assert.Equal(RecapRequestOutcome.Refused(RecapRequestProblem.Failed, GenerationErrorKind.Network), await service.WriteNowAsync(h.Workspace, single, Ct));
         Assert.Equal(answer.Seq, (await service.GetAsync(single, Ct))!.CoversSeq);
+    }
+
+    /// <summary>
+    /// Health check P9-5: a complete answer whose question was taken back (regenerated, the new attempt failed) is not newer
+    /// than a recap. The recap of what stands is saved and is not older, and the automatic check does not count that answer.
+    /// </summary>
+    [Fact]
+    public async Task A_complete_answer_in_a_turn_taken_back_does_not_make_the_recap_older()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, answer) = await h.RootWithAnswerAsync("火车多快");
+        await h.AskAsync(conversation, "为什么");
+        var messages = await h.Store.GetMessagesAsync(conversation, Ct);
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var again = await h.Conversations.RetryAsync(conversation, messages[^1].Id, Ct);
+        await h.WaitForAnswerAsync(again.Answer!.Value);
+        await h.Store.TakeBackAsync(conversation, messages[^2].Id, DateTimeOffset.UtcNow, null, Ct);
+        var service = Service(h, new MovingClock(answer.CompletedAt!.Value + TimeSpan.FromMinutes(1)));
+
+        Assert.True((await service.WriteNowAsync(h.Workspace, conversation, Ct)).IsWritten);
+        var recap = (await service.GetAsync(conversation, Ct))!;
+        Assert.Equal(answer.Seq, recap.CoversSeq);
+        Assert.False(recap.IsOlder);
+        Assert.Equal(answer.Seq, (await h.Get<IRecapStore>().TimesAsync(h.Workspace, Ct)).Single(t => t.Conversation == conversation).LastCompleteSeq);
     }
 
     [Fact]

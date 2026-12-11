@@ -27,6 +27,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mindweave.Desktop.Tests" />
   </ItemGroup>
+  <!-- scripts/daily.sh, which is not packaged, says its builds' data has copies the script keeps; the Erase all data
+       dialog names them only then (EraseAllOptions). -->
+  <ItemGroup Condition="'$(MindweaveScriptKeepsCopies)' == 'true'">
+    <AssemblyMetadata Include="MindweaveScriptKeepsCopies" Value="true" />
+  </ItemGroup>
   <!-- Which build this is, for the version line in settings: the SDK appends the commit (SourceRevisionId, from git
        or passed by scripts/daily.sh, which builds from an export without .git) to the informational version, and the
        commit's date is stamped here. A build from the source package has neither and shows only the version. -->

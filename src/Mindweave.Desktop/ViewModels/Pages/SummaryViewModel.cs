@@ -34,8 +34,9 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     private SummaryDetail? _detail;
 
     /// <summary>
-    /// The conversations whose new content can change the later-content mark: the source and the branches the current
-    /// version covers (requirements §10.10.6). Null until the first load, when any change reloads.
+    /// The conversations whose new content can change the later-content mark or note: the source and the branches any
+    /// version covers, since the note is about the version on screen (requirements §10.10.6). Null until the first load,
+    /// when any change reloads.
     /// </summary>
     private IReadOnlySet<ConversationId>? _watched;
     private SummaryVersionId? _shownId;
@@ -168,10 +169,15 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     [ObservableProperty]
     public partial string ShownMarkersText { get; private set; } = string.Empty;
 
+    /// <summary>The node's mark (requirements §7.1): the current version misses later content. The badge beside the candidate's.</summary>
     [ObservableProperty]
     public partial bool HasLaterContent { get; private set; }
 
-    /// <summary>What the later-content note says: the current version covers branches, so the newer content may be in one (§10.10.6).</summary>
+    /// <summary>The version on screen, the candidate or one from the history included, misses later content: the note shows (P9-4).</summary>
+    [ObservableProperty]
+    public partial bool ShownHasLaterContent { get; private set; }
+
+    /// <summary>What the later-content note says: the version on screen covers branches, so the newer content may be in one (§10.10.6).</summary>
     [ObservableProperty]
     public partial string LaterContentNote { get; private set; } = UiText.LaterContentNote;
 
@@ -635,7 +641,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     /// </summary>
     private void OnVisibilityChanged(object? sender, IReadOnlyList<ConversationId> conversations)
     {
-        // More than the source watched: the version covers branches.
+        // More than the source watched: a version covers branches.
         if (!_disposed && (Volatile.Read(ref _watched) is not { } watched || watched.Count > 1 || conversations.Any(watched.Contains)))
         {
             _reload.Request();
@@ -651,7 +657,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         }
 
         _detail = detail;
-        Volatile.Write(ref _watched, detail is null ? [] : detail.Current.Branches.Select(b => b.Conversation).Prepend(detail.Node.Conversation).ToHashSet());
+        Volatile.Write(ref _watched, detail is null ? [] : detail.Versions.SelectMany(v => v.Branches).Select(b => b.Conversation).Prepend(detail.Node.Conversation).ToHashSet());
         if (detail is null)
         {
             Links.ClosePicker();
@@ -668,7 +674,6 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         var markers = detail.Markers;
         MarkersText = UiText.Markers(markers);
         HasLaterContent = markers.HasLaterContent;
-        LaterContentNote = detail.Current.CoversBranches ? UiText.LaterContentNoteWithBranches : UiText.LaterContentNote;
         HasCandidate = detail.Node.Pending is not null;
         // A reload (a read mark, a rename, a naming result) keeps the user's ticks on versions that still exist and can
         // still be ticked (low finding gap-summary-4: they used to vanish a few seconds after opening).
@@ -728,6 +733,8 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         ShownIsCandidate = id == detail.Node.Pending;
         ShownIsRead = detail.ReadState(id).IsRead;
         UpdateShownMarkers();
+        ShownHasLaterContent = detail.HasLaterContent(id);
+        LaterContentNote = version.CoversBranches ? UiText.LaterContentNoteWithBranches : UiText.LaterContentNote;
         ShownLabel = UiText.VersionLabel(version, ShownIsCurrent, ShownIsCandidate);
         foreach (var item in History)
         {

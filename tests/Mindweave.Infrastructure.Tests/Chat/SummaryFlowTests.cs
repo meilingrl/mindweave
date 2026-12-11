@@ -405,6 +405,29 @@ public class SummaryFlowTests
         Assert.True(Volatile.Read(ref announced) > 0);
     }
 
+    [Fact]
+    public async Task A_question_taken_back_is_not_later_content_of_a_summary()
+    {
+        // Health check P9-5; requirements §7.1 (v0.67): a summary leaves the turn out (§6.2), so the mark does too.
+        await using var h = await ChatHarness.StartAsync();
+        var conversation = await ConversationAsync(h, "火车是怎么发明的？");
+        var summary = await SummarizeAsync(h, conversation);
+        Assert.False((await h.SummaryService.ForConversationAsync(conversation, Ct))!.Markers.HasLaterContent);
+
+        h.Client.Fail(GenerationErrorKind.Network, "connection reset", ["半句"]);
+        var failed = await h.Conversations.AskAsync(conversation, "蒸汽机车谁造的？", Ct);
+        await h.WaitForAnswerAsync(failed.Answer!.Value);
+        Assert.True((await h.SummaryService.ForConversationAsync(conversation, Ct))!.Markers.HasLaterContent);
+
+        var question = (await h.Store.GetMessagesAsync(conversation, Ct))[^2];
+        await h.Store.TakeBackAsync(conversation, question.Id, DateTimeOffset.UtcNow, null, Ct);
+
+        Assert.False((await h.SummaryService.ForConversationAsync(conversation, Ct))!.Markers.HasLaterContent);
+        var detail = (await h.SummaryService.GetAsync(summary.Node, Ct))!;
+        Assert.False(detail.Markers.HasLaterContent);
+        Assert.False(detail.HasLaterContent(summary.Version));
+    }
+
     private static async Task<SummarySaved> SummarizeAsync(ChatHarness h, ConversationId conversation)
     {
         var before = (await h.SummaryService.ForConversationAsync(conversation, Ct))?.Node.Current;

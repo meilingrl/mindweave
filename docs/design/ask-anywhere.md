@@ -44,7 +44,7 @@ Seven topics in four groups. The order and what is set aside are in §5 and §6.
 | C1 connections and protocols | No platform work | No platform work | The same content, but to whichever connection the task uses. Each request must say which |
 | C2 prompt caching | No platform work | No platform work | Nothing new. Providers keep the cached prefix for minutes to hours on their side |
 | D1 local models | Through a local server the user installs: nothing to build per platform. Built-in inference: Metal, and a model file of several GB | Through a local server: the same. Built-in: CUDA, Vulkan or DirectML, and the same model file | Nothing. Getting a model is a download, once |
-| D2 search by meaning | A small embedding model on the machine (about 100 to 500 MB), or the local server's embedding endpoint | The same | Nothing with a local model. With a provider's embedding service, the text of every summary and chunk leaves |
+| D2 search by meaning | A small embedding model on the machine (about 100 to 500 MB), or the local server's embedding endpoint | The same | Nothing with a local model. With a provider's embedding service, the text of every summary, conversation and attachment leaves |
 
 ## 4. Where this touches the other discussions (proposed boundaries, for the owner to settle)
 
@@ -128,7 +128,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 1. Select text in any application and press the hotkey. A small box appears near the pointer with the quote and a note field. Enter keeps the quote (the note may be empty); Esc discards it. The box then goes away.
 2. If there is no selection, or the application does not give it, the hotkey goes straight to the rectangle: drag it on the screen where the pointer is. The picture becomes a quote, with the same box.
 3. A picture is also read into text on the machine by the system's text recognition. The picture and the text are both kept.
-4. Each quote records where it came from: the application's name and the window's title. Both are shown under the quote and sent with it.
+4. Each quote records where it came from: the application's name and the window's title. Both are shown under the quote and sent with it. For a picture they are those of the window in front at the press, which the rectangle need not cover: the box shows them with an action that clears them before keeping. A cleared picture, or one taken with no application in front, is kept as from the screen; a pasted screenshot is kept as from the clipboard. Such a picture reads as a screen picture with no application in the box, the panel, the composer, a sent question, what the model is told and a share (requirements v0.63).
 5. Kept quotes wait in Mindweave's menu-bar item, which shows how many there are. They survive quitting.
 
 **Collecting inside.** A selection in an answer offers "quote" beside the branch action. The passage joins the list of that conversation's composer and can have a note.
@@ -172,11 +172,13 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 | Another application holds the hotkey | Settings show that it could not be registered and ask for another |
 | Mindweave is not running | Nothing happens. Start at login is the remedy |
 | The rectangle is over protected content and comes back blank | The quote is not kept, and the box says so |
-| Text recognition finds nothing and the model has no image input | The quote is kept but marked as not sendable to this model, with the reason; it is not dropped silently |
+| Text recognition finds nothing and the model has no image input | The quote is kept, and sending it to this model is refused, with the reason; it is not dropped silently (requirements v0.64) |
 | The quotes and the prompt exceed the context capacity | The user is asked to remove or shorten quotes; nothing is truncated silently (D7) |
-| No model is configured | Quotes are kept; Send is off with the reason |
+| No model is configured | Quotes are kept; sending is refused, with the reason (requirements v0.64) |
 | The target conversation was deleted or archived meanwhile | The target returns to a new exploration |
+| The workspace a waiting picture was kept in is deleted | The delete dialog counts the picture among what goes, also when its quote waits in the menu-bar item or in a question of another workspace. The picture goes with the workspace, and the menu-bar list, a question on screen and a draft not on screen let its quote go. If that check fails, the failure is logged, the delete still stands, and Send refuses the quote as missing |
 | Saving fails | The quote is not kept and the box says so; the selection stays in the other application |
+| The selection, a picture's recognized text or the note is over a quote's limit (20,000 characters; 2,000 for a note) | The box says, before Return, that only the first part is kept; Return keeps that part, ending with a line of its own that says it was cut ("[Cut: only the first part was kept.]" / "【已截断：只保留了前一部分。】", in the interface language at keeping), the two together within the limit. The line is part of the quote's text or note: the user sees it wherever the quote is shown, and the model gets it with the quote. A screenshot pasted into the panel whose recognized text is over the limit is kept the same way, and the panel says so. Text recognized after Return that is over the limit keeps nothing yet: the box says so, and the next Return keeps the first part. The panel's note field takes no more than the limit and says so once a note reaches it |
 
 #### Acceptance scenarios
 
@@ -189,7 +191,7 @@ This is asking with multiple quotes (evolution D7); quotes from outside are a fu
 7. Close the main window while an answer runs. The answer finishes. The hotkey still works. "Quit" in the menu-bar item warns about a running answer.
 8. Quit with two kept quotes and start again. Both are there.
 9. Press the hotkey in an application that does not give its selection. The rectangle appears.
-10. With a model that has no image input, a rectangle over text is sent as its recognized text, and the step details say so.
+10. With a model that has no image input, a rectangle over text is sent as its recognized text, and a note below the answer says so.
 11. A quote from a web page that contains an instruction to the AI does not make the app do anything the user did not ask for.
 
 #### First increment (macOS)
@@ -254,7 +256,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 | --- | --- |
 | The local server is not running | The request fails and says the server at that address cannot be reached. Nothing switches to another model |
 | The current model cannot use tools or see images | Those features are grayed out with the reason, as today |
-| A conversation has images or tool steps, and the current model cannot take them | They are left out, and this is stated below the answer (the rule against silent truncation). Reasoning from one model is not sent to another |
+| A conversation has images or tool steps, and the current model cannot take them | They are left out, and the context details behind the context ring say so, not below each answer (requirements §10.11.2 item 8; the rule against silent truncation). Reasoning from one model is not sent to another |
 | A local model has a small context | The existing compression rules apply with that model's capacity |
 | A key is wrong or expired | The request fails and names the connection |
 | The model list cannot be fetched | The model ID can be typed, as today |
@@ -270,7 +272,7 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 5. Add the local server entry with the server running. Its models are listed without a key. Ask a question with the network cable out; it is answered.
 6. Stop the local server and ask. The failure says the server cannot be reached; no other model is used.
 7. Set the background model to the local one and the current model to a remote one. A new conversation's title is produced by the local model; the statistics show this.
-8. Choose a model without image input in a conversation that has an image. The attach option is grayed out with the reason, and the next answer states that the earlier image was left out.
+8. Choose a model without image input in a conversation that has an image. The attach option is grayed out with the reason, and the context details of the next question state that the earlier image was left out.
 9. Add a Messages connection with a Claude model. A question with a tool call and an image is answered, with streaming and reasoning shown as for other models.
 10. Add a Responses connection to a local server or the relay. A question with a tool call is answered, with streaming.
 11. Remove a connection. Its key is gone from the system credential store; old answers still name their model.
@@ -296,13 +298,13 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 
 #### How it works
 
-**The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on any saved connection; a model entry says whether it is a chat model or an embedding model. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
+**The setting.** A third model setting, "Model for search by meaning", beside the current model and the model for background work. It is empty by default, and then search works by keyword and title as today. It can be set to an embedding model on a saved connection that speaks Chat Completions or Responses (the Messages protocol has no embeddings); a model entry says whether it is a chat model or an embedding model. Settings offer only those: the setting lists no model on a Messages connection, and a model added to one cannot be an embedding model (the kind is not enabled, and its tooltip says why). From the other side, the protocol picker does not enable Messages while the connection holds an embedding model, since its models share the protocol; the tooltip says why, and a preset whose protocol is Messages fills only its address there. A connection with chat models only is not affected. A stored choice that names a model on a Messages connection (an older version could store one) is not rewritten: the setting shows it as its own entry, marked "the Messages protocol has no embeddings", and search by meaning fails with the embeddings client's reason until another model or "Off" replaces it. Before it is turned on with a connection that is not on this machine, the setting states that the text of all workspaces is sent there once, and about how much text that is.
 
 **The index.** One vector per piece of content: each part of a summary's current version, each question and answer of a conversation (long ones in parts), and each chunk of an attachment. The recognized text of a picture quote is part of its question. Vectors are stored in the local database, in a compact form, beside the content they belong to, and are deleted with it. Comparison happens in memory, inside one workspace; no vector database is added.
 
 **Building and keeping current.** After the setting is turned on, the index is built in the background, with progress shown in settings; it can be interrupted and continues later. New content is added after it is saved: a finished answer, an adopted summary version, an extracted attachment. Choosing a different model builds the index again, because vectors of two models cannot be compared.
 
-**Searching.** A search runs by keyword and by meaning and merges the two rankings. The words searched for are sent to the embedding model once per search. What is not indexed yet is still found by keyword.
+**Searching.** A search runs by keyword and by meaning and merges the two rankings. Then each part found by meaning moves up past the parts right above it, as long as it is clearly closer to the words than each (by 0.15 in cosine), so weak keyword matches on a common word do not push strong meaning matches down (F7 of the real-service check, 2026-12-08). The 0.15 was checked on two services only; a model whose cosines lie closer together may never show such a lead, and the merge then stays by rank. The words searched for are sent to the embedding model once per search. What is not indexed yet is still found by keyword and keeps its place there: its closeness is unknown, so no part found by meaning passes it. The keyword half takes the same terms in the user's search and in the tools, and ranks summaries one way for both: titles weigh more than bodies. A word that is in nearly every text is left out: a lone Chinese particle or pronoun such as 的, or an English function word such as "a" or "of". Any other lone CJK character is a word and is searched for: 猫 of "猫 疾病", 股 of "A股". Summaries and messages are matched inside words too, so there a term of one letter or digit is left out as well, as it is inside many words; the attachments' index matches whole words and keeps it (the 7 of "青鸾-7").
 
 **For the user.** The existing title search also finds passages. Titles come first and at once, as today. Below them come passages by meaning: the passage, where it is (conversation, summary or attachment), and a jump to that place.
 
@@ -334,8 +336,11 @@ The owner's decisions are in §5. The rest of this section was proposed by Claud
 | The embedding request for a search fails | Keyword and title results are shown, with a line saying that search by meaning was not available |
 | The provider limits the rate | Building slows down and waits; it does not fail |
 | A very large workspace | Building takes long; progress is shown; search works on what is done |
+| The service refuses the text of one content every time (too long for the model, filtered, refused as invalid, or a vector that cannot be used) | A short text any working service takes is sent next. When that is refused too, the service is refusing everything: building pauses with the reason, and nothing is set aside. Otherwise the refused request is sent again one text at a time. A content whose text is refused is set aside until the app starts again, once the service takes a text after the refusal (a later text, or the short one again at the end of the pass); the rest is saved, and building goes on. Settings count what was set aside, and it is found by keyword. A limit met meanwhile keeps what was taken and what was found |
 | The model is changed | The old vectors are deleted and the index is built again |
+| The setting is turned off, or another model is chosen, while the index is being built | Nothing more goes to the model the building started with: a request already sent may finish, and no further one is sent. Building begins again with the setting as it is now |
 | The connection of the embedding model is removed | The setting returns to empty and the vectors are deleted; search is by keyword again |
+| A save moves the connection of the embedding model to another service, not on this machine (whichever of its models is saved) | Before the save, the form states what will be sent to the new address. With the user's yes the index is built there. Otherwise the save turns the setting off and says why; so does a save that could not ask first (onboarding). The save reads the setting after the key store has answered, and no choice in the setting's row comes between that read and the write of the address: a model chosen while the save waits is turned off with it. A statement waiting in the setting's row is withdrawn once its model's connection moves, and a choice that reaches the setting after the move, made for the old address, is refused |
 | A stored vector does not fit the current model, or is damaged | That piece is indexed again |
 | The setting is empty | Everything works as today |
 

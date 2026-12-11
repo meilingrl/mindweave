@@ -93,7 +93,9 @@ public static partial class UiText
     public static string DiagnosticSettingsFile => T("settings.txt: settings that are not secret", "settings.txt：非机密设置");
     public static string DiagnosticModelsAndHosts => T("Model names and service hosts", "模型名称与服务地址");
     public static string DiagnosticModelsAndHostsHint => T("Left out, they read “model 1”, “host 1”.", "不勾选时显示为“model 1”“host 1”。");
-    public static string DiagnosticLogNote => T("The log can hold error text from services and tools.", "日志可能包含服务和工具返回的错误文字。");
+    public static string DiagnosticLogNote => T(
+        "The log can hold error text from services and tools. What MCP servers printed is left out; it stays in the log on this computer.",
+        "日志可能包含服务和工具返回的错误文字。MCP 服务器输出的内容不包含在内，只留在本机的日志里。");
     public static string DiagnosticNeverIn => T(
         "Never in it: conversation text, titles, workspace names, attachments, keys, or an MCP server’s command, arguments, environment or headers.",
         "绝不包含：对话内容、标题、工作区名称、附件、密钥，以及 MCP 服务器的命令、参数、环境变量或请求头。");

@@ -63,6 +63,14 @@ public static partial class UiText
     public static string McpStop => T("Stop", "停止");
     public static string McpRemove => T("Remove", "移除");
     public static string McpRemoveConfirm => T("Yes, remove", "确定移除");
+    /// <summary>Said after removing a server whose keys the system's key store did not delete (locked); they go at a later cleanup.</summary>
+    public static string McpRemovedKeysLeft => OperatingSystem.IsWindows()
+        ? T(
+            "Server removed. Windows Credential Manager didn’t delete its keys. Mindweave tries again later.",
+            "服务器已移除。Windows 凭据管理器没有删除它的密钥。Mindweave 稍后会再删除它们。")
+        : T(
+            "Server removed. The system’s key store didn’t delete its keys (it may be locked). Mindweave deletes them later, once the key store is unlocked.",
+            "服务器已移除。系统钥匙串没有删除它的密钥（可能已锁定）。钥匙串解锁后，Mindweave 会再删除它们。");
     public static string McpRemoveHint => T(
         "Removing a server stops it and deletes its keys and working folder; tool results already saved in conversations are kept.",
         "移除后停止它并删除它的密钥与工作目录；会话里已保存的工具结果保留。");
@@ -73,6 +81,27 @@ public static partial class UiText
     public static string McpToolsFilterPlaceholder => T("Filter tools", "筛选工具");
     public static string McpToolsNoneEnabled => T("No tools enabled yet. Expand the list to choose some.", "还没有启用的工具，展开后选择。");
     public static string McpToolsNoMatch => T("No tool names or descriptions match.", "没有名称或说明匹配的工具。");
+    public static string McpToolInputs => T("Inputs", "输入项");
+
+    /// <summary>
+    /// "name — the server's text · one of: a | b · default: a"; the name alone when it has nothing, no name for the schema
+    /// itself. Every string the model is given about the input is in it (decision M10).
+    /// </summary>
+    public static string McpToolInput(McpInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var text = string.Join(" · ", input.Values.Select(McpToolInputValue).Prepend(input.Text).Where(t => t.Length > 0)).ReplaceLineEndings(" ");
+        return input.Name.Length == 0 ? text : text.Length == 0 ? input.Name : input.Name + " — " + text;
+    }
+
+    private static string McpToolInputValue(McpInputValue value) => value.Kind switch
+    {
+        McpValueKind.OneOf => T("one of: ", "可选值：") + value.Text,
+        McpValueKind.Always => T("only: ", "固定为：") + value.Text,
+        McpValueKind.Default => T("default: ", "默认：") + value.Text,
+        _ => T("pattern: ", "须匹配：") + value.Text,
+    };
+
     public static string McpDeclaresReadOnly => T("Declared read-only by the server", "服务器声明只读");
     public static string McpEnableTool => T("Enable", "启用");
     public static string McpRiskLabel => T("Risk", "风险");
@@ -85,6 +114,12 @@ public static partial class UiText
     public static string McpApprovalServer => T("Server", "服务器");
     public static string McpApprovalTool => T("Tool", "工具");
     public static string McpApprovalArguments => T("Arguments to pass", "将传入的参数");
+    public static string McpCopyArguments => T("Copy arguments", "复制参数");
+
+    /// <summary>The line under arguments the approval card cuts (decision M16): cut here, how long they are, and that the copy gives all.</summary>
+    public static string McpArgumentsCut(int length) => T(
+        string.Format(Culture, "… (Cut here. The arguments are {0:N0} characters long; “{1}” copies all of them.)", length, McpCopyArguments),
+        string.Format(Culture, "…（在此截断。参数共 {0:N0} 个字符，“{1}”会复制全部。）", length, McpCopyArguments));
 
     public static IReadOnlyList<string> McpRisks => [McpRiskLocalRead, McpRiskNetworkRead, McpRiskSideEffect];
 
