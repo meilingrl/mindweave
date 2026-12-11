@@ -223,5 +223,7 @@ public class MermaidReaderTests
     {
         Assert.Equal(3, Assert.Single(Read<FlowChart>("graph TD\nA ----> B").Edges).Length);
         Assert.Equal(ChartProblem.TooLarge, Fails("graph TD\nA -----> B").Problem);
+        Assert.Equal(3, Assert.Single(Read<FlowChart>("graph TD\nA ----- B").Edges).Length);
+        Assert.Equal(ChartProblem.TooLarge, Fails("graph TD\nA ------ B").Problem);
     }
 }
