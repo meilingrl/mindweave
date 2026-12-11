@@ -7,7 +7,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
-using Mindweave.Application.Conversations;
 using Mindweave.Application.SummaryLinks;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
@@ -42,7 +41,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Sibling), "对比", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         window.UpdateLayout();
@@ -61,7 +60,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SettledAsync(network);
+        await LinksMenu.SettledAsync(network);
 
         // Opening the network, its background looks and a restart's worth of waiting never ask for suggestions.
         app.PreparationTime.Advance(TimeSpan.FromSeconds(30));
@@ -102,13 +101,13 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Leaf), null, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         var positions = network.Session.Positions.ToDictionary(p => p.Key, p => p.Value);
         Assert.False(LegendCard.Shows(window, "SuggestionLegend"));
 
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"), (Leaf, Sibling, null, "轨道决定速度"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"), (Leaf, Sibling, null, "轨道决定速度"));
 
         // Drawn between the two summaries; nothing about the layout changed; never part of it.
         Assert.Equal(2, network.SuggestionEdges.Count);
@@ -158,7 +157,7 @@ public class LinkSuggestionsUiTests
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Leaf), SummaryNodeOf(network, Sibling), "原因", CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
-        await SuggestAsync(app, window, network, (Steam, Leaf, "对比", "一"), (Steam, Sibling, "例子", "二"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Leaf, "对比", "一"), (Steam, Sibling, "例子", "二"));
 
         // The sibling put onto the leaf: both suggestions (and the link between them) have the same middle.
         var leaf = network.Nodes.Single(n => n.ShortTitle == Leaf);
@@ -181,7 +180,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Leaf, "对比", "一"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Leaf, "对比", "一"));
 
         // The sibling put in the middle of the suggested pair: the words move off it, and it stays clickable.
         var root = network.Nodes.Single(n => n.ShortTitle == Steam);
@@ -211,7 +210,7 @@ public class LinkSuggestionsUiTests
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await app.Services.GetRequiredService<ISummaryLinks>().CreateAsync(SummaryNodeOf(network, Steam), SummaryNodeOf(network, Leaf), null, CancellationToken.None);
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"));
         Assert.Single(network.SuggestionEdges);
 
         LinksMenu.Choose(window, "ToggleLinksMenuItem");
@@ -235,7 +234,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"), (Leaf, Sibling, "原因", "轨道决定速度"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"), (Leaf, Sibling, "原因", "轨道决定速度"));
         Assert.True(Find<StackPanel>(window, "SuggestionsSection").IsEffectivelyVisible);
         var row = Row(window, Steam);
 
@@ -243,7 +242,7 @@ public class LinkSuggestionsUiTests
         UiInput.Click(window, Find<Button>(row, "EditSuggestedNoteButton"));
         var box = Find<TextBox>(row, "SuggestedNoteBox");
         await UiWait.UntilAsync(() => box.IsFocused);
-        Assert.Equal(UiText.SuggestedNoteEditorName(NameOf(network, Steam), NameOf(network, Sibling)), AutomationProperties.GetName(box));
+        Assert.Equal(UiText.SuggestedNoteEditorName(LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling)), AutomationProperties.GetName(box));
         box.Text = new string('长', 17);
         window.UpdateLayout();
         Assert.True(Find<TextBlock>(row, "SuggestedNoteError").IsEffectivelyVisible);
@@ -269,12 +268,12 @@ public class LinkSuggestionsUiTests
         var linkRow = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LinkRow" && b.IsEffectivelyVisible && ((SummaryLinkItem)b.DataContext!).IsConfirmed);
         Assert.True(Find<TextBlock>(linkRow, "LinkConfirmedMarker").IsEffectivelyVisible);
         Assert.Equal(UiText.LinkConfirmedMarker, Find<TextBlock>(linkRow, "LinkConfirmedMarker").Text);
-        Assert.Equal(UiText.LinkItemName(NameOf(network, Steam), "起点对比", confirmed: true), AutomationProperties.GetName(linkRow));
+        Assert.Equal(UiText.LinkItemName(LinksMenu.NameOf(network, Steam), "起点对比", confirmed: true), AutomationProperties.GetName(linkRow));
 
         // The list view says it after the note.
         network.IsListView = !network.IsListView;
         await UiWait.UntilAsync(() => network.Items.Any(i => i.Links.Contains(UiText.LinkConfirmedMarker, StringComparison.Ordinal)));
-        Assert.Equal(UiText.LinksLine([(NameOf(network, Steam), "起点对比", true)]), network.Items.Single(i => i.Node == NodeOf(network, Sibling)).Links);
+        Assert.Equal(UiText.LinksLine([(LinksMenu.NameOf(network, Steam), "起点对比", true)]), network.Items.Single(i => i.Node == NodeOf(network, Sibling)).Links);
         network.IsListView = !network.IsListView;
 
         // The summary page too.
@@ -296,11 +295,11 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"), (Steam, Leaf, null, "三"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"), (Steam, Leaf, null, "三"));
         Assert.Equal(3, network.SuggestionEdges.Count);
 
         var row = Row(window, Leaf, Sibling);
-        Assert.Equal(UiText.IgnoreLinkSuggestionName(NameOf(network, Leaf), NameOf(network, Sibling)), AutomationProperties.GetName(Find<Button>(row, "IgnoreSuggestionButton")));
+        Assert.Equal(UiText.IgnoreLinkSuggestionName(LinksMenu.NameOf(network, Leaf), LinksMenu.NameOf(network, Sibling)), AutomationProperties.GetName(Find<Button>(row, "IgnoreSuggestionButton")));
         UiInput.Click(window, Find<Button>(row, "IgnoreSuggestionButton"));
         await UiWait.UntilAsync(() => network.SuggestionEdges.Count == 2);
         Assert.Equal(1, await CountAsync(app, "state = 'ignored'"));
@@ -322,7 +321,7 @@ public class LinkSuggestionsUiTests
         Assert.Empty(await app.Services.GetRequiredService<ISummaryLinks>().ListAsync(network.Workspace.Id, CancellationToken.None));
 
         // Asked again with the same pairs: nothing new, said quietly.
-        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (NameOf(network, Steam), NameOf(network, Sibling), "对比", "一"));
+        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling), "对比", "一"));
         await network.Suggestions.SuggestCommand.ExecuteAsync(null);
         window.UpdateLayout();
         Assert.Equal(UiText.LinkSuggestionsNoneNew, Find<TextBlock>(window, "LinkSuggestionsNote").Text);
@@ -337,14 +336,14 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"));
         var panel = network.Suggestions!;
 
         // 全部忽略 asked about one suggestion; meanwhile a request (started before) stores two new ones in its place.
         UiInput.Click(window, Find<Button>(window, "IgnoreAllSuggestionsButton"));
         window.UpdateLayout();
         Assert.True(panel.IsConfirmingIgnoreAll);
-        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (NameOf(network, Leaf), NameOf(network, Sibling), "原因", "二"), (NameOf(network, Steam), NameOf(network, Leaf), null, "三"));
+        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (LinksMenu.NameOf(network, Leaf), LinksMenu.NameOf(network, Sibling), "原因", "二"), (LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Leaf), null, "三"));
         Assert.Equal(new Application.Recommendations.RecommendationOutcome(2), await app.Services.GetRequiredService<ILinkSuggestions>().SuggestAsync(network.Workspace.Id, CancellationToken.None));
         await UiWait.UntilAsync(() => panel.Items.Count == 2 && panel.Items.All(i => i.Suggestion.Touches(SummaryNodeOf(network, Leaf))));
 
@@ -365,9 +364,9 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SettledAsync(network);
+        await LinksMenu.SettledAsync(network);
         var gate = app.Client.LinkSuggestions.Hold();
-        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (NameOf(network, Steam), NameOf(network, Sibling), "对比", "都讲铁路的起点"));
+        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling), "对比", "都讲铁路的起点"));
 
         // The 关联 button by keyboard: Enter opens its menu, Enter on 建议关联 asks; a second ask while it runs does nothing.
         var button = LinksMenu.Button(window);
@@ -393,15 +392,15 @@ public class LinkSuggestionsUiTests
         // Tab reaches each control of the row, each named; Enter on 改说明 opens the editor; typing and Enter keep the note;
         // Tab to 接受 and Enter accepts.
         var row = Row(window, Steam);
-        Assert.Equal(UiText.LinkSuggestionName(NameOf(network, Steam), NameOf(network, Sibling), "对比", "都讲铁路的起点"), AutomationProperties.GetName(row));
+        Assert.Equal(UiText.LinkSuggestionName(LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling), "对比", "都讲铁路的起点"), AutomationProperties.GetName(row));
         Find<Button>(row, "SuggestedNameA").Focus(NavigationMethod.Tab);
-        Assert.Equal(UiText.ShowSuggestedSummaryName(NameOf(network, Steam)), AutomationProperties.GetName(Find<Button>(row, "SuggestedNameA")));
+        Assert.Equal(UiText.ShowSuggestedSummaryName(LinksMenu.NameOf(network, Steam)), AutomationProperties.GetName(Find<Button>(row, "SuggestedNameA")));
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         Assert.True(Find<Button>(row, "SuggestedNameB").IsFocused);
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         var edit = Find<Button>(row, "EditSuggestedNoteButton");
         Assert.True(edit.IsFocused);
-        Assert.Equal(UiText.EditSuggestedNoteName(NameOf(network, Steam), NameOf(network, Sibling)), AutomationProperties.GetName(edit));
+        Assert.Equal(UiText.EditSuggestedNoteName(LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling)), AutomationProperties.GetName(edit));
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         var box = Find<TextBox>(row, "SuggestedNoteBox");
         await UiWait.UntilAsync(() => box.IsFocused);
@@ -412,7 +411,7 @@ public class LinkSuggestionsUiTests
         Assert.Equal("起点", network.Suggestions.Items[0].Note);
         var accept = Find<Button>(row, "AcceptSuggestionButton");
         accept.Focus(NavigationMethod.Tab);
-        Assert.Equal(UiText.AcceptLinkSuggestionName(NameOf(network, Steam), NameOf(network, Sibling)), AutomationProperties.GetName(accept));
+        Assert.Equal(UiText.AcceptLinkSuggestionName(LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Sibling)), AutomationProperties.GetName(accept));
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
         Assert.True(Find<Button>(row, "IgnoreSuggestionButton").IsFocused);
         accept.Focus(NavigationMethod.Tab);
@@ -430,7 +429,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "都讲铁路的起点"));
 
         network.IsListView = !network.IsListView;
         window.UpdateLayout();
@@ -450,7 +449,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"));
         network.Select(NodeOf(network, Leaf));
         window.UpdateLayout();
         Assert.False(Find<StackPanel>(window, "SuggestionsSection").IsEffectivelyVisible);
@@ -477,8 +476,8 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
-        await SuggestAsync(app, window, network, (Leaf, Sibling, "原因", "二"));
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
+        await LinksMenu.SuggestAsync(app, window, network, (Leaf, Sibling, "原因", "二"));
         var canvas = CanvasOf(window);
         network.SelectSuggestion(network.Suggestions!.Items[0].Id);
         Assert.True(canvas.PaintSuggestions().Single().Active);
@@ -499,7 +498,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"));
+        await LinksMenu.SuggestAsync(app, window, network, (Steam, Sibling, "对比", "一"), (Leaf, Sibling, "原因", "二"));
         network.Details.Collapse(true);
         window.UpdateLayout();
         Assert.False(Find<Grid>(window, "DetailsArea").IsEffectivelyVisible);
@@ -525,7 +524,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SettledAsync(network);
+        await LinksMenu.SettledAsync(network);
         var dialogs = window.GetVisualDescendants().OfType<Window>().Count();
 
         app.Client.LinkSuggestions.FailNext(GenerationErrorKind.ServerError);
@@ -542,7 +541,7 @@ public class LinkSuggestionsUiTests
 
         // 重试 asks again; stored, the line goes. (Two pairs off any line of descent: the default answer pairs a summary
         // with its own ancestor, which is never kept.)
-        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (NameOf(network, Steam), NameOf(network, Leaf), "对比", "一"), (NameOf(network, Leaf), NameOf(network, Sibling), "原因", "二"));
+        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (LinksMenu.NameOf(network, Steam), LinksMenu.NameOf(network, Leaf), "对比", "一"), (LinksMenu.NameOf(network, Leaf), LinksMenu.NameOf(network, Sibling), "原因", "二"));
         UiInput.Click(window, retry);
         await UiWait.UntilAsync(() => network.Suggestions!.Items.Count == 2 && !network.Suggestions.IsRunning);
         window.UpdateLayout();
@@ -561,7 +560,7 @@ public class LinkSuggestionsUiTests
         // Back on the network after another section, the page says the same (the request was the user's own).
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Explore);
         network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SettledAsync(network);
+        await LinksMenu.SettledAsync(network);
         Assert.Equal(UiText.LinkSuggestionsProblemText(Application.Recommendations.RecommendationProblem.Credentials, GenerationErrorKind.Unauthorized), network.Suggestions!.Note);
 
         // No model: why, and the settings.
@@ -581,7 +580,7 @@ public class LinkSuggestionsUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app, secondExploration: true);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await SettledAsync(network);
+        await LinksMenu.SettledAsync(network);
 
         // A second try does not find the model: the model connection in the settings is where it is fixed.
         app.Client.LinkSuggestions.FailNext(GenerationErrorKind.ModelNotFound);
@@ -597,25 +596,6 @@ public class LinkSuggestionsUiTests
         Assert.True(Find<Button>(window, "RetryLinkSuggestionsButton").IsEffectivelyVisible);
         Assert.False(Find<Button>(window, "LinkSuggestionsSettingsButton").IsEffectivelyVisible);
         window.Close();
-    }
-
-    /// <summary>Asks through the toolbar's menu with the model naming these pairs (by short names), and waits for them on the network.</summary>
-    internal static async Task SuggestAsync(DesktopHarness app, Window window, SummaryNetworkHomeViewModel network, params (string A, string B, string? Note, string? Reason)[] pairs)
-    {
-        await SettledAsync(network);
-        var named = pairs.Select(p => (NameOf(network, p.A), NameOf(network, p.B), p.Note, p.Reason)).ToArray();
-        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, named);
-        LinksMenu.Choose(window, "SuggestLinksMenuItem");
-        await UiWait.UntilAsync(() => network.Suggestions!.Items.Count == pairs.Length && !network.Suggestions.IsRunning);
-        await UiWait.UntilAsync(() => network.SuggestionsReloaded.IsCompleted && network.SuggestionEdges.Count == (network.LinksHidden ? 0 : pairs.Length));
-        window.UpdateLayout();
-    }
-
-    private static async Task SettledAsync(SummaryNetworkHomeViewModel network)
-    {
-        await network.Loaded;
-        await network.Suggestions!.Loaded;
-        await UiWait.UntilAsync(() => network.SuggestionsReloaded.IsCompleted);
     }
 
     /// <summary>Whether <paramref name="point"/> lies on the segment from <paramref name="from"/> to <paramref name="to"/> (within half a pixel).</summary>
@@ -643,8 +623,6 @@ public class LinkSuggestionsUiTests
     private static ConversationId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;
 
     private static SummaryNodeId SummaryNodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.SummaryOf(NodeOf(network, shortTitle));
-
-    private static string NameOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).DisplayName;
 
     /// <summary>The shown suggestion row with the summary of <paramref name="shortTitle"/> (and of <paramref name="other"/>, when given).</summary>
     private static Border Row(Window window, string shortTitle, string? other = null)

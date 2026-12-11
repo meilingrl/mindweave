@@ -65,13 +65,13 @@ public class ChineseTextTests
     [Fact]
     public void Services_have_no_Chinese_outside_T()
     {
-        var src = Path.Combine(LayeringTests.RepositoryRoot(), "src");
+        var src = Path.Combine(Repository.Root(), "src");
         var allowed = Allowed.Select(a => (a.File.Replace('/', Path.DirectorySeparatorChar), a.Member)).ToHashSet();
         var used = new HashSet<(string, string)>();
         var problems = new List<string>();
         var trees = new[] { "Mindweave.Core", "Mindweave.Application", "Mindweave.Infrastructure" }
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories))
-            .Where(UiTextSourceTests.IsSource)
+            .Where(SourceSyntax.IsSource)
             .Order(StringComparer.Ordinal)
             .ToDictionary(
                 path => path,
@@ -88,14 +88,14 @@ public class ChineseTextTests
         {
             var file = Path.GetRelativePath(src, path);
             var root = trees[path];
-            foreach (var token in root.DescendantTokens().Where(UiTextSourceTests.IsText).Where(t => UiTextSourceTests.Chinese().IsMatch(t.ValueText)))
+            foreach (var token in root.DescendantTokens().Where(SourceSyntax.IsText).Where(t => SourceSyntax.Chinese().IsMatch(t.ValueText)))
             {
                 if (IsBilingual(token, helpers) || InModelPhrases(token))
                 {
                     continue;
                 }
 
-                var member = MemberOf(token);
+                var member = SourceSyntax.MemberOf(token);
                 if (allowed.Contains((file, member)))
                 {
                     used.Add((file, member));
@@ -117,7 +117,7 @@ public class ChineseTextTests
         var root = CSharpSyntaxTree.ParseText("class C { string M(string[] p) => string.Join('、', p); }", cancellationToken: TestContext.Current.CancellationToken)
             .GetRoot(TestContext.Current.CancellationToken);
 
-        var found = root.DescendantTokens().Where(UiTextSourceTests.IsText).Select(t => t.ValueText);
+        var found = root.DescendantTokens().Where(SourceSyntax.IsText).Select(t => t.ValueText);
 
         Assert.Contains("、", found);
     }
@@ -189,31 +189,6 @@ public class ChineseTextTests
 
     private static bool InModelPhrases(SyntaxToken token) =>
         token.Parent!.Ancestors().OfType<ClassDeclarationSyntax>().Any(c => c.Identifier.Text == "ModelPhrases");
-
-    /// <summary>The name of the member a literal sits in: a method, property, field, constructor or the like.</summary>
-    internal static string MemberOf(SyntaxToken token)
-    {
-        foreach (var node in token.Parent!.Ancestors())
-        {
-            switch (node)
-            {
-                case MethodDeclarationSyntax method:
-                    return method.Identifier.Text;
-                case PropertyDeclarationSyntax property:
-                    return property.Identifier.Text;
-                case FieldDeclarationSyntax field:
-                    return field.Declaration.Variables[0].Identifier.Text;
-                case ConstructorDeclarationSyntax constructor:
-                    return constructor.Identifier.Text;
-                case LocalFunctionStatementSyntax:
-                    continue;
-                case BaseTypeDeclarationSyntax type:
-                    return type.Identifier.Text;
-            }
-        }
-
-        return "(file)";
-    }
 
     private static string Shorten(string text)
     {

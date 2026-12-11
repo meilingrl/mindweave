@@ -129,7 +129,7 @@ public class TakeBackFlowTests
         var failed = await h.Conversations.AskAsync(root, "蒸汽机车谁造的？", Ct);
         await h.WaitForAnswerAsync(failed.Answer!.Value);
         var stored = await h.Store.GetMessagesAsync(root, Ct);
-        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(stored[^1], "半句"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(stored[^1], "半句"), Ct)).Child;
 
         Assert.NotNull(await h.Conversations.TakeBackAsync(root, stored[^2].Id, new DraftSlot(h.Workspace, root, "main"), Ct));
         await h.AskAsync(child, "这半句是什么意思？");

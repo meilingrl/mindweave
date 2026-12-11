@@ -43,12 +43,14 @@ public static partial class UiText
 
     /// <summary>
     /// What the erase does not reach. The copies the daily build's script keeps are named only in a build that script
-    /// stamped (<see cref="ViewModels.EraseAllOptions"/>); a build for others presents itself only as Mindweave.
+    /// stamped (<see cref="ViewModels.EraseAllOptions"/>); a build for others presents itself only as Mindweave. The
+    /// clause names neither the script nor its channel, since every build's library holds it and scripts/release.sh
+    /// refuses development names in the strings of Mindweave's libraries.
     /// </summary>
     public static string EraseAllNotReached(bool scriptKeepsCopies) => scriptKeepsCopies
         ? T(
-            "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, files you shared or exported, or the copies the daily build’s script keeps. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
-            "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹、你分享或导出的文件，以及日常构建脚本保留的副本。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。")
+            "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, files you shared or exported, or the copies the script that made this build keeps. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
+            "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹、你分享或导出的文件，以及构建此程序的脚本保留的副本。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。")
         : T(
             "This can’t be undone. It doesn’t reach copies made outside Mindweave: Time Machine or File History, synced folders, or files you shared or exported. On a solid-state disk, the old blocks of a deleted file can’t be overwritten on request.",
             "此操作无法撤销。它不涉及 Mindweave 之外的副本：时间机器或文件历史记录、同步文件夹，以及你分享或导出的文件。在固态硬盘上，已删除文件的旧数据块无法按要求覆盖。");

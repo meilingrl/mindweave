@@ -1,26 +1,21 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Share;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools;
-using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
-using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
-using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
+using Mindweave.Application.Exchange;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Share;
 
@@ -76,27 +71,27 @@ public sealed class ShareContentFlowTests : IDisposable
         Assert.Equal("https://example.org/cited", cited.Url!.AbsoluteUri);
 
         // An answer no branch left from, tried again.
-        var superseded = await AskAsync(h, root, "A second question?", reply: "PLANTEDSUPERSEDED answer");
+        var superseded = await h.AskAsync(root, "A second question?", reply: "PLANTEDSUPERSEDED answer");
         h.Client.Reply("The second answer that stands.");
         var retried = await h.Conversations.RetryAsync(root, superseded.Id, Ct);
         await h.WaitForAnswerAsync(retried.Answer!.Value);
 
         // A shared branch, and an unticked one.
-        var shared = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "standing answer"), Ct)).Child;
+        var shared = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "standing answer"), Ct)).Child;
         h.Client.Titles.Replies.Enqueue("Shared title");
-        await AskAsync(h, shared, "The branch question?", reply: "The branch answer.");
+        await h.AskAsync(shared, "The branch question?", reply: "The branch answer.");
         await UntilTitledAsync(h, shared, "Shared title");
         h.Client.Titles.Replies.Enqueue("PLANTEDUNTICKED title");
-        var unticked = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "from the web"), Ct)).Child;
-        await AskAsync(h, unticked, "PLANTEDUNTICKED question?", reply: "PLANTEDUNTICKED answer");
+        var unticked = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "from the web"), Ct)).Child;
+        await h.AskAsync(unticked, "PLANTEDUNTICKED question?", reply: "PLANTEDUNTICKED answer");
         await UntilTitledAsync(h, unticked, "PLANTEDUNTICKED title");
 
         // A summary with a history version, a current one and a candidate.
-        await SummarizeAsync(h, root, "Title: PLANTEDOLD title\nShort name: PLANTEDOLDNAME\n\nPLANTEDOLD body");
+        await h.SummarizeAsync(root, "Title: PLANTEDOLD title\nShort name: PLANTEDOLDNAME\n\nPLANTEDOLD body");
         var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node;
-        await SummarizeAsync(h, root, "Title: The current title\nShort name: Trains\n\nThe current body");
+        await h.SummarizeAsync(root, "Title: The current title\nShort name: Trains\n\nThe current body");
         await h.SummaryService.AdoptAsync(node.Id, (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Pending!.Value, Ct);
-        await SummarizeAsync(h, root, "Title: PLANTEDCANDIDATE title\nShort name: PLANTEDCANDIDATENAME\n\nPLANTEDCANDIDATE body");
+        await h.SummarizeAsync(root, "Title: PLANTEDCANDIDATE title\nShort name: PLANTEDCANDIDATENAME\n\nPLANTEDCANDIDATE body");
         Assert.NotNull((await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Pending);
 
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
@@ -127,7 +122,7 @@ public sealed class ShareContentFlowTests : IDisposable
         h.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 10);
         var sent = await h.Conversations.StartAsync(h.Workspace, "A question without a title?", Ct);
         var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
-        var branch = (await h.Conversations.CreateBranchAsync(sent.Conversation, BranchFlowTests.Selection(answer, answer.Text[..2]), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(sent.Conversation, ChatFlow.Selection(answer, answer.Text[..2]), Ct)).Child;
 
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
         var document = await Contents(h).BuildAsync("T", h.Workspace, source, ShareSelection.Exploration(source.Parents, branch), Now, "1", Ct);
@@ -160,7 +155,7 @@ public sealed class ShareContentFlowTests : IDisposable
         var shared = await h.BranchAsync(root, answer, "root");
         await h.AskAsync(shared, "The shared branch question?");
         var unticked = await h.BranchAsync(root, answer, "question");
-        await AskAsync(h, unticked, "PLANTEDUNTICKED question?", reply: "PLANTEDUNTICKED answer");
+        await h.AskAsync(unticked, "PLANTEDUNTICKED question?", "PLANTEDUNTICKED answer");
 
         h.Client.Knowledge.Replies.Enqueue("Title: The whole exploration\nShort name: PLANTEDNAME\n\nThe private branch found PLANTEDFROMBRANCH.");
         var outcome = await h.SummaryService.SummarizeAsync(root, SummaryScope.WithBranches, Ct);
@@ -208,27 +203,7 @@ public sealed class ShareContentFlowTests : IDisposable
         }
     }
 
-    private static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
-
-    /// <summary>The app's share contents, as the harness wires them.</summary>
-    internal static ShareContentService Contents(ChatHarness h) => (ShareContentService)h.Get<IShareContents>();
-
-    private static async Task<Message> AskAsync(ChatHarness h, ConversationId id, string question, string reply)
-    {
-        h.Client.Reply(reply);
-        return await h.AskAsync(id, question);
-    }
-
     /// <summary>A title comes in the background: the next one is queued only after it, so each conversation gets its own.</summary>
     private static Task UntilTitledAsync(ChatHarness h, ConversationId id, string title) =>
         ChatHarness.UntilAsync(async () => (await h.Store.GetAsync(id, Ct))?.Title == title);
-
-    private static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
-    }
 }

@@ -45,11 +45,11 @@ public sealed class WorkspaceReturnsByImportTests : IDisposable
         var first = await TitledAsync(h, "蒸汽机是怎么工作的？");
         await TitledAsync(h, "铁轨为什么是工字形的？");
         await TitledAsync(h, "第一条铁路在哪里？");
-        await ManualBackupImportFlowTests.SummarizeAsync(h, first, "Title: 蒸汽机\n\n锅炉、活塞与连杆");
+        await h.SummarizeAsync(first, "Title: 蒸汽机\n\n锅炉、活塞与连杆");
         var package = await SaveAsync(h);
 
         Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(workspace, Ct)).Status);
-        var imported = await ManualBackupImportFlowTests.Importer(h).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(h, package), Ct);
+        var imported = await ManualBackupFlow.Importer(h).ImportAsync(await ManualBackupFlow.ReadAsync(h, package), Ct);
         Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
         Assert.Null(await h.NameCache.GetAsync(workspace, null, Ct));
 
@@ -82,7 +82,7 @@ public sealed class WorkspaceReturnsByImportTests : IDisposable
         await using var h = await ChatHarness.StartAsync();
         var workspace = h.Workspace;
         var first = await TitledAsync(h, "蒸汽机是怎么工作的？");
-        await ManualBackupImportFlowTests.SummarizeAsync(h, first, "Title: 蒸汽机\n\n锅炉、活塞与连杆");
+        await h.SummarizeAsync(first, "Title: 蒸汽机\n\n锅炉、活塞与连杆");
         var package = await SaveAsync(h);
         Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(workspace, Ct)).Status);
 
@@ -93,7 +93,7 @@ public sealed class WorkspaceReturnsByImportTests : IDisposable
         Assert.True(await h.Reading.FlushAsync());
         Assert.Equal(0, await h.Database.ReadAsync(c => c.Scalar<long>(null, $"SELECT count(*) FROM app_state WHERE key LIKE '%{workspace}%';"), Ct));
 
-        var imported = await ManualBackupImportFlowTests.Importer(h).ImportAsync(await ManualBackupImportFlowTests.ReadAsync(h, package), Ct);
+        var imported = await ManualBackupFlow.Importer(h).ImportAsync(await ManualBackupFlow.ReadAsync(h, package), Ct);
         Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
 
         Assert.False((await h.Recommendations.GetNodesAsync(workspace, Ct)).Hidden);
@@ -116,7 +116,7 @@ public sealed class WorkspaceReturnsByImportTests : IDisposable
     {
         var path = Path.Combine(_dir, "before-delete.mwbackup");
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         return path;
     }
 

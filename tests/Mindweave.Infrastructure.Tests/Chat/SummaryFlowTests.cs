@@ -44,7 +44,7 @@ public class SummaryFlowTests
         await using var h = await ChatHarness.StartAsync();
         var root = await ConversationAsync(h, "火车是怎么发明的？");
         var source = (await h.Conversations.LoadAsync(root, Ct))!.Messages[1];
-        var branch = await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(source, "火车"), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "火车"), Ct);
         await h.AskAsync(branch.Child, "谁造了第一台？");
 
         await SummarizeAsync(h, branch.Child);

@@ -6,7 +6,7 @@ namespace Mindweave.Architecture.Tests;
 /// </summary>
 public class ThirdPartyNoticesTests
 {
-    private static string Notices() => File.ReadAllText(Path.Combine(LayeringTests.RepositoryRoot(), "THIRD-PARTY-NOTICES.txt"));
+    private static string Notices() => File.ReadAllText(Path.Combine(Repository.Root(), "THIRD-PARTY-NOTICES.txt"));
 
     private static string[] Sections() => Notices().Split("\n\n" + new string('=', 100) + "\n\n");
 
@@ -30,7 +30,7 @@ public class ThirdPartyNoticesTests
     [Fact]
     public void The_sections_are_the_restored_packages_and_KaTeX_at_their_versions()
     {
-        var root = LayeringTests.RepositoryRoot();
+        var root = Repository.Root();
         var assets = Path.Combine(root, "src", "Mindweave.Desktop", "obj", "project.assets.json");
         Assert.True(File.Exists(assets), "No " + assets + " to compare the notices with (restore the solution first)");
 

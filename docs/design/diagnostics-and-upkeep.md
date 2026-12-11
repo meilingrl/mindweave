@@ -175,7 +175,7 @@ The owner's trial of §2.4 showed that it is not the reset they had in mind. §2
   - What stays: the interface language, so first-launch setup speaks it.
 - **The dialog.**
   - It lists what goes, with the sizes.
-  - It lists what it does not reach: Time Machine or File History, synced folders, shared or exported files. A build made by `scripts/daily.sh` also names the copies that script keeps in `MINDWEAVE_DAILY_BACKUP_DIR`: the script stamps its builds with the build property `MindweaveScriptKeepsCopies`, so no other build shows that clause, and the code does not spell the daily channel's name.
+  - It lists what it does not reach: Time Machine or File History, synced folders, shared or exported files. A build made by `scripts/daily.sh` also names the copies that script keeps in `MINDWEAVE_DAILY_BACKUP_DIR`: the script stamps its builds with the build property `MindweaveScriptKeepsCopies`, so no other build shows that clause. The clause says "the script that made this build" and names neither the script nor its channel: its text is in every build's library, release builds included, and `scripts/release.sh` refuses development names there.
   - A button “先保存手动备份…” (Save a manual backup first…) opens the manual backup's dialog. Once that is saved, the user comes back to this dialog.
   - The erase button works only after the user types “清除全部数据” or “Erase all data”, in the interface language, as deleting a workspace asks for its name.
   - 取消 is the default.

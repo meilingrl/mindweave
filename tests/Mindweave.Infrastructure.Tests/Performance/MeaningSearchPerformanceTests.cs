@@ -45,8 +45,8 @@ public class MeaningSearchPerformanceTests
         var vectors = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding;"), Ct);
 
         var model = EmbeddingRequests.IdentityOf((await h.Models.GetSnapshotAsync(ModelRole.Embedding, Ct))!);
-        var read = await MedianAsync(async () => Assert.Equal(vectors, (await h.EmbeddingStore.WorkspaceVectorsAsync(h.Workspace, model, Ct)).Count));
-        var search = await MedianAsync(async () =>
+        var read = await PerfCase.MedianAsync(async () => Assert.Equal(vectors, (await h.EmbeddingStore.WorkspaceVectorsAsync(h.Workspace, model, Ct)).Count));
+        var search = await PerfCase.MedianAsync(async () =>
         {
             var result = await h.MeaningSearch.PassagesAsync(h.Workspace, "蒸汽机与铁路", 8, Ct);
             Assert.Equal(MeaningOutcome.Used, result.Outcome);
@@ -61,20 +61,5 @@ public class MeaningSearchPerformanceTests
             // embedding request for the words is the service's time and is not counted (the fake answers at once).
             Assert.Null(PerfCase.Check("search by meaning: 1,000 long conversations at 1,024 dimensions", search, PerfMoment.Opening));
         }
-    }
-
-    /// <summary>One warm-up, then the median of five runs.</summary>
-    private static async Task<TimeSpan> MedianAsync(Func<Task> action)
-    {
-        await action();
-        var samples = new List<TimeSpan>();
-        for (var i = 0; i < 5; i++)
-        {
-            var watch = Stopwatch.StartNew();
-            await action();
-            samples.Add(watch.Elapsed);
-        }
-
-        return samples.Order().ElementAt(samples.Count / 2);
     }
 }

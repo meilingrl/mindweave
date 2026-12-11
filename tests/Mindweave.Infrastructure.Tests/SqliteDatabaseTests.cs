@@ -168,7 +168,7 @@ public sealed class SqliteDatabaseTests : IDisposable
             Execute(raw, $"PRAGMA user_version = {Current + 5};");
         }
 
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
         await using var database = _dir.Database();
 
         var result = await database.OpenAsync(Ct);
@@ -176,7 +176,7 @@ public sealed class SqliteDatabaseTests : IDisposable
         Assert.Equal(DatabaseOpenStatus.TooNew, result.Status);
         Assert.Equal(Current + 5, result.FoundVersion);
         Assert.False(database.IsOpen);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
     }
 
     [Fact]
@@ -187,13 +187,13 @@ public sealed class SqliteDatabaseTests : IDisposable
             Execute(foreign, "CREATE TABLE theirs (x INTEGER);");
         }
 
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
         await using var database = _dir.Database();
 
         var result = await database.OpenAsync(Ct);
 
         Assert.Equal(DatabaseOpenStatus.ForeignDatabase, result.Status);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
     }
 
     /// <summary>
@@ -716,9 +716,6 @@ public sealed class SqliteDatabaseTests : IDisposable
 
         return list;
     }
-
-    private static async Task<string> HashAsync(string path) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
 
     /// <summary>
     /// Moves one second forward on every read, so each backup gets its own time stamp without the test moving it; kept

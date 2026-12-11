@@ -69,7 +69,7 @@ public partial class SeamTests
     private static partial Regex FilePicker();
 
     private static IEnumerable<string> SourceFiles(string relative) =>
-        Directory.EnumerateFiles(Path.Combine(LayeringTests.RepositoryRoot(), relative), "*.cs", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(Path.Combine(Repository.Root(), relative), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                      && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 

@@ -495,11 +495,11 @@ public sealed class ResourceStoreTests
 
         var package = Path.Combine(h.DataDirectory, "carried.mwbackup");
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackup.ManualBackupFlowTests.Backups(h).SaveAsync(all, new Application.Export.ExportDestination("backup", package, null), null, Ct);
+        await ManualBackup.ManualBackupFlow.Backups(h).SaveAsync(all, new Application.Export.ExportDestination("backup", package, null), null, Ct);
 
         await using var other = await ChatHarness.StartAsync(configure: false);
-        var read = await ManualBackup.ManualBackupImportFlowTests.ReadAsync(other, package);
-        Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackup.ManualBackupImportFlowTests.Importer(other).ImportAsync(read, Ct)).Status);
+        var read = await ManualBackup.ManualBackupFlow.ReadAsync(other, package);
+        Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackup.ManualBackupFlow.Importer(other).ImportAsync(read, Ct)).Status);
         Assert.True(other.Blobs.Exists(unopened.Hash), "The package recorded the original as missing while a whole copy sat beside a backup.");
     }
 

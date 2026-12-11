@@ -18,16 +18,15 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Resources;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Export;
-using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.ManualBackup;
 using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.ManualBackup.ManualBackupFlow;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.ManualBackup;
 
@@ -37,6 +36,12 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     private static readonly ModelSettingsInput ToolModel = new(
         "fake", "https://fake.example/v1", "backup-model-1", "sk-test",
         Capabilities: ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true });
+
+    /// <summary>
+    /// The folder <see cref="MakeAsync"/> makes, and its first package, made once and copied for each test that goes on in
+    /// the folder (review tests-20261208). The package is read-only: a test that changes one changes a copy.
+    /// </summary>
+    private static readonly SeededFolder<Made> MadeFolder = new("a folder made for the backup", MakeAsync, ToolModel);
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mindweave-backup-import", Guid.NewGuid().ToString("N"));
 
@@ -64,9 +69,9 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_backup_imported_into_an_empty_folder_holds_everything_it_held()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
-        var first = await SaveAsync(a, "a");
+        var (a, made) = await MadeFolder.StartAsync();
+        await using var harness = a;
+        var first = made.Package;
 
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
         var read = await ReadAsync(b, first);
@@ -179,6 +184,42 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.True((await b.SummaryService.ForConversationAsync(root, Ct))!.Markers.HasLaterContent);
     }
 
+    /// <summary>
+    /// A covered branch whose line is joined: the other device asked in it first, so the line is numbered anew. On both
+    /// devices the summary then covers the branch up to the message before that earlier question, the summary's row stored
+    /// here and the one arriving alike.
+    /// </summary>
+    [Fact]
+    public async Task A_covered_branch_whose_line_is_joined_is_covered_up_to_the_other_devices_question()
+    {
+        await using var a = await ChatHarness.StartAsync();
+        var (root, answer) = await a.RootWithAnswerAsync("How did trains begin?");
+        var branch = await a.BranchAsync(root, answer, "trains");
+        await a.AskAsync(branch, "Who built the first?");
+        await using var b = await ChatHarness.StartAsync();
+        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+
+        // Asked there first, then here, then summarized here with its branches.
+        var there = await b.AskAsync(branch, "Asked there?");
+        await a.AskAsync(branch, "Asked here?");
+        Assert.True((await a.SummaryService.SummarizeAsync(root, Application.Summaries.SummaryScope.WithBranches, Ct)).Accepted);
+        await ChatHarness.UntilAsync(async () => await a.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
+        var node = (await a.SummaryService.ForConversationAsync(root, Ct))!.Node.Id;
+        Assert.Equal(3, Assert.Single((await a.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+        var fromA = await SaveAsync(a, "a2");
+        var fromB = await SaveAsync(b, "b");
+
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(a).ImportAsync(await ReadAsync(a, fromB), Ct)).Status);
+        Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(await ReadAsync(b, fromA), Ct)).Status);
+
+        var line = await a.Store.GetMessagesAsync(branch, Ct);
+        Assert.Equal(line.Select(m => (m.Id, m.Seq)), (await b.Store.GetMessagesAsync(branch, Ct)).Select(m => (m.Id, m.Seq)));
+        var beforeThere = line.Single(m => m.Id == there.Id).Seq - 2;
+        Assert.Equal(1, beforeThere);
+        Assert.Equal(beforeThere, Assert.Single((await a.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+        Assert.Equal(beforeThere, Assert.Single((await b.SummaryService.GetAsync(node, Ct))!.Current.Branches).ToSeq);
+    }
+
     /// <summary>A question taken back (D-061) travels with its mark, and its time; saved again, the document is as it was.</summary>
     [Fact]
     public async Task A_question_taken_back_arrives_still_taken_back()
@@ -226,13 +267,13 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_later_backup_adds_only_what_is_new()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
+        var (a, made) = await MadeFolder.StartAsync();
+        await using var harness = a;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+        await Importer(b).ImportAsync(await ReadAsync(b, made.Package), Ct);
 
         var later = await AskAsync(a, made.Root, "A later question?", "A later answer.");
-        var twig = (await a.Conversations.CreateBranchAsync(made.Root, BranchFlowTests.Selection(later, "later answer"), Ct)).Child;
+        var twig = (await a.Conversations.CreateBranchAsync(made.Root, ChatFlow.Selection(later, "later answer"), Ct)).Child;
         var path = Path.Combine(_dir, "later.txt");
         await File.WriteAllTextAsync(path, "A later attachment", Ct);
         var file = (await a.ResourceService.AttachFileAsync(new DraftSlot(a.Workspace, twig, ViewerSlotKey.Primary.ToString()), path, Ct)).Resource!;
@@ -260,15 +301,15 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task What_differs_keeps_this_devices_value()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
+        var (a, made) = await MadeFolder.StartAsync();
+        await using var harness = a;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+        await Importer(b).ImportAsync(await ReadAsync(b, made.Package), Ct);
 
         // There: renamed, the branch restored from the archive, and a third summary version made current.
         await a.Conversations.RenameAsync(made.Root, "The title there", Ct);
         await a.Archive.RestoreAsync(made.Branch, Ct);
-        await SummarizeAsync(a, made.Root, "Title: The third title\nShort name: Third\n\nThe third body");
+        await a.SummarizeAsync(made.Root, "Title: The third title\nShort name: Third\n\nThe third body");
         var node = (await a.SummaryService.ForConversationAsync(made.Root, Ct))!.Node;
         await a.SummaryService.AdoptAsync(node.Id, node.Pending!.Value, Ct);
 
@@ -296,9 +337,8 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_conversation_deleted_here_comes_back()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
-        var package = await SaveAsync(a, "a");
+        var made = await MadeFolder.SeedAsync();
+        var package = made.Package;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
         await Importer(b).ImportAsync(await ReadAsync(b, package), Ct);
         var scope = await b.ConversationDeletion.InspectAsync([made.Root], Ct);
@@ -308,16 +348,15 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var imported = await Importer(b).ImportAsync(await ReadAsync(b, package), Ct);
 
         Assert.Equal(ManualBackupImportStatus.Imported, imported.Status);
-        Assert.Equal(Document(package, a.Workspace), Document(await SaveAsync(b, "b"), a.Workspace));
+        Assert.Equal(Document(package, made.Workspace), Document(await SaveAsync(b, "b"), made.Workspace));
     }
 
     /// <summary>Scenario 12 and §6: an original that does not match its hash is treated as missing; the rest arrives, and the dialog can say so.</summary>
     [Fact]
     public async Task An_original_that_does_not_match_its_hash_arrives_as_missing()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
-        var package = await SaveAsync(a, "a");
+        var made = await MadeFolder.SeedAsync();
+        var package = Copy(made.Package, "a");
         Rewrite(package, ManualBackupPackage.OriginalsFolder + made.File.Hex, _ => Encoding.UTF8.GetBytes("Not what its name says"));
 
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
@@ -338,18 +377,17 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_damaged_package_another_file_and_a_newer_format_are_refused()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        await MakeAsync(a);
-        var package = await SaveAsync(a, "a");
+        var made = await MadeFolder.SeedAsync();
+        var package = made.Package;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
         var before = await StateAsync(b);
 
         var newer = Copy(package, "newer");
         Rewrite(newer, ManualBackupPackage.ManifestEntry, bytes => Edited(bytes, json => json["version"] = 2));
         var damaged = Copy(package, "damaged");
-        Rewrite(damaged, ManualBackupPackage.DocumentEntry(a.Workspace), bytes => bytes[..(bytes.Length / 2)]);
+        Rewrite(damaged, ManualBackupPackage.DocumentEntry(made.Workspace), bytes => bytes[..(bytes.Length / 2)]);
         var planted = Copy(package, "planted");
-        Rewrite(planted, ManualBackupPackage.DocumentEntry(a.Workspace), bytes => Edited(bytes, json => json["conversations"]![0]!["messages"]![0]!["id"] = Guid.Empty.ToString()));
+        Rewrite(planted, ManualBackupPackage.DocumentEntry(made.Workspace), bytes => Edited(bytes, json => json["conversations"]![0]!["messages"]![0]!["id"] = Guid.Empty.ToString()));
         var truncated = Path.Combine(_dir, "truncated.mwbackup");
         await File.WriteAllBytesAsync(truncated, (await File.ReadAllBytesAsync(package, Ct))[..200], Ct);
         var page = Path.Combine(_dir, "page.mwbackup");
@@ -377,13 +415,12 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_value_from_a_later_version_is_refused_as_a_newer_format()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        await MakeAsync(a);
-        var package = await SaveAsync(a, "a");
+        var made = await MadeFolder.SeedAsync();
+        var package = made.Package;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
         var before = await StateAsync(b);
 
-        var document = ManualBackupPackage.DocumentEntry(a.Workspace);
+        var document = ManualBackupPackage.DocumentEntry(made.Workspace);
         static JsonNode Question(JsonNode json) => json["conversations"]![0]!["messages"]![0]!;
         static JsonNode Citation(JsonNode json) => json["conversations"]!.AsArray().SelectMany(c => c!["messages"]!.AsArray()).SelectMany(m => m!["blocks"]!.AsArray())
             .First(b => (string?)b!["type"] == "citation")!;
@@ -420,10 +457,10 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task An_answer_being_written_where_messages_would_arrive_holds_the_import()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
+        var (a, made) = await MadeFolder.StartAsync();
+        await using var harness = a;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+        await Importer(b).ImportAsync(await ReadAsync(b, made.Package), Ct);
         await AskAsync(a, made.Root, "A question there?", "An answer there.");
         var newer = await ReadAsync(b, await SaveAsync(a, "a2"));
         var held = b.Client.Hold("Being written");
@@ -447,10 +484,10 @@ public sealed class ManualBackupImportFlowTests : IDisposable
     [Fact]
     public async Task A_summary_being_written_where_the_line_would_be_joined_holds_the_import()
     {
-        await using var a = await ChatHarness.StartAsync(model: ToolModel);
-        var made = await MakeAsync(a);
+        var (a, made) = await MadeFolder.StartAsync();
+        await using var harness = a;
         await using var b = await ChatHarness.StartAsync(model: ToolModel);
-        await Importer(b).ImportAsync(await ReadAsync(b, await SaveAsync(a, "a")), Ct);
+        await Importer(b).ImportAsync(await ReadAsync(b, made.Package), Ct);
         await AskAsync(a, made.Root, "Asked there?", "Answered there.");
         b.Client.Reply("Answered here.");
         await b.WaitForAnswerAsync((await b.Conversations.AskAsync(made.Root, "Asked here?", Ct)).Answer!.Value);
@@ -468,15 +505,15 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         Assert.Equal(ManualBackupImportStatus.Imported, (await Importer(b).ImportAsync(newer, Ct)).Status);
     }
 
-    /// <summary>What <see cref="MakeAsync"/> made in a folder.</summary>
-    internal sealed record Made(ConversationId Root, ConversationId Branch, ConversationId Received, ContentHash File);
+    /// <summary>What <see cref="MakeAsync"/> made in a folder, and the package it saved of it.</summary>
+    internal sealed record Made(WorkspaceId Workspace, ConversationId Root, ConversationId Branch, ConversationId Received, ContentHash File, string Package);
 
     /// <summary>
     /// A root with an attached file, answered with a web search and a page read; an answer tried again; a branch from the
     /// first answer, archived; a summary with two saved versions, one read, and a summary of the branch linked to it; and a
-    /// conversation received from another folder's share.
+    /// conversation received from another folder's share. Then the folder's package is saved in <paramref name="files"/>.
     /// </summary>
-    internal async Task<Made> MakeAsync(ChatHarness h)
+    private static async Task<Made> MakeAsync(ChatHarness h, string files)
     {
         await h.WebSearch.SetKeyAsync("tvly-test-search-key-1234567890", Ct);
         h.Search.Returns(new SearchHit("Cited page", new Uri("https://example.org/cited"), "A snippet of the cited page"));
@@ -484,7 +521,7 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         h.Client.CallTool(WebSearchTool.ToolName, JsonSerializer.Serialize(new { query = "how trains came to be" }));
         h.Client.CallTool(FetchPageTool.ToolName, JsonSerializer.Serialize(new { url = "https://example.org/cited" }));
         h.Client.Reply("The standing answer, from the web[1].");
-        var path = Path.Combine(_dir, "gauge-table.txt");
+        var path = Path.Combine(files, "gauge-table.txt");
         await File.WriteAllTextAsync(path, "The original of the attached file", Ct);
         var file = (await h.ResourceService.AttachFileAsync(DraftSlot.NewExploration(h.Workspace), path, Ct)).Resource!;
         h.Client.Titles.Replies.Enqueue("Root title");
@@ -499,16 +536,16 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         var retried = await h.Conversations.RetryAsync(root, replaced.Id, Ct);
         await h.WaitForAnswerAsync(retried.Answer!.Value);
 
-        var branch = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "standing answer"), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "standing answer"), Ct)).Child;
         await AskAsync(h, branch, "The branch question?", "The branch answer.");
         await h.TitleEndedAsync(branch);
 
-        await SummarizeAsync(h, root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
+        await h.SummarizeAsync(root, "Title: The older title\nShort name: Older\n\nThe older body of the summary");
         var node = (await h.SummaryService.ForConversationAsync(root, Ct))!.Node;
-        await SummarizeAsync(h, root, "Title: The current title\nShort name: Trains\n\nThe current body");
+        await h.SummarizeAsync(root, "Title: The current title\nShort name: Trains\n\nThe current body");
         await h.SummaryService.AdoptAsync(node.Id, (await h.SummaryService.ForConversationAsync(root, Ct))!.Node.Pending!.Value, Ct);
         await h.SummaryService.SetReadAsync(node.Id, (await h.SummaryNodes.GetAsync(node.Id, Ct))!.Saved[0].Id, true, Ct);
-        await SummarizeAsync(h, branch, "Title: The branch summary\n\nOf the branch");
+        await h.SummarizeAsync(branch, "Title: The branch summary\n\nOf the branch");
         await h.Links.CreateAsync(node.Id, (await h.SummaryService.ForConversationAsync(branch, Ct))!.Node.Id, "both", Ct);
         await h.Archive.ArchiveAsync(branch, DateTimeOffset.UtcNow, Ct);
 
@@ -520,38 +557,26 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         await sharer.WaitForAnswerAsync(shared.Answer!.Value);
         var source = await new ShareService(sharer.Store, sharer.SummaryNodes, new SqliteSummaryNetworkStore(sharer.Database), new SqliteSummaryLinkStore(sharer.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance)
             .ReadAsync(sharer.Workspace, Ct);
-        var share = await ShareContentFlowTests.Contents(sharer).BuildAsync("Someone's share", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, shared.Conversation), SharedParts.Day, "0.7.0", Ct);
+        var share = await Contents(sharer).BuildAsync("Someone's share", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, shared.Conversation), SharedParts.Day, "0.7.0", Ct);
         var received = await new ImportService(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links)
             .ImportAsync(share, ImportTarget.Existing(h.Workspace), Ct);
         Assert.Equal(ImportStatus.Imported, received.Status);
-        return new Made(root, branch, shared.Conversation, file.Resource.Hash);
+        return new Made(h.Workspace, root, branch, shared.Conversation, file.Resource.Hash, await SaveAsync(h, files, "a"));
     }
 
-    internal async Task<string> SaveAsync(ChatHarness h, string name)
+    private Task<string> SaveAsync(ChatHarness h, string name) => SaveAsync(h, _dir, name);
+
+    private static async Task<string> SaveAsync(ChatHarness h, string directory, string name)
     {
-        var path = Path.Combine(_dir, name + ".mwbackup");
+        var path = Path.Combine(directory, name + ".mwbackup");
         var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         return path;
     }
 
-    internal static async Task<ManualBackupFile> ReadAsync(ChatHarness h, string path)
-    {
-        var read = await Importer(h).ReadAsync(path, Ct);
-        Assert.Null(read.Refusal);
-        return read.File!;
-    }
-
-    internal static ManualBackupImportService Importer(ChatHarness h) =>
-        new(new ManualBackupReader(), new SqliteManualBackupImportStore(h.Database), h.Blobs, h.Conversations, h.Reading, h.Health, new SystemClock(),
-            NullLogger<ManualBackupImportService>.Instance, h.SummaryService, h.Links);
-
-    /// <summary>One workspace's document as the package holds it.</summary>
-    internal static string Document(string package, WorkspaceId workspace) => Encoding.UTF8.GetString(ManualBackupFlowTests.Entries(package)[ManualBackupPackage.DocumentEntry(workspace)]);
-
     private static List<(string Id, string Name)> Workspaces(string package)
     {
-        using var manifest = JsonDocument.Parse(ManualBackupFlowTests.Entries(package)[ManualBackupPackage.ManifestEntry]);
+        using var manifest = JsonDocument.Parse(Entries(package)[ManualBackupPackage.ManifestEntry]);
         return [.. manifest.RootElement.GetProperty("workspaces").EnumerateArray().Select(w => (w.GetProperty("id").GetString()!, w.GetProperty("name").GetString()!))];
     }
 
@@ -565,52 +590,9 @@ public sealed class ManualBackupImportFlowTests : IDisposable
         return answer;
     }
 
-    internal static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
-    }
-
-    internal static Task<IReadOnlyList<(ConversationId, int)>> RangesAsync(ChatHarness h, ConversationId id) => h.Database.ReadAsync<IReadOnlyList<(ConversationId, int)>>(
-        connection => [.. SqliteBranchStore.ReadRanges(connection, null, id).Select(r => (r.Ancestor, r.MaxSeq))], Ct);
-
     private static Task<long> CountAsync(ChatHarness h, string sql) => h.Database.ReadAsync(connection => connection.Scalar<long>(null, sql), Ct);
 
     private static Task<string> ArchivedAsync(ChatHarness h) => ReadRowsAsync(h, "SELECT conversation_id FROM conversation_archive ORDER BY 1;");
-
-    /// <summary>Every row an import could touch.</summary>
-    internal static async Task<string> StateAsync(ChatHarness h, params string[] tables)
-    {
-        var all = tables.Length > 0 ? tables :
-        [
-            "workspace", "conversation", "branch_source", "branch_context_range", "import", "import_conversation", "conversation_archive", "message", "message_block",
-            "summary_node", "summary_version", "summary_read_state", "summary_link", "resource", "resource_derivative", "resource_chunk", "generation_task", "run_step",
-        ];
-        var state = new List<string>();
-        foreach (var table in all)
-        {
-            state.Add(table + "\n" + await ReadRowsAsync(h, $"SELECT * FROM {table} ORDER BY 1, 2;"));
-        }
-
-        return string.Join('\n', state);
-    }
-
-    private static Task<string> ReadRowsAsync(ChatHarness h, string sql) => h.Database.ReadAsync(
-        connection =>
-        {
-            using var command = connection.Command(null, sql);
-            using var reader = command.ExecuteReader();
-            var rows = new List<string>();
-            while (reader.Read())
-            {
-                rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount).Select(i => reader.GetValue(i).ToString())));
-            }
-
-            return string.Join('\n', rows);
-        },
-        Ct);
 
     private string Copy(string package, string name)
     {

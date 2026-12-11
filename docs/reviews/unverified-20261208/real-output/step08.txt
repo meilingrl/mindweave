@@ -1,0 +1,34 @@
+=== step step08, profile anthropic, filter RunEval, protocol from profile, 2026-12-09T13:33:00Z, exit 0, 31 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.81]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.21]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.31]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:26.70]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.RunEval.RunEvalRealTests.RunEval_every_scenario_against_the_real_model [25 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 26.9055 Seconds
+
+=== step step08, profile anthropic, filter RunEval, protocol from profile, 2026-12-09T13:33:28Z, exit 0, 7 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.15]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.51]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.60]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:04.79]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.RunEval.RunEvalRealTests.RunEval_every_scenario_against_the_real_model [4 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 4.9841 Seconds
+

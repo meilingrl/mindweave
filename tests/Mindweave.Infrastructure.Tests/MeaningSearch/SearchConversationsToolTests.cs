@@ -91,7 +91,7 @@ public class SearchConversationsToolTests
 
         // A branch of the first conversation carries its question and answer: they are not found again from there.
         var source = (await h.GetMessageAsync(firstAnswer))!;
-        var branch = (await h.Conversations.CreateBranchAsync(first, BranchFlowTests.Selection(source, source.Text[..2]), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(first, ChatFlow.Selection(source, source.Text[..2]), Ct)).Child;
         var (_, fromBranch) = await SearchAsync(h, "火箭号这么快吗？", "时速", "是的。", into: branch);
         Assert.DoesNotContain($"（会话 {first}）", fromBranch, StringComparison.Ordinal);
         Assert.Contains($"（会话 {other}）", fromBranch, StringComparison.Ordinal);

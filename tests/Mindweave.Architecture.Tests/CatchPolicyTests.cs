@@ -270,7 +270,7 @@ public class CatchPolicyTests
 
     private static IEnumerable<(string File, SyntaxNode Root)> ParseSourceFiles()
     {
-        var src = Path.Combine(LayeringTests.RepositoryRoot(), "src");
+        var src = Path.Combine(Repository.Root(), "src");
         foreach (var path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             var relative = Path.GetRelativePath(src, path).Replace(Path.DirectorySeparatorChar, '/');

@@ -26,8 +26,6 @@ public class RunEndingTests
         "fake", "https://fake.example/v1", "fake-model", "sk-test",
         Capabilities: ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true });
 
-    private const string Material = "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明：瓦特改良了蒸汽机。\n\n第三段讲信号灯。";
-
     private const string Lead = "我先查一下附件。";
 
     private const string Answer = "瓦特改良了蒸汽机。";
@@ -56,7 +54,7 @@ public class RunEndingTests
         h.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         h.Client.EndWithoutFinishing("说到一半");
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.Equal((MessageState.Failed, GenerationErrorKind.InvalidResponse), (answer.State, answer.ErrorKind));
         var last = (await RecordsAsync(h, answer.Id))[^1];
@@ -75,7 +73,7 @@ public class RunEndingTests
         // The first request of a run, with nothing found yet: the answer fails.
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         h.Client.Reply();
-        var (conversation, failed) = await AskWithAttachmentAsync(h, "一");
+        var (conversation, failed) = await h.AskWithAttachmentAsync("一");
         Assert.Equal((MessageState.Failed, GenerationErrorKind.InvalidResponse), (failed.State, failed.ErrorKind));
         Assert.Equal(AiRequestOutcome.Failed, (await RecordsAsync(h, failed.Id))[^1].Outcome);
         Assert.Equal(RunStepState.Failed, (await h.Runs.RunsAsync(conversation, Ct))[failed.Id].Steps[^1].State);
@@ -85,7 +83,7 @@ public class RunEndingTests
         await using var limited = await ChatHarness.StartAsync(model: ToolModel, runLimits: RunLimits.Default with { ModelRequests = 2 });
         limited.Client.CallTool(SearchAttachmentsTool.ToolName, Query("蒸汽机"));
         limited.Client.Reply();
-        var (other, stopped) = await AskWithAttachmentAsync(limited, "二");
+        var (other, stopped) = await limited.AskWithAttachmentAsync("二");
         Assert.Equal((MessageState.Stopped, GenerationErrorKind.InvalidResponse), (stopped.State, stopped.ErrorKind));
         Assert.Equal(AiRequestOutcome.Failed, (await RecordsAsync(limited, stopped.Id))[^1].Outcome);
         Assert.Equal(RunStepState.Failed, (await limited.Runs.RunsAsync(other, Ct))[stopped.Id].Steps[^1].State);
@@ -101,7 +99,7 @@ public class RunEndingTests
         h.Client.Reply(); // No text, no tool call, finished normally.
         h.Client.Reply(Answer);
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.Equal((MessageState.Complete, Lead + "\n\n" + Answer), (answer.State, answer.Text));
         var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
@@ -122,7 +120,7 @@ public class RunEndingTests
         h.Client.Reply();
         h.Client.Reply(Answer);
 
-        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.Equal((MessageState.Complete, Answer), (answer.State, answer.Text));
         Assert.Equal(ToolResultStatus.Succeeded, Assert.Single(answer.Blocks.OfType<ToolResultBlock>()).Status);
@@ -136,7 +134,7 @@ public class RunEndingTests
         h.Client.Reply();
         h.Client.Reply();
 
-        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.Equal((MessageState.Stopped, GenerationErrorKind.InvalidResponse, Lead), (answer.State, answer.ErrorKind, answer.Text));
         Assert.Equal(3, h.Client.Requests.Count(FakeChatClient.IsAnswer));
@@ -154,7 +152,7 @@ public class RunEndingTests
         var writing = h.Client.Hold(Begun);
         h.Client.Reply(Begun + "纺织业从此进入了工厂时代。"); // What a last request would write: the answer again.
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.True(writing.Started.Task.IsCompleted);
         Assert.Equal((MessageState.Stopped, GenerationErrorKind.Timeout, Begun), (answer.State, answer.ErrorKind, answer.Text));
@@ -171,7 +169,7 @@ public class RunEndingTests
         h.Client.HoldCalling([new ChatToolCall("call_x", SearchAttachmentsTool.ToolName, Query("蒸汽机"), true)], Lead);
         h.Client.Reply(Answer);
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.Equal((MessageState.Complete, Lead + "\n\n" + Answer), (answer.State, answer.Text));
         Assert.Equal(RunLimit.Duration, (await h.Runs.RunsAsync(conversation, Ct))[answer.Id].LimitReached);
@@ -188,7 +186,7 @@ public class RunEndingTests
         h.Client.Hold(); // Writes nothing before the limit.
         h.Client.Reply(Answer);
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.Equal((MessageState.Complete, Answer), (answer.State, answer.Text));
         var run = (await h.Runs.RunsAsync(conversation, Ct))[answer.Id];
@@ -204,7 +202,7 @@ public class RunEndingTests
         var calling = h.Client.HoldCalling([new ChatToolCall("call_x", SearchAttachmentsTool.ToolName, Query("信号灯"), true)], "我再查一下信号灯。");
         h.Client.Reply(Answer);
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？", timeoutMs: 20_000);
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？", timeoutMs: 20_000);
 
         Assert.True(calling.Started.Task.IsCompleted);
         Assert.Equal((MessageState.Complete, (GenerationErrorKind?)null, true), (answer.State, answer.ErrorKind, answer.Text.EndsWith(Answer, StringComparison.Ordinal)));
@@ -213,14 +211,6 @@ public class RunEndingTests
         var requests = h.Client.Requests.Where(FakeChatClient.IsAnswer).ToList();
         Assert.Equal(3, requests.Count);
         Assert.False(requests[^1].HasTools);
-    }
-
-    private static async Task<(ConversationId Conversation, Message Answer)> AskWithAttachmentAsync(ChatHarness h, string question, int timeoutMs = 5000)
-    {
-        var resource = (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), Material, Ct)).Resource!.Resource.Id;
-        var sent = await h.Conversations.StartAsync(h.Workspace, question, [resource], null, Ct);
-        Assert.True(sent.Accepted, sent.Rejection?.ToString());
-        return (sent.Conversation, await h.WaitForAnswerAsync(sent.Answer!.Value, timeoutMs: timeoutMs));
     }
 
     /// <summary>The answer's request records in order (a run records each request before its next step).</summary>

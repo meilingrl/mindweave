@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text.Json;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Models;
@@ -61,7 +60,7 @@ public class RealChatCompletionsTests
         Gate();
         ImagesGate();
         // Blue, not red: a model that never got the image tends to guess red.
-        var reply = await SendAsync(new ChatRequest(Snapshot(), [new ChatTurn(ChatRole.User, "What single colour fills this image? Answer with one English word.", [new ChatImage("image/png", Square(0x10, 0x30, 0xE0))])]));
+        var reply = await SendAsync(new ChatRequest(Snapshot(), [new ChatTurn(ChatRole.User, "What single colour fills this image? Answer with one English word.", [new ChatImage("image/png", RealProbe.Square(0x10, 0x30, 0xE0))])]));
 
         Report($"image: '{Short(reply.Text)}', reasoning {reply.Reasoning.Length} chars, {reply.Usage}");
         Assert.Contains("blue", reply.Text, StringComparison.OrdinalIgnoreCase);
@@ -76,7 +75,7 @@ public class RealChatCompletionsTests
     {
         Gate();
         ImagesGate();
-        var user = new ChatTurn(ChatRole.User, "Record the colour that fills this image with the record_colour tool, then tell me in one short sentence what you recorded.", [new ChatImage("image/png", RedSquare())]);
+        var user = new ChatTurn(ChatRole.User, "Record the colour that fills this image with the record_colour tool, then tell me in one short sentence what you recorded.", [new ChatImage("image/png", RealProbe.RedSquare())]);
         var first = await SendAsync(new ChatRequest(Snapshot(), [user]) { Tools = [ColourTool] });
 
         var call = Assert.Single(first.Calls);
@@ -123,7 +122,7 @@ public class RealChatCompletionsTests
     public async Task A_run_calls_a_tool_and_answers_from_its_result()
     {
         Gate();
-        var recorder = new Recorder(Client());
+        var recorder = new RealProbe.Recorder(Client());
         var tool = new RecordingYearTool();
         await using var h = await ChatHarness.StartAsync(
             client: recorder,
@@ -180,64 +179,6 @@ public class RealChatCompletionsTests
 
     private static string Short(string text) => text.Length <= 120 ? text.ReplaceLineEndings(" ") : text[..120].ReplaceLineEndings(" ") + "…";
 
-    private static byte[] RedSquare() => Square(0xE0, 0x10, 0x10);
-
-    /// <summary>
-    /// A 64×64 PNG of one colour, written here so the test carries no binary file. GPT-6 named a 16×16 square at random
-    /// (blue, white, lavender for the same bytes; 2026-12-07); 256×256 it named right every time.
-    /// </summary>
-    private static byte[] Square(byte red, byte green, byte blue)
-    {
-        const int size = 64;
-        var raw = new MemoryStream();
-        for (var y = 0; y < size; y++)
-        {
-            raw.WriteByte(0);
-            for (var x = 0; x < size; x++)
-            {
-                raw.Write([red, green, blue]);
-            }
-        }
-
-        var png = new MemoryStream();
-        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-        Chunk(png, "IHDR", [0, 0, 0, size, 0, 0, 0, size, 8, 2, 0, 0, 0]);
-        var data = new MemoryStream();
-        using (var z = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            z.Write(raw.ToArray());
-        }
-
-        Chunk(png, "IDAT", data.ToArray());
-        Chunk(png, "IEND", []);
-        return png.ToArray();
-
-        static void Chunk(MemoryStream png, string type, byte[] body)
-        {
-            var typed = System.Text.Encoding.ASCII.GetBytes(type).Concat(body).ToArray();
-            png.Write(BigEndian((uint)body.Length));
-            png.Write(typed);
-            png.Write(BigEndian(Crc(typed)));
-        }
-
-        static uint Crc(byte[] bytes)
-        {
-            var crc = 0xFFFFFFFFu;
-            foreach (var b in bytes)
-            {
-                crc ^= b;
-                for (var k = 0; k < 8; k++)
-                {
-                    crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-                }
-            }
-
-            return ~crc;
-        }
-
-        static byte[] BigEndian(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
-    }
-
     private sealed class RecordingYearTool : ITool
     {
         private int _calls;
@@ -275,18 +216,5 @@ public class RealChatCompletionsTests
         {
             File.AppendAllText(file, line + Environment.NewLine);
         }
-    }
-
-    private sealed class Recorder(IChatClient inner) : IChatClient
-    {
-        public System.Collections.Concurrent.ConcurrentQueue<ChatRequest> Requests { get; } = new();
-
-        public IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, string apiKey, CancellationToken cancellationToken)
-        {
-            Requests.Enqueue(request);
-            return inner.StreamAsync(request, apiKey, cancellationToken);
-        }
-
-        public Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken) => inner.ListModelsAsync(baseUrl, apiKey, cancellationToken);
     }
 }

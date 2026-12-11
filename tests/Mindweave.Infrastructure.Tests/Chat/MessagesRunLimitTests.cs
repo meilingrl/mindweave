@@ -21,7 +21,6 @@ namespace Mindweave.Infrastructure.Tests.Chat;
 /// </summary>
 public class MessagesRunLimitTests
 {
-    private const string Material = "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明：瓦特改良了蒸汽机。\n\n第三段讲信号灯。";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -40,7 +39,7 @@ public class MessagesRunLimitTests
         using var http = new HttpClient(service);
         await using var h = await ChatHarness.StartAsync(client: Client(http), model: Claude);
 
-        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.True(answer.State == MessageState.Complete, $"{answer.State}: {answer.ErrorKind} {answer.ErrorDetail}\n{service.Log()}");
         Assert.Equal("瓦特改良了蒸汽机。", answer.Text);
@@ -57,7 +56,7 @@ public class MessagesRunLimitTests
         await using var h = await ChatHarness.StartAsync(client: Client(http), model: Claude);
         await h.ToolSettings.SetLimitsAsync(RunLimits.Default with { ModelRequests = 2 }, Ct);
 
-        var (conversation, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (conversation, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         // What the user would do next if the answer failed: retry.
         var retried = "not retried";
@@ -84,7 +83,7 @@ public class MessagesRunLimitTests
         using var http = new HttpClient(service);
         await using var h = await ChatHarness.StartAsync(client: Client(http), model: Claude);
 
-        var (_, answer) = await AskWithAttachmentAsync(h, "蒸汽机是谁改良的？");
+        var (_, answer) = await h.AskWithAttachmentAsync("蒸汽机是谁改良的？");
 
         Assert.True(
             answer.State == MessageState.Complete,
@@ -100,14 +99,6 @@ public class MessagesRunLimitTests
 
     private static ProtocolChatClient Client(HttpClient http) =>
         new(new ChatCompletionsClient(http, new ChatClientOptions()), new MessagesClient(http, new ChatClientOptions()));
-
-    private static async Task<(ConversationId Conversation, Message Answer)> AskWithAttachmentAsync(ChatHarness h, string question)
-    {
-        var resource = (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), Material, Ct)).Resource!.Resource.Id;
-        var sent = await h.Conversations.StartAsync(h.Workspace, question, [resource], null, Ct);
-        Assert.True(sent.Accepted, sent.Rejection?.ToString());
-        return (sent.Conversation, await h.WaitForAnswerAsync(sent.Answer!.Value));
-    }
 
     /// <summary>
     /// A stand-in for the Messages service. It refuses a request with tool blocks and no tools, as the real service is reported

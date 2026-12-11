@@ -169,7 +169,7 @@ public class LinkSuggestionTests
         h.Client.Knowledge.Replies.Enqueue($"标题：{Steam}\n短名：{Steam}\n\n正文");
         var parent = await h.SummarizeAsync(root);
         var answer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
-        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "q"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "q"), Ct)).Child;
         await h.Conversations.AskAsync(child, "效率呢？", Ct);
         await h.SettleAsync(child);
         h.Client.Knowledge.Replies.Enqueue("标题：效率\n短名：效率\n\n正文");
@@ -284,8 +284,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_new_request_replaces_the_pending_ones_only_once_it_stored_some_and_says_so_quietly_when_none_is_new()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"));
         Assert.Equal(new RecommendationOutcome(2), await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct));
         var first = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -319,8 +319,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Accepting_makes_a_confirmed_link_with_the_edited_note_and_an_ignored_or_unlinked_pair_is_never_suggested_again()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"), (Steam, Rocket, "原因", "三"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -356,8 +356,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Accepting_a_pair_linked_meanwhile_says_so_and_drops_the_suggestion_and_linking_by_hand_takes_it_along()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, _) = await FourAsync(h);
+        var (h, (steam, rails, rocket, _)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Steam, Rocket, "原因", "二"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -382,8 +382,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Suggesting_during_an_exit_is_unavailable()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         var asked = h.Client.Requests.Count;
 
         await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
@@ -398,8 +398,8 @@ public class LinkSuggestionTests
     public async Task Ignore_all_ignores_every_pending_one_and_a_paused_storage_changes_nothing()
     {
         // Recovery never probes during the test: with the harness's 50 ms a loaded machine saw storage recover before the last check.
-        await using var h = await ChatHarness.StartAsync(storageRetry: TimeSpan.FromHours(1));
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync(storageRetry: TimeSpan.FromHours(1));
+        await using var harness = h;
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
         Assert.Equal(2, items.Count);
@@ -415,8 +415,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Ignore_all_ignores_only_the_suggestions_asked_about_not_ones_stored_after_or_of_another_workspace()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var asked = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items.Select(i => i.Id).ToList();
@@ -465,8 +465,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_suggestion_never_starts_while_the_users_work_waits_and_is_not_interrupted_once_it_runs()
     {
-        await using var h = await ChatHarness.StartAsync(slots: 1);
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync(slots: 1);
+        await using var harness = h;
         var listed = await h.Conversations.ListAsync(h.Workspace, Ct);
         var (steam, rails) = (listed[0].Conversation.Id, listed[1].Conversation.Id);
 
@@ -504,8 +504,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task One_request_per_workspace_a_second_click_joins_the_running_one()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         var gate = h.Client.LinkSuggestions.Hold();
         var first = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => Requests(h) == 1);
@@ -523,8 +523,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Deleting_the_workspace_stops_its_request_and_removes_every_suggestion_ignored_ones_included()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await h.LinkSuggestions.IgnoreAsync((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items[0], Ct);
 
@@ -542,8 +542,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_late_result_leaves_out_pairs_whose_summaries_went_and_keeps_the_old_ones_when_nothing_is_left()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, _) = await FourAsync(h);
+        var (h, (steam, rails, rocket, _)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Rails, Gauge, "例子", "旧"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         Assert.Single((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
@@ -575,8 +575,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Suggestions_go_with_their_summary_on_every_deletion_path_stay_through_archive_and_restore_and_are_in_the_backup()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"), (Rails, Gauge, "前提", "三"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var pending = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -635,6 +635,12 @@ public class LinkSuggestionTests
             },
             Ct);
     }
+
+    /// <summary>
+    /// The four summaries of <see cref="FourAsync"/>, made once and copied for each test that starts from them (review
+    /// tests-20261208): they keep their names, bodies and order by age.
+    /// </summary>
+    private static readonly SeededFolder<(SummaryNodeId Steam, SummaryNodeId Rails, SummaryNodeId Rocket, SummaryNodeId Gauge)> Four = new("four summaries", (h, _) => FourAsync(h));
 
     /// <summary>Four summaries, oldest first: steam, rails, rocket, gauge.</summary>
     private static async Task<(SummaryNodeId Steam, SummaryNodeId Rails, SummaryNodeId Rocket, SummaryNodeId Gauge)> FourAsync(ChatHarness h) => (

@@ -50,7 +50,7 @@ public class UiPointsGalleryTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
             var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
-            var page = await AskWithSourcesAsync(app, window);
+            var page = await Scenes.AskWithSourcesAsync(app, window);
             Capture(window, $"points-1-citations-closed-{look}");
             page.Messages[1].ToggleCitationsCommand.Execute(null);
             Capture(window, $"points-1-citations-open-{look}");
@@ -101,26 +101,6 @@ public class UiPointsGalleryTests
         }
     }
 
-    internal static async Task<ConversationViewModel> AskWithSourcesAsync(DesktopHarness app, Window window)
-    {
-        await app.StartWithWorkspaceAsync("火车历史");
-        var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
-        await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
-            new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
-        await app.Services.GetRequiredService<IWebSearchSettings>().SetKeyAsync("tvly-ui-test-key", CancellationToken.None);
-        app.Client.CallTool(WebSearchTool.ToolName, JsonSerializer.Serialize(new { query = "瓦特 蒸汽机" }));
-        app.Client.Reply("1769 年，瓦特取得了分离冷凝器的专利[1]。第一条公共铁路在 1825 年通车[2]。");
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is NewConversationViewModel);
-        var draft = (NewConversationViewModel)app.Workbench.CurrentPage!;
-        await draft.Composer.WebSearch!.Loaded;
-        draft.Composer.Text = "瓦特对蒸汽机做了什么？";
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1] is { State: MessageState.Complete, IsLive: false }, timeoutMs: 10_000);
-        await SettleAsync(window);
-        return (ConversationViewModel)app.Workbench.CurrentPage!;
-    }
-
     private static void Capture(Window window, string name)
     {
         window.UpdateLayout();
@@ -129,12 +109,7 @@ public class UiPointsGalleryTests
 
     private static async Task SettleAsync(Window window)
     {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
-
+        await UiWait.LayoutSettledAsync(window);
         await Task.Delay(250);
         window.UpdateLayout();
     }

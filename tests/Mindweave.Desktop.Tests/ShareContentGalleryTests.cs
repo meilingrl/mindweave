@@ -84,15 +84,15 @@ public class ShareContentGalleryTests
                 var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
                 var scroller = Find<ScrollViewer>(window, "ShareScroller");
                 scroller.Offset = new Avalonia.Vector(0, 10_000);
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-structure-dialog-end-" + look);
                 scroller.Offset = default;
                 share.IncludesContent = true;
                 await share.Building;
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-" + look);
                 scroller.Offset = new Avalonia.Vector(0, 10_000);
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-end-" + look);
 
                 var target = Path.Combine(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")!, $"share-content-sample-{look}.html");
@@ -106,22 +106,13 @@ public class ShareContentGalleryTests
                 await share.Building;
                 Assert.Equal(UiText.ShareContentLeavesOutWithSummaries(["History of trains"]), share.LeavesOut);
                 scroller.Offset = new Avalonia.Vector(0, 10_000);
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-summary-left-out-" + look);
             }
         }
         finally
         {
             CurrentLanguage.Set(before);
-        }
-    }
-
-    private static async Task SettleAsync(Window window)
-    {
-        for (var i = 0; i < 5; i++)
-        {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
-            window.UpdateLayout();
         }
     }
 

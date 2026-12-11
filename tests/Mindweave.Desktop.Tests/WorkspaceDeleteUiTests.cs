@@ -143,9 +143,9 @@ public class WorkspaceDeleteUiTests
         // Two pictures kept in 摄影史: the first joins this question in 火车, the second waits in the menu-bar item.
         var pending = app.Services.GetRequiredService<PendingQuotes>();
         var screen = new Core.Conversations.QuoteSource("屏幕", null);
-        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, AttachmentUiTests.Png(), "达盖尔银版", screen, null, CancellationToken.None));
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "达盖尔银版", screen, null, CancellationToken.None));
         await page.Composer.Waiting!.AddCommand.ExecuteAsync(null);
-        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, AttachmentUiTests.Png(), "湿版火棉胶", screen, null, CancellationToken.None));
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "湿版火棉胶", screen, null, CancellationToken.None));
         Assert.True(Assert.Single(page.Composer.Quotes).IsPicture);
 
         var dialog = app.Root.WorkspaceDeletion;
@@ -156,7 +156,7 @@ public class WorkspaceDeleteUiTests
         Screenshots.Capture(window, "workspace-delete-waiting-pictures");
 
         // The hotkey and the quote panel work while the dialog is open: a picture kept there now is counted too.
-        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, AttachmentUiTests.Png(), "蛋白印相", screen, null, CancellationToken.None));
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "蛋白印相", screen, null, CancellationToken.None));
         await UiWait.UntilAsync(() => dialog.Contents == UiText.DeleteWorkspaceContents(0, 0, pictures: 3));
 
         dialog.TypedName = "摄影史";

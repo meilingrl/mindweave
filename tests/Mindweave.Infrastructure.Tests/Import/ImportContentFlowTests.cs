@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Exchange;
@@ -15,13 +14,12 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Runs;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
-using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
 using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Import;
 
@@ -57,8 +55,8 @@ public sealed class ImportContentFlowTests : IDisposable
         await sharer.WaitForAnswerAsync(retried.Answer!.Value);
         var branch = await BranchAsync(sharer, root.Conversation, root.Answer, "steam engines", "Who built one?", "Newcomen did.");
         var twig = await BranchAsync(sharer, branch.Conversation, branch.Answer, "Newcomen", "When?", "In 1712.");
-        await SummarizeAsync(sharer, root.Conversation, "Title: Trains\n\nFrom steam on.");
-        await SummarizeAsync(sharer, twig.Conversation, "Title: Newcomen\n\nAn ironmonger.");
+        await sharer.SummarizeAsync(root.Conversation, "Title: Trains\n\nFrom steam on.");
+        await sharer.SummarizeAsync(twig.Conversation, "Title: Newcomen\n\nAn ironmonger.");
         await sharer.Links.CreateAsync(await NodeAsync(sharer, root.Conversation), await NodeAsync(sharer, twig.Conversation), "the start", Ct);
         var first = await ShareAsync(sharer, root.Conversation);
 
@@ -92,7 +90,7 @@ public sealed class ImportContentFlowTests : IDisposable
         Assert.Equal(before, await StateAsync(h));
         await AskAsync(sharer, root.Conversation, "And today?", "Faster than ever.");
         var later = await BranchAsync(sharer, twig.Conversation, twig.Answer, "1712", "Where?", "In Dudley.");
-        await SummarizeAsync(sharer, root.Conversation, "Title: Trains so far\n\nFrom steam to today.");
+        await sharer.SummarizeAsync(root.Conversation, "Title: Trains so far\n\nFrom steam to today.");
         await sharer.SummaryService.AdoptAsync(await NodeAsync(sharer, root.Conversation), (await sharer.SummaryService.ForConversationAsync(root.Conversation, Ct))!.Node.Pending!.Value, Ct);
         var second = await ShareAsync(sharer, root.Conversation);
 
@@ -224,10 +222,10 @@ public sealed class ImportContentFlowTests : IDisposable
         var (root, branch, _, document) = ThePath();
         await ImportAsync(h, document);
         var mine = await AskAsync(h, branch.Id, "Why?", "Heat.", opens: true);
-        await SummarizeAsync(h, branch.Id, "Title: My summary\n\nOf theirs.");
-        await SummarizeAsync(h, mine.ConversationId, "Title: Mine\n\nOf mine.");
+        await h.SummarizeAsync(branch.Id, "Title: My summary\n\nOf theirs.");
+        await h.SummarizeAsync(mine.ConversationId, "Title: Mine\n\nOf mine.");
         var answer = (await h.Store.GetMessagesAsync(root.Id, Ct))[1];
-        Assert.True((await h.Conversations.CreateBranchAsync(root.Id, BranchFlowTests.Selection(answer, "rails"), Ct)).Accepted);
+        Assert.True((await h.Conversations.CreateBranchAsync(root.Id, ChatFlow.Selection(answer, "rails"), Ct)).Accepted);
         await h.Conversations.RenameAsync(root.Id, "Renamed", Ct);
         await h.SettleAsync(mine.ConversationId);
 
@@ -337,7 +335,7 @@ public sealed class ImportContentFlowTests : IDisposable
         var (root, _, _, document) = ThePath();
         await ImportAsync(h, document);
         await h.Conversations.RenameAsync(root.Id, "My name for it", Ct);
-        await SummarizeAsync(h, root.Id, "Title: My summary\n\nIn my words.");
+        await h.SummarizeAsync(root.Id, "Title: My summary\n\nIn my words.");
         await h.Conversations.ArchiveAsync(root.Id, Ct);
         var mine = (await h.SummaryNodes.ForConversationAsync(root.Id, Ct))!;
         var theirs = SharedParts.Summary("Theirs", 1);
@@ -416,7 +414,7 @@ public sealed class ImportContentFlowTests : IDisposable
         var mine = await AskForAsync(own, "https://mine.example/b", "And mine.");
         var answer = await h.WaitForAnswerAsync(mine.Sent.Answer!.Value);
         Assert.Equal(ToolResultStatus.Succeeded, answer.Blocks.OfType<ToolResultBlock>().Single().Status);
-        var twig = (await h.Conversations.CreateBranchAsync(own, BranchFlowTests.Selection(answer, "Read"), Ct)).Child;
+        var twig = (await h.Conversations.CreateBranchAsync(own, ChatFlow.Selection(answer, "Read"), Ct)).Child;
         await WaitsAsync(await AskForAsync(twig, "https://theirs.example/a", "Here too?"));
     }
 
@@ -512,6 +510,34 @@ public sealed class ImportContentFlowTests : IDisposable
         Assert.All(before.Split('\n'), line => Assert.Contains(line, after, StringComparison.Ordinal));
     }
 
+    /// <summary>§7: a file of exactly the size limit, its answers near the longest text, is read and arrives whole.</summary>
+    [Fact]
+    public async Task A_file_of_the_largest_size_arrives_whole()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        const string Unit = "Rails came before steam, 铁路早于蒸汽。 ";
+        var longest = string.Concat(Enumerable.Repeat(Unit, (ImportLimits.MaxTextLength / Unit.Length) - 1));
+        List<ExchangeMessage> said = [.. Enumerable.Range(0, 8).SelectMany(i => new[] { SharedParts.Question(2 * i, $"Part {i}?"), SharedParts.Answer((2 * i) + 1, $"{i}. {longest}") })];
+        ExchangeDocument With(int rest, int pad) => SharedParts.Document(SharedParts.Conversation(
+            null, "A long one", null, [.. said, SharedParts.Question(16, "And the rest?" + new string('x', pad)), SharedParts.Answer(17, new string('轨', rest))]));
+
+        // A character of an answer is six bytes, three in the data block and three drawn; one of a question is one byte.
+        var room = ImportLimits.MaxFileBytes - SharePage.Encode(With(1, 0), new PlainMarkdown()).LongLength;
+        var document = With(1 + (int)(room / 6), (int)(room % 6));
+        var bytes = SharePage.Encode(document, new PlainMarkdown());
+        Assert.Equal(ImportLimits.MaxFileBytes, bytes.LongLength);
+        var path = Path.Combine(_dir, "large.html");
+        await File.WriteAllBytesAsync(path, bytes, Ct);
+
+        var read = await new SharedFileReader().ReadAsync(path, Ct);
+        Assert.Null(read.Refusal);
+        var result = await Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct);
+
+        var sent = document.Conversations.Single();
+        Assert.Equal([sent.Id], result.Created);
+        Assert.Equal(sent.Content!.Messages.Select(m => m.Text), (await h.Store.GetMessagesAsync(sent.Id, Ct)).Select(m => m.Text));
+    }
+
     [Fact]
     public async Task An_import_that_fails_partway_imports_nothing()
     {
@@ -534,7 +560,7 @@ public sealed class ImportContentFlowTests : IDisposable
         await using var h = await ChatHarness.StartAsync();
         var root = await StartAsync(h, "How did trains begin?", "With steam.");
         var branch = await BranchAsync(h, root.Conversation, root.Answer, "steam", "Why?", "Heat.");
-        await SummarizeAsync(h, root.Conversation, "Title: Trains\n\nBody");
+        await h.SummarizeAsync(root.Conversation, "Title: Trains\n\nBody");
         var file = await ShareAsync(h, root.Conversation);
         await AskAsync(h, root.Conversation, "More?", "More.");
         var before = await StateAsync(h);
@@ -576,7 +602,7 @@ public sealed class ImportContentFlowTests : IDisposable
         await using var sharer = await ChatHarness.StartAsync();
         sharer.Client.Titles.FailNext(GenerationErrorKind.Unauthorized, 20);
         var root = await StartAsync(sharer, "How did trains begin?", "With steam engines on rails.");
-        await SummarizeAsync(sharer, root.Conversation, "Title: Trains\n\nFrom steam on.");
+        await sharer.SummarizeAsync(root.Conversation, "Title: Trains\n\nFrom steam on.");
         await AskAsync(sharer, root.Conversation, "And then?", "Electricity.");
         var first = await ShareAsync(sharer, root.Conversation);
         var crafted = first with { Conversations = [first.Conversations[0].With(first.Conversations[0].Content!.Summary! with { ToSeq = 1000 })] };
@@ -595,7 +621,7 @@ public sealed class ImportContentFlowTests : IDisposable
         sharer.Client.Fail(GenerationErrorKind.Network);
         var failed = await sharer.Conversations.AskAsync(other.Conversation, "When?", Ct);
         await sharer.WaitForAnswerAsync(failed.Answer!.Value);
-        await SummarizeAsync(sharer, other.Conversation, "Title: Engines\n\nNewcomen's.");
+        await sharer.SummarizeAsync(other.Conversation, "Title: Engines\n\nNewcomen's.");
         await sharer.Store.TakeBackAsync(other.Conversation, (await sharer.Store.GetMessagesAsync(other.Conversation, Ct))[^2].Id, DateTimeOffset.UtcNow, null, Ct);
         var honest = await ShareAsync(sharer, other.Conversation);
         Assert.Equal((1, 3), (honest.Conversations[0].Content!.Messages[^1].Seq, honest.Conversations[0].Content!.Summary!.ToSeq));
@@ -610,7 +636,7 @@ public sealed class ImportContentFlowTests : IDisposable
         var partial = await sharer.Conversations.AskAsync(held.Conversation, "When?", Ct);
         await sharer.WaitForAnswerAsync(partial.Answer!.Value);
         Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, await ShareAsync(sharer, held.Conversation))).Status);
-        await SummarizeAsync(sharer, held.Conversation, "Title: Drivers\n\nTrevithick's.");
+        await sharer.SummarizeAsync(held.Conversation, "Title: Drivers\n\nTrevithick's.");
         await sharer.Store.TakeBackAsync(held.Conversation, (await sharer.Store.GetMessagesAsync(held.Conversation, Ct))[^2].Id, DateTimeOffset.UtcNow, null, Ct);
         Assert.Equal(ImportStatus.Imported, (await ImportAsync(h, await ShareAsync(sharer, held.Conversation))).Status);
         Assert.Equal((3, false), await CoverageAsync(held.Conversation));
@@ -651,7 +677,7 @@ public sealed class ImportContentFlowTests : IDisposable
     private static async Task<ExchangeDocument> ShareAsync(ChatHarness h, ConversationId root)
     {
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
-        return await ShareContentFlowTests.Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
+        return await Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
     }
 
     private static async Task<(ConversationId Conversation, Message Answer)> StartAsync(ChatHarness h, string question, string reply)
@@ -678,16 +704,8 @@ public sealed class ImportContentFlowTests : IDisposable
 
     private static async Task<(ConversationId Conversation, Message Answer)> BranchAsync(ChatHarness h, ConversationId parent, Message answer, string quote, string question, string reply)
     {
-        var child = (await h.Conversations.CreateBranchAsync(parent, BranchFlowTests.Selection(answer, quote), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(parent, ChatFlow.Selection(answer, quote), Ct)).Child;
         return (child, await AskAsync(h, child, question, reply));
-    }
-
-    private static async Task SummarizeAsync(ChatHarness h, ConversationId id, string reply)
-    {
-        h.Client.Knowledge.Replies.Enqueue(reply);
-        var before = await h.SummaryService.LatestTaskAsync(id, Ct);
-        Assert.True((await h.SummaryService.SummarizeAsync(id, Ct)).Accepted);
-        await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(id, Ct) is { State: GenerationTaskState.Completed } done && done.Id != before?.Id);
     }
 
     private static async Task<SummaryNodeId> NodeAsync(ChatHarness h, ConversationId id) => (await h.SummaryNodes.ForConversationAsync(id, Ct))!.Node.Id;
@@ -729,10 +747,4 @@ public sealed class ImportContentFlowTests : IDisposable
             return string.Join('\n', rows);
         },
         Ct);
-
-    internal static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
-
-    internal static ImportService Imports(ChatHarness h) =>
-        new(new SqliteImportStore(h.Database), h.Conversations, h.Reading, h.Health, new SystemClock(), NullLogger<ImportService>.Instance, h.SummaryService, h.Links);
 }

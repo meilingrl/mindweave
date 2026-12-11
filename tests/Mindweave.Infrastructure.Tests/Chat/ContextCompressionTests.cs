@@ -14,9 +14,6 @@ public class ContextCompressionTests
     /// <summary>Budget 12,000 − 4,096 − 1,200 = 6,704 estimated tokens.</summary>
     private static readonly ModelSettingsInput SmallModel = new("fake", "https://fake.example/v1", "fake-model", "sk-test", ContextWindowTokens: 12_000);
 
-    /// <summary>About 1,000 estimated tokens: four turns close a chunk.</summary>
-    private static readonly string LongAnswer = new('史', 1_000);
-
     /// <summary>Six long turns fit (about 6,050); adding this question does not, so it is the one that compresses.</summary>
     private static readonly string Tipping = new('补', 800);
 
@@ -26,7 +23,7 @@ public class ContextCompressionTests
     public async Task A_conversation_over_budget_sends_older_turns_as_a_summary_and_keeps_recent_ones()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
 
         // While the conversation fits, nothing is summarized: no summary request and no compressed answer so far.
         Assert.Equal(0, h.Client.Requests.Count(FakeChatClient.IsSummary));
@@ -61,7 +58,7 @@ public class ContextCompressionTests
     public async Task A_reasoning_model_compresses_first_and_then_thinks()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
         h.Client.ReasonFirst = true;
         h.Client.ContextSummaries.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var held = h.Client.HoldThinking();
@@ -86,10 +83,10 @@ public class ContextCompressionTests
     public async Task Sibling_branches_share_the_summary_of_their_common_ancestor()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var root = await LongConversationAsync(h, turns: 6);
+        var root = await h.LongConversationAsync(turns: 6);
         var source = (await h.Store.GetMessagesAsync(root, Ct))[^1];
-        var first = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(source, "史"), Ct)).Child;
-        var second = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(source, "史史"), Ct)).Child;
+        var first = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "史"), Ct)).Child;
+        var second = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, "史史"), Ct)).Child;
 
         await h.AskAsync(first, "甲" + Tipping);
         var afterFirst = h.Client.Requests.Count(FakeChatClient.IsSummary);
@@ -104,7 +101,7 @@ public class ContextCompressionTests
     public async Task A_failed_summary_fails_the_answer_keeps_the_question_and_can_be_retried()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
         h.Client.ContextSummaries.FailNext(GenerationErrorKind.Network);
 
         var failed = await h.AskAsync(conversation, "会失败的问题" + Tipping);
@@ -124,7 +121,7 @@ public class ContextCompressionTests
     public async Task A_summary_cut_off_at_the_output_limit_is_never_used_and_is_requested_once_more()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
         h.Client.ContextSummaries.TruncateNext();
 
         var answer = await h.AskAsync(conversation, "问" + Tipping);
@@ -144,7 +141,7 @@ public class ContextCompressionTests
     public async Task A_summary_cut_off_twice_fails_the_answer_without_sending_it()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
         h.Client.ContextSummaries.TruncateNext(2);
 
         var answer = await h.AskAsync(conversation, "问" + Tipping);
@@ -159,7 +156,7 @@ public class ContextCompressionTests
     public async Task Stopping_while_summarizing_stops_the_answer()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
         h.Client.ContextSummaries.Gate = new TaskCompletionSource();
 
         var sent = await h.Conversations.AskAsync(conversation, "问" + Tipping, Ct);
@@ -176,7 +173,7 @@ public class ContextCompressionTests
     public async Task A_question_that_alone_exceeds_the_budget_is_refused_and_nothing_is_stored()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 1);
+        var conversation = await h.LongConversationAsync(turns: 1);
 
         var refused = await h.Conversations.AskAsync(conversation, new string('长', 7_000), Ct);
         var refusedStart = await h.Conversations.StartAsync(h.Workspace, new string('长', 7_000), Ct);
@@ -191,7 +188,7 @@ public class ContextCompressionTests
     public async Task Context_usage_reports_what_would_be_sent_against_the_budget()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 3);
+        var conversation = await h.LongConversationAsync(turns: 3);
 
         var small = (await h.Conversations.GetContextUsageAsync(conversation, Ct))!;
         Assert.Equal(6_704, small.Budget);
@@ -221,7 +218,7 @@ public class ContextCompressionTests
     public async Task Context_usage_says_when_even_summaries_cannot_fit()
     {
         await using var h = await ChatHarness.StartAsync(model: SmallModel);
-        var conversation = await LongConversationAsync(h, turns: 6);
+        var conversation = await h.LongConversationAsync(turns: 6);
 
         await h.Models.SaveAsync(SmallModel with { ContextWindowTokens = 2_000 }, Ct);
 
@@ -242,25 +239,11 @@ public class ContextCompressionTests
         Assert.Equal(128_000 - 4_096 - 12_800, ContextBudget.For((await h.Models.GetActiveSnapshotAsync(Ct))!).Available);
     }
 
-    private static async Task<ConversationId> LongConversationAsync(ChatHarness h, int turns)
-    {
-        h.Client.Reply(LongAnswer);
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问题 0", Ct);
-        await h.WaitForAnswerAsync(sent.Answer!.Value);
-        for (var i = 1; i < turns; i++)
-        {
-            h.Client.Reply(LongAnswer);
-            await h.AskAsync(sent.Conversation, $"问题 {i}");
-        }
-
-        return sent.Conversation;
-    }
-
     private static async Task LongConversationTurnsAsync(ChatHarness h, ConversationId conversation, int turns)
     {
         for (var i = 0; i < turns; i++)
         {
-            h.Client.Reply(LongAnswer);
+            h.Client.Reply(ChatFlow.LongAnswer);
             await h.AskAsync(conversation, $"追加 {i}");
         }
     }

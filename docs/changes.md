@@ -20,6 +20,92 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.13 · 2026-12-11
+
+- Fixed the summary page in a short window (720 × 437.5, 200 percent zoom on a small screen): the open history kept only its header and the summary text got no room. Now the text keeps at least 120 px and the history its header and about a row and a half; when that does not fit, the page scrolls as a whole. When everything fits, it draws as before. This is the Linux CI failure in `CutOffPagesTests.Summary` (Chinese) since 0.9.7
+- Try: `MINDWEAVE_DATA_DIR=/tmp/mw-try dotnet run --project src/Mindweave.Desktop`, zoom to 200 percent in a small window, and open a summary with its history open: the text and at least one history row show, and the page scrolls
+- Not verified: by your eye in a real window; Windows and Linux, until CI runs on this push
+
+## 0.9.12 · 2026-12-11
+
+- Added hang diagnostics for the tests (question 36 b): a desktop shard that hangs keeps its log and the process's stacks in `mindweave-hung-shards` under the temporary folder and prints the log's last 40 lines; a `ChatHarness` wait that runs out says how often it polled, its longest gap, how the thread pool stood and the processor time used (`WaitWatch`)
+- Added `SharePageTests` rows that run the share page's own script on a stand-in document under Jint 4.18.2, a test-only dependency, so `THIRD-PARTY-NOTICES.txt` is unchanged (question 32 a)
+- Added `SharedStepTests`: it fails when a test class reads what another test class holds
+- Added `scripts/release-signing.sha1`, the public fingerprint of the release signing certificate (yours, its own commit 54f6c43)
+- Changed the test suite's structure (question 31 a): steps used by more than one class live in shared files, opt-in tests skip with `Assert.SkipWhen` and are reported as not run, one HTTP fake, `Migrations/` and `Support/` folders
+- Changed `ManualBackupJoinFlowTests` to 12 seeds chosen by what they draw instead of 40 (question 29 a), and eight flow classes to copy seeded folders built once per run instead of building them per test (question 30 a); every break that failed before still fails
+- Removed ten duplicate failed-upgrade migration tests (the V10 one stays) and the zoomed-out date test, whose check moved into its neighbour (question 35 a); with 29 and 30, about 83 s less summed test time
+- Documents: the answers as built, with the breaks that turned each answer's tests red, in [tests-20261208/README.md](reviews/tests-20261208/README.md), "Owner's answers built (2026-12-11)", and [answers.md](reviews/tests-20261208/answers.md); [testing.md](design/testing.md) gains a table of the test categories, "Shared steps" and the hang diagnostics
+- Try: `scripts/test.sh full`
+- Not verified: the hang diagnostics on Windows, and what they print in a real hang, since none occurred; the gaps the README lists for 36 and for the join flow; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.11 · 2026-12-11
+
+- Added opt-in probes for real services (category `RealApi`): the stages of a real answer, conversation features, error responses, recommended nodes by tier, embedding services, answers drawn headless, reading further, the cache run and the stable start
+- Documents: the real-service checks of the unverified items, [real-README.md](reviews/unverified-20261208/real-README.md), 0.13 USD of the 2 USD approved: 14 items covered, among them search by meaning on two embedding services, a real model writing Mermaid and formulas and reading past the start of a long result; found: reasons that show internal labels (F1), a traditional "標題：" kept in titles (F2), an unknown model read as an invalid response on DeepSeek and GLM (F3), weak keyword matches above a strong meaning match (F7); STATUS.md drops what was covered
+- Try: nothing on screen changed
+- Not verified: anything over Messages, the cache points and reply quality, since the relay's and Anthropic's keys are refused (F10); the English prompts; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.10 · 2026-12-11
+
+- Added `scripts/release.sh`: from a clean tree at the commit tagged `v<version>`, it builds `Mindweave-<version>-macos-arm64.zip` (macOS 15 or later, signed with the self-signed certificate it makes once, not notarized), `Mindweave-<version>-windows-x64.zip` (not signed) and `SHA256SUMS.txt`, then checks both again; it prints the `gh release create … --draft` command and does not run it ([run-guide.md](design/run-guide.md), "Release downloads")
+- Changed the erase-all dialog's note: it names copies that other programs or scripts keep, not the daily build's script, since the text ships in release builds
+- Try: `scripts/release.sh build --unsigned --version 0.9.10`, which builds both zips from any commit, signed ad hoc and named as not for release
+- Not verified: a signed build, which needs `scripts/release.sh signing` first; the Windows zip on Windows hardware; whether saved keys are asked for again after an update without an Apple team ID; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
+## 0.9.9 · 2026-12-11
+
+- Changed the source package (`scripts/package-source.sh`): it carries only `src/`, `tests/`, the build files, README, the licences and four documents (requirements, architecture, philosophy, the run guide); the rest of `docs/`, `scripts/` and `prototypes/` stay out by a few broad rules, so a new review batch or script needs no line in `.gitattributes`
+- Try: `scripts/package-source.sh`; the zip holds 1,298 files under `src/`, `tests/`, four documents and the build files
+- Not verified: Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`, not from this change); building the app from the unpacked package
+
+## 0.9.8 · 2026-12-11
+
+- Added `RealLocalServerTests`, opt-in checks against a model server on this computer (category `RealApi`, gated to a local address)
+- Documents: real local servers checked on this Mac, [local-README.md](reviews/unverified-20261208/local-README.md): an Ollama connection lists, describes and answers with a tool step; tool calls over Responses on Ollama; Ollama takes reasoning sent back with tool calls, and its reasoning reaches the answer in progress without being saved; llama.cpp and LM Studio take 0.8.18's fix for a long branch. Found: a local reasoning model can spend a title's or summary's whole output limit on reasoning, which leaves titles empty and can end an answer with CompressionFailed
+- Try: with Ollama running, add a server on this computer in Settings and ask a question
+- Not verified: Windows and Linux, until CI runs on this push; the thinking fold's look in a real window; LM Studio with reasoning off; OpenRouter
+
+## 0.9.7 · 2026-12-11
+
+- Added 13 tests and timed cases for lines of "Not verified yet", each shown to catch a break made in the product code: among them many new-answer hints in a very small window, every page at 200 percent in a small window, a very large manual backup and import, a nearly full disk while erasing for good, and the share dialog on 1,000 conversations; 10 more lines were found covered by existing tests
+- Documents: the unverified sweep, [unverified-20261208](reviews/unverified-20261208/README.md): the 156 items of "Not verified yet" in four groups, with the lists for a real macOS window, real services, the Windows tester and you; STATUS.md drops what the tests now cover and records what they found
+- Try: nothing on screen changed
+- Not verified: Windows and Linux, until CI runs on this push; the timed baselines were taken with other worktrees busy; five items are blocked (import coverage, PDF lines, real pages, a faster molecule layout, a title over its own lines); groups 2 to 4 were listed, not run
+
+## 0.9.6 · 2026-12-11
+
+- Added 12 tests and one script check from the health check and the requirements trace, among them the real start path (P6-1), licence notices for every package (P6-4) and the CI desktop shards (P6-5); each was shown to fail with its rule broken
+- Changed the desktop shard timings to list all 188 test classes
+- Fixed the desktop test harness, which never closed the windows it showed: each test left about 27 MB behind and later ones ran slower. The desktop tests take about 400 s in all instead of 2,500 s, and two shards end in about 200 s each
+- Removed or merged 43 redundant tests; for each, the product code was broken and the surviving test was shown to fail first ([tests-20261208](reviews/tests-20261208/README.md), applied.md)
+- Try: `scripts/test.sh full`; the desktop shards end in about 200 s each
+- Not verified: Windows and Linux, until CI runs on this push; the choices left to you in the batch report (fewer seeds in `ManualBackupJoinFlowTests`, a seeded folder per class, the structure proposals)
+
+## 0.9.5 · 2026-12-11
+
+- Documents: the health check before 1.0.0, [health-1.0](reviews/health-1.0/README.md), at 0.9.0: eleven promises and four code lenses, 51 findings of which 50 stand after a second reader, and 36 of 36 testable promise findings reproduced; first to look at: loss of data or privacy (P1-1, P2-1, P3-1, P2-4), what blocks giving 1.0.0 to others (P10-1, P10-2, P6-1, P2-3), hangs from content (P11-1, P11-2)
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); the reproductions' failing tests are not part of this merge; most findings rest on the reviewer, the second reader and the recorded reproduction
+
+## 0.9.4 · 2026-12-11
+
+- Documents: requirements chapters 4 to 11 traced to code and tests, [requirements-trace-20261208](reviews/requirements-trace-20261208/README.md): 685 rows, nothing promised found unbuilt; 45 gaps stand after a second read: two code differences in quoting (§10.11.1) for you to choose, about seventeen documents to reword, about twenty-five rules with no test that would fail
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); most standing gaps rest on the two readers alone
+
+## 0.9.3 · 2026-12-11
+
+- Documents: the open timing puzzles read by hypothesis, [timing-20261208](reviews/timing-20261208/README.md): the Windows CI run-path and long-conversation timeouts point to one test process stalling as a whole, and the macOS smoke hangs to `Settle()` waiting for finalizers on the UI thread with no time limit; each needs a diagnostic before a fix
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); none of the hypotheses was run or measured
+
+## 0.9.2 · 2026-12-11
+
+- Documents: the compute day's run sheet, [compute-day-plan.md](design/compute-day-plan.md): seven lines for one day of large quota, the rules for the machine and the models, the order, what needs you
+- Try: nothing on screen changed
+- Not verified: only the Architecture tests and the script checks ran, since only documents changed (question 50 b); its index row still says the day has not run
+
 ## 0.9.1 · 2026-12-10
 
 - Fixed tables whose rows showed one column to the right: after a cell with an unmatched `[`, as `[26][27]` leaves one, every later row got an empty first cell. The cause was in Markdig 1.1.2, which LiveMarkdown asks for; Markdig is now 1.3.0, the first version without it. Streaming and finished answers, summaries and the share page all read tables through it

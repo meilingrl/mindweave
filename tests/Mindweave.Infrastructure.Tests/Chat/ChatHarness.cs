@@ -27,6 +27,9 @@ internal sealed class ChatHarness : IAsyncDisposable
     private readonly TempDataDirectory _dir;
     private readonly Core.Runs.RunLimits? _runLimits;
     private readonly Func<IPreferenceStore, IPreferenceStore>? _wrapPreferences;
+
+    // A real embedding service for the opt-in real-service probes; the fake otherwise.
+    private readonly Application.Ai.IEmbeddingClient? _embeddings;
     private readonly bool _ownsDirectory;
 
     // When the harness began, before its database opened: a wait that runs out says how long the test had been running.
@@ -35,10 +38,11 @@ internal sealed class ChatHarness : IAsyncDisposable
     // Not disposed itself: DisposeAsync tears the services down in the order the stores need (flushes before the database).
     private readonly ServiceProvider _services;
 
-    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null)
+    private ChatHarness(TempDataDirectory dir, bool ownsDirectory, Func<IConversationStore, IConversationStore>? wrapStore, IChatClient? client, SqliteDatabaseOptions? databaseOptions, int? slots, TimeSpan? storageRetry, IReadOnlyList<Application.Tools.ITool>? tools = null, Core.Runs.RunLimits? runLimits = null, Application.Tools.Mcp.McpOptions? mcpOptions = null, Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null, Application.Ai.IEmbeddingClient? embeddings = null)
     {
         _runLimits = runLimits;
         _wrapPreferences = wrapPreferences;
+        _embeddings = embeddings;
         ActiveClient = client ?? Client;
         _dir = dir;
         _ownsDirectory = ownsDirectory;
@@ -245,10 +249,11 @@ internal sealed class ChatHarness : IAsyncDisposable
         IReadOnlyList<Application.Tools.ITool>? tools = null,
         Core.Runs.RunLimits? runLimits = null,
         Application.Tools.Mcp.McpOptions? mcpOptions = null,
-        Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null)
+        Func<IPreferenceStore, IPreferenceStore>? wrapPreferences = null,
+        Application.Ai.IEmbeddingClient? embeddings = null)
     {
         var dir = directory ?? new TempDataDirectory();
-        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, wrapPreferences);
+        var harness = new ChatHarness(dir, directory is null, wrapStore, client, databaseOptions, slots, storageRetry, tools, runLimits, mcpOptions, wrapPreferences, embeddings);
         Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
         var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored("测试"), DateTimeOffset.UtcNow);
         await new SqliteWorkspaceStore(harness.Database).AddAsync(workspace, CancellationToken.None);
@@ -261,13 +266,42 @@ internal sealed class ChatHarness : IAsyncDisposable
         return harness;
     }
 
+    /// <summary>
+    /// Starts on a copy of a <see cref="SeededFolder{T}"/>: adds no workspace and takes the seed's, and holds the seed's
+    /// keys, which lived only in the memory of the harness that built it. The model is the seed's, as saved.
+    /// </summary>
+    internal static async Task<ChatHarness> StartOnCopyAsync(
+        TempDataDirectory directory,
+        bool ownsDirectory,
+        WorkspaceId workspace,
+        IReadOnlyDictionary<string, (string Secret, DateTimeOffset? Written)> keys,
+        int? slots,
+        TimeSpan? storageRetry)
+    {
+        var harness = new ChatHarness(directory, ownsDirectory, null, null, null, slots, storageRetry);
+        foreach (var (reference, (secret, written)) in keys)
+        {
+            harness.Credentials.Items[reference] = secret;
+            if (written is { } at)
+            {
+                harness.Credentials.Written[reference] = at;
+            }
+        }
+
+        Assert.True((await harness.Database.OpenAsync(CancellationToken.None)).IsReady);
+        harness.Workspace = workspace;
+        return harness;
+    }
+
     public async Task<Message> WaitForAnswerAsync(MessageId answer, Func<Message, bool>? until = null, int timeoutMs = 5000)
     {
         until ??= m => m.IsFinished;
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        var watch = new WaitWatch();
         while (true)
         {
+            watch.Poll();
             var message = await GetMessageAsync(answer);
             if (message is not null && until(message))
             {
@@ -276,7 +310,8 @@ internal sealed class ChatHarness : IAsyncDisposable
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}");
+                throw new TimeoutException(
+                    $"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}; {await watch.ReportAsync()}");
             }
 
             await Task.Delay(20);
@@ -397,7 +432,10 @@ internal sealed class ChatHarness : IAsyncDisposable
             },
             CancellationToken.None);
 
-    /// <summary>Polls <paramref name="condition"/> until it holds; fails after a timeout naming the condition and its caller.</summary>
+    /// <summary>
+    /// Polls <paramref name="condition"/> until it holds; fails after a timeout naming the condition and its caller, and
+    /// with <see cref="WaitWatch"/> how often it polled and how the thread pool stood (a stalled process or slow work).
+    /// </summary>
     public static async Task UntilAsync(
         Func<bool> condition,
         int timeoutMs = 5000,
@@ -407,11 +445,18 @@ internal sealed class ChatHarness : IAsyncDisposable
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!condition())
+        var watch = new WaitWatch();
+        while (true)
         {
+            watch.Poll();
+            if (condition())
+            {
+                return;
+            }
+
             if (DateTime.UtcNow > deadline)
             {
-                throw NotReached(timeoutMs, expression, file, line);
+                throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }
 
             await Task.Delay(10);
@@ -428,11 +473,18 @@ internal sealed class ChatHarness : IAsyncDisposable
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!await condition())
+        var watch = new WaitWatch();
+        while (true)
         {
+            watch.Poll();
+            if (await condition())
+            {
+                return;
+            }
+
             if (DateTime.UtcNow > deadline)
             {
-                throw NotReached(timeoutMs, expression, file, line);
+                throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }
 
             await Task.Delay(10);
@@ -478,8 +530,8 @@ internal sealed class ChatHarness : IAsyncDisposable
         Assert.True(await condition(), $"Condition broke within {durationMs} ms: {expression} ({Path.GetFileName(file)}:{line}).");
     }
 
-    private static TimeoutException NotReached(int timeoutMs, string? expression, string? file, int line) =>
-        new($"Condition not reached within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}).");
+    private static async Task<TimeoutException> NotReachedAsync(WaitWatch watch, int timeoutMs, string? expression, string? file, int line) =>
+        new($"Condition not reached within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}); {await watch.ReportAsync()}.");
 
     /// <summary>
     /// The app's own wiring (<see cref="InfrastructureServices.AddMindweaveInfrastructure"/> and
@@ -507,7 +559,7 @@ internal sealed class ChatHarness : IAsyncDisposable
         services.AddSingleton(global::Mindweave.Infrastructure.Credentials.CredentialStores.Limited(credentials, CredentialWait, TimeProvider.System));
         services.AddSingleton<Application.Tools.ISearchProvider>(Search);
         services.AddSingleton<Application.Tools.IWebPageFetcher>(Pages);
-        services.AddSingleton<Application.Ai.IEmbeddingClient>(Embeddings);
+        services.AddSingleton<Application.Ai.IEmbeddingClient>(_embeddings ?? Embeddings);
 
         // The budget tests use small contexts so that a few short messages fill one; the app refuses them when saved.
         services.AddSingleton(new Application.Models.ModelSettingsOptions { MinContextWindow = SmallestContextWindow });

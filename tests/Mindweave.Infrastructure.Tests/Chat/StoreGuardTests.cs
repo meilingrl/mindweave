@@ -1,8 +1,6 @@
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Models;
 using Mindweave.Infrastructure.Sqlite;
-using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -15,7 +13,7 @@ public class StoreGuardTests
     public async Task Checkpoints_never_roll_back_and_never_touch_a_finished_answer()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (task, answer) = await SeedStreamingAsync(h);
+        var (task, answer) = await h.SeedStreamingAsync();
 
         Assert.True(await h.Store.CheckpointAsync(answer, ContentBlocks.FromText("abc"), 3, Ct));
         Assert.False(await h.Store.CheckpointAsync(answer, ContentBlocks.FromText("a"), 2, Ct));
@@ -34,13 +32,13 @@ public class StoreGuardTests
     public async Task Appending_while_an_answer_is_unfinished_is_rejected_inside_the_transaction()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, answer) = await SeedStreamingAsync(h);
+        var (_, answer) = await h.SeedStreamingAsync();
         var conversation = (await h.GetMessageAsync(answer))!.ConversationId;
         var now = DateTimeOffset.UtcNow;
         var question = new Message(MessageId.New(), conversation, 0, MessageRole.User, ContentBlocks.FromText("q"), MessageState.Complete, 0, null, null, null, now, now);
         var pending = new Message(MessageId.New(), conversation, 0, MessageRole.Assistant, ContentBlocks.FromText(string.Empty), MessageState.Pending, 0, null, null, null, now, null);
 
-        await Assert.ThrowsAsync<AnswerInProgressException>(() => h.Store.AppendQuestionAsync(question, pending, Task(conversation, pending.Id), Ct));
+        await Assert.ThrowsAsync<AnswerInProgressException>(() => h.Store.AppendQuestionAsync(question, pending, ChatFlow.AnswerTask(conversation, pending.Id), Ct));
     }
 
     [Fact]
@@ -63,27 +61,4 @@ public class StoreGuardTests
             Ct);
         Assert.Equal(("https://fake.example/v1", "fake-model"), row);
     }
-
-    internal static async Task<(GenerationTaskId Task, MessageId Answer)> SeedStreamingAsync(ChatHarness h)
-    {
-        var held = h.Client.Hold("x");
-        var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        await h.Generation.StopAsync(sent.Answer!.Value);
-
-        // Re-create a streaming row directly so the guards can be exercised without the coordinator.
-        var conversation = sent.Conversation;
-        var now = DateTimeOffset.UtcNow;
-        var answer = new Message(MessageId.New(), conversation, 0, MessageRole.Assistant, ContentBlocks.FromText(string.Empty), MessageState.Pending, 0, null, null, null, now, null);
-        var question = new Message(MessageId.New(), conversation, 0, MessageRole.User, ContentBlocks.FromText("q2"), MessageState.Complete, 0, null, null, null, now, now);
-        var task = Task(conversation, answer.Id);
-        await h.Store.AppendQuestionAsync(question, answer, task, Ct);
-        Assert.True(await h.Store.MarkRunningAsync(task.Id, answer.Id, now, Ct));
-        return (task.Id, answer.Id);
-    }
-
-    private static GenerationTaskRecord Task(ConversationId conversation, MessageId answer) =>
-        new(GenerationTaskId.New(), GenerationTaskKind.Answer, conversation, answer,
-            new ModelSnapshot("m", "https://fake.example/v1", ChatProtocol.ChatCompletions, "fake-model", "ref", null, ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions)),
-            [], DateTimeOffset.UtcNow);
 }

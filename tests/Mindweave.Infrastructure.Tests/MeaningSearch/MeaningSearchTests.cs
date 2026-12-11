@@ -50,7 +50,7 @@ public class MeaningSearchTests
     }
 
     /// <summary>An attachment: <paramref name="text"/> pasted and sent with a question (the index holds no draft not yet sent).</summary>
-    private static async Task<ResourceId> PasteAsync(ChatHarness h, string text)
+    private static async Task<ResourceId> SentAttachmentAsync(ChatHarness h, string text)
     {
         var pasted = (await h.ResourceService.AttachPasteAsync(DraftSlot.NewExploration(h.Workspace), text, Ct)).Resource!.Resource.Id;
         var sent = await h.Conversations.StartAsync(h.Workspace, "看看这份材料", [pasted], null, Ct);
@@ -128,7 +128,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
 
         await BuiltAsync(h);
         var summaries = await SearchSummariesAsync(h, "列车");
@@ -146,7 +146,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
 
         await BuiltAsync(h);
@@ -288,7 +288,7 @@ public class MeaningSearchTests
     public async Task A_passage_found_by_meaning_alone_is_returned_from_the_attachment()
     {
         await using var h = await ChatHarness.StartAsync();
-        var resource = await PasteAsync(h, string.Join("\n\n", Enumerable.Range(0, 400).Select(i => $"第{i}句讲别的事情。")) + "\n\n最后一段：小猫喜欢晒太阳。");
+        var resource = await SentAttachmentAsync(h, string.Join("\n\n", Enumerable.Range(0, 400).Select(i => $"第{i}句讲别的事情。")) + "\n\n最后一段：小猫喜欢晒太阳。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
 
@@ -307,7 +307,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
 
@@ -398,7 +398,7 @@ public class MeaningSearchTests
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
         await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
-        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         h.Embeddings.Refuse = Refusing("服务不接受");
 
@@ -429,7 +429,7 @@ public class MeaningSearchTests
             await SummaryAsync(h, $"第{i}段", "这一段服务不接受。");
         }
 
-        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         h.Embeddings.Refuse = Refusing("服务不接受");
 
@@ -480,7 +480,7 @@ public class MeaningSearchTests
         await using var h = await ChatHarness.StartAsync();
         await SummaryAsync(h, "列车时刻", "这一段服务不接受。");
         await SummaryAsync(h, "家里的猫", "小猫喜欢晒太阳。");
-        await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
 
         // The provider takes five requests in each period of its limit: fewer than the refused request and each of its texts alone.
@@ -725,7 +725,7 @@ public class MeaningSearchTests
     {
         await using var h = await ChatHarness.StartAsync();
         var node = await SummaryAsync(h, "列车时刻", "关于火车的班次。");
-        var resource = await PasteAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
+        var resource = await SentAttachmentAsync(h, "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明。");
         await AddEmbeddingAsync(h);
         await BuiltAsync(h);
         var chunkRows = await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT count(*) FROM embedding WHERE resource_id IS NOT NULL;"), CancellationToken.None);

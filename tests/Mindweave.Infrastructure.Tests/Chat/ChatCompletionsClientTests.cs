@@ -25,14 +25,14 @@ public class ChatCompletionsClientTests
             + "data: {\"choices\":[{\"delta\":{\"content\":\"蒸汽\"}}]}\n\n"
             + "data: {\"choices\":\ndata: [{\"delta\":{\"content\":\"机\"},\"finish_reason\":\"stop\"}]}\n\n"
             + "data: [DONE]\n\n";
-        var handler = new StubHandler(_ => Sse(sse));
+        var handler = new FakeHandler(_ => Sse(sse));
 
         var events = await Collect(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()));
 
         Assert.Equal(["蒸汽", "机"], events.OfType<ChatStreamEvent.TextDelta>().Select(e => e.Text));
         Assert.Equal(new ChatStreamEvent.Completed(false), Assert.Single(events.OfType<ChatStreamEvent.Completed>()));
         var request = handler.Requests.Single();
-        Assert.Equal("https://api.example.com/v1/chat/completions", request.Uri);
+        Assert.Equal("https://api.example.com/v1/chat/completions", request.Uri.ToString());
         Assert.Equal($"Bearer {Key}", request.Authorization);
         var body = JsonNode.Parse(request.Body)!;
         Assert.True(body["stream"]!.GetValue<bool>());
@@ -49,7 +49,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task Background_work_to_a_server_on_this_computer_asks_it_not_to_reason()
     {
-        var handler = new StubHandler(request => request.RequestUri!.Port == 9000 && request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+        var handler = new FakeHandler(request => request.RequestUri!.Port == 9000 && request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
             ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Extra inputs are not permitted: chat_template_kwargs\"}}") }
             : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
@@ -75,7 +75,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task A_local_server_that_refuses_the_field_in_any_words_is_asked_without_it_from_then_on()
     {
-        var handler = new StubHandler(request => request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
+        var handler = new FakeHandler(request => request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("chat_template_kwargs", StringComparison.Ordinal)
             ? new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("{\"error\":{\"message\":\"upstream request failed\"}}") }
             : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
@@ -118,7 +118,7 @@ public class ChatCompletionsClientTests
             .Append("data: {\"choices\":[{\"delta\":{\"content\":\"答\"},\"finish_reason\":\"stop\"}]}\n\n")
             .ToArray();
         var options = new ChatClientOptions { IdleTimeout = TimeSpan.FromSeconds(2) };
-        var paced = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new PacedStream(events, TimeSpan.FromMilliseconds(200))) });
+        var paced = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new PacedStream(events, TimeSpan.FromMilliseconds(200))) });
 
         var received = await Collect(new ChatCompletionsClient(new HttpClient(paced), options));
 
@@ -133,7 +133,7 @@ public class ChatCompletionsClientTests
         var sse = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"},\"finish_reason\":\"stop\"}]}\n\n"
             + "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":7,\"total_tokens\":127}}\n\n"
             + "data: [DONE]\n\n";
-        var handler = new StubHandler(_ => Sse(sse));
+        var handler = new FakeHandler(_ => Sse(sse));
 
         var events = await Collect(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()));
 
@@ -374,7 +374,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task An_output_limit_the_service_rejects_is_retried_once_within_the_limit_it_states()
     {
-        var handler = new StubHandler(request =>
+        var handler = new FakeHandler(request =>
             (JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!["max_tokens"]?.GetValue<int>() ?? 0) > 8192
                 ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Invalid max_tokens value, the valid range of max_tokens is [1, 8192]\"}}") }
                 : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n"));
@@ -388,7 +388,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task An_output_parameter_the_service_does_not_take_is_left_out_on_the_second_try()
     {
-        var handler = new StubHandler(request =>
+        var handler = new FakeHandler(request =>
             request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("max_tokens", StringComparison.Ordinal)
                 ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Unsupported parameter: 'max_tokens' is not supported with this model.\"}}") }
                 : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n"));
@@ -410,7 +410,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task A_service_that_rejects_the_usage_option_is_asked_again_without_it()
     {
-        var handler = new StubHandler(request =>
+        var handler = new FakeHandler(request =>
             request.Content!.ReadAsStringAsync().GetAwaiter().GetResult().Contains("stream_options", StringComparison.Ordinal)
                 ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Unrecognized request argument supplied: stream_options\"}}") }
                 : Sse("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n"));
@@ -432,7 +432,7 @@ public class ChatCompletionsClientTests
             .Append("data: {\"choices\":[{\"delta\":{\"content\":\"答\"},\"finish_reason\":\"stop\"}]}\n\n")
             .ToArray();
         var options = new ChatClientOptions { IdleTimeout = TimeSpan.FromSeconds(2) };
-        var paced = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new PacedStream(events, TimeSpan.FromMilliseconds(200))) });
+        var paced = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new PacedStream(events, TimeSpan.FromMilliseconds(200))) });
 
         var received = await Collect(new ChatCompletionsClient(new HttpClient(paced), options));
 
@@ -542,7 +542,7 @@ public class ChatCompletionsClientTests
     public async Task Silence_after_the_answer_finished_ends_the_stream_cleanly()
     {
         var options = new ChatClientOptions { IdleTimeout = TimeSpan.FromMilliseconds(200) };
-        var stalls = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        var stalls = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StreamContent(new FinishedThenSilent("data: {\"choices\":[{\"delta\":{\"content\":\"答\"},\"finish_reason\":\"stop\"}]}\n\n")),
         });
@@ -556,7 +556,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task A_connection_dropped_after_the_answer_finished_still_completes()
     {
-        var dropping = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        var dropping = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StreamContent(new FinishedThenDropped("data: {\"choices\":[{\"delta\":{\"content\":\"答\"},\"finish_reason\":\"stop\"}]}\n\n")),
         });
@@ -588,7 +588,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task Other_bad_requests_are_not_retried()
     {
-        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"model not found\"}}") });
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"model not found\"}}") });
 
         await Assert.ThrowsAsync<ChatClientException>(() => CollectUntil(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()), Ct, Model with { MaxOutputTokens = 16_384 }));
 
@@ -673,12 +673,12 @@ public class ChatCompletionsClientTests
     public async Task A_stalled_stream_times_out_but_user_cancellation_is_a_cancellation()
     {
         var options = new ChatClientOptions { IdleTimeout = TimeSpan.FromMilliseconds(200) };
-        var stalled = new ChatCompletionsClient(new HttpClient(new StubHandler(_ => Stalled())), options);
+        var stalled = new ChatCompletionsClient(new HttpClient(new FakeHandler(_ => Stalled())), options);
         var timeout = await Assert.ThrowsAsync<ChatClientException>(() => Collect(stalled));
         Assert.Equal(GenerationErrorKind.Timeout, timeout.Kind);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        var patient = new ChatCompletionsClient(new HttpClient(new StubHandler(_ => Stalled())), new ChatClientOptions());
+        var patient = new ChatCompletionsClient(new HttpClient(new FakeHandler(_ => Stalled())), new ChatClientOptions());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CollectUntil(patient, cts.Token));
     }
 
@@ -749,7 +749,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task Tools_are_offered_with_the_service_choosing()
     {
-        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var handler = new FakeHandler(_ => Sse("data: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
 
         await CollectRequest(client, new ChatRequest(Model, [new ChatTurn(ChatRole.User, "hi")]) { Tools = Tools });
@@ -776,7 +776,7 @@ public class ChatCompletionsClientTests
     [InlineData("https://notopenrouter.ai/v1", false, false)]
     public async Task Services_that_need_more_to_use_tools_are_told(string baseUrl, bool requireParameters, bool toolStream)
     {
-        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var handler = new FakeHandler(_ => Sse("data: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
         var model = Model with { BaseUrl = baseUrl };
 
@@ -796,7 +796,7 @@ public class ChatCompletionsClientTests
     {
         // Low finding ai-client-8: strict chat templates (llama.cpp with --jinja, LM Studio, some vLLM templates) refuse a
         // system message anywhere but first, so a compressed branch stopped getting answers.
-        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var handler = new FakeHandler(_ => Sse("data: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
         ChatTurn[] turns =
         [
@@ -825,7 +825,7 @@ public class ChatCompletionsClientTests
     [Fact]
     public async Task Tool_calls_and_their_results_are_sent_back_with_the_reasoning()
     {
-        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var handler = new FakeHandler(_ => Sse("data: [DONE]\n\n"));
         var client = new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions());
         ChatTurn[] turns =
         [
@@ -1068,7 +1068,7 @@ public class ChatCompletionsClientTests
             new ChatRequest(Model, [new ChatTurn(ChatRole.User, "找笔记")]) { Tools = Tools });
         var asked = Assert.Single(first.OfType<ChatStreamEvent.ToolCalls>());
 
-        var handler = new StubHandler(_ => Sse("data: [DONE]\n\n"));
+        var handler = new FakeHandler(_ => Sse("data: [DONE]\n\n"));
         ChatTurn[] turns =
         [
             new(ChatRole.User, "找笔记"),
@@ -1097,7 +1097,7 @@ public class ChatCompletionsClientTests
     }
 
     private static ChatCompletionsClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond) =>
-        new(new HttpClient(new StubHandler(respond)), new ChatClientOptions());
+        new(new HttpClient(new FakeHandler(respond)), new ChatClientOptions());
 
     private static Task<List<ChatStreamEvent>> Collect(ChatCompletionsClient client) => CollectUntil(client, Ct);
 
@@ -1118,18 +1118,6 @@ public class ChatCompletionsClientTests
 
     private static HttpResponseMessage Stalled() =>
         new(HttpStatusCode.OK) { Content = new StreamContent(new NeverEndingStream()) };
-
-    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-    {
-        public List<(string Uri, string? Authorization, string Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), body));
-            return respond(request);
-        }
-    }
 
     /// <summary>A response body that sends one event at a time with a pause before each, like a model thinking slowly.</summary>
     private sealed class PacedStream(IReadOnlyList<string> events, TimeSpan pause) : Stream

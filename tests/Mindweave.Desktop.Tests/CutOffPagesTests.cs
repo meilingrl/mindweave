@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
@@ -36,7 +35,13 @@ namespace Mindweave.Desktop.Tests;
 [Collection(Text.LanguageTests.Name)]
 public class CutOffPagesTests
 {
-    private static readonly (double Width, double Height)[] Sizes = [(1100, 720), (720, 480)];
+    /// <summary>
+    /// The window's first size and its smallest; and what the page gets at 200 percent on a small screen. The smallest size
+    /// grows with the zoom but stops at the screen's working area, so a 1440 × 875 area leaves the page 720 × 437.5
+    /// (requirements §10.12 item 1). Zoom scales the layout as a whole, so that is checked at 100 percent with the window's
+    /// smallest height lowered the way the working area lowers it: the zoomed pass costs twice the class's time.
+    /// </summary>
+    private static readonly (double Width, double Height)[] Sizes = [(1100, 720), (720, 480), (720, 437.5)];
 
     /// <summary>Checks what is on screen, at each size or as it stands (for what a change of size would close).</summary>
     private delegate Task Whole(string name, bool atEachSize = true);
@@ -45,7 +50,8 @@ public class CutOffPagesTests
 
     /// <summary>
     /// Each language at the default text size, and at the largest (requirements §10.12, acceptance). Zoom scales the window
-    /// as a whole and its smallest size with it, so it changes nothing a cut-off check could see.
+    /// as a whole and its smallest size with it, so it changes what a cut-off check sees only where the screen stops the
+    /// window (<see cref="Sizes"/>).
     /// </summary>
     public static TheoryData<Look> Looks => new()
     {
@@ -78,7 +84,7 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task New_conversation(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        await GalleryTests.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
+        await Scenes.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
         await whole("new-conversation");
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore));
         await whole("explore-home");
@@ -88,12 +94,12 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task Summary(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        var seed = await GalleryTests.SeedAsync(app, summaries: true);
-        await GalleryTests.LinkGalleryAsync(app, seed);
-        var summary = await GalleryTests.OpenSummaryAsync(app, window, seed.Nodes[seed.HighSpeed]);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
+        var summary = await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.HighSpeed]);
         await summary.Links!.Loaded;
         await whole("summary-links");
-        summary = await GalleryTests.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
+        summary = await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
         Find<Expander>(window, "HistoryPanel").IsExpanded = true;
         await whole("summary-history");
         Find<Expander>(window, "HistoryPanel").IsExpanded = false;
@@ -105,10 +111,10 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task Network(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        var seed = await GalleryTests.SeedAsync(app, summaries: true);
-        await GalleryTests.LinkGalleryAsync(app, seed);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         await whole("network");
         network.Select(network.DotOf(seed.Nodes[seed.Cable]));
         await network.LinksReloaded;
@@ -128,8 +134,8 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task Share(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        var seed = await GalleryTests.SeedAsync(app, summaries: true);
-        await GalleryTests.LinkGalleryAsync(app, seed);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
         app.Services.GetRequiredService<ShareRequests>().Open(app.Workbench.CurrentWorkspace!.Id, seed.Gauge);
         await app.Root.Share.Loading;
         await whole("share");
@@ -164,7 +170,7 @@ public class CutOffPagesTests
         app.ShellPage.IsWorkspaceMenuOpen = true;
         await whole("import-menu");
         app.ShellPage.IsWorkspaceMenuOpen = false;
-        await OpenAsync(SharePage.Encode(ImportUiTests.Share));
+        await OpenAsync(SharePage.Encode(SampleShare.Share));
         await whole("import");
         app.Root.Import.CloseCommand.Execute(null);
         await OpenAsync("not a share"u8.ToArray());
@@ -172,10 +178,10 @@ public class CutOffPagesTests
         app.Root.Import.CloseCommand.Execute(null);
 
         // The longest names: the share's title is typed by someone else and has no limit of its own.
-        var longest = ImportUiTests.Share with
+        var longest = SampleShare.Share with
         {
             Title = LongName(ImportLimits.MaxNameLength),
-            Conversations = [.. ImportUiTests.Share.Conversations.Select(c => c with { Name = LongName(ConversationRules.MaxTitleLength) })],
+            Conversations = [.. SampleShare.Share.Conversations.Select(c => c with { Name = LongName(ConversationRules.MaxTitleLength) })],
         };
         await OpenAsync(SharePage.Encode(longest));
         await whole("longest-import");
@@ -183,7 +189,7 @@ public class CutOffPagesTests
         await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 3);
         await whole("longest-received");
         app.Workbench.SwitchWorkspace(app.Workbench.Workspaces[0].Id);
-        var more = longest with { Conversations = [.. longest.Conversations, new(ConversationId.New(), ImportUiTests.Root, null, longest.MadeAt, 0, false), new(ConversationId.New(), null, null, longest.MadeAt, 0, false)] };
+        var more = longest with { Conversations = [.. longest.Conversations, new(ConversationId.New(), SampleShare.Root, null, longest.MadeAt, 0, false), new(ConversationId.New(), null, null, longest.MadeAt, 0, false)] };
         await OpenAsync(SharePage.Encode(more));
         app.Root.Import.Targets[1].IsChosen = true;
         await whole("longest-import-skipped");
@@ -209,9 +215,7 @@ public class CutOffPagesTests
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
             new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
         await app.Services.GetRequiredService<IWebSearchSettings>().SetKeyAsync("tvly-ui-test-key", CancellationToken.None);
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
+        var settings = await app.OpenSettingsAsync();
         await settings.Model.Loaded;
         settings.Model.IsAdvancedOpen = true;
         await whole("settings");
@@ -248,8 +252,8 @@ public class CutOffPagesTests
     public Task Storage(Look language) => InAsync(language, async (app, window, whole) =>
     {
         await app.StartWithWorkspaceAsync("火车");
-        await GalleryTests.GalleryBackupsAsync(app);
-        var page = await GalleryTests.OpenStorageDetailsAsync(app, window);
+        await Scenes.GalleryBackupsAsync(app);
+        var page = await Scenes.OpenStorageDetailsAsync(app, window);
         Assert.Equal(6, page.Rows.Count);
         page.Rows[0].IsChecked = true;
         await whole("storage");
@@ -264,14 +268,14 @@ public class CutOffPagesTests
         language,
         async (app, window, whole) =>
         {
-            await GalleryTests.SeedStatisticsAsync(app);
-            var (page, view) = await GalleryTests.OpenStatisticsAsync(app, window);
+            await Scenes.SeedStatisticsAsync(app);
+            var (page, view) = await Scenes.OpenStatisticsAsync(app, window);
             page.Models[0].EditPriceCommand.Execute(null);
             await whole("statistics");
             UiInput.Click(window, Find<CheckBox>(view, "TableToggle"));
             await whole("statistics-table");
         },
-        GalleryTests.FixedStatistics);
+        Scenes.FixedStatistics);
 
     [AvaloniaTheory]
     [MemberData(nameof(Looks))]
@@ -293,7 +297,7 @@ public class CutOffPagesTests
         var conversations = app.Services.GetRequiredService<ConversationService>();
         app.Client.Reply("1804 年。");
         var sent = await conversations.StartAsync(app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的，为什么先有轨道？", CancellationToken.None);
-        await GalleryTests.FinishedAsync(conversations, sent.Conversation);
+        await Scenes.FinishedAsync(conversations, sent.Conversation);
         await conversations.RenameAsync(sent.Conversation, "轨道的由来", CancellationToken.None);
         await ArchiveAsync(app, sent.Conversation);
         Assert.Equal("轨道的由来", Assert.Single((await OpenArchivedAsync(app)).Items).Title);
@@ -305,10 +309,8 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task Menus_and_tips(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        var seed = await GalleryTests.SeedAsync(app);
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
+        var seed = await Scenes.SeedAsync(app);
+        var settings = await app.OpenSettingsAsync();
         await settings.Model.Loaded;
         settings.Model.IsAdvancedOpen = true;
         foreach (var (width, height) in Sizes)
@@ -322,9 +324,9 @@ public class CutOffPagesTests
             await OpenedAsync(info, () => info.Flyout!.ShowAt(info), () => info.Flyout!.Hide());
             var menu = Part<Button>(window, "WorkspacePicker");
             await OpenedAsync(menu, () => app.ShellPage.IsWorkspaceMenuOpen = true, () => app.ShellPage.IsWorkspaceMenuOpen = false);
-            GalleryTests.RightClickRow(window, seed.FirstRailway);
+            Scenes.RightClickRow(window, seed.FirstRailway);
             await whole("row-menu", false);
-            GalleryTests.CloseRowMenu(window, seed.FirstRailway);
+            Scenes.CloseRowMenu(window, seed.FirstRailway);
         }
 
         async Task OpenedAsync(Control from, Action open, Action close)
@@ -332,10 +334,10 @@ public class CutOffPagesTests
             from.BringIntoView();
             window.UpdateLayout();
             open();
-            await SettleAsync(window);
+            await UiWait.LayoutSettledAsync(window);
             await whole("opened-" + from.Name, false);
             close();
-            await SettleAsync(window);
+            await UiWait.LayoutSettledAsync(window);
         }
     });
 
@@ -347,7 +349,7 @@ public class CutOffPagesTests
     [MemberData(nameof(Looks))]
     public Task Longest_workspace_and_titles(Look language) => InAsync(language, async (app, window, whole) =>
     {
-        var seed = await GalleryTests.SeedAsync(app);
+        var seed = await Scenes.SeedAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         foreach (var conversation in new[] { seed.Root, seed.Rainhill, seed.Cable })
         {
@@ -385,12 +387,12 @@ public class CutOffPagesTests
             new SearchHit(LongName(120), new Uri($"https://{host}.org/steam"), "瓦特在 1769 年改良了蒸汽机。"),
             new SearchHit("铁路的历史", new Uri("https://example.com/rail?a=1"), "第一条公共铁路 1825 年通车。"),
         ];
-        var page = await UiPointsGalleryTests.AskWithSourcesAsync(app, window);
+        var page = await Scenes.AskWithSourcesAsync(app, window);
         page.Messages[1].ToggleCitationsCommand.Execute(null);
         page.Messages[1].ToggleActivityCommand.Execute(null);
         await whole("longest-sources");
 
-        var (_, statistics) = await GalleryTests.OpenStatisticsAsync(app, window);
+        var (_, statistics) = await Scenes.OpenStatisticsAsync(app, window);
         SetText(Find<ItemsControl>(statistics, "ToolCallRows"), LongToolName);
         await whole("longest-tool-calls");
     });
@@ -403,9 +405,7 @@ public class CutOffPagesTests
         var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
             new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
+        var settings = await app.OpenSettingsAsync();
         var mcp = settings.Tools!.Mcp!;
         await mcp.Loaded;
         mcp.StartAddCommand.Execute(null);
@@ -418,7 +418,7 @@ public class CutOffPagesTests
         var server = Assert.Single(mcp.Servers);
         await server.StartCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => server.Tools.Count > 0, timeoutMs: 20_000);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         foreach (var name in window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "McpToolName").Take(2))
         {
             name.SetCurrentValue(TextBlock.TextProperty, LongToolName);
@@ -462,7 +462,7 @@ public class CutOffPagesTests
         CurrentLanguage.Set(language);
         try
         {
-            await using var scene = await WorkspaceNewsHintTests.Scene.StartAsync();
+            await using var scene = await NewsHintScene.StartAsync();
             foreach (var section in new[] { MainSection.Settings, MainSection.SummaryNetwork, MainSection.Explore })
             {
                 scene.Window.Width = 1100;
@@ -473,7 +473,7 @@ public class CutOffPagesTests
                     await settings.Loaded;
                 }
 
-                await SettleAsync(scene.Window);
+                await UiWait.LayoutSettledAsync(scene.Window);
                 Assert.Empty(CutOff.In(scene.Window));
             }
 
@@ -506,7 +506,7 @@ public class CutOffPagesTests
                     }
 
                     problems.AddRange(CutOff.In(window).Select(p => $"{name} at {width} × {height}: {p}"));
-                    Screenshots.Capture(window, $"cut-off-{name}-{width}-{look}");
+                    Screenshots.Capture(window, $"cut-off-{name}-{width}x{height}-{look}");
                 }
 
                 if (atEachSize)
@@ -528,17 +528,12 @@ public class CutOffPagesTests
     /// <summary>The size reaches the page through the dispatcher, and a page may arrange itself anew for it.</summary>
     private static async Task ResizeAsync(Window window, double width, double height)
     {
+        window.MinHeight = Math.Min(window.MinHeight, height);
         window.Width = width;
         window.Height = height;
-        await SettleAsync(window);
-    }
+        await UiWait.LayoutSettledAsync(window);
 
-    private static async Task SettleAsync(Window window)
-    {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
+        // A window set below its smallest size keeps the smallest: the page must get the size meant.
+        Assert.Equal(height, window.ClientSize.Height, 0.5);
     }
 }

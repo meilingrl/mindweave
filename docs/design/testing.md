@@ -13,10 +13,25 @@ Settled after the test health check on 2026-11-15 (at the time 1,157 tests, abou
 | `scripts/test.sh timings [DIR]` | Full suite with TRX recorded; lists the slowest projects, classes and tests, and the tests over budget; also refreshes the per-class timings used for sharding | When things feel slower; after desktop test classes are noticeably added or removed |
 | `scripts/test.sh quarantined` | Lists the quarantined tests | At the start of a fix batch |
 
-Existing categories (the `Category` attribute): `FaultInjection`, `Performance`, `Gallery`, `RealApi`, `Trial`, `Quarantine`. By default, depending on environment variables or attributes, all but `FaultInjection` do not run or do not block.
+The categories (the `Category` trait), what each holds and what turns it on. By default all but `FaultInjection` and the smoke size of `Performance` do not run or do not block. A test that is turned off says so: it calls `Assert.SkipWhen` or `Assert.SkipUnless` and is reported as not executed, never as passed.
+
+| Category | What it holds | What turns it on |
+| --- | --- | --- |
+| `FaultInjection` | Storage killed or failing on purpose (the `Faults` folder) | Runs in `suite` and on CI; `quick` leaves it out |
+| `Performance` | Measured cases (D-051) | The smoke size runs in `suite`; the full size runs with `MINDWEAVE_PERF=1` (`scripts/perf.sh`) |
+| `Gallery` | Screenshots for looking at: every page and state, and the shots of a design being tried | `MINDWEAVE_SCREENSHOT_DIR` names the folder; run with `--filter Category=Gallery` |
+| `RealApi` | Calls to real model services, within the owner's budget | `scripts/real-api.sh test`, which supplies the keys |
+| `Trial` | A migration or a view tried on a copy of real data | `MINDWEAVE_UPGRADE_TRIAL_DIR` or `MINDWEAVE_TRIAL_DATA` names the copy |
+| `Quarantine` | Intermittent failures not fixed yet, marked `[Quarantined]` | A separate step that reports without blocking (`full`, CI) |
+
+Measurements taken by hand have no category; each is skipped unless its variable is set (`MINDWEAVE_PERF_ROWS=1`, `MINDWEAVE_SQL_AUDIT=FILE`).
 
 - **Performance** (`scripts/perf.sh`, see "Performance" below) also runs in the `performance` workflow on every push to `main`. It is a workflow of its own and never blocks: "CI passes on `main`" means the `ci` workflow. There it checks the classes only, not the baseline (see "Performance"); a red run is a case past three times its class, to look at. The gallery stays manual.
 - **The real key store** (`PlatformCredentialStoreTests`, `MINDWEAVE_CREDENTIAL_TESTS=1`) runs on Windows CI and in `full` on macOS, where the Keychain raised no prompt (tried 2026-11-27). Each run makes and deletes its own items under a throw-away name.
+
+## Shared steps
+
+What more than one test class uses (a step, sample data, a fake, a scene) lives in a shared file, never in a test class: `Chat/ChatFlow.cs`, `Share/ShareFlow.cs` and `ManualBackup/ManualBackupFlow.cs` in the Infrastructure tests, the `Support` folder of the desktop tests (`UiWait`, `ConversationScenario`, `SettingsScenario`, `SummaryNetworkScenario`, `BackupScenario`, `Colours`, `Scenes` for what the gallery and `CutOffPagesTests` both start from, and the like), `Repository` and `SourceSyntax` in the Architecture tests, and `Mindweave.Testing` for what several test projects use. `SharedStepTests` checks it: it fails when a test class reads a member of another test class, by name, through its folder or through a `using`; `nameof` and documentation references do not count. A copy that waits for something different stays where it is. The files in the two `Support` folders use their project's root namespace, not `….Support`: an exception to "folders are namespaces" (AGENTS.md) that keeps a `using` line out of every test file.
 
 ## Desktop test shards
 
@@ -32,7 +47,7 @@ Avalonia headless tests have only one UI thread per process, so desktop tests in
 
 ## Time budget
 
-- **CI ends a hanging test after 5 minutes and names it**: `dotnet test --blame-hang-timeout 5m` reports "The test running when the crash occurred", and a desktop shard (`test-shards.py --hang 300`, which `suite` uses too) in which no test has finished for 5 minutes is ended, prints `HUNG: <test>` for the tests it was running, longest first, and fails. Not the time one test has run: a shard's classes take turns on the one UI thread, so under load a test that only waits runs long while the others finish. No coverage figure is kept.
+- **CI ends a hanging test after 5 minutes and names it**: `dotnet test --blame-hang-timeout 5m` reports "The test running when the crash occurred", and a desktop shard (`test-shards.py --hang 300`, which `suite` uses too) in which no test has finished for 5 minutes is ended, prints `HUNG: <test>` for the tests it was running, longest first, and fails. Before it ends the shard it takes the process's stacks into `shard-N.stacks.txt` (`/usr/bin/sample` on macOS, `dotnet-stack` where installed, 30 s at most), prints the log's last 40 lines and keeps the log and the stacks in `mindweave-hung-shards` under the temporary folder (timing puzzle SMOKE). A wait of `ChatHarness` that runs out also says how often it polled, its longest gap and how the thread pool stood (`WaitWatch`; puzzles RUN and LONG). Not the time one test has run: a shard's classes take turns on the one UI thread, so under load a test that only waits runs long while the others finish. No coverage figure is kept.
 
 - A single test over 3 seconds (except in the `Faults` and `Performance` namespaces) is recorded as a warning on CI, not a failure: runner speeds vary too much, and failing on time would itself be intermittent.
 - A new test over budget must have a reason (a real child process, a real lock wait, and so on); where `ManualTime` can advance time, do not use real waits.

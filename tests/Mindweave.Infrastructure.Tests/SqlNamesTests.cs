@@ -5,6 +5,7 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Sqlite;
+using Mindweave.Infrastructure.Tests.Chat;
 
 namespace Mindweave.Infrastructure.Tests;
 
@@ -42,7 +43,7 @@ public class SqlNamesTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var h = await Chat.ChatHarness.StartAsync();
-        var (_, answer) = await Chat.StoreGuardTests.SeedStreamingAsync(h);
+        var (_, answer) = await h.SeedStreamingAsync();
         CitationBlock Cite(int number, CitationKind kind) =>
             new(number, "Source " + number, kind == CitationKind.Web ? new Uri("https://example.com/a") : null, null, null, 0, 4) { Kind = kind, Target = kind == CitationKind.Web ? null : "notes.txt" };
         IReadOnlyList<ContentBlock> blocks = [Cite(1, CitationKind.Web), Cite(2, CitationKind.Attachment), Cite(3, CitationKind.Material), Cite(4, CitationKind.Summary)];

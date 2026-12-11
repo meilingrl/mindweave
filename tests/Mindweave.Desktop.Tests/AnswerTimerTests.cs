@@ -42,7 +42,7 @@ public class AnswerTimerTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         var view = CurrentView(window);
 
         // Waiting for the first text: the counter sits in the status line.
@@ -68,7 +68,7 @@ public class AnswerTimerTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         var view = CurrentView(window);
         await UiWait.UntilAsync(() => page.IsTicking);
 
@@ -94,7 +94,7 @@ public class AnswerTimerTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("第一句。");
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         var view = CurrentView(window);
 
         await UiWait.UntilAsync(() => page.Messages[1].IsStreaming);
@@ -131,7 +131,7 @@ public class AnswerTimerTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句");
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         await UiWait.UntilAsync(() => page.Messages[1].IsStreaming);
         clock.Advance(TimeSpan.FromSeconds(9));
         page.StopCommand.Execute(null);
@@ -186,7 +186,7 @@ public class AnswerTimerTests
 
         // A running answer on screen ticks; leaving the page stops the timer, coming back restarts it.
         var held = app.Client.Hold();
-        var running = await AskAsync(app, held);
+        var running = await app.AskHeldAsync(held);
         await UiWait.UntilAsync(() => running.IsTicking);
         Assert.Equal(1, clock.ActiveTimers);
         await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 2);
@@ -213,7 +213,7 @@ public class AnswerTimerTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         await UiWait.UntilAsync(() => page.IsTicking);
 
         window.WindowState = WindowState.Minimized;
@@ -237,18 +237,6 @@ public class AnswerTimerTests
     {
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IClock>(clock);
-    }
-
-    private static async Task<ConversationViewModel> AskAsync(DesktopHarness app, FakeChatClient.HeldReply held)
-    {
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        draft.Composer.Text = "问";
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        await UiWait.UntilAsync(() => page.Messages.Count == 2);
-        return page;
     }
 
     private static TextBlock? Visible(ConversationView view, string name)

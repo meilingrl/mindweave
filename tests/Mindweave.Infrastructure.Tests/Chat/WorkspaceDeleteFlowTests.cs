@@ -1,14 +1,8 @@
-using System.Globalization;
-using Microsoft.Data.Sqlite;
 using Mindweave.Application;
-using Mindweave.Application.Ai;
 using Mindweave.Application.Startup;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
-using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Reading;
-using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
@@ -27,10 +21,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_a_workspace_removes_every_row_of_it_and_leaves_every_other_row_as_it_was()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        await WorkspaceSeed.FillAsync(h, other);
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, (_, other, _)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
         var inspected = await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct);
         Assert.Equal((true, 3, 2), (inspected.Exists, inspected.Conversations, inspected.Summaries));
         Assert.Empty(inspected.Busy);
@@ -86,8 +78,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task The_backup_made_first_holds_the_whole_workspace_and_is_listed_for_restoring()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
 
         var outcome = await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct);
 
@@ -105,8 +97,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_is_refused_while_an_answer_or_a_summary_in_it_is_running_or_queued_and_changes_nothing()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var other = (await h.Conversations.StartAsync(h.Workspace, "蒸汽机车的锅炉为什么会爆炸？", Ct)).Conversation;
         await h.SettleAsync(other);
         var held = h.Client.Hold("半句");
@@ -141,8 +133,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task The_check_inside_the_transaction_refuses_work_that_started_after_the_first_look()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问一句", Ct);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
@@ -159,8 +151,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task A_refusal_inside_the_transaction_leaves_no_backup_behind()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, root) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var held = h.Client.Hold("半句");
         Application.Conversations.SendOutcome? running = null;
 
@@ -197,8 +189,8 @@ public class WorkspaceDeleteFlowTests
     [InlineData(11, true)] // SQLITE_CORRUPT
     public async Task A_storage_error_in_the_delete_keeps_the_backup_unless_the_disk_is_full(int sqliteCode, bool kept)
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var armed = 0;
         h.Database.BeforeCommitForTests = (_, _) =>
         {
@@ -232,10 +224,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_a_workspace_announces_each_of_its_conversations_as_deleted()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        await WorkspaceSeed.FillAsync(h, other);
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, (_, other, _)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
         var mine = (await h.Store.ListAsync(h.Workspace, Ct)).Select(c => c.Conversation.Id).ToHashSet();
         var deleted = new System.Collections.Concurrent.ConcurrentBag<ConversationId>();
         h.Conversations.Deleted += (_, id) => deleted.Add(id);
@@ -249,8 +239,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task Deleting_is_refused_while_storage_is_paused()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var before = await WorkspaceSeed.SnapshotAsync(h.Database);
 
         h.Health.Report(new StorageWriteException(StorageFailureKind.Full, "disk full", null));
@@ -263,8 +253,8 @@ public class WorkspaceDeleteFlowTests
     [Fact]
     public async Task When_the_backup_fails_nothing_is_deleted()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, _) = await WorkspaceSeed.Filled.StartAsync();
+        await using var harness = h;
         var before = await WorkspaceSeed.SnapshotAsync(h.Database);
 
         // A file where the backup directory should be: the backup cannot be written.
@@ -350,170 +340,5 @@ public class WorkspaceDeleteFlowTests
             x is not null && y is not null && x.Keys.SequenceEqual(y.Keys) && x.All(p => p.Value.SequenceEqual(y[p.Key]));
 
         public int GetHashCode(IReadOnlyDictionary<string, string[]> obj) => obj.Count;
-    }
-}
-
-/// <summary>A workspace with something of every kind in it, for the workspace delete tests.</summary>
-internal static class WorkspaceSeed
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public static async Task<WorkspaceId> AddWorkspaceAsync(ChatHarness h, string name)
-    {
-        var workspace = new Workspace(WorkspaceId.New(), WorkspaceName.FromStored(name), DateTimeOffset.UtcNow);
-        await h.Workspaces.AddAsync(workspace, Ct);
-        return workspace.Id;
-    }
-
-    /// <summary>
-    /// A root with an answer and a context summary; a branch with a failed answer, a retry and a regeneration, a draft
-    /// and a reading position; an archived grandchild; summaries of the root (with a candidate, a read state and an edit
-    /// draft) and of the branch, with saved node positions; and the last page pointing into the workspace. Returns the root.
-    /// </summary>
-    public static async Task<ConversationId> FillAsync(ChatHarness h, WorkspaceId workspace)
-    {
-        var sent = await h.Conversations.StartAsync(workspace, "火车是怎么发明的？", Ct);
-        var root = sent.Conversation;
-        var rootAnswer = await h.WaitForAnswerAsync(sent.Answer!.Value);
-        await h.SettleAsync(root);
-        await h.Summaries.AddAsync(new ContextSummary(Guid.NewGuid(), new SummaryKey(root, 0, 1, "hash", 1), "fake-model", "早期铁路的背景", DateTimeOffset.UtcNow), Ct);
-
-        var child = await h.BranchAsync(root, rootAnswer);
-        h.Client.Fail(GenerationErrorKind.ServerError);
-        var failed = await h.AskAsync(child, "子问");
-        var retried = await h.RetryAsync(child, failed.Id);
-        var regenerated = await h.RetryAsync(child, retried.Id);
-        await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 0);
-        h.Reading.SetDraft(child, ViewerSlotKey.Primary, "没发出去的草稿");
-        h.Reading.SetPosition(child, ViewerSlotKey.Primary, new ReadingPosition(regenerated.Id, 0, null, 1));
-        await h.Reading.FlushAsync();
-
-        var grandchild = await h.BranchAsync(child, regenerated);
-        await h.SettleAsync(child);
-        Assert.True((await h.Conversations.ArchiveAsync(grandchild, Ct)).Archived);
-
-        var rootNode = await h.SummarizeAsync(root);
-        var current = (await h.SummaryService.GetAsync(rootNode, Ct))!.Node.Current;
-        await h.SummaryService.SetReadAsync(rootNode, current, read: true, Ct);
-        await h.SummarizeAsync(root);
-        await h.SummaryNodes.SaveDraftAsync(new SummaryEditDraft(rootNode, current, "改过的标题", "改过的正文", DateTimeOffset.UtcNow), Ct);
-        var childNode = await h.SummarizeAsync(child);
-        await h.SummaryNetwork.SaveExplorationPlacesAsync(workspace, new Dictionary<ConversationId, ExplorationPlace> { [root] = new(10, 20, 0, 3) }, Ct);
-        await h.SettleAsync(root);
-        await h.SettleAsync(child);
-
-        await new SqliteLocationStore(h.Database, new SystemClock()).SetLastAsync(new PageLocation(workspace, "explore", PageLocation.ConversationKey(child)), Ct);
-        return root;
-    }
-
-    /// <summary>Every identity of the workspace: itself and every row id that belongs to it.</summary>
-    public static Task<HashSet<string>> IdsOfAsync(SqliteDatabase database, WorkspaceId workspace) =>
-        database.ReadAsync(
-            c =>
-            {
-                var ids = new HashSet<string>(StringComparer.Ordinal) { workspace.ToString() };
-                const string Conversations = "(SELECT id FROM conversation WHERE workspace_id = $ws)";
-                foreach (var sql in new[]
-                {
-                    "SELECT id FROM conversation WHERE workspace_id = $ws;",
-                    $"SELECT id FROM message WHERE conversation_id IN {Conversations};",
-                    $"SELECT id FROM generation_task WHERE conversation_id IN {Conversations};",
-                    $"SELECT id FROM ai_request WHERE task_id IN (SELECT id FROM generation_task WHERE conversation_id IN {Conversations});",
-                    $"SELECT id FROM context_summary WHERE conversation_id IN {Conversations};",
-                    "SELECT id FROM summary_node WHERE workspace_id = $ws;",
-                    "SELECT id FROM summary_version WHERE node_id IN (SELECT id FROM summary_node WHERE workspace_id = $ws);",
-                })
-                {
-                    using var command = c.Command(null, sql, ("$ws", workspace.ToString()));
-                    using var reader = command.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        ids.Add(reader.GetString(0));
-                    }
-                }
-
-                return ids;
-            },
-            CancellationToken.None);
-
-    /// <summary>Every "table.column" of text in the whole schema that still contains one of <paramref name="ids"/> anywhere in it.</summary>
-    public static Task<List<string>> ReferencesAsync(SqliteDatabase database, HashSet<string> ids) =>
-        database.ReadAsync(
-            c =>
-            {
-                var hits = new List<string>();
-                foreach (var table in Tables(c))
-                {
-                    var columns = new List<string>();
-                    using (var info = c.Command(null, $"SELECT name FROM pragma_table_info('{table}') WHERE type = 'TEXT';"))
-                    using (var reader = info.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            columns.Add(reader.GetString(0));
-                        }
-                    }
-
-                    foreach (var column in columns)
-                    {
-                        foreach (var id in ids)
-                        {
-                            if (c.Scalar<long>(null, $"SELECT count(*) FROM \"{table}\" WHERE instr(\"{column}\", $v) > 0;", ("$v", id)) > 0)
-                            {
-                                hits.Add($"{table}.{column} ({id})");
-                            }
-                        }
-                    }
-                }
-
-                return hits;
-            },
-            CancellationToken.None);
-
-    /// <summary>Every row of every table, rendered as text and sorted.</summary>
-    public static Task<IReadOnlyDictionary<string, string[]>> SnapshotAsync(SqliteDatabase database) =>
-        database.ReadAsync<IReadOnlyDictionary<string, string[]>>(
-            c =>
-            {
-                var snapshot = new SortedDictionary<string, string[]>(StringComparer.Ordinal);
-                foreach (var table in Tables(c))
-                {
-                    using var command = c.Command(null, $"SELECT * FROM \"{table}\";");
-                    using var reader = command.ExecuteReader();
-                    var rows = new List<string>();
-                    while (reader.Read())
-                    {
-                        var values = new string[reader.FieldCount];
-                        for (var i = 0; i < values.Length; i++)
-                        {
-                            values[i] = reader.GetValue(i) switch
-                            {
-                                DBNull => "∅",
-                                byte[] bytes => Convert.ToHexString(bytes),
-                                var value => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty,
-                            };
-                        }
-
-                        rows.Add(string.Join('|', values));
-                    }
-
-                    snapshot[table] = [.. rows.Order(StringComparer.Ordinal)];
-                }
-
-                return snapshot;
-            },
-            CancellationToken.None);
-
-    private static List<string> Tables(SqliteConnection c)
-    {
-        var tables = new List<string>();
-        using var command = c.Command(null, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            tables.Add(reader.GetString(0));
-        }
-
-        return tables;
     }
 }

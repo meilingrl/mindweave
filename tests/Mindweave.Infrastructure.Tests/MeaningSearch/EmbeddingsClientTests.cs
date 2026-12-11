@@ -24,15 +24,15 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task Texts_are_sent_to_the_embeddings_endpoint_and_vectors_read_by_index()
     {
-        var handler = new StubHandler(_ => Json("""
+        var handler = new FakeHandler(_ => Json("""
             {"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0.5]}],"usage":{"prompt_tokens":7}}
             """));
 
         var result = await new EmbeddingsClient(new HttpClient(handler), new ChatClientOptions()).EmbedAsync(Model, ["甲", "乙"], "sk-e", Ct);
 
-        var (uri, auth, body) = Assert.Single(handler.Requests);
-        Assert.Equal(("https://embed.example/v1/embeddings", "Bearer sk-e"), (uri, auth));
-        using var sent = JsonDocument.Parse(body);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(("https://embed.example/v1/embeddings", "Bearer sk-e"), (request.Uri.ToString(), request.Authorization));
+        using var sent = JsonDocument.Parse(request.Body);
         Assert.Equal("bge-m3", sent.RootElement.GetProperty("model").GetString());
         Assert.Equal(["甲", "乙"], sent.RootElement.GetProperty("input").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal([1f, 0.5f], result.Vectors[0]);
@@ -43,7 +43,7 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task A_server_on_this_machine_is_asked_without_a_key()
     {
-        var handler = new StubHandler(_ => Json("""{"data":[{"index":0,"embedding":[1]}]}"""));
+        var handler = new FakeHandler(_ => Json("""{"data":[{"index":0,"embedding":[1]}]}"""));
         var local = Model with { BaseUrl = "http://localhost:11434/v1" };
 
         var result = await new EmbeddingsClient(new HttpClient(handler), new ChatClientOptions()).EmbedAsync(local, ["甲"], string.Empty, Ct);
@@ -72,7 +72,7 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task A_service_that_asks_to_slow_down_says_how_long()
     {
-        var handler = new StubHandler(_ =>
+        var handler = new FakeHandler(_ =>
         {
             var response = Json("""{"error":{"message":"rate limited"}}""", HttpStatusCode.TooManyRequests);
             response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(12));
@@ -88,7 +88,7 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task A_refused_key_is_reported_without_the_key()
     {
-        var handler = new StubHandler(_ => Json("""{"error":{"message":"invalid key sk-secret-123"}}""", HttpStatusCode.Unauthorized));
+        var handler = new FakeHandler(_ => Json("""{"error":{"message":"invalid key sk-secret-123"}}""", HttpStatusCode.Unauthorized));
 
         var error = await Assert.ThrowsAsync<ChatClientException>(() =>
             new EmbeddingsClient(new HttpClient(handler), new ChatClientOptions()).EmbedAsync(Model, ["甲"], "sk-secret-123", Ct));
@@ -100,7 +100,7 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task A_service_that_cannot_be_reached_is_a_network_failure()
     {
-        var handler = new StubHandler(_ => throw new HttpRequestException("Connection refused"));
+        var handler = new FakeHandler(_ => throw new HttpRequestException("Connection refused"));
 
         var error = await Assert.ThrowsAsync<ChatClientException>(() =>
             new EmbeddingsClient(new HttpClient(handler), new ChatClientOptions()).EmbedAsync(Model, ["甲"], "sk-e", Ct));
@@ -111,7 +111,7 @@ public class EmbeddingsClientTests
     [Fact]
     public async Task A_model_on_a_Messages_connection_is_refused_with_the_reason_and_nothing_is_sent()
     {
-        var handler = new StubHandler(_ => Json("{}"));
+        var handler = new FakeHandler(_ => Json("{}"));
 
         var error = await Assert.ThrowsAsync<ChatClientException>(() =>
             new EmbeddingsClient(new HttpClient(handler), new ChatClientOptions()).EmbedAsync(Model with { Protocol = ChatProtocol.Messages }, ["甲"], "sk-e", Ct));
@@ -119,17 +119,5 @@ public class EmbeddingsClientTests
         Assert.Equal(GenerationErrorKind.InvalidResponse, error.Kind);
         Assert.Contains("Messages protocol has no embeddings", error.Message, StringComparison.Ordinal);
         Assert.Empty(handler.Requests);
-    }
-
-    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-    {
-        public List<(string Uri, string? Authorization, string Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), body));
-            return respond(request);
-        }
     }
 }

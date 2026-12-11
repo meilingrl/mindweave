@@ -55,7 +55,7 @@ public class MessagesClientTests
     [Fact]
     public async Task A_streamed_answer_gives_its_reasoning_text_completion_and_the_whole_input_with_the_cached_part()
     {
-        var handler = new Recorder(_ => Stream(Sse(AnswerStream)));
+        var handler = new FakeHandler(_ => Stream(Sse(AnswerStream)));
         var client = new MessagesClient(new HttpClient(handler), new ChatClientOptions());
 
         var events = await CollectAsync(client, new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "火车从哪里来？")]));
@@ -67,7 +67,7 @@ public class MessagesClientTests
         Assert.Equal(new ChatStreamEvent.Usage(1320, 42, 1000, 300), events[^1]);
         Assert.Empty(events.OfType<ChatStreamEvent.ToolCalls>());
 
-        var (uri, headers, body) = handler.Requests[0];
+        var (uri, headers, body) = (handler.Requests[0].Uri.ToString(), handler.Requests[0].Headers, handler.Requests[0].Json);
         Assert.Equal("https://api.anthropic.com/v1/messages", uri);
         Assert.Equal("sk-ant-test", headers["x-api-key"]);
         Assert.Equal("2023-06-01", headers["anthropic-version"]);
@@ -80,7 +80,7 @@ public class MessagesClientTests
     [Fact]
     public async Task Tool_calls_come_whole_with_the_thinking_that_led_to_them()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"要查一下。"}}""",
@@ -100,10 +100,10 @@ public class MessagesClientTests
         Assert.Equal("要查一下。", calls.Reasoning);
         var thinking = Assert.Single(JsonNode.Parse(calls.ReasoningState!)!.AsArray());
         Assert.Equal(("thinking", "要查一下。", "abc"), (thinking!["type"]!.GetValue<string>(), thinking["thinking"]!.GetValue<string>(), thinking["signature"]!.GetValue<string>()));
-        var tools = handler.Requests[0].Body["tools"]!.AsArray();
+        var tools = handler.Requests[0].Json["tools"]!.AsArray();
         Assert.Equal("search_summaries", tools[0]!["name"]!.GetValue<string>());
         Assert.Equal("object", tools[0]!["input_schema"]!["type"]!.GetValue<string>());
-        Assert.Equal("auto", handler.Requests[0].Body["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.Equal("auto", handler.Requests[0].Json["tool_choice"]!["type"]!.GetValue<string>());
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class MessagesClientTests
     [InlineData("end_turn", false, false)]
     public async Task How_the_reply_stopped_is_told_as_cut_off_or_filtered(string stop, bool truncated, bool filtered)
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"半"}}""",
@@ -194,7 +194,7 @@ public class MessagesClientTests
     public async Task A_call_cut_off_at_the_limit_is_not_handed_on_and_the_completion_says_one_had_started()
     {
         // The contract the run loop's L6 relies on (health check P4-4): a line, then a call cut off at the limit.
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"我来查一下。"}}""",
@@ -241,7 +241,7 @@ public class MessagesClientTests
     [InlineData(404, """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""", GenerationErrorKind.ModelNotFound)]
     public async Task A_refused_request_fails_with_the_services_reason_and_its_request_id(int status, string error, GenerationErrorKind kind)
     {
-        var handler = new Recorder(_ => new HttpResponseMessage((HttpStatusCode)status)
+        var handler = new FakeHandler(_ => new HttpResponseMessage((HttpStatusCode)status)
         {
             Content = new StringContent(error, Encoding.UTF8, "application/json"),
             Headers = { { "request-id", "req_err" } },
@@ -256,7 +256,7 @@ public class MessagesClientTests
     [Fact]
     public async Task An_error_in_the_middle_of_the_stream_fails_the_request()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""")));
 
@@ -268,7 +268,7 @@ public class MessagesClientTests
     [Fact]
     public async Task A_missing_model_named_in_the_stream_is_told_as_not_found()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""")));
 
@@ -280,7 +280,7 @@ public class MessagesClientTests
     [Fact]
     public async Task The_protocol_client_sends_each_request_to_the_adapter_of_its_model()
     {
-        var handler = new Recorder(r => r.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)
+        var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)
             ? Stream(Sse(AnswerStream))
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream") });
         var client = new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()), new MessagesClient(new HttpClient(handler), new ChatClientOptions()));
@@ -294,7 +294,7 @@ public class MessagesClientTests
         {
         }
 
-        Assert.Equal(["https://api.anthropic.com/v1/messages", "https://api.example.com/v1/chat/completions"], handler.Requests.Select(r => r.Uri));
+        Assert.Equal(["https://api.anthropic.com/v1/messages", "https://api.example.com/v1/chat/completions"], handler.Requests.Select(r => r.Uri.ToString()));
     }
 
     /// <summary>Caching step 3 (architecture §18.5): the request's points become marks, with the connection's lifetime.</summary>
@@ -382,20 +382,5 @@ public class MessagesClientTests
 
         Assert.Equal(marked, json.Contains("cache_control", StringComparison.Ordinal));
         Assert.Equal(hour, json.Contains("\"ttl\"", StringComparison.Ordinal));
-    }
-
-    private sealed class Recorder(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-    {
-        public List<(string Uri, Dictionary<string, string> Headers, JsonObject Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add((
-                request.RequestUri!.ToString(),
-                request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value)),
-                JsonNode.Parse(body.Length == 0 ? "{}" : body) as JsonObject ?? []));
-            return respond(request);
-        }
     }
 }

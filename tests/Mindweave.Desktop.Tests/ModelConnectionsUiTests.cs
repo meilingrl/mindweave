@@ -12,9 +12,7 @@ using Mindweave.Core.Context;
 using MessageState = Mindweave.Core.Conversations.MessageState;
 using TextBlock = Avalonia.Controls.TextBlock;
 using Mindweave.Core.Models;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
 using Mindweave.Testing;
@@ -36,16 +34,6 @@ public class ModelConnectionsUiTests
     private static async Task<ModelSettings> AddConnectionAsync(DesktopHarness app, string name, string url, string model, ModelCapabilities? caps = null) =>
         (await Models(app).SaveAsync(new ModelSettingsInput(name, url, model, "sk-" + name, null, caps), ModelTarget.NewConnection, CancellationToken.None)).Saved;
 
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        await settings.Model.Loaded;
-        await settings.Connections!.Loaded;
-        return settings;
-    }
-
     /// <summary>Scenario 1: the configuration that existed is the first connection and the current model; the form shows it.</summary>
     [AvaloniaFact]
     public async Task The_existing_configuration_is_listed_as_the_current_model_and_shown_in_the_form()
@@ -54,7 +42,7 @@ public class ModelConnectionsUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
 
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
 
         var connection = Assert.Single(settings.Connections!.Connections);
         Assert.Equal("fake", connection.Name);
@@ -72,7 +60,7 @@ public class ModelConnectionsUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var list = settings.Connections!;
 
         await list.AddConnectionCommand.ExecuteAsync(null);
@@ -125,7 +113,7 @@ public class ModelConnectionsUiTests
         await using var app = DesktopHarness.Create(s => s.AddSingleton<IModelSettingsStore>(sp => store.Wrap(sp.GetRequiredService<Infrastructure.Sqlite.SqliteDatabase>())));
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var list = settings.Connections!;
         await list.AddConnectionCommand.ExecuteAsync(null);
         var form = settings.Model;
@@ -222,7 +210,7 @@ public class ModelConnectionsUiTests
         var blind = await AddConnectionAsync(app, "Blind", "https://blind.example/v1", "text-only", Caps());
         app.ShellPage.Conversations.NewCommand.Execute(null);
         var draft = await ForAsync(() => app.Workbench.CurrentPage is NewConversationViewModel { Composer.CanAttachImages: true } p ? p : null);
-        await draft.Composer.AttachImageAsync(AttachmentUiTests.Png(), "机车.png");
+        await draft.Composer.AttachImageAsync(SamplePicture.Png(), "机车.png");
         await UiWait.UntilAsync(() => draft.Composer.Attachments.All(c => c.IsReady));
         draft.Composer.Text = "这是什么机车？";
         await draft.Composer.SendCommand.ExecuteAsync(null);
@@ -259,7 +247,7 @@ public class ModelConnectionsUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var other = await AddConnectionAsync(app, "Other", "https://other.example/v1", "other-model");
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         var list = settings.Connections!;
 
@@ -294,7 +282,7 @@ public class ModelConnectionsUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         await AddConnectionAsync(app, "Tools", "https://tools.example/v1", "caller", Caps(tools: true));
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var list = settings.Connections!;
         await settings.Tools!.RefreshAvailabilityAsync();
         Assert.False(settings.Tools.IsAvailable);
@@ -407,7 +395,7 @@ public class ModelConnectionsUiTests
             await Models(app).SaveAsync(new ModelSettingsInput("DeepSeek", "https://api.deepseek.com", "deepseek-flash", "sk-test", 128_000, Caps(images: true, tools: true) with { ReasoningOutput = true }), CancellationToken.None);
             var kimi = await AddConnectionAsync(app, "Moonshot", "https://api.moonshot.cn/v1", "kimi-k3", Caps(images: true, tools: true));
             await Models(app).SaveAsync(new ModelSettingsInput("Moonshot", "https://api.moonshot.cn/v1", "kimi-k2-turbo", null, 256_000, Caps(tools: true)), ModelTarget.NewModel(kimi.ConnectionId), CancellationToken.None);
-            var settings = await OpenSettingsAsync(app);
+            var settings = await app.OpenModelSettingsAsync();
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
             var scroller = Find<ScrollViewer>(view, "Scroller");
 

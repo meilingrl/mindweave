@@ -71,19 +71,8 @@ public class SummaryNetworkDateLabelTests
 
         Assert.Equal(expected.Select(r => r.Id), captions.Select(c => c.Caption.Anchor));
         Assert.Equal(expected.Select(r => UiText.DayLabel(SummaryNetworkSession.LocalDay(r.CreatedAt), today)), captions.Select(c => c.Caption.Text));
-        window.Close();
-    }
 
-    [AvaloniaFact]
-    public async Task The_dates_hide_when_zoomed_out()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1400, 900);
-        var (_, network) = await OpenAsync(app, window, 12, hoursApart: 10);
-        var canvas = CanvasOf(window);
-
-        network.Session.Viewport = canvas.Current with { Zoom = 1 };
-        Assert.NotEmpty(canvas.PaintCaptions());
+        // Zoomed out, the dates hide in this view too.
         network.Session.Viewport = canvas.Current with { Zoom = SummaryNetworkCanvas.LabelHideScale };
         Assert.Empty(canvas.PaintCaptions());
         window.Close();

@@ -617,7 +617,7 @@ public class WorkspaceNameSuggestionUiTests
         await using var app = DesktopHarness.Create(s => s.AddSingleton<IWorkspaceNameSuggestions>(late));
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
-        await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        await app.AddWorkspacesAsync("城市交通", "摄影史");
         var page = await OpenPageAsync(app, window);
         var (trains, city) = (page.Rows[0], page.Rows[1]);
 

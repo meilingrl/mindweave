@@ -28,16 +28,6 @@ public class MeaningSearchUiTests
 
     private static ModelSettingsService Models(DesktopHarness app) => app.Services.GetRequiredService<ModelSettingsService>();
 
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        await settings.Model.Loaded;
-        await settings.Connections!.Loaded;
-        return settings;
-    }
-
     private static async Task<ModelSettings> AddEmbeddingAsync(DesktopHarness app, string url, string? key) =>
         (await Models(app).SaveAsync(new ModelSettingsInput("Embed", url, "bge-m3", key) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None)).Saved;
 
@@ -47,7 +37,7 @@ public class MeaningSearchUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
         Assert.True(form.CanChooseKind);
@@ -88,7 +78,7 @@ public class MeaningSearchUiTests
         var (messages, _) = await Models(app).SaveAsync(
             new ModelSettingsInput("Claude", "https://api.anthropic.com", "bge-m3", "sk-ant") { Kind = ModelKind.Embedding, Protocol = ChatProtocol.Messages },
             ModelTarget.NewConnection, CancellationToken.None);
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var connections = settings.Connections!;
 
         Assert.Equal([null, offered.ModelConfigId], connections.EmbeddingChoices.Select(c => c.ModelConfigId));
@@ -108,7 +98,7 @@ public class MeaningSearchUiTests
         await using var app = DesktopHarness.Create();
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var form = settings.Model;
         await settings.Connections!.AddConnectionCommand.ExecuteAsync(null);
         form.IsEmbeddingKind = true;
@@ -129,7 +119,7 @@ public class MeaningSearchUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var embedding = await AddEmbeddingAsync(app, Local, null);
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var connections = settings.Connections!;
         Assert.Null(connections.Embedding!.ModelConfigId);
 
@@ -148,7 +138,7 @@ public class MeaningSearchUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var embedding = await AddEmbeddingAsync(app, "https://embed.example/v1", "sk-embed");
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var connections = settings.Connections!;
         var choice = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
 
@@ -184,7 +174,7 @@ public class MeaningSearchUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var embedding = await AddEmbeddingAsync(app, "https://a.example/v1", "sk-a");
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var connections = settings.Connections!;
         connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
         await connections.EmbeddingSaved;
@@ -219,7 +209,7 @@ public class MeaningSearchUiTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var embedding = await AddEmbeddingAsync(app, Local, null);
-        var settings = await OpenSettingsAsync(app);
+        var settings = await app.OpenModelSettingsAsync();
         var connections = settings.Connections!;
         await settings.Model.ShowAsync(ModelTarget.Existing(embedding));
         settings.Model.BaseUrl = "https://embed.example/v1";
@@ -259,7 +249,7 @@ public class MeaningSearchUiTests
             await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].CanBranch);
 
             var embedding = await AddEmbeddingAsync(app, "https://embed.example/v1", "sk-embed");
-            var settings = await OpenSettingsAsync(app);
+            var settings = await app.OpenModelSettingsAsync();
             var connections = settings.Connections!;
             connections.Embedding = connections.EmbeddingChoices.Single(c => c.ModelConfigId == embedding.ModelConfigId);
             await connections.EmbeddingSaved;
@@ -315,7 +305,7 @@ public class MeaningSearchUiTests
             await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
             var (local, _) = await Models(app).SaveAsync(new ModelSettingsInput(UiText.ProviderOllama, Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
             var (remote, _) = await Models(app).SaveAsync(new ModelSettingsInput("OpenAI", "https://api.openai.com/v1", "text-embedding-3-small", "sk-test") { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
-            var settings = await OpenSettingsAsync(app);
+            var settings = await app.OpenModelSettingsAsync();
             var connections = settings.Connections!;
             var view = window.GetVisualDescendants().OfType<SettingsHomeView>().Single();
             var scroller = Find<ScrollViewer>(view, "Scroller");

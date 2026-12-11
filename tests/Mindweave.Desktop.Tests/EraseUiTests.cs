@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -6,9 +5,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Startup;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Infrastructure.Sqlite;
 using static Mindweave.Desktop.Tests.UiTree;
 
@@ -40,9 +37,9 @@ public class EraseUiTests
         Assert.True(scope.IsCascade);
         var deleted = await deletion.DeleteAsync(scope, CancellationToken.None);
         Assert.True(deleted.IsDeleted);
-        Assert.True(MarkerInDataFolder(app), "The backup made before the delete keeps the marker, or the test proves nothing.");
+        Assert.True(DataFolder.MarkerInDataFolder(app, Marker), "The backup made before the delete keeps the marker, or the test proves nothing.");
 
-        var page = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         ClickErase(window);
         var dialog = app.Root.Erase;
         Assert.True(dialog.IsOpen);
@@ -70,7 +67,7 @@ public class EraseUiTests
 
         Assert.Equal(EraseStage.Done, dialog.Stage);
         Assert.Equal(UiText.EraseDone(1), Find<TextBlock>(window, "EraseResult").Text);
-        Assert.False(MarkerInDataFolder(app));
+        Assert.False(DataFolder.MarkerInDataFolder(app, Marker));
         var files = app.Services.GetRequiredService<IBackupFiles>();
         var fresh = Assert.Single(files.ListBackups());
         Assert.Equal(BackupReason.AfterErase, fresh.Reason);
@@ -120,7 +117,7 @@ public class EraseUiTests
 
         // The backup is restored from the storage page: the second question, never deleted, is now only in the "恢复前" backup.
         var oldRoot = app.Root;
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         UiInput.Click(window, Find<Button>(window, "RestoreBackupButton"));
         UiInput.Click(window, Find<Button>(window, "BackupRestoreConfirm"));
         await UiWait.UntilAsync(() => !ReferenceEquals(app.Root, oldRoot));
@@ -131,7 +128,7 @@ public class EraseUiTests
         // setup: a copy of the same data under a replaced name stands in for one.
         File.Copy(beforeRestore.Path, $"{app.Paths.DatabasePath}.replaced-20261201T080000000Z");
 
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         ClickErase(window);
         var dialog = app.Root.Erase;
         await dialog.Loading;
@@ -150,10 +147,10 @@ public class EraseUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
-        var seed = await BackupRestoreUiTests.SeedAsync(app);
+        var seed = await BackupScenario.SeedAsync(app);
         var database = app.Services.GetRequiredService<SqliteDatabase>();
         database.FreeSpaceForTests = _ => 1;
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         ClickErase(window);
         var dialog = app.Root.Erase;
@@ -171,7 +168,7 @@ public class EraseUiTests
         dialog.Open();
         await dialog.Loading;
         Assert.True(dialog.EraseCommand.CanExecute(null));
-        var before = ReadWhileOpen(app.Paths.DatabasePath); // The app holds it open: read with full sharing, as Windows requires.
+        var before = DataFolder.ReadWhileOpen(app.Paths.DatabasePath); // The app holds it open: read with full sharing, as Windows requires.
         database.FreeSpaceForTests = _ => 1;
         await dialog.EraseCommand.ExecuteAsync(null);
         await dialog.Running;
@@ -179,7 +176,7 @@ public class EraseUiTests
         Assert.Equal(EraseStage.Confirm, dialog.Stage);
         Assert.Equal(UiText.EraseNotEnoughSpace(needed, 1), dialog.SpaceProblem);
         Assert.Equal([seed.Backup.Path], app.Services.GetRequiredService<IBackupFiles>().ListBackups().Select(b => b.Path));
-        Assert.Equal(before, ReadWhileOpen(app.Paths.DatabasePath));
+        Assert.Equal(before, DataFolder.ReadWhileOpen(app.Paths.DatabasePath));
         window.Close();
     }
 
@@ -188,10 +185,10 @@ public class EraseUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
-        await BackupRestoreUiTests.SeedAsync(app);
+        await BackupScenario.SeedAsync(app);
         var running = await ExitScenario.RunningAnswerAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         var dialog = app.Root.Erase;
         ClickErase(window);
@@ -223,7 +220,7 @@ public class EraseUiTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
         await app.StartWithWorkspaceAsync("火车");
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
 
         ClickErase(window);
         var dialog = app.Root.Erase;
@@ -262,44 +259,5 @@ public class EraseUiTests
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
         UiInput.Click(window, button);
-    }
-
-    /// <summary>Whether any file under the data folder holds the marker, as UTF-8 bytes.</summary>
-    internal static bool MarkerInDataFolder(DesktopHarness app, string marker = Marker)
-    {
-        var needle = Encoding.UTF8.GetBytes(marker);
-        return Directory.EnumerateFiles(app.Paths.DataDirectory, "*", SearchOption.AllDirectories)
-            .Where(HoldsContent)
-            .Any(file => ReadWhileOpen(file).AsSpan().IndexOf(needle) >= 0);
-    }
-
-    /// <summary>
-    /// Every file but the write-ahead log's shared-memory index ("-shm"). It holds only page numbers and checksums, never
-    /// row content, and the open database keeps it locked: .NET's own file lock on macOS then refuses to open it, sharing
-    /// or not (the dispatcher's merge run, 2026-11-30).
-    /// </summary>
-    internal static bool HoldsContent(string file) => !file.EndsWith("-shm", StringComparison.Ordinal);
-
-    /// <summary>
-    /// A file the app may hold open or be writing just then. It is opened with full sharing, which Windows requires while
-    /// the database holds it (File.ReadAllBytes asks the writer to give up its write access); a busy one is tried again
-    /// for a moment.
-    /// </summary>
-    internal static byte[] ReadWhileOpen(string file)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var memory = new MemoryStream();
-                stream.CopyTo(memory);
-                return memory.ToArray();
-            }
-            catch (IOException) when (attempt < 20 && File.Exists(file))
-            {
-                Thread.Sleep(50);
-            }
-        }
     }
 }

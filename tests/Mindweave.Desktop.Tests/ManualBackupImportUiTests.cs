@@ -2,11 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
-using Mindweave.Application.Export;
 using Mindweave.Application.Import;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Workspaces;
-using Mindweave.Desktop.ViewModels;
 using static Mindweave.Desktop.Tests.UiTree;
 using Mindweave.Testing;
 
@@ -41,8 +39,8 @@ public sealed class ManualBackupImportUiTests : IDisposable
         await using (var there = DesktopHarness.Create())
         {
             there.ShowWindow(1100, 720);
-            (first, second) = await ManualBackupUiTests.SeedAsync(there);
-            await SaveAsync(there, package);
+            (first, second) = await ManualBackupScenario.SeedAsync(there);
+            await ManualBackupScenario.SaveAsync(there, package);
         }
 
         await using var app = DesktopHarness.Create();
@@ -93,8 +91,8 @@ public sealed class ManualBackupImportUiTests : IDisposable
         var later = Path.Combine(_dir, "later.mwbackup");
         await using var there = DesktopHarness.Create();
         there.ShowWindow(1100, 720);
-        var (first, _) = await ManualBackupUiTests.SeedAsync(there);
-        await SaveAsync(there, start);
+        var (first, _) = await ManualBackupScenario.SeedAsync(there);
+        await ManualBackupScenario.SaveAsync(there, start);
 
         await using var app = DesktopHarness.Create();
         app.ShowWindow(1100, 720);
@@ -102,9 +100,9 @@ public sealed class ManualBackupImportUiTests : IDisposable
         await app.ConfigureModelAsync();
         await ImportAsync(app, start);
         var conversation = (await app.Services.GetRequiredService<IConversations>().ListAsync(first.Id, CancellationToken.None)).Single().Conversation.Id;
-        await AskAsync(there, conversation, "Asked there?");
-        await AskAsync(app, conversation, "Asked here?");
-        await SaveAsync(there, later);
+        await ManualBackupScenario.AskAsync(there, conversation, "Asked there?");
+        await ManualBackupScenario.AskAsync(app, conversation, "Asked here?");
+        await ManualBackupScenario.SaveAsync(there, later);
 
         var import = app.Root.Import;
         await import.OpenAsync(later);
@@ -124,16 +122,16 @@ public sealed class ManualBackupImportUiTests : IDisposable
         var later = Path.Combine(_dir, "later.mwbackup");
         await using var there = DesktopHarness.Create();
         there.ShowWindow(1100, 720);
-        var (first, _) = await ManualBackupUiTests.SeedAsync(there);
-        await SaveAsync(there, start);
+        var (first, _) = await ManualBackupScenario.SeedAsync(there);
+        await ManualBackupScenario.SaveAsync(there, start);
         await using var app = DesktopHarness.Create();
         app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("Here");
         await app.ConfigureModelAsync();
         await ImportAsync(app, start);
         var conversation = (await app.Services.GetRequiredService<IConversations>().ListAsync(first.Id, CancellationToken.None)).Single().Conversation.Id;
-        await AskAsync(there, conversation, "Asked there?");
-        await SaveAsync(there, later);
+        await ManualBackupScenario.AskAsync(there, conversation, "Asked there?");
+        await ManualBackupScenario.SaveAsync(there, later);
         var held = app.Client.Hold("Being written");
         await app.Services.GetRequiredService<IConversations>().AskAsync(conversation, "Asked here?", CancellationToken.None);
         await held.Started.Task.WaitAsync(TestWaits.Seconds(10));
@@ -164,34 +162,11 @@ public sealed class ManualBackupImportUiTests : IDisposable
         Assert.Empty(import.BackupWorkspaces);
     }
 
-    internal static async Task SaveAsync(DesktopHarness app, string path)
-    {
-        app.ShellPage.BackUpCommand.Execute(null);
-        var backup = app.Root.ManualBackup;
-        await backup.Loading;
-        app.Shell.NextBackup = _ => new ExportDestination(Path.GetFileName(path), path, null);
-        await backup.SaveCommand.ExecuteAsync(null);
-        Assert.Equal(UiText.ManualBackupSaved(Path.GetFileName(path)), backup.Notice);
-        backup.CloseCommand.Execute(null);
-    }
-
     internal static async Task ImportAsync(DesktopHarness app, string path)
     {
         await app.Root.Import.OpenAsync(path);
         await app.Root.Import.ImportCommand.ExecuteAsync(null);
         Assert.True(app.Root.Import.IsDone);
         app.Root.Import.CloseCommand.Execute(null);
-    }
-
-    internal static async Task AskAsync(DesktopHarness app, ConversationId conversation, string question)
-    {
-        var sent = await app.Services.GetRequiredService<IConversations>().AskAsync(conversation, question, CancellationToken.None);
-        Assert.True(sent.Accepted, sent.Rejection?.ToString());
-        var store = app.Services.GetRequiredService<Application.Storage.IConversationStore>();
-        for (var tries = 0; !(await store.GetMessagesAsync(conversation, CancellationToken.None)).Any(m => m.Id == sent.Answer && m.IsFinished); tries++)
-        {
-            Assert.True(tries < 500, "The answer did not finish.");
-            await Task.Delay(10, CancellationToken.None);
-        }
     }
 }

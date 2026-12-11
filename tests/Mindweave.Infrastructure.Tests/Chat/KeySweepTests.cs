@@ -378,34 +378,4 @@ public class KeySweepTests
 
         public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
     }
-
-    /// <summary>Each entry as "Level message", with "[exception]" when one was given.</summary>
-    private sealed class ListLogger<T> : ILogger<T>
-    {
-        private readonly List<string> _lines = [];
-
-        public IReadOnlyList<string> Lines
-        {
-            get
-            {
-                lock (_lines)
-                {
-                    return [.. _lines];
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (_lines)
-            {
-                _lines.Add($"{logLevel} {formatter(state, exception)}{(exception is null ? "" : " [exception]")}");
-            }
-        }
-    }
 }
