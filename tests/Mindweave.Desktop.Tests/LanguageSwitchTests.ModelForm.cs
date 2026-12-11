@@ -29,7 +29,7 @@ public partial class LanguageSwitchTests
             Assert.False(settings.Model.IsAdvancedOpen);
             settings.Model.Protocol = ChatProtocol.Messages;
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(settings, again);

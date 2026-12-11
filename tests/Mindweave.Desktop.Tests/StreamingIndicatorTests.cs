@@ -26,7 +26,7 @@ public class StreamingIndicatorTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
 
         await UiWait.UntilAsync(() => VisibleIndicator(window) is not null);
         Assert.Equal(WeavingMotion.Braid, VisibleIndicator(window)!.Motion);
@@ -46,7 +46,7 @@ public class StreamingIndicatorTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("第一句话。\n\n第二段，", "还在继续写。");
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
 
         await UiWait.UntilAsync(() => page.Messages[1].Body.Length > 0);
         window.UpdateLayout();
@@ -104,7 +104,7 @@ public class StreamingIndicatorTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.HoldThinking();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
 
         await UiWait.UntilAsync(() => page.Messages[1].StatusText == UiText.ModelThinking && page.Messages[1].Reasoning == string.Concat(FakeChatClient.ThinkingChunks));
         Assert.Equal(WeavingMotion.Joining, VisibleIndicator(window)!.Motion);
@@ -137,7 +137,7 @@ public class StreamingIndicatorTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         var held = app.Client.HoldThinking();
-        var page = await AskAsync(app, held);
+        var page = await app.AskHeldAsync(held);
         await UiWait.UntilAsync(() => page.Messages[1].StatusText == UiText.ModelThinking);
 
         await app.Services.GetRequiredService<ConversationService>().StopAsync(page.Messages[1].Id);
@@ -159,18 +159,6 @@ public class StreamingIndicatorTests
         window.UpdateLayout();
         return window.GetVisualDescendants().OfType<ConversationView>().Single().GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible).ToList();
-    }
-
-    private static async Task<ConversationViewModel> AskAsync(DesktopHarness app, FakeChatClient.HeldReply held)
-    {
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        draft.Composer.Text = "问";
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        await UiWait.UntilAsync(() => page.Messages.Count == 2);
-        return page;
     }
 
     private static T? Visible<T>(Window window, string name)

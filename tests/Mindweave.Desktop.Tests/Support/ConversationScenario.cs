@@ -31,4 +31,20 @@ internal static class ConversationScenario
 
         return page;
     }
+
+    /// <summary>
+    /// Asks <paramref name="question"/> from a new conversation and waits until the held answer has started and its row
+    /// is on the page; the answer stays running until the test releases <paramref name="held"/>.
+    /// </summary>
+    public static async Task<ConversationViewModel> AskHeldAsync(this DesktopHarness app, FakeChatClient.HeldReply held, string question = "问")
+    {
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
+        draft.Composer.Text = question;
+        await draft.Composer.SendCommand.ExecuteAsync(null);
+        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await UiWait.UntilAsync(() => page.Messages.Count == 2);
+        return page;
+    }
 }

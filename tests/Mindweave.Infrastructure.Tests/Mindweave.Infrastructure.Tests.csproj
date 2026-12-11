@@ -9,6 +9,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <!-- SkiaSharp brings macOS and Windows native libraries; Linux CI needs this one (the desktop app gets it via Avalonia). -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+    <!-- Runs the share page's script on a small stand-in for the browser's document (Share/PageScript.cs). -->
+    <PackageReference Include="Jint" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mindweave.Infrastructure\Mindweave.Infrastructure.csproj" />

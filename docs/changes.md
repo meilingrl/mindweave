@@ -20,6 +20,19 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.12 · 2026-12-11
+
+- Added hang diagnostics for the tests (question 36 b): a desktop shard that hangs keeps its log and the process's stacks in `mindweave-hung-shards` under the temporary folder and prints the log's last 40 lines; a `ChatHarness` wait that runs out says how often it polled, its longest gap, how the thread pool stood and the processor time used (`WaitWatch`)
+- Added `SharePageTests` rows that run the share page's own script on a stand-in document under Jint 4.18.2, a test-only dependency, so `THIRD-PARTY-NOTICES.txt` is unchanged (question 32 a)
+- Added `SharedStepTests`: it fails when a test class reads what another test class holds
+- Added `scripts/release-signing.sha1`, the public fingerprint of the release signing certificate (yours, its own commit 54f6c43)
+- Changed the test suite's structure (question 31 a): steps used by more than one class live in shared files, opt-in tests skip with `Assert.SkipWhen` and are reported as not run, one HTTP fake, `Migrations/` and `Support/` folders
+- Changed `ManualBackupJoinFlowTests` to 12 seeds chosen by what they draw instead of 40 (question 29 a), and eight flow classes to copy seeded folders built once per run instead of building them per test (question 30 a); every break that failed before still fails
+- Removed ten duplicate failed-upgrade migration tests (the V10 one stays) and the zoomed-out date test, whose check moved into its neighbour (question 35 a); with 29 and 30, about 83 s less summed test time
+- Documents: the answers as built, with the breaks that turned each answer's tests red, in [tests-20261208/README.md](reviews/tests-20261208/README.md), "Owner's answers built (2026-12-11)", and [answers.md](reviews/tests-20261208/answers.md); [testing.md](design/testing.md) gains a table of the test categories, "Shared steps" and the hang diagnostics
+- Try: `scripts/test.sh full`
+- Not verified: the hang diagnostics on Windows, and what they print in a real hang, since none occurred; the gaps the README lists for 36 and for the join flow; Windows and Linux, until CI runs on this push (CI on `main` fails on Linux since 0.9.7, in `CutOffPagesTests.Summary`)
+
 ## 0.9.11 · 2026-12-11
 
 - Added opt-in probes for real services (category `RealApi`): the stages of a real answer, conversation features, error responses, recommended nodes by tier, embedding services, answers drawn headless, reading further, the cache run and the stable start

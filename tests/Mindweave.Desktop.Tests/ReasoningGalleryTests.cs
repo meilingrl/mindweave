@@ -47,10 +47,7 @@ public class ReasoningGalleryTests
     public async Task G41_reasoning_fold_and_status_line_through_a_run()
     {
         var target = Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR");
-        if (string.IsNullOrEmpty(target))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(target), "Set MINDWEAVE_SCREENSHOT_DIR to render the gallery.");
 
         var dark = Environment.GetEnvironmentVariable("MINDWEAVE_GALLERY_THEME") is "Dark";
         var suffix = dark ? "-dark" : string.Empty;

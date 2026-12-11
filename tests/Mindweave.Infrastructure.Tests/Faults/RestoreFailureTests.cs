@@ -33,14 +33,14 @@ public sealed class RestoreFailureTests : IDisposable
         var shm = _dir.Paths.DatabasePath + "-shm";
         await File.WriteAllBytesAsync(shm, [], Ct);
         Directory.CreateDirectory($"{_dir.Paths.DatabasePath}.replaced-{Stamp}-shm");
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
         var result = await database.RestoreAsync(backup, Ct);
 
         Assert.Equal(DatabaseOpenStatus.IoError, result.Status);
         Assert.False(database.IsOpen);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.True(File.Exists(shm));
         Assert.False(File.Exists($"{_dir.Paths.DatabasePath}.replaced-{Stamp}"));
         Assert.False(File.Exists(_dir.Paths.DatabasePath + ".restoring"));
@@ -52,7 +52,7 @@ public sealed class RestoreFailureTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a file another process holds open.");
         var backup = await SeedWithBackupAsync();
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
         DatabaseOpenResult result;
@@ -62,7 +62,7 @@ public sealed class RestoreFailureTests : IDisposable
         }
 
         Assert.Equal(DatabaseOpenStatus.IoError, result.Status);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.Empty(Directory.GetFiles(_dir.Paths.DataDirectory, "mindweave.db.replaced-*"));
         Assert.False(File.Exists(_dir.Paths.DatabasePath + ".restoring"));
         await AssertCurrentAsync(database);
@@ -74,7 +74,7 @@ public sealed class RestoreFailureTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a file another process holds open.");
         var backup = await SeedWithBackupAsync();
         var shm = _dir.Paths.DatabasePath + "-shm";
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
         DatabaseOpenResult result;
@@ -84,7 +84,7 @@ public sealed class RestoreFailureTests : IDisposable
         }
 
         Assert.Equal(DatabaseOpenStatus.IoError, result.Status);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.False(File.Exists($"{_dir.Paths.DatabasePath}.replaced-{Stamp}"));
         await AssertCurrentAsync(database);
     }
@@ -122,7 +122,4 @@ public sealed class RestoreFailureTests : IDisposable
         Assert.Equal("current", await database.ReadAsync(c => c.Scalar<string>(null, "SELECT name FROM workspace;"), Ct));
         await StorageFaults.AssertIntactAsync(database);
     }
-
-    private static async Task<string> HashAsync(string path) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
 }

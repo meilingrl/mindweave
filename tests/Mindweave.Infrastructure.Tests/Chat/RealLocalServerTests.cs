@@ -249,7 +249,7 @@ public class RealLocalServerTests
 
         var quote = source.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).First(l => l.Length >= 40 && !l.StartsWith('#'));
         quote = quote[..Math.Min(quote.Length, 120)];
-        var branch = await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(source, quote), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(source, quote), Ct);
         Assert.True(branch.Accepted, branch.Rejection?.ToString());
         var child = branch.Child;
         await Ask(child, "In about 350 words, explain this passage in more detail.");

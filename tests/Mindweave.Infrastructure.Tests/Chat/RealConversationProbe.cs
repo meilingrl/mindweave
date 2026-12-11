@@ -1,16 +1,12 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Export;
 using Mindweave.Application.Import;
-using Mindweave.Application.Share;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
-using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Share;
-using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Import;
 using Mindweave.Testing.Usage;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -45,7 +41,7 @@ public sealed class RealConversationProbe : IDisposable
         await Shares(h).SaveAsync(SharedParts.Document(root, branch), new ExportDestination("share.html", path, null), Ct);
         var read = await new SharedFileReader().ReadAsync(path, Ct);
         Assert.Null(read.Refusal);
-        var imported = await ImportContentFlowTests.Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct);
+        var imported = await Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct);
         Assert.Equal(ImportStatus.Imported, imported.Status);
 
         var (own, answer) = await RealProbe.AskAsync(h, branch.Id, "我的猫叫什么名字，几岁了？只回答名字和年龄。");
@@ -169,7 +165,4 @@ public sealed class RealConversationProbe : IDisposable
 
         return (t, s);
     }
-
-    private static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
 }

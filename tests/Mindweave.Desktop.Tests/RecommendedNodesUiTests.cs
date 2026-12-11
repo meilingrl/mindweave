@@ -45,7 +45,7 @@ public class RecommendedNodesUiTests
         var positions = network.Session.Positions.ToDictionary(p => p.Key, p => p.Value);
         Assert.Empty(network.RecommendedNodes);
 
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
 
         // One (four conversations), extending the most recently updated summary; nothing about the layout changed.
         var node = Assert.Single(network.RecommendedNodes);
@@ -106,7 +106,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         var unread = network.Nodes.ToDictionary(n => n.Id, n => n.Unread);
         var canvas = CanvasOf(window);
         network.Select(network.Nodes[0].Id);
@@ -145,7 +145,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         var workspace = app.Workbench.CurrentWorkspace!.Id;
         var conversations = app.Services.GetRequiredService<IConversations>();
         var before = (await conversations.ListAsync(workspace, CancellationToken.None)).Count;
@@ -184,7 +184,7 @@ public class RecommendedNodesUiTests
         Assert.Equal(RecommendationState.Used, row.State);
 
         // The conversation remembers the node and its basis (requirements §10.3.5).
-        Assert.Equal((recommended.Id.ToString(), "node", recommended.Recommendation.Basis.ToString()), await RecommendedQuestionsUiTests.StartingAsync(app, made));
+        Assert.Equal((recommended.Id.ToString(), "node", recommended.Recommendation.Basis.ToString()), await RecommendationScenario.StartingAsync(app, made));
 
         // Gone from the network, and its slot is not filled by itself.
         await UiWait.UntilAsync(() => network.RecommendedNodes.Count == 0);
@@ -203,7 +203,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         network.SelectRecommendation(network.RecommendedNodes[0]);
         window.UpdateLayout();
 
@@ -234,7 +234,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         network.SelectRecommendation(network.RecommendedNodes[0]);
 
         UiInput.Click(window, Find<Button>(window, "ToggleRecommendedNodesButton"));
@@ -284,7 +284,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         network.IsListView = !network.IsListView;
         window.UpdateLayout();
         Assert.False(LegendCard.Shows(window, "RecommendationLegend"));
@@ -362,7 +362,7 @@ public class RecommendedNodesUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
 
         // Four conversations so far; the eleventh brings the second tier (requirements §10.3.2).
         var conversations = app.Services.GetRequiredService<ConversationService>();
@@ -373,22 +373,8 @@ public class RecommendedNodesUiTests
 
         await UiWait.UntilAsync(() => network.Nodes.Count == 11);
         app.Client.NodeRecommendations.Replies.Enqueue("[{\"question\":\"铁路为什么要用标准轨距？\",\"basis\":\"S2\"}]");
-        await PrepareAsync(app, network, window, expected: 2);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window, expected: 2);
         window.Close();
-    }
-
-    internal static async Task PrepareAsync(DesktopHarness app, SummaryNetworkHomeViewModel network, Window window, int expected = 1)
-    {
-        var service = app.Services.GetRequiredService<RecommendationService>();
-        await UiWait.UntilAsync(() => service.IsWaiting(network.Workspace.Id, RecommendationKind.Node));
-        app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
-        await service.SettledAsync();
-        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == expected);
-
-        // The reload the request's end posted has run too, so nothing rebuilds the rows after this.
-        await UiWait.UntilAsync(() => network.RecommendationsReloaded.IsCompleted);
-        await network.RecommendationsReloaded;
-        window.UpdateLayout();
     }
 
     private static Task<int> DeleteSummaryAsync(DesktopHarness app, Core.Summaries.SummaryNodeId node) =>

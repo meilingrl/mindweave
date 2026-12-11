@@ -8,6 +8,7 @@ using Mindweave.Application.Credentials;
 using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Reading;
+using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
 using Mindweave.Testing;
 using Mindweave.Desktop.Navigation;
@@ -142,6 +143,17 @@ public sealed class DesktopHarness : IAsyncDisposable
         ShellPage.GoBackCommand.Execute(null);
         Assert.IsType<ViewModels.Pages.ExploreHomeViewModel>(Workbench.CurrentPage);
         return Workbench.CurrentWorkspace!;
+    }
+
+    /// <summary>Creates two more workspaces through the service and lists them in the workbench, as their creation does.</summary>
+    public async Task<(Workspace First, Workspace Second)> AddWorkspacesAsync(string first, string second)
+    {
+        var service = Services.GetRequiredService<WorkspaceService>();
+        var a = await service.CreateAsync(WorkspaceName.FromStored(first), CancellationToken.None);
+        var b = await service.CreateAsync(WorkspaceName.FromStored(second), CancellationToken.None);
+        Workbench.Workspaces.Add(a);
+        Workbench.Workspaces.Add(b);
+        return (a, b);
     }
 
     /// <summary>Simulates quitting and launching again on the same data directory.</summary>

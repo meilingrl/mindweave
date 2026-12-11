@@ -18,7 +18,7 @@ public partial class UiTextUsageTests
     [InlineData("Converters")]
     public void Every_member_is_used(string type)
     {
-        var src = Path.Combine(LayeringTests.RepositoryRoot(), "src", "Mindweave.Desktop");
+        var src = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop");
         var files = Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories)
             .Where(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".axaml", StringComparison.Ordinal))
                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)

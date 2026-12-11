@@ -57,6 +57,22 @@ internal static class UiWait
     }
 
     /// <summary>
+    /// Lets the window's pending work and layout settle: five rounds of running the dispatcher's jobs down to background
+    /// priority, then laying the window out. Bindings, a size change and a text change reach the page through the
+    /// dispatcher and can each queue another round, so one round is not enough. Use it where nothing more particular
+    /// can be waited for; a wait for a named condition (<see cref="UntilAsync"/>) is better wherever one exists.
+    /// </summary>
+    public static async Task LayoutSettledAsync(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        for (var round = 0; round < 5; round++)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+        }
+    }
+
+    /// <summary>
     /// Whether a wait's condition or assertions failed only because what they look at is not there yet: an assertion
     /// failure, a lookup that found nothing or more than one (<c>Single</c>, <c>First</c>, <c>Last</c>), an index past
     /// the end of a list still filling, a key not added yet, or a member read on something still null. The waits retry

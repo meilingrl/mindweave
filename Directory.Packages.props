@@ -6,6 +6,8 @@
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.4" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Tests only, never shipped: runs the share page's script (BSD-2-Clause; it brings Acornima, BSD-3-Clause). -->
+    <PackageVersion Include="Jint" Version="4.18.2" />
     <PackageVersion Include="LiveMarkdown.Avalonia" Version="2.5.1" />
     <PackageVersion Include="LiveMarkdown.Avalonia.Math" Version="2.5.1" />
     <!-- LiveMarkdown asks for 1.1.2, whose pipe tables give every row after a cell with an unmatched "[" (as in

@@ -61,7 +61,7 @@ public class MatchingSummariesPerformanceTests
         var (a, b) = TopicsOf(target);
         var question = $"{Topics[a]}和{Topics[b]}之间有什么关系？";
         var matching = h.Get<MatchingSummaries>();
-        var search = await MedianAsync(async () =>
+        var search = await PerfCase.MedianAsync(async () =>
         {
             var found = await matching.MatchesAsync(h.Workspace, question, [asking], Ct);
             Assert.Equal(Title(target), found[0].Title);
@@ -119,20 +119,5 @@ public class MatchingSummariesPerformanceTests
                 VALUES ('{task}', 'summary', '{conversation}', 'running', 'm', 'https://perf.example/v1', 'chat_completions', 'perf', 'c/k', '[]', 2, 1);
             """), Ct);
         Assert.NotNull(await h.SummaryNodes.SaveGeneratedAsync(task, conversation, new GeneratedSummary(title, null, body), 1, [], null, "perf", DateTimeOffset.UnixEpoch, Ct));
-    }
-
-    /// <summary>One warm-up, then the median of five runs.</summary>
-    private static async Task<TimeSpan> MedianAsync(Func<Task> action)
-    {
-        await action();
-        var samples = new List<TimeSpan>();
-        for (var i = 0; i < 5; i++)
-        {
-            var watch = Stopwatch.StartNew();
-            await action();
-            samples.Add(watch.Elapsed);
-        }
-
-        return samples.Order().ElementAt(samples.Count / 2);
     }
 }

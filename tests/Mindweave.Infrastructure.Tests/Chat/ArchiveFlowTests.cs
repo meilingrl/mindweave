@@ -297,7 +297,7 @@ public class ArchiveFlowTests
 
         Assert.Equal(SendRejection.ConversationArchived, (await h.Conversations.AskAsync(child, "再问", Ct)).Rejection);
         Assert.Equal(SendRejection.ConversationArchived, (await h.Conversations.RetryAsync(root, rootAnswer.Id, Ct)).Rejection);
-        Assert.Equal(BranchRejection.ConversationArchived, (await h.Conversations.CreateBranchAsync(child, BranchFlowTests.Selection(childAnswer, "子"), Ct)).Rejection);
+        Assert.Equal(BranchRejection.ConversationArchived, (await h.Conversations.CreateBranchAsync(child, ChatFlow.Selection(childAnswer, "子"), Ct)).Rejection);
         Assert.Equal(SummarizeRejection.ConversationArchived, (await h.SummaryService.SummarizeAsync(child, Ct)).Rejection);
 
         // Below the services too: the stores refuse.

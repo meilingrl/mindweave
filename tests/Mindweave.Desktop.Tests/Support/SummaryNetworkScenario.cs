@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Recommendations;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Core.Branches;
@@ -48,6 +50,34 @@ internal static class SummaryNetworkScenario
             Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
             await UiWait.UntilAsync(() => summaries.LatestTaskAsync(conversation, CancellationToken.None).Result is { State: GenerationTaskState.Completed });
         }
+    }
+
+    /// <summary>Two roots on the same day: the first with a branch and a summary, the second with neither.</summary>
+    internal static async Task<(ConversationId Summarized, ConversationId Branch, ConversationId Plain)> SeedTwoRootsAsync(DesktopHarness app)
+    {
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var conversations = app.Services.GetRequiredService<ConversationService>();
+        var workspace = app.Workbench.CurrentWorkspace!.Id;
+        var root = await AskAsync(app, conversations, null, workspace, "火车是怎么发明的？");
+        var branch = await BranchAsync(app, conversations, root, "谁造了第一台？");
+        var plain = await AskAsync(app, conversations, null, workspace, "摄影怎么入门？");
+        var summaries = app.Services.GetRequiredService<SummaryService>();
+        app.Client.Knowledge.Replies.Enqueue("标题：火车起源的详细说明\n短名：火车起源\n\n正文");
+        var outcome = await summaries.SummarizeAsync(root, CancellationToken.None);
+        Assert.True(outcome.Accepted, outcome.Rejection?.ToString());
+        await UiWait.UntilAsync(() => summaries.LatestTaskAsync(root, CancellationToken.None).Result is { State: GenerationTaskState.Completed });
+
+        // Every answer seen: the hints they popped up go, so none covers the details panel in the screenshots.
+        var marks = app.Services.GetRequiredService<ConversationMarksService>();
+        await UiWait.UntilAsync(() => new[] { root, branch, plain }.All(marks.IsUnread));
+        foreach (var id in new[] { root, branch, plain })
+        {
+            marks.MarkSeen(id);
+        }
+
+        await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
+        return (root, branch, plain);
     }
 
     /// <summary>
@@ -112,4 +142,39 @@ internal static class SummaryNetworkScenario
         window.UpdateLayout();
         return network;
     }
+
+    /// <summary>
+    /// Lets the network's waiting recommendation of nodes be made now, and waits until <paramref name="expected"/>
+    /// recommended nodes are shown and their reload has run.
+    /// </summary>
+    internal static async Task PrepareRecommendedNodesAsync(DesktopHarness app, SummaryNetworkHomeViewModel network, Window window, int expected = 1)
+    {
+        var service = app.Services.GetRequiredService<RecommendationService>();
+        await UiWait.UntilAsync(() => service.IsWaiting(network.Workspace.Id, RecommendationKind.Node));
+        app.PreparationTime.Advance(TimeSpan.FromSeconds(1));
+        await service.SettledAsync();
+        await UiWait.UntilAsync(() => network.RecommendedNodes.Count == expected);
+
+        // The reload the request's end posted has run too, so nothing rebuilds the rows after this.
+        await UiWait.UntilAsync(() => network.RecommendationsReloaded.IsCompleted);
+        await network.RecommendationsReloaded;
+        window.UpdateLayout();
+    }
+
+    public static async Task SetCreatedAsync(DesktopHarness app, ConversationId conversation, DateTime local)
+    {
+        var at = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUnixTimeMilliseconds();
+        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
+            (c, t) => c.Execute(t, "UPDATE conversation SET created_at = $at WHERE id = $id;", ("$at", at), ("$id", conversation.ToString())),
+            CancellationToken.None);
+    }
+
+    /// <summary>Adds answered-looking user questions to a conversation directly in storage, so its weight grows without asking the model.</summary>
+    public static async Task AddQuestionsAsync(DesktopHarness app, ConversationId conversation, int count) =>
+        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
+            (c, t) => Enumerable.Range(0, count).Sum(i => c.Execute(
+                t,
+                "INSERT INTO message (id, conversation_id, seq, role, state, created_at) VALUES ($id, $c, $seq, 'user', 'complete', 0);",
+                ("$id", Guid.NewGuid().ToString()), ("$c", conversation.ToString()), ("$seq", 1000 + i))),
+            CancellationToken.None);
 }
