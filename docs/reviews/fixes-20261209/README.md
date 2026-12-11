@@ -1,6 +1,6 @@
 # Fixes after the compute day: the batch report, 2026-12-09 to 2026-12-11
 
-Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2); round 3 (10 units, W01 to W10), built for the owner's answers of 2026-12-11, is in [Round 3](#round-3) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
+Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2); round 3 (10 units, W01 to W10), built for the owner's answers of 2026-12-11, is in [Round 3](#round-3); round 4 (12 units, X01 to X12), built for the owner's answers given after round 3, is in [Round 4](#round-4) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
 
 | File | Holds |
 | --- | --- |
@@ -11,7 +11,9 @@ Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7
 | [fixes-2.md](fixes-2.md) | Round 2: one row per unit, in the form of fixes.md |
 | [plan-3.md](plan-3.md) | Round 3's plan: the owner's answers, the 10 units, and what was held and why |
 | [fixes-3.md](fixes-3.md) | Round 3: one row per unit, in the form of fixes.md |
-| [requirements-diff.md](requirements-diff.md) | For the owner: every change to the requirements, the architecture and the decisions on this branch, as before and after, and the choices still open from all three rounds |
+| [plan-4.md](plan-4.md) | Round 4's plan: the owner's answers after round 3, the 12 units, and what is kept as it is |
+| [fixes-4.md](fixes-4.md) | Round 4: one row per unit, in the form of fixes.md, and the rows kept as they are |
+| [requirements-diff.md](requirements-diff.md) | For the owner: every change to the requirements, the architecture and the decisions on this branch, as before and after, and the choices still open |
 
 ## Result
 
@@ -287,3 +289,80 @@ Everything plan-3.md held stays held, with its reasons there: round 2's choices 
 - **The app itself**: no unit was tried in the running app; the looks were drawn by tests only, and the owner has not seen them.
 - **Real services**: no paid service was called. W06 ran one local embedding model; whether its numbers hold on the providers' models is not shown.
 - **The owner's data**: no migration and no stored value rewritten. The stored names of a picture with no application are those used since `551a3ed`, so older pictures read the same in either language.
+
+## Round 4
+
+Planned on 2026-12-11 in [plan-4.md](plan-4.md) (`032a05a`), on this branch at `907744d`, for the owner's answers given after round 3 on 2026-12-11: question 28 in the owner's own words, and "go with your recommendations" for every other open choice. Built and reviewed on 2026-12-11. One row per unit is in [fixes-4.md](fixes-4.md); this section is the summary. Every change to the requirements, the architecture and the decisions on this branch, all four rounds, is set out for the owner in [requirements-diff.md](requirements-diff.md), with the choices still open.
+
+### What was planned
+
+12 units, one per answer, except the documents-only items, which share X12: 2 privacy (X01, X02), 7 behaviour (X03 to X09), 1 text (X10), 2 documents (X11, X12). The answers that keep something as it is have rows only (fixes-4.md, "Kept as they are").
+
+### Result
+
+- **12 units planned, 12 built.** After the plan's commit: 10 unit commits, 10 requirements, architecture and decisions commits, 13 design commits, 8 follow-up commits after review and 19 report rows: 60 commits.
+- **Review:** 4 units sound (X05, X07, X08, X10), with nits only. 8 with problems (X01 to X04, X06, X09, X11, X12); each has one or more follow-up commits ("Fixes: X<nn>, after review: …"), and where the documents were wrong, a documents commit of its own. For every unit with a test, the reviewer ran it on the parent commit and saw it fail for the finding's reason. X03's test does not compile on its parent, so the reviewer forced the old cut back instead.
+- **Requirements, architecture and decisions:** requirements v0.76 to v0.80, v0.70's entry marked agreed (question 24 (b)), and one wording correction of §10.4.6 item 3 without a new version. Architecture §15.7 (twice) and §6. Decisions D-052 (twice), with a pointer in D-049. Every commit is marked "agreed by the owner, 2026-12-11 (<item>)"; none waits for a yes. Design notes changed with their units, each in a commit of its own: sharing, diagnostics-and-upkeep D2, mcp M16, ask-anywhere, reasoning-and-status, agent-loop L2, charts §4, testing and runs-and-tools R8.
+- **Tests:** X01 to X09 each have a test that fails without the fix (X02 has two). The follow-ups add one per problem they close (X02, X03, X04, X06, X09) or extend the unit's test (X01). X10 and X11 change wording and documents only. X12 had none; its follow-up changed `MessagesClient` and added the test for it. All runs were filtered runs on this Mac.
+- **CI state:** the Architecture tests run green for this report (48).
+
+### Units
+
+| Unit | Item | Outcome | Review | Follow-up |
+| --- | --- | --- | --- | --- |
+| X01 | U05 (question 13, open part) | While a conversation's summary stays home in a share, the conversation goes by its own title, or "Untitled conversation" (未命名会话), with content and in a share of structure only. The dialog's dots, its default share title and the "Not in it" notice follow the ticks. Requirements v0.76. | Problems: unticking a summarized conversation turned its own dot into "Untitled conversation", so the user could not find it to tick it again (a regression); the default share title followed only ticks that changed a name; the "Not in it" notice now names an untitled conversation, not its summary, a reach past the answer; the §10.7 sentence dropped "that still exists", and sharing.md §6.6 point 1 contradicted point 2; the saved HTML was not checked for the short name. | `ad2168d` (v0.79, sharing.md), `a580bb5`. Left for the owner: the notice's wording. |
+| X02 | V04 (b) | Remove key, Remove connection, the web search key and removing an MCP server keep their order and say when the system's key store kept the key; it goes at a later cleanup. | Problems: a finished MCP removal left an earlier locked removal's line on the page, where it read as about the new server; the shared sentence spoke of unlocking on Windows, whose Credential Manager has no lock; D2 §2.3 said unlocking deletes the key, though it goes at the next cleanup; a delete given up after the 30-second wait was not mentioned. | `0054342`, `825f5db` (design). Left: no page test for Remove connection's line (`ModelKeyTests` asserts its `KeyLeft`); the Windows wording has not run on Windows. |
+| X03 | Question 28 / W03 | The card keeps the 4,000-character cut, never half a character, with a note that gives the whole length; “复制参数” (Copy arguments) on every third-party card copies the whole formatted arguments. Requirements v0.77, architecture §15.7, mcp.md M16. | Problems: the note was written once in Application, so it did not follow a language switch and named a button no longer on screen; the 取网页 (fetch_page) card lays out a long address whole, the same defect; requirements item 3 and §15.7 left out "never half a character", which v0.77's history entry and M16 say; one assertion could not fail; "exact" shows escapes. | `c4b38ca` (the cut moves to Desktop's `ApprovalCard`), `63430a6` (requirements and architecture wording). For the owner: the fetch_page card and "exact". |
+| X04 | Question 24 (b) | v0.70's entry marked agreed. Search by meaning offers only embedding models on a Chat Completions or Responses connection; the model form does not enable the embedding kind on Messages, with a tooltip; a stored choice on Messages is shown marked and not rewritten. | Problems: the withdrawal of a statement waiting for consent, once its model's connection speaks Messages, had no test that failed without it; Settings can still leave an embedding model on Messages without a word (the form of a saved one, or a sibling carried along by its connection); the design pointed at a past moment with no date; one screenshot showed a stale "ready" line; requirements-diff still listed question 24 (b) as waiting. | `9b2e7fc` (test, screenshots), `f7f964c` (design); requirements-diff in this report. For the owner: the Settings gap. |
+| X05 | V05 (A) (i) | The request again with more room goes only to a server on this computer (`ServiceAddress.IsOnThisMachine`); a service elsewhere is as before V05. | Sound. Nits: the design row names titles and names only, where every request with a fixed limit is withheld, and its next sentence's "This" now seems to point at the new sentence; a loopback gateway to a paid service still gets the retry, and a free server on another machine of the LAN does not, as option (i)'s words say; only the title path has a test. | None. |
+| X06 | V05 (B) (iii) | A request sent again only for room gives way to the user: user work for the same service cancels it once queued, and it is not sent while such work runs or waits. The work ends with the first request's reason. | Problems: architecture §6 still said running recommendations and link suggestions are not interrupted; "same service" compares spelling (`localhost` against `127.0.0.1`); what is built is wider than "a waiting question"; the design row's wording; the not-sent path had no test. | `2da3124` (test; comments), `2e389c9` (architecture §6), `d0c2e83` (design). Spelling not changed: the request sent again and the user work carry the same saved model for background work, so the strings match (a probe confirmed it). Left: the run going on after its approval has no test of its own. For the owner to know: the wider scope. |
+| X07 | U29 | A quote or note cut at its limit ends with a line saying so, within the limit, in the interface language at keeping; the model gets it with the quote. Nothing stored changes shape. | Sound. Nits: the panel's note field cuts a pasted note at 2,000 by its own limit, without the line (the panel says the note is full); a cut note leaves room to type after the line; the English line, a surrogate pair at the cut and a picture's text over the limit were probed, not committed. | None. |
+| X08 | U17 | No allowance line on a request after every tool was withdrawn; no empty note is added. | Sound. Nits: the row's commit cell was not in the form of the other rows; "on a first request" in the comment and in L2 describes a case that cannot happen. | The commit cell, in this report. |
+| X09 | U15 | The longest link a flowchart may draw is length 3. | Problems: charts.md §4, the row and the message of `8420db5` gave `----` as length 3; it is 2, and `-----` is 3; no test pinned a link without an arrowhead; an older answer whose flowchart has a link of length 4 or 5 now shows as text, unreported. | `c16aaa4` (design), `bbb782f` (test). The older answers are named in the row. |
+| X10 | W01 | The clear link's hint names "the window named above"; the share format stays. | Sound. Nit: with an application but no window title, "the window named above" names none, as "this window" did before. | None. |
+| X11 | W09 | Requirements v0.78: chapter 11 gains "Smaller additions acceptance", 19 rows over the seven items of §10.6, each checked against the code. | Problems: four rows did not match the code: the statistics period, the number of names, the sound for two answers "together", and the right-click menu while conversations are selected. | `0f3674a` (v0.80), `6cd73e8` (comments). Left for the owner: two tooltips say "2–3 names". |
+| X12 | V15, V13, W06 (c), question 34's marks | D-052 and R8 accept the cache miss of a Claude run's last request; testing.md records the first matching-summaries search as a known case; W06 (c) is recorded; question 34 is marked agreed. | Problems: the accepted request still carried cache marks, so it wrote the messages again at up to twice the input price, more than "uncached"; the tools are read from the cache only when long enough; an ambiguous citation of §10.4.4; the known case is the first search in each workspace, also after a restore or erase, and its figure left out the compile; the message of `33f45f5` dates question 34 to 2026-12-11. | `17e391e` (a request with `none` marks only the instructions, with a test), `a63d403` (D-052, R8), `26b2af9` (testing.md). Not put back to the owner: the code change makes the chosen description true and can only lower the cost. The commit message is not rewritten; the row gives the right date, 2026-12-10. |
+
+### Kept as they are
+
+By the owner's answers of 2026-12-11, with a row each in fixes-4.md: W02's two trade-offs (allowed values that do not fit, and examples); V05 (b), asking a local server not to reason; V06, a sentence parted by a page break, left for a unit of its own; V07 (b), no migration for older continuations; V11, titles of emoji only; V01's date, 2026-12-10; U03, a recap after a join; U07, environment values in a third-party tool's results; the looks of W01, W02 and W04. "↻" keeps hiding when zoomed out (question 24 (b)). V14, the 220 roots speed case, is Mac Claude's: it is recorded again at a quiet `scripts/perf.sh record`, not on this branch.
+
+### For the owner
+
+Each is set out with its options in [requirements-diff.md](requirements-diff.md), "Open choices".
+
+- **X01:** the "Not in it" line names a left-out summary by the conversation's name as it leaves, so two untitled ones read the same.
+- **X01, a share of structure only:** the rule applies there too, as planned. If the answer meant shares with content only, one condition goes.
+- **X03:** the 取网页 (fetch_page) card shows a long address whole, which can freeze the window; and "exact" copies show escapes.
+- **X04:** Settings can still leave an embedding model on a Messages connection, without a word.
+- **X06:** what is built is wider than "a waiting question": any user work for that server gives way to it.
+- **X11:** the tooltips of 建议名称 (Suggest names) and 换一批 say "2–3 names"; up to three are offered.
+- **To know, nothing to choose:** X09 draws an older answer's link of length 4 or 5 as text now; X12's code change was made without asking, since it only lowers the cost; X05 tells "this computer" by a loopback address.
+- **Look:** these were drawn by their tests and are not committed: X01's dialog (Chinese dark, English light), X03's card and X04's picker and model form (both languages, light and dark), and X10's box with its link (both languages, light; the hint is a tooltip, so it is not in the picture). To draw them again:
+
+```
+MINDWEAVE_SCREENSHOT_DIR=$HOME/Desktop/fix-shots-4 MSBUILDDISABLENODEREUSE=1 dotnet test tests/Mindweave.Desktop.Tests -m:4 --filter "FullyQualifiedName~ShareContentGalleryTests|FullyQualifiedName~McpUiTests|FullyQualifiedName~MeaningSearchUiTests|FullyQualifiedName~OutsideQuoteUiTests"
+```
+
+- **Windows:** the owner said Windows testing can be done now. For the Windows tester, by this branch's SHA through the mailbox: the box's clear link and its hint (W01, X10); the approval card's copy, whose length counts `\r\n` there (X03); a key removal with Credential Manager refusing the delete (X02).
+
+### How to try
+
+In `mindweave.worktrees/fix-findings`, as for round 1:
+
+```
+scripts/daily.sh trial task/fix-findings --rebuild
+```
+
+### Held
+
+Nothing new. V14 stays off this branch (above). Questions 29 to 52 and 56 still have nothing for this branch.
+
+### Not verified
+
+- **The full suite** has not run on round 4. Every run was a filtered run (fixes-4.md lists them per unit). The full suite runs later, alone on this Mac.
+- **Windows hardware**: nothing of this branch ran on Windows; the items above go to the Windows tester.
+- **CI**: the branch is not pushed, so no workflow has run.
+- **The app itself**: no unit was tried in the running app; the looks were drawn by tests only, and the owner has not seen round 4's.
+- **Real services**: no paid service was called. V15's cache miss and its cost rest on Anthropic's documentation, not on a real call. X06 ran against a stand-in that answers in parallel, so the tests show the cancellation, not that a server running one request at a time lets the answer through sooner.
+- **The owner's data**: no migration and no stored name changed. X07 writes its line into the text of a quote it cuts, a form every quote already has. An older answer's flowchart with a link longer than 3 now shows as text (X09).

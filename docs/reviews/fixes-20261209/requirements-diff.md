@@ -1,17 +1,17 @@
 # For the owner: what this branch changes in the requirements, the architecture and the decisions
 
-Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 3) to `docs/requirements.md` (v0.59 to v0.75), `docs/architecture.md` and `docs/design/decisions.md`. Grouped by question of the list of 2026-12-09. Each change is given as the sentence before and after; a new sentence has no "before". The revision history (§14) gains one entry per version and is not repeated here.
+Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 4) to `docs/requirements.md` (v0.59 to v0.80), `docs/architecture.md` and `docs/design/decisions.md`. Grouped by question of the list of 2026-12-09. Each change is given as the sentence before and after; a new sentence has no "before". The revision history (§14) gains one entry per version and is not repeated here.
 
-**Agreed** means the owner answered: questions 16, 20, 22 to 28 and 55 on 2026-12-11; 13, 18 (b, narrowed) and 34 on 2026-12-10 ("Keep them all"); 7 (a), for health finding P2-3, on 2026-12-10. **Waits for your yes** is only question 24 (b), the last group. Proposal v0.61 (question 16 (a)) was reverted and is not here.
+Every change here is agreed; none waits for a yes. The owner answered questions 16, 20, 22 to 28 and 55 on 2026-12-11; 13, 18 (b, narrowed) and 34 on 2026-12-10 ("Keep them all"); 7 (a), for health finding P2-3, on 2026-12-10; and, after round 3, on 2026-12-11, question 24 (b), question 28 in the owner's own words, and the recommendations of every other open choice. Round 4's changes are in their own part, after rounds 1 to 3. Proposal v0.61 (question 16 (a)) was reverted and is not here.
 
-## Agreed
+## Agreed in rounds 1 to 3
 
 ### Question 13: a share leaves out a summary written with an unticked branch (v0.60, `36d8bab`)
 
 - §10.7, the "Summary" row of what a share holds. Before: "The current version; history versions and candidates are left out". After: adds "A version written with branches (§10.10.6) is left out while any of those branches that still exists is unticked; the conversation then has the mark that one exists, as without content."
 - §10.7, what a share keeps. Before: "a summary link between two shared conversations, with its note only when content is included." After: "… only when content is included and both summaries are in the share."
 - §10.7, the dialog. New: "With content, it also names each conversation whose summary is left out."
-- Note: its history entry still says "(proposal)", written before your answer.
+- Its history entry said "(proposal)"; marked agreed in `907744d`. The open part of the question, the conversation's name, is in round 4 (U05).
 
 ### Question 16 (b): a picture keeps the window in front, and the box can clear it (v0.63, `7343687`)
 
@@ -21,7 +21,7 @@ Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 3) to `doc
 
 - §10.4.4 item 3. New: "When the time limit is reached while the model is still writing a reply before the last one, and that reply has more than a short line of text (about 100 tokens), the text is the start of the answer: the answer ends as “已停止” (Stopped) with the reason stated, and no last request is sent … A reply with a short line or less goes to the last request as above: the line may be one written before a tool call, … and it stays in the answer."
 - Architecture §15.5 item 4. New: the same rule, pointing to `agent-loop.md` §1.2.
-- Note: its history entry still says "(proposal)", written before your answer.
+- Its history entry said "(proposal)"; marked agreed in `907744d`.
 
 ### Question 20 (b): an older recap's open questions say they may have been answered (v0.66, `8dd14a3`)
 
@@ -55,7 +55,7 @@ Branch `task/fix-findings`, every change since `def1c0e` (rounds 1 to 3) to `doc
 
 ### Question 28 (a): no change
 
-W03 is blocked (an approval card with every argument freezes on one long run); the documents still say 4,000 characters. See "Open choices" below.
+W03 was blocked (an approval card with every argument freezes on one long run). The owner's answer of 2026-12-11 replaced (a); its changes are in round 4.
 
 ### Question 55 (a): the output limit's note mentions reasoning (v0.73, `e8369f2`)
 
@@ -69,11 +69,11 @@ W03 is blocked (an approval card with every argument freezes on one long run); t
 ### Question 34 (a): CI checks the performance classes only (`311221c`)
 
 - Decisions D-051. New item: "the hosted CI runners change hardware from run to run, so no baseline is recorded for them. CI checks the classes only, and the 25% comparison runs on the development Mac."
-- Note: the item still says "proposed and not yet answered", written before your answer, and it went in with code (U38's follow-up), not in a commit of its own.
+- The item said "proposed and not yet answered"; marked agreed in `907744d`. It went in with code (U38's follow-up), not in a commit of its own.
 
-## Waits for your yes: question 24 (b) (v0.70, `4eb10eb` and `b727039`)
+### Question 24 (b): seven requirement and four architecture sentences take what is built (v0.70, `4eb10eb` and `b727039`; agreed 2026-12-11, marked in `ec15abe`)
 
-Seven requirement sentences and four architecture sentences take what is built. Nothing in the code changes with them.
+Until the owner's yes of 2026-12-11 this group waited apart. Nothing in the code changed with the sentences; X04 then made Settings follow §10.11.3 item 1.
 
 - §6.2 item 2. Before: “创建分支会话” (Create branch conversation). After: “创建分支” (Create branch), the button's words.
 - §6.4 item 1. Before: “总结当前会话” (Summarize current conversation). After: “总结此会话” (Summarize this conversation).
@@ -87,46 +87,85 @@ Seven requirement sentences and four architecture sentences take what is built. 
 - Architecture §15 opening. Before: "the five phases". After: "the six phases".
 - Architecture §7.3. Before: "at start-up, items that no connection, search setting, MCP server or unfinished task refers to are deleted". After: "items that this data folder once referred to and that no connection, … refers to now are deleted … An item that another data folder of the same channel refers to is never deleted this way (requirements §10.8)."
 
-To know before you answer:
+Notes:
 
-- **§10.11.3 item 1 is not enforced yet.** Settings still offer an embedding model on a Messages connection; only the request fails when it is used. A small code follow-up is not built: offer only models on a Chat Completions or Responses connection in the picker. Recommended, if you take the sentence.
-- **"↻" hides when zoomed out.** That is how the network draws it now; if you want it always visible, the sentence and the code change together.
-- **Two design lines already follow this text** (`4fa7a87`): `session-network.md` §4.2 ("↻" after the label) and `ask-anywhere.md` "The setting" (the protocol sentence, outside the five agreed design passages). A "no" changes them too.
-- The subject of `4eb10eb` does not say it waits; its body and the v0.70 history entry do.
+- **§10.11.3 item 1 holds in Settings since X04** (round 4): the picker for search by meaning offers only embedding models on a Chat Completions or Responses connection, and the model form does not enable the embedding kind on Messages. A stored choice on Messages is shown marked, not rewritten. Settings can still leave one there another way: see "Open choices".
+- **"↻" hides when zoomed out**, as built; the owner kept it.
+- **Two design lines follow this text** (`4fa7a87`): `session-network.md` §4.2 and `ask-anywhere.md` "The setting".
+- The subject of `4eb10eb` does not say it waited; its body and the v0.70 history entry did, and `ec15abe` marks the entry agreed.
+
+## Round 4: agreed by the owner, 2026-12-11
+
+Built for the owner's answers given after round 3 (plan-4.md, fixes-4.md). Every commit says "agreed by the owner, 2026-12-11 (<item>)".
+
+### U05, the open part of question 13: the name of a conversation whose summary stays home (v0.76 `792f548`, v0.79 `ad2168d`)
+
+- §10.7, structure-only share. New, after "A conversation with a summary carries the name the Mindweave page shows for it.": "A summary written with branches is left out while one of those branches that still exists is unticked (v0.60). The conversation then carries its own title, or “未命名会话” (Untitled conversation), in a share with content and in a structure-only share alike, because the summary's name was written from those branches too (v0.76)."
+- v0.79 only reworded v0.76's sentence: it said the summary is left out when its branches "are not all ticked", which dropped "that still exists". No rule changed. `sharing.md` S6 and §6.6 points 1 and 2 say the same.
+
+### Question 28: long approval arguments are cut on the card and copied whole (v0.77 `08c7785`, wording `63430a6`)
+
+- §10.4.6 "Calls with side effects" item 3. New, after "… and offers “允许” (Allow) and “拒绝” (Deny).": "Past 4,000 characters the card shows the start of the arguments, never half a character, with a note that says they are cut there and how long they are; “复制参数” (Copy arguments), on every third-party card, copies the whole formatted arguments, every key and value the server gets (v0.77)."
+- Architecture §15.7. Before: "The approval card shows the server, the tool and the arguments (long arguments are cut at 4,000 characters and can be scrolled); …". After: "… (long arguments can be scrolled; past 4,000 characters the card shows their start, never half a character, with a note that they are cut and how long they are, and “复制参数” (Copy arguments) copies them whole; the whole text is kept with the card, in memory only); …".
+- `63430a6` added "never half a character" and "every key and value the server gets" to both, as v0.77's history entry and `mcp.md` M16 already said; no new version.
+
+### Question 24 (b): v0.70 marked agreed (`ec15abe`)
+
+- v0.70's history entry. Before: "(for the owner's yes, question 24 b)". After: "(agreed by the owner, 2026-12-11, question 24 b)". No rule changed; the four architecture sentences carry no mark in the text, and the commit message says they are agreed.
+
+### W09: acceptance rows for §10.6 (v0.78 `d321731`, v0.80 `0f3674a`)
+
+- Chapter 11. New heading, after the interface language's table: "Smaller additions acceptance (v0.27, §10.6; not part of the first-release bar):". New rows, all checked against the code:
+
+| Scenario | Observable expected result |
+| --- | --- |
+| Ask, open another conversation of the same workspace, and type in its input box while the answer finishes | The first conversation has a new-answer dot in the sidebar; a notice names it; the typed text goes on into the input box, and pressing the notice's × leaves the focus there |
+| Click that notice | The conversation opens, and the notice goes |
+| Ask, then switch to another workspace before the answer finishes | The workspace picker marks the first workspace; a notice names it, and clicking it switches there, opening the conversation when it is the only one with a new answer |
+| Turn off “当前工作区内也弹出提示” (Also notify in the current workspace) in Settings › Notifications and suggestions, then let an answer finish in a conversation not on screen | No notice appears; the sidebar still marks the conversation; answers in other workspaces still bring notices |
+| Turn on “新回答提示音” (Play a sound for new answers), then let an answer finish out of sight | The system's alert sound plays as its notice appears; with the setting off, the default, no sound plays |
+| Open Settings › Usage statistics and switch between “全部工作区” (All workspaces) and “当前工作区” (Current workspace), and between “按日” (By day) and “按月” (By month) | The figures count every workspace, then only the current one. Tokens, requests and tool calls cover the last 30 days or the last 12 months; tokens and requests are also given by model and by purpose. The activity counts are plain counts of what the scope holds, whatever the period, and its active days are counted over all time and over the last 30 days; the usage calendar shows the last year either way. Nothing rates learning |
+| A service returns no usage for a request | That request is counted apart, as one with no usage returned; no tokens are estimated for it |
+| Enter input and output prices for a model | An approximate cost appears for that model and in the total, marked as an estimate; a model without prices shows no cost |
+| Restore a backup from Settings › Data and storage › Backups while an answer is being written | The app asks before stopping it; drafts are saved; every workspace goes back to the backup's moment; a “恢复前” (Before restore) backup of the data from before is in the list |
+| Restore that “恢复前” (Before restore) backup | The data from before the first restore is back |
+| Delete a backup from the list | One confirmation says what is freed and that it cannot be undone; the backup leaves the list |
+| Rename a workspace and press “建议名称” (Suggest names) | Up to three names are offered, made from its conversations' titles (an untitled one by the start of its first question), its summaries' names and its current name; none is the current name. The first is shown after the text in the box: Tab fills it in, and Tab again gives the next; “更多建议” (More suggestions) shows them all. Nothing is renamed until the user picks one and saves it |
+| With “自动准备工作区名称建议” (Prepare workspace name suggestions automatically) on, the default, let three conversations get titles, wait, then rename the workspace | Names are shown at once, without a request |
+| While names are being prepared in the background, ask in two conversations | Both answers start at once; the names wait |
+| Turn “自动准备工作区名称建议” (Prepare workspace name suggestions automatically) off | No names are prepared in the background; “建议名称” (Suggest names) still works |
+| In Settings › Appearance choose “浅色” (Light), then “深色” (Dark), then “跟随系统” (Follow system) | The window changes at once each time, without a restart; following the system, the default, it changes when the system's mode does |
+| Right-click a conversation in the sidebar, with none selected and “选择” (Select) off | A menu of its actions opens, “打开” (Open) first; each acts on that conversation, whether or not it is the open one |
+| Double-click a conversation in the sidebar | The first click opens it; then its title becomes an edit box with the text selected, as “改名” (Rename) in its menu does; Enter or leaving the box saves, Esc cancels |
+| Select conversations, or turn on “选择” (Select), then right-click or double-click one | No menu opens and no rename starts |
+
+- v0.80 corrected four of v0.78's rows before they were shown to you. Sound row, before: "let two answers finish out of sight together | One sound plays"; after, as above. Statistics row, before: "The figures count every workspace, then only the current one, over the last 30 days or the last 12 months; … activity and tool calls are plain counts"; after, as above. Names row, before: "Two or three names are offered"; after: "Up to three", and how they are shown. Right-click: the row now names the selection exception, merged into the last row.
+
+### V05 (B) (iii): a request sent again only for room gives way to the user (`2e389c9`)
+
+- Architecture §6. Before: "… while a user request is waiting, no new recommendation or suggestion task starts, and ones already running are not interrupted." After, new sentences after it: "One request is the exception, for titles, names and recaps too. When a reasoning model on a server on this computer spends a request's whole output limit on reasoning, the app's own request is sent again with more room. That second request gives way to the user: user work for that server cancels it once queued, and it is not sent while such work runs or waits. The task then ends with the first request's reason (reasoning-and-status.md §1)."
+
+### V15: the cache of a Claude run's last request (`dc54da1`, `a63d403`)
+
+- D-049, "R8 stays". New at its end: "(Closed in D-052, 2026-12-11: the messages miss the cache, and the miss is accepted.)"
+- D-052, "R8 changes on the Messages protocol only". Before: "Because the tools stay at the start of the request, the cache the run's earlier requests built holds; this settles the cache point D-049 left to prompt caching step 3." After: "Because the tools stay at the start of the request, the tools and system text the run's earlier requests cached are read from the cache when they are the tools the request before offered and that start is long enough to cache (a provider's least cacheable start; the instructions alone are shorter). The conversation and the run's results are not: the service drops the messages cache when `tool_choice` changes (corrected 2026-12-11, below)."
+- D-052. New dated item: "2026-12-11, agreed by the owner (V15 …): the last request's messages miss the cache, and the miss is accepted. Anthropic's prompt caching documentation (read 2026-12-11) says a change of `tool_choice` drops the messages cache and keeps the tools and system caches. The last request of a Claude run turns `auto` into `none`, so it sends the conversation and the run's results uncached; this entry first said the run's cache held. Such a request marks only the instructions for the cache, not the messages: a mark there would write them again at the writing price (about twice the input price for the default hour, 1.25 times for five minutes), and only a further request with `none`, after a reply with no answer, would read them. Keeping `tool_choice: auto` on that request, with the instruction alone, would keep the cache but offer tools, against requirements §10.4.4, how a run proceeds, item 3. So R8 stays and the miss is accepted: one uncached request in a run that reaches a limit, or after every tool was withdrawn. This closes the cache point D-049 left to prompt caching step 3. Not checked on a real call."
+- `runs-and-tools.md` R8's reason says the same. The sentence on cache marks follows a code change made after review (`17e391e`): the request marks only the instructions, so the miss costs what an uncached request costs, as the choice was described to you.
 
 ## Open choices
 
-None of these is built beyond what its row says. Round 3's are in [README.md](README.md), "Round 3"; round 2's in fixes-2.md; round 1's in fixes.md.
+What round 4's building and review found for you. Every choice listed before round 4 is answered; what was kept is in fixes-4.md, "Kept as they are". V14 (the 220 roots speed case) is Mac Claude's, not yours. None of these is built beyond what its row in fixes-4.md says.
 
-### From round 3
+- **X01, the "Not in it" line.** With content, the dialog names each conversation whose summary stays home. It names it as it leaves, so an untitled one reads “未命名会话” (Untitled conversation), and two such read the same. The line never leaves your app. Options: (a) as built, matching the dots and the file; (b) the summary's short name, which leaks nothing there but names nothing on the canvas; (c) both, e.g. 未命名会话（火车全程）. Recommended: (c).
+- **X01, a share of structure only.** The rule applies there too, since the summary's short name left such a share as well. If your answer meant shares with content only, one condition goes. Recommended: keep both.
+- **X03, the 取网页 (fetch_page) card.** It shows a model-written address whole, with no cut and no scroll; one of about 65,000 characters could freeze the window about 2 s (scaled, not measured), and the step's title is the same. §10.4.5 says the card "shows the full URL". Options: (a) fetch_page refuses an address longer than a limit such as 4,000 characters, before any card, with the reason to the model, and the step's title is cut at that limit; (b) the card cuts a long address as it cuts arguments, with "Copy address"; (c) leave it. Recommended: (a). A requirement changes with (a) or (b).
+- **X03, "exact".** The copy is the card's formatted JSON: an emoji comes out as two escapes, and quotes, backslashes and control characters are escaped. Parsed, it equals what the server gets; pasted to read, it shows escapes. The note's length counts this text, and on Windows its line breaks are `\r\n`. Options: (a) keep; (b) show and copy characters past U+FFFF as themselves. Recommended: (a).
+- **X04, an embedding model left on a Messages connection.** Settings can still do it without a word: the form of a saved embedding model lets its protocol be set to Messages, and a chat model's form that switches a shared connection to Messages carries a sibling embedding model along. The model is then no longer offered for search by meaning. Options: (a) the protocol picker does not enable Messages while the connection holds an embedding model, with a tooltip saying why; (b) the save goes through and its status line says that model can no longer be used for search by meaning; (c) leave it. Recommended: (a).
+- **X06, what gives way.** Your words were "a waiting question cancels a retry". What is built is wider: any user work for that server cancels it or keeps it from being sent: a summary, a recommendation, link suggestion or workspace name you asked for, and a run going on after its approval; also a question whose own model is elsewhere when its model for background work is on that server. Options: keep, or narrow it to questions. Recommended: keep; your work comes first.
+- **X11, two tooltips.** “建议名称” (Suggest names) and “换一批” say the model offers "2–3" names; up to three are offered, and one is a valid result. Recommended: say "up to three" (UI text, both languages).
 
-- **W03, the approval card (question 28).** Showing every argument freezes the window on one long unbroken run, such as a file sent as base64. Options: (a) give long runs break points for display only, and copy the arguments without them; (b) a text view that lays out only what is on screen; (c) refuse approval past a size. Recommended: (a), which keeps your answer and is the smallest change.
-- **W06, search by meaning's threshold (question 54).** No ratio to the top hit keeps every relevant hit and also trims a question about nothing: that needs at most 0.67 and more than 0.91 at once. A fixed score fails too. Options: (a) a ratio near 0.67, which only trims the tail of real questions; (b) 0.92, which empties questions about nothing but drops 7 of 26 relevant hits; (c) keep 8 hits. Recommended: (c) for now; the answer treats the hits as material and can ignore weak ones.
-- **W09, §10.6 has no acceptance.** Answer 25 did not cover it. Options: write rows for §10.6, or leave it. No recommendation.
-- **W01, a picture shared with its window.** It travels as text from that application, so the reader sees a text quote, not a picture. Making it a picture changes the shared file's format. Also the box's hint, "The rectangle may not be over this window.", could read "the window named above". Recommended: the wording change; leave the format until sharing changes for another reason.
-- **W02's trade-offs.** A tool whose allowed values do not fit the 1,000 characters is offered without the list (the server still checks), and examples no longer reach the model. Recommended: keep.
-- **The "proposal" marks.** v0.60 and v0.62 and D-051's item still say proposal or not yet answered, though you kept them on 2026-12-10. Recommended: one documents commit that marks them agreed.
+To know, nothing to choose:
 
-### From round 2
-
-- **V04, removing a key when the key store is locked.** It now says "Key removed." and leaves the item for the next cleanup. Options: (a) keep, and propose that a removal does not prompt (architecture §7.3); (b) keep the order and say when the key store did not delete the key; (c) undo part of the change. Recommended: (b).
-- **V05 (A), who gets a retry with more room.** A reasoning model cut off on a title is asked once more with more room, also on paid remote services. Options: (i) only servers on this computer; (ii) every service, hidden reasoning included; (iii) as now. Recommended: (i), so no paid request is added unstated.
-- **V05 (B), the wait.** On LM Studio and Ollama the next answer can wait 40 to 109 s behind a title's retry. Options: (i) keep; (ii) a retry asks for at most four times the first; (iii) a waiting question cancels a retry sent only for room. Recommended: (iii); your question comes first.
-- **V05 (b), asking a local server not to reason.** llama.cpp obeys it; LM Studio and Ollama ignore it harmlessly. Keep or drop. Recommended: keep.
-- **V06, a sentence parted by a page break in a PDF.** Joining across pages needs page headers, footers and numbers recognized first. Recommended: leave it, as a unit of its own later.
-- **V07, continuations made by older builds.** They do not carry their parent's quote. Options: (a) a migration, tried first on a copy; (b) leave them. Recommended: (b), unless a trial shows your data has such continuations.
-- **V11, titles of emoji only.** A fetched page titled only with emoji (or `Ⅻ`, `①`) now shows its host. Keeping them needs a rule for which symbols count. Recommended: leave it.
-- **V13, the first search after a start.** It still takes about 165 to 210 ms on 1,000 summaries. Options: record it as a known case, or fill the cache when a workspace opens. Recommended: record it.
-- **V14, the 220 roots speed case.** Its baseline still allows the old speed. Recommended: record it again at a quiet `scripts/perf.sh record`.
-- **V15, the cache of a Claude run's last request.** Changing `tool_choice` drops the cache, so that request is sent uncached; D-052 and `runs-and-tools.md` R8 claim more. Options: accept the miss and correct both; or keep `tool_choice: auto` on Messages, which changes §10.4.4 item 3. Recommended: accept and correct. Not checked on a real call.
-- **V01's date.** The format agreement (question 7 (a)) is dated 2026-12-10, as your answer list records it; the round's task said 2026-12-09. Recommended: keep 2026-12-10.
-
-### From round 1's review
-
-- **U03, a recap that covers a question it never read.** After a join it is kept and shown as older. Options: keep, or drop it. Recommended: keep.
-- **U07, environment values in a third-party tool's results.** Every value of 8 or more characters is removed, secret or not, so a path or a region reaches the model as `[redacted]`. Options: keep, or mark each variable secret or not (changes M3 and §10.4.6). Recommended: keep until a real server needs such a value.
-- **U15, the longest link a flowchart may draw.** It is 5; 3, the range Mermaid documents, brings the worst case from about 0.6 to 0.9 s down to 0.35 to 0.55 s. Recommended: 3.
-- **U17, the rounds line.** The request after every tool was withdrawn still tells the model how many tool rounds are left, though it offers none. Recommended: drop the line there.
-- **U29, telling the model a quote was cut.** Options: a mark stored with the quote (changes what is stored), or a line written into the quote's text, which the user sees too. No firm recommendation; the line needs no stored change.
-- **U05, the name of a conversation whose summary stays home (the open part of question 13).** The name still comes from that summary, so it can describe the unticked branch. Recommended: use the conversation's own title, or "Untitled conversation", while the summary stays home.
-- U30's choice (Send with no model) is settled by question 22 (a).
+- **X09:** an older answer whose flowchart has a link of length 4 or 5 now shows as text with "Not drawn: the diagram is too large.", since charts are read again from the message text.
+- **X12:** the code change that makes a last request mark only the instructions was made without asking: it makes the described choice true and can only lower the cost.
+- **X05:** "this computer" is a loopback address. A local gateway to a paid service at 127.0.0.1 still gets the second request; a free server on another machine of your network does not.
