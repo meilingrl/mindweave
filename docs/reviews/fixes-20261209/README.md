@@ -1,6 +1,6 @@
 # Fixes after the compute day: the batch report, 2026-12-09 to 2026-12-11
 
-Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
+Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7a90`, plus the test tuning). It was made for the owner's answer to question 1 of 2026-12-09: "Fix all the problems found so far, as far as possible." Every unit was reviewed by an independent reader, and every problem the review found was followed up on this branch. Round 1 (41 units, U01 to U41) is reported first; round 2 (15 units, V01 to V15), built after `main` 0.9.1 was merged in, is in [Round 2](#round-2); round 3 (10 units, W01 to W10), built for the owner's answers of 2026-12-11, is in [Round 3](#round-3) at the end. Nothing here is merged into `main`. STATUS.md, `docs/changes.md` and the version are not changed.
 
 | File | Holds |
 | --- | --- |
@@ -9,6 +9,9 @@ Branch `task/fix-findings`, from `task/test-tuning` at `def1c0e` (0.9.0 at `0bb7
 | This file | The outcome, the review's verdicts, the owner's open choices, and what was not verified |
 | [plan-2.md](plan-2.md) | Round 2's plan: sources, rules, the 15 units, and what was held and why |
 | [fixes-2.md](fixes-2.md) | Round 2: one row per unit, in the form of fixes.md |
+| [plan-3.md](plan-3.md) | Round 3's plan: the owner's answers, the 10 units, and what was held and why |
+| [fixes-3.md](fixes-3.md) | Round 3: one row per unit, in the form of fixes.md |
+| [requirements-diff.md](requirements-diff.md) | For the owner: every change to the requirements, the architecture and the decisions on this branch, as before and after, and the choices still open from all three rounds |
 
 ## Result
 
@@ -223,3 +226,64 @@ For the dispatcher, when `task/unverified-sweep` merges: its share and summary-t
 - **Real services**: no paid service was called. V05 was probed on three local servers with the title request only; compression, digests and the other background requests were not run on a real server, and the remote side of (a) was not run at all. V15's cache claim rests on documentation.
 - **The owner's data**: no migration and no stored value rewritten. New PDF attachments store their text under `pdfpig/2`; older ones keep `pdfpig/1` and their text. Continuations made by older builds are not repaired (V07).
 - **Speed numbers** (V12 to V14) are from this Mac in Release, load mostly under 4 (V13's first runs up to 9.7).
+
+## Round 3
+
+Planned on 2026-12-11 in [plan-3.md](plan-3.md) (`3025cf4`), on this branch at `ff9feb4`, for the owner's answers of 2026-12-11 to questions 16, 20, 22 to 28, 54 and 55. Built and reviewed on 2026-12-11. One row per unit is in [fixes-3.md](fixes-3.md); this section is the summary. Every change to the requirements, the architecture and the decisions on this branch, all three rounds, is set out for the owner in [requirements-diff.md](requirements-diff.md), with the choices still open.
+
+### What was planned
+
+10 units, one or two per answer: 2 privacy (W01, W02), 4 behaviour (W03 to W06), 1 text (W07), 3 documents (W08 to W10). W01 first reverts round 1's U14 and U30, which built the other options of questions 16 and 22.
+
+### Result
+
+- **10 units planned, 8 built, 2 blocked.** W03 and W06 stopped at their stop rules; nothing in `src/` or the documents changed for them, and their rows hold the measurements. After the plan's commit: 5 reverts (W01), 14 requirements commits (v0.63 to v0.75, and `b727039` for v0.70; two with the architecture, one with the decisions), 1 design commit (`4fa7a87`), 10 unit commits and 7 follow-up commits after review: 37 commits.
+- **Review:** 8 units reviewed; the blocked W03 and W06 changed nothing to review. 1 sound (W04). 7 with problems; each has one follow-up commit ("Fixes: W<nn>, after review: …"), and where the documents were wrong, a requirements commit of its own before it (v0.71 to v0.75, `b727039`). For every unit with a test, the reviewer ran it on the parent commit and saw it fail for the finding's reason.
+- **Requirements and architecture:** v0.62 to v0.75; v0.61 is reverted. Every commit is marked "agreed by the owner, 2026-12-11 (question N)", except v0.70 with its architecture sentences (`4eb10eb`, `b727039`), which waits for the owner's yes to the diff (question 24 (b)). Design notes changed with their units: ask-anywhere, mcp, model-capabilities, return-and-review, and the five passages of W10 (`4fa7a87`: session-network, sharing, ask-anywhere, runs-and-tools, the design index).
+- **Tests:** W01, W02, W04 and W05 each have a test that fails without the fix; the follow-ups add one per problem they close (W01 presses Return on the focused link; W02's `McpSchemaTests`). W07 to W10 change documents only. All runs were filtered runs on this Mac.
+- **CI state:** the Architecture tests run green for this report (48).
+
+### Units
+
+| Unit | Question | Outcome | Review | Follow-up |
+| --- | --- | --- | --- | --- |
+| W01 | 16 (b), 22 (a) | U14, U30 and the proposal v0.61 are reverted. The box keeps the label of the window in front, and "Clear app and window" (清除应用和窗口) keeps the picture as from the screen; a picture with no application reads as a screen picture everywhere. Requirements v0.63, v0.64. | Problems: Return on the focused clear link kept the window's title, since the box took every Return as "keep", and the test called the command directly; a picture kept with its window travels in a share as text from that application (older than the unit); a pasted screenshot was told to the model as taken of the screen; nits on the left-out line and the hint's wording. The five reverts were checked exact. | `210956d`: Return on a focused button presses it, so the link clears and the note gets the keyboard again, tested by keys; a pasted picture is named as pasted. Left: the share case (a change to the shared file's format, the owner's); the left-out line; the hint's wording (the owner's look). |
+| W02 | 27 (a) | A third-party tool's input schema reaches the model under the server's note, its descriptions and titles cut to 1,000 characters in all; Settings show each tool's inputs, on or off. Requirements v0.65. | Problems: other strings (allowed and default values, examples, comments, the server's own keywords) reached the model uncapped and were never shown (a probe sent 26,903 characters); names were never cut; a repeated key threw, breaking the tool list in Settings and every question once such a tool is on (a regression); definitions showed as top-level inputs; a cut pattern or `$ref` could make a provider refuse the request; the requirements narrowed (a) silently. | `783d19b` (v0.71), `da68de7`: the schema keeps only what says what to send; one budget of 1,000 characters, values and patterns left out whole, descriptions and titles cut; names over 64 characters go; a repeated key counts once; Settings show every string the model gets; definitions by their own path. Left: a tool whose allowed values do not fit is offered without the list; examples no longer reach the model. |
+| W03 | 28 (a) | Blocked. With every argument shown, one long unbroken run freezes the window on the UI thread (100,000 characters 3.3 s, 200,000 about 13 s; a file sent as base64 is such a run). The card stays at 4,000 characters. | Not reviewed: nothing changed. | Choice for the owner (below). |
+| W04 | 20 (b) | An older recap's open questions stay listed with "May have been answered since" (之后可能已经回答过) on the new exploration page, a branch's entry and the network's details; the new exploration page now reloads when a listed question's conversation changes. Requirements v0.66. | Sound. Nit: "each with the note" is literal only on the new exploration page; the other two places have one note for the list. | None. |
+| W05 | 26 (a) | A question taken back, with its attempts, is not later content of a summary, in the conversation or a covered branch (both queries). Requirements v0.67, with architecture §8. | Problems: requirements §10.10.6 and `return-and-review.md` still stated the old rule; one comment line too long. Both tests were red on the parent, each for its own query. | `4b45590` (v0.72), `7ec542e`. |
+| W06 | 54 (a) | Blocked. On a local embedding model (`qwen3-embedding:0.6b`, no paid call), keeping every relevant hit needs a ratio of at most 0.671 to the top, and leaving a question about nothing only its top needs more than 0.914. No ratio does both. | Not reviewed: nothing changed. | Choice for the owner (below). |
+| W07 | 55 (a) | No code change: the info icon's hover note beside the output limit already says a reasoning model's thinking counts toward it. | Problems: requirements §9.6, `model-capabilities.md` and D-029 still described the visible one-line note removed on 2026-12-06; the row said "under the field". | `e8369f2` (v0.73, with D-029 and `model-capabilities.md`), `6e4fe2a`. Left: the warning shows only on hover; the failure's hint points the right way. |
+| W08 | 23 (a) | The §10.4.1 principle "Say clearly what was sent" reworded to its detailed rules. Requirements v0.68. | Problems: it said a note below the answer states every way an attachment went, which neither §10.4.3 nor the app does; it cited sections that do not hold the failed step's service; it left out where the question itself went; one clause was long and unclear. | `3915a9e` (v0.74), `fcac480`. |
+| W09 | 25 (b) | Chapter 11's last table split under one heading per section; a sentence points to the acceptance of §10.8 and §10.10 in their design files. Requirements v0.69. | Problems: the pointer missed the acceptance list of erasing all data (§2.4.1 of `diagnostics-and-upkeep.md`); curly quotes; §10.6 still has no acceptance anywhere, which answer 25 does not cover. The 49 rows were checked unchanged. | `b730857` (v0.75), `6c67a73`. §10.6 is the owner's (below). |
+| W10 | 24 (b) | The ten requirement and architecture sentences in one commit for the owner's yes (v0.70, `4eb10eb`); the five design passages directly (`4fa7a87`). | Problems: the row's proposed rewording of §10.4.4 item 1 was wrong; §10.11.3 item 1 states a rule Settings do not enforce; the subject of `4eb10eb` does not say it waits; `4fa7a87` already follows pending text in two places; the new §9.5 sentence was not grammatical; the §7.1 marker. | `b727039` (v0.70 marked pending, §9.5 plain, its own marker), `7c49b92`. Left: the subject of `4eb10eb` stays, since rewording it would change every later commit; the dispatcher shows the diff of `4eb10eb` and `b727039` before merging. |
+
+### Choices for the owner that came up
+
+Each is set out with its options in [requirements-diff.md](requirements-diff.md), together with round 1's and round 2's open choices.
+
+- **Question 24 (b):** the diff of v0.70 and its architecture sentences, before merging. With it: §10.11.3 item 1 says an embedding model works only on a Chat Completions or Responses connection, but Settings still offer one on a Messages connection (a code follow-up, not built); a candidate update's "↻" hides with the titles when zoomed out; two design lines of `4fa7a87` follow the pending text.
+- **W03:** how the approval card shows every argument without freezing on a long run.
+- **W06:** the threshold for search by meaning, now that no ratio fits the data.
+- **W09:** whether §10.6 (smaller additions) gets acceptance rows.
+- **W01:** whether a picture kept with its window is shared as a picture (a change to the shared file's format); the hint's wording.
+- **W02:** the two trade-offs in its row (allowed values that do not fit; examples).
+- **Marks in the documents:** v0.60 and v0.62 (questions 13 and 18) and D-051's dated item (question 34) were kept by the owner on 2026-12-10 ("Keep them all"), but their text still says proposal or not yet answered. Marking them agreed is one documents commit, if wanted.
+- **Look:** W01's box with and without the label, W02's tool inputs and W04's three notes were drawn by their tests in Chinese and English, light; not committed. To draw them again:
+
+```
+MINDWEAVE_SCREENSHOT_DIR=$HOME/Desktop/fix-shots-3 MSBUILDDISABLENODEREUSE=1 dotnet test tests/Mindweave.Desktop.Tests -m:4 --filter "FullyQualifiedName~OutsideQuoteUiTests|FullyQualifiedName~McpUiTests|FullyQualifiedName~RecapReturnUiTests"
+```
+
+### Held
+
+Everything plan-3.md held stays held, with its reasons there: round 2's choices and round 1's other choices (both restated in requirements-diff.md), questions 29 to 52 and 56, which have nothing for this branch, and §10.6's acceptance.
+
+### Not verified
+
+- **The full suite** has not run on round 3. Every run was a filtered run (fixes-3.md lists them per unit). The full suite runs later, alone on this Mac.
+- **Windows hardware**: nothing ran on Windows. W01's box and its clear link on Windows go to the Windows tester.
+- **CI**: the branch is not pushed, so no workflow has run.
+- **The app itself**: no unit was tried in the running app; the looks were drawn by tests only, and the owner has not seen them.
+- **Real services**: no paid service was called. W06 ran one local embedding model; whether its numbers hold on the providers' models is not shown.
+- **The owner's data**: no migration and no stored value rewritten. The stored names of a picture with no application are those used since `551a3ed`, so older pictures read the same in either language.
