@@ -7,7 +7,9 @@ namespace Mindweave.Infrastructure.Tests.Share;
 
 /// <summary>
 /// Runs a shared file's own script (the last plain <c>&lt;script&gt;</c>) on a small stand-in for a browser's document, and
-/// says what it put on the page. The stand-in has only what the page uses; a selector it does not know is an error.
+/// says what it put on the page. The stand-in has only what the page uses; a selector it does not know is an error. Its
+/// lists are a browser's, not arrays: an <c>HTMLCollection</c> and a <c>NodeList</c> have no <c>map</c>, and the first no
+/// <c>forEach</c>, so a script that treats them as arrays fails here as it does for a reader.
 /// </summary>
 internal static partial class PageScript
 {
@@ -26,10 +28,16 @@ internal static partial class PageScript
         (() => {
           const camel = s => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
           class Text { constructor(t) { this.textContent = String(t); this.parentElement = null; } }
+          class HTMLCollection {
+            constructor(items) { items.forEach((e, i) => { this[i] = e; }); this.length = items.length; }
+            item(i) { return this[i] ?? null; }
+            *[Symbol.iterator]() { for (let i = 0; i < this.length; i++) yield this[i]; }
+          }
+          class NodeList extends HTMLCollection { forEach(f, that) { for (let i = 0; i < this.length; i++) f.call(that, this[i], i, this); } }
           class Element {
             constructor(tag, html) {
               this.localName = tag; this.tagName = html ? tag.toUpperCase() : tag;
-              this.attributes = new Map(); this.childNodes = []; this.parentElement = null;
+              this.attributes = new Map(); this.nodes = []; this.parentElement = null;
               this.listeners = {}; this.style = {}; this.dataset = {}; this.scrollLeft = 0; this.offsetWidth = 0;
               const names = this.classNames = new Set();
               this.classList = { add: n => names.add(n), remove: n => names.delete(n), contains: n => names.has(n),
@@ -45,17 +53,19 @@ internal static partial class PageScript
             append(...kids) {
               for (const k of kids) {
                 const n = typeof k === "object" ? k : new Text(k);
-                if (n.parentElement) n.parentElement.childNodes.splice(n.parentElement.childNodes.indexOf(n), 1);
-                n.parentElement = this; this.childNodes.push(n);
+                if (n.parentElement) n.parentElement.nodes.splice(n.parentElement.nodes.indexOf(n), 1);
+                n.parentElement = this; this.nodes.push(n);
               }
             }
-            replaceChildren(...kids) { for (const n of this.childNodes) n.parentElement = null; this.childNodes = []; this.append(...kids); }
-            get children() { return this.childNodes.filter(n => n instanceof Element); }
-            get textContent() { return this.childNodes.map(n => n.textContent).join(""); }
+            replaceChildren(...kids) { for (const n of this.nodes) n.parentElement = null; this.nodes = []; this.append(...kids); }
+            get childNodes() { return new NodeList(this.nodes); }
+            get children() { return new HTMLCollection(this.nodes.filter(n => n instanceof Element)); }
+            get textContent() { return this.nodes.map(n => n.textContent).join(""); }
             set textContent(t) { this.replaceChildren(String(t)); }
             focus() {} scrollIntoView() {}
             getBoundingClientRect() { return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }; }
             matches(selector) {
+              if (selector.includes(",")) return selector.split(",").some(s => this.matches(s.trim()));
               const m = /^([\w-]*)((?:\.[\w-]+)*)((?:\[[\w-]+(?:="[^"]*")?\])*)$/.exec(selector);
               if (!m) throw new Error("The stand-in document has no selector " + selector);
               if (m[1] && m[1] !== this.localName) return false;
@@ -67,7 +77,7 @@ internal static partial class PageScript
             querySelectorAll(selector) {
               const found = [], walk = e => { for (const c of e.children) { if (c.matches(selector)) found.push(c); walk(c); } };
               walk(this);
-              return found;
+              return new NodeList(found);
             }
             querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
             closest(selector) { for (let e = this; e; e = e.parentElement) if (e.matches(selector)) return e; return null; }
@@ -85,16 +95,20 @@ internal static partial class PageScript
         })();
         """;
 
-    /// <summary>What a reader sees first: the header, the picture, the outline and, in a share with content, the conversation being read.</summary>
+    /// <summary>
+    /// What a reader sees first: the header, the picture, the outline and, in a share with content, the conversation being
+    /// read with its citation links and branch marks.
+    /// </summary>
     private const string Drawn = """
         (() => {
-          const page = document.getElementById("page"), all = s => page.querySelectorAll(s), text = s => all(s).map(e => e.textContent);
+          const page = document.getElementById("page"), all = s => Array.from(page.querySelectorAll(s)), text = s => all(s).map(e => e.textContent);
           return JSON.stringify({
             title: document.title, theme: document.documentElement.dataset.theme ?? null,
             heading: text("h1"), facts: text("div.facts"),
             dots: all("circle.dot").map(e => e.getAttribute("aria-label")), edges: all("path.edge").map(e => e.getAttribute("class")),
-            outline: text("ul.outline").length ? all("ul.outline")[0].querySelectorAll("span.t").map(e => e.textContent) : [],
+            outline: text("ul.outline").length ? Array.from(all("ul.outline")[0].querySelectorAll("span.t"), e => e.textContent) : [],
             reading: text("h3"), answers: text("div.md").length, questions: text("div.q"),
+            cites: all("button.c").map(e => e.getAttribute("title")), marks: all("mark").map(e => e.getAttribute("title")),
           });
         })()
         """;

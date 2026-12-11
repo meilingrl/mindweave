@@ -2,10 +2,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mindweave.Application.Exchange;
+using Mindweave.Application.Share;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
 using Mindweave.Infrastructure.Share;
-using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Share;
 
@@ -104,7 +105,7 @@ public sealed partial class SharePageTests
     public void Its_script_draws_the_header_the_path_and_the_outline(string kind)
     {
         var withContent = kind == ExchangeDocument.ContentKind;
-        var page = PageScript.Run(withContent ? SharePage.Format(WithContent(), new PlainMarkdown()) : SharePage.Format(Document()));
+        var page = PageScript.Run(withContent ? SharePage.Format(WithContent(), new MarkedMarkdown()) : SharePage.Format(Document()));
 
         Assert.Equal("Trains", page.GetProperty("title").GetString());
         Assert.Equal("light", page.GetProperty("theme").GetString());
@@ -114,10 +115,28 @@ public sealed partial class SharePageTests
         Assert.Equal(["edge", "edge link"], Strings(page, "edges"));
         Assert.Equal(["History of trainshas a summary", "Untitled conversation"], Strings(page, "outline"));
 
-        // With content, the first conversation is open to read: its question, its answer and its summary.
+        // With content, the first conversation is open to read: its question, its answer with its citation link and the
+        // branch's mark, and its summary.
         Assert.Equal(withContent ? ["History of trains"] : [], Strings(page, "reading"));
         Assert.Equal(withContent ? ["Why rails?"] : [], Strings(page, "questions"));
         Assert.Equal(withContent ? 2 : 0, page.GetProperty("answers").GetInt32());
+        Assert.Equal(withContent ? ["Citation 1"] : [], Strings(page, "cites"));
+        Assert.Equal(withContent ? ["Read the branch: Untitled conversation"] : [], Strings(page, "marks"));
+    }
+
+    /// <summary>Draws as the app does what the page script handles beyond text: each citation as its link, each branch's quote marked.</summary>
+    private sealed class MarkedMarkdown : IShareMarkdown
+    {
+        public IReadOnlyList<ShareNode> Draw(string markdown, IReadOnlySet<int> citations, IReadOnlyList<ShareMark> marks) =>
+        [
+            new ShareNode("p", [
+                ShareNode.OfText(markdown),
+                .. citations.Select(n => new ShareNode("cite", [ShareNode.OfText($"[{n}]")], $"{n}")),
+                .. marks.Select(m => new ShareNode("mark", [ShareNode.OfText(m.Source.Quote!)], m.Branch.ToString())),
+            ]),
+        ];
+
+        public int? OffsetOf(BranchSource source) => null;
     }
 
     private static ExchangeDocument WithContent()
