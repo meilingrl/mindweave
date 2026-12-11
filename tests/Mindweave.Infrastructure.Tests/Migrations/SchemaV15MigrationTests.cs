@@ -10,7 +10,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// recommendation-association step took v14 first (renumbered at merge, 2026-11-17). What
 /// was there is untouched, every existing block keeps no resource, and the two tables start empty; the schema itself holds
 /// a resource to its workspace and conversation, accepts only a SHA-256 hex hash, takes resources along with their
-/// conversation or workspace, and keeps a resource a message refers to. A failing later step leaves version 14 as it was.
+/// conversation or workspace, and keeps a resource a message refers to.
 /// </summary>
 public sealed class SchemaV15MigrationTests : IDisposable
 {
@@ -72,23 +72,6 @@ public sealed class SchemaV15MigrationTests : IDisposable
         SqliteConnections.Execute(raw, $"BEGIN; DELETE FROM conversation WHERE workspace_id = '{Workspace}'; DELETE FROM workspace WHERE id = '{Workspace}'; COMMIT;");
         Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM resource;"));
         Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_foreign_key_check;"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_14_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name IN ('resource', 'resource_derivative', 'conversation_by_workspace_id', 'message_block_by_resource');"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_table_info('message_block') WHERE name = 'resource_id';"));
-        Assert.Equal(1, Scalar<long>(raw, "SELECT count(*) FROM message_block;"));
     }
 
     private static string Resource(string id, string workspace, string conversation, string hash) =>

@@ -10,7 +10,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// resource becomes provenance 'user' (an untrusted one 'external'), an image file becomes origin 'image', derivatives keep
 /// their rows; chunks with their keyword index, draft attachments, a task's resource inputs and a request's purpose start
 /// empty. The schema keeps the index in step with chunks, drops a draft row with its resource or conversation, and allows
-/// one derivative per resource, kind, producer and prompt version. A failing later step leaves version 15 as it was.
+/// one derivative per resource, kind, producer and prompt version.
 /// </summary>
 public sealed class SchemaV16MigrationTests : IDisposable
 {
@@ -73,23 +73,6 @@ public sealed class SchemaV16MigrationTests : IDisposable
         SqliteConnections.Execute(raw, $"BEGIN; DELETE FROM generation_task; DELETE FROM message WHERE conversation_id = '{Conversation}'; DELETE FROM conversation WHERE id = '{Conversation}'; COMMIT;");
         Assert.Equal("pic", Scalar<string>(raw, "SELECT group_concat(resource_id) FROM draft_attachment;"));
         Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_foreign_key_check;"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_15_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name IN ('resource_chunk', 'resource_chunk_fts', 'draft_attachment');"));
-        Assert.Equal(1, Scalar<long>(raw, "SELECT count(*) FROM pragma_table_info('resource') WHERE name = 'trusted';"));
-        Assert.Equal("file", Scalar<string>(raw, "SELECT origin FROM resource WHERE id = 'pic';"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);

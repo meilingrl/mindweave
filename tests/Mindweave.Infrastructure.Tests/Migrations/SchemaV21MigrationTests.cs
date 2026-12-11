@@ -8,7 +8,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Upgrading version-20 data so a connection may speak Messages (requirements §10.11.2, item 1; architecture §7.5): the
 /// connections and their models are kept as they were, the current model stays current, and only the three protocols are
-/// accepted. A failing later step leaves version 20 as it was.
+/// accepted.
 /// </summary>
 public sealed class SchemaV21MigrationTests : IDisposable
 {
@@ -43,22 +43,6 @@ public sealed class SchemaV21MigrationTests : IDisposable
 
         // The model's reference still points at the rebuilt table: a connection with models is not deleted under them.
         Assert.Throws<SqliteException>(() => SqliteConnections.Execute(raw, "DELETE FROM service_connection WHERE id = 'c';"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_20_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Contains("'chat_completions')", Scalar<string>(raw, "SELECT sql FROM sqlite_master WHERE name = 'service_connection';"), StringComparison.Ordinal);
-        Assert.Equal(1, Scalar<long>(raw, "SELECT count(*) FROM model_config;"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);

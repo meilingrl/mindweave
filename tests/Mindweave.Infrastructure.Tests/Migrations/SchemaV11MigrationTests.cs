@@ -11,7 +11,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Upgrading real version-10 data to the recommendation store (2026-11-12, requirements §10.3): everything before is
 /// untouched, the new table starts empty and holds what the architecture's Recommendation entity says; its rows go with
-/// their workspace and their basis summary, ignored ones included. A failing upgrade leaves version 10 as it was.
+/// their workspace and their basis summary, ignored ones included.
 /// </summary>
 public sealed class SchemaV11MigrationTests : IDisposable
 {
@@ -93,22 +93,6 @@ public sealed class SchemaV11MigrationTests : IDisposable
 
         // A late batch for a workspace that is gone is not stored.
         Assert.Null(await store.AddBatchAsync(workspace, RecommendationKind.Question, Batch(at, ("还在吗？", null, null)), true, Ct));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_version_11_leaves_version_10_as_it_was()
-    {
-        await SeedVersion10Async();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= 11), new Migration(12, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(Application.Startup.DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(10, SqliteConnections.Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name = 'recommendation';"));
-        Assert.Equal(1, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_node;"));
     }
 
     private static RecommendationBatch Batch(DateTimeOffset at, params (string Question, string? Reason, SummaryNodeId? Basis)[] items) =>

@@ -10,7 +10,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// Upgrading real version-12 data to summary links and link suggestions (2026-11-16, requirements §10.3.3–10.3.4): what
 /// was there is untouched and the two tables start empty; the schema itself keeps a pair in one order, once, never a node
 /// with itself, never across workspaces, with a note of at most 16 characters; rows go with either summary and with the
-/// workspace. A failing later step leaves version 12 as it was.
+/// workspace.
 /// </summary>
 public sealed class SchemaV13MigrationTests : IDisposable
 {
@@ -78,22 +78,6 @@ public sealed class SchemaV13MigrationTests : IDisposable
             Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_link;") + SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM link_suggestion;"));
             Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM pragma_foreign_key_check;"));
         }
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_version_13_leaves_version_12_as_it_was()
-    {
-        await SeedVersion12Async();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= 13), new Migration(14, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(12, SqliteConnections.Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name IN ('summary_link', 'link_suggestion', 'summary_node_by_workspace_id');"));
-        Assert.Equal(4, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_node;"));
     }
 
     private static string Link(string id, string workspace, string a, string b, string note, string origin = "user") =>

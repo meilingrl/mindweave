@@ -8,7 +8,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Upgrading version-19 data with the cached input of a request (prompt caching step 1, requirements §10.11.4, architecture
 /// §18.5): the requests already recorded keep every count and get NULL for both new ones, which means not reported, never
-/// zero; a negative count is refused. A failing later step leaves version 19 as it was.
+/// zero; a negative count is refused.
 /// </summary>
 public sealed class SchemaV20MigrationTests : IDisposable
 {
@@ -55,22 +55,6 @@ public sealed class SchemaV20MigrationTests : IDisposable
         Assert.Equal(640, Scalar<long>(raw, $"SELECT cache_read_tokens + cache_write_tokens FROM ai_request WHERE id = '{Request}';"));
         Assert.Throws<SqliteException>(() => SqliteConnections.Execute(raw, $"UPDATE ai_request SET cache_read_tokens = -1 WHERE id = '{Request}';"));
         Assert.Throws<SqliteException>(() => SqliteConnections.Execute(raw, $"UPDATE ai_request SET cache_write_tokens = -1 WHERE id = '{Request}';"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_19_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_table_info('ai_request') WHERE name LIKE 'cache_%';"));
-        Assert.Equal(2, Scalar<long>(raw, "SELECT count(*) FROM ai_request;"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);

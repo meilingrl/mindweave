@@ -9,7 +9,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// Upgrading version-16 data to the run schema (architecture §15.3, §15.12, docs/design/runs-and-tools.md): existing tasks
 /// keep their rows with no tools, limits or limit reached (they were single requests); resources gain empty producer
 /// columns; run steps start empty. A step goes with its task, its result resource may go first (the step keeps NULL), a tool
-/// step must name its tool and a model step must not. A failing later step leaves version 16 as it was.
+/// step must name its tool and a model step must not.
 /// </summary>
 public sealed class SchemaV17MigrationTests : IDisposable
 {
@@ -66,22 +66,6 @@ public sealed class SchemaV17MigrationTests : IDisposable
         SqliteConnections.Execute(raw, "DELETE FROM generation_task WHERE id = 't1';");
         Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM run_step;"));
         Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_foreign_key_check;"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_16_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name = 'run_step';"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_table_info('generation_task') WHERE name IN ('tools', 'run_limits', 'run_limit_reached');"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);

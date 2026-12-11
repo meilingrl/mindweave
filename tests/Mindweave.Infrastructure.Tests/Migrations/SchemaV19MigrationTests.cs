@@ -10,7 +10,6 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// Upgrading version-18 data for import (docs/design/sharing-import.md §6): every branch keeps its source, its frozen ranges
 /// and its place in the order of its parent's branches. A branch may have no source message, or a source message without a
 /// quoted sentence; a range may say that nothing of an ancestor is used; imports and what came through them start empty.
-/// A failing later step leaves version 18 as it was.
 /// </summary>
 public sealed class SchemaV19MigrationTests : IDisposable
 {
@@ -143,23 +142,6 @@ public sealed class SchemaV19MigrationTests : IDisposable
         Assert.Equal((1L, 1L), (Scalar<long>(raw, "SELECT count(*) FROM import;"), Scalar<long>(raw, "SELECT count(*) FROM import_conversation;")));
         SqliteConnections.Execute(raw, $"DELETE FROM branch_source WHERE child_id = '{Deep}'; DELETE FROM message WHERE conversation_id = '{Deep}'; DELETE FROM conversation WHERE id = '{Deep}';");
         Assert.Equal((0L, 0L), (Scalar<long>(raw, "SELECT count(*) FROM import;"), Scalar<long>(raw, "SELECT count(*) FROM import_conversation;")));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_18_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(3, Scalar<long>(raw, "SELECT count(*) FROM branch_source;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name IN ('import', 'import_conversation');"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM pragma_table_info('branch_source') WHERE name = 'source_offset';"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);

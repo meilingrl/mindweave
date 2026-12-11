@@ -9,8 +9,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Upgrading real version-13 data for conversations started from a recommendation (2026-11-17, requirements §10.3.5):
 /// every existing link is kept as it was (the table is rebuilt only to allow the origin 'recommended'), no conversation
-/// gains a starting recommendation, and the new table goes with its conversation and only forgets a deleted basis. A
-/// failing later step leaves version 13 as it was.
+/// gains a starting recommendation, and the new table goes with its conversation and only forgets a deleted basis.
 /// </summary>
 public sealed class SchemaV14MigrationTests : IDisposable
 {
@@ -75,23 +74,6 @@ public sealed class SchemaV14MigrationTests : IDisposable
         SqliteConnections.Execute(raw, $"BEGIN; DELETE FROM message WHERE conversation_id = '{Started}'; DELETE FROM conversation WHERE id = '{Started}'; COMMIT;");
         Assert.Equal(ConversationC, SqliteConnections.Scalar<string>(raw, "SELECT group_concat(conversation_id) FROM starting_recommendation;"));
         Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM pragma_foreign_key_check;"));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_version_14_leaves_version_13_as_it_was()
-    {
-        await SeedVersion13Async();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= 14), new Migration(15, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(13, SqliteConnections.Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name IN ('starting_recommendation', 'summary_link_v14');"));
-        Assert.Equal(2, SqliteConnections.Scalar<long>(raw, "SELECT count(*) FROM summary_link;"));
-        Assert.Throws<SqliteException>(() => SqliteConnections.Execute(raw, Link("l3", NodeA, NodeC, "NULL", "recommended")));
     }
 
     private static string Link(string id, string a, string b, string note, string origin) =>

@@ -80,6 +80,10 @@ public sealed class SchemaV10MigrationTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => store.AddAsync(new AiRequestRecord(Guid.CreateVersion7(), null, at, at, null, null, AiRequestOutcome.Completed, null, null, null, null, 0, Attribution: owner with { Kind = "other" }, Model: "m", BaseUrl: "u"), Ct));
     }
 
+    /// <summary>
+    /// The one test that rolls back every real step, from 10 to the newest, over real rows; the later steps carry no such
+    /// test of their own (removed 2026-12-11). A later step that ends the runner's one transaction itself fails here.
+    /// </summary>
     [Fact]
     public async Task A_failing_upgrade_after_version_10_leaves_version_9_requests_as_they_were()
     {

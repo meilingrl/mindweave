@@ -11,8 +11,7 @@ namespace Mindweave.Infrastructure.Tests.Migrations;
 /// <summary>
 /// Upgrading version-17 data with exploration places (design session-network §16, D-035): the table starts empty and
 /// nothing else changes; a place goes with its root conversation or its workspace and needs a size of at least one; the
-/// store reads and saves places, never for a conversation of another workspace or one that is gone. A failing later step
-/// leaves version 17 as it was.
+/// store reads and saves places, never for a conversation of another workspace or one that is gone.
 /// </summary>
 public sealed class SchemaV18MigrationTests : IDisposable
 {
@@ -86,21 +85,6 @@ public sealed class SchemaV18MigrationTests : IDisposable
         var places = await store.GetExplorationPlacesAsync(workspace, Ct);
         Assert.Equal(new ExplorationPlace(12, 20, 1.5, 4), Assert.Single(places).Value);
         Assert.Empty(await store.GetExplorationPlacesAsync(WorkspaceId.Parse(Other), Ct));
-    }
-
-    [Fact]
-    public async Task A_failing_upgrade_after_this_step_leaves_version_17_as_it_was()
-    {
-        await SeedPreviousAsync();
-
-        await using (var failing = _dir.Database(new MigrationCatalog([.. MigrationCatalog.Default.Migrations.Where(m => m.Version <= Version), new Migration(Version + 1, "broken", (_, _) => throw new InvalidOperationException("simulated failure"))])))
-        {
-            Assert.Equal(DatabaseOpenStatus.MigrationFailed, (await failing.OpenAsync(Ct)).Status);
-        }
-
-        using var raw = _dir.Raw();
-        Assert.Equal(Version - 1, Scalar<long>(raw, "PRAGMA user_version;"));
-        Assert.Equal(0, Scalar<long>(raw, "SELECT count(*) FROM sqlite_schema WHERE name = 'exploration_place';"));
     }
 
     private static T? Scalar<T>(SqliteConnection connection, string sql) => SqliteConnections.Scalar<T>(connection, sql);
