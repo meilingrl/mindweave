@@ -144,6 +144,8 @@ How an open question ends (writer's call, no objection from the owner):
 - the user marks it “不感兴趣” (not interested): it is removed and remembered;
 - the conversation gets a newer recap: that recap's questions replace the old ones.
 
+A question typed by hand in its conversation, rather than sent from the list, ends none of these ways, and a recap is not always replaced. So while the conversation has a complete answer that stands newer than its recap (the recap is older, as the details already say), its questions stay listed, each with the note “之后可能已经回答过” (may have been answered since): on the new exploration page, on the branch entry (R3) and in the network's details. Nothing guesses which was answered, and the dot keeps its mark, since the questions are still open (owner, 2026-12-11, question 20 (b); requirements v0.66 §10.10.3). "Older" is the store's own test, the one behind the details' line, read with each open question.
+
 Considered: a short open line leaving the dot (the owner: it would look ugly); a soft halo behind the dot (the writer's recommendation; no shape reused); each open question as a light dot of its own (more dots, room in the layout, and too close to recommended nodes); details only (the edge is invisible until a click).
 
 ### R6 Answers that build on the user's own material (2026-11-25)
@@ -237,7 +239,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 | No model connected, or the credential is invalid | No recap is written and nothing is shown about it; the places of return look as they do today |
 | The recap request fails or returns something unusable | Nothing is saved; the conversation is tried again at a later check, within the daily cap |
 | The model finds nothing left open | The recap has key points only; the dot gets no dashed ring |
-| The conversation gets new answers after its recap | The recap stays, marked in the details as older than the conversation; a new one replaces it after the next rest |
+| The conversation gets new answers after its recap | The recap stays, marked in the details as older than the conversation; its open questions stay listed in all three places with the note “之后可能已经回答过” (may have been answered since); a new one replaces it after the next rest |
 | A conversation is opened while its recap is being written | The request finishes; the recap is saved only if the conversation still has no newer answer |
 | Recaps are switched off in Settings | No new recap is written; existing ones stay and still show |
 | A long absence, or the first run over old data | At most 3 recaps per check and 10 per day, the highest count of actions first; the rest follow on later days |
