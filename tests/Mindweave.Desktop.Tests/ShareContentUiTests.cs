@@ -99,7 +99,8 @@ public sealed class ShareContentUiTests : IDisposable
     /// <summary>
     /// S6: a summary written with branches stays home while one of them is unticked. The dialog names it under what is
     /// not in the file, and the box of what anyone can read counts only the summaries whose text leaves (health check P2-1).
-    /// Its name stays home too: the conversation goes by its own title, here none, until the branch is ticked again.
+    /// Its name stays home too: the conversation goes by its own title, here none, until the branch is ticked again. The
+    /// line, which never leaves the app, names it by both: 未命名会话（第一台）.
     /// </summary>
     [AvaloniaFact]
     public async Task A_summary_left_out_is_named_under_what_is_not_in_the_file()
@@ -121,7 +122,7 @@ public sealed class ShareContentUiTests : IDisposable
         await share.Building;
 
         Assert.Contains(new ShareReadableRow(UiText.ShareSummariesLabel, UiText.ShareSummariesDetail(2)), share.Readable);
-        Assert.Equal(UiText.ShareContentLeavesOutWithSummaries([UiText.UntitledConversation]), share.LeavesOut);
+        Assert.Equal(UiText.ShareContentLeavesOutWithSummaries([UiText.ShareSummaryLeftOutName(UiText.UntitledConversation, "第一台")]), share.LeavesOut);
         Assert.Equal(UiText.UntitledConversation, share.Dots.Single(d => d.Id == middle).Name);
 
         branch.IsTicked = true;

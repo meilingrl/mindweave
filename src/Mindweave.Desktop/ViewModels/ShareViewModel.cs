@@ -619,7 +619,13 @@ public sealed partial class ShareViewModel : ViewModelBase, IWindowDialog, IDisp
         AlsoHolds = IsReading ? string.Empty
             : document.Kind == ExchangeDocument.ContentKind ? UiText.ShareContentAlsoHolds(document.Links.Count, document.OwnCitations, document.AppVersion)
             : UiText.ShareAlsoHolds(document.Links.Count, document.AppVersion);
-        var summariesLeftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id)).Select(c => c.Name ?? UiText.UntitledConversation).ToList();
+        // Each by the name it leaves with and its summary's short name, which never leave (the owner, 2026-12-12). With a
+        // summary, the source's name is the summary's.
+        var offered = _source.Conversations.ToDictionary(c => c.Id);
+        var summariesLeftOut = document.Conversations.Where(c => document.SummariesLeftOut.Contains(c.Id))
+            .Select(c => (Name: c.Name ?? UiText.UntitledConversation, Summary: offered.GetValueOrDefault(c.Id)?.Name))
+            .Select(n => n.Summary is null ? n.Name : UiText.ShareSummaryLeftOutName(n.Name, n.Summary))
+            .ToList();
         LeavesOut = !IncludesContent ? UiText.ShareLeavesOut
             : summariesLeftOut.Count == 0 ? UiText.ShareContentLeavesOut
             : UiText.ShareContentLeavesOutWithSummaries(summariesLeftOut);

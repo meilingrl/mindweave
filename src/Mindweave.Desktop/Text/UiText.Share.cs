@@ -134,6 +134,13 @@ public static partial class UiText
         Names(names) + "的总结，因为" + (names.Count == 1 ? "它" : "它们") + "是连同分支一起总结的，而那些分支没有全部勾选。")
         + ShareContentLeavesOut;
 
+    /// <summary>
+    /// S6: in that line, a conversation whose summary stays home goes by both names: the one it leaves with and the summary's
+    /// short name, so two untitled ones read apart (the owner, 2026-12-12). One name when the two are the same.
+    /// </summary>
+    public static string ShareSummaryLeftOutName(string name, string summaryName) =>
+        name == summaryName ? name : T(name + " (" + summaryName + ")", name + "（" + summaryName + "）");
+
     public static string ShareContentAnswering(IReadOnlyList<string> names) => T(
         "An answer is still being generated in " + Names(names) + ". The share goes up to the last finished answer, so that answer isn’t in it, nor its question if it has no other answer.",
         "还有回答正在生成：" + Names(names) + "。分享只到最后一个已完成的回答，正在生成的回答不包含在内；还没有其他回答的提问也不包含。");
