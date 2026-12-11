@@ -12,6 +12,7 @@ using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Logging;
 using Mindweave.Infrastructure.Tests.Chat;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Diagnostics;
 
@@ -145,7 +146,7 @@ public sealed class DiagnosticPackageLeftOutTests : IDisposable
 
         // The library adds the server's last lines to the start's reason only if it saw the process exit before it saw the
         // output end, which in a warm test process it mostly does not; the tail's cut is checked on a written log below.
-        var local = string.Concat(Directory.GetFiles(h.Paths.LogDirectory).Select(File.ReadAllText));
+        var local = string.Concat(Directory.GetFiles(h.Paths.LogDirectory).Select(OpenFile.ReadAllText));
         Assert.Contains("MCP server notes (stderr): call echo: " + Marker, local, StringComparison.Ordinal);
 
         var entries = Read(await SaveAsync(h, new DiagnosticChoice()));

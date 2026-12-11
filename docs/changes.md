@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.15 · 2026-12-12
+
+- Fixed a test that failed on Windows CI since 0.9.14: `DiagnosticPackageLeftOutTests` read the day's log while the logger still held it; it now opens it with full sharing through `OpenFile` in Mindweave.Testing, which the desktop tests' read of a live file also uses
+- Documents: STATUS.md names the runner as the cause of the Windows CI timeout in `RunLoopTests` on 0.9.14, from the wait's own report
+- Try: nothing on screen changed
+- Not verified: the fix itself, until Windows CI runs on this push
+
 ## 0.9.14 · 2026-12-12
 
 - Added “复制参数” (Copy arguments) on every third-party tool card: it copies the whole formatted arguments, while the card keeps its 4,000-character cut and says the whole length (requirements v0.77)
