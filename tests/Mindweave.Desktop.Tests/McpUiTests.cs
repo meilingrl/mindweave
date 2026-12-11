@@ -351,6 +351,8 @@ public class McpUiTests
             await UiWait.UntilAsync(() => server.Tools.SingleOrDefault(t => t.Name == "echo") is { IsOn: true }, timeoutMs: 20_000);
             window.UpdateLayout();
             Assert.True(Shown(), "The row of a tool that is on does not show its input's description.");
+            var mode = new McpInput("mode", "how") { Values = [new(McpValueKind.OneOf, "a | b"), new(McpValueKind.Default, "a"), new(McpValueKind.Pattern, "^[ab]$")] };
+            Assert.Equal(language == "en" ? "mode — how · one of: a | b · default: a · pattern: ^[ab]$" : "mode — how · 可选值：a | b · 默认：a · 须匹配：^[ab]$", UiText.McpToolInput(mode));
             window.Close();
         }
         finally

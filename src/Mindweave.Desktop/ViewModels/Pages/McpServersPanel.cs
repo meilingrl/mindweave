@@ -660,7 +660,7 @@ public sealed partial class McpToolItem : ViewModelBase
 
     public bool HasDescription => Description.Length > 0;
 
-    /// <summary>Each input and the server's text about it, as the model is given them (decision M10), on or off.</summary>
+    /// <summary>Each input with the server's text and the values given for it, as the model is given them (decision M10), on or off.</summary>
     public IReadOnlyList<string> Inputs { get; } = [];
 
     public bool HasInputs => Inputs.Count > 0;

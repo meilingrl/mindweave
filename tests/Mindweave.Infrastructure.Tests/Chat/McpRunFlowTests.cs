@@ -324,9 +324,9 @@ public class McpRunFlowTests
 
     /// <summary>
     /// Health check 1.0, finding P11-4 (question 27 (a)): text a server plants in a tool's input schema reaches the model
-    /// marked as the server's and cut as the description is: every description and title together at most 1,000 characters
-    /// (each cut one ends in "…"), any other string at most 1,000. Names, types and required stay; the enabled definition is
-    /// kept whole, so a change is still caught.
+    /// marked as the server's and cut as the description is: its text together at most 1,000 characters (each cut description
+    /// or title ends in "…", a value that does not fit is left out). Names, types and required stay; the enabled definition
+    /// is kept whole, so a change is still caught.
     /// </summary>
     [Fact]
     public async Task Text_in_a_tool_input_schema_reaches_the_model_cut_like_the_description()

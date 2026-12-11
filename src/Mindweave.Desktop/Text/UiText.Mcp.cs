@@ -75,13 +75,24 @@ public static partial class UiText
     public static string McpToolsNoMatch => T("No tool names or descriptions match.", "没有名称或说明匹配的工具。");
     public static string McpToolInputs => T("Inputs", "输入项");
 
-    /// <summary>"name — the server's text"; the name alone when it has none, the text alone for the schema itself.</summary>
+    /// <summary>
+    /// "name — the server's text · one of: a | b · default: a"; the name alone when it has nothing, no name for the schema
+    /// itself. Every string the model is given about the input is in it (decision M10).
+    /// </summary>
     public static string McpToolInput(McpInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var text = input.Text.ReplaceLineEndings(" ");
+        var text = string.Join(" · ", input.Values.Select(McpToolInputValue).Prepend(input.Text).Where(t => t.Length > 0)).ReplaceLineEndings(" ");
         return input.Name.Length == 0 ? text : text.Length == 0 ? input.Name : input.Name + " — " + text;
     }
+
+    private static string McpToolInputValue(McpInputValue value) => value.Kind switch
+    {
+        McpValueKind.OneOf => T("one of: ", "可选值：") + value.Text,
+        McpValueKind.Always => T("only: ", "固定为：") + value.Text,
+        McpValueKind.Default => T("default: ", "默认：") + value.Text,
+        _ => T("pattern: ", "须匹配：") + value.Text,
+    };
 
     public static string McpDeclaresReadOnly => T("Declared read-only by the server", "服务器声明只读");
     public static string McpEnableTool => T("Enable", "启用");
