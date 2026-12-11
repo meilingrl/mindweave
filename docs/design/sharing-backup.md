@@ -1,6 +1,6 @@
 # Sharing, step 3: the manual backup (design note)
 
-**Status:** approved by the owner on 2026-11-26 (D-046). Built: 3a (saving) in 0.6.26, 3b (importing) in 0.6.27. It is the short note that [sharing.md](sharing.md) §8 asks for before step 3's code. It builds on [sharing-import.md](sharing-import.md). Where it differs from sharing.md, this note holds for manual backups; sharing.md points here. Decisions are the owner's unless marked as the writer's call.
+**Status:** approved by the owner on 2026-11-26 (D-046). Built: 3a (saving) in 0.6.26, 3b (importing) in 0.6.27. V6 agreed by the owner, 2026-12-11 (Windows finding 1, 1b + 2b). It is the short note that [sharing.md](sharing.md) §8 asks for before step 3's code. It builds on [sharing-import.md](sharing-import.md). Where it differs from sharing.md, this note holds for manual backups; sharing.md points here. Decisions are the owner's unless marked as the writer's call.
 
 ## What a manual backup is
 
@@ -62,6 +62,18 @@ The owner's clarification, which the documents follow from here on:
 - **Sync stays a vision.** Real sync needs a server side and a client side, which is another architecture. The manual backup is not declared to have achieved it, and Mindweave does not rule out offering a server and good sync later ([evolution.md](../evolution.md) D10).
 - **Names.** In documents: manual backup (手动备份), automatic backup (自动备份) for what the app makes by itself, and sync only for networked sync. The stored word for the kind of file stays `device` (the exchange document's kind, and the `import` table's check since migration v19): a stored name does not follow a rename.
 
+### V6 The user's own backup makes a received copy of their conversations theirs (2026-12-11)
+
+Agreed by the owner, 2026-12-11 (Windows finding 1, 1b + 2b; [windows-20261211](../reviews/windows-20261211/README.md)).
+
+The case: the user imports a share of their own conversations on a device, then their manual backup that holds the same conversations. A share keeps every identity, so the backup finds them here, received and read-only, often in a workspace named after the share. Before V6 they stayed received, and the backup's workspace was created empty, with a dialog that did not say so.
+
+- **The received mark goes.** A conversation this device holds only as received, which the backup holds as the user's own (no `received` in the package), becomes the user's own. Its identity shows that the user wrote it, so the reason for read-only (I4: two people's messages under one identity) does not apply. It stays in the workspace where it is; nothing moves. This is the one thing an import changes of what is here, beside V2's numbering.
+- **Everything else stays as built.** A conversation the backup holds as received stays received. One that does not fit is skipped whole and keeps its mark. The user's continuations of it stay branches of it.
+- **The dialog says where things are (2b).** A conversation that stays in another workspace is counted once, in a line that names that workspace, as the share dialog does. When nothing comes into a new workspace, the dialog says that it will be created empty. Both lines are repeated after the import.
+
+Considered: leaving it received (as built before V6); moving it into the backup's workspace (it would move what is here, and the user's own branches and continuations would follow or be split); not creating a workspace that nothing comes into (it changes requirements §10.7 manual backup 5, while the dialog can simply say so).
+
 ## 1. What a copy holds
 
 | In the copy | Not in the copy |
@@ -78,11 +90,11 @@ The owner's clarification, which the documents follow from here on:
 
 ## 2. What import does
 
-It extends sharing-import.md §2. Everything is matched by identity; what is here is never changed, with the one exception of the numbering in V2's case.
+It extends sharing-import.md §2. Everything is matched by identity; what is here is never changed, with two exceptions: the numbering in V2's case, and a received copy of a conversation the copy holds as the user's own, which becomes the user's own (V6).
 
 **Workspaces.** One that is missing is created with its name. One that is here keeps its name.
 
-**Conversations.** One that is missing is created in its workspace as the copy has it: its title, its archived state, and whether it was received from a shared file. One that is here keeps its title and state, and may gain messages, branches and summary versions. A conversation that is here in another workspace than the copy says stays where it is, and is counted in the dialog.
+**Conversations.** One that is missing is created in its workspace as the copy has it: its title, its archived state, and whether it was received from a shared file. One that is here keeps its title and state, and may gain messages, branches and summary versions. A conversation that is here in another workspace than the copy says stays where it is, and is counted in the dialog. One that is here only as received, and that the copy holds as the user's own, becomes the user's own where it is (V6).
 
 **Messages.**
 
@@ -125,7 +137,7 @@ It extends sharing-import.md §2. Everything is matched by identity; what is her
 ## 5. In the app
 
 - **Save:** "Back up to a file…" in the workspace menu. The dialog lists the workspaces with ticks, all ticked (V1), states the size, and saves through the app-modal file panel (D-040). The suggested name is "Mindweave" and the date. Progress is shown, and saving can be cancelled; a cancelled or failed save leaves no file.
-- **Import:** the same "Import…" and drop as for a share. For a manual backup the dialog shows, per workspace, what is new, what gains messages, what is joined by time, and what is already here. After importing it names what was done.
+- **Import:** the same "Import…" and drop as for a share. For a manual backup the dialog shows, per workspace, what is new, what gains messages, what is joined by time, what becomes the user's own, what is already here, and what stays in another workspace, naming that workspace. When nothing comes into a new workspace, it says the workspace will be empty. After importing it names what was done, and repeats where things stayed and that a new workspace is empty (V6).
 - The owner accepted both dialogs as built on 2026-11-27.
 
 ## 6. Failure cases
@@ -167,6 +179,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
 10. In scenario 9, one side had retried the last shared answer: the retry sits with that answer's question, and the later attempt stands.
 11. In scenario 9, a summary made on one side shows "later content not included" where the other side's question lies before its end.
 12. A damaged package, a package with a wrong hash, and a newer format behave as §6 says.
+13. A share of an exploration imported into a new workspace, then the manual backup of the workspace it came from (V6): the conversations become the user's own and stay where the share put them; the dialog names that workspace, says the backup's new workspace will be empty, and says both again after the import.
 
 ## 9. Left to the builder
 
@@ -209,7 +222,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
 4. **Numbering.** When everything new comes after what is here, what is here keeps its numbers and the new messages keep theirs when those follow on, otherwise they are numbered on from the end. Otherwise the whole line is numbered from 0. Lines of the user's own are numbered from 0 without gaps, so both sides reach the same numbers too.
 5. **Which attempt replaced which follows the line.** Every answer of a conversation that gains messages is the retry of the answer directly before it, which is the rule a retry here follows. Two sides' retries of one answer thus form one chain, the latest standing. This changes a stored link only where the line was joined. §2 says so since the owner approved it on 2026-11-27.
 6. **Places by number.** The context of every branch below a joined conversation (rows copied down the tree included) follows the message it ended at, as §2 says; so a branch now also has the other side's questions asked before its source. A summary version's coverage, a candidate's, and a finished summary task's end before the first message the version did not know. Coverage never goes below the first message (the store requires it): a version that knew nothing of the line's first message keeps covering it and shows "later content not included"; the owner accepted this on 2026-11-27. Context summaries of a joined conversation are deleted and made again when needed.
-7. **Received conversations** gain messages at their own numbers, as from a share. One that either side marks as received is treated so. One that does not fit is skipped and counted.
+7. **Received conversations** gain messages at their own numbers, as from a share. One that either side marks as received is treated so for its line, since both copies came from one line. *Changed by V6 (agreed by the owner, 2026-12-11):* one that is here only as received and that the backup holds as the user's own loses its received mark in the same transaction, and with it the record of the share when no other conversation names that record. Its answers then show as the user's own: the mark "Imported" on them comes from the conversation, and messages already here are left as they are, so they keep no model name. One the backup holds as received stays received. One that does not fit is skipped and counted, and keeps its mark.
 8. **What does not fit.** A conversation whose message, summary version, summary node or material is another conversation's here is skipped whole and counted, and a new one takes its new branches with it.
 9. **Another workspace.** A conversation here in another workspace than the backup says still gains what it lacks where it is, and a new branch of it is created beside it. Both are counted.
 10. **A new conversation** gets the stored title and whether the user wrote it. One archived in the backup is archived as of the import, since the package has no time for it. One received gets a record of kind `device` with the share's title and the time it came, as the package says.
@@ -218,7 +231,7 @@ Neither has a migration. Each merge states how to try it, what was run and what 
 13. **Material** goes into the workspace its conversation is in here, with its extracted text; chunks and their keyword index are made again from that text.
 14. **What an answer's task kept** arrives as a finished task row without any connection: the model's name, and the steps of a run. Usage records do not travel; the statistics that count from the conversations (questions, runs and their tool calls) count what is in them, wherever it was asked.
 15. **An answer being written** in a conversation that would gain messages, or **a summary being written** of one that would be joined (it was asked for up to a number the joining would move): the dialog says to let it finish or stop it, and Import is unavailable. The transaction checks again and imports nothing if one began meanwhile.
-16. **The dialog** shows per workspace its name (marked when it is new) and what will happen: new, gains messages, joined by time, gains summary versions or a source, links, already here, in another workspace, skipped. After importing it stays open and names what was done, then Close. A created workspace appears in the list; nothing opens by itself.
+16. **The dialog** shows per workspace its name (marked when it is new) and what will happen: new, gains messages, joined by time, gains summary versions or a source, links, becomes the user's own, already here, in another workspace, skipped. *Changed by V6 (agreed by the owner, 2026-12-11):* a conversation in another workspace is not also counted as already here; its line names the workspace that holds it; and a new workspace that nothing comes into has a line saying it will be empty. After importing it stays open and names what was done, then the lines of where things stayed and of an empty new workspace, then Close. A created workspace appears in the list; nothing opens by itself.
 17. **No migration.** Nothing in the schema changed.
 18. **An independent review** of the joining and renumbering (2026-11-27) found: attempts' order lost under clock skew, a summary written during a join, and links or sources the plan counted but could not write. All three are fixed and tested. It also raised the question below, which the owner decided.
 
