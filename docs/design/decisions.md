@@ -178,7 +178,7 @@ When a conversation or workspace is deleted, its usage disappears with it. Durin
 
 ## D-029 Inline reasoning stays in the answer; the output limit is a setting (you, 2026-11-21)
 
-Reasoning that a model writes inline as `<think>…</think>` stays in the answer and does not move into “思考过程” (thinking process). The answer output limit is a setting under 高级设置 (Advanced settings), with an icon, a short explanation and a tooltip (requirements v0.23 §9.6).
+Reasoning that a model writes inline as `<think>…</think>` stays in the answer and does not move into “思考过程” (thinking process). The answer output limit is a setting under 高级设置 (Advanced settings), with an icon, a short explanation and a tooltip (requirements v0.23 §9.6). Since the copy audit of 2026-12-06 the short explanation is gone: the icon's tooltip says it all, including that a reasoning model's thinking usually counts toward the limit (question 55, 2026-12-11; requirements v0.73 §9.6).
 
 ## D-030 The backup taken before a deletion is not cleaned up automatically (you, 2026-11-21)
 
