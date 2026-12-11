@@ -72,13 +72,11 @@ public class MatchingSummariesPerformanceTests
         if (enforce)
         {
             // Before every answer request, so it adds to the wait for the first text: it should not be noticed on its own.
-            // Measured 2026-12-10 at about 170 ms in Release, about three quarters of it splitting every body into words
-            // again for each request; past the class, so it is reported, not failed, and the baseline guards it.
-            var past = PerfCase.Check("summary titles: search 1,000 summaries before an answer", search, PerfMoment.Direct);
-            if (past is not null)
-            {
-                TestContext.Current.TestOutputHelper?.WriteLine("Known, not yet worked on: " + past);
-            }
+            // Since 2026-12-11 (V13 of the fix rounds) each version's words are kept per workspace, so a search after the
+            // first takes about 20 ms in Release, where splitting every body again took about 170 ms. The median's warm-up
+            // run is the first search, a known case past the class (docs/design/testing.md "Performance"); the median
+            // times the kept words, and a return to splitting every body fails here.
+            Assert.Null(PerfCase.Check("summary titles: search 1,000 summaries before an answer", search, PerfMoment.Direct));
         }
     }
 
