@@ -226,7 +226,7 @@
     <Setter Property="Padding" Value="2" />
     <Setter Property="BoxShadow" Value="{DynamicResource FloatingShadow}" />
   </Style>
-  <Style Selector="Border.selection-actions Button.quiet">
+  <Style Selector="Border.selection-actions > StackPanel > Button.quiet">
     <Setter Property="Padding" Value="9,4" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
@@ -251,13 +251,13 @@
   <Style Selector="Button.branch-mark:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.branch-mark:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Button.branch-mark Border.branch-mark-bar">
+  <Style Selector="Button.branch-mark > Border.branch-mark-bar">
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="3" />
     <Setter Property="CornerRadius" Value="1.5" />
     <Setter Property="Background" Value="{DynamicResource BranchMark}" />
   </Style>
-  <Style Selector="Button.branch-mark:pointerover Border.branch-mark-bar">
+  <Style Selector="Button.branch-mark:pointerover > Border.branch-mark-bar">
     <Setter Property="Height" Value="4" />
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Background" Value="{DynamicResource BranchMarkHover}" />
