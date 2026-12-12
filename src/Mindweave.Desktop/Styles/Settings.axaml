@@ -176,7 +176,8 @@
   <Style Selector="ToggleButton.row-check-toggle:checked /template/ PathIcon#PART_Check">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="Border.card.settings TextBlock.field-label">
+  <!-- A label in a settings card: panels up to three deep, or a price editor in a list of rows (perf-100k-20261212). -->
+  <Style Selector="Border.card.settings > :is(Panel) > TextBlock.field-label, Border.card.settings > :is(Panel) > :is(Panel) > TextBlock.field-label, Border.card.settings > :is(Panel) > :is(Panel) > :is(Panel) > TextBlock.field-label, Border.card.settings > :is(Panel) > ItemsControl > ContentPresenter > :is(Panel) > Border.price-editor > :is(Panel) > :is(Panel) > TextBlock.field-label">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>

@@ -140,7 +140,7 @@
     <Setter Property="Padding" Value="12" />
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
-  <Style Selector="Border.price-editor TextBlock.field-label">
+  <Style Selector="Border.price-editor > StackPanel > Grid > TextBlock.field-label">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
   <Style Selector="Grid.purpose-row.empty">

@@ -13,11 +13,11 @@
   <Style Selector="Border.chart TextBlock#ChartNote">
     <Setter Property="Margin" Value="4,4,4,6" />
   </Style>
-  <Style Selector="Border.chart :is(Button).chart-tool">
+  <Style Selector="Border.chart > DockPanel > StackPanel > :is(Button).chart-tool">
     <Setter Property="Margin" Value="0" />
   </Style>
   <!-- The text of a chart sits inside the chart's own frame, so the code block needs no outer gap. -->
-  <Style Selector="Border.chart md|CodeBlock">
+  <Style Selector="Border.chart > DockPanel > Panel > md|CodeBlock">
     <Setter Property="Margin" Value="0" />
   </Style>
 </Styles>

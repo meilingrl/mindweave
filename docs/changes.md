@@ -20,6 +20,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.21 · 2026-12-13
+
+- Changed how an answer hides its actions and time until the pointer is over it: the two rows (`QuestionMeta`, `AnswerActions`) are reached by name, so the style is no longer tried on each of an answer's controls; a 100k answer opens in about 970 ms on this Mac instead of about 1,004 ms, back under its 1 s class, and draws the same
+- Changed 55 global style selectors in 11 style files that reached any `TextBlock`, `Border`, `Button` or `StackPanel` below an ancestor: each now names its class alone, ends on a name, or goes through `>`; all 1,469 UI-test screenshots are the same to the pixel; a new Architecture test (`StyleSelectorTests`) keeps global styles in this shape
+- Changed the perf baseline of "conversation: open one answer of 100k" on darwin-arm64 from 764.71 to 959.95 ms, accepted with the reason: the earlier figure was not reachable by the code of its own day on this machine now
+- Documents: [perf-100k-20261212](reviews/perf-100k-20261212/README.md), the bisection to the hover styles of 0.7.26, the fix, the rewrite, the screenshots and the timings; also found that `Styles/Charts.axaml` has never applied
+- Try: open a conversation with a very long answer, move the pointer over a question and an answer: their actions and time appear and fade as before
+- Not verified: two pop-ups change slightly, and no screenshot shows them (the sidebar row notice's close tooltip draws its text at 12 px instead of 12.5 px; the Copy menu of selectable text in a notice draws its shortcut in the menu's own colour); the look in the running app; Windows and Linux, until CI runs on this push
+
 ## 0.9.20 · 2026-12-12
 
 - Changed every test wait built on `TestWaits` to count only the time the test process runs: a gap of more than a second between two polls is left out, so a CI runner that pauses the process makes the wait longer instead of failing it; a real hang still fails at its timeout, and a process paused for good fails at three times the timeout (`WaitWatch`, `TestWaits.WithinAsync` in place of 160 `WaitAsync` calls)

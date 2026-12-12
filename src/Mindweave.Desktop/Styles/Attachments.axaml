@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Attachments (requirements §10.4.3, 2026-11-17): chips in the composer and above a sent question, the drop target and
        the viewer. Their own file, so the composer and dialog styles stay as they are. -->
+  <!-- A chip's parts by their class alone (each is used only inside a chip), by name, or through ">" (Controls.axaml). -->
   <Style Selector="Border.attachment-chip">
     <Setter Property="Background" Value="{DynamicResource CardBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
@@ -14,7 +15,7 @@
   <Style Selector="Border.attachment-chip.failed">
     <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
   </Style>
-  <Style Selector="Border.attachment-chip Button.chip-body">
+  <Style Selector="Button.chip-body">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="4,2" />
@@ -29,19 +30,19 @@
   <Style Selector="Border.attachment-chip Button.chip-body:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.attachment-chip Button.chip-body:disabled TextBlock.chip-name">
+  <Style Selector="Button.chip-body:disabled TextBlock#ChipName">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
   <!-- The square on the left: an icon for text and files, the picture itself for an image. -->
   <!-- What a share left out: the name stays readable, the rest steps back, and nothing looks as if it opened. -->
-  <Style Selector="Border.attachment-chip.absent Button.chip-body:disabled TextBlock.chip-name">
+  <Style Selector="Border.attachment-chip.absent Button.chip-body:disabled TextBlock#ChipName">
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>
-  <Style Selector="Border.attachment-chip.absent Border.chip-icon">
+  <Style Selector="Border.attachment-chip.absent > DockPanel > Button.chip-body > DockPanel > Border.chip-icon">
     <Setter Property="Opacity" Value="0.6" />
   </Style>
 
-  <Style Selector="Border.attachment-chip Border.chip-icon">
+  <Style Selector="Border.chip-icon">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="32" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
@@ -54,21 +55,21 @@
     <Setter Property="Height" Value="15" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>
-  <Style Selector="Border.attachment-chip TextBlock.chip-name">
+  <Style Selector="TextBlock.chip-name">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.attachment-chip TextBlock.chip-detail">
+  <Style Selector="TextBlock.chip-detail">
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.attachment-chip.failed TextBlock.chip-detail">
+  <Style Selector="Border.attachment-chip.failed TextBlock#ChipDetail">
     <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
   </Style>
-  <Style Selector="Border.attachment-chip Button.chip-action">
+  <Style Selector="Button.chip-action">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="6,3" />
@@ -77,7 +78,7 @@
     <Setter Property="Foreground" Value="{DynamicResource LinkText}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.attachment-chip Button.chip-remove">
+  <Style Selector="Button.chip-remove">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="5" />

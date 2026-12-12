@@ -109,13 +109,13 @@
   <Style Selector="Border.fold-toggle.folded PathIcon">
     <Setter Property="RenderTransform" Value="none" />
   </Style>
-  <Style Selector="Button.nav:pointerover Border.fold-toggle, Button.nav:focus-visible Border.fold-toggle, Button.nav.menu-open Border.fold-toggle, Border.fold-toggle.folded">
+  <Style Selector="Button.nav:pointerover Border#FoldToggle, Button.nav:focus-visible Border#FoldToggle, Button.nav.menu-open Border#FoldToggle, Border.fold-toggle.folded">
     <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="Border.fold-toggle:pointerover">
     <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
   </Style>
-  <Style Selector="Button.nav.selected Border.fold-toggle:pointerover">
+  <Style Selector="Button.nav.selected Border#FoldToggle:pointerover">
     <Setter Property="Background" Value="{DynamicResource HoverRow}" />
   </Style>
   <Style Selector="Ellipse.unread-dot">
@@ -146,10 +146,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Button.nav:pointerover Border.row-check">
+  <Style Selector="Button.nav:pointerover Border#RowCheck">
     <Setter Property="BorderBrush" Value="{DynamicResource MutedText}" />
   </Style>
-  <Style Selector="Border.row-check.checked, Button.nav:pointerover Border.row-check.checked">
+  <Style Selector="Border.row-check.checked, Button.nav:pointerover Border#RowCheck.checked">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
@@ -199,7 +199,7 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.selection-bar Button.small">
+  <Style Selector="Border.selection-bar > v|ReflowRow > StackPanel > Button.small">
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="7,0" />
     <Setter Property="Margin" Value="2,0,0,0" />
@@ -247,7 +247,7 @@
     <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
     <Setter Property="Padding" Value="10,6,4,6" />
   </Style>
-  <Style Selector="Border.row-notice TextBlock">
+  <Style Selector="Border.row-notice > DockPanel > TextBlock">
     <Setter Property="FontSize" Value="12.5" />
   </Style>
   <!-- New answers in other workspaces (2026-11-10): the closed picker's count badge, and the pop-up hints. -->
@@ -318,11 +318,11 @@
   <Style Selector="Button.toast-body:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
   </Style>
-  <Style Selector="Button.toast-body TextBlock.toast-title">
+  <Style Selector="TextBlock.toast-title">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="Button.toast-body TextBlock.toast-action">
+  <Style Selector="TextBlock.toast-action">
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>

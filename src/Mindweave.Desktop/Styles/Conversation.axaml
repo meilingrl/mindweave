@@ -191,13 +191,16 @@
   </Style>
   <!-- A message's actions and time wait out of sight until the pointer is over the message or focus is within it, so the
        page reads calmly; they keep their place, so nothing moves when they appear, and stay in the tab order. The newest
-       answer keeps them in view (the owner, 2026-12-05). The selectors name the types that reveal, never any control: a
-       selector any control may match watches every StackPanel above each control, and the container inside a Viewbox (in
-       every PathIcon) never stops watching, so whatever held one stayed in memory (share-0.6.13-5). -->
-  <Style Selector="StackPanel.message :is(Button).reveal, StackPanel.message TextBlock.reveal, StackPanel.message StackPanel.reveal">
+       answer keeps them in view (the owner, 2026-12-05). The two rows that hide and show are reached by name, never by a
+       class or a type alone: a selector whose last part an answer's own controls can match (a class, or StackPanel,
+       TextBlock and Button, of which a 100k answer has thousands) is tried on each of them, walks up through every
+       StackPanel above it and keeps watching each. That cost about 90 ms of opening a 100k answer (perf-100k-20261212),
+       and the container inside a Viewbox (in every PathIcon) never stops watching, so whatever held one stayed in memory
+       (share-0.6.13-5). -->
+  <Style Selector="StackPanel.message StackPanel#QuestionMeta, StackPanel.message StackPanel#AnswerActions">
     <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="StackPanel.message:pointerover :is(Button).reveal, StackPanel.message:pointerover TextBlock.reveal, StackPanel.message:pointerover StackPanel.reveal, StackPanel.message:focus-within :is(Button).reveal, StackPanel.message:focus-within TextBlock.reveal, StackPanel.message:focus-within StackPanel.reveal, StackPanel.message.keeps-actions :is(Button).reveal, StackPanel.message.keeps-actions TextBlock.reveal, StackPanel.message.keeps-actions StackPanel.reveal">
+  <Style Selector="StackPanel.message:pointerover StackPanel#QuestionMeta, StackPanel.message:pointerover StackPanel#AnswerActions, StackPanel.message:focus-within StackPanel#QuestionMeta, StackPanel.message:focus-within StackPanel#AnswerActions, StackPanel.message.keeps-actions StackPanel#QuestionMeta, StackPanel.message.keeps-actions StackPanel#AnswerActions">
     <Setter Property="Opacity" Value="1" />
   </Style>
   <!-- When a message was sent or answered: smaller and fainter than captions, never competing with the text. -->
@@ -223,7 +226,7 @@
     <Setter Property="Padding" Value="2" />
     <Setter Property="BoxShadow" Value="{DynamicResource FloatingShadow}" />
   </Style>
-  <Style Selector="Border.selection-actions Button.quiet">
+  <Style Selector="Border.selection-actions > StackPanel > Button.quiet">
     <Setter Property="Padding" Value="9,4" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
@@ -248,13 +251,13 @@
   <Style Selector="Button.branch-mark:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.branch-mark:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Button.branch-mark Border.branch-mark-bar">
+  <Style Selector="Button.branch-mark > Border.branch-mark-bar">
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="3" />
     <Setter Property="CornerRadius" Value="1.5" />
     <Setter Property="Background" Value="{DynamicResource BranchMark}" />
   </Style>
-  <Style Selector="Button.branch-mark:pointerover Border.branch-mark-bar">
+  <Style Selector="Button.branch-mark:pointerover > Border.branch-mark-bar">
     <Setter Property="Height" Value="4" />
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Background" Value="{DynamicResource BranchMarkHover}" />

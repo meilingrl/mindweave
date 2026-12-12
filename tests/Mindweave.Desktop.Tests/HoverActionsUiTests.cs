@@ -40,36 +40,36 @@ public sealed class HoverActionsUiTests
             // At rest: only the newest answer shows its actions and time; the stopped attempt's state hides with them.
             Assert.True(page.Messages[4].KeepsActionsShown);
             Assert.All(page.Messages.Take(4), m => Assert.False(m.KeepsActionsShown));
-            Assert.Equal(0, Revealed(window, page.Messages[0], "QuestionMeta").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerCopy").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerTime").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[3], "AnswerTime").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[3], "StateText").Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[4], "AnswerCopy").Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[4], "RetryButton").Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[4], "AnswerTime").Opacity);
+            Assert.Equal(0, Shown(window, page.Messages[0], "QuestionMeta"));
+            Assert.Equal(0, Shown(window, page.Messages[1], "AnswerCopy"));
+            Assert.Equal(0, Shown(window, page.Messages[1], "AnswerTime"));
+            Assert.Equal(0, Shown(window, page.Messages[3], "AnswerTime"));
+            Assert.Equal(0, Shown(window, page.Messages[3], "StateText"));
+            Assert.Equal(1, Shown(window, page.Messages[4], "AnswerCopy"));
+            Assert.Equal(1, Shown(window, page.Messages[4], "RetryButton"));
+            Assert.Equal(1, Shown(window, page.Messages[4], "AnswerTime"));
             Screenshots.Capture(window, "hover-rest" + en);
 
             // The pointer over the first answer shows its row, and only its row.
             var first = Row(window, page.Messages[1]);
             window.MouseMove(first.TranslatePoint(new Point(40, first.Bounds.Height / 2), window)!.Value);
             window.UpdateLayout();
-            Assert.Equal(1, Revealed(window, page.Messages[1], "AnswerCopy").Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[1], "AnswerTime").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[0], "QuestionMeta").Opacity);
+            Assert.Equal(1, Shown(window, page.Messages[1], "AnswerCopy"));
+            Assert.Equal(1, Shown(window, page.Messages[1], "AnswerTime"));
+            Assert.Equal(0, Shown(window, page.Messages[0], "QuestionMeta"));
             Screenshots.Capture(window, "hover-answer" + en);
 
             var question = Row(window, page.Messages[2]);
             window.MouseMove(question.TranslatePoint(new Point(question.Bounds.Width - 40, 12), window)!.Value);
             window.UpdateLayout();
-            Assert.Equal(1, Revealed(window, page.Messages[2], "QuestionMeta").Opacity);
-            Assert.Equal(0, Revealed(window, page.Messages[1], "AnswerCopy").Opacity);
+            Assert.Equal(1, Shown(window, page.Messages[2], "QuestionMeta"));
+            Assert.Equal(0, Shown(window, page.Messages[1], "AnswerCopy"));
             Screenshots.Capture(window, "hover-question" + en);
 
             var stopped = Row(window, page.Messages[3]);
             window.MouseMove(stopped.TranslatePoint(new Point(40, stopped.Bounds.Height / 2), window)!.Value);
             window.UpdateLayout();
-            Assert.Equal(1, Revealed(window, page.Messages[3], "StateText").Opacity);
+            Assert.Equal(1, Shown(window, page.Messages[3], "StateText"));
             Screenshots.Capture(window, "hover-stopped" + en);
 
             // Keyboard: the hidden copy button is still reached by focus, and shows itself and its row.
@@ -78,8 +78,8 @@ public sealed class HoverActionsUiTests
             Assert.True(copy.Focusable && copy.IsTabStop && copy.IsEffectivelyVisible);
             copy.Focus(NavigationMethod.Tab);
             window.UpdateLayout();
-            Assert.Equal(1, copy.Opacity);
-            Assert.Equal(1, Revealed(window, page.Messages[1], "AnswerTime").Opacity);
+            Assert.Equal(1, Shown(window, page.Messages[1], "AnswerCopy"));
+            Assert.Equal(1, Shown(window, page.Messages[1], "AnswerTime"));
             Screenshots.Capture(window, "hover-focus" + en);
             window.Close();
         }
@@ -126,4 +126,23 @@ public sealed class HoverActionsUiTests
 
     private static Control Revealed(Window window, MessageItemViewModel message, string name) =>
         Row(window, message).GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+
+    /// <summary>
+    /// The opacity a message's action or time is drawn at: its own and that of each control above it, up to its row (the
+    /// question's time and actions, or the answer's), which hides and shows as a whole.
+    /// </summary>
+    private static double Shown(Window window, MessageItemViewModel message, string name)
+    {
+        var opacity = 1.0;
+        foreach (var visual in Revealed(window, message, name).GetSelfAndVisualAncestors())
+        {
+            opacity *= visual.Opacity;
+            if (visual is Control { Name: "QuestionMeta" or "AnswerActions" })
+            {
+                return opacity;
+            }
+        }
+
+        throw new InvalidOperationException($"{name} is in neither row of actions.");
+    }
 }

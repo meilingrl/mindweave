@@ -141,18 +141,18 @@
     <Setter Property="Background" Value="{DynamicResource DialogBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
   </Style>
-  <Style Selector="Border.share-readable TextBlock.share-label, Border.share-readable TextBlock.share-detail">
+  <Style Selector="TextBlock.share-label, TextBlock.share-detail">
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Border.share-readable TextBlock.share-label">
+  <Style Selector="TextBlock.share-label">
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Margin" Value="0,0,12,0" />
   </Style>
-  <Style Selector="Border.share-readable TextBlock.share-label.strong">
+  <Style Selector="TextBlock.share-label.strong">
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
-  <Style Selector="Border.share-contents TextBlock.share-quiet">
+  <Style Selector="TextBlock.share-quiet">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="LineHeight" Value="18" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -166,7 +166,7 @@
     <Setter Property="Fill" Value="{DynamicResource MutedText}" />
   </Style>
   <!-- A numbered step in a dialog whose steps run in a fixed order (erasing, requirements §10.8). -->
-  <Style Selector="Border.dialog TextBlock.dialog-step">
+  <Style Selector="TextBlock.dialog-step">
     <Setter Property="MinWidth" Value="18" />
     <Setter Property="Margin" Value="0,0,6,0" />
     <Setter Property="LineHeight" Value="21" />
@@ -174,12 +174,12 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
   </Style>
-  <Style Selector="Border.dialog TextBlock.dialog-title">
+  <Style Selector="TextBlock.dialog-title">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
-  <Style Selector="Border.dialog TextBlock.dialog-body">
+  <Style Selector="TextBlock.dialog-body">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="LineHeight" Value="21" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
@@ -188,7 +188,7 @@
   <Style Selector="Border.dialog TextBox">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>
-  <Style Selector="Border.dialog StackPanel.dialog-buttons">
+  <Style Selector="StackPanel.dialog-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="8" />
     <Setter Property="HorizontalAlignment" Value="Right" />
