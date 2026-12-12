@@ -342,7 +342,7 @@ public class MotionTests
         var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
         draft.Composer.Text = "问";
         await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         // The context ring arrives with the page's context usage, read in the background: measured once it is there, so
         // only stop and send differ between the two measurements.

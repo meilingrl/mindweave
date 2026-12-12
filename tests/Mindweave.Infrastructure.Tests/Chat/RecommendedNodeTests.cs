@@ -269,7 +269,7 @@ public class RecommendedNodeTests
         // An answer holds the only slot; the node request prepared on opening the network waits behind it at idle priority.
         var held = h.Client.Hold("…");
         var sent = await h.Conversations.AskAsync(other, "为什么", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         h.Recommendations.SummaryNetworkOpened(h.Workspace);
         h.PreparationTime.Advance(Delay);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);

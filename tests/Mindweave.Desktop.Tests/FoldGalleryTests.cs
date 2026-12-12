@@ -67,7 +67,7 @@ public class FoldGalleryTests
         await UiWait.UntilAsync(() => Item(list, pantograph).NeedsAttention);
         var held = app.Client.Hold("轨距");
         await conversations.AskAsync(seed.Gauge, "其他国家用什么轨距？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => Item(list, seed.Root).ShowsSpinner);
         await TipAsync(window, seed.Root, "fold-4-marks-running");
         await TipAsync(window, seed.HighSpeed, "fold-5-marks-failed");

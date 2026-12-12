@@ -202,7 +202,7 @@ public partial class GalleryTests
         var held = scene.App.Client.Hold("吴淞铁路被拆除的原因有好几层：\n\n1. **安全事故**：通车不久就轧死了一名行人，引起民众强烈不满；\n2. **主权问题**：", "铁路是英商未经正式许可修建的，");
         page.Composer.Text = "它为什么很快就被拆除了？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].Body.Length > 20);
         await SettleAsync(window);
         Scroller(window).ScrollToEnd();
@@ -242,7 +242,7 @@ public partial class GalleryTests
         var held = scene.App.Client.Hold("唐胥铁路由开平矿务局修建，");
         page.Composer.Text = "唐胥铁路是谁修的？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var database = scene.App.Services.GetRequiredService<SqliteDatabase>();
         await DiskScenario.FillDiskAsync(database);
         held.Finish("用来把开平煤矿的煤运到胥各庄。" + new string('　', 70_000));
@@ -372,7 +372,7 @@ public partial class GalleryTests
         var held = scene.App.Client.Hold("吴淞铁路的机车是英国制造的“先导号”，");
         page.Composer.Text = "吴淞铁路用的是什么机车？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
 
         window.Close();
         Assert.True(scene.App.Root.Exit.IsTaskPromptOpen);
@@ -464,7 +464,7 @@ public partial class GalleryTests
         var held = scene.App.Client.Hold("吴淞铁路的机车是英国制造的“先导号”，");
         page.Composer.Text = "它的机车是哪里造的？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await page.Lifecycle.ConfirmCommand.ExecuteAsync(null);
         Assert.NotNull(page.Lifecycle.ArchiveNotice);
         await SettleAsync(window);
@@ -852,7 +852,7 @@ public partial class GalleryTests
         var held = scene.App.Client.Hold("吴淞铁路被拆除的原因有好几层：\n\n1. **安全事故**：通车不久就轧死了一名行人，引起民众强烈不满；\n2. **主权问题**：");
         page.Composer.Text = "它为什么很快就被拆除了？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].IsStreaming);
         Time(scene.App).Advance(TimeSpan.FromSeconds(12) - (Time(scene.App).GetUtcNow() - page.Messages[3].StartedAt));
         // The page's one-second tick shows the moved clock.
@@ -880,7 +880,7 @@ public partial class GalleryTests
         var held = scene.App.Client.HoldThinking();
         page.Composer.Text = "它为什么很快就被拆除了？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].StatusText == UiText.ModelThinking);
         Time(scene.App).Advance(TimeSpan.FromSeconds(48) - (Time(scene.App).GetUtcNow() - page.Messages[3].StartedAt));
         await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t is { Name: "StatusElapsed", IsEffectivelyVisible: true, Text: var shown } && (shown == UiText.Elapsed(TimeSpan.FromSeconds(48)) || shown == UiText.Elapsed(TimeSpan.FromSeconds(49)))), timeoutMs: 3000);
@@ -952,7 +952,7 @@ public partial class GalleryTests
     /// <summary>Lets a held answer run for <paramref name="seconds"/> on the gallery clock, then finish.</summary>
     private static async Task TakesAsync(Mindweave.Testing.FakeChatClient.HeldReply held, ManualTime time, int seconds, ConversationService conversations, ConversationId conversation)
     {
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         time.Advance(TimeSpan.FromSeconds(seconds));
         held.Release.TrySetResult();
         await FinishedAsync(conversations, conversation);
@@ -1037,7 +1037,7 @@ public partial class GalleryTests
         var conversations = scene.App.Services.GetRequiredService<ConversationService>();
         var held = scene.App.Client.Hold("雨山试验之后");
         await conversations.AskAsync(seed.Cable, "缆索牵引后来还用在哪里？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => list.Items.Single(i => i.Id == seed.Rainhill).IsBusyBelow);
         RightClickRow(window, seed.Rainhill);
         await SettleAsync(window);
@@ -1163,7 +1163,7 @@ public partial class GalleryTests
         var page = await OpenConversationAsync(scene.App, window, seed.FirstRailway);
         page.Composer.Text = "吴淞铁路用的是什么机车？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         scene.App.AskToDeleteWorkspace();
         await dialog.Loading;
         Assert.NotNull(dialog.Problem);
@@ -1206,7 +1206,7 @@ public partial class GalleryTests
         var conversations = scene.App.Services.GetRequiredService<ConversationService>();
         var held = scene.App.Client.Hold("轨距之争");
         await conversations.AskAsync(seed.Gauge, "后来为什么统一成标准轨？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         scene.App.ShellPage.NewWorkspace.Name = "城市交通";
         await scene.App.ShellPage.NewWorkspace.SubmitCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => scene.App.Workbench.CurrentWorkspace?.Name.Value == "城市交通");
@@ -1472,7 +1472,7 @@ public partial class GalleryTests
         await UiWait.UntilAsync(() => list.Items.Single(i => i.Id == seed.FirstRailway).NeedsAttention);
         var held = scene.App.Client.Hold("受电弓的碳滑板");
         await conversations.AskAsync(seed.HighSpeed, "受电弓多久更换一次？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => list.Items.Single(i => i.Id == seed.HighSpeed).IsGenerating);
         await SettleAsync(window);
         Capture(window, "g34-sidebar-status");

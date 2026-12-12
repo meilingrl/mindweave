@@ -35,7 +35,7 @@ public class RunLanguageTests
             h.Client.CallTool(gated.Name, "{}", "等一下。");
 
             var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-            await gated.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+            await gated.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
             CurrentLanguage.Set(UiLanguage.English);
             gated.Open();
             await h.WaitForAnswerAsync(sent.Answer!.Value);

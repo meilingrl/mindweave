@@ -555,7 +555,7 @@ public sealed class SqliteDatabaseTests : IDisposable
 
         // The checkpoint waits for the reader only briefly (200 ms), not the connection's 5 s busy timeout.
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        await database.DrainAsync().WaitAsync(TestWaits.Seconds(10), Ct);
+        await database.DrainAsync().WithinAsync(TestWaits.Seconds(10), Ct);
         watch.Stop();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), $"Draining took {watch.Elapsed}.");
 

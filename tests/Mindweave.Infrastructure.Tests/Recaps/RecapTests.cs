@@ -313,7 +313,7 @@ public class RecapTests
         // An answer holds the only slot; the due recap waits behind it at idle priority.
         var held = h.Client.Hold("…");
         var sent = await h.Conversations.AskAsync(other, "为什么", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var check = service.CheckAsync(Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
 

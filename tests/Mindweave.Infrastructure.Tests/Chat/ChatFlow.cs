@@ -142,7 +142,7 @@ internal static class ChatFlow
     {
         var held = h.Client.Hold("x");
         var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Generation.StopAsync(sent.Answer!.Value);
 
         // Re-create a streaming row directly so the guards can be exercised without the coordinator.
