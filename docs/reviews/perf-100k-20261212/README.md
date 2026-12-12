@@ -15,6 +15,11 @@ run ([Windows review](../windows-20261211/README.md), "Known, from main"). The o
 - **The baseline was not reachable.** It was recorded on 2026-12-02, not on 2026-12-07: the record of 2026-12-07 kept
   every existing case at its earlier time. The code of that day (0.6.62) reads 851 ms on this machine now. Later merges
   add about 100 ms more, in steps smaller than the noise. The baseline of this case moves to 959.95 ms, with the reason.
+- **The rewrite of the other global styles** (`7587d82`, the owner's choice (a), 2026-12-12). Every global selector that
+  ended, after a space, on a part an answer holds now drops its ancestor, ends on a name, or reaches its last part
+  through `>`. All 1,469 screenshots of the UI tests are the same to the pixel before and after. It brought no time:
+  959 ms against 960 ms for the fix alone. The walk up was not the cost; the cost is a style being tried on each of the
+  answer's controls at all. See "The rewrite".
 
 ## Method
 
@@ -109,8 +114,108 @@ The case reads 960 ms now. The 0.7.25 code reads 855 ms here, so about 100 ms mo
   0.7.25 and at 0.9.16 with the 52 styles removed, put about half of each opening into attaching styles, much of it
   inside layout as templates are applied. It did not separate the two versions.
 
-These were not changed: each such style needs its own check of where its class is used, and a rewrite of all of them
-touches the look of dialogs, notices, quotes and the sidebar. See "For the owner".
+The owner chose to rewrite them (below).
+
+## The rewrite
+
+`7587d82`, on top of the fix. Every global selector in `src/Mindweave.Desktop/Styles` that ended, after a space, on a part
+without a name whose type an answer holds (`TextBlock`, `Border`, `Button`, `StackPanel`, `:is(Button)`, `md|CodeBlock`)
+was rewritten: 55 selector alternatives in 11 files, the 54 counted above and `Border.chart md|CodeBlock`. Each class's uses were read first, in the views' XAML and in the C# that builds controls
+(`uses.py`, `paths.py` in the scratch folder), and one of three forms was taken:
+
+- **The class alone,** where every use of the class lies inside the ancestor the selector named: `TextBlock.dialog-title`
+  for `Border.dialog TextBlock.dialog-title`. The same controls match. Used for the dialog parts (52 uses, all inside
+  `Border.dialog`), the share parts, the quote parts, the chip parts, the toast's two lines and `TextBlock.notice-icon`
+  (48 uses, all inside a notice).
+- **A name,** where the ancestor carries a state: `Button.chip-body:disabled TextBlock#ChipName`,
+  `Button.nav:pointerover Border#FoldToggle`, `Button.nav:pointerover Border#RowCheck`.
+- **`>` only,** along each way the views hold the part: `Button.branch-mark > Border.branch-mark-bar`,
+  `Border.selection-actions > StackPanel > Button.quiet`, `Border.zoom-percent > TextBlock`,
+  `Border.row-notice > DockPanel > TextBlock`, the model picker's name, the selection bar's buttons, the new-workspace
+  form's button, a narrow workspace row's actions, the price editor's labels. A notice's text, its buttons and the
+  colours of its icon go through panels up to three deep, a list of rows, or the failure block (directly or through a
+  content control); a settings card's labels through panels up to three deep or a price editor in a list of rows.
+
+Left as they are: 59 alternatives of the same shape whose last part is a type no answer holds (`PathIcon` 38, `MenuItem`
+3, `TextBox` 3, `SelectableTextBlock` 2, `Separator` 2, `ComboBoxItem` 2, and one each of `CheckBox`, `ComboBox`,
+`Ellipse`, `Image`, `ListBox`, `ListBoxItem`, `UniformGrid`, `WrapPanel`). Several are general by design
+(`:is(Button).quiet PathIcon`, `ContextMenu MenuItem`, `Border.card.settings TextBox`); narrowing them would mean listing
+every layout, for no time an answer spends. Template selectors (`… /template/ ContentPresenter#PART_ContentPresenter`) end
+on a name already.
+
+`StyleSelectorTests` (Architecture) keeps the global styles in this shape: a selector that ends after a space on a part
+without a name fails it, unless the part's type is in the list above.
+
+**What is drawn.** The screenshots and the property check below found no difference. Two things change that no screenshot
+shows, both in pop-ups. A tooltip or a menu is a logical child of the control it opens from, so the wide selectors reached
+into them:
+
+- the close button's tooltip in the sidebar's row notice drew its text at 12.5 px; now at the tooltip's own 12 px, as
+  every other tooltip;
+- the Copy menu of selectable text inside a notice (a failure block's headline and details, the MCP confirmation's lines)
+  drew its shortcut in the primary text colour; now in the menu's own shortcut colour, as every other menu.
+
+Keeping them would mean writing selectors for the accident, so they were not kept.
+
+**Charts.** `Styles/Charts.axaml` never applies: `ChartView` derives from `Border` but its style key is `ChartView`, so
+`Border.chart` matches nothing (Avalonia matches a type selector on the exact style key). The property check confirms
+it: a drawn chart has no background, border, padding or margin, though the file gives it all four. Its two descendant selectors
+were rewritten to `>` and still match nothing, so the chart looks the same. Making them apply would change how charts look.
+
+## Screenshots
+
+- **How.** The UI tests' own screenshots (`Screenshots.Capture` with `MINDWEAVE_SCREENSHOT_DIR`): every test class that
+  takes one, plus `Category=Gallery`, 718 tests, at `302feb5` (before the branch) and at `7587d82` (the rewrite), each in
+  a temporary detached worktree. For this check only, `Screenshots.Capture` also wrote, beside each picture, 35 style
+  properties (colours, sizes, margins, padding, font, wrapping, alignment, opacity, visibility, …) of every visual in the
+  window, hidden ones included. Not committed.
+- **Pixels.** 1,469 pairs, all identical.
+- **Properties.** On every element present in both runs, no style property differs, apart from timing: animations caught
+  at different moments (the news badge's pulse, progress bars, tooltips and the workspace menu fading in), rows still
+  loading, and `AnswerActions`' own opacity, which the fix moved from its children to the row.
+- **For the owner:** 34 pairs, one per kind of view the rewrite touches, in
+  `/private/tmp/claude-501/s/103087576930/scratchpad/perf-100k-shots/` as `before-<view>.png` and `after-<view>.png`:
+  the answer with its actions, the selection's actions, branch marks, an answer's failure notice, the source notice,
+  attachment chips (composer, sent question, refused), quotes (composer, sent, box, panel), charts (drawn, as text), the
+  model picker, the erase, backup, share and diagnostics dialogs, two notices, the model form, MCP confirmation, storage
+  details, usage prices, the sidebar (row hover, selection bar, row notice, news toast), the workspace switcher and its
+  new-workspace form, and the workspaces page (narrow, new). Each pair is identical to the pixel.
+
+## Timing after the rewrite
+
+The 100k case alone, on a quiet machine as before (ms):
+
+| Code | Runs | Median |
+| --- | --- | ---: |
+| `cf8ee9f`, the fix | 958.4, 961.5, 958.1, 976.6, 969.1, 953.7 | 960.0 |
+| `7587d82`, the fix and the rewrite | 935.2, 957.7, 976.8, 960.5 | 959.1 |
+| `5bb0dd9`, the same merged with `main` 0.9.20 | 984.5, 976.8, 958.5, 963.6, 960.2, 983.1 | 970.2 |
+| `f25aa33`, `main` 0.9.20 without the branch | 1,009.6, 1,003.8, 1,003.8 | 1,003.8 |
+
+The rewrite takes nothing off. Deleting the same styles took about 45 ms off (917.9 against 964.3, above). The difference
+is where the cost lies. Avalonia tries a style on a control by its last part first: the type, then the name, then the
+classes. A class part always returns a watcher of the control's classes, before any combinator is looked at. So
+`TextBlock.dialog-title`, `Border.dialog > StackPanel > TextBlock.dialog-title` and the old
+`Border.dialog TextBlock.dialog-title` are all tried on each of the answer's 1,414 text blocks and set up a watcher on
+each; only the old form then walked up. The measurement says the walk costs little next to trying the style at all. Only
+a name, or a type an answer does not hold, rules a control out before its classes are watched.
+
+**The full run.** `scripts/perf.sh record` ran twice on `5bb0dd9`, each started at a load below 2 with no other build or
+test running; a sampler every 10 s saw none during the second run. Both times "conversation: open one answer of 100k" read
+1,112.6 and 1,098.0 ms, against 970 ms alone, and "conversation: open 200 turns" failed its 1 s class (1,208.4 and
+1,147.4 ms). Many Desktop cases read 1.3 to 2.5 times their baseline in both runs ("answer: show 100k" 875 against 677,
+"start-up: 1,000 conversations" 182 against 108, "sidebar: switch to 1,000 conversations" 121 against 49), as the
+0.9.13 Windows review found in its own record run. The Desktop performance category alone, twice on `main` 0.9.20 and
+twice on the branch, alternating, read the same on both: "answer: show 100k" 842 to 877 ms on all four, the 100k case
+1,020 to 1,101 ms, and start-up, the sidebar switch and the network page jumping between about their baseline and about
+twice it on both. So these readings come from `main`, not from this branch.
+
+**The 30k case** read 359.4 and 361.0 ms in the two full runs, 348 to 372 ms in the category runs on both `main` and the
+branch, and 394 to 477 ms alone. It is slow in the full run too, where other tests run before it in the same process, so
+it is not only the first-call compile. Its baseline (254.3 ms) was left as it is.
+
+**Baseline.** No case taken from the full runs: the 100k case read slower there than its accepted 959.95 ms, and its
+median alone (970.2 ms with `main` merged) is not below it either. The file is as `6431cc4` left it.
 
 ## Baseline
 
@@ -120,19 +225,21 @@ extended; the other cases and their notes are as they were.
 
 ## Not verified
 
-- The look in the running app. The change draws the same thing by design, and the hover test checks it, but no
-  screenshots were looked at.
-- A full `scripts/perf.sh` run. Only this case's test was timed.
+- The look in the running app. The UI tests' screenshots and properties are the same before and after; the two pop-ups
+  above were read from Avalonia's code, not seen.
+- Hover and other states no UI test draws: their selectors were checked against the views' XAML by hand.
 - Windows and Linux.
 
 ## For the owner
 
-1. **The remaining 45 ms of global styles.** Two ways, both safe to try:
-   (a) rewrite each of the 54 selector parts so its last part has a name, or reach it through `>` only, checking each
-   class's uses; or
-   (b) load the dialogs', quotes', attachments' and sidebar's styles in their own views instead of the whole
-   application, so an answer's controls never meet them.
-   Either would bring the case to about 920 ms. (b) is a change to how styles are organized.
-2. **"conversation: open one answer of 30k"** reads 380 to 490 ms in a run of its test alone at every commit back to
-   0.6.62, against a baseline of 254.3 ms. Its test opens it first in the process, so a run alone mostly measures the
-   first-call compile. Worth one full `perf.sh` run on a quiet machine to see whether it is flagged there.
+1. **Keep the rewrite or not.** It draws the same, holds fewer watchers on ancestors (the kind that kept memory in
+   share-0.6.13-5) and comes with a test, but it brings no time. Dropping it means reverting `7587d82`.
+2. **The 45 ms are still there.** Two ways would take them:
+   (a) a name at the end of each selector, so an answer's controls are ruled out before their classes are watched; that
+   means a name on each part in the views, about a hundred, and one per element where a view repeats a part; or
+   (b) load the dialogs', quotes', attachments', notices' and sidebar's styles in their own views instead of the whole
+   application, so an answer's controls never meet them. A change to how styles are organized.
+3. **The two pop-ups** above changed slightly, by design. Say if either should stay as it was.
+4. **Charts.axaml never applies** (above). Making it apply changes how charts look.
+5. **The full `perf.sh` run reads many Desktop cases 1.3 to 2.5 times their baseline on `main` as well**, and "open 200
+   turns" fails its class there. Not from this branch; not looked into.

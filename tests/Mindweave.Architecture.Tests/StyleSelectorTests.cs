@@ -5,10 +5,11 @@ namespace Mindweave.Architecture.Tests;
 
 /// <summary>
 /// A global style whose selector ends, after a space, on a part without a name is tried on every control of that part's
-/// type in the window, and walks up through each one's ancestors. A long answer holds thousands of text blocks, borders,
-/// panels and buttons, so such styles added up to more than 100 ms of opening a 100k answer (perf-100k-20261212). A selector in
-/// the global styles ends on a name, or reaches its last part through "&gt;" only, unless that part's type is one an answer
-/// never holds.
+/// type in the window, walks up through each one's ancestors, and watches the classes of every ancestor its first part
+/// matches; a container inside a Viewbox never stops watching, so whatever held one stayed in memory (share-0.6.13-5). A
+/// long answer holds thousands of text blocks, borders, panels and buttons (perf-100k-20261212). A selector in the global
+/// styles ends on a name, or reaches its last part through "&gt;" only, unless that part's type is one an answer never
+/// holds.
 /// </summary>
 public partial class StyleSelectorTests
 {
