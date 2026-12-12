@@ -138,7 +138,7 @@ public sealed class ManualBackupImportUiTests : IDisposable
         await ManualBackupScenario.SaveAsync(there, later);
         var held = app.Client.Hold("Being written");
         await app.Services.GetRequiredService<IConversations>().AskAsync(conversation, "Asked here?", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(10));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(10));
 
         var import = app.Root.Import;
         await import.OpenAsync(later);

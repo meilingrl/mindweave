@@ -49,7 +49,7 @@ public class RequestTraceTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("部分");
         var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         await h.Conversations.StopAsync(sent.Answer!.Value);
         await h.WaitForAnswerAsync(sent.Answer!.Value);

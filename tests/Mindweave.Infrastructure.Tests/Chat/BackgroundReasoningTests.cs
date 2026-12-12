@@ -198,7 +198,7 @@ public class BackgroundReasoningTests
         await ChatHarness.UntilAsync(() => !server.Titles.IsEmpty);
 
         var second = await h.Conversations.AskAsync(sent.Conversation, "第一台蒸汽机车叫什么？", Ct);
-        await server.LaterAnswerSent.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await server.LaterAnswerSent.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         releaseTitle.SetResult();
         await ChatHarness.UntilAsync(() => h.Database.ReadAsync(
             c => c.Scalar<string?>(null, "SELECT state FROM generation_task WHERE kind = 'title' AND state NOT IN ('queued', 'running');"),

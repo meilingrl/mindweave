@@ -95,7 +95,7 @@ public class ModelKeyRemovalTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("蒸汽");
         var sent = await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "火车是怎么来的？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
         await settings.Loaded;
 
@@ -146,7 +146,7 @@ public class ModelKeyRemovalTests
 
         var held = app.Client.Hold("蒸汽");
         await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         SettingsInput.Click(window, Find<Button>(view, "RemoveModelKey"));
         await UiWait.UntilAsync(() => settings.Model.IsConfirmingKeyRemoval);
         window.UpdateLayout();
@@ -225,7 +225,7 @@ public class ModelKeyRemovalTests
 
             var held = app.Client.Hold("…");
             await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "?", CancellationToken.None);
-            await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+            await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
             await settings.Model.RemoveKeyCommand.ExecuteAsync(null);
             ShowModel();
             Screenshots.Capture(window, $"key-2-asked-{look}");

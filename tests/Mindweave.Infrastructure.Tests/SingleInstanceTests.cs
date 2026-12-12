@@ -1,4 +1,5 @@
 using Mindweave.Infrastructure.Hosting;
+using Mindweave.Infrastructure.Tests.Chat;
 using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests;
@@ -13,15 +14,16 @@ public sealed class SingleInstanceTests : IDisposable
 
     private async Task<SingleInstance?> AcquireWithinAsync(TimeSpan timeout)
     {
-        var deadline = DateTime.UtcNow + timeout;
+        var watch = new WaitWatch(timeout);
         while (true)
         {
+            watch.Poll();
             if (SingleInstance.TryAcquire(_dir.Paths) is { } acquired)
             {
                 return acquired;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
                 return null;
             }
@@ -70,11 +72,7 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.Equal(SecondaryLaunchResult.Activated, result);
 
         // The reply goes out just before the window is asked to come forward.
-        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
-        while (Volatile.Read(ref activated) == 0 && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20, Ct);
-        }
+        await ChatHarness.UntilAsync(() => Volatile.Read(ref activated) != 0);
 
         Assert.Equal(1, Volatile.Read(ref activated));
     }
@@ -102,7 +100,7 @@ public sealed class SingleInstanceTests : IDisposable
         var result = await SingleInstance.SignalPrimaryAsync(_dir.Paths, TimeSpan.FromSeconds(5), Ct);
 
         Assert.Equal(SecondaryLaunchResult.Activated, result);
-        await activated.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await activated.Task.WithinAsync(TestWaits.Seconds(5), Ct);
     }
 
     /// <summary>
@@ -127,7 +125,7 @@ public sealed class SingleInstanceTests : IDisposable
         await Task.Delay(300, Ct);
         Assert.False(waiting.IsCompleted);
         await holder.DisposeAsync();
-        await using var next = await waiting.WaitAsync(TestWaits.Seconds(10), Ct);
+        await using var next = await waiting.WithinAsync(TestWaits.Seconds(10), Ct);
         Assert.NotNull(next);
         await Task.Delay(100, Ct);
         Assert.Equal(1, Volatile.Read(ref activated));
@@ -179,7 +177,7 @@ public sealed class SingleInstanceTests : IDisposable
         await child.KillAsync();
 
         // Windows releases a dead process's handles shortly after it is reported exited.
-        await using var mine = await AcquireWithinAsync(TimeSpan.FromSeconds(5));
+        await using var mine = await AcquireWithinAsync(TestWaits.Seconds(5));
         Assert.NotNull(mine);
     }
 }

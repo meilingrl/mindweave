@@ -48,7 +48,7 @@ public class ExitStopTests
         var stubborn = new StubbornClient();
         await using var h = await ChatHarness.StartAsync(client: stubborn);
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await stubborn.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.Text == "已收到");
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -77,7 +77,7 @@ public class ExitStopTests
         var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("已收到")).ToArray();
         var a = await h.Conversations.StartAsync(h.Workspace, "a", Ct);
         var b = await h.Conversations.StartAsync(h.Workspace, "b", Ct);
-        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WithinAsync(TestWaits.Seconds(5), Ct);
         var queued = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
 
         var writer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -88,7 +88,7 @@ public class ExitStopTests
             await ChatHarness.UntilAsync(() =>
                 h.Conversations.Observe(a.Answer!.Value)?.Snapshot().State == MessageState.Stopped
                 && h.Conversations.Observe(b.Answer!.Value)?.Snapshot().State == MessageState.Stopped);
-            Assert.False(await stopping.WaitAsync(TestWaits.Seconds(5), Ct));
+            Assert.False(await stopping.WithinAsync(TestWaits.Seconds(5), Ct));
         }
         finally
         {
@@ -107,7 +107,7 @@ public class ExitStopTests
         var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("已收到")).ToArray();
         var a = await h.Conversations.StartAsync(h.Workspace, "a", Ct);
         var b = await h.Conversations.StartAsync(h.Workspace, "b", Ct);
-        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WithinAsync(TestWaits.Seconds(5), Ct);
         var queued = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
 
         Assert.True(await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5)));
@@ -164,7 +164,7 @@ public class ExitStopTests
         await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
         var held = h.Client.Hold("已收到");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         flaky!.FailFinishes = int.MaxValue;
         await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
 
@@ -176,7 +176,7 @@ public class ExitStopTests
             entered.TrySetResult();
             return release.Task;
         };
-        await entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         flaky.BeforeFinish = null;
 
         Task<bool> save;
@@ -190,7 +190,7 @@ public class ExitStopTests
             release.TrySetResult();
         }
 
-        Assert.False(await save.WaitAsync(TestWaits.Seconds(5), Ct));
+        Assert.False(await save.WithinAsync(TestWaits.Seconds(5), Ct));
 
         flaky.FailFinishes = 0;
         Assert.True(await h.Generation.SaveUnsavedAsync());
@@ -203,7 +203,7 @@ public class ExitStopTests
         var stubborn = new StubbornClient();
         await using var h = await ChatHarness.StartAsync(client: stubborn);
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
-        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await stubborn.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.False(await h.Generation.StopForExitAsync(TimeSpan.FromMilliseconds(100)));
 
         // The answer ignores the stop and completes after the entry closed; its title cannot be queued now.
@@ -350,7 +350,7 @@ public class ExitStopTests
         await using var h = await ChatHarness.StartAsync(wrapStore: s => flaky = new FlakyStore(s));
         var held = h.Client.Hold("已收到");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         flaky!.FailFinishes = int.MaxValue;
         await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));

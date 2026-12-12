@@ -568,7 +568,7 @@ public class RecommendationTests
         // The only slot answers: the recommendation waits.
         var held = h.Client.Hold("一");
         await h.Conversations.AskAsync(steam, "再问一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var refresh = h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
         Assert.Equal(0, Requests(h));
@@ -583,7 +583,7 @@ public class RecommendationTests
         h.Client.Recommendations.Gate = null;
         gate.TrySetResult();
         Assert.Equal(new RecommendationOutcome(3), await refresh);
-        await waiting.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await waiting.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         waiting.Finish("完");
     }
 
@@ -621,7 +621,7 @@ public class RecommendationTests
         await ChatHarness.UntilAsync(() => Requests(h) == 2);
         var deleted = await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct);
         Assert.Equal(Application.Workspaces.WorkspaceDeleteStatus.Deleted, deleted.Status);
-        Assert.Equal(RecommendationProblem.Cancelled, (await running.WaitAsync(TestWaits.Seconds(10), Ct)).Problem);
+        Assert.Equal(RecommendationProblem.Cancelled, (await running.WithinAsync(TestWaits.Seconds(10), Ct)).Problem);
         gate.TrySetResult();
         Assert.Equal(0, await h.CountAsync("recommendation"));
     }

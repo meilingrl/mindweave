@@ -202,7 +202,7 @@ public class ConversationDeleteFlowTests
         await h.Conversations.RestoreAsync(grandchild, Ct);
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(grandchild, "再问一句", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Store.AddTaskAsync(
             new GenerationTaskRecord(GenerationTaskId.New(), GenerationTaskKind.Summary, child, null, (await h.Models.GetActiveSnapshotAsync(Ct))!, [], DateTimeOffset.UtcNow, 1),
             Ct);
@@ -231,7 +231,7 @@ public class ConversationDeleteFlowTests
         var backup = new HookedBackup(h.Database, async () =>
         {
             running = await h.Conversations.AskAsync(root, "再问一句", Ct);
-            await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+            await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         });
         var deletion = Deletion(h, backup);
         var scope = await deletion.InspectAsync([root], Ct);

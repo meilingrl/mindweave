@@ -109,7 +109,7 @@ public sealed class HoverActionsUiTests
         var held = app.Client.Hold("第一台蒸汽机车由");
         page.Composer.Text = "蒸汽机车谁造的";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].Body == "第一台蒸汽机车由");
         await page.StopCommand.ExecuteAsync(null);
         await UiWait.StoredAsync(page, 3, MessageState.Stopped);

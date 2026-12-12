@@ -89,7 +89,7 @@ public class ReasoningGalleryTests
         searching.TrySetResult();
 
         // 5. Thinking again in the next round; an address the model wrote itself waits for approval (asked before the calls run).
-        await second.Started.Task.WaitAsync(TestWaits.Seconds(10));
+        await second.Started.Task.WithinAsync(TestWaits.Seconds(10));
         second.Think(MoreReasoning);
         second.Release.TrySetResult();
         await CaptureAsync(window, $"reasoning-05-approval{suffix}", () => answer.Stage == AnswerStage.Approval);
@@ -104,7 +104,7 @@ public class ReasoningGalleryTests
         await CaptureAsync(window, $"reasoning-07-retrying{suffix}", () => answer.Stage == AnswerStage.Retrying, timeoutMs: 15_000);
 
         // 8. Writing: the retried request streams the answer; the fold stays, closed.
-        await last.Started.Task.WaitAsync(TestWaits.Seconds(10));
+        await last.Started.Task.WithinAsync(TestWaits.Seconds(10));
         last.Think("材料够了，按时间顺序写：冷凝器、双作用、调速器。");
         last.Push("瓦特的关键改进有三项：\n\n1. **分离式冷凝器**（1769 年专利）[1]：冷凝在汽缸之外进行，汽缸保持高温，耗煤大约减少四分之三。\n2. **双作用**");
         await CaptureAsync(window, $"reasoning-08-writing{suffix}", () => answer.Stage == AnswerStage.Writing);
@@ -120,7 +120,7 @@ public class ReasoningGalleryTests
         var finishing = app.Client.Hold();
         page.Composer.Text = "离心调速器是他发明的吗？";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await finishing.Started.Task.WaitAsync(TestWaits.Seconds(10));
+        await finishing.Started.Task.WithinAsync(TestWaits.Seconds(10));
         await CaptureAsync(window, $"reasoning-10-finishing{suffix}", () => page.Messages.Count == 4 && page.Messages[3].Stage == AnswerStage.Finishing);
         finishing.Finish("不是。离心调速器早已用于风车和磨坊，瓦特把它用在了蒸汽机上。");
         await UiWait.UntilAsync(() => page.Messages[3] is { State: MessageState.Complete, IsLive: false }, timeoutMs: 10_000);
@@ -162,7 +162,7 @@ public class ReasoningGalleryTests
         await draft.Composer.WebSearch!.Loaded;
         draft.Composer.Text = question;
         await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(10));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(10));
         await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 });
         return (ConversationViewModel)app.Workbench.CurrentPage!;
     }

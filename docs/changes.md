@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.20 · 2026-12-12
+
+- Changed every test wait built on `TestWaits` to count only the time the test process runs: a gap of more than a second between two polls is left out, so a CI runner that pauses the process makes the wait longer instead of failing it; a real hang still fails at its timeout, and a process paused for good fails at three times the timeout (`WaitWatch`, `TestWaits.WithinAsync` in place of 160 `WaitAsync` calls)
+- Documents: [ci-pauses-20261212](reviews/ci-pauses-20261212/README.md), the two Windows CI failures of 0.9.14 and 0.9.18 and the change; testing.md, "Intermittent failures"
+- Try: nothing on screen changed
+- Not verified: a real runner pause; Windows and Linux, until CI runs on this push
+
 ## 0.9.19 · 2026-12-12
 
 - Documents: step 9 of the real-service checks after the F13 fix, in [real-README.md](reviews/unverified-20261208/real-README.md), "Step 9 after the F13 fix": the cache points move along a whole run on Claude's own service, and after 6 minutes nothing is read and the start is written again (cache-0.6.47-1 and -2 covered); 0.39 USD in two runs, 1.46 of the 2 USD approved

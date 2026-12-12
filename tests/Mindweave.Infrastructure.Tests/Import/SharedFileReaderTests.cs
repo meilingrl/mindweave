@@ -167,7 +167,7 @@ public sealed class SharedFileReaderTests : IDisposable
         await File.WriteAllBytesAsync(path, bytes, Ct);
 
         // Off the test's thread: a scan that starts over at every name would take most of a minute.
-        var read = await Task.Run(() => new SharedFileReader().ReadAsync(path, Ct), Ct).WaitAsync(TestWaits.Seconds(10), Ct);
+        var read = await Task.Run(() => new SharedFileReader().ReadAsync(path, Ct), Ct).WithinAsync(TestWaits.Seconds(10), Ct);
 
         Assert.Equal(ImportRefusal.NotAShare, read.Refusal);
     }

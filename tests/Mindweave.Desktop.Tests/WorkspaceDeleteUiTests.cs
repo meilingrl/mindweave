@@ -202,7 +202,7 @@ public class WorkspaceDeleteUiTests
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var held = app.Client.Hold("半句");
         var sent = await conversations.StartAsync(app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
 
         app.AskToDeleteWorkspace();
         var dialog = app.Root.WorkspaceDeletion;
@@ -231,7 +231,7 @@ public class WorkspaceDeleteUiTests
         // Work that starts with the dialog open brings the notice back.
         var again = app.Client.Hold("又半句");
         _ = await conversations.AskAsync(sent.Conversation, "再问一句", CancellationToken.None);
-        await again.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await again.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => dialog.HasRunningWork);
         Assert.EndsWith("（回答）。", dialog.Problem, StringComparison.Ordinal); // titled automatically by now
         Assert.False(dialog.CanDelete);

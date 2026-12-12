@@ -144,7 +144,7 @@ public class KeySweepTests
         h.Credentials.Items["c/left-behind"] = "sk-old";
         var held = h.Client.Hold("已经");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var removed = await h.Get<KeyRemovalService>().RemoveAllAsync(Ct);
 
@@ -331,7 +331,7 @@ public class KeySweepTests
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-the-tasks-key"), Ct);
         var held = h.Client.Hold("一");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-connection"), Ct);
         await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
         await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
