@@ -13,7 +13,8 @@ namespace Mindweave.Desktop.Tests;
 internal static class UiWait
 {
     /// <summary>
-    /// Pumps the UI dispatcher until <paramref name="condition"/> holds; fails after a timeout instead of racing. A
+    /// Pumps the UI dispatcher until <paramref name="condition"/> holds; fails after a timeout instead of racing, counted
+    /// while the process runs and reported with how it stood (<see cref="WaitWatch"/>). A
     /// condition that throws because what it looks for is not there yet (<see cref="IsNotThereYet"/>) counts as not
     /// holding yet, and on timeout the last such failure is reported with the wait.
     /// </summary>
@@ -26,9 +27,10 @@ internal static class UiWait
     {
         ArgumentNullException.ThrowIfNull(condition);
         timeoutMs = TestWaits.Ms(timeoutMs);
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        var watch = new WaitWatch(TimeSpan.FromMilliseconds(timeoutMs));
         while (true)
         {
+            watch.Poll();
             Exception? notYet = null;
             try
             {
@@ -42,12 +44,12 @@ internal static class UiWait
                 notYet = failure;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
                 // Which wait it was: a full Windows run reports only the test name and this message.
                 var last = notYet is null ? "" : $" Last failure: {notYet.GetType().Name}: {notYet.Message}";
                 throw new TimeoutException(
-                    $"Condition not reached on the UI thread within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}).{last}",
+                    $"Condition not reached on the UI thread within {timeoutMs} ms: {expression} ({Path.GetFileName(file)}:{line}); {await watch.ReportAsync()}.{last}",
                     notYet);
             }
 
@@ -105,9 +107,10 @@ internal static class UiWait
     {
         ArgumentNullException.ThrowIfNull(assertions);
         timeoutMs = TestWaits.Ms(timeoutMs);
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        var watch = new WaitWatch(TimeSpan.FromMilliseconds(timeoutMs));
         while (true)
         {
+            watch.Poll();
             try
             {
                 assertions();
@@ -115,11 +118,11 @@ internal static class UiWait
             }
             catch (Exception failure) when (IsNotThereYet(failure))
             {
-                if (DateTime.UtcNow > deadline)
+                if (watch.IsOver)
                 {
                     // Which wait it was and what still failed: a full Windows run reports only the test name and this message.
                     throw new TimeoutException(
-                        $"Not settled on the UI thread within {timeoutMs} ms ({Path.GetFileName(file)}:{line}): {failure.Message}{Environment.NewLine}{expression}",
+                        $"Not settled on the UI thread within {timeoutMs} ms ({Path.GetFileName(file)}:{line}); {await watch.ReportAsync()}: {failure.Message}{Environment.NewLine}{expression}",
                         failure);
                 }
             }

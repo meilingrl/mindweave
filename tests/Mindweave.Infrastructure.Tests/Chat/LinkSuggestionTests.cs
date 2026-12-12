@@ -473,7 +473,7 @@ public class LinkSuggestionTests
         // The only slot answers: the suggestion waits.
         var held = h.Client.Hold("一");
         await h.Conversations.AskAsync(steam, "再问一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var suggest = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
         Assert.True((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).IsRunning);
@@ -484,7 +484,7 @@ public class LinkSuggestionTests
         await h.Conversations.AskAsync(rails, "后来的问题", Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 3);
         held.Finish("完");
-        await later.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await later.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.Equal(0, Requests(h));
         var gate = h.Client.LinkSuggestions.Hold();
         later.Finish("完");
@@ -497,7 +497,7 @@ public class LinkSuggestionTests
         h.Client.LinkSuggestions.Gate = null;
         gate.TrySetResult();
         Assert.Equal(new RecommendationOutcome(2), await suggest);
-        await waiting.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await waiting.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         waiting.Finish("完");
     }
 
@@ -532,7 +532,7 @@ public class LinkSuggestionTests
         var running = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => Requests(h) == 2);
         Assert.Equal(Application.Workspaces.WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct)).Status);
-        Assert.Equal(RecommendationProblem.Cancelled, (await running.WaitAsync(TestWaits.Seconds(10), Ct)).Problem);
+        Assert.Equal(RecommendationProblem.Cancelled, (await running.WithinAsync(TestWaits.Seconds(10), Ct)).Problem);
         gate.TrySetResult();
         await h.LinkSuggestions.SettledAsync();
         Assert.Equal(0, await h.CountAsync("link_suggestion"));

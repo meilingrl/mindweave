@@ -103,7 +103,7 @@ public class WorkspaceDeleteFlowTests
         await h.SettleAsync(other);
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问一句", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         // The held text's one checkpoint must land before the snapshot; under load it could fall between the two.
         var answer = running.Answer!.Value.ToString();
         while (await h.Database.ReadAsync(c => c.Scalar<long>(null, "SELECT revision FROM message WHERE id = $id;", ("$id", answer)), Ct) == 0)
@@ -137,7 +137,7 @@ public class WorkspaceDeleteFlowTests
         await using var harness = h;
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问一句", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var result = await h.Workspaces.DeleteAsync(h.Workspace, Ct);
 
@@ -160,7 +160,7 @@ public class WorkspaceDeleteFlowTests
         var backup = new HookedBackup(h.Database, async () =>
         {
             running = await h.Conversations.AskAsync(root, "再问一句", Ct);
-            await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+            await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         });
         var deletion = new WorkspaceDeletionService(
             h.Workspaces, backup, h.Health, h.Generation, Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceDeletionService>.Instance,

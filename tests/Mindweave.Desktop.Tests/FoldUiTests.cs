@@ -133,7 +133,7 @@ public class FoldUiTests
         // An answer runs in the sibling: folded, the root shows the spinner (more urgent), and counts both.
         var held = app.Client.Hold("铁轨");
         await conversations.AskAsync(sibling, "铁轨多长？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => Item(list, sibling).IsGenerating);
         list.Fold(Item(list, root), true);
         Settle(window);

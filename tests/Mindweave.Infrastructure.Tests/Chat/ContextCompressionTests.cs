@@ -70,7 +70,7 @@ public class ContextCompressionTests
         // The summary request reasons before it waits at the gate; that never turns the answer to thinking.
         Assert.Equal(AnswerPhase.Compressing, live.Snapshot().Phase);
         h.Client.ContextSummaries.Gate.TrySetResult();
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await ChatHarness.UntilAsync(() => live.Snapshot().Phase == AnswerPhase.Thinking);
 
         held.Finish("答");

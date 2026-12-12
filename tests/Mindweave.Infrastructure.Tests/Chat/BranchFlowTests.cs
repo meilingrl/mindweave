@@ -153,7 +153,7 @@ public class BranchFlowTests
         var question = (await h.Conversations.LoadAsync(root, Ct))!.Messages[0];
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.CreateBranchAsync(other, ChatFlow.Selection(answer, "问"), Ct)).Rejection);
         Assert.Equal(BranchRejection.NotAnAnswer, (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(question, "问"), Ct)).Rejection);

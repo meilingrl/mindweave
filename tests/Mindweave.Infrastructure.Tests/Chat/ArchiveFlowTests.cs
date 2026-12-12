@@ -104,7 +104,7 @@ public class ArchiveFlowTests
         await ChatHarness.UntilAsync(async () => await h.SummaryService.LatestTaskAsync(root, Ct) is { State: GenerationTaskState.Completed });
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // A summary task row queued behind the UI's back (the service refuses one while an answer runs).
         await h.Store.AddTaskAsync(
@@ -152,7 +152,7 @@ public class ArchiveFlowTests
         var child = await h.BranchAsync(root, answer, "甲");
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(child, "子问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var result = await h.DeleteAsync(root);
 

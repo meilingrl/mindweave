@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests;
 
@@ -29,11 +30,24 @@ public sealed class ChildProcess : IDisposable
         return new ChildProcess(Process.Start(info) ?? throw new InvalidOperationException("Could not start test host."));
     }
 
+    /// <summary>
+    /// The child's next line of output, waiting <paramref name="timeout"/> counted while this process runs
+    /// (<see cref="TestWaits.WithinAsync{T}(Task{T}, TimeSpan, CancellationToken, string?, string?, int)"/>): a runner that
+    /// pauses the machine pauses the child too.
+    /// </summary>
     public async Task<string> WaitForLineAsync(TimeSpan timeout)
     {
-        using var cts = new CancellationTokenSource(timeout);
-        var line = await _process.StandardOutput.ReadLineAsync(cts.Token);
-        return line ?? throw new InvalidOperationException($"Test host exited: {await _process.StandardError.ReadToEndAsync(cts.Token)}");
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            var line = await _process.StandardOutput.ReadLineAsync(stop.Token).AsTask().WithinAsync(timeout);
+            return line ?? throw new InvalidOperationException(
+                $"Test host exited: {await _process.StandardError.ReadToEndAsync(stop.Token).WithinAsync(timeout)}");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+        }
     }
 
     public async Task KillAsync()

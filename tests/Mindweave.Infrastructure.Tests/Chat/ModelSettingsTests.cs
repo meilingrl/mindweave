@@ -134,7 +134,7 @@ public class ModelSettingsTests
         var oldRef = (await h.Models.GetAsync(Ct))!.CredentialRef;
         var held = h.Client.Hold("…");
         var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         await h.Models.SaveAsync(new ModelSettingsInput("", "https://fake.example/v1", "fake-model", "sk-new"), Ct);
 

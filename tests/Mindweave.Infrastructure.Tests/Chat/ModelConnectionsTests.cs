@@ -105,7 +105,7 @@ public class ModelConnectionsTests
         var (other, _) = await h.Models.SaveAsync(Input("https://other.example/v1", "other-model", "sk-other"), ModelTarget.NewConnection, Ct);
         var held = h.Client.Hold("蒸汽");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         await h.Models.SetCurrentAsync(other.ModelConfigId, Ct);
         held.Finish();
@@ -202,7 +202,7 @@ public class ModelConnectionsTests
         await h.Models.SetCurrentAsync(other.ModelConfigId, Ct);
         var held = h.Client.Hold("蒸汽");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车从哪里来？", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Models.SetCurrentAsync(first.ModelConfigId, Ct);
 
         var asked = await h.Models.RemoveConnectionAsync(other.ConnectionId, stopRequests: false, Ct);

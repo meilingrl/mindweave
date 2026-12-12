@@ -297,8 +297,7 @@ internal sealed class ChatHarness : IAsyncDisposable
     {
         until ??= m => m.IsFinished;
         timeoutMs = TestWaits.Ms(timeoutMs);
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        var watch = new WaitWatch();
+        var watch = new WaitWatch(TimeSpan.FromMilliseconds(timeoutMs));
         while (true)
         {
             watch.Poll();
@@ -308,7 +307,7 @@ internal sealed class ChatHarness : IAsyncDisposable
                 return message;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
                 throw new TimeoutException(
                     $"Answer {answer} is {message?.State}: '{message?.Text}'; waited {timeoutMs} ms; {await WhereItStoodAsync(message)}; {await watch.ReportAsync()}");
@@ -324,9 +323,10 @@ internal sealed class ChatHarness : IAsyncDisposable
     /// </summary>
     public async Task SettleAsync(ConversationId conversation)
     {
-        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
+        var watch = new WaitWatch(TestWaits.Seconds(5));
         while (true)
         {
+            watch.Poll();
             var title = (await Store.GetAsync(conversation, CancellationToken.None))?.Title;
             var (started, traced) = await Database.ReadAsync(
                 c => (c.Scalar<long>(null, "SELECT count(*) FROM generation_task WHERE started_at IS NOT NULL;"), c.Scalar<long>(null, "SELECT count(*) FROM ai_request WHERE task_id IS NOT NULL;")),
@@ -336,9 +336,10 @@ internal sealed class ChatHarness : IAsyncDisposable
                 return;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
-                throw new TimeoutException($"Not settled: title {title}, {Generation.UnfinishedCount} unfinished, {traced}/{started} traced.");
+                throw new TimeoutException(
+                    $"Not settled: title {title}, {Generation.UnfinishedCount} unfinished, {traced}/{started} traced; {await watch.ReportAsync()}.");
             }
 
             await Task.Delay(20);
@@ -434,7 +435,8 @@ internal sealed class ChatHarness : IAsyncDisposable
 
     /// <summary>
     /// Polls <paramref name="condition"/> until it holds; fails after a timeout naming the condition and its caller, and
-    /// with <see cref="WaitWatch"/> how often it polled and how the thread pool stood (a stalled process or slow work).
+    /// with <see cref="WaitWatch"/> how often it polled and how the thread pool stood (a stalled process or slow work). The
+    /// timeout counts only the time the process runs (<see cref="WaitWatch"/>): a runner that pauses it makes the wait longer.
     /// </summary>
     public static async Task UntilAsync(
         Func<bool> condition,
@@ -444,8 +446,7 @@ internal sealed class ChatHarness : IAsyncDisposable
         [CallerLineNumber] int line = 0)
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        var watch = new WaitWatch();
+        var watch = new WaitWatch(TimeSpan.FromMilliseconds(timeoutMs));
         while (true)
         {
             watch.Poll();
@@ -454,7 +455,7 @@ internal sealed class ChatHarness : IAsyncDisposable
                 return;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
                 throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }
@@ -472,8 +473,7 @@ internal sealed class ChatHarness : IAsyncDisposable
         [CallerLineNumber] int line = 0)
     {
         timeoutMs = TestWaits.Ms(timeoutMs);
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        var watch = new WaitWatch();
+        var watch = new WaitWatch(TimeSpan.FromMilliseconds(timeoutMs));
         while (true)
         {
             watch.Poll();
@@ -482,7 +482,7 @@ internal sealed class ChatHarness : IAsyncDisposable
                 return;
             }
 
-            if (DateTime.UtcNow > deadline)
+            if (watch.IsOver)
             {
                 throw await NotReachedAsync(watch, timeoutMs, expression, file, line);
             }

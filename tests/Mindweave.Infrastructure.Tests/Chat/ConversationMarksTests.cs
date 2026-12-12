@@ -26,13 +26,13 @@ public class ConversationMarksTests
         var held = h.Client.Hold("火车");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
         marks.SetViewing(sent.Conversation);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // The answer ends on screen; its terminal write is slow (a disk sync), and the reader moves on meanwhile.
         held.Finish("是蒸汽机车。");
         try
         {
-            await writing.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+            await writing.Task.WithinAsync(TestWaits.Seconds(5), Ct);
             marks.SetViewing(null);
         }
         finally
@@ -62,12 +62,12 @@ public class ConversationMarksTests
         };
         var held = h.Client.Hold("火车");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         held.Finish("是蒸汽机车。");
         try
         {
-            await writing.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+            await writing.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
             // Marked as soon as it ended, while its write is still under way; opening it then clears the mark.
             Assert.True(marks.IsUnread(sent.Conversation));
@@ -101,9 +101,9 @@ public class ConversationMarksTests
         };
         var held = h.Client.Hold("火车");
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车是怎么发明的？", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         held.Finish("是蒸汽机车。");
-        await writing.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await writing.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Task<SendOutcome> asked;
         try
         {
@@ -117,7 +117,7 @@ public class ConversationMarksTests
             write.TrySetResult();
         }
 
-        var outcome = await asked.WaitAsync(TestWaits.Seconds(5), Ct);
+        var outcome = await asked.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.Null(outcome.Rejection);
         await h.WaitForAnswerAsync(outcome.Answer!.Value);
         var request = h.Client.Requests.Last(Mindweave.Testing.FakeChatClient.IsAnswer);

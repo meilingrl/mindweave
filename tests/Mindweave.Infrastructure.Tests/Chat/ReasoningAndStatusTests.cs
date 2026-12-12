@@ -31,7 +31,7 @@ public class ReasoningAndStatusTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.HoldThinking();
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
 
         await ChatHarness.UntilAsync(() => live.Snapshot().Reasoning == string.Concat(FakeChatClient.ThinkingChunks));
@@ -55,7 +55,7 @@ public class ReasoningAndStatusTests
         await using var h = await ChatHarness.StartAsync(client: client);
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await client.Reasoned.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await client.Reasoned.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
 
         Assert.Equal(("部分", "再想一下", AnswerStage.Writing), (live.Snapshot().Text, live.Snapshot().Reasoning, live.Snapshot().Stage));
@@ -70,7 +70,7 @@ public class ReasoningAndStatusTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.HoldThinking();
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
         await ChatHarness.UntilAsync(() => live.Snapshot().Reasoning.Length > 0);
 
@@ -91,7 +91,7 @@ public class ReasoningAndStatusTests
         h.Client.Reply("瓦特改良了蒸汽机。");
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "蒸汽机是谁改良的？", Ct);
-        await tool.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await tool.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
         var stages = new List<AnswerStage> { live.Snapshot().Stage };
         live.Changed += (_, _) =>
@@ -129,7 +129,7 @@ public class ReasoningAndStatusTests
         h.Client.Reply("好。");
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await Task.WhenAll(slow.Entered.Task, quick.Entered.Task).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(slow.Entered.Task, quick.Entered.Task).WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
         Assert.Equal((AnswerStage.Tool, "quick_tool", "c2"), (live.Snapshot().Stage, live.Snapshot().ActiveTool, live.Snapshot().ActiveCallId));
 
@@ -152,10 +152,10 @@ public class ReasoningAndStatusTests
         var final = h.Client.Hold();
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "蒸汽机是谁改良的？", Ct);
-        await tool.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await tool.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
         tool.Open.TrySetResult();
-        await final.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await final.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // Text of an earlier round does not make the new round "writing".
         await ChatHarness.UntilAsync(() => live.Snapshot().Stage == AnswerStage.Finishing);
@@ -174,7 +174,7 @@ public class ReasoningAndStatusTests
         await using var h = await ChatHarness.StartAsync(client: client);
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await client.Reasoned.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await client.Reasoned.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var reasoning = h.Conversations.Observe(sent.Answer!.Value)!.Snapshot().Reasoning;
 
         Assert.StartsWith("…", reasoning, StringComparison.Ordinal);

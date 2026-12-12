@@ -22,3 +22,34 @@ total past 1.80 USD. Each row is written after its step, from the tokens the ser
 
 Total spent in this round: **0.13 USD** of the 2 USD approved (estimated 0.88 in the plan). Steps 8, 9 and 10 cost nothing:
 every request was refused, the relay's key with HTTP 403 GROUP_DELETED and claude-official's with HTTP 401.
+
+## Round 2 (2026-12-12)
+
+The owner approved running steps 8, 9 and 10 again on 2026-12-12, within the same 2 USD, with a cap of 0.80 USD for this
+round. The relay profile `anthropic` now names claude-opus-5-5, so the relay is priced at 1.5 times Opus 5.5's list price:
+6.00 / 30.00. claude-official is at the plan's prices: input 4.00, cache writes 5.00, output 20.00, cache reads counted at
+4.00. Rows marked "estimated" come from tests that print no token counts (a passing test's messages are hidden by the
+console logger); they are set high.
+
+| Step | Profile | Model | Requests | Input tokens | Output tokens | Price used | Cost USD | Running total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| — | claude-official | claude-opus-5-5 | The owner's own check before this round (`Workspace_names`, passed), as the owner reported it | — | — | 4.00 / 20.00 | about 0.0100 | 0.1374 |
+| 0 | anthropic (relay; Messages, then the model list) | claude-opus-5-5 | 3: 1 refused (HTTP 404 at the address without `/v1`), the model list (not a generation), and 1 streamed answer at `/v1` (estimated) | 100 | 800 | 6.00 / 30.00 | 0.0246 | 0.1620 |
+| 8 | anthropic (relay, chat_completions) | claude-opus-5-5 | 13 (5 of the 8 scenarios; stopped at the evaluation's cap of 0.40) | 23,574 (2,103 read from the cache, counted at the full price) | 7,780 | 6.00 / 30.00 | 0.3748 | 0.5368 |
+| 9 | claude-official (messages) | claude-opus-5-5 | 4 in 2 runs: 2 billed, 2 refused (HTTP 400, F13) | 2,590 (2,582 written to the cache) | 146 | 4.00 / 20.00; writes 5.00 | 0.0159 | 0.5527 |
+| 10 | claude-official (messages) | claude-opus-5-5 | about 18 in 6 tests (estimated) | 22,000 | 7,000 | 4.00 / 20.00 | 0.2280 | 0.7807 |
+| Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 4 in 2 runs of a first draft of the cause check (passed without the fix: the model wrote no thinking, so it showed nothing; the second run only to read its result; no token counts, estimated high) | 10,000 | 800 | 4.00 / 20.00 | 0.0560 | 0.8367 |
+| Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 2: `RealThinkingBindingProbe` without the fix, caching off; 1 billed, 1 refused (HTTP 400, the F13 message) | 1,295 | 211 | 4.00 / 20.00 | 0.0094 | 0.8461 |
+| Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 3: `RealThinkingBindingProbe` with the fix, passed | 11,262 | 796 | 4.00 / 20.00 | 0.0610 | 0.9071 |
+| Round 2, F13 fix | claude-official (messages) | claude-opus-5-5 | 5: `RealCacheRunProbe` with the fix; requests 2 and 3 passed; the closing answer was cut at the probe's 1,024 output tokens twice, so the 6-minute part did not run | 27,229 (11,887 read from the cache, counted at the full price; 8,191 written) | 2,237 | 4.00 / 20.00; writes 5.00 | 0.1618 | 1.0689 |
+| Round 2, step 9 after the fix | claude-official (messages) | claude-opus-5-5 | 7: `RealCacheRunProbe` at the fix (6921c65), passed; its report was not saved, so its tokens are taken from the run below | 24,181 (estimated) | 4,385 (estimated) | 4.00 / 20.00; writes 5.00 | 0.1957 | 1.2646 |
+| Round 2, step 9 after the fix | claude-official (messages) | claude-opus-5-5 | 7: `RealCacheRunProbe` again with its report saved, passed | 24,181 (12,669 read from the cache, counted at the full price; 11,288 written) | 4,385 | 4.00 / 20.00; writes 5.00 | 0.1957 | 1.4603 |
+
+Spent in round 2: **0.64 USD** of the round's 0.80 (0.6433 without the owner's own check). Total spent of the 2 USD
+approved: **0.78 USD**. 1.22 USD is left.
+
+The F13 fix (2026-12-12, cap 0.30): **0.29 USD** (0.2882, of which 0.0560 estimated). Total spent of the 2 USD approved:
+**1.07 USD**. 0.93 USD is left.
+
+Step 9 after the F13 fix (2026-12-12): **0.39 USD** in two runs, the first estimated. Total spent of the 2 USD approved:
+**1.46 USD**. 0.54 USD is left.
