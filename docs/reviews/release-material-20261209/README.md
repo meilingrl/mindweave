@@ -75,3 +75,23 @@ Gathered from the four tables. An item raised in more than one table appears onc
 No claim was checked in a running app. The screen and the test suite were in use by other lines of work, so every check was made by reading code, UI resources and designs. The owner's read-through of the four documents in the app is the check that remains.
 
 The steps for a blocked first open on macOS and Windows follow the systems' own behaviour. They have not been tried with a Mindweave download, because no release build exists yet.
+
+## Refresh for 0.9.22 · 2026-12-14
+
+**Why.** The material was written at 0.9.0. Twenty-two merges followed, and the owner approves the material only if it describes Mindweave as it will be at 1.0.0. The branch took `main` at 0.9.22 (`e8643fb`), and each version section of `docs/changes.md` from 0.9.1 to 0.9.22 was read for what a user sees, installs or builds. Each fact was checked against the code, the UI text and `scripts/release.sh`.
+
+**What changed.**
+
+- macOS signing: the build is signed with Mindweave's own certificate, not an Apple Developer ID, and not notarized (0.9.10, D-066). The install page's update step says permissions should carry over, since every release uses the same certificate; the keychain may still ask (not verified).
+- Search by meaning: an embedding model only on a Chat Completions or Responses connection; such a connection cannot switch to Messages or the Anthropic preset (0.9.14, 0.9.16). What turning it on sends now includes conversations, as the dialog says.
+- MCP: each tool's inputs in Settings and "Copy arguments" on its card (0.9.14).
+- Sharing: a summary written with an unticked branch stays out (0.9.14).
+- Manual backup: a received copy of your own conversations becomes yours (0.9.16, D-067).
+- The service URL is used as typed, and many services need `/v1` (F12, 0.9.17).
+- Known limits: the slow layout of hundreds of branches is gone (0.9.14).
+- Upgrading: 1.0.0 is the first release, so it names an earlier Release build, such as one made with `dotnet publish`.
+- Run guide: .NET SDK 10.0.405 or a later 10.0.4xx patch (`task/sdk-405`); the three protocols and a local server; a macOS run from source cannot start at login; the downloads come from `scripts/release.sh`. The READMEs name the same SDK, in a commit of their own for the owner's yes.
+
+**Owner items above, now settled.** 1 to 4: a macOS download, signed with a self-signed certificate and not notarized, for macOS 15 on Apple silicon, and Windows 11 x64, both built by `scripts/release.sh` (0.9.10). 5: "Not supported". 6: the Erase all dialog no longer names the daily build in builds for others (0.9.10, 0.9.14). 18: `docs/reviews/` stays out of the source package by the broad rules of 0.9.9. Still open: 7, 8, 9 and 14.
+
+**Not verified.** Nothing was checked in a running app. The charts' look is not described, so `Styles/Charts.axaml`, which never applies, needed no line.
