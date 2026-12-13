@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -111,6 +112,8 @@ public class PassageSearchShots
                     BorderThickness = new Thickness(1),
                     Child = new ScrollViewer { Content = Results(titles, states, wide: true), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
                 };
+                // The overlay is outside the page, so the page's own styles (Styles/Scoped/Pages.axaml) come along.
+                drop.Styles.Add(new StyleInclude(new Uri("avares://Mindweave/")) { Source = new Uri("avares://Mindweave/Styles/Scoped/Pages.axaml") });
                 drop.Bind(Border.BackgroundProperty, drop.GetResourceObservable("FloatingBackground"));
                 drop.Bind(Border.BorderBrushProperty, drop.GetResourceObservable("FloatingBorder"));
                 drop.Bind(Border.BoxShadowProperty, drop.GetResourceObservable("PopupShadow"));

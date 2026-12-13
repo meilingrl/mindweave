@@ -4,6 +4,9 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Pages.ExploreHomeView"
              x:DataType="vm:ExploreHomeViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+  </UserControl.Styles>
   <!-- The workspace's starting point: a quiet mark and the page's one primary action; the button says what to do. -->
   <Grid RowDefinitions="2*,Auto,3*">
     <StackPanel Grid.Row="1" Spacing="18" HorizontalAlignment="Center">

@@ -4,6 +4,9 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.DiagnosticPackageView"
              x:DataType="vm:DiagnosticPackageViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- The diagnostic package's dialog (D2 §2.2): what will be in it, two ticks, what the log can hold, Save. The manual backup's
        frame; never taller than the window. -->
   <Border Classes="dialog wide" Margin="24">

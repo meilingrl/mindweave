@@ -5,6 +5,9 @@
              xmlns:sys="using:System"
              x:Class="Mindweave.Desktop.Views.EraseAllView"
              x:DataType="vm:EraseAllViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Erasing all data (requirements v0.38 §10.8, design diagnostics-and-upkeep.md §2.4.1): what goes, what stays, what it
        does not reach, a manual backup first, and the name typed to confirm. 全部清除 in the danger colour, 取消 the default and
        the primary. Never taller than the window: the list scrolls, the buttons stay in sight. -->

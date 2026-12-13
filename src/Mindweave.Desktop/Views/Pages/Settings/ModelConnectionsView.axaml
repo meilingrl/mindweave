@@ -8,6 +8,11 @@
              x:Class="Mindweave.Desktop.Views.Pages.Settings.ModelConnectionsView"
              x:DataType="vm:ModelConnectionsViewModel"
              ClipToBounds="False">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Connections.axaml" />
+  </UserControl.Styles>
   <!-- The saved connections and their models, and the model for background work (requirements §10.11.2). Hosted by 设置 (health check C3-3, C4-5). -->
   <StackPanel Spacing="10" Margin="0,6,0,8">
     <ItemsControl Name="Connections" ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}" AutomationProperties.Name="{x:Static t:UiText.ConnectionsListName}">

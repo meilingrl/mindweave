@@ -27,23 +27,4 @@
     <Setter Property="FontSize" Value="12" />
   </Style>
 
-  <!-- The list of connections: each connection a quiet group, each model a row with its actions at the right. -->
-  <Style Selector="StackPanel.connection">
-    <Setter Property="Spacing" Value="2" />
-  </Style>
-  <Style Selector="TextBlock.connection-name">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.connection-model">
-    <Setter Property="Padding" Value="10,6,6,6" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.connection-model:pointerover">
-    <Setter Property="Background" Value="{DynamicResource HoverRow}" />
-  </Style>
-  <Style Selector="Border.connection-model.editing">
-    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
-  </Style>
 </Styles>

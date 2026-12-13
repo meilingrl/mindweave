@@ -5,6 +5,9 @@
              xmlns:sys="using:System"
              x:Class="Mindweave.Desktop.Views.BackupRestoreView"
              x:DataType="vm:BackupRestoreViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Restoring a backup in the app (2026-11-12): what it does, in short sentences; 恢复 is the primary, 取消 the default
        (Enter and Esc cancel, and it has the focus). The exit sequence's prompts below draw over it while it runs. -->
   <Border Classes="dialog wide">

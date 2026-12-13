@@ -6,6 +6,9 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              x:Class="Mindweave.Desktop.Views.ConversationListView"
              x:DataType="cv:ConversationListViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Sidebar.axaml" />
+  </UserControl.Styles>
   <!-- The sidebar's conversations (C3-2): the 会话 caption with the 选择 entry, the branch tree with each row's marker,
        menu and rename box, the selection bar, a row's notice and the entry to the archived conversations. -->
   <DockPanel>

@@ -9,6 +9,10 @@
              xmlns:p="using:Mindweave.Application.Preferences"
              x:Class="Mindweave.Desktop.Views.Pages.SummaryNetworkHomeView"
              x:DataType="vm:SummaryNetworkHomeViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+  </UserControl.Styles>
   <UserControl.KeyBindings>
     <!-- "关联到…" waiting for a click: Esc leaves it (only while it waits). -->
     <KeyBinding Gesture="Escape" Command="{Binding CancelPickCommand}" />

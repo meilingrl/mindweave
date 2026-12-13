@@ -7,6 +7,10 @@
              xmlns:p="using:Mindweave.Desktop.Views.Pages"
              x:Class="Mindweave.Desktop.Views.Pages.UsageStatisticsView"
              x:DataType="vm:UsageStatisticsViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+  </UserControl.Styles>
   <!-- 设置 › 使用统计 (2026-11-12): the settings sub-pages' column, headings and cards (数据与存储), facts only. -->
   <ScrollViewer Classes="autohide" HorizontalScrollBarVisibility="Disabled">
   <Grid Margin="0,4,16,24">

@@ -6,6 +6,9 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              x:Class="Mindweave.Desktop.Views.Pages.WorkspacesView"
              x:DataType="vm:WorkspacesViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/WorkspaceSwitcher.axaml" />
+  </UserControl.Styles>
   <!-- 设置 › 工作区 (2026-11-10): every workspace with what it holds; the open one tagged 当前; per row 切换, 改名 (in
        place: Enter saves, Esc cancels) and 删除工作区… (the window's confirmation). Styles/WorkspaceSwitcher.axaml. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">

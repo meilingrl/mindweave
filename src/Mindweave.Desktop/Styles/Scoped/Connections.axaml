@@ -1,0 +1,25 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The connections styles that only the views including this file use (docs/reviews/perf-wide-20261213). In the
+       application they were tried on every control of their type, an answer's included; here they meet only those views.
+       Each style keeps its place relative to the others of Styles/Connections.axaml. -->
+  <!-- The list of connections: each connection a quiet group, each model a row with its actions at the right. -->
+  <Style Selector="StackPanel.connection">
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+  <Style Selector="TextBlock.connection-name">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.connection-model">
+    <Setter Property="Padding" Value="10,6,6,6" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.connection-model:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverRow}" />
+  </Style>
+  <Style Selector="Border.connection-model.editing">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+  </Style>
+</Styles>
