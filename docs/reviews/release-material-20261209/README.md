@@ -44,8 +44,11 @@ Gathered from the four tables. An item raised in more than one table appears onc
 
 6. **The Erase all data dialog names the daily build.** `UiText.EraseAllNotReached` says the erase does not reach "the copies the daily build's script keeps" (日常构建脚本保留的副本). A release build shows this to everyone, against the rule that builds for others present only as Mindweave. It needs a UI text change before 1.0.0. (install note 8; user guide 3; release notes)
 7. **New conversation or New exploration.** The sidebar button says New conversation (新会话). Other texts say New exploration (新探索). Pick one; the documents will follow. (user guide 5; release notes)
+    **Done, 2026-12-14.** New exploration (新探索) names every control that opens the blank page (`dd111e3`); New conversation (新会话) is only the name of an untitled conversation. The guide and the release notes follow.
 8. **Skip introduction tooltip.** It says the button creates a workspace; it only goes to the workspace step. (user guide 1)
+    **Done, 2026-12-14.** The tooltip reads "Go straight to creating a workspace; you can connect a model later in Settings" (`cda1276`). The guide already said so.
 9. **Settings › Quoting on Windows.** The section shows on Windows. Its button uses the macOS name **Open System Settings**, and the two permission rows show as allowed. Decide the Windows label and whether the guide covers it. (user guide 2)
+    **Done, 2026-12-14.** On Windows the section shows no permission rows, and the button beside start at sign-in is **Open Settings** (打开设置), shown only while Windows has Mindweave's startup turned off (`948e1ca`, `0aa6e3c`). The guide says both.
 10. **Data folder path.** A release build keeps its data in `…/Mindweave/release/`. The guide prints the parent folder. Print the full path, which names the channel, or point to **Data folder** in Settings. (user guide 4)
     **Done, answer (a), 2026-12-11.** The guide §23 says the data folder is a folder inside the parent, and that **Data folder** in Settings shows its exact path.
 11. **"Claude" as a provider name.** Keep "Anthropic (Claude)" and "Claude shows its reasoning"? They name Anthropic's models, as the UI does. (user guide 6)
@@ -92,6 +95,8 @@ The steps for a blocked first open on macOS and Windows follow the systems' own 
 - Upgrading: 1.0.0 is the first release, so it names an earlier Release build, such as one made with `dotnet publish`.
 - Run guide: .NET SDK 10.0.405 or a later 10.0.4xx patch (`task/sdk-405`); the three protocols and a local server; a macOS run from source cannot start at login; the downloads come from `scripts/release.sh`. The READMEs name the same SDK, in a commit of their own for the owner's yes.
 
-**Owner items above, now settled.** 1 to 4: a macOS download, signed with a self-signed certificate and not notarized, for macOS 15 on Apple silicon, and Windows 11 x64, both built by `scripts/release.sh` (0.9.10). 5: "Not supported". 6: the Erase all dialog no longer names the daily build in builds for others (0.9.10, 0.9.14). 18: `docs/reviews/` stays out of the source package by the broad rules of 0.9.9. Still open: 7, 8, 9 and 14.
+**Owner items above, now settled.** 1 to 4: a macOS download, signed with a self-signed certificate and not notarized, for macOS 15 on Apple silicon, and Windows 11 x64, both built by `scripts/release.sh` (0.9.10). 5: "Not supported". 6: the Erase all dialog no longer names the daily build in builds for others (0.9.10, 0.9.14). 18: `docs/reviews/` stays out of the source package by the broad rules of 0.9.9. Still open: 14. Items 7, 8 and 9 are done (see below).
+
+**Second pass, 2026-12-14.** After main 0.9.23: items 7 to 9 were already fixed in the code, and the guide and the release notes now use New exploration, the visible heading Questions left open, and the Windows Quoting section as it is. F12 is built (`8a29d10`): after a 404 from an address with no version at its end, Test connection and the model list suggest `/v1`, and the address stays as typed. The known-limit line and the guide's §3 note say so.
 
 **Not verified.** Nothing was checked in a running app. The charts' look is not described, so `Styles/Charts.axaml`, which never applies, needed no line.

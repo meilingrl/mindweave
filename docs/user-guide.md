@@ -74,7 +74,7 @@ A **connection** is one service: its address, protocol and key. A connection can
 
 1. Click **Settings** at the bottom of the sidebar, then go to **Model connection**.
 2. For your first connection, use the form below the list; it already makes a new connection. Later, click **Add connection** below the saved connections to start another one.
-3. Under **Provider**, choose your service. The list has DeepSeek, OpenAI, Anthropic (Claude), Alibaba Cloud Model Studio (Qwen), Moonshot (Kimi), Zhipu GLM, OpenRouter, SiliconFlow, Ollama (this computer) and Custom. A provider fills in the **Service URL** and the **Protocol** for you. For **Custom**, type the service URL yourself: the API address the service gives, which often ends in `/v1`. Mindweave adds only the protocol's path, such as `/chat/completions`. If answers fail with "model or address not found", check the end of the URL.
+3. Under **Provider**, choose your service. The list has DeepSeek, OpenAI, Anthropic (Claude), Alibaba Cloud Model Studio (Qwen), Moonshot (Kimi), Zhipu GLM, OpenRouter, SiliconFlow, Ollama (this computer) and Custom. A provider fills in the **Service URL** and the **Protocol** for you. For **Custom**, type the service URL yourself: the API address the service gives, which often ends in `/v1`. Mindweave adds only the protocol's path, such as `/chat/completions`. If **Test connection** or **Get list** gets "not found" from a URL without a version at its end, Mindweave suggests adding `/v1`. It never changes the URL itself.
 4. Paste your key into **API key**.
 5. Under **Model**, click **Get list** to read the service's models, or type a model name.
 6. Optional: click **Test connection**. It sends one very short real request, so it may cost a little.
@@ -105,7 +105,7 @@ A saved model is listed beside the input box. The first model you save becomes t
 
 **You want to start a new conversation and read the answer.**
 
-1. Click **New conversation** in the sidebar.
+1. Click **New exploration** in the sidebar.
 2. Type your question in the box (**Ask a question…**).
 3. Press Enter, or click **Send**. Shift+Enter starts a new line.
 
@@ -116,7 +116,7 @@ The answer streams in below your question. Your question moves to the top of the
 The new conversation page may also show:
 
 - **Recommended questions**, up to three, made from your workspace's titles and summaries. Click one to put it in the input box, or press Tab while the empty input box shows it. **Refresh** asks for new ones (one request). **Not interested** removes one.
-- **Questions left open in your conversations**, taken from recaps (see [section 9](#9-recaps-and-extend)). A click opens that conversation with the question in the input box. Nothing is sent.
+- **Questions left open**, taken from recaps (see [section 9](#9-recaps-and-extend)). A click opens that conversation with the question in the input box. Nothing is sent.
 
 **While the answer runs:**
 
@@ -170,8 +170,8 @@ Things to know:
 The sidebar has, from the top:
 
 - **The workspace switcher.** Click it to open the workspace list: switch to another workspace, or choose **New workspace…**, **Import…**, **Back up to a file…** or **Manage workspaces…**.
-- **New conversation**.
-- **Explore**: back to the page you last had open there: a conversation, the New conversation page or Archived. At first it is the workspace's start page.
+- **New exploration**.
+- **Explore**: back to the page you last had open there: a conversation, the New exploration page or Archived. At first it is the workspace's start page.
 - **Mindweave**: the summary network.
 - **Conversations**: the conversations of the workspace, with branches under their parents.
 - **Archived (n)** at the bottom of the list, when you have archived conversations.
@@ -260,7 +260,7 @@ Click **Mindweave** in the sidebar. Every conversation of the workspace is a dot
 
 **Suggest links** in the **Links** menu asks the model for up to 5 pairs of possibly related summaries. It needs at least 3 summaries and sends one request. Only the pairs you **Accept** become links. **Show links** and **Hide links** change only what is drawn.
 
-**Recommended directions.** When there are summaries, the network can show a few recommended directions as dashed dots. Select one: **Start exploring** opens New conversation with its question in the input box, and nothing is sent. **Ignore** removes it. **Refresh** asks for new ones. **Hide** hides them and deletes nothing.
+**Recommended directions.** When there are summaries, the network can show a few recommended directions as dashed dots. Select one: **Start exploring** opens New exploration with its question in the input box, and nothing is sent. **Ignore** removes it. **Refresh** asks for new ones. **Hide** hides them and deletes nothing.
 
 ## 9. Recaps and Extend
 
@@ -282,7 +282,7 @@ A conversation gets a new recap only after it has new answers. To turn this off,
 
 - In the summary network's details for the dot. **With recaps (n)** at the bottom of the canvas fades the dots without one.
 - On the branch's entry under the answer it branched from.
-- On the New conversation page, as **Questions left open in your conversations**.
+- On the New exploration page, as **Questions left open**.
 
 **Extend.** In the summary network, select a dot that has a summary or a recap and click **Extend**. One request returns up to 3 recommended directions beside that dot. Click **Extend** again to replace them with new ones; that is one more request. **Extend** shows only while **Recommended nodes in Mindweave** is on in **Settings › Notifications and suggestions**.
 
@@ -330,11 +330,11 @@ The main window comes forward on that conversation, and the answer streams there
 - **Accessibility** (on newer macOS, Device Control and Data Access) to read selected text. Without it, the shortcut takes a rectangle instead.
 - **Screen & System Audio Recording** (on macOS 14 and earlier, **Screen Recording**) to take pictures of the screen. Without it, text quotes still work. macOS applies this after Mindweave restarts.
 
-**Settings › Quoting** shows both permissions, with **Open System Settings**. Windows needs no permissions.
+On macOS, **Settings › Quoting** shows both permissions, with **Open System Settings**. Windows needs no permissions, so it shows none.
 
 **Change the shortcut.** In **Settings › Quoting**, click the shortcut, then press the new one. Hold ⌃, ⌥ or ⌘ (Ctrl, Alt or the Windows key on Windows) with the key; F1–F12 may be used alone. Esc keeps the shortcut in use.
 
-**Start at login.** Turn on **Start Mindweave at login** (**Start Mindweave at sign-in** on Windows) so the shortcut works without opening Mindweave first. Only an installed Mindweave can start at login.
+**Start at login.** Turn on **Start Mindweave at login** (**Start Mindweave at sign-in** on Windows) so the shortcut works without opening Mindweave first. Only an installed Mindweave can start at login. On Windows, if startup for Mindweave is turned off in Windows Settings, **Settings › Quoting** says so, with **Open Settings**.
 
 ## 12. Attachments
 

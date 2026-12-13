@@ -18,7 +18,7 @@ Labels below are given as the English interface shows them. The interface is als
 
 - A short introduction on first start: what Mindweave is for, connecting a model, and creating your first workspace. You can connect a model later; until then you can read but not ask.
 - A workspace holds one topic. Different topics never mix. Mindweave can suggest names for a workspace from its conversations.
-- “New conversation” at the top of the sidebar starts a conversation. Its page offers recommended questions to begin with.
+- “New exploration” at the top of the sidebar starts a conversation. Its page offers recommended questions to begin with.
 - The workspace menu, the current workspace's name at the top of the sidebar, holds “New workspace…” and “Manage workspaces…”. There you rename or delete a workspace.
 
 ### Ask and read
@@ -76,7 +76,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 
 - **Recaps.** For a conversation you came back to, branched from or summarized, Mindweave writes a short recap once it has rested: one or two key points and at most two questions left open. “Write recaps automatically” is on by default and may cost a little. “Write a recap” writes one at any time.
 - A recap shows in the dot's details and on the branch's entry under its source answer. It is written by the AI and is not a summary.
-- **Questions left open.** The “New conversation” page lists up to three of them. Click one to open its conversation with the question in the input box, unsent.
+- **Questions left open.** The “New exploration” page lists up to three of them. Click one to open its conversation with the question in the input box, unsent.
 - In the summary network, a dashed ring marks a dot with questions left open. You can choose a small open circle or no mark. “With recaps” fades the dots without one.
 - **Extend.** On a dot with a summary or a recap, “Extend” asks for up to three recommended nodes beside it.
 - When you ask, the key points of matching recaps and the titles of matching summaries can go with your question.
@@ -146,7 +146,7 @@ Mindweave has no account, sync or free trial. Bring conversations to another com
 - **You pay your own model service.** Answers, summaries and the optional background features use your model service and may cost a little. Each such setting says so.
 - **Web search** uses Tavily only, with your own key.
 - **MCP servers** that need sign-in (OAuth) are not supported.
-- **The service URL** is used as typed: Mindweave adds only the protocol's path, such as `/messages`. Many services need the URL to end in `/v1`. Without it, answers fail with “model or address not found”.
+- **The service URL** is used as typed: Mindweave adds only the protocol's path, such as `/messages`. Many services need the URL to end in `/v1`. When “Test connection” or the model list gets “not found” from a URL without a version at its end, Mindweave suggests adding `/v1`; it does not change the URL.
 - **A chat model** whose context window is below 4,096 tokens is refused, with the reason in its settings.
 - **Search by meaning** has no cut-off for weak matches, so its list nearly always fills up. The last passages can be loose matches.
 - **Quoting on Windows.** On a keyboard layout with AltGr, Ctrl+Alt+Q is the same keys as AltGr+Q, so the shortcut takes that character from typing. Choose another shortcut in Settings › Quoting. An application run as administrator does not give its selection; the rectangle opens instead. Text recognition uses the languages installed in your Windows profile.
