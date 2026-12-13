@@ -110,6 +110,42 @@ public class FailureBlockUiTests
         Assert.Equal(UiText.TestSucceeded, settings.Model.Status);
     }
 
+    /// <summary>F12: a 404 from an address without a version segment suggests /v1; the address stays as typed.</summary>
+    [AvaloniaFact]
+    public async Task A_404_from_an_address_without_a_version_suggests_v1_and_keeps_the_address()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 900);
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        app.Workbench.Navigate(new NavigationRequest(MainSection.Settings));
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+
+        settings.Model.BaseUrl = "https://fake.example";
+        app.Client.FailWithStatus(GenerationErrorKind.ModelNotFound, 404, detail: "HTTP 404: Not Found");
+        await settings.Model.TestCommand.ExecuteAsync(null);
+        Assert.StartsWith(UiText.FailureAdvice(GenerationErrorKind.ModelNotFound)!, settings.Model.Failure!.Advice, StringComparison.Ordinal);
+        Assert.EndsWith(UiText.AddressMayNeedVersion, settings.Model.Failure.Advice, StringComparison.Ordinal);
+        Assert.Equal("https://fake.example", settings.Model.BaseUrl);
+        Shoot("settings-test-404-suggests-v1");
+
+        settings.Model.BaseUrl = "https://fake.example/v1";
+        app.Client.FailWithStatus(GenerationErrorKind.ModelNotFound, 404, detail: "HTTP 404: Not Found");
+        await settings.Model.TestCommand.ExecuteAsync(null);
+        Assert.Equal(UiText.FailureAdvice(GenerationErrorKind.ModelNotFound), settings.Model.Failure!.Advice);
+        Shoot("settings-test-404-with-v1");
+
+        void Shoot(string name)
+        {
+            window.UpdateLayout();
+            var block = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ModelFailure");
+            block.BringIntoView();
+            window.UpdateLayout();
+            Screenshots.Capture(window, block, name);
+        }
+    }
+
     [Fact]
     public void A_failed_tool_step_is_the_failure_block_and_a_finished_one_its_plain_outcome()
     {
