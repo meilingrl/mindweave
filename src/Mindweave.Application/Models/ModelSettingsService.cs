@@ -125,6 +125,18 @@ public static class ServiceAddress
     /// </summary>
     public static bool MovesElsewhere(string? savedBaseUrl, string? baseUrl) =>
         !SameService(savedBaseUrl, baseUrl) && !IsOnThisMachine(baseUrl);
+
+    /// <summary>Whether the address's last path segment names an API version: <c>v1</c>, <c>v4</c>, <c>v1beta</c>.</summary>
+    public static bool EndsInVersion(string? baseUrl) =>
+        Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri)
+        && uri.AbsolutePath.TrimEnd('/').Split('/')[^1] is { Length: >= 2 } last
+        && last[0] is 'v' or 'V' && char.IsAsciiDigit(last[1]);
+
+    /// <summary>
+    /// Whether a failure may come from a missing version segment (real-service review F12, 2026-12-12): HTTP 404 from an
+    /// address without one. Many services answer only under <c>/v1</c>; this is a suggestion, and the address stays as typed.
+    /// </summary>
+    public static bool MayNeedVersion(int? httpStatus, string? baseUrl) => httpStatus == 404 && !EndsInVersion(baseUrl);
 }
 
 /// <summary>
