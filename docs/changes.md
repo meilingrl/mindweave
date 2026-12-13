@@ -20,6 +20,13 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.23 · 2026-12-14
+
+- Changed `global.json` to name SDK 10.0.405, the current .NET 10 patch, before 1.0.0 (stage 4 of the roadmap)
+- Documents: workstation.md, how the Mac's .NET SDKs are installed, and the fix when the installer leaves the `dotnet` host killed on start (exit 137)
+- Try: `dotnet --version` in the repository prints 10.0.405
+- Not verified: the Windows hardware, which needs SDK 10.0.405 or a later 4xx patch before its next `windows.sh` run; Windows and Linux, until CI runs on this push
+
 ## 0.9.22 · 2026-12-14
 
 - Changed 201 area styles that only some views use (sidebar, dialogs, pages, settings, workspace switcher) to live in `Styles/Scoped/`, included by those views, so they are no longer tried on every control of every window; a 100k answer opens about 300 ms faster, and every Desktop perf case is at or under its baseline; all 1,471 UI-test screenshots are the same to the pixel
