@@ -154,7 +154,7 @@ public partial class IconResourceTests
             "Styles/Conversation.axaml: 1.5", // the branch marks in the margin: 3 px bars
             "Styles/Conversation.axaml: 2",
             "Styles/Conversation.axaml: 1",
-            "Styles/Pages.axaml: 28",         // the round home mark (56 px)
+            "Styles/Scoped/Pages.axaml: 28",  // the round home mark (56 px)
             "Views/OnboardingView.axaml: 3",  // the step dots (6 px)
             "Views/OnboardingView.axaml: 8",  // the cards drawn in the illustration
             "Views/OnboardingView.axaml: 12", // the 44 px mark tile
@@ -193,7 +193,7 @@ public partial class IconResourceTests
         {
             RequestedThemeVariant = ThemeVariant.Dark,
             Content = new StackPanel { Children = { primary, quiet, card, composer, dialog, badge, field } },
-        };
+        }.With("Dialogs");
         window.Show();
         Assert.Equal(new CornerRadius(8), primary.CornerRadius);
         Assert.Equal(new CornerRadius(8), quiet.CornerRadius);

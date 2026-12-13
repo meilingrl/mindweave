@@ -5,6 +5,10 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Pages.ModelSettingsForm"
              x:DataType="vm:ModelSettingsViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+  </UserControl.Styles>
   <!-- The model connection's fields, shared by 设置 › 模型连接 and first-run onboarding (2026-11-17). The host adds its own
        actions and status line. Onboarding shows only what a first connection needs; the name and the context capacity
        keep their defaults until changed in 设置; so do the model capabilities under 高级设置, filled from the preset. -->

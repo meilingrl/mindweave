@@ -111,6 +111,8 @@ public class PassageSearchShots
                     BorderThickness = new Thickness(1),
                     Child = new ScrollViewer { Content = Results(titles, states, wide: true), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
                 };
+                // The overlay is outside the page, so the page's own styles (Styles/Scoped/Pages.axaml) come along.
+                drop.With("Pages");
                 drop.Bind(Border.BackgroundProperty, drop.GetResourceObservable("FloatingBackground"));
                 drop.Bind(Border.BorderBrushProperty, drop.GetResourceObservable("FloatingBorder"));
                 drop.Bind(Border.BoxShadowProperty, drop.GetResourceObservable("PopupShadow"));

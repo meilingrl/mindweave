@@ -20,6 +20,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.22 · 2026-12-14
+
+- Changed 201 area styles that only some views use (sidebar, dialogs, pages, settings, workspace switcher) to live in `Styles/Scoped/`, included by those views, so they are no longer tried on every control of every window; a 100k answer opens about 300 ms faster, and every Desktop perf case is at or under its baseline; all 1,471 UI-test screenshots are the same to the pixel
+- Changed the conversation list to find each conversation's first question by walking the index instead of sorting every question: "storage: list 1,000 conversations" 48–54 ms → 34.6 ms
+- Changed the performance cases to measure optimized code: `scripts/perf.sh` sets `DOTNET_TC_CallCountingDelayMs=0`, the sidebar reload case warms up, and a gen0 collection runs before each streamed chunk (testing.md)
+- Documents: [perf-wide-20261213](reviews/perf-wide-20261213/README.md), why many Desktop cases read 1.2–3.6× their baselines (the harness and the global styles, not the machine), the fixes and the timings; no baseline changed
+- Try: `scripts/perf.sh`: all 46 cases pass, none flagged
+- Not verified: Windows timings; the memory the test process holds across cases (about 130 MB per closed answer window), not resolved; `FoldGalleryTests` failed once on `main` and passed after; Windows and Linux, until CI runs on this push
+
 ## 0.9.21 · 2026-12-13
 
 - Changed how an answer hides its actions and time until the pointer is over it: the two rows (`QuestionMeta`, `AnswerActions`) are reached by name, so the style is no longer tried on each of an answer's controls; a 100k answer opens in about 970 ms on this Mac instead of about 1,004 ms, back under its 1 s class, and draws the same

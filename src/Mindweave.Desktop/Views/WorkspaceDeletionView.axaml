@@ -4,6 +4,9 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.WorkspaceDeletionView"
              x:DataType="vm:WorkspaceDeletionViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Round 4 · topic-delete: the workspace's name typed exactly enables 删除; 取消 is the default and the primary. -->
   <Border Classes="dialog">
     <StackPanel Spacing="12">

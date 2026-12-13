@@ -6,6 +6,9 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              x:Class="Mindweave.Desktop.Views.ShareView"
              x:DataType="vm:ShareViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- The share dialog (docs/design/sharing.md §6.3): title, the dots with ticks, what will leave, the snapshot line, Save. -->
   <Border Classes="dialog share">
     <DockPanel>

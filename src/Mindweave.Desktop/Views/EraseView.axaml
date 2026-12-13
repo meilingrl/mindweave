@@ -5,6 +5,9 @@
              xmlns:d="using:Mindweave.Desktop"
              x:Class="Mindweave.Desktop.Views.EraseView"
              x:DataType="vm:EraseViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Erasing deleted content for good (requirements §10.8, design diagnostics-and-upkeep.md §2.4): the three steps, the
        backups the third deletes, what it does not reach, and that it cannot be undone. 彻底清除 in the danger colour, 取消
        the default and the primary, as for deleting backups. Never taller than the window: the list scrolls. -->

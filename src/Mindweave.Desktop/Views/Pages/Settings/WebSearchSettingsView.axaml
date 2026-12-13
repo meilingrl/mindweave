@@ -8,6 +8,10 @@
              x:Class="Mindweave.Desktop.Views.Pages.Settings.WebSearchSettingsView"
              x:DataType="vm:WebSearchSettingsPanel"
              ClipToBounds="False">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+  </UserControl.Styles>
   <!-- 设置 › 工具 › 网络搜索 (requirements §10.4.5): the service, the key, the test and the switch's default. Hosted by 设置 (health check C3-3, C4-5). -->
   <StackPanel>
     <TextBlock Name="WebSearchHeading" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,2" Text="{x:Static t:UiText.WebSearchSettingsTitle}" />

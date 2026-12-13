@@ -1,0 +1,21 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The attachments styles that only the views including this file use (docs/reviews/perf-wide-20261213). In the
+       application they were tried on every control of their type, an answer's included; here they meet only those views.
+       Each style keeps its place relative to the others of Styles/Attachments.axaml. -->
+  <!-- The viewer: a wide dialog whose text scrolls. -->
+  <Style Selector="Border.dialog.attachment-viewer">
+    <Setter Property="Width" Value="720" />
+    <Setter Property="MaxHeight" Value="640" />
+    <Setter Property="Margin" Value="32" />
+  </Style>
+  <!-- Only the question whether to open an address (a received citation): as wide as its card. -->
+  <Style Selector="Border.dialog.attachment-viewer.address-only">
+    <Setter Property="Width" Value="560" />
+  </Style>
+  <Style Selector="Border.attachment-viewer SelectableTextBlock.viewer-text">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="22" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+  </Style>
+</Styles>

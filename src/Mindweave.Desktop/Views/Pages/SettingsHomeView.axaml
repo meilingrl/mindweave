@@ -10,6 +10,7 @@
              x:DataType="vm:SettingsHomeViewModel"
              ClipToBounds="False">
   <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
     <!-- No boxes on this page (D-037): the forms that are cards elsewhere (onboarding) lie on the page here. -->
     <Style Selector="Border.card.settings">
       <Setter Property="Background" Value="Transparent" />

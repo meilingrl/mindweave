@@ -4,6 +4,9 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.ManualBackupView"
              x:DataType="vm:ManualBackupViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- The manual backup's dialog (docs/design/sharing-backup.md §5): what the file is, the workspaces with ticks, the size, Save;
        while saving, how far it has got and Cancel. Never taller than the window: the list scrolls, the buttons stay in sight. -->
   <Border Classes="dialog wide" Margin="24">

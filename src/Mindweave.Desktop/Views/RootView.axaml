@@ -55,6 +55,9 @@
       <v:DiagnosticPackageView DataContext="{Binding DiagnosticPackage}" />
     </Border>
     <Border Name="ExitTaskPrompt" Classes="dialog-scrim" IsVisible="{Binding Exit.IsTaskPromptOpen}">
+      <Border.Styles>
+        <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+      </Border.Styles>
       <Border Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock Classes="dialog-title" Text="{Binding Exit.TaskTitle}" />
@@ -67,11 +70,17 @@
       </Border>
     </Border>
     <Border Name="ExitSavingPrompt" Classes="dialog-scrim" IsVisible="{Binding Exit.IsBusy}">
+      <Border.Styles>
+        <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+      </Border.Styles>
       <Border Classes="dialog">
         <TextBlock Classes="dialog-body" Text="{Binding Exit.BusyText}" />
       </Border>
     </Border>
     <Border Name="ExitFailedPrompt" Classes="dialog-scrim" IsVisible="{Binding Exit.IsFailed}">
+      <Border.Styles>
+        <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+      </Border.Styles>
       <Border Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock Classes="dialog-title" Text="{x:Static t:UiText.ExitSaveFailedTitle}" />

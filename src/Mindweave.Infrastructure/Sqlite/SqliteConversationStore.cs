@@ -23,14 +23,26 @@ internal sealed class SqliteConversationStore(SqliteDatabase database) : IConver
          WHERE q.conversation_id = {answer}.conversation_id AND q.role = 'user' AND q.seq < {answer}.seq ORDER BY q.seq DESC LIMIT 1) IS NULL
         """;
 
+    /// <summary>
+    /// <paramref name="value"/> of the first block of the conversation <c>c</c>'s first question not taken back, else of its
+    /// first question. Each walk follows the (conversation, order) index and stops at its first match, and the second runs
+    /// only when the first finds nothing (a block's text is never NULL). Ordering by "taken back" first instead sorted every
+    /// question of every listed conversation, a third of the list's time (perf-wide-20261213).
+    /// </summary>
+    internal static string FirstQuestion(string value) => $"""
+        coalesce((SELECT {value} FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
+                  WHERE m.conversation_id = c.id AND m.role = 'user' AND m.taken_back_at IS NULL ORDER BY m.seq LIMIT 1),
+                 (SELECT {value} FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
+                  WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.seq LIMIT 1))
+        """;
+
     public Task<IReadOnlyList<ConversationSummary>> ListAsync(WorkspaceId workspace, CancellationToken cancellationToken) =>
         database.ReadAsync<IReadOnlyList<ConversationSummary>>(
             connection =>
             {
                 using var command = connection.Command(null, $"""
                     SELECT c.id, c.workspace_id, c.title, c.title_source, c.created_at, c.updated_at,
-                           (SELECT substr(b.text, 1, {ConversationRules.FirstQuestionExcerptLength}) FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
-                            WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1),
+                           {FirstQuestion($"substr(b.text, 1, {ConversationRules.FirstQuestionExcerptLength})")},
                            (SELECT a.state FROM message a WHERE a.conversation_id = c.id AND a.role = 'assistant' AND {AnswerStands("a")}
                             ORDER BY a.seq DESC LIMIT 1),
                            s.parent_id, s.quote,

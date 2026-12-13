@@ -95,10 +95,13 @@ public class WorkspacePerformanceTests
         }
 
         // A reload after a change (an answer finished, a title saved): the read on a worker, then the rows on the UI thread.
+        // Its UI-thread part runs once per reload, so it is optimized only after 30 calls (scripts/perf.sh): the
+        // warm-up reloads it that often first, or the case measures unoptimized code (perf-wide-20261213).
         var list = app.ShellPage.Conversations;
         var reloads = new List<TimeSpan>();
         var reloadUi = new List<TimeSpan>();
-        for (var run = 0; run <= shape.Runs; run++)
+        const int reloadWarmUps = 30;
+        for (var run = 1 - reloadWarmUps; run <= shape.Runs; run++)
         {
             Settle();
             var watch = Stopwatch.StartNew();

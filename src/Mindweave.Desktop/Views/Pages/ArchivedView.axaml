@@ -7,6 +7,9 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Pages.ArchivedView"
              x:DataType="vm:ArchivedViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+  </UserControl.Styles>
   <!-- A reading column at most 760 wide, left-aligned with the page title; rows fill it so actions line up. -->
   <Grid>
     <Grid.ColumnDefinitions>
