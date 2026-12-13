@@ -101,7 +101,7 @@ public class MotionTests
         panel.Children.AddRange([segment, scroller]);
 
         // Without Motion.axaml (as in every other test): nothing is animated.
-        var plain = new Window { Width = 400, Height = 700, Content = panel };
+        var plain = new Window { Width = 400, Height = 700, Content = panel }.With("Sidebar", "Settings");
         plain.Show();
         plain.UpdateLayout();
         Assert.All(buttons, b => Assert.Null(BrushTransition(Presenter(b), ContentPresenter.BackgroundProperty)));
@@ -110,7 +110,7 @@ public class MotionTests
 
         // With it, as the app loads it: hover, press and selection colours still switch at once (a fade from
         // Transparent flashed pale grey on the way in and out, user feedback 2026-11-10); auto-hiding scroll bars fade.
-        var window = new Window { Width = 400, Height = 700 };
+        var window = new Window { Width = 400, Height = 700 }.With("Sidebar", "Settings");
         window.Styles.Add(Motion.LoadStyles());
         window.Content = panel;
         window.Show();
@@ -169,7 +169,7 @@ public class MotionTests
     {
         var dialog = new Border { Width = 200, Height = 100, Background = Brushes.White };
         var scrim = new Border { IsVisible = false, Child = dialog, Classes = { "dialog-scrim" } };
-        var toasts = new StackPanel();
+        var toasts = new StackPanel().With("Sidebar"); // as the shell's toast list includes them
         var window = new Window { Width = 400, Height = 300, Content = new Panel { Children = { scrim, toasts } } };
         window.Show();
         window.UpdateLayout();
@@ -313,7 +313,7 @@ public class MotionTests
         }).ToArray();
         var panel = new StackPanel();
         panel.Children.AddRange(buttons);
-        var window = new Window { Width = 300, Height = 400, Content = panel };
+        var window = new Window { Width = 300, Height = 400, Content = panel }.With("Sidebar");
         window.Show();
         window.UpdateLayout();
         var pressed = Colour(window, "SelectedRow");
