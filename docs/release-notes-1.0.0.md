@@ -6,7 +6,7 @@ Mindweave is a desktop app for asking an AI about one topic at a time and keepin
 
 Answers come from your own model service. Mindweave has no account and no server of its own. Your conversations, summaries and attachments are stored in one data folder on your computer. Your keys stay in the system key store.
 
-What leaves your computer: your questions and their context go to the model service you connect. If you turn them on, web searches go to Tavily, and an MCP server gets what its tools are called with. An embedding model on another computer gets the text of all summaries and attachments of every workspace once, and Mindweave asks you first.
+What leaves your computer: your questions and their context go to the model service you connect. If you turn them on, web searches go to Tavily, and an MCP server gets what its tools are called with. An embedding model on another computer gets the text of all summaries, conversations and attachments of every workspace once, and Mindweave asks you first.
 
 1.0.0 is the first release of Mindweave for other people.
 
@@ -83,7 +83,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 
 ### Search
 
-- **Search by meaning** is optional. Choose an embedding model under Settings › Model connection, for example one on a local Ollama server. Then the search box of the summary network also finds passages in questions, answers, summaries and attachments. Press Enter to search passages. A passage opens where it is, highlighted.
+- **Search by meaning** is optional. Add an embedding model under Settings › Model connection, on a connection that speaks Chat Completions or Responses, for example a local Ollama server. Then the search box of the summary network also finds passages in questions, answers, summaries and attachments. Press Enter to search passages. A passage opens where it is, highlighted.
 - Without such a model, that search box finds titles only, and the model's own searches work by keyword.
 
 ### Attachments, tools and the web
@@ -91,7 +91,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 - **Attachments.** “Add attachment” in the input box takes files and images: PDF, Word (.docx), plain text and Markdown, CSV and TSV tables, code and images. Excel, PowerPoint and the old .doc are not supported. A PDF with no text in it, such as a scan, is refused. A file may be up to 50 MB, an image up to 20 MB. A long paste becomes an attachment. A question takes up to 10. When an attachment is too long for the model, only the parts relevant to the question are sent, and the answer says so.
 - **Local tools.** The model can search your attachments, your summaries and the other conversations of the workspace. Its steps show above the answer.
 - **Web search.** With a Tavily key in Settings › Tools › Web search, the model can search the web and read pages. The globe switch beside the input box is Auto, On or Off. Answers give numbered citations. Before the model reads a URL that was not in the search results or your messages, it asks you.
-- **MCP servers.** Settings › Tools › MCP servers adds a local command or a URL. You enable its tools one by one. A tool with side effects asks every time.
+- **MCP servers.** Settings › Tools › MCP servers adds a local command or a URL. You enable its tools one by one, and Settings shows each tool's inputs. A tool with side effects asks every time; “Copy arguments” on its card copies what it would be called with.
 - **Charts.** When an answer holds a Mermaid diagram, Mindweave draws it itself: flowcharts, sequence diagrams, mind maps, timelines, and pie, bar and line charts. Nothing in it runs, and nothing is loaded from the internet. Copy it, save it as a PNG image, or show its text.
 
 ### Models and connections
@@ -109,9 +109,9 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 
 “Import…” and “Back up to a file…” are in the workspace menu at the top of the sidebar.
 
-- **Share a thinking path.** “Share…” in a conversation's menu in the sidebar, or in a dot's details in the summary network, saves one HTML page anyone can open in a browser. By default it carries only the structure, with no message text. You can choose to include the questions, answers and summaries. A file you have sent cannot be called back or updated.
+- **Share a thinking path.** “Share…” in a conversation's menu in the sidebar, or in a dot's details in the summary network, saves one HTML page anyone can open in a browser. By default it carries only the structure, with no message text. You can choose to include the questions, answers and summaries. A summary written with a branch you did not tick stays out. A file you have sent cannot be called back or updated.
 - **Import a share.** “Import…” opens a shared file; you can also drop the file on the window. A structure-only share arrives as empty conversations, drawn as hollow dots; ask in one to start your own. A share with content arrives read-only; ask at its end to continue in a conversation of your own.
-- **Manual backup.** “Back up to a file…” saves the ticked workspaces as one `.mwbackup` file, with attachment originals and a readable page per workspace. “Import…” of a backup only adds. The same conversation continued on two computers is joined by time.
+- **Manual backup.** “Back up to a file…” saves the ticked workspaces as one `.mwbackup` file, with attachment originals and a readable page per workspace. “Import…” of a backup only adds, with one exception: a conversation you hold here only as received from a share, which the backup holds as your own, becomes your own and is no longer read-only. The same conversation continued on two computers is joined by time.
 
 ### Look and language
 
@@ -134,7 +134,7 @@ The sidebar's “Mindweave” entry opens the summary network of the workspace: 
 
 | Platform | In 1.0.0 |
 | --- | --- |
-| macOS 15 or later, Apple silicon | Supported; the main platform. The build is not signed with an Apple Developer ID and not notarized by Apple, so macOS blocks it at first: see [Install](install.md) |
+| macOS 15 or later, Apple silicon | Supported; the main platform. The build is signed with Mindweave's own certificate, not with an Apple Developer ID, and is not notarized by Apple, so macOS blocks it at first: see [Install](install.md) |
 | Windows 11, x64 | Supported. `Mindweave.exe` is not code-signed, so SmartScreen asks on first start, and Smart App Control can block it: see [Install](install.md) |
 | Linux | Not supported. Among other things, Mindweave has no key store there, so it cannot save keys |
 
@@ -146,6 +146,7 @@ Mindweave has no account, sync or free trial. Bring conversations to another com
 - **You pay your own model service.** Answers, summaries and the optional background features use your model service and may cost a little. Each such setting says so.
 - **Web search** uses Tavily only, with your own key.
 - **MCP servers** that need sign-in (OAuth) are not supported.
+- **The service URL** is used as typed: Mindweave adds only the protocol's path, such as `/messages`. Many services need the URL to end in `/v1`. Without it, answers fail with “model or address not found”.
 - **A chat model** whose context window is below 4,096 tokens is refused, with the reason in its settings.
 - **Search by meaning** has no cut-off for weak matches, so its list nearly always fills up. The last passages can be loose matches.
 - **Quoting on Windows.** On a keyboard layout with AltGr, Ctrl+Alt+Q is the same keys as AltGr+Q, so the shortcut takes that character from typing. Choose another shortcut in Settings › Quoting. An application run as administrator does not give its selection; the rectangle opens instead. Text recognition uses the languages installed in your Windows profile.
@@ -154,7 +155,7 @@ Mindweave has no account, sync or free trial. Bring conversations to another com
 - **Keys on Windows** longer than 2,560 bytes do not fit in Windows Credential Manager. Mindweave refuses them and says why.
 - **Copies do not follow later changes.** A question taken back after its conversation was shared or backed up stays as it was in that file. A quote taken in a received conversation does not lead back to its passage from your continuation.
 - **Imported shares.** In an imported share, steps of “Search conversations” show as general tool steps. What a received summary covers is taken from the file, so a crafted file can hide that the summary has newer content.
-- **Very large summary networks.** An exploration with hundreds of direct branches is slow to lay out. A root's title can lie over one of its branch lines. In a very spread-out workspace an exploration can, rarely, move from its place.
+- **Very large summary networks.** A root's title can lie over one of its branch lines. In a very spread-out workspace an exploration can, rarely, move from its place.
 - **A very small window** can be covered by many new-answer hints at once.
 
 ## Install
@@ -171,9 +172,9 @@ Your data upgrades by itself the first time 1.0.0 opens it.
 - Data from any earlier version upgrades in one go.
 - If something goes wrong, the whole upgrade is undone. The data stays as it was, the backup is kept, and a recovery page explains what happened.
 - Once upgraded, the data cannot be written by an older Mindweave. An older version says the data is from a newer version and leaves it alone. To go back, restore the backup from before the upgrade. A backup restored in 1.0.0 is upgraded again, as at start.
-- 1.0.0 opens the data folder and the keys an earlier release of Mindweave used on the same computer. A build of Mindweave that was not a release keeps its data and keys in a place of its own. To bring that work over, use “Back up to a file…” there and “Import…” in 1.0.0. Then add your model connections and their keys again, and your tool settings and MCP servers.
+- 1.0.0 opens the data folder and the keys that an earlier Release build of Mindweave used on the same computer, such as one you made with `dotnet publish`. Any other build keeps its data and keys in a place of its own. To bring that work over, use “Back up to a file…” there and “Import…” in 1.0.0. Then add your model connections and their keys again, and your tool settings and MCP servers.
 - A manual backup file carries workspaces, conversations, attachments and summaries. It does not carry keys, connections and their addresses, model and tool settings, MCP servers, preferences or usage statistics. Recaps (with their questions left open), the places of explorations in the spatial view, folds, drafts and recommendations do not travel either. Recaps can be written again after the import. A backup file made by a newer Mindweave is refused.
-- On macOS, after you replace the app, the keychain may ask once for your login password for each saved key, and the quoting permissions may need to be removed and allowed again. See [Install](install.md) §6.
+- On macOS, System Settings treats 1.0.0 as an app of its own, so allow its quoting permissions again ([Install](install.md) §3.5). If an earlier Release build saved keys, the keychain may ask once for your login password for each of them ([Install](install.md) §6).
 
 ## Licence
 

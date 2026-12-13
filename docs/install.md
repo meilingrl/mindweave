@@ -40,7 +40,7 @@ Download Mindweave only from this page. The steps below ask you to tell your sys
 
 ### 3.2 Why macOS blocks it
 
-The macOS build of Mindweave 1.0.0 is not signed with an Apple Developer ID and is not notarized by Apple. When you open an app like this after downloading it, macOS refuses at first. It says that it cannot verify that Mindweave is free of malware, with the buttons **Done** and **Move to Trash**.
+The macOS build of Mindweave 1.0.0 is signed with Mindweave's own certificate, which Apple does not know. It is not signed with an Apple Developer ID and is not notarized by Apple. When you open an app like this after downloading it, macOS refuses at first. It says that it cannot verify that Mindweave is free of malware, with the buttons **Done** and **Move to Trash**.
 
 This is macOS's check for every downloaded app from a developer it cannot identify. It does not mean macOS found something wrong in Mindweave.
 
@@ -140,7 +140,7 @@ Mindweave does not check for new versions. New versions are on the [Releases pag
 
 **After an update on macOS:**
 
-- macOS may treat the new version as a new app for the permissions in §3.5. Then **Settings › Quoting** shows a permission as **Not allowed** (未允许), although the list in System Settings still shows Mindweave switched on. Remove Mindweave from that list with **−**, and allow it again.
+- Every release is signed with the same certificate, so macOS should keep the permissions in §3.5. If **Settings › Quoting** still shows a permission as **Not allowed** (未允许) while the list in System Settings shows Mindweave switched on, remove Mindweave from that list with **−**, and allow it again.
 - macOS may ask for your login password before the new version can read the keys Mindweave saved. This is the keychain asking whether this copy may read them. Each saved key asks on its own: each model connection's key, the web search key, and each MCP server's secrets. Choose **Always Allow** each time. Answer within 30 seconds. Otherwise Mindweave stops waiting and says "The system's key store did not answer within 30 seconds; unlock it and retry." Then answer the keychain's question and try again.
 
 **The runtime inside.** Mindweave carries its own .NET runtime. macOS and Windows updates do not update it; it is updated with each new version of Mindweave.

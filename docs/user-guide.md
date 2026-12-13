@@ -74,7 +74,7 @@ A **connection** is one service: its address, protocol and key. A connection can
 
 1. Click **Settings** at the bottom of the sidebar, then go to **Model connection**.
 2. For your first connection, use the form below the list; it already makes a new connection. Later, click **Add connection** below the saved connections to start another one.
-3. Under **Provider**, choose your service. The list has DeepSeek, OpenAI, Anthropic (Claude), Alibaba Cloud Model Studio (Qwen), Moonshot (Kimi), Zhipu GLM, OpenRouter, SiliconFlow, Ollama (this computer) and Custom. A provider fills in the **Service URL** and the **Protocol** for you. For **Custom**, type the service URL yourself.
+3. Under **Provider**, choose your service. The list has DeepSeek, OpenAI, Anthropic (Claude), Alibaba Cloud Model Studio (Qwen), Moonshot (Kimi), Zhipu GLM, OpenRouter, SiliconFlow, Ollama (this computer) and Custom. A provider fills in the **Service URL** and the **Protocol** for you. For **Custom**, type the service URL yourself: the API address the service gives, which often ends in `/v1`. Mindweave adds only the protocol's path, such as `/chat/completions`. If answers fail with "model or address not found", check the end of the URL.
 4. Paste your key into **API key**.
 5. Under **Model**, click **Get list** to read the service's models, or type a model name.
 6. Optional: click **Test connection**. It sends one very short real request, so it may cost a little.
@@ -86,7 +86,7 @@ A saved model is listed beside the input box. The first model you save becomes t
 
 **About the key.** The key is stored only in the macOS Keychain or the Windows Credential Manager, never in plain text. Only `https://` addresses are allowed, except addresses on your own computer, so the key never crosses the network in plain text. To remove a saved key, open the model's form and click **Remove key**.
 
-**About the protocol.** Chat Completions is the one most services speak. Messages is Anthropic's own protocol: with it, Claude shows its reasoning and reuses cached input. Responses is OpenAI's newer protocol.
+**About the protocol.** Chat Completions is the one most services speak. Messages is Anthropic's own protocol: with it, Claude shows its reasoning and reuses cached input. Responses is OpenAI's newer protocol. Messages has no embedding models: on a connection that holds one (see [section 10](#10-search)), Messages and the Anthropic (Claude) provider can't be chosen. Add another connection for them.
 
 **Optional fields** (under **Advanced settings** and below the model):
 
@@ -296,7 +296,7 @@ A conversation gets a new recap only after it has new answers. To turn this off,
 
 To turn on search by meaning:
 
-1. In **Settings › Model connection**, click **Add model** on a connection that offers an embedding model.
+1. In **Settings › Model connection**, click **Add model** on a connection that offers an embedding model and speaks Chat Completions or Responses. Messages has no embedding models.
 2. Set **Kind** to **Embedding model**, choose the model and save. Choose one that handles both Chinese and English.
 3. Under **Search by meaning**, choose that model.
 4. If the service is not on your computer, Mindweave says how much text will be sent to build the index. Click **Turn on**.
@@ -395,7 +395,7 @@ When an answer used the web, **Citations · n** lists its sources. Click one to 
 
 **Tools in general.** **Settings › Tools › Use tools** turns tools on or off. **Limits** sets how many model requests, tool calls, minutes and tokens one answer may use. When a limit is reached, the model answers from the results it already has.
 
-**MCP servers** add third-party tools. In **Settings › Tools › MCP servers**, click **Add server…**, choose **Local command** or **URL**, fill it in, click **Next**, check it and click **Confirm and add**. Click **Start** to see its tools, then enable the ones you want. A tool with side effects asks for your approval every time. Only add servers you trust.
+**MCP servers** add third-party tools. In **Settings › Tools › MCP servers**, click **Add server…**, choose **Local command** or **URL**, fill it in, click **Next**, check it and click **Confirm and add**. Click **Start** to see its tools, then enable the ones you want. Each tool shows its **Inputs**. A tool with side effects asks for your approval every time. Its card shows the arguments it would be called with; a long one is cut, and **Copy arguments** copies all of it. Only add servers you trust.
 
 ## 15. Share a thinking path
 
@@ -405,7 +405,7 @@ When an answer used the web, **Citations · n** lists its sources. Click one to 
 2. The dialog **Share a thinking path** opens. Give it a **Title**.
 3. Under **Conversations to share**, tick or untick conversations. Ticking a branch also ticks the conversations above it.
 4. Decide whether to tick **Include conversation content**. Without it, only the structure is shared: titles and branch lines, no message text.
-5. Read **What the file will hold**. It lists what is in the file and what is not.
+5. Read **What the file will hold**. It lists what is in the file and what is not. A summary written with all its branches stays out while one of those branches is unticked.
 6. Click **Save…** and choose where to save.
 
 <!-- Screenshot: the share dialog with the dots ticked and the contents list. -->
@@ -430,7 +430,7 @@ A structure-only share arrives as empty conversations, marked **Not explored yet
 
 The file holds every ticked workspace, with attachments. It does not hold keys, connections and their settings, drafts, reading positions, or answers still being written. Keep it somewhere safe.
 
-To bring it back, on this or another computer, use **Import…** as for a shared file. Importing a manual backup only adds what is missing. Where the two differ, what is already here stays. A conversation continued in both places is joined into one line, in the order the questions were asked.
+To bring it back, on this or another computer, use **Import…** as for a shared file. Importing a manual backup only adds what is missing. Where the two differ, what is already here stays. One thing changes: a conversation you hold here only as received from a share, which the backup holds as your own, becomes your own where it is, and is no longer read-only. A conversation continued in both places is joined into one line, in the order the questions were asked.
 
 A manual backup is not the same as the automatic backups (see [section 20](#20-archive-delete-and-the-automatic-backups)), and it is not sync.
 
