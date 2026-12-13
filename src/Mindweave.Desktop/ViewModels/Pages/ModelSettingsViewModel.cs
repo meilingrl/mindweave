@@ -1058,6 +1058,6 @@ public sealed partial class ModelSettingsViewModel : ViewModelBase, Navigation.I
     {
         Status = null;
         StatusIsError = true;
-        Failure = new FailureViewModel(UiText.ConnectionFailed(kind), kind is { } k ? UiText.FailureAdvice(k) : null, details: details);
+        Failure = new FailureViewModel(UiText.ConnectionFailed(kind), UiText.ConnectionAdvice(kind, details.HttpStatus, BaseUrl), details: details);
     }
 }

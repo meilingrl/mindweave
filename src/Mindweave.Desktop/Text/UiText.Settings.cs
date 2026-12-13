@@ -187,6 +187,20 @@ public static partial class UiText
         $"Connection failed: {(kind.HasValue ? ErrorKind(kind.Value) : "unknown error")}",
         $"连接失败：{(kind is { } k ? ErrorKind(k) : "未知错误")}");
 
+    /// <summary>
+    /// What to do after a failed test or model list: the kind's advice, and when a 404 came from an address without a version
+    /// segment, that many services need <c>/v1</c> (F12). A suggestion only: the address is never changed.
+    /// </summary>
+    public static string? ConnectionAdvice(GenerationErrorKind? kind, int? httpStatus, string? baseUrl)
+    {
+        var advice = kind is { } k ? FailureAdvice(k) : null;
+        return ServiceAddress.MayNeedVersion(httpStatus, baseUrl)
+            ? (advice is null ? AddressMayNeedVersion : advice + T(" ", "") + AddressMayNeedVersion)
+            : advice;
+    }
+
+    public static string AddressMayNeedVersion => T("Many services need the address to end in /v1.", "很多服务要求地址以 /v1 结尾。");
+
     public static string SettingsProblem(ModelSettingsProblem problem) => problem switch
     {
         ModelSettingsProblem.InvalidUrl => T(

@@ -20,6 +20,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.24 · 2026-12-14
+
+- Changed the connection check's advice (test connection and the model list, every protocol, onboarding too): when it gets HTTP 404 from an address whose last segment is not a version, the advice adds "Many services need the address to end in /v1." (很多服务要求地址以 /v1 结尾。); the address is never changed (F12, agreed by you on 2026-12-14)
+- Try: in Settings, Models, give a connection an address without `/v1` on a service that serves only under `/v1`, and test it: the failure's advice suggests `/v1`
+- Not verified: the English look, the dark theme, the running app; Windows and Linux, until CI runs on this push
+
 ## 0.9.23 · 2026-12-14
 
 - Changed `global.json` to name SDK 10.0.405, the current .NET 10 patch, before 1.0.0 (stage 4 of the roadmap)

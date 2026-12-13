@@ -47,4 +47,20 @@ public class ServiceAddressTests
     [InlineData("api.deepseek.com", "api.deepseek.com")]
     public void An_unreadable_address_is_no_service(string? saved, string? current) =>
         Assert.False(ServiceAddress.SameService(saved, current));
+
+    /// <summary>F12: only a 404 from an address without a version segment suggests /v1; any other status or address does not.</summary>
+    [Theory]
+    [InlineData(404, "https://relay.example.com", true)]
+    [InlineData(404, "https://relay.example.com/", true)]
+    [InlineData(404, "https://relay.example.com/api", true)]
+    [InlineData(404, "https://relay.example.com/v1", false)]
+    [InlineData(404, "https://relay.example.com/v1/", false)]
+    [InlineData(404, "https://dashscope.aliyuncs.com/compatible-mode/v1", false)]
+    [InlineData(404, "https://open.bigmodel.cn/api/paas/v4", false)]
+    [InlineData(404, "https://generativelanguage.googleapis.com/V1beta", false)]
+    [InlineData(404, "https://relay.example.com/video", true)]
+    [InlineData(401, "https://relay.example.com", false)]
+    [InlineData(null, "https://relay.example.com", false)]
+    public void Only_a_404_from_an_address_without_a_version_suggests_one(int? status, string address, bool suggests) =>
+        Assert.Equal(suggests, ServiceAddress.MayNeedVersion(status, address));
 }
