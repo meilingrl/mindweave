@@ -7,6 +7,7 @@
 - Daily data is in `~/Library/Application Support/Mindweave/claude-auto`. Use it only through `scripts/daily.sh`.
 - The daily build opens from `~/Applications/Mindweave.app`. `publish` and `rollback` replace only its contents, so the Dock icon keeps working. See [daily build](daily-build.md).
 - When a task worktree runs the app, set `MINDWEAVE_DATA_DIR` to that worktree's own folder.
+- The .NET SDKs are in `~/.dotnet`, installed with Microsoft's `dotnet-install.sh`. When that script replaces the `dotnet` host in place, macOS kills every later `dotnet` call (exit 137). Copy the host to a new file and move it back over itself: `cp -p ~/.dotnet/dotnet ~/.dotnet/dotnet.fresh && mv -f ~/.dotnet/dotnet.fresh ~/.dotnet/dotnet`.
 
 ## Windows 11, real hardware
 
