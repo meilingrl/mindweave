@@ -18,7 +18,7 @@ development Mac, and "conversation: open 200 turns" failed its 1 s class ([perf-
   the styles of the sidebar, the dialogs, the pages, the settings and the workspace switcher were tried about 140,000
   times on each 100k answer, and allocated about 30 MB more than on 2026-12-02. They grew merge by merge; no single
   merge is the cause.
-- **The fix** (commit `442eb6d`). 201 of the 308 styles of those area files moved to `Styles/Scoped/`, which only the
+- **The fix** (commits `442eb6d`, and `ca4e384` for the tests). 201 of the 308 styles of those area files moved to `Styles/Scoped/`, which only the
   views that use them include. All 1,471 screenshots of the UI tests are the same to the pixel. Every Desktop case is now at its baseline or under it, most by 20 to 35%: "show 100k" 618 to 632 ms, "open 200
   turns" 610 to 702 ms, "open one answer of 100k" 780 to 818 ms.
 - **One step was the harness again.** 0.9.6 (`82ba92d`) made the test harness close the windows it showed. That alone
@@ -222,6 +222,13 @@ files in the old order.
 
 ### Checks
 
+- **Tests.** Six tests built a bare control with a moved class (a dialog, a toast, a segment button) in a bare window
+  and expected the application's styles; one listed the home mark's radius under its old file. They now include the
+  scoped files as the views do (`ScopedStyles.With`, commit `ca4e384`). One finding while fixing them: styles added to a
+  window after its content reach a hidden control only once it is shown. The views declare their includes in XAML
+  before their children, so the app is not affected; the motion test now puts the sidebar styles on its toast list,
+  as the shell does. `Motion.axaml`, which the app adds last, sets transitions on four selectors, none of them moved,
+  so no precedence against it changed.
 - **Screenshots.** Every test that draws a screenshot (77 classes and the `Gallery` category) ran on `main` and on this
   branch, with each element's style properties written beside each picture. All 1,471 pictures are the same to the
   pixel (the six of the fold gallery from a second run of `main`, whose first run failed in that test). The properties differ only where the run differs: clock text, animation frames, recycled sidebar rows and
@@ -284,7 +291,7 @@ has to pass them.
 ## For the owner
 
 1. **Styles by view.** This is perf-100k's choice (b), taken here because it is pixel-identical and worth about 300 ms
-   on a 100k answer. It is one commit (`442eb6d`) and can be reverted alone. A new style for one view's classes now
+   on a 100k answer. It is two commits (`442eb6d`, and `ca4e384` for the tests) and can be reverted alone. A new style for one view's classes now
    belongs in `Styles/Scoped/`; `App.axaml` says so.
 2. **Memory held across the cases.** By the streaming cases the test process holds 300 to 700 MB, and in "show 100k"
    the heap after a full collection grows by about 130 MB with each answer window shown and closed. Whether the
