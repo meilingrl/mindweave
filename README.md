@@ -10,7 +10,7 @@ The interface starts in English, the first time too. To use Chinese, choose ç®€ä
 
 To install Mindweave, see [Installing Mindweave](docs/install.md). How to use it is in the [user guide](docs/user-guide.md).
 
-What using it takes: the downloads run on a Mac with Apple silicon and macOS 15 or later, and on Windows 11 x64. You can also build Mindweave yourself with the .NET SDK 10 (see the run guide). To ask questions you need a model service: the address, model name and API key of a service that speaks Chat Completions, Messages or Responses (for example DeepSeek). Or you can use a model server on your own computer, such as Ollama, which needs no key. Without one, the app still opens and shows existing content; only asking does not work.
+What using it takes: the downloads run on a Mac with Apple silicon and macOS 15 or later, and on Windows 11 x64. You can also build Mindweave yourself with the .NET SDK 10.0.405 or a later 10.0.4xx patch (see the run guide). To ask questions you need a model service: the address, model name and API key of a service that speaks Chat Completions, Messages or Responses (for example DeepSeek). Or you can use a model server on your own computer, such as Ollama, which needs no key. Without one, the app still opens and shows existing content; only asking does not work.
 
 ## Suggested reading order
 

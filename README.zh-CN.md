@@ -12,7 +12,7 @@ macOS 是主要的开发与使用平台。Windows 11 x64 是次要平台，用�
 
 怎样安装，见[安装 Mindweave](docs/install.md)（英文）；怎样使用，见[用户指南](docs/user-guide.md)（英文）。
 
-使用它需要什么：下载版可在搭载 Apple 芯片、macOS 15 或更高版本的 Mac 上运行，也可在 Windows 11 x64 上运行。也可以用 .NET SDK 10 自行构建（见运行说明）。提问需要一个模型服务：兼容 Chat Completions、Messages 或 Responses 的服务（例如 DeepSeek）的地址、模型名称和 API 密钥，或者你自己电脑上的模型服务器，例如 Ollama，它不需要密钥。没有模型服务，应用也能打开、浏览已有内容，只是不能提问。
+使用它需要什么：下载版可在搭载 Apple 芯片、macOS 15 或更高版本的 Mac 上运行，也可在 Windows 11 x64 上运行。也可以用 .NET SDK 10.0.405 或更新的 10.0.4xx 补丁版本自行构建（见运行说明）。提问需要一个模型服务：兼容 Chat Completions、Messages 或 Responses 的服务（例如 DeepSeek）的地址、模型名称和 API 密钥，或者你自己电脑上的模型服务器，例如 Ollama，它不需要密钥。没有模型服务，应用也能打开、浏览已有内容，只是不能提问。
 
 ## 建议阅读顺序
 
