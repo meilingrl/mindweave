@@ -32,7 +32,7 @@ public class WorkspaceNamePreparationUiTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
         var preparer = app.Services.GetRequiredService<WorkspaceNamePreparer>();
-        var (city, _) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         Assert.NotEqual(city.Id, app.Workbench.CurrentWorkspace!.Id);
 
         await TitledAsync(app, city.Id, "第一条地铁在哪里？", "公交车是谁发明的？", "有轨电车还有吗？");

@@ -42,7 +42,7 @@ internal static class ExitScenario
     {
         var held = app.Client.Hold("进行中");
         var sent = await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         return sent.Answer!.Value;
     }
 

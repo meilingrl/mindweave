@@ -24,7 +24,7 @@ public class StartingRecommendationTests
     public async Task The_first_summary_is_linked_to_the_basis_once_and_never_becomes_a_branch_source()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, basis) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "蒸汽机是怎么工作的？");
+        var (_, basis) = await h.SummarizedRootAsync("蒸汽机是怎么工作的？");
         var recommendation = RecommendationId.New();
         var started = await StartAsync(h, "锅炉为什么会爆炸？", new(recommendation, RecommendationKind.Node, basis));
         Assert.Equal(
@@ -67,7 +67,7 @@ public class StartingRecommendationTests
         try
         {
             await using var h = await ChatHarness.StartAsync();
-            var (_, basis) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "蒸汽机是怎么工作的？");
+            var (_, basis) = await h.SummarizedRootAsync("蒸汽机是怎么工作的？");
             var english = await StartAsync(h, "锅炉为什么会爆炸？", new(RecommendationId.New(), RecommendationKind.Node, basis));
             var chinese = await StartAsync(h, "蒸汽机车怎么刹车？", new(RecommendationId.New(), RecommendationKind.Question, basis));
 
@@ -112,8 +112,8 @@ public class StartingRecommendationTests
     public async Task A_basis_deleted_before_sending_or_before_the_first_summary_and_a_question_without_one_link_nothing()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, gone) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, later) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "铁轨用什么做？");
+        var (_, gone) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, later) = await h.SummarizedRootAsync("铁轨用什么做？");
         await DeleteSummaryAsync(h, gone);
 
         // The page still showed the deleted summary as the basis: the conversation remembers the recommendation only.
@@ -138,7 +138,7 @@ public class StartingRecommendationTests
     public async Task A_summary_node_made_again_after_its_deletion_is_not_linked_again()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, basis) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "蒸汽机是怎么工作的？");
+        var (_, basis) = await h.SummarizedRootAsync("蒸汽机是怎么工作的？");
         var started = await StartAsync(h, "锅炉为什么会爆炸？", new(RecommendationId.New(), RecommendationKind.Question, basis));
         var first = await SummarizeAsync(h, started, "锅炉为什么会爆炸");
         Assert.Single(await h.Links.ListAsync(h.Workspace, Ct));
@@ -158,7 +158,7 @@ public class StartingRecommendationTests
     public async Task Deleting_the_conversation_or_the_workspace_deletes_what_it_remembers_and_a_plain_start_remembers_nothing()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, basis) = await SummaryLinkFlowTests.SummarizedRootAsync(h, "蒸汽机是怎么工作的？");
+        var (_, basis) = await h.SummarizedRootAsync("蒸汽机是怎么工作的？");
         var plain = await StartAsync(h, "火车有多重？", null);
         Assert.Equal(0, await h.CountAsync("starting_recommendation"));
 

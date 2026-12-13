@@ -111,7 +111,7 @@ public class UpgradeUiTests
         await app.Services.GetRequiredService<IWorkspaces>().CreateAsync(Core.Workspaces.WorkspaceName.FromStored("Made afterwards"), CancellationToken.None);
         var oldRoot = app.Root;
 
-        var page = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         var row = Assert.Single(page.Rows, r => r.Entry.Leftover is not null);
         Assert.True(row.IsRestorable);
         Assert.True(row.CanRestore);
@@ -151,7 +151,7 @@ public class UpgradeUiTests
             command.ExecuteNonQuery();
         }
 
-        var page = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var page = await app.OpenStorageAsync(window);
         var row = Assert.Single(page.Rows, r => r.Entry.Leftover is not null);
 
         Assert.True(row.IsRestorable);

@@ -49,6 +49,22 @@ public static class PerfCase
             : null;
     }
 
+    /// <summary>Runs <paramref name="action"/> once to warm up, then five times; returns the median of the five.</summary>
+    public static async Task<TimeSpan> MedianAsync(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        await action();
+        var samples = new List<TimeSpan>();
+        for (var i = 0; i < 5; i++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await action();
+            samples.Add(watch.Elapsed);
+        }
+
+        return samples.Order().ElementAt(samples.Count / 2);
+    }
+
     private static void Record(string name, TimeSpan measured, PerfMoment moment)
     {
         var path = Environment.GetEnvironmentVariable("MINDWEAVE_PERF_RESULTS");

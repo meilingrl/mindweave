@@ -18,32 +18,12 @@ public class ThinkingPhaseTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_reasoning_model_is_thinking_until_its_text_arrives()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var held = h.Client.HoldThinking();
-
-        var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        var live = h.Conversations.Observe(sent.Answer!.Value)!;
-
-        await ChatHarness.UntilAsync(() => live.Snapshot().Phase == AnswerPhase.Thinking);
-        Assert.Equal(string.Empty, live.Snapshot().Text);
-        Assert.Equal(MessageState.Streaming, live.Snapshot().State);
-
-        held.Finish("蒸汽机车");
-        var answer = await h.WaitForAnswerAsync(sent.Answer!.Value);
-        Assert.Equal(MessageState.Complete, answer.State);
-        Assert.Equal("蒸汽机车", answer.Text);
-    }
-
-    [Fact]
     public async Task Stopping_while_thinking_stops_with_no_text()
     {
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.HoldThinking();
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await ChatHarness.UntilAsync(() => h.Conversations.Observe(sent.Answer!.Value)?.Snapshot().Phase == AnswerPhase.Thinking);
 
         await h.Conversations.StopAsync(sent.Answer!.Value);
@@ -64,7 +44,7 @@ public class ThinkingPhaseTests
         await using var h = await ChatHarness.StartAsync(client: client);
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await client.Reasoned.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await client.Reasoned.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
 
         Assert.Equal(AnswerPhase.Waiting, live.Snapshot().Phase);
@@ -100,7 +80,7 @@ public class ThinkingPhaseTests
         await using var h = await ChatHarness.StartAsync(client: client);
 
         var sent = await h.Conversations.StartAsync(h.Workspace, "火车", Ct);
-        await client.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await client.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var live = h.Conversations.Observe(sent.Answer!.Value)!;
         var phases = new List<AnswerPhase>();
         live.Changed += (_, _) =>
@@ -111,7 +91,7 @@ public class ThinkingPhaseTests
             }
         };
         client.Go.TrySetResult();
-        await client.Reasoned.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await client.Reasoned.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // The view re-reads the answer on every change (throttled there); the phase moves to thinking once.
         Assert.Equal(AnswerPhase.Thinking, live.Snapshot().Phase);

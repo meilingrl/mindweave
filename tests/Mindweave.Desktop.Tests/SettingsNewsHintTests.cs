@@ -1,15 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
-using Scene = Mindweave.Desktop.Tests.WorkspaceNewsHintTests.Scene;
+using Scene = Mindweave.Desktop.Tests.NewsHintScene;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -115,21 +113,14 @@ public class SettingsNewsHintTests
 
     private static async Task<SettingsHomeViewModel> OpenSettingsAsync(Scene scene)
     {
-        scene.App.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(scene.App.Workbench.CurrentPage);
-        await settings.Loaded;
+        var settings = await scene.App.OpenSettingsAsync();
         await SettleAsync(scene.Window);
         return settings;
     }
 
     private static async Task SettleAsync(Window window)
     {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
-
+        await UiWait.LayoutSettledAsync(window);
         window.CaptureRenderedFrame()?.Dispose();
     }
 }

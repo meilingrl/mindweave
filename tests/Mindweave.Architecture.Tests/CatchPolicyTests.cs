@@ -262,10 +262,15 @@ public class CatchPolicyTests
 
     private static int Line(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
 
-    /// <summary>Every C# file under src, keyed by its path below src with forward slashes.</summary>
-    private static IEnumerable<(string File, SyntaxNode Root)> SourceFiles()
+    /// <summary>The parsed files, read once for all tests of this class; syntax trees do not change.</summary>
+    private static readonly Lazy<IReadOnlyList<(string File, SyntaxNode Root)>> Parsed = new(() => ParseSourceFiles().ToList());
+
+    /// <summary>Every C# file under src, keyed by its path below src with forward slashes, in path order.</summary>
+    private static IReadOnlyList<(string File, SyntaxNode Root)> SourceFiles() => Parsed.Value;
+
+    private static IEnumerable<(string File, SyntaxNode Root)> ParseSourceFiles()
     {
-        var src = Path.Combine(LayeringTests.RepositoryRoot(), "src");
+        var src = Path.Combine(Repository.Root(), "src");
         foreach (var path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             var relative = Path.GetRelativePath(src, path).Replace(Path.DirectorySeparatorChar, '/');

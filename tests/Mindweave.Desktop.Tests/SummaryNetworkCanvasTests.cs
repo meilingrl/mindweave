@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -285,7 +284,7 @@ public class SummaryNetworkCanvasTests
             for (var d = paint.Radius + 14; d < Distance(edge.From, edge.To) - 14 - 14 - SummaryNetworkCanvas.SummaryRingGap; d++)
             {
                 samples++;
-                shown += Near(Pixel(frame, canvas, edge.To + (direction * d)), trail, 40) ? 1 : 0;
+                shown += Colours.Near(Colours.Pixel(frame, canvas, edge.To + (direction * d)), trail, 40) ? 1 : 0;
             }
 
             Assert.True(samples > 20 && shown >= samples * 0.9, $"{theme}: {shown} of {samples} edge pixels show the trail");
@@ -488,20 +487,4 @@ public class SummaryNetworkCanvasTests
         Assert.True(window.TryFindResource(key, window.ActualThemeVariant, out var value), key);
         return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
     }
-
-    internal static Color Pixel(Avalonia.Media.Imaging.WriteableBitmap frame, SummaryNetworkCanvas canvas, Point point)
-    {
-        var at = canvas.TranslatePoint(point, TopLevel.GetTopLevel(canvas)!)!.Value;
-        using var buffer = frame.Lock();
-        var x = (int)Math.Round(at.X * frame.Dpi.X / 96);
-        var y = (int)Math.Round(at.Y * frame.Dpi.Y / 96);
-        var value = Marshal.ReadInt32(buffer.Address, (y * buffer.RowBytes) + (x * 4));
-        var b = (byte)(value & 0xFF);
-        var g = (byte)((value >> 8) & 0xFF);
-        var r = (byte)((value >> 16) & 0xFF);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? Color.FromRgb(b, g, r) : Color.FromRgb(r, g, b);
-    }
-
-    internal static bool Near(Color a, Color b, int tolerance = 12) =>
-        Math.Abs(a.R - b.R) <= tolerance && Math.Abs(a.G - b.G) <= tolerance && Math.Abs(a.B - b.B) <= tolerance;
 }

@@ -28,6 +28,8 @@ internal sealed class OverlayScreenCapture(IScreenGrabber grabber) : IScreenCapt
 
     public bool IsAvailable => true;
 
+    public bool AsksPermission => false;
+
     public bool IsAllowed => true;
 
     public void AskToAllow()

@@ -13,17 +13,31 @@ namespace Mindweave.Infrastructure.Sqlite;
 internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStore
 {
     /// <summary>
-    /// The questions and answers that are searched and indexed, as a condition on <c>message m</c>: not a taken-back question,
-    /// not an answer still being written, and with some text typed, answered or quoted.
+    /// A message that stands, as a condition on <c>message <paramref name="m"/></c>: neither a question taken back nor an
+    /// attempt to answer one (requirements §6.2). It is true or false, never null, so it can be negated.
     /// </summary>
-    internal const string Searchable = $"""
-        m.taken_back_at IS NULL AND m.state NOT IN ('pending', 'streaming')
+    internal static string Stands(string m) => $"({m}.taken_back_at IS NULL AND ({m}.role = 'user' OR {SqliteConversationStore.AnswerStands(m)}))";
+
+    /// <summary>
+    /// The questions and answers that are searched and indexed, as a condition on <c>message m</c>: one that stands, not an
+    /// answer still being written, and with some text typed, answered or quoted.
+    /// </summary>
+    internal static readonly string Searchable = $"""
+        {Stands("m")} AND m.state NOT IN ('pending', 'streaming')
         AND EXISTS (SELECT 1 FROM message_block sb WHERE sb.message_id = m.id AND sb.kind IN ('{SqlNames.TextBlockKind}', '{SqlNames.QuoteBlockKind}')
                     AND length(trim(sb.text)) > 0)
         """;
 
-    /// <summary>A resource that is an attachment of some message, as a condition on <c>resource r</c>.</summary>
-    private const string Attached = $"EXISTS (SELECT 1 FROM message_block ab WHERE ab.resource_id = r.id AND ab.kind = '{SqlNames.AttachmentBlockKind}')";
+    /// <summary>
+    /// A resource that is an attachment of a message that stands, as a condition on the resource's ID in
+    /// <paramref name="resource"/>: the only resources searched and indexed (requirements §10.11.3, item 3). A tool result, a
+    /// quoted picture and an attachment of a draft not yet sent are not, nor one only a question taken back holds, though the
+    /// take-back put it back in the draft.
+    /// </summary>
+    internal static string Attached(string resource) => $"""
+        EXISTS (SELECT 1 FROM message_block ab JOIN message am ON am.id = ab.message_id
+                WHERE ab.resource_id = {resource} AND ab.kind = '{SqlNames.AttachmentBlockKind}' AND {Stands("am")})
+        """;
 
     public Task<IReadOnlyList<MessageId>> FindMessagesAsync(WorkspaceId workspace, IReadOnlyList<string> terms, IReadOnlyCollection<MessageId> excluded, int limit, CancellationToken cancellationToken)
     {
@@ -77,7 +91,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                 using var command = connection.Command(null, $"""
                     SELECT c.resource_id, c.ordinal
                     FROM resource_chunk_fts f JOIN resource_chunk c ON c.rowid = f.rowid JOIN resource r ON r.id = c.resource_id
-                    WHERE resource_chunk_fts MATCH $query AND r.workspace_id = $workspace AND {Attached}
+                    WHERE resource_chunk_fts MATCH $query AND r.workspace_id = $workspace AND {Attached("r.id")}
                     ORDER BY bm25(resource_chunk_fts), c.resource_id, c.ordinal
                     LIMIT $limit;
                     """, ("$query", ftsQuery), ("$workspace", workspace.ToString()), ("$limit", limit));
@@ -138,7 +152,7 @@ internal sealed class SqlitePassageStore(SqliteDatabase database) : IPassageStor
                 {
                     using var command = connection.Command(null, $"""
                         SELECT r.name, d.text FROM resource r JOIN resource_derivative d ON d.resource_id = r.id AND d.kind = 'text'
-                        WHERE r.id = $id AND {Attached};
+                        WHERE r.id = $id AND {Attached("r.id")};
                         """, ("$id", resource.Key.ToString()));
                     using var reader = command.ExecuteReader();
                     if (!reader.Read() || reader.IsDBNull(1))

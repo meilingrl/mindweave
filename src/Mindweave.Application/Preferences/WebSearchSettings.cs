@@ -37,7 +37,11 @@ public interface IWebSearchSettings
     /// <summary>Stores a new key under a new reference and retires the old one.</summary>
     Task SetKeyAsync(string key, CancellationToken cancellationToken);
 
-    Task RemoveKeyAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Stops naming the key, then deletes it. Returns whether the system's key store kept the item (locked, or no answer):
+    /// it is then retired for a later cleanup (D2 §2.6).
+    /// </summary>
+    Task<bool> RemoveKeyAsync(CancellationToken cancellationToken);
 
     Task<WebSearchMode> GetDefaultModeAsync(CancellationToken cancellationToken);
 
@@ -64,6 +68,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
 
     private readonly IPreferenceStore _store;
     private readonly ICredentialStore _credentials;
+    private readonly RetiredCredentials _retired;
     private readonly IReadOnlyList<ISearchProvider> _providers;
     private readonly IClock _clock;
     private readonly KnownSecrets _secrets;
@@ -72,6 +77,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
     public WebSearchSettingsService(
         IPreferenceStore store,
         ICredentialStore credentials,
+        RetiredCredentials retired,
         IEnumerable<ISearchProvider> providers,
         IClock clock,
         KnownSecrets secrets,
@@ -83,6 +89,7 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         _logger = logger;
         _store = store;
         _credentials = credentials;
+        _retired = retired;
         _providers = [.. providers];
         if (_providers.Count == 0)
         {
@@ -121,18 +128,29 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         var reference = $"websearch/{Provider.Id}/{Guid.CreateVersion7():D}";
         await _credentials.WriteAsync(reference, key.Trim(), cancellationToken).ConfigureAwait(false);
-        await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
-        await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(old).ConfigureAwait(false);
+        try
+        {
+            await _store.SetAsync(ProviderKey, Provider.Id, cancellationToken).ConfigureAwait(false);
+            await _store.SetAsync(CredentialKey, reference, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Not stored, so nothing names the key just written and no cleanup or sweep would ever delete it (health check P3-2).
+            await _retired.DeleteUnstoredAsync(reference).ConfigureAwait(false);
+            throw;
+        }
+
+        await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
     }
 
-    public async Task RemoveKeyAsync(CancellationToken cancellationToken)
+    public async Task<bool> RemoveKeyAsync(CancellationToken cancellationToken)
     {
         var old = await _store.GetAsync(CredentialKey, cancellationToken).ConfigureAwait(false);
         await _store.SetAsync(CredentialKey, string.Empty, cancellationToken).ConfigureAwait(false);
-        await RetireAsync(old).ConfigureAwait(false);
+        var left = await _retired.DeleteDroppedAsync(old).ConfigureAwait(false);
         Notify.All(Changed, this, _logger);
+        return left;
     }
 
     public async Task<WebSearchMode> GetDefaultModeAsync(CancellationToken cancellationToken) =>
@@ -203,21 +221,4 @@ public sealed partial class WebSearchSettingsService : IWebSearchSettings
         WebSearchMode.Off => "off",
         _ => "auto",
     };
-
-    /// <summary>The old key is deleted once the new reference is stored; a locked store leaves it (it is unreachable either way).</summary>
-    private async Task RetireAsync(string? reference)
-    {
-        if (string.IsNullOrEmpty(reference))
-        {
-            return;
-        }
-
-        try
-        {
-            await _credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (CredentialUnavailableException)
-        {
-        }
-    }
 }

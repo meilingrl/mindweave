@@ -1,4 +1,5 @@
 using Mindweave.Application.Models;
+using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
@@ -77,6 +78,55 @@ public class ModelSettingsTests
         Assert.Equal("sk-openai", Assert.Single(h.Credentials.Items).Value);
     }
 
+    /// <summary>
+    /// Health check P3-2: the Ollama preset over a saved connection in the same run (another service, the key field left
+    /// empty) drops the reference. The key goes at that save: no later start would, since no sweep ever saw it referred to.
+    /// </summary>
+    [Fact]
+    public async Task A_key_dropped_for_a_server_on_this_machine_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var old = (await h.Models.GetAsync(Ct))!.CredentialRef;
+        Assert.False(string.IsNullOrEmpty(old));
+        Assert.True(h.Credentials.Items.ContainsKey(old));
+
+        // The Ollama preset in the same run: another service, key field left empty.
+        await h.Models.SaveAsync(new ModelSettingsInput("Ollama", "http://localhost:11434/v1", "qwen3:8b", null), Ct);
+
+        Assert.Equal(string.Empty, (await h.Models.GetAsync(Ct))!.CredentialRef);
+        Assert.Empty(h.Credentials.Items);
+    }
+
+    /// <summary>
+    /// Health check P3-2, after review: the key belongs to the connection, so the first model a save stores drops it for
+    /// every model of the connection. A save canceled after that, before the connection's other models are written, still
+    /// leaves the key to the cleanup.
+    /// </summary>
+    [Fact]
+    public async Task A_key_dropped_by_a_save_canceled_before_the_connection_s_other_models_are_written_still_goes()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var first = (await h.Models.GetAsync(Ct))!;
+        await h.Models.SaveAsync(new ModelSettingsInput("", first.BaseUrl, "second-model", null), ModelTarget.NewModel(first.ConnectionId), Ct);
+
+        // Canceled as the write that stops naming the key is stored: no later write that takes the save's token is.
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        h.Database.BeforeCommitForTests = (c, t) =>
+        {
+            if (c.Scalar<string>(t, "SELECT credential_ref FROM service_connection WHERE id = $id;", ("$id", first.ConnectionId)) == string.Empty)
+            {
+                cancel.Cancel();
+            }
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            h.Models.SaveAsync(new ModelSettingsInput("Ollama", "http://localhost:11434/v1", "qwen3:8b", null), ModelTarget.Existing(first), cancel.Token));
+        h.Database.BeforeCommitForTests = null;
+
+        Assert.All(await h.Models.ListAsync(Ct), m => Assert.Equal(string.Empty, m.CredentialRef));
+        await h.RetiredKeys.CleanUpAsync(Ct);
+        Assert.Empty(h.Credentials.Items);
+    }
+
     [Fact]
     public async Task A_replaced_key_is_kept_while_an_unfinished_task_uses_it_then_deleted()
     {
@@ -84,7 +134,7 @@ public class ModelSettingsTests
         var oldRef = (await h.Models.GetAsync(Ct))!.CredentialRef;
         var held = h.Client.Hold("…");
         var sent = await h.Conversations.StartAsync(h.Workspace, "q", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         await h.Models.SaveAsync(new ModelSettingsInput("", "https://fake.example/v1", "fake-model", "sk-new"), Ct);
 

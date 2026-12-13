@@ -32,7 +32,7 @@ public class WorkspaceNewsTests
         var held = app.Client.Hold("半句");
         var sent = await app.Services.GetRequiredService<ConversationService>().StartAsync(trains.Id, "火车是怎么发明的？", CancellationToken.None);
         Assert.Null(sent.Rejection);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         app.ShellPage.NewWorkspace.Name = "高铁";
         await app.ShellPage.NewWorkspace.SubmitCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => app.Workbench.CurrentWorkspace?.Name.Value == "高铁");
@@ -83,7 +83,7 @@ public class WorkspaceNewsTests
         var news = app.ShellPage.WorkspaceNews;
         var held = app.Client.Hold("半句");
         var sent = await app.Services.GetRequiredService<ConversationService>().StartAsync(trains.Id, "火车是怎么发明的？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         app.ShellPage.NewWorkspace.Name = "高铁";
         await app.ShellPage.NewWorkspace.SubmitCommand.ExecuteAsync(null);
         await UiWait.UntilAsync(() => app.Workbench.CurrentWorkspace?.Name.Value == "高铁");

@@ -224,6 +224,25 @@ internal static class SqlNames
         _ => throw new InvalidDataException($"Unknown protocol '{value}'."),
     };
 
+    /// <summary>A citation's kind in its block's data (the web kind is written as no kind at all).</summary>
+    public static string Of(CitationKind kind) => kind switch
+    {
+        CitationKind.Web => "web",
+        CitationKind.Attachment => "attachment",
+        CitationKind.Material => "material",
+        CitationKind.Summary => "summary",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static CitationKind ParseCitationKind(string value) => value switch
+    {
+        "web" => CitationKind.Web,
+        "attachment" => CitationKind.Attachment,
+        "material" => CitationKind.Material,
+        "summary" => CitationKind.Summary,
+        _ => throw new InvalidDataException($"Unknown citation kind '{value}'."),
+    };
+
     public const string TextBlockKind = "text";
 
     public const string AttachmentBlockKind = "attachment";

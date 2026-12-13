@@ -20,9 +20,19 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
         .Select(id => contents.Conversations.GetValueOrDefault(id)?.Source?.SourceMessage)
         .OfType<MessageId>()];
 
-    private readonly Dictionary<SummaryNodeId, (ConversationId Conversation, string Title)> _summaries = contents.Conversations
+    /// <summary>
+    /// The ticked conversations' summaries, by node. <c>Leaves</c>: its text leaves too. A version written with branches
+    /// (requirements §10.10.6) was made from what was said in them, so it leaves only while each of them that still exists is
+    /// ticked (S6, S7; health check P2-1). A branch deleted since is no one's to tick: the summary keeps its text in the app too.
+    /// </summary>
+    private readonly Dictionary<SummaryNodeId, (ConversationId Conversation, string Title, bool Leaves)> _summaries = contents.Conversations
         .Where(c => ticked.Contains(c.Key) && c.Value is { SummaryNode: not null, Summary: not null })
-        .ToDictionary(c => c.Value.SummaryNode!.Value, c => (c.Key, c.Value.Summary!.Title));
+        .ToDictionary(
+            c => c.Value.SummaryNode!.Value,
+            c => (c.Key, c.Value.Summary!.Title, c.Value.Summary!.Branches.All(b => b.Deleted || ticked.Contains(b.Conversation))));
+
+    /// <summary>The ticked conversations whose summary stays home, since it was written with branches that are not all ticked.</summary>
+    public IEnumerable<ConversationId> SummariesLeftOut => _summaries.Values.Where(s => !s.Leaves).Select(s => s.Conversation);
 
     public ExchangeContent Of(ConversationId id)
     {
@@ -30,13 +40,21 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
         return new ExchangeContent(
             [.. Messages(content.Messages)],
             content.Source is { } source ? Source(LeftFromShared(source), content.SourceOffset) : null,
-            content.Summary is { } summary ? new ExchangeSummary(summary.Id, summary.Title, summary.Body, summary.CreatedAt.ToUniversalTime(), summary.ToSeq) : null);
+            content is { SummaryNode: { } node, Summary: { } summary } && _summaries.GetValueOrDefault(node).Leaves
+                ? new ExchangeSummary(summary.Id, summary.Title, summary.Body, summary.CreatedAt.ToUniversalTime(), summary.ToSeq)
+                : null);
     }
 
-    /// <summary>The links between two shared conversations, with their notes.</summary>
+    /// <summary>
+    /// The links between two shared conversations, with their notes. A note leaves only with both summaries: a note from an
+    /// accepted link suggestion was written from them, so it could tell what a summary left out holds.
+    /// </summary>
     public IEnumerable<ExchangeLink> Links() => contents.Links
         .Where(l => _summaries.ContainsKey(l.NodeA) && _summaries.ContainsKey(l.NodeB))
-        .Select(l => new ExchangeLink(_summaries[l.NodeA].Conversation, _summaries[l.NodeB].Conversation) { Note = l.Note });
+        .Select(l => new ExchangeLink(_summaries[l.NodeA].Conversation, _summaries[l.NodeB].Conversation)
+        {
+            Note = _summaries[l.NodeA].Leaves && _summaries[l.NodeB].Leaves ? l.Note : null,
+        });
 
     /// <summary>
     /// Each question with the answer that stands: its latest attempt that ended with any text. While an answer is being
@@ -119,7 +137,7 @@ internal sealed class ShareContentFilter(ShareContents contents, IReadOnlySet<Co
     {
         CitationKind.Web when citation.Url is { } url && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps) =>
             new ExchangeCitation(citation.Number, citation.Kind, citation.Title, url),
-        CitationKind.Summary when Guid.TryParseExact(citation.Target, "D", out var node) && _summaries.TryGetValue(new SummaryNodeId(node), out var shared) =>
+        CitationKind.Summary when Guid.TryParseExact(citation.Target, "D", out var node) && _summaries.TryGetValue(new SummaryNodeId(node), out var shared) && shared.Leaves =>
             new ExchangeCitation(citation.Number, citation.Kind, shared.Title, Summary: shared.Conversation),
         _ => new ExchangeCitation(citation.Number, citation.Kind),
     };

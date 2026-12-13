@@ -10,10 +10,9 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Tests.Import;
 using Mindweave.Infrastructure.Tests.ManualBackup;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -158,12 +157,12 @@ public sealed class QuoteFlowTests : IDisposable
         var question = await AskAsync(a, id, new Question("Why [1]?") { Quotes = [Passage(answer, "a gauge of 1435 mm", "the odd number")] }, "Because of carts.");
         var path = Path.Combine(_dir, "a.mwbackup");
         var all = (await a.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
 
         await using var b = await ChatHarness.StartAsync();
-        var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(path, Ct);
+        var read = await ManualBackupFlow.Importer(b).ReadAsync(path, Ct);
         Assert.Null(read.Refusal);
-        Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
+        Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct)).Status);
 
         var there = (await b.Store.GetMessagesAsync(id, Ct)).Single(m => m.Id == question.Id);
         Assert.Equal(question.Blocks, there.Blocks);
@@ -179,10 +178,10 @@ public sealed class QuoteFlowTests : IDisposable
             Quotes = [Passage(answer, "a gauge of 1435 mm", "the odd number"), new QuoteBlock(0, "from nowhere", null) { Passage = new QuotedPassage(MessageId.New(), 0, "{}", 1, "p") }],
         }, "Because of carts.");
 
-        var source = await ImportContentFlowTests.Shares(sharer).ReadAsync(sharer.Workspace, Ct);
-        var document = await ShareContentFlowTests.Contents(sharer).BuildAsync("Rails", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, id), SharedParts.Day, "0.7.1", Ct);
+        var source = await Shares(sharer).ReadAsync(sharer.Workspace, Ct);
+        var document = await Contents(sharer).BuildAsync("Rails", sharer.Workspace, source, ShareSelection.Exploration(source.Parents, id), SharedParts.Day, "0.7.1", Ct);
         var path = Path.Combine(_dir, "share.html");
-        await ImportContentFlowTests.Shares(sharer).SaveAsync(document, new ExportDestination("share.html", path, null), Ct);
+        await Shares(sharer).SaveAsync(document, new ExportDestination("share.html", path, null), Ct);
         Assert.Contains("\"quotes\"", await File.ReadAllTextAsync(path, Ct), StringComparison.Ordinal);
 
         var read = await new SharedFileReader().ReadAsync(path, Ct);
@@ -193,10 +192,42 @@ public sealed class QuoteFlowTests : IDisposable
         Assert.Null(shared.Quotes[1].Passage);
 
         await using var h = await ChatHarness.StartAsync();
-        Assert.Equal(ImportStatus.Imported, (await ImportContentFlowTests.Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct)).Status);
+        Assert.Equal(ImportStatus.Imported, (await Imports(h).ImportAsync(read.Document!, ImportTarget.Existing(h.Workspace), Ct)).Status);
         var arrived = (await h.Store.GetMessagesAsync(id, Ct)).Single(m => m.Id == question.Id);
         Assert.Equal(shared.Quotes, arrived.Blocks.OfType<QuoteBlock>());
         Assert.Equal("Why [1]?", arrived.Text);
+    }
+
+    /// <summary>
+    /// Health 1.0 P2-2: a quote's anchor has no size check on the way in, and the readers of 0.9.1 and before refuse a whole file
+    /// for one anchor over <see cref="Core.Branches.BranchRules.MaxAnchorLength"/>. A sent question must not make the manual
+    /// backup unreadable to them: the quote is written with its text and its answer, without the anchor. The written document is
+    /// checked, since this version's reader reads such an anchor as none whether or not it was written.
+    /// </summary>
+    [Fact]
+    public async Task A_quote_with_a_long_anchor_does_not_make_the_manual_backup_unreadable()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (id, answer) = await StartAsync(h);
+        var quote = new QuoteBlock(0, "a gauge of 1435 mm", null)
+        {
+            Passage = new QuotedPassage(answer.Id, 0, new string('x', Core.Branches.BranchRules.MaxAnchorLength + 1), 1, "test-profile"),
+        };
+        await AskAsync(h, id, new Question("Why [1]?") { Quotes = [quote] }, "Because of carts.");
+        var all = (await h.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
+        var path = Path.Combine(_dir, "long.mwbackup");
+
+        var saved = await ManualBackupFlow.Backups(h).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+
+        Assert.True(saved.NotReadBack is null, $"{saved.NotReadBack}: {saved.ReadBackReason}");
+        using var document = JsonDocument.Parse(ManualBackupFlow.Document(path, h.Workspace));
+        var written = document.RootElement.GetProperty("conversations").EnumerateArray()
+            .SelectMany(c => c.GetProperty("messages").EnumerateArray()).SelectMany(m => m.GetProperty("blocks").EnumerateArray())
+            .Single(b => b.GetProperty("type").GetString() == "quote");
+        var passage = written.GetProperty("passage");
+        Assert.Equal(
+            ("a gauge of 1435 mm", answer.Id.ToString(), ""),
+            (written.GetProperty("text").GetString(), passage.GetProperty("message").GetString(), passage.GetProperty("anchor").GetProperty("data").GetString()));
     }
 
     /// <summary>D-054: the quotes in a conversation's input box survive quitting, in order, with their notes and passages.</summary>

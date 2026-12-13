@@ -22,6 +22,7 @@ Every part runs only behind the existing platform checks (`OperatingSystem.IsWin
 | Text recognition | `Windows.Media.Ocr` with the user's profile languages, through raw WinRT ABI calls from the cross-platform build. Spaces that Windows puts between Chinese or Japanese characters are removed | `WindowsTextRecognizer.cs` |
 | Pasting a screenshot | No new code: the panel's existing paste reads Avalonia's clipboard bitmap | — |
 | Start at sign-in | A value under `HKCU\…\Run`, one per channel ("Mindweave", "Mindweave (dev)", …). If the user turned it off in Task Manager, Settings say so and point there | `WindowsLoginItem.cs` |
+| Settings › Quoting | No permission rows: the reader and the rectangle say they ask no permission (`AsksPermission`), and a row whose permission is not asked is not shown or found. The button beside start at sign-in says Open Settings (打开设置), as Windows names its app | `QuotingSettingsPanel.cs`, `SettingsHomeView.axaml` |
 | UI text | Windows versions of the texts that named macOS, the menu bar or ⌃⌥: "Ctrl+Alt+Q", "tray", "Windows Settings › Apps › Startup". The macOS texts are unchanged | `Text/UiText.Quotes.cs` |
 
 ## What was checked, and how
@@ -63,6 +64,5 @@ The estimate left three decisions to the owner. The trial took its suggestions, 
 
 - **Not yet checked:** two screens with different scales (the Windows machine has one screen), and AltGr+Q on an AltGr layout (none is installed there).
 
-- The permission rows in Settings show "Allowed" on Windows, since nothing is asked. Hiding them needs a change in the settings page, which another line of work holds now.
 - OCR uses only the languages in the user's profile.
 - The Windows-only tests ran on the Windows machine, not yet on CI's `windows-latest`.

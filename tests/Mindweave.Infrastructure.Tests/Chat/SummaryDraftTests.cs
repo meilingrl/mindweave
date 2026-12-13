@@ -27,7 +27,7 @@ public class SummaryDraftTests
 
         var hold = store.Hold(nameof(ISummaryStore.GetAsync));
         var opening = drafts.OpenAsync(node, current, Ct);
-        await hold.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await hold.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.NotNull(drafts.Set(node, 0, current, "标题", "开头读取时写下的"));
         hold.Release.SetResult();
 
@@ -47,7 +47,7 @@ public class SummaryDraftTests
 
         var hold = store.Hold(nameof(ISummaryStore.SaveDraftAsync));
         var writing = drafts.FlushAsync();
-        await hold.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await hold.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var discarding = drafts.DiscardAsync(node, session.Generation, revision);
         hold.Release.SetResult();
         await writing;
@@ -71,7 +71,7 @@ public class SummaryDraftTests
 
         var hold = store.Hold(nameof(ISummaryStore.SaveEditAsync));
         var committing = drafts.CommitAsync(node, session.Generation, revision, () => store.Store.SaveEditAsync(node, current, "标题", "保存这一版", DateTimeOffset.UtcNow, Ct));
-        await hold.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await hold.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.NotNull(drafts.Set(node, session.Generation, current, "标题", "另一页上更新的输入"));
         hold.Release.SetResult();
         var saved = await committing;
@@ -202,7 +202,7 @@ public class SummaryDraftTests
         var revision = drafts.Set(node, session.Generation, current, "标题", "保存这一版")!.Value;
         var hold = store.Hold(nameof(ISummaryStore.SaveEditAsync));
         var committing = drafts.CommitAsync(node, session.Generation, revision, () => store.Store.SaveEditAsync(node, current, "标题", "保存这一版", DateTimeOffset.UtcNow, Ct));
-        await hold.Entered.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await hold.Entered.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.NotNull(drafts.Set(node, session.Generation, current, "标题", "另一页上更新的输入"));
         hold.Release.SetResult();
         await committing;

@@ -182,7 +182,7 @@ internal sealed partial class SummaryNaming
         // the group's mark through OnTaskFinished (health check C1-6, C4-4).
         await _generation.EnqueueOrCancelAsync(new NamingWork(
             task,
-            new ChatRequest(task.Model, [new ChatTurn(ChatRole.System, PromptLibrary.Get("summary-naming")), new ChatTurn(ChatRole.User, prompt.ToString())]),
+            new ChatRequest(task.Model, [new ChatTurn(ChatRole.System, PromptLibrary.Get("summary-naming")), new ChatTurn(ChatRole.User, prompt.ToString())]) { ForBackgroundWork = true },
             async output =>
             {
                 try

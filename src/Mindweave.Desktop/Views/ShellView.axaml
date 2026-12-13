@@ -11,16 +11,19 @@
   <Grid ColumnDefinitions="Auto,*">
     <!-- The sidebar: resizable by its right edge, collapsible from its header or with the shortcut (S7 round 3). -->
     <Panel Name="SidebarColumn" ZIndex="1" IsVisible="{Binding !IsSidebarCollapsed}" v:Motion.Appear="SlideIn">
+      <Panel.Styles>
+        <StyleInclude Source="/Styles/Scoped/Sidebar.axaml" />
+      </Panel.Styles>
     <Border Name="Sidebar" Width="{Binding SidebarWidth}" Background="{DynamicResource SidebarBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="10,14,10,12">
         <StackPanel DockPanel.Dock="Top" Spacing="2">
           <!-- Workspaces (2026-11-10): the switcher, its menu and the new-workspace form (SidebarHeader). -->
           <v:SidebarHeader Name="Header" />
           <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4,0,8" />
-          <Button Name="NewConversationButton" Classes="nav" Command="{Binding Conversations.NewCommand}" AutomationProperties.Name="{x:Static t:UiText.NewConversation}">
+          <Button Name="NewConversationButton" Classes="nav" Command="{Binding Conversations.NewCommand}" AutomationProperties.Name="{x:Static t:UiText.NewExploration}">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconPlus}" />
-              <TextBlock Text="{x:Static t:UiText.NewConversation}" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static t:UiText.NewExploration}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <!-- The text takes the rest of the line, so a chosen entry's bold text always has room. -->
@@ -103,6 +106,9 @@
          in Settings they stand at the bottom edge and the page ends above them (ShellView.Hints). -->
     <ItemsControl Name="NewsToasts" Grid.Column="1" ZIndex="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,100"
                   ItemsSource="{Binding WorkspaceNews.Toasts, FallbackValue={x:Null}}">
+      <ItemsControl.Styles>
+        <StyleInclude Source="/Styles/Scoped/Sidebar.axaml" />
+      </ItemsControl.Styles>
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <StackPanel Spacing="8" />

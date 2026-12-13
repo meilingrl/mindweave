@@ -28,7 +28,14 @@ namespace Mindweave.Desktop.Tests;
 /// </summary>
 public class RecapNetworkUiTests
 {
-    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+    /// <summary>
+    /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
+    /// repeat the light one; a canvas colour missing or not a brush in either theme is caught by
+    /// <see cref="SummaryNetworkCanvasTests.Every_canvas_colour_is_defined_as_a_brush_in_both_themes"/>, any other key by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<string> Themes =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
 
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]
@@ -36,7 +43,7 @@ public class RecapNetworkUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, branch, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
 
         // A summarized dot and a plain one with questions left open; the branch's recap leaves none.
         await SaveAsync(app, summarized, ["火车起源于矿山运输", "斯蒂芬森改进了蒸汽机车"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
@@ -95,7 +102,7 @@ public class RecapNetworkUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-        var (summarized, _, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
         await SaveAsync(app, plain, ["入门先学曝光三要素"], ["光圈和快门怎么配合？"]);
         var network = await OpenAsync(app, window);
@@ -140,7 +147,7 @@ public class RecapNetworkUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, branch, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？"]);
         await SaveAsync(app, plain, ["入门先学曝光三要素"], []);
         var network = await OpenAsync(app, window);
@@ -194,7 +201,7 @@ public class RecapNetworkUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
-        var (_, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (_, branch, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var network = await OpenAsync(app, window);
 
         // A dot without a recap, one question, not rested: “写回顾” is offered (requirements §10.10.8).
@@ -261,7 +268,7 @@ public class RecapNetworkUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？", "早期火车有多快？"]);
         var network = await OpenAsync(app, window);
         network.Select(summarized);
@@ -309,7 +316,7 @@ public class RecapNetworkUiTests
         var clock = new MovingClock();
         await using var app = DesktopHarness.Create(s => s.AddSingleton<Application.IClock>(clock));
         var window = app.ShowWindow(1100, 720);
-        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await AskTwoMoreAsync(app, summarized);
         var network = await OpenAsync(app, window);
         network.Select(summarized);
@@ -336,7 +343,7 @@ public class RecapNetworkUiTests
         var clock = new MovingClock();
         await using var app = DesktopHarness.Create(s => s.AddSingleton<Application.IClock>(clock));
         var window = app.ShowWindow(1100, 900);
-        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await AskTwoMoreAsync(app, summarized);
         app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
         var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);

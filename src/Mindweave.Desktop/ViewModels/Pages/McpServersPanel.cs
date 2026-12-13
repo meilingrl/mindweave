@@ -210,6 +210,9 @@ public sealed partial class McpServersPanel : ViewModelBase, IDisposable, Naviga
         }
     }
 
+    /// <summary>Shows a line under the list, as after adding a server; null clears it.</summary>
+    internal void Report(string? status, bool isError) => (Status, StatusIsError) = (status, isError);
+
     /// <summary>Reads the servers again (after adding or removing one).</summary>
     public async Task ReloadAsync()
     {
@@ -496,8 +499,12 @@ public sealed partial class McpServerItem : ViewModelBase
     [RelayCommand]
     private async Task RemoveAsync()
     {
-        await _connections.RemoveAsync(Server.Id, CancellationToken.None);
+        var left = await _connections.RemoveAsync(Server.Id, CancellationToken.None);
         await _panel.ReloadAsync();
+
+        // The key store kept the server's keys (locked): they go at a later cleanup (D2 §2.6). A removal it finished clears
+        // the line, so one left by an earlier removal never reads as about this server.
+        _panel.Report(left ? UiText.McpRemovedKeysLeft : null, isError: false);
     }
 
     internal async Task EnableAsync(McpToolInfo tool, bool enabled)
@@ -616,6 +623,7 @@ public sealed partial class McpToolItem : ViewModelBase
     {
         Tool = tool;
         _server = server;
+        Inputs = [.. McpMaterial.Inputs(tool.InputSchema).Select(UiText.McpToolInput)];
         Show(setting);
     }
 
@@ -658,6 +666,11 @@ public sealed partial class McpToolItem : ViewModelBase
     public string Description => (Tool.Description ?? Tool.Title ?? string.Empty).ReplaceLineEndings(" ");
 
     public bool HasDescription => Description.Length > 0;
+
+    /// <summary>Each input with the server's text and the values given for it, as the model is given them (decision M10), on or off.</summary>
+    public IReadOnlyList<string> Inputs { get; } = [];
+
+    public bool HasInputs => Inputs.Count > 0;
 
     public bool DeclaresReadOnly => Tool.DeclaresReadOnly;
 

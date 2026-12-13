@@ -283,11 +283,12 @@ public sealed partial class ResourceContext(IResourceStore store, ResourceServic
     {
         var turns = new[] { new ChatTurn(ChatRole.System, instructions), new ChatTurn(ChatRole.User, material) };
         var output = ContextCompressor.SummaryOutputCap(model, ChatTurns.Estimate(turns));
-        var chat = new ChatRequest(model with { MaxOutputTokens = Math.Min(output, SummaryOutputTokens) }, turns);
+        var chat = new ChatRequest(model with { MaxOutputTokens = Math.Min(output, SummaryOutputTokens) }, turns) { ForBackgroundWork = true };
         var name = attachment.NameIn(ModelPhrases.Current);
 
         // As for context summaries: an output that did not finish normally is never used, and is asked for once more; this
-        // re-sends an internal step of the running task, never the user's question. Moderation would stop it again.
+        // re-sends an internal step of the running task, never the user's question. Moderation would stop it again. One that
+        // reasoning used up is asked with more room, when the window has it.
         string? problem = null;
         for (var attempt = 1; attempt <= ContextCompressor.SummaryAttempts; attempt++)
         {
@@ -310,6 +311,11 @@ public sealed partial class ResourceContext(IResourceStore store, ResourceServic
             }
 
             problem = result.Problem;
+            if (problem == ReasoningRoom.Problem)
+            {
+                chat = ReasoningRoom.WithMoreRoom(chat) ?? chat;
+            }
+
             if (problem == GenerationRequests.FilteredProblem)
             {
                 throw new ContextCompressionException(T(

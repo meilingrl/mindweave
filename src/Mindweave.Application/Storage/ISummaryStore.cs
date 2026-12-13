@@ -23,19 +23,18 @@ public sealed record SummaryEntry(SummaryNode Node, SummaryVersionHead Current, 
     public IReadOnlyList<ConversationId> CoveredBranches { get; init; } = [];
 }
 
-/// <summary>
-/// Everything a summary page shows for one node. <paramref name="LaterInBranches"/>: the current version covers branches and
-/// one of them has later content (requirements §10.10.6).
-/// </summary>
+/// <summary>Everything a summary page shows for one node.</summary>
 public sealed record SummaryDetail(
     SummaryNode Node,
     IReadOnlyList<SummaryVersion> Versions,
     IReadOnlyDictionary<SummaryVersionId, SummaryReadState> ReadStates,
     SummaryEditDraft? Draft,
     int? LastFinishedSeq,
-    bool HasUnfinishedTask,
-    bool LaterInBranches = false)
+    bool HasUnfinishedTask)
 {
+    /// <summary>The versions, each made with branches, that have later content in them (requirements §10.10.6).</summary>
+    public IReadOnlySet<SummaryVersionId> LaterInBranches { get; init; } = new HashSet<SummaryVersionId>();
+
     public SummaryVersion Current => Versions.Single(v => v.Id == Node.Current);
 
     public SummaryVersion? Pending => Node.Pending is { } id ? Versions.Single(v => v.Id == id) : null;
@@ -45,7 +44,14 @@ public sealed record SummaryDetail(
 
     public SummaryReadState ReadState(SummaryVersionId version) => ReadStates.GetValueOrDefault(version) ?? SummaryReadState.Unread(version);
 
-    public SummaryMarkers Markers => SummaryRules.Markers(Node, Current, ReadStates.GetValueOrDefault(Node.Current), LastFinishedSeq, LaterInBranches);
+    public SummaryMarkers Markers => SummaryRules.Markers(Node, Current, ReadStates.GetValueOrDefault(Node.Current), LastFinishedSeq, LaterInBranches.Contains(Node.Current));
+
+    /// <summary>
+    /// Whether this version misses later content, as the node's mark asks of the current one (<see cref="SummaryRules.HasLaterContent"/>):
+    /// what the summary page's note says of the version on screen, the candidate or one from the history included.
+    /// </summary>
+    public bool HasLaterContent(SummaryVersionId version) =>
+        SummaryRules.HasLaterContent(Versions.Single(v => v.Id == version).ToSeq, LastFinishedSeq, LaterInBranches.Contains(version));
 }
 
 /// <summary>

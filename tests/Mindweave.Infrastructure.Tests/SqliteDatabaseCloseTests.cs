@@ -42,9 +42,9 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
         Assert.NotSame(close, await Task.WhenAny(close, Task.Delay(TimeSpan.FromMilliseconds(300), Ct)));
 
         release.Set();
-        await close.WaitAsync(Wait, Ct);
+        await close.WithinAsync(Wait, Ct);
         Assert.True(Volatile.Read(ref finished), "The close returned while a read still held the database open.");
-        await read.WaitAsync(Wait, Ct);
+        await read.WithinAsync(Wait, Ct);
     }
 
     [Fact]
@@ -62,12 +62,12 @@ public sealed class SqliteDatabaseCloseTests : IDisposable
             Volatile.Write(ref finished, true);
             return tables;
         }, Ct);
-        await database.CloseAsync().WaitAsync(Wait, Ct);
+        await database.CloseAsync().WithinAsync(Wait, Ct);
 
         // What the close waits for is the read's work and its connection, which end in the read's finally; the read's own
         // task completes a moment after that, so it is not what this checks (it raced the close on a busy machine).
         Assert.True(Volatile.Read(ref finished), "The close returned while an admitted read still held the database open.");
-        await read.WaitAsync(Wait, Ct);
+        await read.WithinAsync(Wait, Ct);
         await Assert.ThrowsAsync<Application.Storage.StorageClosedException>(() => database.ReadAsync(_ => 0, Ct));
     }
 }

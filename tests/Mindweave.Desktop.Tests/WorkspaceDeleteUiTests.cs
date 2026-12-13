@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Quotes;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
@@ -121,6 +122,53 @@ public class WorkspaceDeleteUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// Requirements §8.2 and §10.4.3: a deletion states its scope first. A screen picture is kept in the workspace in use when
+    /// it was taken, while its quote may wait elsewhere: in the menu-bar item, or in a question being written in another
+    /// workspace. The dialog counts them, and the composer on screen lets its picture go with the delete, instead of showing
+    /// it until Send refuses it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Pictures_waiting_elsewhere_are_counted_and_a_composer_on_screen_drops_its_own()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        await SummaryNetworkScenario.SeedAsync(app);
+        var photos = await app.Services.GetRequiredService<WorkspaceService>().CreateAsync(WorkspaceName.FromStored("摄影史"), CancellationToken.None);
+        app.Workbench.Workspaces.Add(photos);
+        await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 4);
+        app.ShellPage.Conversations.OpenCommand.Execute(app.ShellPage.Conversations.Items[0]);
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+
+        // Two pictures kept in 摄影史: the first joins this question in 火车, the second waits in the menu-bar item.
+        var pending = app.Services.GetRequiredService<PendingQuotes>();
+        var screen = new Core.Conversations.QuoteSource("屏幕", null);
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "达盖尔银版", screen, null, CancellationToken.None));
+        await page.Composer.Waiting!.AddCommand.ExecuteAsync(null);
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "湿版火棉胶", screen, null, CancellationToken.None));
+        Assert.True(Assert.Single(page.Composer.Quotes).IsPicture);
+
+        var dialog = app.Root.WorkspaceDeletion;
+        dialog.Open(photos);
+        await dialog.Loading;
+        Assert.Equal(UiText.DeleteWorkspaceContents(0, 0, pictures: 2), dialog.Contents);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "workspace-delete-waiting-pictures");
+
+        // The hotkey and the quote panel work while the dialog is open: a picture kept there now is counted too.
+        Assert.Equal(PendingQuoteOutcome.Kept, await pending.AddPictureAsync(photos.Id, SamplePicture.Png(), "蛋白印相", screen, null, CancellationToken.None));
+        await UiWait.UntilAsync(() => dialog.Contents == UiText.DeleteWorkspaceContents(0, 0, pictures: 3));
+
+        dialog.TypedName = "摄影史";
+        await dialog.DeleteCommand.ExecuteAsync(null);
+        Assert.Same(page, app.Workbench.CurrentPage);
+        Assert.Empty(pending.Quotes);
+        await UiWait.UntilAsync(() => page.Composer.Quotes.Count == 0);
+        window.UpdateLayout();
+        Screenshots.Capture(window, "workspace-delete-waiting-pictures-after");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Deleting_the_last_workspace_returns_to_the_first_workspace_flow()
     {
@@ -154,7 +202,7 @@ public class WorkspaceDeleteUiTests
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var held = app.Client.Hold("半句");
         var sent = await conversations.StartAsync(app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
 
         app.AskToDeleteWorkspace();
         var dialog = app.Root.WorkspaceDeletion;
@@ -183,7 +231,7 @@ public class WorkspaceDeleteUiTests
         // Work that starts with the dialog open brings the notice back.
         var again = app.Client.Hold("又半句");
         _ = await conversations.AskAsync(sent.Conversation, "再问一句", CancellationToken.None);
-        await again.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await again.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => dialog.HasRunningWork);
         Assert.EndsWith("（回答）。", dialog.Problem, StringComparison.Ordinal); // titled automatically by now
         Assert.False(dialog.CanDelete);
@@ -260,6 +308,8 @@ public class WorkspaceDeleteUiTests
         var dialog = new WorkspaceDeletionViewModel(
             new UnreadableDeletion(),
             app.Services.GetRequiredService<IConversations>(),
+            app.Services.GetRequiredService<IPendingQuotes>(),
+            app.Services.GetRequiredService<Application.Reading.IReadingState>(),
             app.Workbench,
             app.Services.GetRequiredService<SummaryNetworkSessions>(),
             requests,

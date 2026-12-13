@@ -55,7 +55,7 @@ public class MessagesClientTests
     [Fact]
     public async Task A_streamed_answer_gives_its_reasoning_text_completion_and_the_whole_input_with_the_cached_part()
     {
-        var handler = new Recorder(_ => Stream(Sse(AnswerStream)));
+        var handler = new FakeHandler(_ => Stream(Sse(AnswerStream)));
         var client = new MessagesClient(new HttpClient(handler), new ChatClientOptions());
 
         var events = await CollectAsync(client, new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "火车从哪里来？")]));
@@ -67,7 +67,7 @@ public class MessagesClientTests
         Assert.Equal(new ChatStreamEvent.Usage(1320, 42, 1000, 300), events[^1]);
         Assert.Empty(events.OfType<ChatStreamEvent.ToolCalls>());
 
-        var (uri, headers, body) = handler.Requests[0];
+        var (uri, headers, body) = (handler.Requests[0].Uri.ToString(), handler.Requests[0].Headers, handler.Requests[0].Json);
         Assert.Equal("https://api.anthropic.com/v1/messages", uri);
         Assert.Equal("sk-ant-test", headers["x-api-key"]);
         Assert.Equal("2023-06-01", headers["anthropic-version"]);
@@ -80,7 +80,7 @@ public class MessagesClientTests
     [Fact]
     public async Task Tool_calls_come_whole_with_the_thinking_that_led_to_them()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"要查一下。"}}""",
@@ -93,17 +93,21 @@ public class MessagesClientTests
             """{"type":"message_stop"}""")));
         var client = new MessagesClient(new HttpClient(handler), new ChatClientOptions());
 
-        var events = await CollectAsync(client, new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "查")]) { Tools = [new ChatTool("search_summaries", "搜索", """{"type":"object","properties":{"query":{"type":"string"}}}""")] });
+        var request = new ChatRequest(Claude, [new ChatTurn(ChatRole.User, "查")]) { Tools = [new ChatTool("search_summaries", "搜索", """{"type":"object","properties":{"query":{"type":"string"}}}""")] };
+        var events = await CollectAsync(client, request);
 
         var calls = Assert.Single(events.OfType<ChatStreamEvent.ToolCalls>());
         Assert.Equal([new ChatToolCall("toolu_1", "search_summaries", """{"query":"蒸汽"}"""), new ChatToolCall("toolu_2", "now", "{}")], calls.Calls);
         Assert.Equal("要查一下。", calls.Reasoning);
-        var thinking = Assert.Single(JsonNode.Parse(calls.ReasoningState!)!.AsArray());
+        var state = JsonNode.Parse(calls.ReasoningState!)!.AsObject();
+        MessagesClient.Body(request, out var conversation);
+        Assert.Equal(conversation, state["conversation"]!.GetValue<string>());
+        var thinking = Assert.Single(state["blocks"]!.AsArray());
         Assert.Equal(("thinking", "要查一下。", "abc"), (thinking!["type"]!.GetValue<string>(), thinking["thinking"]!.GetValue<string>(), thinking["signature"]!.GetValue<string>()));
-        var tools = handler.Requests[0].Body["tools"]!.AsArray();
+        var tools = handler.Requests[0].Json["tools"]!.AsArray();
         Assert.Equal("search_summaries", tools[0]!["name"]!.GetValue<string>());
         Assert.Equal("object", tools[0]!["input_schema"]!["type"]!.GetValue<string>());
-        Assert.Equal("auto", handler.Requests[0].Body["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.Equal("auto", handler.Requests[0].Json["tool_choice"]!["type"]!.GetValue<string>());
     }
 
     [Fact]
@@ -137,6 +141,45 @@ public class MessagesClientTests
         var results = messages[2]!["content"]!.AsArray();
         Assert.Equal(["tool_result", "tool_result", "text"], results.Select(b => b!["type"]!.GetValue<string>()));
         Assert.Equal(["toolu_1", "toolu_2"], results.Take(2).Select(b => b!["tool_use_id"]!.GetValue<string>()));
+    }
+
+    /// <summary>
+    /// Defect F13: thinking goes back only to the conversation it was written in. A block written before the tools changed is
+    /// left out, and so is every block before it; one written after the change still goes back.
+    /// </summary>
+    [Fact]
+    public void Thinking_written_before_the_tools_changed_is_left_out_and_later_thinking_goes_back()
+    {
+        ChatTool[] one = [new("a", "A", "{}")], two = [new("a", "A", "{}"), new("b", "B", "{}")];
+        List<ChatTurn> turns = [new(ChatRole.System, "你是助手。"), new(ChatRole.User, "问")];
+        MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = one }, out var first);
+        turns.Add(Reply("toolu_1", "s1", first));
+        turns.Add(new ChatTurn(ChatRole.Tool, "结果一") { ToolCallId = "toolu_1" });
+        MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = two }, out var second);
+        turns.Add(Reply("toolu_2", "s2", second));
+        turns.Add(new ChatTurn(ChatRole.Tool, "结果二") { ToolCallId = "toolu_2" });
+
+        var body = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = two, CachePoints = [0, 1, 3, 5] });
+
+        var messages = body["messages"]!.AsArray();
+        Assert.Equal(["tool_use"], messages[1]!["content"]!.AsArray().Select(b => b!["type"]!.GetValue<string>()));
+        Assert.Equal(["thinking", "tool_use"], messages[3]!["content"]!.AsArray().Select(b => b!["type"]!.GetValue<string>()));
+        Assert.Equal("s2", messages[3]!["content"]![0]!["signature"]!.GetValue<string>());
+        Assert.DoesNotContain("__", body.ToJsonString(), StringComparison.Ordinal);
+
+        // Back to one tool: the conversation of the second block is gone too, so neither goes back.
+        var neither = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = one })["messages"]!.AsArray();
+        Assert.DoesNotContain(neither.SelectMany(m => m!["content"]!.AsArray()), b => b!["type"]!.GetValue<string>() == "thinking");
+
+        static ChatTurn Reply(string id, string signature, string conversation) => new(ChatRole.Assistant, string.Empty)
+        {
+            ToolCalls = [new ChatToolCall(id, "a", "{}")],
+            ReasoningState = new JsonObject
+            {
+                ["conversation"] = conversation,
+                ["blocks"] = new JsonArray(new JsonObject { ["type"] = "thinking", ["thinking"] = "想", ["signature"] = signature }),
+            }.ToJsonString(),
+        };
     }
 
     [Fact]
@@ -178,7 +221,7 @@ public class MessagesClientTests
     [InlineData("end_turn", false, false)]
     public async Task How_the_reply_stopped_is_told_as_cut_off_or_filtered(string stop, bool truncated, bool filtered)
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"半"}}""",
@@ -194,7 +237,7 @@ public class MessagesClientTests
     public async Task A_call_cut_off_at_the_limit_is_not_handed_on_and_the_completion_says_one_had_started()
     {
         // The contract the run loop's L6 relies on (health check P4-4): a line, then a call cut off at the limit.
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
             """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"我来查一下。"}}""",
@@ -241,7 +284,7 @@ public class MessagesClientTests
     [InlineData(404, """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""", GenerationErrorKind.ModelNotFound)]
     public async Task A_refused_request_fails_with_the_services_reason_and_its_request_id(int status, string error, GenerationErrorKind kind)
     {
-        var handler = new Recorder(_ => new HttpResponseMessage((HttpStatusCode)status)
+        var handler = new FakeHandler(_ => new HttpResponseMessage((HttpStatusCode)status)
         {
             Content = new StringContent(error, Encoding.UTF8, "application/json"),
             Headers = { { "request-id", "req_err" } },
@@ -256,7 +299,7 @@ public class MessagesClientTests
     [Fact]
     public async Task An_error_in_the_middle_of_the_stream_fails_the_request()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""")));
 
@@ -268,7 +311,7 @@ public class MessagesClientTests
     [Fact]
     public async Task A_missing_model_named_in_the_stream_is_told_as_not_found()
     {
-        var handler = new Recorder(_ => Stream(Sse(
+        var handler = new FakeHandler(_ => Stream(Sse(
             """{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}""",
             """{"type":"error","error":{"type":"not_found_error","message":"model: claude-9"}}""")));
 
@@ -280,7 +323,7 @@ public class MessagesClientTests
     [Fact]
     public async Task The_protocol_client_sends_each_request_to_the_adapter_of_its_model()
     {
-        var handler = new Recorder(r => r.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)
+        var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal)
             ? Stream(Sse(AnswerStream))
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("data: {\"choices\":[{\"delta\":{\"content\":\"好\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream") });
         var client = new ProtocolChatClient(new ChatCompletionsClient(new HttpClient(handler), new ChatClientOptions()), new MessagesClient(new HttpClient(handler), new ChatClientOptions()));
@@ -294,7 +337,7 @@ public class MessagesClientTests
         {
         }
 
-        Assert.Equal(["https://api.anthropic.com/v1/messages", "https://api.example.com/v1/chat/completions"], handler.Requests.Select(r => r.Uri));
+        Assert.Equal(["https://api.anthropic.com/v1/messages", "https://api.example.com/v1/chat/completions"], handler.Requests.Select(r => r.Uri.ToString()));
     }
 
     /// <summary>Caching step 3 (architecture §18.5): the request's points become marks, with the connection's lifetime.</summary>
@@ -342,6 +385,33 @@ public class MessagesClientTests
         Assert.NotNull(last[1]!["cache_control"]);
     }
 
+    /// <summary>
+    /// D-052: a request that sends tool_choice none (R8) misses the messages cache, which the change of tool_choice drops, so
+    /// a mark there would only write the messages again at the writing price (twice the input price for an hour). Only the
+    /// instructions, which the tools open, are marked.
+    /// </summary>
+    [Fact]
+    public void A_request_with_none_to_call_marks_only_the_instructions()
+    {
+        var tools = new[] { new ChatTool("search_attachments", "检索附件", """{"type":"object","properties":{"query":{"type":"string"}}}""") };
+        ChatTurn[] turns =
+        [
+            new(ChatRole.System, "指令"),
+            new(ChatRole.User, "问"),
+            new(ChatRole.Assistant, string.Empty) { ToolCalls = [new ChatToolCall("t1", "search_attachments", """{"query":"q"}""")] },
+            new(ChatRole.Tool, "结果") { ToolCallId = "t1" },
+            new(ChatRole.User, "<app-notes>请直接回答</app-notes>"),
+        ];
+
+        var none = MessagesClient.Body(new ChatRequest(Claude, turns) { WithheldTools = tools, CachePoints = [0, 3, 4] });
+        var auto = MessagesClient.Body(new ChatRequest(Claude, turns) { Tools = tools, CachePoints = [0, 3, 4] });
+
+        Assert.Equal("none", none["tool_choice"]!["type"]!.GetValue<string>());
+        Assert.NotNull(none["system"]!.AsArray()[0]!["cache_control"]);
+        Assert.DoesNotContain("cache_control", none["messages"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Contains("cache_control", auto["messages"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(CacheLifetime.FiveMinutes, true, true, false)]
     [InlineData(CacheLifetime.Off, true, false, false)]
@@ -355,20 +425,5 @@ public class MessagesClientTests
 
         Assert.Equal(marked, json.Contains("cache_control", StringComparison.Ordinal));
         Assert.Equal(hour, json.Contains("\"ttl\"", StringComparison.Ordinal));
-    }
-
-    private sealed class Recorder(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-    {
-        public List<(string Uri, Dictionary<string, string> Headers, JsonObject Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add((
-                request.RequestUri!.ToString(),
-                request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value)),
-                JsonNode.Parse(body.Length == 0 ? "{}" : body) as JsonObject ?? []));
-            return respond(request);
-        }
     }
 }

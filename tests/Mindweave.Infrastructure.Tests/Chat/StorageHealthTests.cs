@@ -28,12 +28,7 @@ public class StorageHealthTests
         // The exit's save reports it unsaved while it keeps failing, and saves it once it works. The answer shows Complete
         // just before its terminal write is tried and kept, so the first save can come before there is anything to save:
         // poll until the kept write is reported (a write that was never kept would time out here).
-        var deadline = DateTime.UtcNow + TestWaits.Seconds(10);
-        while (await h.Generation.SaveUnsavedAsync())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the failed terminal write was never kept as unsaved");
-            await Task.Delay(10, Ct);
-        }
+        await ChatHarness.UntilAsync(async () => !await h.Generation.SaveUnsavedAsync(), 10_000, "the failed terminal write kept as unsaved");
 
         Assert.False(h.Health.IsBlocked);
         flaky.FailFinishes = 0;
@@ -60,7 +55,7 @@ public class StorageHealthTests
             await release.Task;
         };
         var exitSave = h.Generation.SaveUnsavedAsync();
-        await inFlight.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await inFlight.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // Several retry intervals (50 ms in the harness) pass with the write still in flight.
         await ChatHarness.StaysAsync(() => h.Health.IsBlocked, 400);

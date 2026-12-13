@@ -191,14 +191,22 @@ public sealed record RequestAttribution(Core.Workspaces.WorkspaceId Workspace, s
 /// there is none, arrives through <see cref="Output"/> and is handed to the caller as a <see cref="TransientResult"/>
 /// (<see cref="GenerationCoordinator.TryRequestTransientAsync"/>). Idle work that must not be interrupted once it runs
 /// (recommendations, architecture §6: "已在运行的不打断") sets <paramref name="Yields"/> false: it still starts only when no
-/// user or background work waits, but keeps its slot until it ends.
+/// user or background work waits, but keeps its slot until it ends. Its second request sent only for room is the exception
+/// (architecture §6; V05 B iii): user work for that service cancels it, or it is not sent, and the work ends as its first
+/// request ended (<see cref="GenerationRequests.RequestCompleteTextAsync"/>). Work sent because a setting is on (an
+/// automatic recap, recommendations and workspace names prepared in advance) gives <paramref name="StillWanted"/>, which
+/// reads that setting: it is asked once the work has its slot, after any wait for other work, and again once the key is
+/// read, just before the request is sent; false sends nothing, and <see cref="Output"/> ends with null. It is asked once
+/// more before a second request with more room for a reasoning model's cut-off reply: false sends none, and the work ends
+/// as that failure.
 /// </summary>
-public sealed record TransientWork(ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true)
+public sealed record TransientWork(ChatRequest Request, GenerationPriority Priority, RequestAttribution? Attribution = null, bool Yields = true, Func<CancellationToken, Task<bool>>? StillWanted = null)
     : GenerationWork(Request, Priority)
 {
     public override GenerationTaskId Id { get; } = GenerationTaskId.New();
 
-    public TaskCompletionSource<string> Output { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>The complete text; null when <see cref="StillWanted"/> said no and nothing was sent.</summary>
+    public TaskCompletionSource<string?> Output { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
 /// <summary>
@@ -227,6 +235,9 @@ public enum TransientRefusal
 
     /// <summary>Idle work gave its slot up to other work; it may be asked again later.</summary>
     Preempted,
+
+    /// <summary>The setting that sends it was turned off while it waited (<see cref="TransientWork.StillWanted"/>); nothing was sent.</summary>
+    Withdrawn,
 }
 
 /// <summary>
@@ -245,6 +256,15 @@ public abstract record TransientResult
 
     /// <summary>The service failed, or its output was cut off or empty (<see cref="GenerationErrorKind.InvalidResponse"/>).</summary>
     public sealed record Failed(GenerationErrorKind Kind, string Detail) : TransientResult;
+
+    /// <summary>
+    /// Whether a failure of <paramref name="kind"/> is fixed only in the model connection in 设置, so a page offers the way
+    /// there and not 重试 (health check C4-3): no model or key set up, a key the service refuses, or a model or address it
+    /// does not have. A locked key store is not one of them: unlocked, the same request works. The one rule for every
+    /// request asked outside a conversation (recommendations, link suggestions, recaps, workspace names).
+    /// </summary>
+    public static bool FixedInSettings(GenerationErrorKind kind) =>
+        kind is GenerationErrorKind.NotConfigured or GenerationErrorKind.Unauthorized or GenerationErrorKind.ModelNotFound;
 }
 
 /// <summary>Idle work gave its slot up to user or background work that would otherwise have waited; it may be asked again later.</summary>

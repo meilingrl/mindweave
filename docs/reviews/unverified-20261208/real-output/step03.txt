@@ -1,0 +1,187 @@
+=== step step03, profile default, filter RealFailuresProbe, protocol from profile, 2026-12-09T11:57:39Z, exit 0, 41 s
+--- report lines
+[deepseek-flash] limit 1,000,000: answer Complete  '', 90 chars; requests [completed http 200  '' tokens 223/136, 90 chars]
+[deepseek-flash] USAGE failures, limit 1,000,000: requests 2, in 360, out 276, cache read 0, cache written 0, unreported 0; completed 2
+[deepseek-flash] limit 256: answer Failed OutputLimit '', 0 chars; requests [failed http 200 output_limit '' tokens 228/256, 0 chars]; ends ''
+[deepseek-flash] USAGE failures, limit 256: requests 1, in 228, out 256, cache read 0, cache written 0, unreported 0; failed 1
+[deepseek-flash] unknown model: answer Failed InvalidResponse 'HTTP 400: The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed mindweave-no-such-model. (request_id: cd1c552e-3c4e-4f4a-bd38-34670c36addf)', 0 chars; requests [failed http 400 invalid_response 'HTTP 400: The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed mindweave-no-such-model. (request_id: cd1c552e-3c4e-4f4a-bd38-34670c36addf)' tokens -/-, 0 chars]
+[deepseek-flash] USAGE failures, unknown model: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[deepseek-flash] wrong key: answer Failed Unauthorized 'HTTP 401: Authentication Fails, Your api key: ****0000 is invalid (request_id: 31101b6a-0ba3-41db-8e5c-66210d5ca2c9)', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: Authentication Fails, Your api key: ****0000 is invalid (request_id: 31101b6a-0ba3-41db-8e5c-66210d5ca2c9)' tokens -/-, 0 chars]
+[deepseek-flash] USAGE failures, wrong key: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:03.71]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:06.85]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:07.72]   Starting:    Mindweave.Infrastructure.Tests
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [8 s]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [5 s]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.An_unknown_model_is_refused_and_said_so [3 s]
+[xUnit.net 00:00:26.86]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_wrong_key_is_refused_and_said_so [2 s]
+Test Run Successful.
+Total tests: 4
+     Passed: 4
+ Total time: 28.4221 Seconds
+
+=== step step03, profile claude-official, filter RealFailuresProbe, protocol messages, 2026-12-09T11:58:24Z, exit 1, 28 s
+--- report lines
+[claude-opus-5-5] limit 1,000,000: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]
+[claude-opus-5-5] USAGE failures, limit 1,000,000: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[claude-opus-5-5] limit 256: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]; ends ''
+[claude-opus-5-5] USAGE failures, limit 256: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[claude-opus-5-5] unknown model: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]
+[claude-opus-5-5] USAGE failures, unknown model: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[claude-opus-5-5] wrong key: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]
+[claude-opus-5-5] USAGE failures, wrong key: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.75]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.85]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.58]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:07.07]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [FAIL]
+[xUnit.net 00:00:07.07]       Assert.Equal() Failure: Values differ
+[xUnit.net 00:00:07.07]       Expected: Complete
+[xUnit.net 00:00:07.07]       Actual:   Failed
+[xUnit.net 00:00:07.07]       Stack Trace:
+[xUnit.net 00:00:07.07]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs(60,0): at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit()
+[xUnit.net 00:00:07.07]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs(65,0): at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit()
+[xUnit.net 00:00:07.07]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs(65,0): at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit()
+[xUnit.net 00:00:07.07]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:07.07]       Output:
+[xUnit.net 00:00:07.07]         [claude-opus-5-5] limit 1,000,000: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]
+[xUnit.net 00:00:07.07]         [claude-opus-5-5] USAGE failures, limit 1,000,000: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+  Failed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [3 s]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: Complete
+Actual:   Failed
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs:line 60
+   at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs:line 65
+   at Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealFailuresProbe.cs:line 65
+--- End of stack trace from previous location ---
+  Standard Output Messages:
+ [claude-opus-5-5] limit 1,000,000: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]
+ [claude-opus-5-5] USAGE failures, limit 1,000,000: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [3 s]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.An_unknown_model_is_refused_and_said_so [2 s]
+[xUnit.net 00:00:16.83]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_wrong_key_is_refused_and_said_so [3 s]
+Test Run Failed.
+Total tests: 4
+     Passed: 3
+     Failed: 1
+ Total time: 17.7873 Seconds
+
+=== step step03, profile kimi, filter RealFailuresProbe, protocol from profile, 2026-12-09T11:58:58Z, exit 0, 17 s
+--- report lines
+[kimi-k3.1-pro] unknown model: answer Failed ModelNotFound 'HTTP 404: Not found the model mindweave-no-such-model or Permission denied', 0 chars; requests [failed http 404 model_not_found 'HTTP 404: Not found the model mindweave-no-such-model or Permission denied' tokens -/-, 0 chars]
+[kimi-k3.1-pro] USAGE failures, unknown model: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[kimi-k3.1-pro] wrong key: answer Failed Unauthorized 'HTTP 401: Invalid Authentication', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: Invalid Authentication' tokens -/-, 0 chars]
+[kimi-k3.1-pro] USAGE failures, wrong key: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.83]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.32]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.71]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.81]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [SKIP]
+[xUnit.net 00:00:02.81]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+[xUnit.net 00:00:02.82]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [SKIP]
+[xUnit.net 00:00:02.82]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [1 ms]
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [1 ms]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.An_unknown_model_is_refused_and_said_so [3 s]
+[xUnit.net 00:00:08.44]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_wrong_key_is_refused_and_said_so [2 s]
+Test Run Successful.
+Total tests: 4
+     Passed: 2
+    Skipped: 2
+ Total time: 9.4916 Seconds
+
+=== step step03, profile glm, filter RealFailuresProbe, protocol from profile, 2026-12-09T11:59:14Z, exit 0, 16 s
+--- report lines
+[glm-5.3] unknown model: answer Failed InvalidResponse 'HTTP 400: 模型不存在，请检查模型代码。', 0 chars; requests [failed http 400 invalid_response 'HTTP 400: 模型不存在，请检查模型代码。' tokens -/-, 0 chars]
+[glm-5.3] USAGE failures, unknown model: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[glm-5.3] wrong key: answer Failed Unauthorized 'HTTP 401: 令牌已过期或验证不正确', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: 令牌已过期或验证不正确' tokens -/-, 0 chars]
+[glm-5.3] USAGE failures, wrong key: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.73]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.18]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.65]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.74]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [SKIP]
+[xUnit.net 00:00:02.74]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+[xUnit.net 00:00:02.75]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [SKIP]
+[xUnit.net 00:00:02.75]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [1 ms]
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [1 ms]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.An_unknown_model_is_refused_and_said_so [4 s]
+[xUnit.net 00:00:09.40]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_wrong_key_is_refused_and_said_so [1 s]
+Test Run Successful.
+Total tests: 4
+     Passed: 2
+    Skipped: 2
+ Total time: 10.1884 Seconds
+
+=== step step03, profile dashscope, filter RealFailuresProbe, protocol from profile, 2026-12-09T11:59:30Z, exit 0, 15 s
+--- report lines
+[qwen4-max] unknown model: answer Failed ModelNotFound 'HTTP 404: Model not exist.', 0 chars; requests [failed http 404 model_not_found 'HTTP 404: Model not exist.' tokens -/-, 0 chars]
+[qwen4-max] USAGE failures, unknown model: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[qwen4-max] wrong key: answer Failed Unauthorized 'HTTP 401: Invalid API-key provided. For details, see: https://help.aliyun.com/zh/model-studio/error-code#apikey-error', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: Invalid API-key provided. For details, see: https://help.aliyun.com/zh/model-studio/error-code#apikey-error' tokens -/-, 0 chars]
+[qwen4-max] USAGE failures, wrong key: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.71]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.23]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.69]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.76]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [SKIP]
+[xUnit.net 00:00:02.77]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+[xUnit.net 00:00:02.77]     Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [SKIP]
+[xUnit.net 00:00:02.77]       Billed: set MINDWEAVE_REAL_PROBE_BILLED=1.
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_a_million_is_refused_then_sent_within_the_stated_limit [1 ms]
+  Skipped Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [1 ms]
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.An_unknown_model_is_refused_and_said_so [3 s]
+[xUnit.net 00:00:09.38]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_wrong_key_is_refused_and_said_so [3 s]
+Test Run Successful.
+Total tests: 4
+     Passed: 2
+    Skipped: 2
+ Total time: 10.0723 Seconds
+
+=== step step03, profile claude-official, filter RealFailuresProbe.A_limit_of_256, protocol messages, 2026-12-09T11:59:53Z, exit 0, 16 s
+--- report lines
+[claude-opus-5-5] limit 256: answer Failed Unauthorized 'HTTP 401: invalid x-api-key', 0 chars; requests [failed http 401 unauthorized 'HTTP 401: invalid x-api-key' tokens -/-, 0 chars]; ends ''
+[claude-opus-5-5] USAGE failures, limit 256: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:01.00]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.65]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.09]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:06.47]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealFailuresProbe.A_limit_of_256_on_a_long_answer [3 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 7.6853 Seconds
+

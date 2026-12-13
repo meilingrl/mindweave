@@ -1,18 +1,13 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Exchange;
 using Mindweave.Application.Export;
 using Mindweave.Application.Import;
-using Mindweave.Application.Models;
 using Mindweave.Application.Share;
-using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
-using Mindweave.Infrastructure.Export;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Share;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Tests.Chat;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Import;
 
@@ -99,7 +94,7 @@ public sealed class ReproP22Tests : IDisposable
         await h.AskAsync(fromNoText, "How slow were they?");
 
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
-        var without = await ShareContentFlowTests.Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root).Untick(fromNoText), SharedParts.Day, "0.7.0", Ct);
+        var without = await Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root).Untick(fromNoText), SharedParts.Day, "0.7.0", Ct);
         var read = await SaveAndReadAsync(h, without);
 
         Assert.Null(read.Refusal);
@@ -126,10 +121,6 @@ public sealed class ReproP22Tests : IDisposable
     private static async Task<ExchangeDocument> ShareAsync(ChatHarness h, ConversationId root)
     {
         var source = await Shares(h).ReadAsync(h.Workspace, Ct);
-        return await ShareContentFlowTests.Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
+        return await Contents(h).BuildAsync("Trains", h.Workspace, source, ShareSelection.Exploration(source.Parents, root), SharedParts.Day, "0.7.0", Ct);
     }
-
-    private static ShareService Shares(ChatHarness h) =>
-        new(h.Store, h.SummaryNodes, new SqliteSummaryNetworkStore(h.Database), new SqliteSummaryLinkStore(h.Database), new SharePageWriter(new PlainMarkdown()), new AtomicFileWriter(NullLogger<AtomicFileWriter>.Instance), NullLogger<ShareService>.Instance);
 }
-

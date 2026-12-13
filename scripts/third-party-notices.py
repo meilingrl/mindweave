@@ -37,9 +37,14 @@ standard_used = []
 EMBEDDED = {"Avalonia.Fonts.Inter": [("Inter 3.019 (font)", "Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)", "OFL-1.1")]}
 
 # Third-party files kept in the repository and shipped inside the app: name, licence, project, copyright, the licence file
-# and what it carries under another licence (docs/design/sharing.md 6.7).
-VENDORED = [("KaTeX 0.19.1", "MIT", "https://katex.org", "Copyright (c) 2013-2020 Khan Academy and other contributors",
-             os.path.join("src", "Mindweave.Infrastructure", "Share", "katex", "LICENSE"),
+# and what it carries under another licence (docs/design/sharing.md 6.7). The KaTeX version is read from the file that ships,
+# so a newer katex.min.js gets its notice at its own version.
+KATEX = os.path.join("src", "Mindweave.Infrastructure", "Share", "katex")
+katex_version = re.search(r'version:"([^"]+)"', open(os.path.join(ROOT, KATEX, "katex.min.js"), encoding="utf-8").read())
+if katex_version is None:
+    sys.exit(f'No version:"..." in {os.path.join(KATEX, "katex.min.js")}.')
+VENDORED = [(f"KaTeX {katex_version.group(1)}", "MIT", "https://katex.org", "Copyright (c) 2013-2020 Khan Academy and other contributors",
+             os.path.join(KATEX, "LICENSE"),
              ("KaTeX fonts", "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>); Copyright (c) 2014-2018 Khan Academy "
               "(<www.khanacademy.org>), with Reserved Font Names KaTeX_*", "OFL-1.1"))]
 

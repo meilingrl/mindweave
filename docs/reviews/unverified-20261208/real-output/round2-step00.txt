@@ -1,0 +1,98 @@
+=== step step00, profile anthropic, filter Workspace_names, protocol messages (profile), 2026-12-11T18:17:36Z, exit 1, 6 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:01.06]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.44]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.53]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.89]     Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable [FAIL]
+[xUnit.net 00:00:03.89]       Failed: ModelNotFound HTTP 404: <html>
+[xUnit.net 00:00:03.89]       <head><title>404 Not Found</title></head>
+[xUnit.net 00:00:03.89]       <body>
+[xUnit.net 00:00:03.89]       <center><h1>404 Not Found</h1></center>
+[xUnit.net 00:00:03.89]       <hr><center>nginx/1.28.3 (Ubuntu)</center>
+[xUnit.net 00:00:03.89]       </body>
+[xUnit.net 00:00:03.89]       </html>
+[xUnit.net 00:00:03.89]       Stack Trace:
+[xUnit.net 00:00:03.89]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs(431,0): at Mindweave.Infrastructure.Tests.Chat.RealApiTests.AskAsync(ChatHarness h, Nullable`1 conversation, String question)
+[xUnit.net 00:00:03.89]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs(245,0): at Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable()
+[xUnit.net 00:00:03.89]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs(262,0): at Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable()
+[xUnit.net 00:00:03.89]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:03.90]   Finished:    Mindweave.Infrastructure.Tests (ID = '0ffe3ff684c211df2bfe93a711aba7aa761441e5581ee9474f62b3fe033388e2')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable [2 s]
+  Error Message:
+   Failed: ModelNotFound HTTP 404: <html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.28.3 (Ubuntu)</center>
+</body>
+</html>
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealApiTests.AskAsync(ChatHarness h, Nullable`1 conversation, String question) in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs:line 431
+   at Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs:line 245
+   at Mindweave.Infrastructure.Tests.Chat.RealApiTests.Workspace_names_suggested_from_real_conversations_are_short_and_usable() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/Chat/RealApiTests.cs:line 262
+--- End of stack trace from previous location ---
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 4.0794 Seconds
+
+=== step step00, profile anthropic, filter The_service_lists_models, protocol model list (no generation), 2026-12-11T18:17:47Z, exit 0, 4 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.13]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.49]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.58]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.18]   Finished:    Mindweave.Infrastructure.Tests (ID = '0ffe3ff684c211df2bfe93a711aba7aa761441e5581ee9474f62b3fe033388e2')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealApiTests.The_service_lists_models [1 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 2.3729 Seconds
+
+=== step step00 (address with /v1; also step 10's first relay request), profile anthropic, filter RealMessagesTests.An_answer_streams, protocol messages (profile), 2026-12-11T18:18:03Z, exit 0, 8 s
+--- report lines
+--- console (test lines)
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks-2/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.12]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.49]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.57]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:06.84]   Finished:    Mindweave.Infrastructure.Tests (ID = '0ffe3ff684c211df2bfe93a711aba7aa761441e5581ee9474f62b3fe033388e2')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealMessagesTests.An_answer_streams_with_its_reasoning_and_reports_its_tokens [6 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 7.0049 Seconds
+

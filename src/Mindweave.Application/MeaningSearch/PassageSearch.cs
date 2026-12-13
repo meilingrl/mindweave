@@ -84,7 +84,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
             return PassageResult.Empty;
         }
 
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var closeInMeaning = byMeaning ? meaning.PassagesAsync(workspace, query, Candidates * 2, cancellationToken) : Task.FromResult(MeaningResult.NotUsed);
 
         // By keyword: each kind ranked on its own, so none crowds the others out of the merge.
@@ -94,14 +94,7 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         var bodies = terms.Count == 0
             ? new Dictionary<SummaryVersionId, string>()
             : await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
-        var summaryHits = entries
-            .Select(e => (Entry: e, Score: terms.Count(t => Has(e.Current.Title, t) || Has(bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty, t))))
-            .Where(s => s.Score > 0)
-            .OrderByDescending(s => s.Score)
-            .ThenByDescending(s => s.Entry.Node.UpdatedAt)
-            .Take(Candidates)
-            .Select(s => SummaryKey(s.Entry.Current.Id.ToString()))
-            .ToList();
+        List<string> summaryHits = [.. SummaryRanking.ByKeyword(terms, entries, bodies).Take(Candidates).Select(e => SummaryKey(e.Current.Id.ToString()))];
 
         var found = await closeInMeaning.ConfigureAwait(false);
         var closest = new Dictionary<string, MeaningHit>(StringComparer.Ordinal);
@@ -116,9 +109,11 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         keywordKeys.UnionWith(messageKeys);
         keywordKeys.UnionWith(chunkKeys);
         keywordKeys.UnionWith(summaryHits);
-        var merged = RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]);
+        var merged = RankFusion.Lead(
+            RankFusion.Merge(messageKeys, summaryHits, chunkKeys, [.. closest.Keys]), [.. found.Hits.Select(h => (KeyOf(h), h.Score))], key => WasCompared(found, key));
 
-        // Read what the best of them say; one deleted meanwhile is skipped, and the next takes its place.
+        // Read what the best of them say. Both halves hold only what can be read here (attachments, not tool results), so a
+        // key is skipped only when its content was deleted meanwhile; nothing past these is read.
         var wanted = merged.Take(MaxPassages * 2).ToList();
         var messageTexts = await passages.MessagesAsync(
                 [.. wanted.Where(k => k.StartsWith('m')).Select(k => MessageId.Parse(k[2..]))], cancellationToken)
@@ -180,7 +175,12 @@ public sealed class PassageSearch(IPassageStore passages, ISummaryStore summarie
         _ => ChunkKey(hit.Owner, hit.Part),
     };
 
-    private static bool Has(string text, string term) => text.Contains(term, StringComparison.OrdinalIgnoreCase);
+    private static bool WasCompared(MeaningResult found, string key) => key[0] switch
+    {
+        'm' => found.WasCompared(EmbeddedKind.Message, key[2..]),
+        's' => found.WasCompared(EmbeddedKind.Summary, key[2..]),
+        _ => ParseChunk(key) is var (resource, ordinal) && found.WasCompared(EmbeddedKind.Chunk, resource.ToString(), ordinal),
+    };
 
     /// <summary>
     /// The excerpt of <paramref name="text"/> (which starts at <paramref name="offset"/> of its owner's text): from a little

@@ -8,6 +8,7 @@ using Mindweave.Application.Credentials;
 using Mindweave.Application.Export;
 using Mindweave.Application.Models;
 using Mindweave.Application.Reading;
+using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
 using Mindweave.Testing;
 using Mindweave.Desktop.Navigation;
@@ -25,6 +26,9 @@ public sealed class DesktopHarness : IAsyncDisposable
     private readonly Action<IServiceCollection>? _overrides;
     private readonly bool _ownsDirectory;
     private bool _handedOver;
+
+    /// <summary>Every window <see cref="ShowWindow"/> showed; they are closed when the harness is disposed.</summary>
+    private readonly List<MainWindow> _windows = [];
 
     private DesktopHarness(string directory, Action<IServiceCollection>? overrides, bool ownsDirectory)
     {
@@ -120,6 +124,7 @@ public sealed class DesktopHarness : IAsyncDisposable
         }
 
         window.Show();
+        _windows.Add(window);
         return window;
     }
 
@@ -138,6 +143,17 @@ public sealed class DesktopHarness : IAsyncDisposable
         ShellPage.GoBackCommand.Execute(null);
         Assert.IsType<ViewModels.Pages.ExploreHomeViewModel>(Workbench.CurrentPage);
         return Workbench.CurrentWorkspace!;
+    }
+
+    /// <summary>Creates two more workspaces through the service and lists them in the workbench, as their creation does.</summary>
+    public async Task<(Workspace First, Workspace Second)> AddWorkspacesAsync(string first, string second)
+    {
+        var service = Services.GetRequiredService<WorkspaceService>();
+        var a = await service.CreateAsync(WorkspaceName.FromStored(first), CancellationToken.None);
+        var b = await service.CreateAsync(WorkspaceName.FromStored(second), CancellationToken.None);
+        Workbench.Workspaces.Add(a);
+        Workbench.Workspaces.Add(b);
+        return (a, b);
     }
 
     /// <summary>Simulates quitting and launching again on the same data directory.</summary>
@@ -187,6 +203,7 @@ public sealed class DesktopHarness : IAsyncDisposable
             await EndSessionAsync();
         }
 
+        CloseWindows();
         SqliteConnection.ClearAllPools();
         if (_ownsDirectory)
         {
@@ -200,6 +217,26 @@ public sealed class DesktopHarness : IAsyncDisposable
         }
 
         SubscriberFailures.ThrowIfAny();
+    }
+
+    /// <summary>
+    /// Closes the windows the harness showed. In a test nothing else does: a test's own <c>window.Close()</c> goes to the
+    /// exit coordinator and is cancelled, and the recording shell only counts the shutdown that would close the window in
+    /// the product. A window left open keeps its whole view alive (about 27 MB), and every later test that changes the
+    /// text size, the zoom or the language, or forces a collection, pays for each of them.
+    /// </summary>
+    private void CloseWindows()
+    {
+        foreach (var window in _windows)
+        {
+            // Without a root view model the window's OnClosing lets the close through instead of asking the exit
+            // coordinator; the view goes first, as it does when a session's view is detached.
+            window.Content = null;
+            window.DataContext = null;
+            window.Close();
+        }
+
+        _windows.Clear();
     }
 
     /// <summary>Counts the alert sounds the application played (2026-11-10).</summary>

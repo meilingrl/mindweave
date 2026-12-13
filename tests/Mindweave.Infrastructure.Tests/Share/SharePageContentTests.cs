@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mindweave.Application.Exchange;
+using Mindweave.Application.Quotes;
 using Mindweave.Application.Share;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Summaries;
@@ -159,6 +160,20 @@ public sealed partial class SharePageContentTests
 
         Assert.Equal(Names(text.RootElement.GetProperty("en")), Names(text.RootElement.GetProperty("zh")));
         Assert.All(text.RootElement.GetProperty("en").EnumerateObject(), p => Assert.DoesNotMatch("[\\u4e00-\\u9fff]", p.Value.ToString()));
+    }
+
+    /// <summary>
+    /// A picture that names no application travels with a stored name (<see cref="QuoteSources"/>); the page knows each, in
+    /// both languages, so it reads as a screen picture there as it does in the app.
+    /// </summary>
+    [Fact]
+    public void The_page_knows_the_stored_names_of_a_picture_with_no_application()
+    {
+        var script = OwnScript(Format(Document()));
+        string[] Listed(string name) => [.. Regex.Matches(Regex.Match(script, "\\b" + name + " = \\[([^\\]]*)\\]").Groups[1].Value, "\"([^\"]*)\"").Select(m => m.Groups[1].Value)];
+
+        Assert.Equal(2, Listed("SCREEN").Count(n => QuoteSources.IsScreen(new QuoteSource(n, null))));
+        Assert.Equal(2, Listed("CLIPBOARD").Count(n => QuoteSources.IsClipboard(new QuoteSource(n, null))));
     }
 
     /// <summary>A structure-only share stays what it was: no part of the with-content page is in it.</summary>

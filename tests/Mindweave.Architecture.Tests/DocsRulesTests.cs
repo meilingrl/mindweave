@@ -13,7 +13,7 @@ public partial class DocsRulesTests
     [Fact]
     public void Living_documents_link_only_to_files_that_exist()
     {
-        if (Repository() is not { } root)
+        if (RepositoryRoot() is not { } root)
         {
             return;
         }
@@ -38,7 +38,7 @@ public partial class DocsRulesTests
     [Fact]
     public void Every_design_document_is_in_the_design_index()
     {
-        if (Repository() is not { } root)
+        if (RepositoryRoot() is not { } root)
         {
             return;
         }
@@ -56,7 +56,7 @@ public partial class DocsRulesTests
     [Fact]
     public void Every_review_batch_is_in_the_reviews_index()
     {
-        if (Repository() is not { } root)
+        if (RepositoryRoot() is not { } root)
         {
             return;
         }
@@ -74,7 +74,7 @@ public partial class DocsRulesTests
     [Fact]
     public void Every_source_package_exclusion_matches_a_file()
     {
-        if (Repository() is not { } root)
+        if (RepositoryRoot() is not { } root)
         {
             return;
         }
@@ -93,8 +93,8 @@ public partial class DocsRulesTests
     }
 
     /// <summary>The repository's root, or null in an unpacked source package, which has no .gitattributes.</summary>
-    private static string? Repository() =>
-        LayeringTests.RepositoryRoot() is var root && File.Exists(Path.Combine(root, ".gitattributes")) ? root : null;
+    private static string? RepositoryRoot() =>
+        Repository.Root() is var root && File.Exists(Path.Combine(root, ".gitattributes")) ? root : null;
 
     /// <summary>The root documents, docs/*.md, the design documents and the idea drafts.</summary>
     private static IEnumerable<string> LivingDocuments(string root)

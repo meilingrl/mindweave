@@ -49,10 +49,11 @@ public interface ILinkSuggestions
 /// <summary>
 /// Makes and keeps link suggestions (requirements §10.3.4; architecture §6 "首版后的推荐与关联建议"). A request is
 /// workspace-level work through the generation coordinator at the recommendations' priority: it starts only when no answer,
-/// title or summary waits, and is not interrupted once it runs; it is recorded for its workspace as
-/// <see cref="RequestAttribution.SuggestLinks"/>. At most one per workspace. Input is summary titles and short excerpts
-/// only (<see cref="LinkSuggestionPrompt"/>). A result is written only if the workspace and both summaries of a pair still
-/// exist; deleting the workspace stops its request. Nothing is re-sent after a restart, and nothing is ever automatic.
+/// title or summary waits, and is not interrupted once it runs, except a second request sent only for room (architecture
+/// §6); it is recorded for its workspace as <see cref="RequestAttribution.SuggestLinks"/>. At most one per workspace. Input
+/// is summary titles and short excerpts only (<see cref="LinkSuggestionPrompt"/>). A result is written only if the
+/// workspace and both summaries of a pair still exist; deleting the workspace stops its request. Nothing is re-sent after a
+/// restart, and nothing is ever automatic.
 /// </summary>
 public sealed partial class LinkSuggestionService : ILinkSuggestions, IDisposable
 {

@@ -1,5 +1,4 @@
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Models;
 using Mindweave.Core.Runs;
 using Mindweave.Infrastructure.Sqlite;
 
@@ -20,7 +19,7 @@ public class CheckpointWriteTests
     public async Task A_checkpoint_rewrites_only_the_block_being_written()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, answer) = await StoreGuardTests.SeedStreamingAsync(h);
+        var (_, answer) = await h.SeedStreamingAsync();
         await RecordBlockWritesAsync(h);
 
         Assert.True(await h.Store.CheckpointAsync(answer, [Call, Result, new TextBlock("a")], 1, Ct));
@@ -53,8 +52,8 @@ public class CheckpointWriteTests
     public async Task What_checkpoints_leave_is_what_one_full_write_stores()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, checkpointed) = await StoreGuardTests.SeedStreamingAsync(h);
-        var (task, written) = await StoreGuardTests.SeedStreamingAsync(h);
+        var (_, checkpointed) = await h.SeedStreamingAsync();
+        var (task, written) = await h.SeedStreamingAsync();
 
         var citation = new CitationBlock(1, "Page", new Uri("https://example.com/a"), DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000), null, 0, 4);
         var counts = new ActivityCountBlock(1, 2, 3, 4, 5);

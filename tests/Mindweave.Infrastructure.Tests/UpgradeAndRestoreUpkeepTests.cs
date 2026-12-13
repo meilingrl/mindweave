@@ -233,6 +233,43 @@ public sealed class UpgradeAndRestoreUpkeepTests : IDisposable
         Assert.Null(database.Progress);
     }
 
+    [Fact]
+    public async Task Backup_progress_rises_while_the_real_copy_is_written()
+    {
+        // The delete dialogs' bar (performance-7, D-042) reads this; BackupProgressTests covers the bar with a stand-in.
+        // About 24 MB, more than SQLite's page cache, so the copy reaches its file while VACUUM INTO runs.
+        await SeedCurrentAsync("data");
+        using (var raw = _dir.Raw())
+        {
+            SqliteConnections.Execute(raw, "CREATE TABLE filler (b BLOB); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 24000) INSERT INTO filler SELECT randomblob(1000) FROM n;");
+        }
+
+        await using var database = _dir.Database();
+        Assert.True((await database.OpenAsync(Ct)).IsReady);
+        var samples = new List<double?>();
+        var sampling = true;
+        database.BeforeBackupForTests = (connection, _) => SQLitePCL.raw.sqlite3_progress_handler(
+            connection.Handle,
+            100,
+            _ =>
+            {
+                if (sampling)
+                {
+                    samples.Add(database.Progress);
+                }
+
+                return 0;
+            },
+            null);
+
+        database.Discard(await database.BackupAsync(BackupReason.BeforeConversationDelete, Ct));
+        sampling = false;
+
+        var values = samples.OfType<double>().ToList();
+        Assert.Contains(values, v => v is > 0.2 and < 0.8);
+        Assert.Equal(values.Order(), values);
+    }
+
     private static Migration AddNote => Migration.Sql(Current + 1, "add note", "CREATE TABLE note (id TEXT PRIMARY KEY) STRICT;");
 
     private static MigrationCatalog WithNext(params Migration[] extra) => new([.. MigrationCatalog.Default.Migrations, .. extra]);

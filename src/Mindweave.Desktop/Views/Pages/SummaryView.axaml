@@ -9,6 +9,8 @@
              x:DataType="vm:SummaryViewModel">
   <!-- Page-only styles (S7 round 2); the shared button, notice and badge classes come from App.axaml. -->
   <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Sidebar.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
     <!-- A thin divider between the primary action and the quiet ones. -->
     <Style Selector="Rectangle.bar-divider">
       <Setter Property="Width" Value="1" />
@@ -76,7 +78,12 @@
     </Style>
   </UserControl.Styles>
 
-  <DockPanel>
+  <!-- The page fits the window, the text scrolling under the header. When the text would get less than its least room (a
+       short window, a large zoom), the open history gives up its height down to its own least, and then the page scrolls
+       as a whole. It starts 12 px left of the text and puts it back inside, as on the settings page, so the toolbar's hover
+       tint and focus ring are drawn whole. -->
+  <ScrollViewer Name="PageScroller" Classes="autohide" Margin="-12,0,0,0" HorizontalScrollBarVisibility="Disabled">
+  <views:FitOrScroll Margin="12,0,0,0">
     <!-- ── Header: tags and version line, the action bar, notices and the candidate (not while editing) ── -->
     <!-- Header, history and editor share one left-aligned column of the body's width, the text width chosen (a star column with
          a maximum set in code; an element's own MaxWidth would centre it). -->
@@ -104,8 +111,9 @@
         </WrapPanel>
         <TextBlock Name="ShownLabel" Classes="meta" Margin="4,0,0,0" Text="{Binding ShownLabel}" TextWrapping="Wrap" />
       </WrapPanel>
+      <!-- The badge is the node's mark (§7.1); the note says "since this version", so it is about the version on screen (P9-4). -->
       <TextBlock Name="LaterContentNote" Classes="meta" Margin="0,-4,0,0" Text="{Binding LaterContentNote}" TextWrapping="Wrap"
-                 IsVisible="{Binding HasLaterContent}" />
+                 IsVisible="{Binding ShownHasLaterContent}" />
 
       <!-- One action bar: exactly one primary (back to the source conversation, or 采用 while the candidate is on screen), the rest quiet. -->
       <WrapPanel Name="ActionBar" Orientation="Horizontal">
@@ -279,7 +287,8 @@
 
     <!-- ── Version history: aligned columns, tick to delete, quiet row actions ── -->
     <!-- Hidden while editing: "set current", delete and view would change the version under the open edit. -->
-    <Grid Name="HistoryColumn" DockPanel.Dock="Bottom">
+    <!-- Open, it keeps its header and about a row and a half (a row takes three lines on a narrow page) at least. -->
+    <Grid Name="HistoryColumn" DockPanel.Dock="Bottom" views:FitOrScroll.Least="180">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*" MaxWidth="800" />
     </Grid.ColumnDefinitions>
@@ -342,7 +351,8 @@
     </Expander>
     </Grid>
 
-    <Grid Name="TextColumnArea">
+    <!-- The text keeps the room of a few lines at least: never squeezed away by the header and the open history. -->
+    <Grid Name="TextColumnArea" MinHeight="120">
     <Grid Name="EditorColumn" IsVisible="{Binding IsEditing}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MaxWidth="800" />
@@ -376,5 +386,6 @@
     <views:EdgeGrip Name="TextGrip" Width="9" HorizontalAlignment="Left" IsVisible="{Binding !IsEditing}" AutomationProperties.Name="{x:Static t:UiText.TextWidthLabel}"
                     AutomationProperties.HelpText="{x:Static t:UiText.TextWidthGripTip}" ToolTip.Tip="{x:Static t:UiText.TextWidthGripTip}" />
     </Grid>
-  </DockPanel>
+  </views:FitOrScroll>
+  </ScrollViewer>
 </UserControl>

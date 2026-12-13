@@ -10,10 +10,35 @@ namespace Mindweave.Infrastructure.Import;
 /// <summary>
 /// The checked reading of the exchange document's values (architecture §16, seam E5; health check C4-3): the one place where the
 /// limits on numbers, texts, names, identities and times are enforced, for both readers (a share and a manual backup). A value
-/// out of its limits is damage: it throws <see cref="FormatException"/>, and the reader refuses the file with that reason.
+/// out of its limits is damage: it throws <see cref="FormatException"/>, and the reader refuses the file with that reason. A
+/// name the format chooses from that this version does not know is not damage: it throws <see cref="NewerFormatException"/>
+/// (<see cref="Unknown"/>).
 /// </summary>
 internal static class ExchangeJson
 {
+    /// <summary>A document's kind: one this version does not know is a newer Mindweave's.</summary>
+    public static string Kind(JsonElement value)
+    {
+        var kind = Text(value);
+        return kind is ExchangeDocument.StructureKind or ExchangeDocument.ContentKind or ExchangeDocument.DeviceKind
+            ? kind
+            : throw Unknown(kind, "A kind of document this version does not know.");
+    }
+
+    /// <summary>
+    /// The form of every name the format chooses from, as the writers make them (docs/design/sharing-backup.md §9, 3a point 2):
+    /// lower-case letters and digits from a letter on, words joined by "_".
+    /// </summary>
+    public static bool IsName(string text) =>
+        text.Length > 0 && char.IsAsciiLetterLower(text[0]) && text.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+
+    /// <summary>
+    /// What a reader throws for a name the format chooses from that this version does not know: a newer Mindweave's when it has
+    /// a name's form (<see cref="IsName"/>), damage when it has none, since no writer makes such a name.
+    /// </summary>
+    public static FormatException Unknown(string name, string message) =>
+        IsName(name) ? new NewerFormatException(message) : new FormatException("A name is not in the form the format gives names.");
+
     public static int Number(JsonElement value, int most = ImportLimits.MaxNumber) =>
         value.GetInt32() is var number && number >= 0 && number <= most ? number : throw new FormatException("A number is out of range.");
 
@@ -82,6 +107,12 @@ internal static class ExchangeJson
             : throw new FormatException("A picture quote names material that is not an image described here.");
     }
 
+    /// <summary>
+    /// A quote's passage, for both readers. An anchor over <see cref="Core.Branches.BranchRules.MaxAnchorLength"/> is read as
+    /// none, empty as <see cref="WriteQuote"/> writes it: versions 0.7.5 to 0.9.1 wrote such an anchor whole, and the files they
+    /// saved are read (sharing-import.md, 2b point 12). The quote keeps its text and its answer. A branch's anchor, checked when
+    /// the branch is made, keeps the limit.
+    /// </summary>
     private static QuotedPassage Passage(JsonElement passage)
     {
         var anchor = passage.GetProperty("anchor");
@@ -89,7 +120,7 @@ internal static class ExchangeJson
         return new QuotedPassage(
             new MessageId(Uuid(passage.GetProperty("message"))),
             Number(passage.GetProperty("block")),
-            data.Length > Core.Branches.BranchRules.MaxAnchorLength ? throw new FormatException("An anchor is too long.") : data,
+            data.Length > Core.Branches.BranchRules.MaxAnchorLength ? string.Empty : data,
             Number(anchor.GetProperty("version")),
             Name(anchor.GetProperty("profile")));
     }
@@ -97,7 +128,10 @@ internal static class ExchangeJson
     /// <summary>
     /// Writes a quote's fields into the object being written, in the form <see cref="Quote(JsonElement)"/> reads. A picture quote
     /// names its picture only <paramref name="withPicture"/> (a manual backup, which carries the material); elsewhere (a shared
-    /// file) it is its recognized text, or a line that says a picture was left out.
+    /// file) it is its recognized text, or a line that says a picture was left out. A passage's anchor over the limit travels
+    /// empty: a quote's anchor, unlike a branch's, is not checked when it is sent, and the readers of 0.9.1 and before refuse
+    /// the whole file for one such anchor (health 1.0 P2-2). The quote keeps its text and its answer; going to it falls back to
+    /// the answer, as for any anchor that cannot be used.
     /// </summary>
     public static void WriteQuote(Utf8JsonWriter json, QuoteBlock quote, bool withPicture = false)
     {
@@ -139,7 +173,7 @@ internal static class ExchangeJson
             json.WriteStartObject("anchor");
             json.WriteNumber("version", passage.AnchorFormatVersion);
             json.WriteString("profile", passage.RenderProfile);
-            json.WriteString("data", passage.AnchorJson);
+            json.WriteString("data", passage.AnchorJson.Length <= Core.Branches.BranchRules.MaxAnchorLength ? passage.AnchorJson : string.Empty);
             json.WriteEndObject();
             json.WriteEndObject();
         }
@@ -162,3 +196,12 @@ internal static class ExchangeJson
         return at.Year is >= ImportLimits.FirstYear and <= ImportLimits.LastYear ? at : throw new FormatException("A time is out of range.");
     }
 }
+
+/// <summary>
+/// A name the exchange format chooses from (a block's kind, a stored value, a message's role or state, a citation's or a
+/// document's kind) that this version does not know. A newer Mindweave may add one within a format version (architecture
+/// §16.2), so both readers refuse the file as made by a newer Mindweave, not as damaged. A name the format has for another
+/// place, or a string not in a name's form (<see cref="ExchangeJson.IsName"/>), is damage: an ordinary
+/// <see cref="FormatException"/>.
+/// </summary>
+internal sealed class NewerFormatException(string message) : FormatException(message);

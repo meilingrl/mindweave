@@ -61,6 +61,12 @@ public sealed class RequestScript
     /// </summary>
     public void TruncateNext(int count = 1) => Interlocked.Exchange(ref _truncations, count);
 
+    /// <summary>
+    /// A reasoning model that reasons this many output tokens before writing: a request of this kind that asks for less is
+    /// cut off at its limit with reasoning and no text (local finding 1, 2026-12-10). Null: every request writes.
+    /// </summary>
+    public int? ReasoningTokens { get; set; }
+
     internal async IAsyncEnumerable<ChatStreamEvent> StreamAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (Gate is { } gate)
@@ -76,6 +82,13 @@ public sealed class RequestScript
         if (TakeFailure() is { } failure)
         {
             throw new ChatClientException(failure, $"simulated {_name} failure");
+        }
+
+        if (ReasoningTokens is { } reasoning && request.Model.MaxOutputTokens < reasoning)
+        {
+            yield return new ChatStreamEvent.ReasoningDelta("先想想该写什么……");
+            yield return new ChatStreamEvent.Completed(Truncated: true);
+            yield break;
         }
 
         var truncated = TakeTruncation();

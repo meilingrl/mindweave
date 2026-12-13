@@ -423,7 +423,7 @@ public class RowMenuUiTests
         // deleted (they would take it along); the sibling is untouched. Renaming and opening stay.
         var held = app.Client.Hold("半句");
         await conversations.AskAsync(leaf, "再问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => list.Items.Single(i => i.Id == leaf).IsGenerating);
 
         OpenMenu(window, leaf);
@@ -517,7 +517,7 @@ public class RowMenuUiTests
 
         var held = app.Client.Hold("半句");
         await conversations.AskAsync(leaf, "再问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => list.Items.Single(i => i.Id == middle).IsBusyBelow);
         var middleRow = list.Items.Single(i => i.Id == middle);
         middleRow.IsBusyBelow = false;

@@ -9,8 +9,10 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Credentials;
 using Mindweave.Application.Models;
 using Mindweave.Application.Storage;
+using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Models;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure;
@@ -18,10 +20,18 @@ using Mindweave.Infrastructure.Hosting;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Infrastructure.Sqlite.Migrations;
 
-if (args.Length < 2 || (args[0] == "hang-before-commit" ? args.Length < 4 : args[0] == "use-local-model" ? args.Length != 3 : args.Length > 2))
+if (args.Length < 2 || (args[0] switch
+{
+    "hang-before-commit" => args.Length < 4,
+    "use-local-model" or "use-local-embedding" => args.Length != 3,
+    "use-local-tool-server" => args.Length != 5,
+    _ => args.Length > 2,
+}))
 {
     Console.Error.WriteLine("usage: Mindweave.TestHost <hold-lock|hang-in-migration|hang-in-backup|commit-then-hang|stream-then-hang> <data-dir>");
     Console.Error.WriteLine("       Mindweave.TestHost hang-before-commit <data-dir> <operation> <id>...");
+    Console.Error.WriteLine("       Mindweave.TestHost <use-local-model|use-local-embedding> <data-dir> <base-url>");
+    Console.Error.WriteLine("       Mindweave.TestHost use-local-tool-server <data-dir> <url> <header-name> <header-value>");
     return 64;
 }
 
@@ -188,6 +198,36 @@ switch (args[0])
             }
 
             Console.WriteLine($"answered {answer}");
+            return 0;
+        }
+
+    case "use-local-tool-server":
+        {
+            // P6-2: the app's own connector reaches a tool server at an address on this machine with a secret header, and
+            // calls its echo tool. Arguments: the address, the header's name and its value.
+            var services = new ServiceCollection();
+            services.AddSingleton<ICredentialStore>(new MemoryKeys());
+            services.AddMindweaveInfrastructure(paths);
+            using var provider = services.BuildServiceProvider();
+            var server = new McpServerConfig("local", "local", "local", McpServerKind.Http, null, [], [], new Uri(args[2]), args[3], null, []);
+            await using var connection = await provider.GetRequiredService<IMcpConnector>().ConnectAsync(
+                new McpLaunch(server, new Dictionary<string, string>(), args[4], _ => { }), CancellationToken.None);
+            using var arguments = System.Text.Json.JsonDocument.Parse("{\"text\":\"OK\"}");
+            var called = await connection.CallToolAsync("echo", arguments.RootElement, CancellationToken.None);
+            Console.WriteLine($"called {string.Join(' ', called.Content.OfType<McpContent.Text>().Select(t => t.Value))}");
+            return 0;
+        }
+
+    case "use-local-embedding":
+        {
+            // P6-2: the app's own embedding client asks a model server on this machine to embed one marked text.
+            var services = new ServiceCollection();
+            services.AddSingleton<ICredentialStore>(new MemoryKeys());
+            services.AddMindweaveInfrastructure(paths);
+            using var provider = services.BuildServiceProvider();
+            var model = new ModelSnapshot("local", args[2], ChatProtocol.ChatCompletions, "local-embedding", "local", null, ModelCapabilities.None);
+            var embedded = await provider.GetRequiredService<IEmbeddingClient>().EmbedAsync(model, ["EMBEDDING-MARKER-P6-2"], "sk-local-test-key", CancellationToken.None);
+            Console.WriteLine($"embedded {embedded.Vectors.Count}");
             return 0;
         }
 

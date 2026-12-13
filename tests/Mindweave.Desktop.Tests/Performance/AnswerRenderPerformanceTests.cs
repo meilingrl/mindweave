@@ -311,6 +311,10 @@ public class AnswerRenderPerformanceTests
             var ui = new List<TimeSpan>();
             for (var i = 0; i < appends; i++)
             {
+                // Each update starts with an empty youngest generation: by now the earlier cases in this process hold
+                // several hundred MB, and a collection that landed in the parse cost 2 to 17 ms of it. A full collection
+                // here would instead leave the apply's tree cold (perf-wide-20261213).
+                GC.Collect(0);
                 Apply(length + ChunkCharacters, parse, ui);
             }
 
@@ -359,6 +363,7 @@ public class AnswerRenderPerformanceTests
             var busy = new List<TimeSpan>();
             for (var i = 0; i <= appends; i++)
             {
+                GC.Collect(0); // as in Stream
                 held.Push(markdown[length..(length + ChunkCharacters)]);
                 length += ChunkCharacters;
                 var work = Shown(window, page, length, TimeSpan.FromSeconds(10));

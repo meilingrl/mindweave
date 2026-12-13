@@ -1,0 +1,43 @@
+=== step step09, profile claude-official, filter RealCacheRunProbe, protocol messages, 2026-12-09T13:35:06Z, exit 1, 6 s
+--- report lines
+[claude-opus-5-5] run: Failed Unauthorized HTTP 401: invalid x-api-key; tool calls 0; requests: #1 Failed prompt , read , written , output 
+[claude-opus-5-5] USAGE cache run: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.72]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.08]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.17]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:04.00]     Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes [FAIL]
+[xUnit.net 00:00:04.00]       Assert.Equal() Failure: Values differ
+[xUnit.net 00:00:04.00]       Expected: Complete
+[xUnit.net 00:00:04.00]       Actual:   Failed
+[xUnit.net 00:00:04.00]       Stack Trace:
+[xUnit.net 00:00:04.00]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs(33,0): at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes()
+[xUnit.net 00:00:04.00]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs(42,0): at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes()
+[xUnit.net 00:00:04.00]         /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs(42,0): at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes()
+[xUnit.net 00:00:04.00]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:04.00]       Output:
+[xUnit.net 00:00:04.00]         [claude-opus-5-5] run: Failed Unauthorized HTTP 401: invalid x-api-key; tool calls 0; requests: #1 Failed prompt , read , written , output 
+[xUnit.net 00:00:04.00]         [claude-opus-5-5] USAGE cache run: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+[xUnit.net 00:00:04.01]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Failed Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes [2 s]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: Complete
+Actual:   Failed
+  Stack Trace:
+     at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs:line 33
+   at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs:line 42
+   at Mindweave.Infrastructure.Tests.Chat.RealCacheRunProbe.Cache_points_move_along_a_run_and_expire_after_five_minutes() in /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/Chat/RealCacheRunProbe.cs:line 42
+--- End of stack trace from previous location ---
+  Standard Output Messages:
+ [claude-opus-5-5] run: Failed Unauthorized HTTP 401: invalid x-api-key; tool calls 0; requests: #1 Failed prompt , read , written , output 
+ [claude-opus-5-5] USAGE cache run: requests 1, in 0, out 0, cache read 0, cache written 0, unreported 1; failed 1
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 4.2020 Seconds
+

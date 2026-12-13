@@ -1,17 +1,17 @@
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
-using Mindweave.Application.Import;
 using Mindweave.Application.Models;
 using Mindweave.Application.Quotes;
 using Mindweave.Application.Share;
+using Mindweave.Application.Workspaces;
 using Mindweave.Core.Conversations;
+using Mindweave.Core.Reading;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Workspaces;
 using Mindweave.Infrastructure.Import;
-using Mindweave.Infrastructure.Tests.Import;
 using Mindweave.Infrastructure.Tests.ManualBackup;
-using Mindweave.Infrastructure.Tests.Share;
 using Mindweave.Testing;
+using static Mindweave.Infrastructure.Tests.Share.ShareFlow;
 
 namespace Mindweave.Infrastructure.Tests.Chat;
 
@@ -154,6 +154,57 @@ public sealed class PictureQuoteTests : IDisposable
         Assert.NotEqual(quote.Picture.Resource, StoredPicture(await h.Store.GetMessagesAsync(again.Conversation, Ct)).Resource);
     }
 
+    /// <summary>Health check P7-1: a waiting picture goes with the workspace it was kept in, and the list lets it go.</summary>
+    [Fact]
+    public async Task Deleting_the_workspace_of_a_waiting_picture_leaves_a_list_that_still_takes_quotes()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var other = (await h.WorkspaceService.CreateAsync(WorkspaceName.FromStored("Trains"), Ct)).Id;
+        var quotes = h.Get<PendingQuotes>();
+        Assert.Equal(PendingQuoteOutcome.Kept, await quotes.AddPictureAsync(other, Png, "Standard gauge: 1435 mm", Preview, null, Ct));
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(other, Ct)).Status);
+
+        // A later quote is kept, or at least refused as not saved; nothing escapes the list.
+        PendingQuoteOutcome? outcome = null;
+        var thrown = await Record.ExceptionAsync(async () => outcome = await quotes.AddAsync("A later quote", Preview, null, Ct));
+        Assert.Null(thrown);
+        Assert.Equal(PendingQuoteOutcome.Kept, outcome);
+        Assert.Equal(["A later quote"], quotes.Quotes.Select(q => q.Text));
+    }
+
+    /// <summary>
+    /// Health check P7-1, a composer's form: a picture taken into a composer stays where it was kept until it is sent, so a
+    /// composer may quote a picture of another workspace. Once that workspace is deleted, the draft held in memory lets it go,
+    /// so the page opened again does not show it (V10), and a composer that still holds it still saves its other quotes.
+    /// </summary>
+    [Fact]
+    public async Task A_composer_quoting_a_picture_of_a_deleted_workspace_still_saves_its_other_quotes()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        h.Client.Reply("It began in 1825.");
+        var sent = await h.Conversations.StartAsync(h.Workspace, "How did railways begin?", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.TitleEndedAsync(sent.Conversation);
+        var other = (await h.WorkspaceService.CreateAsync(WorkspaceName.FromStored("Trains"), Ct)).Id;
+        var quotes = h.Get<PendingQuotes>();
+        Assert.Equal(PendingQuoteOutcome.Kept, await quotes.AddPictureAsync(other, Png, "Standard gauge: 1435 mm", Preview, null, Ct));
+        var picture = quotes.Quotes[0];
+
+        // Taken into the composer as the offer above the input takes it: out of the waiting list, into the draft's quotes.
+        h.Reading.SetDraftQuotes(sent.Conversation, ViewerSlotKey.Primary, [picture]);
+        Assert.True(await h.Reading.FlushAsync());
+        Assert.True(await quotes.ChangeAsync(_ => [], Ct));
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(other, Ct)).Status);
+        Assert.Empty(await h.Reading.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct));
+
+        // A composer still holds the picture quote when a text quote is added after it.
+        h.Reading.SetDraftQuotes(sent.Conversation, ViewerSlotKey.Primary, [picture, new QuoteBlock(2, "A later quote", null) { From = Preview }]);
+        Assert.True(await h.Reading.FlushAsync());
+        Assert.Equal(["A later quote"], (await h.ReadingStore.GetDraftQuotesAsync(sent.Conversation, ViewerSlotKey.Primary, Ct)).Select(q => q.Text));
+    }
+
     [Fact]
     public async Task A_picture_quote_survives_a_manual_backup_and_a_share_carries_its_text_and_where_it_came_from()
     {
@@ -170,12 +221,12 @@ public sealed class PictureQuoteTests : IDisposable
         // A manual backup carries each picture: the quotes arrive as they were, with their pictures.
         var path = Path.Combine(_dir, "a.mwbackup");
         var all = (await a.Workspaces.ListAsync(Ct)).Select(w => w.Id).ToList();
-        await ManualBackupFlowTests.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
+        await ManualBackupFlow.Backups(a).SaveAsync(all, new ExportDestination("backup", path, null), null, Ct);
         await using (var b = await ChatHarness.StartAsync())
         {
-            var read = await ManualBackupImportFlowTests.Importer(b).ReadAsync(path, Ct);
+            var read = await ManualBackupFlow.Importer(b).ReadAsync(path, Ct);
             Assert.Null(read.Refusal);
-            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupImportFlowTests.Importer(b).ImportAsync(read.File!, Ct)).Status);
+            Assert.Equal(Application.ManualBackup.ManualBackupImportStatus.Imported, (await ManualBackupFlow.Importer(b).ImportAsync(read.File!, Ct)).Status);
             var there = (await b.Store.GetMessagesAsync(sent.Conversation, Ct)).Single(m => m.Id == question.Id);
             Assert.Equal(question.Blocks, there.Blocks);
             foreach (var quote in there.Blocks.OfType<QuoteBlock>())
@@ -185,10 +236,10 @@ public sealed class PictureQuoteTests : IDisposable
         }
 
         // A shared file carries the recognized text, or says a picture was left out, and where each came from.
-        var source = await ImportContentFlowTests.Shares(a).ReadAsync(a.Workspace, Ct);
-        var document = await ShareContentFlowTests.Contents(a).BuildAsync("Rails", a.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), SharedParts.Day, "0.7.9", Ct);
+        var source = await Shares(a).ReadAsync(a.Workspace, Ct);
+        var document = await Contents(a).BuildAsync("Rails", a.Workspace, source, ShareSelection.Exploration(source.Parents, sent.Conversation), SharedParts.Day, "0.7.9", Ct);
         var share = Path.Combine(_dir, "share.html");
-        await ImportContentFlowTests.Shares(a).SaveAsync(document, new ExportDestination("share.html", share, null), Ct);
+        await Shares(a).SaveAsync(document, new ExportDestination("share.html", share, null), Ct);
         var shared = (await new SharedFileReader().ReadAsync(share, Ct)).Document!.Conversations.Single().Content!.Messages.Single(m => m.Id == question.Id);
         Assert.Equal(["Standard gauge: 1435 mm", ExchangeJson.PictureLeftOut], shared.Quotes.Select(q => q.Text));
         Assert.All(shared.Quotes, q => Assert.Equal((Preview, (QuotePicture?)null), (q.From, q.Picture)));

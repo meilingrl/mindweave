@@ -31,7 +31,7 @@ public sealed class InPlaceRestoreFailureTests : IDisposable
         var (backup, kept) = await SeedAsync(Current);
         var shm = _dir.Paths.DatabasePath + "-shm";
         await File.WriteAllBytesAsync(shm, [], Ct);
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
 
         await using var database = _dir.Database(time: new ManualTime(Now));
         // The WAL index's "replaced" name is taken once the database file has moved: the swap fails after its first step.
@@ -43,7 +43,7 @@ public sealed class InPlaceRestoreFailureTests : IDisposable
         Assert.True(result.Open.IsReady, $"{result.Open.Status}: {result.Open.ErrorDetail}");
         Assert.Equal("current", await NameAsync(database));
         await database.CloseAsync();
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.False(File.Exists($"{_dir.Paths.DatabasePath}.replaced-{Stamp}"));
         Assert.False(File.Exists(_dir.Paths.DatabasePath + ".restoring"));
     }
@@ -53,7 +53,7 @@ public sealed class InPlaceRestoreFailureTests : IDisposable
     public async Task A_restored_copy_that_cannot_be_opened_puts_the_previous_database_back()
     {
         var (backup, kept) = await SeedAsync(Current - 1);
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
         var broken = new MigrationCatalog(
         [
             .. MigrationCatalog.Default.Migrations.Where(m => m.Version < Current),
@@ -69,7 +69,7 @@ public sealed class InPlaceRestoreFailureTests : IDisposable
         Assert.Equal("current", await NameAsync(database));
         await StorageFaults.AssertIntactAsync(database);
         await database.CloseAsync();
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
         Assert.Empty(Directory.GetFiles(_dir.Paths.DataDirectory, "mindweave.db.replaced-*"));
     }
 
@@ -138,6 +138,4 @@ public sealed class InPlaceRestoreFailureTests : IDisposable
     private static Task<string> NameAsync(SqliteDatabase database) =>
         database.ReadAsync(c => c.Scalar<string>(null, "SELECT name FROM workspace;")!, Ct);
 
-    private static async Task<string> HashAsync(string path) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
 }

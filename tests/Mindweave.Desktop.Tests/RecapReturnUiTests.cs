@@ -4,12 +4,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Languages;
 using Mindweave.Application.Recaps;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Conversations;
 using static Mindweave.Desktop.Tests.UiTree;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -29,7 +29,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 820);
-        await RecommendedQuestionsUiTests.SeedAsync(app);
+        await RecommendationScenario.SeedAsync(app);
         var root = await ConversationAsync(app, "火车是怎么发明的？");
         var sibling = await ConversationAsync(app, "铁轨用什么做？");
         var at = DateTimeOffset.UtcNow;
@@ -45,7 +45,7 @@ public class RecapReturnUiTests
 
         await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
 
-        var (page, view) = await RecommendedQuestionsUiTests.OpenAsync(app, window);
+        var (page, view) = await RecommendationScenario.OpenAsync(app, window);
         await page.OpenQuestionsLoaded;
         window.UpdateLayout();
 
@@ -101,7 +101,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (summarized, _, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, _, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, summarized, ["火车起源于矿山运输"], ["为什么铁轨是钢的？"], DateTimeOffset.UtcNow);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         network.Select(summarized);
@@ -135,7 +135,7 @@ public class RecapReturnUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (root, branch, _) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (root, branch, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         await SaveAsync(app, branch, ["第一台机车由特里维西克制造", "它跑在矿山的铁轨上"], ["它比马车快多少？"], DateTimeOffset.UtcNow);
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(root)));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
@@ -159,6 +159,79 @@ public class RecapReturnUiTests
         Assert.False(Find<TextBlock>(window, "BranchRecapQuestions").IsEffectivelyVisible);
         window.Close();
     }
+
+    /// <summary>
+    /// Health check 1.0, finding P9-3 (question 20 (b)): a question left open, typed by hand in its conversation rather than
+    /// sent from the list, is answered. Nothing ends it, and nothing guesses that it was answered: the recap is older than the
+    /// conversation, so the question stays listed, said to be perhaps answered since, on the new exploration page (opened
+    /// before, it follows), on the branch's entry and in the network's details. The dot keeps its mark.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Languages))]
+    public async Task A_question_typed_by_hand_and_answered_stays_listed_as_perhaps_answered_since(string language)
+    {
+        var before = CurrentLanguage.Value;
+        CurrentLanguage.Set(language == "en" ? UiLanguage.English : UiLanguage.Chinese);
+        try
+        {
+            await using var app = DesktopHarness.Create();
+            var window = app.ShowWindow(1100, 820);
+            var (root, branch, _) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
+            const string question = "它比马车快多少？";
+            await SaveAsync(app, branch, ["第一台机车由特里维西克制造"], [question], DateTimeOffset.UtcNow);
+            var (page, _) = await RecommendationScenario.OpenAsync(app, window);
+            await page.OpenQuestionsLoaded;
+            Assert.False(Assert.Single(page.OpenQuestions).MayBeAnswered);
+
+            // Typed by hand in a plain visit, not filled in from the list, and answered.
+            app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(branch)));
+            var opened = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+            await opened.Loaded;
+            opened.Composer.Text = question;
+            await opened.Composer.SendCommand.ExecuteAsync(null);
+            var conversations = app.Services.GetRequiredService<ConversationService>();
+            await UiWait.AnswersStoredAsync(conversations, branch);
+            await UiWait.UntilAsync(() => app.ShellPage.WorkspaceNews.Toasts.Count == 0);
+
+            // The page opened before follows: the question stays, with the note.
+            await UiWait.UntilAsync(() => page.OpenQuestions.Count == 1 && page.OpenQuestions[0].MayBeAnswered);
+            Assert.Equal(question, page.OpenQuestions[0].Text);
+            Assert.Equal(UiText.AskOpenQuestionName(question, mayBeAnswered: true), page.OpenQuestions[0].AskName);
+            var (_, view) = await RecommendationScenario.OpenAsync(app, window);
+            Assert.True(Find<TextBlock>(view, "OpenQuestionMayBeAnswered").IsEffectivelyVisible);
+            Screenshots.Capture(window, $"recap-may-be-answered-new-exploration-{language}");
+
+            // The branch's entry in its parent.
+            app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(root)));
+            var parent = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+            await parent.Loaded;
+            await UiWait.UntilAsync(() => parent.Messages.SelectMany(m => m.Branches).Single().Recap?.Questions == UiText.BranchOpenQuestions([question], mayBeAnswered: true));
+            window.UpdateLayout();
+            Find<TextBlock>(window, "BranchRecapQuestions").BringIntoView();
+            window.UpdateLayout();
+            Screenshots.Capture(window, $"recap-may-be-answered-branch-entry-{language}");
+
+            // The network's details; the dot keeps its mark, as the question is still open.
+            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            network.Select(branch);
+            await network.RecapLoaded;
+            window.UpdateLayout();
+            Assert.True(network.Recap!.MayBeAnswered);
+            Assert.Equal(UiText.AskOpenQuestionName(question, mayBeAnswered: true), network.Recap.Questions[0].AskName);
+            Assert.True(Find<TextBlock>(window, "RecapQuestionsMayBeAnswered").IsEffectivelyVisible);
+            Assert.True((await app.Services.GetRequiredService<IRecapStore>().MarksAsync(app.Workbench.CurrentWorkspace!.Id, CancellationToken.None))[branch].HasOpenQuestions);
+            Screenshots.Capture(window, $"recap-may-be-answered-network-details-{language}");
+            window.Close();
+        }
+        finally
+        {
+            CurrentLanguage.Set(before);
+        }
+    }
+
+    /// <summary>Chinese always; English only when screenshots are asked for.</summary>
+    public static TheoryData<string> Languages =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "zh" } : new() { "zh", "en" };
 
     [Fact]
     public void A_branch_entry_carries_the_key_points_then_the_open_questions_and_compares_by_value()

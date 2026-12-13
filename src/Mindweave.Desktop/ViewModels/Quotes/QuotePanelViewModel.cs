@@ -116,10 +116,11 @@ public sealed partial class QuotePanelViewModel : ViewModelBase, IDisposable, IQ
         }
 
         var text = _recognizer is null ? string.Empty : await _recognizer.RecognizeAsync(png, CancellationToken.None);
-        var outcome = await _pending.AddPictureAsync(into, png, text, new QuoteSource(UiText.PastedSourceName, null), null, CancellationToken.None);
+        var outcome = await _pending.AddPictureAsync(into, png, text, QuoteSources.Clipboard, null, CancellationToken.None);
         Notice = outcome switch
         {
             PendingQuoteOutcome.Kept or PendingQuoteOutcome.Empty => null,
+            PendingQuoteOutcome.Cut => UiText.QuoteCut(textCut: true, picture: true, noteCut: false),
             PendingQuoteOutcome.Full => UiText.QuoteListFull,
             _ => UiText.PictureNotSaved,
         };

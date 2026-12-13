@@ -40,7 +40,7 @@ public class ContinueInBranchFlowTests
     {
         await using var h = await ChatHarness.StartAsync();
         var (root, rootAnswer) = await h.RootWithAnswerAsync("一");
-        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(rootAnswer, "一"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(rootAnswer, "一"), Ct)).Child;
         await h.AskAsync(child, "二");
         await h.AskAsync(root, "根后来的问题");
 
@@ -74,7 +74,7 @@ public class ContinueInBranchFlowTests
         var (root, _) = await h.RootWithAnswerAsync("问");
         var held = h.Client.Hold("半句");
         var running = await h.Conversations.AskAsync(root, "再问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         Assert.Equal(BranchRejection.AnswerNotFinished, (await h.Conversations.ContinueInBranchAsync(root, Ct)).Rejection);
         Assert.Equal(BranchRejection.SourceNotFound, (await h.Conversations.ContinueInBranchAsync(Core.Conversations.ConversationId.New(), Ct)).Rejection);

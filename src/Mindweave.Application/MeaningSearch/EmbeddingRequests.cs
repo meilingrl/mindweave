@@ -27,20 +27,33 @@ public sealed class EmbeddingRequests(IEmbeddingClient client, GenerationRequest
     /// </summary>
     public async Task<float[][]> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
+        var key = await ReadKeyAsync(model, cancellationToken).ConfigureAwait(false);
+        return await EmbedAsync(model, workspace, texts, key, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The key of <paramref name="model"/>. It may wait on the key store, as a keychain prompt waits for the user, for up to
+    /// the store's time limit. Throws <see cref="ChatClientException"/> when the key cannot be read.
+    /// </summary>
+    public async Task<string> ReadKeyAsync(ModelSnapshot model, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var key = await requests.ReadKeyAsync(model, cancellationToken).ConfigureAwait(false);
+        return key.Error is { } keyError ? throw new ChatClientException(keyError, key.Detail ?? keyError.ToString()) : key.Secret!;
+    }
+
+    /// <summary>As <see cref="EmbedAsync(ModelSnapshot, WorkspaceId, IReadOnlyList{string}, CancellationToken)"/>, with the key read by <see cref="ReadKeyAsync"/>.</summary>
+    public async Task<float[][]> EmbedAsync(ModelSnapshot model, WorkspaceId workspace, IReadOnlyList<string> texts, string key, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(texts);
-        var key = await requests.ReadKeyAsync(model, cancellationToken).ConfigureAwait(false);
-        if (key.Error is { } keyError)
-        {
-            throw new ChatClientException(keyError, key.Detail ?? keyError.ToString());
-        }
-
+        ArgumentNullException.ThrowIfNull(key);
         var started = clock.UtcNow;
         var estimate = texts.Sum(Core.Context.TokenEstimator.Estimate);
         EmbeddingResult result;
         try
         {
-            result = await client.EmbedAsync(model, texts, key.Secret!, cancellationToken).ConfigureAwait(false);
+            result = await client.EmbedAsync(model, texts, key, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

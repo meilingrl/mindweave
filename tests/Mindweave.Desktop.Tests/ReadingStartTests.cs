@@ -5,7 +5,7 @@ using Mindweave.Core.Conversations;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
-using Scene = Mindweave.Desktop.Tests.WorkspaceNewsHintTests.Scene;
+using Scene = Mindweave.Desktop.Tests.NewsHintScene;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -94,11 +94,7 @@ public class ReadingStartTests
     private static async Task StreamedAsync(Window window, ConversationViewModel page, int paragraph)
     {
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].Body.Contains($"第{paragraph}段", StringComparison.Ordinal));
-        for (var settle = 0; settle < 3; settle++)
-        {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
+        await UiWait.LayoutSettledAsync(window);
     }
 
     /// <summary>

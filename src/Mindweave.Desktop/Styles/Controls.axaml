@@ -14,7 +14,7 @@
     <Setter Property="Padding" Value="14,6" />
     <Setter Property="BoxShadow" Value="{DynamicResource FloatingShadow}" />
   </Style>
-  <Style Selector="Border.zoom-percent TextBlock">
+  <Style Selector="Border.zoom-percent > TextBlock">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
@@ -183,24 +183,28 @@
     <Setter Property="Background" Value="{DynamicResource NoticeErrorBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource NoticeErrorBorder}" />
   </Style>
-  <!-- Not the label inside a notice's button: it inherits the button's own foreground (link, on-accent, danger, disabled). -->
-  <Style Selector="Border.notice TextBlock:not(Button TextBlock)">
+  <!-- A notice's own text, not the label inside its buttons, which inherits the button's foreground (link, on-accent, danger,
+       disabled). Reached through ">" only, along each way a notice holds text: panels (up to three deep), a list of rows, or
+       the failure block (D2 §2.1), directly or through a content control. A wider selector, one that ends on a class or a
+       type alone after a space, is tried on every control of that type in the window, a long answer's thousands included,
+       and walks up through each one's ancestors (perf-100k-20261212). -->
+  <Style Selector="Border.notice > TextBlock, Border.notice > :is(Panel) > TextBlock, Border.notice > :is(Panel) > :is(Panel) > TextBlock, Border.notice > :is(Panel) > :is(Panel) > :is(Panel) > TextBlock, Border.notice > :is(Panel) > ItemsControl > ContentPresenter > :is(Panel) > TextBlock, Border.notice > :is(Panel) > v|FailureBlock > :is(Panel) > TextBlock, Border.notice > :is(Panel) > v|FailureBlock > :is(Panel) > :is(Panel) > TextBlock, Border.notice > :is(Panel) > ContentControl > v|FailureBlock > :is(Panel) > TextBlock, Border.notice > :is(Panel) > ContentControl > v|FailureBlock > :is(Panel) > :is(Panel) > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.notice TextBlock.notice-icon">
+  <Style Selector="TextBlock.notice-icon">
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Margin" Value="0,0,8,0" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
-  <Style Selector="Border.notice.info TextBlock.notice-icon">
+  <Style Selector="Border.notice.info > :is(Panel) > TextBlock.notice-icon, Border.notice.info > :is(Panel) > :is(Panel) > TextBlock.notice-icon">
     <Setter Property="Foreground" Value="{DynamicResource NoticeInfoIcon}" />
   </Style>
-  <Style Selector="Border.notice.warning TextBlock.notice-icon">
+  <Style Selector="Border.notice.warning > :is(Panel) > TextBlock.notice-icon, Border.notice.warning > :is(Panel) > :is(Panel) > TextBlock.notice-icon">
     <Setter Property="Foreground" Value="{DynamicResource NoticeWarningIcon}" />
   </Style>
-  <Style Selector="Border.notice.error TextBlock.notice-icon">
+  <Style Selector="Border.notice.error > :is(Panel) > TextBlock.notice-icon, Border.notice.error > :is(Panel) > :is(Panel) > TextBlock.notice-icon">
     <Setter Property="Foreground" Value="{DynamicResource NoticeErrorIcon}" />
   </Style>
 
@@ -305,10 +309,10 @@
     <Setter Property="Height" Value="12" />
   </Style>
   <!-- A notice's action sits right after its text, not at the far edge; it reads as a link-coloured quiet button. -->
-  <Style Selector="Border.notice Button">
+  <Style Selector="Border.notice > Button, Border.notice > :is(Panel) > Button, Border.notice > :is(Panel) > :is(Panel) > Button, Border.notice > :is(Panel) > :is(Panel) > :is(Panel) > Button, Border.notice > :is(Panel) > v|FailureBlock > :is(Panel) > :is(Panel) > Button, Border.notice > :is(Panel) > ContentControl > v|FailureBlock > :is(Panel) > :is(Panel) > Button">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.notice Button.quiet">
+  <Style Selector="Border.notice > Button.quiet, Border.notice > :is(Panel) > Button.quiet, Border.notice > :is(Panel) > :is(Panel) > Button.quiet, Border.notice > :is(Panel) > :is(Panel) > :is(Panel) > Button.quiet, Border.notice > :is(Panel) > v|FailureBlock > :is(Panel) > :is(Panel) > Button.quiet, Border.notice > :is(Panel) > ContentControl > v|FailureBlock > :is(Panel) > :is(Panel) > Button.quiet">
     <Setter Property="Padding" Value="8,3" />
     <Setter Property="Foreground" Value="{DynamicResource LinkText}" />
     <Setter Property="FontWeight" Value="SemiBold" />

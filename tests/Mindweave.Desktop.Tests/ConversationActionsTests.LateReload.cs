@@ -34,7 +34,7 @@ public partial class ConversationActionsTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句");
         var page = await AskAsync(app, window, "问");
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].Body == "半句");
 
         reload.Hold();

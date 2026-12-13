@@ -6,11 +6,9 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Languages;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.ViewModels.Pages;
-using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages;
 using static Mindweave.Desktop.Tests.UiTree;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -33,7 +31,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create();
             var window = app.ShowWindow(1000, 520);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             Assert.True(settings.IsChinese);
             Assert.Equal("English", Label(Find<RadioButton>(window, "LanguageEnglish")));
             Assert.Equal("简体中文", Label(Find<RadioButton>(window, "LanguageChinese")));
@@ -63,8 +61,9 @@ public class LanguageChoiceUiTests
         }
     }
 
+    /// <summary>Choosing on the first step rebuilds it in the new language, and the keyboard stays on the choice (review M5).</summary>
     [AvaloniaFact]
-    public async Task Choosing_on_onboarding_rebuilds_the_first_step()
+    public async Task Choosing_on_onboarding_rebuilds_the_first_step_and_keeps_the_focus()
     {
         try
         {
@@ -92,6 +91,15 @@ public class LanguageChoiceUiTests
             Screenshots.Capture(window, "language-04-onboarding-en");
             Assert.Equal("en", File.ReadAllText(Path.Combine(app.Paths.DataDirectory, "language")).Trim());
 
+            // Review M5: after the rebuild the keyboard is where it was, on the language chosen, not on Next.
+            await UiWait.UntilAsync(() =>
+            {
+                window.UpdateLayout();
+                return Find<RadioButton>(window, "OnboardingEnglish").IsFocused;
+            });
+            Assert.True(Find<RadioButton>(window, "OnboardingEnglish").IsChecked);
+            Assert.False(Find<Button>(window, "NextButton").IsFocused);
+
             // Later steps have no choice.
             again.NextCommand.Execute(null);
             window.UpdateLayout();
@@ -114,7 +122,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            await OpenSettingsAsync(app, window);
+            await app.OpenSettingsAsync(window);
             var (open, most) = (0, 0);
             app.Session.ViewDetaching += (_, _) => most = Math.Max(most, ++open);
             app.Session.ViewReplaced += (_, _) => open--;
@@ -162,36 +170,6 @@ public class LanguageChoiceUiTests
         }
     }
 
-    /// <summary>Review M5: after the first step is rebuilt, the keyboard is where it was, on the language chosen.</summary>
-    [AvaloniaFact]
-    public async Task Onboarding_choice_keeps_the_keyboard_focus()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1000, 720);
-            await app.StartAsync();
-            window.UpdateLayout();
-            UiInput.Click(window, Find<RadioButton>(window, "OnboardingEnglish"));
-            await Switch(app).Running;
-
-            Assert.Equal(UiLanguage.English, CurrentLanguage.Value);
-            Assert.IsType<OnboardingViewModel>(app.Root.Current);
-            await UiWait.UntilAsync(() =>
-            {
-                window.UpdateLayout();
-                return Find<RadioButton>(window, "OnboardingEnglish").IsFocused;
-            });
-            Assert.True(Find<RadioButton>(window, "OnboardingEnglish").IsChecked);
-            Assert.False(Find<Button>(window, "NextButton").IsFocused);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
     /// <summary>
     /// Review M6 (2): a choice that changes while the last one is being written is written too, and only the last one is
     /// applied: English (held), Chinese (held), English again ends in English with one rebuild.
@@ -205,7 +183,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
 
             settings.IsEnglish = true;
             await UiWait.UntilAsync(() => choice.Writes.Count == 1);
@@ -241,7 +219,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            var settings = await OpenSettingsAsync(app, window);
+            var settings = await app.OpenSettingsAsync(window);
             var detached = 0;
             app.Session.ViewDetaching += (_, _) => detached++;
 
@@ -274,7 +252,7 @@ public class LanguageChoiceUiTests
             await using var app = DesktopHarness.Create(s => s.AddSingleton<ILanguageChoice>(choice));
             var window = app.ShowWindow(1000, 720);
             await app.StartWithWorkspaceAsync("火车");
-            await OpenSettingsAsync(app, window);
+            await app.OpenSettingsAsync(window);
 
             UiInput.Click(window, Find<RadioButton>(window, "LanguageEnglish"));
             await Switch(app).Running;
@@ -325,15 +303,6 @@ public class LanguageChoiceUiTests
 
     private static LanguageSwitch Switch(DesktopHarness app) => app.Services.GetRequiredService<LanguageSwitch>();
 
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        window.UpdateLayout();
-        return settings;
-    }
-
     private static async Task SettleAsync(Window window, SettingsHomeViewModel page)
     {
         await page.Loaded;
@@ -353,50 +322,5 @@ public class LanguageChoiceUiTests
         var scroller = window.GetVisualDescendants().OfType<SettingsHomeView>().Single().GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroller");
         var top = control.TranslatePoint(default, scroller)!.Value.Y;
         return top >= 0 && top + control.Bounds.Height <= scroller.Viewport.Height;
-    }
-
-    /// <summary>A stored choice whose writes are recorded, can be held, and can fail.</summary>
-    internal sealed class ScriptedChoice : ILanguageChoice
-    {
-        public TaskCompletionSource? Gate { get; set; }
-
-        public bool Succeeds { get; init; } = true;
-
-        public List<UiLanguage> Writes { get; } = [];
-
-        public UiLanguage Stored { get; private set; } = UiLanguage.English;
-
-        /// <summary>The most writes under way at one time.</summary>
-        public int MostAtOnce { get; private set; }
-
-        private int _atOnce;
-
-        public UiLanguage Read() => Stored;
-
-        public Task<UiLanguage> ReadAsync() => Task.FromResult(Stored);
-
-        public async Task<bool> WriteAsync(UiLanguage language)
-        {
-            Writes.Add(language);
-            MostAtOnce = Math.Max(MostAtOnce, ++_atOnce);
-            try
-            {
-                if (Gate is { } gate)
-                {
-                    await gate.Task;
-                }
-
-                if (Succeeds)
-                {
-                    Stored = language;
-                }
-
-                return Succeeds;
-            }
-            finally
-            {
-                _atOnce--;
-            }
-        }
     }
 }

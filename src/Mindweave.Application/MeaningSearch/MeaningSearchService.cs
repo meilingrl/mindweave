@@ -27,6 +27,20 @@ public sealed record MeaningHit(EmbeddedKind Kind, string Owner, int Part, int S
 public sealed record MeaningResult(MeaningOutcome Outcome, IReadOnlyList<MeaningHit> Hits, string? Problem = null)
 {
     public static MeaningResult NotUsed { get; } = new(MeaningOutcome.NotUsed, []);
+
+    /// <summary>
+    /// The content the words were compared with (<see cref="ContentOf"/>). Compared content that is not among
+    /// <see cref="Hits"/> was further in meaning than the last of them; content not compared (not indexed yet, or set aside)
+    /// may be as close as any.
+    /// </summary>
+    public IReadOnlySet<(EmbeddedKind Kind, string Owner, int Part)> Compared { get; init; } = new HashSet<(EmbeddedKind, string, int)>();
+
+    /// <summary>Whether this content was compared with the words; the part counts for an attachment's chunk only.</summary>
+    public bool WasCompared(EmbeddedKind kind, string owner, int part = 0) => Compared.Contains(ContentOf(kind, owner, part));
+
+    /// <summary>One content: an attachment's chunk by its ordinal, a summary version or a message by its owner alone.</summary>
+    public static (EmbeddedKind Kind, string Owner, int Part) ContentOf(EmbeddedKind kind, string owner, int part) =>
+        (kind, owner, kind == EmbeddedKind.Chunk ? part : 0);
 }
 
 /// <summary>Timings of a search's embedding request; tests shorten them.</summary>
@@ -142,7 +156,11 @@ public sealed partial class MeaningSearchService(
             index.Notice();
         }
 
-        return new MeaningResult(MeaningOutcome.Used, [.. hits.Where(h => !unfit.Contains((h.Kind, h.Owner))).OrderByDescending(h => h.Score).Take(limit)]);
+        var compared = hits.Where(h => !unfit.Contains((h.Kind, h.Owner))).ToList();
+        return new MeaningResult(MeaningOutcome.Used, [.. compared.OrderByDescending(h => h.Score).Take(limit)])
+        {
+            Compared = compared.Select(h => MeaningResult.ContentOf(h.Kind, h.Owner, h.Part)).ToHashSet(),
+        };
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Search by meaning was not available for a search ({Error}); keyword results only")]

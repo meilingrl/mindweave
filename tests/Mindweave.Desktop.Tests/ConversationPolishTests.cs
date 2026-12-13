@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -39,7 +37,7 @@ public class ConversationPolishTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("半句");
         var page = await AskAsync(app, "问");
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[1].Body == "半句");
         window.UpdateLayout();
         var view = CurrentView(window);
@@ -173,7 +171,7 @@ public class ConversationPolishTests
         var held = app.Client.Hold("半句");
         root.Composer.Text = "再问一句";
         await root.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await root.Lifecycle.ConfirmCommand.ExecuteAsync(null);
         window.UpdateLayout();
 
@@ -231,7 +229,7 @@ public class ConversationPolishTests
         var held = app.Client.Hold("写到一半");
         child.Composer.Text = "继续";
         await child.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var items = app.ShellPage.Conversations.Items;
         await UiWait.UntilAsync(() => items.Single(i => i.Id == child.Id).IsGenerating);
         window.UpdateLayout();
@@ -363,7 +361,7 @@ public class ConversationPolishTests
         {
             var guide = Assert.IsAssignableFrom<ISolidColorBrush>(app.FindResource(variant, "TreeGuide")).Color;
             var sidebar = Assert.IsAssignableFrom<ISolidColorBrush>(app.FindResource(variant, "SidebarBackground")).Color;
-            Assert.True(Contrast(guide, sidebar) >= 1.5, $"{variant}: {guide} on {sidebar} is {Contrast(guide, sidebar):F2}:1");
+            Assert.True(Colours.Contrast(guide, sidebar) >= 1.5, $"{variant}: {guide} on {sidebar} is {Colours.Contrast(guide, sidebar):F2}:1");
         }
     }
 
@@ -414,14 +412,6 @@ public class ConversationPolishTests
         Assert.IsAssignableFrom<ISolidColorBrush>(control.FindResource(control.ActualThemeVariant, key)).Color;
 
     private static Color Colour(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
-
-    private static double Contrast(Color a, Color b)
-    {
-        static double Channel(byte c) => c / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
-        var (high, low) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
-        return (high + 0.05) / (low + 0.05);
-    }
 
     private static async Task<ConversationViewModel> AskAsync(DesktopHarness app, string question)
     {

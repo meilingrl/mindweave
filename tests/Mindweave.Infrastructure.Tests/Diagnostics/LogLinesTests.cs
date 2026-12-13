@@ -73,7 +73,7 @@ public sealed class LogLinesTests : IDisposable
     [Fact]
     public async Task A_storage_pause_is_one_line_then_a_count_when_it_ends()
     {
-        var logger = new ListLogger();
+        var logger = new ListLogger<StorageHealth>();
         var failing = 3;
         var probe = new Probe(() => Interlocked.Decrement(ref failing) >= 0 ? throw Full() : Task.CompletedTask);
         await using var health = new StorageHealth(probe, new StorageHealthOptions { RetryInterval = TimeSpan.FromMilliseconds(10) }, logger);
@@ -95,7 +95,7 @@ public sealed class LogLinesTests : IDisposable
     [Fact]
     public async Task Closing_during_a_pause_says_so_with_the_counts()
     {
-        var logger = new ListLogger();
+        var logger = new ListLogger<StorageHealth>();
         var health = new StorageHealth(new Probe(() => throw Full()), new StorageHealthOptions { RetryInterval = TimeSpan.FromHours(1) }, logger);
         health.Start();
         health.Report(Full());
@@ -123,35 +123,5 @@ public sealed class LogLinesTests : IDisposable
     private sealed class Probe(Func<Task> behavior) : IStorageProbe
     {
         public Task ProbeWriteAsync(CancellationToken cancellationToken) => behavior();
-    }
-
-    /// <summary>Each entry as "Level message", with "[exception]" when one was given.</summary>
-    private sealed class ListLogger : ILogger<StorageHealth>
-    {
-        private readonly List<string> _lines = [];
-
-        public IReadOnlyList<string> Lines
-        {
-            get
-            {
-                lock (_lines)
-                {
-                    return [.. _lines];
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (_lines)
-            {
-                _lines.Add($"{logLevel} {formatter(state, exception)}{(exception is null ? "" : " [exception]")}");
-            }
-        }
     }
 }

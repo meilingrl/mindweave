@@ -1,0 +1,56 @@
+=== step step04, profile default, filter Link_suggestions, protocol from profile, 2026-12-09T12:03:20Z, exit 0, 31 s
+--- report lines
+problem:  ; pairs: 斯蒂芬森与火箭号 ↔ 蒸汽机车的锅炉 [原理与实例] (火箭号的多管锅炉体现火管锅炉增大受热面积、提升蒸汽动力的原理。) | 高铁为什么快 ↔ 无砟轨道 [具体支撑] (S3把无砟轨道列为高铁快的原因，S2说明其稳定、少维护的优势。) | 斯蒂芬森与火箭号 ↔ 标准轨距的由来 [同一先驱] (斯蒂芬森既推动标准轨距推广，又制造火箭号，同属早期铁路发展。) | 高铁为什么快 ↔ 蒸汽机车的锅炉 [动力对比] (蒸汽机车靠锅炉产生蒸汽牵引，高铁靠电力动车组实现高速，形成时代对比。) | 标准轨距的由来 ↔ 无砟轨道 [轨道基础] (无砟轨道关注道床结构，标准轨距关注轨道间距，都是轨道系统的基础。)
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:01.20]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.21]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.77]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:19.40]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealApiTests.Link_suggestions_from_real_looking_summaries_are_valid_pairs_with_short_notes_and_reasons [15 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 20.4970 Seconds
+
+=== step step04, profile default, filter Recommended_nodes, protocol from profile, 2026-12-09T12:04:02Z, exit 0, 42 s
+--- report lines
+problem:  ; summaries: 2; nodes: 火箭号的多管锅炉如何提升蒸汽效率？ [火箭号机车的技术特点] (延伸S2未展开的锅炉机制)
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.68]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.21]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.64]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:33.41]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealApiTests.Recommended_nodes_from_real_titles_and_excerpts_name_their_basis [30 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 34.2903 Seconds
+
+=== step step04, profile default, filter RealNodeTierProbe, protocol from profile, 2026-12-09T12:04:28Z, exit 0, 26 s
+--- report lines
+[deepseek-flash] 11 conversations: asked '推荐 2 个'; 2 nodes, failure : 无砟轨道在寒冷地区如何防止冻胀？ [无砟轨道] (延伸轨道工程的环境适应性) | 闭塞制度如何借电报发展为区间控制？ [早期铁路信号] (延伸信号与闭塞技术演进)
+[deepseek-flash] 31 conversations: 2 node requests in all; the extra one asked '推荐 1 个', and it was sent the shown questions True; 3 nodes: 无砟轨道在寒冷地区如何防止冻胀？ [无砟轨道] (延伸轨道工程的环境适应性) | 闭塞制度如何借电报发展为区间控制？ [早期铁路信号] (延伸信号与闭塞技术演进) | 铁路公司如何说服地方采用统一时间？ [铁路时刻表与标准时间] (延伸标准时间推广机制)
+[deepseek-flash] USAGE node tiers: requests 2, in 1352, out 1065, cache read 0, cache written 0, unreported 0; completed 2
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.89]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:02.54]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:03.10]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:16.96]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealNodeTierProbe.Nodes_at_tier_two_then_the_extra_request_at_the_top_tier [13 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 18.1892 Seconds
+

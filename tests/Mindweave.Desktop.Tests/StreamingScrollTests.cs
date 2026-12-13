@@ -36,7 +36,7 @@ public class StreamingScrollTests
         var page = await LongConversationAsync(app, window);
         var scroller = Scroller(window);
         scroller.Offset = new Vector(0, (scroller.Extent.Height - scroller.Viewport.Height) * readerAt);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
 
         var held = app.Client.Hold(Paragraph(1));
         await SendAsync(page, "再讲长一点？");
@@ -88,13 +88,13 @@ public class StreamingScrollTests
         await held.Started.Task;
         await UiWait.UntilAsync(() => page.Messages[^1].HasReasoning);
         page.Messages[^1].ToggleReasoningCommand.Execute(null);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         AssertQuestionAtTop(window, page);
         var offset = Scroller(window).Offset.Y;
         for (var i = 0; i < 20; i++)
         {
             held.Think(Pad + "\n");
-            await SettleAsync(window);
+            await UiWait.LayoutSettledAsync(window);
             Assert.Equal(offset, Scroller(window).Offset.Y, 1);
         }
 
@@ -119,7 +119,7 @@ public class StreamingScrollTests
         await StreamedAsync(window, page, 30);
         var scroller = Scroller(window);
         scroller.Offset = new Vector(0, scroller.Extent.Height - scroller.Viewport.Height);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var offset = scroller.Offset.Y;
         for (var i = 31; i <= 40; i++)
         {
@@ -157,7 +157,7 @@ public class StreamingScrollTests
             return scroller.Extent.Height - scroller.Viewport.Height > scroller.Offset.Y + 600;
         });
         scroller.Offset = new Vector(0, scroller.Offset.Y + 500);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         var before = TextTop(window);
         Assert.True(before < 0);
         held.Finish();
@@ -173,7 +173,7 @@ public class StreamingScrollTests
         await CurrentView(window).Restored;
         await UiWait.UntilAsync(() => page.Messages[^1] is { State: MessageState.Complete, IsLive: false });
         await UiWait.AnswersRenderedAsync(window);
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Scroller(window).Extent.Height > Scroller(window).Viewport.Height * 2);
         return page;
     }
@@ -187,23 +187,14 @@ public class StreamingScrollTests
     private static async Task StreamedAsync(Window window, ConversationViewModel page, int paragraph)
     {
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].Body.Contains($"第{paragraph}段", StringComparison.Ordinal));
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
     }
 
     private static async Task EndedAsync(Window window, ConversationViewModel page)
     {
         await UiWait.UntilAsync(() => page.Messages[^1] is { State: MessageState.Complete, IsLive: false });
         await UiWait.AnswersRenderedAsync(window);
-        await SettleAsync(window);
-    }
-
-    private static async Task SettleAsync(Window window)
-    {
-        for (var settle = 0; settle < 3; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
+        await UiWait.LayoutSettledAsync(window);
     }
 
     private static void AssertQuestionAtTop(Window window, ConversationViewModel page) =>

@@ -50,7 +50,7 @@ public sealed class TransactionKillTests : IDisposable
 
         await using var database = await ReopenAsync(before);
         var branches = new SqliteBranchStore(database);
-        await branches.CreateAsync(parent, child, BranchFlowTests.Selection((await new SqliteConversationStore(database).GetMessagesAsync(parent, Ct)).Single(m => m.Id == source), "q"), DateTimeOffset.UtcNow, Ct);
+        await branches.CreateAsync(parent, child, ChatFlow.Selection((await new SqliteConversationStore(database).GetMessagesAsync(parent, Ct)).Single(m => m.Id == source), "q"), DateTimeOffset.UtcNow, Ct);
         Assert.Equal(parent, (await branches.GetSourceAsync(child, Ct))!.Parent);
         Assert.Equal(2, await CountAsync(database, "SELECT count(*) FROM branch_context_range WHERE child_id = $id;", ("$id", child.ToString())));
         await StorageFaults.AssertIntactAsync(database);
@@ -233,12 +233,7 @@ public sealed class TransactionKillTests : IDisposable
     [Fact]
     public async Task Killing_the_process_while_a_conversation_is_deleted_with_its_branches_and_summaries_keeps_all_of_it()
     {
-        ConversationId root;
-        await using (var h = await ChatHarness.StartAsync(directory: _dir))
-        {
-            root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-        }
-
+        var root = await WorkspaceSeed.Filled.CopyToAsync(_dir);
         var before = await SnapshotAsync();
 
         // The summary nodes with their drafts and versions, the last page, then every row of the three
@@ -261,15 +256,7 @@ public sealed class TransactionKillTests : IDisposable
     [Fact]
     public async Task Killing_the_process_while_a_workspace_is_deleted_keeps_all_of_it()
     {
-        Core.Workspaces.WorkspaceId workspace, other;
-        await using (var h = await ChatHarness.StartAsync(directory: _dir))
-        {
-            workspace = h.Workspace;
-            other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-            await WorkspaceSeed.FillAsync(h, other);
-            await WorkspaceSeed.FillAsync(h, workspace);
-        }
-
+        var (workspace, other, _) = await WorkspaceSeed.TwoWorkspaces.CopyToAsync(_dir);
         var before = await SnapshotAsync();
 
         // Every row of the workspace: its summaries and exploration place, tasks, sources and ranges, retry links, messages,

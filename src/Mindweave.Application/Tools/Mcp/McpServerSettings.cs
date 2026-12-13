@@ -18,8 +18,9 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
         [.. Environment.Values.Append(HeaderValue ?? string.Empty).Where(v => v.Length >= Redaction.MinSecretLength).Distinct(StringComparer.Ordinal).OrderByDescending(v => v.Length)];
 
     /// <summary>
-    /// <paramref name="text"/> without these values and without credential shapes (decision M13). Every text that comes from
-    /// the server or from the library about it goes through this before the app keeps, shows, logs or passes it on.
+    /// <paramref name="text"/> without these values and without credential shapes (decision M13). Every standard error line and
+    /// error text that comes from the server or from the library about it goes through this before the app keeps, shows, logs or
+    /// passes it on; a tool's result goes through <see cref="RemoveValues"/>.
     /// </summary>
     public string Scrub(string text) => Redaction.Scrub(text, Values);
 
@@ -29,6 +30,31 @@ public sealed record McpServerSecrets(IReadOnlyDictionary<string, string> Enviro
         ArgumentNullException.ThrowIfNull(text);
         var known = Values;
         return new BilingualText(Redaction.Scrub(text.English, known), Redaction.Scrub(text.Chinese, known));
+    }
+
+    /// <summary>
+    /// A tool's result without these values in any of its texts: text, embedded text, a link's name and address, and the types
+    /// and media types the server named (decision M15). Credential shapes stay: a result is the server's data, which the model
+    /// reads and passes back (a page token, code). An image's bytes are kept as they are.
+    /// </summary>
+    public McpCallResult RemoveValues(McpCallResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var known = Values;
+        string Clean(string text) => Redaction.RemoveKnown(text, known);
+        string? CleanOrNull(string? text) => text is null ? null : Clean(text);
+        return result with
+        {
+            Content = [.. result.Content.Select(item => item switch
+            {
+                McpContent.Text text => new McpContent.Text(Clean(text.Value)),
+                McpContent.Image image => new McpContent.Image(image.Data, Clean(image.MediaType)),
+                McpContent.ResourceLink link => new McpContent.ResourceLink(Clean(link.Uri), CleanOrNull(link.Name), CleanOrNull(link.MediaType)),
+                McpContent.Embedded embedded => new McpContent.Embedded(Clean(embedded.Uri), CleanOrNull(embedded.Body), CleanOrNull(embedded.MediaType)),
+                McpContent.Other other => new McpContent.Other(Clean(other.Type)),
+                _ => item,
+            })],
+        };
     }
 }
 
@@ -49,8 +75,11 @@ public interface IMcpServers
     /// <summary>Saves a server after the user confirmed <see cref="Preview"/>; it is not started. Throws <see cref="ArgumentException"/> for a draft that cannot be added.</summary>
     Task<McpServerConfig> AddAsync(McpServerDraft draft, CancellationToken cancellationToken);
 
-    /// <summary>Removes a server, its secrets and its working folder (decision M4). The manager stops it first.</summary>
-    Task RemoveAsync(string id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Removes a server, its secrets and its working folder (decision M4). The manager stops it first. Returns whether the
+    /// system's key store kept the secrets (locked, or no answer): they are then retired for a later cleanup (D2 §2.6).
+    /// </summary>
+    Task<bool> RemoveAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
     /// The secret values for a connection. Throws <see cref="CredentialUnavailableException"/> when the store cannot be read,
@@ -77,7 +106,12 @@ public interface IMcpServers
     event EventHandler? Changed;
 }
 
-public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore credentials, IMcpConnector connector, Microsoft.Extensions.Logging.ILogger<McpServerSettings> logger) : IMcpServers, IDisposable
+public sealed class McpServerSettings(
+    IPreferenceStore store,
+    ICredentialStore credentials,
+    RetiredCredentials retired,
+    IMcpConnector connector,
+    Microsoft.Extensions.Logging.ILogger<McpServerSettings> logger) : IMcpServers, IDisposable
 {
     public const string Key = "mcp.servers";
 
@@ -103,7 +137,6 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -216,7 +249,17 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
                 reference,
                 []);
             all.Add(server);
-            await SaveAsync(all, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await SaveAsync(all, cancellationToken).ConfigureAwait(false);
+            }
+            catch when (reference is not null)
+            {
+                // Not stored, so nothing names the secrets just written and no cleanup or sweep would ever delete them (health
+                // check P3-2).
+                await retired.DeleteUnstoredAsync(reference).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -227,7 +270,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
         return server;
     }
 
-    public async Task RemoveAsync(string id, CancellationToken cancellationToken)
+    public async Task<bool> RemoveAsync(string id, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         McpServerConfig? removed;
@@ -237,7 +280,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             removed = all.FirstOrDefault(s => s.Id == id);
             if (removed is null)
             {
-                return;
+                return false;
             }
 
             all.Remove(removed);
@@ -248,20 +291,10 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             _gate.Release();
         }
 
-        if (removed.Credential is { } reference)
-        {
-            try
-            {
-                await credentials.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (CredentialUnavailableException)
-            {
-                // A locked store keeps it; it is unreachable without the setting either way.
-            }
-        }
-
+        var left = await retired.DeleteDroppedAsync(removed.Credential).ConfigureAwait(false);
         connector.DeleteWorkingDirectory(id);
         Notify.All(Changed, this, logger);
+        return left;
     }
 
     public async Task<McpServerSecrets> ReadSecretsAsync(McpServerConfig server, CancellationToken cancellationToken)
@@ -407,6 +440,38 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
         }
     }
 
+    // The words the stored list names kinds and risks by, written out so that renaming a member never changes stored data
+    // (health check 1.0, C2-1). An unknown word makes the list unreadable, as any other damage does.
+    private static string NameOf(McpServerKind kind) => kind switch
+    {
+        McpServerKind.Command => "command",
+        McpServerKind.Http => "http",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    private static McpServerKind ParseKind(string value) => value switch
+    {
+        "command" => McpServerKind.Command,
+        "http" => McpServerKind.Http,
+        _ => throw new JsonException($"Unknown server kind '{value}'."),
+    };
+
+    private static string NameOf(ToolRisk risk) => risk switch
+    {
+        ToolRisk.LocalRead => "localRead",
+        ToolRisk.NetworkRead => "networkRead",
+        ToolRisk.SideEffect => "sideEffect",
+        _ => throw new ArgumentOutOfRangeException(nameof(risk)),
+    };
+
+    private static ToolRisk ParseRisk(string value) => value switch
+    {
+        "localRead" => ToolRisk.LocalRead,
+        "networkRead" => ToolRisk.NetworkRead,
+        "sideEffect" => ToolRisk.SideEffect,
+        _ => throw new JsonException($"Unknown tool risk '{value}'."),
+    };
+
     private sealed class SecretsDto
     {
         public Dictionary<string, string>? Env { get; set; }
@@ -422,7 +487,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
 
         public string Slug { get; set; } = string.Empty;
 
-        public McpServerKind Kind { get; set; }
+        public string Kind { get; set; } = "command";
 
         public string? Command { get; set; }
 
@@ -443,7 +508,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             Id = s.Id,
             Name = s.Name,
             Slug = s.Slug,
-            Kind = s.Kind,
+            Kind = NameOf(s.Kind),
             Command = s.Command,
             Arguments = [.. s.Arguments],
             Environment = [.. s.EnvironmentNames],
@@ -457,7 +522,7 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             Id,
             Name,
             Slug,
-            Kind,
+            ParseKind(Kind),
             Command,
             Arguments ?? [],
             Environment ?? [],
@@ -489,9 +554,9 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
 
         public string Hash { get; set; } = string.Empty;
 
-        public ToolRisk DefaultRisk { get; set; } = ToolRisk.SideEffect;
+        public string DefaultRisk { get; set; } = "sideEffect";
 
-        public ToolRisk? Risk { get; set; }
+        public string? Risk { get; set; }
 
         public bool Enabled { get; set; } = true;
 
@@ -509,8 +574,8 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             Idempotent = t.Definition.IdempotentHint,
             OpenWorld = t.Definition.OpenWorldHint,
             Hash = t.Hash,
-            DefaultRisk = t.DefaultRisk,
-            Risk = t.ChosenRisk,
+            DefaultRisk = NameOf(t.DefaultRisk),
+            Risk = t.ChosenRisk is { } chosen ? NameOf(chosen) : null,
             Enabled = t.Enabled,
             DisabledReason = t.DisabledReason,
         };
@@ -520,8 +585,8 @@ public sealed class McpServerSettings(IPreferenceStore store, ICredentialStore c
             ModelName,
             new McpToolInfo(Name, Title, Description, Schema, ReadOnly, Destructive, Idempotent, OpenWorld),
             Hash,
-            DefaultRisk,
-            Risk,
+            ParseRisk(DefaultRisk),
+            Risk is null ? null : ParseRisk(Risk),
             Enabled,
             DisabledReason);
     }

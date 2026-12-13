@@ -1,5 +1,6 @@
 using Mindweave.Application;
 using Mindweave.Desktop.ViewModels.Pages;
+using Mindweave.Testing;
 
 namespace Mindweave.Desktop.Tests;
 
@@ -58,7 +59,7 @@ public class ReleaseChannelTests
 
         // In a git checkout (locally and on CI; .git is a file in a worktree) both must be there; this also checks the
         // Windows escaping of the date format in Mindweave.Desktop.csproj. An unpacked source package has no commit.
-        var git = Path.Combine(IconResourceTests.RepositoryRoot(), ".git");
+        var git = Path.Combine(Repository.Root(), ".git");
         Assert.SkipUnless(Directory.Exists(git) || File.Exists(git), "Not a git checkout.");
         Assert.NotNull(stamp.Commit);
         Assert.NotNull(stamp.CommitDate);

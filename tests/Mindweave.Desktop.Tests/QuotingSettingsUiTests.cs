@@ -6,12 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Preferences;
 using Mindweave.Application.Quotes;
-using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views.Pages;
 using Mindweave.Desktop.Views.Quotes;
-using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -32,7 +30,7 @@ public class QuotingSettingsUiTests
         await using var app = DesktopHarness.Create(Fakes(out var shortcut, out var login, out var reader, out var capture));
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
         Assert.True(panel.IsShown);
         Assert.True(Find<StackPanel>(window, "QuotingSection").IsEffectivelyVisible);
@@ -85,7 +83,7 @@ public class QuotingSettingsUiTests
         shortcut.Held.Add(new Shortcut(ShortcutModifiers.Control | ShortcutModifiers.Option, "E"));
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
         var box = Find<Button>(window, "ShortcutBox");
         box.Focus();
@@ -122,8 +120,8 @@ public class QuotingSettingsUiTests
             capture.IsAllowed = false;
             var (window, quoting) = await OpenAsync(app);
             using var owned = quoting;
-            await LanguageSwitchTests.SwitchAsync(app, UiLanguage.English);
-            var settings = await OpenSettingsAsync(app, window);
+            await app.SwitchLanguageAsync(UiLanguage.English);
+            var settings = await app.OpenSettingsAsync(window);
             var panel = settings.Quoting;
 
             Assert.Equal("Allow it under Accessibility. Until then, the shortcut takes a rectangle of the screen instead.", panel.ReadingCaption);
@@ -156,7 +154,7 @@ public class QuotingSettingsUiTests
         await UiWait.UntilAsync(() => quoting.Registration == ShortcutRegistration.Taken);
         Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用", ShortcutLine(quoting));
 
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         Assert.Equal($"{ShortcutShown.Keys("⌃⌥E")} 已被其他应用占用，现在不起作用，请换一个。", settings.Quoting.ShortcutStatus);
     }
 
@@ -169,7 +167,7 @@ public class QuotingSettingsUiTests
         capture.IsAllowed = false;
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         var panel = settings.Quoting;
 
         Find<CheckBox>(window, "StartAtLoginToggle").IsChecked = true;
@@ -197,6 +195,40 @@ public class QuotingSettingsUiTests
         Assert.Equal(LoginItemState.Off, login.State);
     }
 
+    /// <summary>
+    /// Windows asks no permission to read the selection or take a rectangle: the two permission rows are not shown, where they
+    /// would only say "allowed", and finding a setting does not find them. The button beside starting at sign-in names the
+    /// system's own settings app, as its line does.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Where_the_system_asks_no_permission_the_rows_are_not_shown()
+    {
+        await using var app = DesktopHarness.Create(Fakes(out _, out var login, out var reader, out var capture));
+        reader.AsksPermission = false;
+        reader.IsAllowed = true;
+        capture.AsksPermission = false;
+        login.Approves = false;
+        var (window, quoting) = await OpenAsync(app);
+        using var owned = quoting;
+        await app.OpenSettingsAsync(window);
+
+        Find<CheckBox>(window, "StartAtLoginToggle").IsChecked = true;
+        ShowSection(window);
+        Assert.True(Find<StackPanel>(window, "QuotingSection").IsEffectivelyVisible);
+        Assert.False(Find<SettingRow>(window, "ReadingPermissionRow").IsVisible);
+        Assert.False(Find<SettingRow>(window, "ScreenPermissionRow").IsVisible);
+        Assert.Equal(OperatingSystem.IsWindows() ? "打开设置" : "打开系统设置", Find<Button>(window, "LoginItemsButton").Content);
+        Screenshots.Capture(window, "settings-quoting-no-permissions");
+
+        // Finding a setting does not find a row that is not offered.
+        Find<TextBox>(window, "FindSettingsBox").Text = UiText.PermissionReading;
+        await UiWait.SettledAsync(() =>
+        {
+            Assert.True(Find<TextBlock>(window, "NothingFound").IsVisible);
+            Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
+        });
+    }
+
     [AvaloniaFact]
     public async Task A_build_that_cannot_start_at_login_says_why()
     {
@@ -204,7 +236,7 @@ public class QuotingSettingsUiTests
         login.State = LoginItemState.NotAvailable;
         var (window, quoting) = await OpenAsync(app);
         using var owned = quoting;
-        var settings = await OpenSettingsAsync(app, window);
+        var settings = await app.OpenSettingsAsync(window);
         Assert.False(Find<CheckBox>(window, "StartAtLoginToggle").IsEnabled);
         Assert.Equal("只有安装好的 Mindweave 能在登录时启动。", settings.Quoting.LoginCaption);
     }
@@ -216,9 +248,21 @@ public class QuotingSettingsUiTests
         shortcut.IsAvailable = false;
         var window = app.ShowWindow();
         await app.StartWithWorkspaceAsync("火车历史");
-        await OpenSettingsAsync(app, window);
+        await app.OpenSettingsAsync(window);
         Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
         Assert.False(Find<RadioButton>(window, "CategoryQuoting").IsVisible);
+
+        // Finding one of its settings, or clearing the box again, does not bring it up. The version line shows the find
+        // has run: it is hidden while words are looked for.
+        foreach (var words in new[] { UiText.StartAtLogin, string.Empty })
+        {
+            Find<TextBox>(window, "FindSettingsBox").Text = words;
+            await UiWait.SettledAsync(() =>
+            {
+                Assert.Equal(words.Length == 0, Find<TextBlock>(window, "AppVersion").IsVisible);
+                Assert.False(Find<StackPanel>(window, "QuotingSection").IsVisible);
+            });
+        }
     }
 
     [Theory]
@@ -261,15 +305,6 @@ public class QuotingSettingsUiTests
         quoting.Ready();
         await UiWait.UntilAsync(() => quoting.Menu is not null && quoting.Registration != ShortcutRegistration.NotAvailable);
         return (window, quoting);
-    }
-
-    private static async Task<SettingsHomeViewModel> OpenSettingsAsync(DesktopHarness app, Window window)
-    {
-        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
-        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
-        await settings.Loaded;
-        window.UpdateLayout();
-        return settings;
     }
 
     private static Action<IServiceCollection> Fakes(out FakeShortcut shortcut, out FakeLoginItem login, out FakeReader reader, out FakeCapture capture)
@@ -337,6 +372,8 @@ public class QuotingSettingsUiTests
 
     private sealed class FakeReader : ISelectionReader
     {
+        public bool AsksPermission { get; set; } = true;
+
         public bool IsAvailable => true;
 
         public bool IsAllowed { get; set; }
@@ -362,6 +399,8 @@ public class QuotingSettingsUiTests
 
     private sealed class FakeCapture : IScreenCapture
     {
+        public bool AsksPermission { get; set; } = true;
+
         public bool IsAvailable => true;
 
         public bool IsAllowed { get; set; } = true;

@@ -66,6 +66,12 @@ public sealed record ExchangeDocument(
     /// <summary>In a manual backup: the stored material its messages refer to.</summary>
     public IReadOnlyList<ExchangeResource> Resources { get; init; } = [];
 
+    /// <summary>
+    /// In a share with content: the conversations, in order, whose summary stays home because it was written with branches
+    /// that are not all ticked (S6). The dialog names them; no writer writes it.
+    /// </summary>
+    public IReadOnlyList<ConversationId> SummariesLeftOut { get; init; } = [];
+
     public int Explorations => Conversations.Count(c => c.Parent is null);
 
     public int Questions => Conversations.Sum(c => c.Questions);
@@ -84,11 +90,15 @@ public sealed record ExchangeDocument(
 
     public int LinkNotes => Links.Count(l => l.Note is not null);
 
-    public int Summaries => Conversations.Count(c => c.HasSummary);
+    /// <summary>The summaries whose text is in it (with content).</summary>
+    public int Summaries => Conversations.Count(c => c.Content?.Summary is not null);
 
     private IEnumerable<ExchangeMessage> Messages => Conversations.SelectMany(c => c.Content?.Messages ?? []);
 
-    /// <summary>The structure-only share of what is ticked (S6): nothing of an unticked conversation is in it (S7).</summary>
+    /// <summary>
+    /// The structure-only share of what is ticked (S6): nothing of an unticked conversation is in it (S7), nor the name of a
+    /// summary written with an unticked branch.
+    /// </summary>
     public static ExchangeDocument Structure(string title, ShareSource source, ShareSelection selection, DateTimeOffset madeAt, string appVersion)
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -101,14 +111,14 @@ public sealed record ExchangeDocument(
             madeAt.ToUniversalTime(),
             appVersion,
             [.. source.Conversations.Where(c => ticked.Contains(c.Id))
-                .Select(c => new ExchangeConversation(c.Id, c.Parent, c.Name, c.StartedAt.ToUniversalTime(), c.Questions, c.HasSummary))
+                .Select(c => new ExchangeConversation(c.Id, c.Parent, c.NameWith(ticked, content: false), c.StartedAt.ToUniversalTime(), c.Questions, c.HasSummary))
                 .OrderBy(c => c.StartedAt).ThenBy(c => c.Id.Value)],
             [.. source.Links.Where(l => ticked.Contains(l.A) && ticked.Contains(l.B))]);
     }
 
     /// <summary>
     /// The share with content of what is ticked (S6, S7). Conversations go by the name the app uses for them (§6.6, point 1),
-    /// and every number covers what is in the share. A conversation whose content could not be read any more was deleted
+    /// or by their own title while their summary stays home, and every number covers what is in the share. A conversation whose content could not be read any more was deleted
     /// meanwhile: it is left out with its branches.
     /// </summary>
     public static ExchangeDocument Content(string title, ShareSource source, ShareSelection selection, ShareContents contents, DateTimeOffset madeAt, string appVersion)
@@ -121,8 +131,9 @@ public sealed record ExchangeDocument(
         bool IsThere(ConversationId id) => contents.Conversations.ContainsKey(id) && (parents[id] is not { } parent || !parents.ContainsKey(parent) || IsThere(parent));
         var there = source with { Conversations = [.. source.Conversations.Where(c => !selection.Ticked.Contains(c.Id) || IsThere(c.Id))] };
         var structure = Structure(title, there, selection, madeAt, appVersion);
-        var names = there.Conversations.ToDictionary(c => c.Id, c => c.ContentName);
         var filter = new ShareContentFilter(contents, structure.Conversations.Select(c => c.Id).ToHashSet());
+        var leftOut = filter.SummariesLeftOut.ToHashSet();
+        var names = there.Conversations.ToDictionary(c => c.Id, c => leftOut.Contains(c.Id) ? c.Title : c.ContentName);
         return structure with
         {
             Kind = ContentKind,
@@ -133,11 +144,12 @@ public sealed record ExchangeDocument(
                 {
                     Name = names[c.Id],
                     Questions = content.Messages.Count(m => m.Role == MessageRole.User),
-                    HasSummary = content.Summary is not null,
+                    HasSummary = content.Summary is not null || leftOut.Contains(c.Id),
                     Content = content,
                 };
             })],
             Links = [.. filter.Links()],
+            SummariesLeftOut = [.. structure.Conversations.Select(c => c.Id).Where(leftOut.Contains)],
         };
     }
 
@@ -149,6 +161,7 @@ public sealed record ExchangeDocument(
         {
             Conversations = [.. Conversations.Where(c => !left.Contains(c.Id))],
             Links = [.. Links.Where(l => !left.Contains(l.A) && !left.Contains(l.B))],
+            SummariesLeftOut = [.. SummariesLeftOut.Where(c => !left.Contains(c))],
         };
     }
 

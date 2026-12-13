@@ -176,6 +176,26 @@ public class ReadingStateTests
         Assert.Empty(await UnobservedFailures.CollectAsync(nameof(ReadingStateService), TimeSpan.FromMilliseconds(300)));
     }
 
+    /// <summary>
+    /// V10 after review: the drafts held in memory let go of a deleted workspace's pictures once the delete has happened, so
+    /// a failed look must not fail it (resources.md: what follows a deletion does not change its result). The failure is
+    /// logged and the drafts stay as they are; Send refuses a picture that is gone.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_look_for_gone_pictures_leaves_the_drafts_and_throws_nothing()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var (conversation, _) = await ConversationAsync(h);
+        QuoteBlock[] quotes = [new(1, "达盖尔银版", null) { Picture = new QuotePicture(Core.Resources.ResourceId.New(), "image/png", 68, 1, 1) }];
+        h.Reading.SetDraftQuotes(conversation, Slot, quotes);
+
+        var thrown = await Record.ExceptionAsync(() => h.Reading.ForgetGonePicturesAsync(
+            (_, _) => Task.FromException<IReadOnlySet<Core.Resources.ResourceId>>(new StorageClosedException())));
+
+        Assert.Null(thrown);
+        Assert.Equal(quotes, await h.Reading.GetDraftQuotesAsync(conversation, Slot, Ct));
+    }
+
     private static async Task<(ConversationId, MessageId)> ConversationAsync(ChatHarness h)
     {
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mindweave.Application.Conversations;
 using Mindweave.Core.Conversations;
 using static Mindweave.Application.Languages.Bilingual;
 
@@ -88,8 +89,8 @@ public static partial class UiText
 
     /// <summary>The button's tooltip and help text: what it does, and that it never renames by itself.</summary>
     public static string SuggestNamesTip => T(
-        "The model offers 2–3 names to choose from. This may cost a little. Nothing is renamed automatically.",
-        "由模型给出 2–3 个名称供选择，可能产生少量费用；不会自动改名。");
+        "The model offers up to three names to choose from. This may cost a little. Nothing is renamed automatically.",
+        "由模型给出最多 3 个名称供选择，可能产生少量费用；不会自动改名。");
 
     /// <summary>Why the button is unavailable: nothing to name the workspace after.</summary>
     public static string SuggestNamesEmptyTip => T(
@@ -139,8 +140,8 @@ public static partial class UiText
 
     /// <summary>The 换一批 button's tooltip and help text.</summary>
     public static string SuggestOtherNamesTip => T(
-        "The model offers 2–3 new names. This may cost a little. Nothing is renamed automatically.",
-        "重新给出 2–3 个名称，可能产生少量费用；不会自动改名。");
+        "The model offers up to three new names. This may cost a little. Nothing is renamed automatically.",
+        "重新给出最多 3 个名称，可能产生少量费用；不会自动改名。");
 
     /// <summary>The rename box's help text while a name is offered after the text (screen readers; it changes as Tab cycles).</summary>
     public static string GhostNameHelpFormat => T("Suggested name: {0}. Press Tab to use it.", "建议名称：{0}，按 Tab 使用");
@@ -157,7 +158,15 @@ public static partial class UiText
 
     public static string HideNameChipsName => T("Hide suggested names", "收起建议名称");
 
-    /// <summary>The service failed (or the workspace could not be read: <paramref name="kind"/> null).</summary>
-    public static string SuggestionsFailed(GenerationErrorKind? kind) =>
-        kind is { } k ? T($"Couldn’t get suggestions: {ErrorKind(k)}.", $"没能得到建议：{ErrorKind(k)}。") : T("Couldn’t get suggestions. Try again.", "没能得到建议，请重试。");
+    /// <summary>
+    /// The service failed (or the workspace could not be read: <paramref name="kind"/> null); what to check when the model
+    /// connection is where it is fixed (<see cref="TransientResult.FixedInSettings"/>).
+    /// </summary>
+    public static string SuggestionsFailed(GenerationErrorKind? kind) => kind switch
+    {
+        { } fixable when TransientResult.FixedInSettings(fixable)
+            => T($"Couldn’t get suggestions: {ErrorKind(fixable)}. {FailureAdvice(fixable)}", $"没能得到建议：{ErrorKind(fixable)}。{FailureAdvice(fixable)}"),
+        { } k => T($"Couldn’t get suggestions: {ErrorKind(k)}.", $"没能得到建议：{ErrorKind(k)}。"),
+        null => T("Couldn’t get suggestions. Try again.", "没能得到建议，请重试。"),
+    };
 }

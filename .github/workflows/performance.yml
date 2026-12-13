@@ -1,11 +1,13 @@
 name: performance
 
-# The performance cases (scripts/perf.sh; D-051, docs/design/testing.md "Performance") on every push to main. Each case
-# is compared with the baseline recorded on the runner's own hardware (tests/perf-baselines/<machine>.json) and flagged
-# when it is more than 25% slower; the perceptible classes apply at three times their length (PerfBudget). On hardware
-# with no baseline yet only the classes apply, and the step summary holds the results to record one. A workflow of its
-# own, never a gate: "CI passes on main" means the ci workflow; a red run here is a slowdown to look at (ci-build-9 in
-# docs/design/diagnostics-and-upkeep.md). The gallery stays manual.
+# The performance cases (scripts/perf.sh; D-051, docs/design/testing.md "Performance") on every push to main. Here only
+# the perceptible classes are checked, at three times their length (PerfBudget): a coarse guard against a large
+# slowdown. The 25% comparison with a baseline is the development Mac's alone (tests/perf-baselines/<machine>.json):
+# hosted runners change hardware from run to run (five processors in 13 runs, one case 1.6 times apart; health check
+# P6-3), so no baseline is recorded for them and a slowdown of a few times can stay green here. A workflow of its own,
+# never a gate: "CI passes on main" means the ci workflow; a red run here is a case to look at, and the long-answer
+# openings sit near their class on the runner (ci-build-9 in docs/design/diagnostics-and-upkeep.md). The gallery stays
+# manual.
 on:
   push:
     branches: [main]
@@ -45,6 +47,6 @@ jobs:
       - name: CJK fonts
         if: steps.fonts-cache.outputs.cache-hit == 'true'
         run: sudo dpkg -i ~/fonts-deb/fonts-noto-cjk_*.deb
-      # Each case prints what it measured; the step summary has the comparison with the baseline.
+      # Each case prints what it measured; the step summary lists the times, every case marked new (no baseline here).
       - name: Cases
         run: scripts/perf.sh

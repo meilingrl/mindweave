@@ -12,7 +12,6 @@ using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages;
-using Mindweave.Infrastructure.Sqlite;
 using static Mindweave.Desktop.Tests.UiTree;
 
 using Mindweave.Application.SummaryLinks;
@@ -68,8 +67,8 @@ public class SummaryNetworkDotCanvasTests
         var one = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "火车是怎么发明的？");
         var twenty = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "摄影怎么入门？");
         var many = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "蒸汽机怎么工作？");
-        await AddQuestionsAsync(app, twenty, 19);
-        await AddQuestionsAsync(app, many, 499);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, twenty, 19);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, many, 499);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         var paints = CanvasOf(window).PaintNodes();
 
@@ -78,26 +77,6 @@ public class SummaryNetworkDotCanvasTests
         Assert.Equal(5, RadiusOf(one));
         Assert.Equal(11, RadiusOf(twenty), 0.05);
         Assert.Equal(14, RadiusOf(many));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task One_conversation_opens_centred_at_zoom_one_in_the_spatial_view()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var conversations = app.Services.GetRequiredService<ConversationService>();
-        await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？");
-        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-
-        var opening = CanvasOf(window).Current;
-
-        var only = Assert.Single(network.Nodes);
-        Assert.Equal(1, opening.Zoom);
-        Assert.Equal(only.X, opening.CenterX, 6);
-        Assert.Equal(only.Y, opening.CenterY, 6);
         window.Close();
     }
 
@@ -112,7 +91,13 @@ public class SummaryNetworkDotCanvasTests
         var conversation = await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "火车是怎么发明的？");
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         var canvas = CanvasOf(window);
-        _ = canvas.Current;
+
+        // One conversation opens centred on its dot at zoom 1 in the spatial view.
+        var first = canvas.Current;
+        var only = Assert.Single(network.Nodes);
+        Assert.Equal(1, first.Zoom);
+        Assert.Equal(only.X, first.CenterX, 6);
+        Assert.Equal(only.Y, first.CenterY, 6);
 
         async Task RetitleAsync(string title)
         {
@@ -138,23 +123,6 @@ public class SummaryNetworkDotCanvasTests
         network.Session.Viewport = panned;
         await RetitleAsync("短");
         Assert.Equal(panned, canvas.Current);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task The_timeline_keeps_its_day_captions()
-    {
-        await using var app = DesktopHarness.Create();
-        var window = app.ShowWindow(1100, 720);
-        await SummaryNetworkScenario.SeedAsync(app);
-        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await UiWait.UntilAsync(() => network.Nodes.Count == 4);
-
-        network.SetViewModeCommand.Execute(SummaryNetworkViewMode.Timeline);
-        await UiWait.UntilAsync(() => network.IsTimeline);
-        window.UpdateLayout();
-
-        Assert.NotEmpty(CanvasOf(window).PaintCaptions());
         window.Close();
     }
 
@@ -234,8 +202,8 @@ public class SummaryNetworkDotCanvasTests
             window.UpdateLayout();
             using var frame = window.CaptureRenderedFrame()!;
             var expected = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(SummaryNetworkPalette.Resolve(canvas, "SummaryNetworkUnreadDot")).Color;
-            var pixel = SummaryNetworkCanvasTests.Pixel(frame, canvas, badged.UnreadDotCenter);
-            Assert.True(SummaryNetworkCanvasTests.Near(pixel, expected), $"{theme}: {pixel} at the badge is not {expected}");
+            var pixel = Colours.Pixel(frame, canvas, badged.UnreadDotCenter);
+            Assert.True(Colours.Near(pixel, expected), $"{theme}: {pixel} at the badge is not {expected}");
         }
 
         window.Close();
@@ -546,13 +514,13 @@ public class SummaryNetworkDotCanvasTests
         all.Add(await SummaryNetworkScenario.BranchAsync(app, conversations, branch, "铁轨用什么做？"));
         all.Add(await SummaryNetworkScenario.BranchAsync(app, conversations, all[0], "煤从哪里来？"));
         all.Add(await SummaryNetworkScenario.BranchAsync(app, conversations, all[2], "车厢怎么连接？"));
-        await AddQuestionsAsync(app, all[1], 60);
-        await AddQuestionsAsync(app, all[6], 30);
-        await AddQuestionsAsync(app, all[3], 12);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, all[1], 60);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, all[6], 30);
+        await SummaryNetworkScenario.AddQuestionsAsync(app, all[3], 12);
         var year = DateTime.Now.Year;
         foreach (var (root, i) in all.Take(6).Select((c, i) => (c, i)))
         {
-            await SetCreatedAsync(app, root, new DateTime(year, 11, i < 3 ? 19 : 20, 9 + i, 0, 0, DateTimeKind.Unspecified));
+            await SummaryNetworkScenario.SetCreatedAsync(app, root, new DateTime(year, 11, i < 3 ? 19 : 20, 9 + i, 0, 0, DateTimeKind.Unspecified));
         }
 
         var titles = all.Select((c, i) => (c, $"第{i:00}段蒸汽机车与工业革命如何改变城市与乡村生活方式的长标题")).ToList();
@@ -710,27 +678,10 @@ public class SummaryNetworkDotCanvasTests
         var first = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "火车是怎么发明的？");
         var second = await SummaryNetworkScenario.AskAsync(app, conversations, null, workspace, "蒸汽机怎么工作？");
         var year = DateTime.Now.Year;
-        await SetCreatedAsync(app, first, new DateTime(year, 11, 19, 12, 0, 0, DateTimeKind.Unspecified));
-        await SetCreatedAsync(app, second, new DateTime(year, 11, 20, 21, 38, 0, DateTimeKind.Unspecified));
+        await SummaryNetworkScenario.SetCreatedAsync(app, first, new DateTime(year, 11, 19, 12, 0, 0, DateTimeKind.Unspecified));
+        await SummaryNetworkScenario.SetCreatedAsync(app, second, new DateTime(year, 11, 20, 21, 38, 0, DateTimeKind.Unspecified));
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
         await UiWait.UntilAsync(() => network.Nodes.Count == 2);
         return (first, second, network);
     }
-
-    internal static async Task SetCreatedAsync(DesktopHarness app, ConversationId conversation, DateTime local)
-    {
-        var at = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUnixTimeMilliseconds();
-        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
-            (c, t) => c.Execute(t, "UPDATE conversation SET created_at = $at WHERE id = $id;", ("$at", at), ("$id", conversation.ToString())),
-            CancellationToken.None);
-    }
-
-    /// <summary>Adds answered-looking user questions to a conversation directly in storage, so its weight grows without asking the model.</summary>
-    internal static async Task AddQuestionsAsync(DesktopHarness app, ConversationId conversation, int count) =>
-        await app.Services.GetRequiredService<SqliteDatabase>().WriteAsync(
-            (c, t) => Enumerable.Range(0, count).Sum(i => c.Execute(
-                t,
-                "INSERT INTO message (id, conversation_id, seq, role, state, created_at) VALUES ($id, $c, $seq, 'user', 'complete', 0);",
-                ("$id", Guid.NewGuid().ToString()), ("$c", conversation.ToString()), ("$seq", 1000 + i))),
-            CancellationToken.None);
 }

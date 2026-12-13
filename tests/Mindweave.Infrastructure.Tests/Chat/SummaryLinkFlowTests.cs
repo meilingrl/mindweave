@@ -24,9 +24,9 @@ public class SummaryLinkFlowTests
     public async Task A_link_is_one_undirected_pair_with_a_short_note_and_the_service_refuses_what_the_requirements_rule_out()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
-        var (_, c) = await SummarizedRootAsync(h, "高铁为什么快？");
+        var (_, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, b) = await h.SummarizedRootAsync("铁轨用什么做？");
+        var (_, c) = await h.SummarizedRootAsync("高铁为什么快？");
         var changed = new List<Core.Workspaces.WorkspaceId>();
         h.Links.Changed += (_, ws) => changed.Add(ws);
 
@@ -76,7 +76,7 @@ public class SummaryLinkFlowTests
     public async Task Summaries_of_two_workspaces_are_never_linked_by_the_service_or_by_the_schema()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, here) = await SummarizedRootAsync(h, "火车是怎么发明的？");
+        var (_, here) = await h.SummarizedRootAsync("火车是怎么发明的？");
         var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
         var sent = await h.Conversations.StartAsync(other, "相机是怎么发明的？", Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
@@ -98,8 +98,8 @@ public class SummaryLinkFlowTests
     public async Task Deleting_a_link_deletes_only_it_and_records_the_pair_as_ignored_for_suggestions()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (rootA, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
+        var (rootA, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, b) = await h.SummarizedRootAsync("铁轨用什么做？");
         var link = await h.Links.CreateAsync(a, b, "对比", Ct);
         var before = await Facts(h, rootA, a);
         var changed = 0;
@@ -124,9 +124,9 @@ public class SummaryLinkFlowTests
     public async Task Deleting_a_summarys_last_version_removes_its_links_and_suggestions_and_leaves_the_others()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
-        var (_, c) = await SummarizedRootAsync(h, "高铁为什么快？");
+        var (_, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, b) = await h.SummarizedRootAsync("铁轨用什么做？");
+        var (_, c) = await h.SummarizedRootAsync("高铁为什么快？");
         await h.Links.CreateAsync(a, b, null, Ct);
         await h.Links.CreateAsync(a, c, null, Ct);
         var bc = await h.Links.CreateAsync(b, c, null, Ct);
@@ -154,13 +154,13 @@ public class SummaryLinkFlowTests
         await using var h = await ChatHarness.StartAsync();
         var (root, answer) = await h.RootWithAnswerAsync("火车是怎么发明的？");
         await h.SettleAsync(root);
-        var rootNode = await SummarizeAsNamedAsync(h, root, "火车起源");
+        var rootNode = await h.SummarizeAsNamedAsync(root, "火车起源");
         var branch = await h.BranchAsync(root, answer);
         await h.AskAsync(branch, "谁造了第一台？");
         await h.SettleAsync(branch);
-        var branchNode = await SummarizeAsNamedAsync(h, branch, "第一台机车");
-        var (other, otherNode) = await SummarizedRootAsync(h, "铁轨用什么做？");
-        var (third, thirdNode) = await SummarizedRootAsync(h, "高铁为什么快？");
+        var branchNode = await h.SummarizeAsNamedAsync(branch, "第一台机车");
+        var (other, otherNode) = await h.SummarizedRootAsync("铁轨用什么做？");
+        var (third, thirdNode) = await h.SummarizedRootAsync("高铁为什么快？");
 
         // root–branch is inside the scope, branch–other and root–third leave it; other–third stays.
         await h.Links.CreateAsync(rootNode, branchNode, null, Ct);
@@ -195,8 +195,8 @@ public class SummaryLinkFlowTests
     public async Task Deleting_a_workspace_counts_and_removes_its_links_and_forgets_its_hidden_links()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
+        var (_, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, b) = await h.SummarizedRootAsync("铁轨用什么做？");
         await h.Links.CreateAsync(a, b, "原因", Ct);
         await SuggestAsync(h, a, b, state: "ignored");
         await h.Links.SetHiddenAsync(h.Workspace, hidden: true, Ct);
@@ -222,8 +222,8 @@ public class SummaryLinkFlowTests
     public async Task Archiving_keeps_links_and_links_leave_context_counts_bodies_reads_and_the_export_alone()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (rootA, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (rootB, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
+        var (rootA, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (rootB, b) = await h.SummarizedRootAsync("铁轨用什么做？");
         var beforeA = await Facts(h, rootA, a);
         var beforeB = await Facts(h, rootB, b);
         var edges = (await h.SummaryNetwork.ProjectAsync(h.Workspace, Ct)).Edges.Count;
@@ -276,8 +276,8 @@ public class SummaryLinkFlowTests
     public async Task While_storage_is_paused_no_link_is_made_changed_or_deleted_and_a_failed_write_pauses_it()
     {
         await using var h = await ChatHarness.StartAsync();
-        var (_, a) = await SummarizedRootAsync(h, "火车是怎么发明的？");
-        var (_, b) = await SummarizedRootAsync(h, "铁轨用什么做？");
+        var (_, a) = await h.SummarizedRootAsync("火车是怎么发明的？");
+        var (_, b) = await h.SummarizedRootAsync("铁轨用什么做？");
         var link = await h.Links.CreateAsync(a, b, "对比", Ct);
         h.Health.Report(new StorageWriteException(StorageFailureKind.Full, "disk full", null));
 
@@ -300,31 +300,12 @@ public class SummaryLinkFlowTests
         return ids;
     }
 
-    /// <summary>A root conversation with one answer, summarized; its title settled first so later counts do not race it.</summary>
-    internal static async Task<(ConversationId Conversation, SummaryNodeId Node)> SummarizedRootAsync(ChatHarness h, string question)
-    {
-        var (root, _) = await h.RootWithAnswerAsync(question);
-        await h.SettleAsync(root);
-        return (root, await SummarizeAsNamedAsync(h, root, question));
-    }
-
     private static async Task<SummaryNodeId> SummarizedAsync(ChatHarness h, Core.Workspaces.WorkspaceId workspace, string question)
     {
         var sent = await h.Conversations.StartAsync(workspace, question, Ct);
         await h.WaitForAnswerAsync(sent.Answer!.Value);
         await h.SettleAsync(sent.Conversation);
-        return await SummarizeAsNamedAsync(h, sent.Conversation, question);
-    }
-
-    /// <summary>
-    /// Summarizes with a title of its own, so no two summaries share a name and no background naming task renames one
-    /// while a test compares names.
-    /// </summary>
-    private static Task<SummaryNodeId> SummarizeAsNamedAsync(ChatHarness h, ConversationId conversation, string question)
-    {
-        var name = question.TrimEnd('？');
-        h.Client.Knowledge.Replies.Enqueue($"标题：{name}的总结\n短名：{name}\n\n关于{name}的正文。");
-        return h.SummarizeAsync(conversation);
+        return await h.SummarizeAsNamedAsync(sent.Conversation, question);
     }
 
     private static async Task<ConversationId> SummaryLessAsync(ChatHarness h)

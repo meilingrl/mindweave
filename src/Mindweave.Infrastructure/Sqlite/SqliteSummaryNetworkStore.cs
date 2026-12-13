@@ -95,8 +95,7 @@ internal sealed class SqliteSummaryNetworkStore(SqliteDatabase database) : ISumm
                 // The same first question as the list's: the first one not taken back, else the first.
                 using var command = connection.Command(null, $"""
                     SELECT c.id,
-                           (SELECT b.text FROM message m JOIN message_block b ON b.message_id = m.id AND b.ordinal = 0
-                            WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.taken_back_at IS NOT NULL, m.seq LIMIT 1) AS q
+                           {SqliteConversationStore.FirstQuestion("b.text")} AS q
                     FROM conversation c
                     WHERE c.workspace_id = $ws AND length(q) > {ConversationRules.FirstQuestionExcerptLength};
                     """, ("$ws", workspace.ToString()));

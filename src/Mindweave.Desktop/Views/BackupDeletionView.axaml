@@ -6,6 +6,9 @@
              xmlns:sys="using:System"
              x:Class="Mindweave.Desktop.Views.BackupDeletionView"
              x:DataType="vm:BackupDeletionViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Deleting backups (2026-11-12): what is freed, that it cannot be undone, and what may be the only copy; 删除 in the
        danger colour, 取消 the default and the primary. -->
   <Border Classes="dialog">

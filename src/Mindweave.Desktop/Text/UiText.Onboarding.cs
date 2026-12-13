@@ -17,8 +17,8 @@ public static partial class UiText
     public static string SkipOnboarding => T("Skip introduction", "跳过引导");
 
     public static string SkipOnboardingTip => T(
-        "Create a workspace right away; you can connect a model later in Settings",
-        "直接创建工作区；模型可以之后在设置里连接");
+        "Go straight to creating a workspace; you can connect a model later in Settings",
+        "直接去创建工作区；模型可以之后在设置里连接");
 
     public static string OnboardingNext => T("Next", "下一步");
 

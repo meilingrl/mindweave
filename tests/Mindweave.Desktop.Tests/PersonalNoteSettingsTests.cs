@@ -68,26 +68,17 @@ public class PersonalNoteSettingsTests
         window.UpdateLayout();
 
         Find<TextBox>(window, "FindSettingsBox").Text = UiText.PersonalNoteSection;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<TextBox>(window, "PersonalNoteBox").IsEffectivelyVisible);
         Assert.False(Find<StackPanel>(window, "DataSection").IsEffectivelyVisible);
         Find<TextBox>(window, "FindSettingsBox").Text = string.Empty;
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
 
         UiInput.Click(window, Find<RadioButton>(window, "CategoryNote"));
-        await SettleAsync(window);
+        await UiWait.LayoutSettledAsync(window);
         Assert.True(Find<RadioButton>(window, "CategoryNote").IsChecked);
         var top = Find<StackPanel>(window, "NoteSection").TranslatePoint(default, Find<ScrollViewer>(window, "Scroller"))!.Value.Y;
         Assert.InRange(top, -1, 48);
         window.Close();
-    }
-
-    private static async Task SettleAsync(Window window)
-    {
-        for (var settle = 0; settle < 4; settle++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
     }
 }

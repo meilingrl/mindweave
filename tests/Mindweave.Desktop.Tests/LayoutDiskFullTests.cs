@@ -1,6 +1,5 @@
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
-using Mindweave.Application.Conversations;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Infrastructure.Sqlite;
 
@@ -24,7 +23,7 @@ public class LayoutDiskFullTests
         await SeedConversationsAsync(database, workspace.Id.ToString());
         var session = app.Services.GetRequiredService<SummaryNetworkSessions>().Get(workspace.Id);
 
-        await StoragePauseUiTests.FillDiskAsync(database);
+        await DiskScenario.FillDiskAsync(database);
         await session.LoadAsync(CancellationToken.None);
 
         Assert.Equal(Explorations, session.Positions.Count);
@@ -32,7 +31,7 @@ public class LayoutDiskFullTests
         Assert.False(app.Services.GetRequiredService<Application.Storage.StorageHealth>().IsBlocked);
         await AssertIntactAsync(database);
 
-        await StoragePauseUiTests.FreeDiskAsync(database);
+        await DiskScenario.FreeDiskAsync(database);
         await session.LoadAsync(CancellationToken.None);
         Assert.Equal(Explorations, await PlaceRowsAsync(database));
         await AssertIntactAsync(database);
@@ -40,7 +39,7 @@ public class LayoutDiskFullTests
         // A later save that does not fit keeps the saved places, and every exploration already placed stays where it is.
         var before = session.Positions.ToDictionary(p => p.Key, p => p.Value);
         await SeedConversationsAsync(database, workspace.Id.ToString());
-        await StoragePauseUiTests.FillDiskAsync(database);
+        await DiskScenario.FillDiskAsync(database);
         await session.LoadAsync(CancellationToken.None);
         Assert.Equal(2 * Explorations, session.Positions.Count);
         Assert.Equal(Explorations, await PlaceRowsAsync(database));

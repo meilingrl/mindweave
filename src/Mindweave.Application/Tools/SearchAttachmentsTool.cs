@@ -14,8 +14,9 @@ namespace Mindweave.Application.Tools;
 /// 检索附件 (requirements §10.4.4, architecture §15.6 <c>search_attachments</c>): keyword search over the chunks of the
 /// resources in scope (attachments and earlier tool results of the conversation's frozen chain), or reading one part of one
 /// of them. A search returns short excerpts with each part's handle; reading returns that part's whole text. With a model for
-/// search by meaning (requirements §10.11.3, item 7) the chunks are also searched by meaning, and the two rankings are merged
-/// by rank; the step details say so, or say that search by meaning was not available.
+/// search by meaning (requirements §10.11.3, item 7) the attachments' chunks are also searched by meaning (the index holds no
+/// tool results, item 3), and the two rankings are merged by rank; the step details say so, or say that search by meaning was
+/// not available.
 /// </summary>
 public sealed partial class SearchAttachmentsTool(IResourceStore resources, MeaningSearch.MeaningSearchService meaning) : ITool
 {
@@ -172,16 +173,18 @@ public sealed partial class SearchAttachmentsTool(IResourceStore resources, Mean
             }
         }
 
-        // Merged by rank with the chunks closest in meaning (requirements §10.11.3, item 5).
-        List<(ResourceId Resource, int Ordinal)> byVector = [.. byMeaning.Hits
-            .Select(h => ResourceId.TryParse(h.Owner, out var id) ? (id, h.Part) : (default(ResourceId?), h.Part))
-            .Where(h => h.Item1 is not null)
-            .Select(h => (h.Item1!.Value, h.Part))];
-        var picks = MeaningSearch.RankFusion.Merge(byKeyword, byVector).Take(MaxHits).ToList();
+        // Merged by rank with the chunks closest in meaning (requirements §10.11.3, item 5); a chunk clearly closer in meaning comes first.
+        List<((ResourceId Resource, int Ordinal) Chunk, double Score)> byVector = [.. byMeaning.Hits
+            .Where(h => ResourceId.TryParse(h.Owner, out _))
+            .Select(h => ((ResourceId.Parse(h.Owner), h.Part), h.Score))];
+        var picks = MeaningSearch.RankFusion.Lead(
+                MeaningSearch.RankFusion.Merge(byKeyword, [.. byVector.Select(v => v.Chunk)]), byVector, c => byMeaning.WasCompared(EmbeddedKind.Chunk, c.Resource.ToString(), c.Ordinal))
+            .Take(MaxHits)
+            .ToList();
 
         var ids = picks.Select(p => p.Resource).Distinct().ToList();
         var chunks = await resources.GetChunksAsync(ids, cancellationToken).ConfigureAwait(false);
-        var terms = ToolArguments.Terms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var body = new StringBuilder().Append(T(
             $"Searching for \"{query}\" found {Plural(picks.Count, "excerpt", "excerpts")} (read a part's full text with resource and part; when relying on an excerpt, write its number):\n",
             string.Create(CultureInfo.InvariantCulture, $"检索“{query}”找到 {picks.Count} 段（可用 resource 与 part 读取某一部分的全文；依据某段时写它的编号）：\n")));

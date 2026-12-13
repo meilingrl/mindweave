@@ -5,6 +5,9 @@
              xmlns:d="using:Mindweave.Desktop"
              x:Class="Mindweave.Desktop.Views.EraseView"
              x:DataType="vm:EraseViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Erasing deleted content for good (requirements §10.8, design diagnostics-and-upkeep.md §2.4): the three steps, the
        backups the third deletes, what it does not reach, and that it cannot be undone. 彻底清除 in the danger colour, 取消
        the default and the primary, as for deleting backups. Never taller than the window: the list scrolls. -->
@@ -66,7 +69,8 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ErasableCopyRowViewModel">
-                  <Grid ColumnSpacing="10" ToolTip.Tip="{Binding Hint}">
+                  <!-- A copy holding the data from before a restore says under its badge that it may be the only copy. -->
+                  <Grid ColumnSpacing="10" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding Hint}">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="EraseTime" />
                       <ColumnDefinition Width="*" />
@@ -78,6 +82,8 @@
                       <TextBlock Text="{Binding Badge}" TextWrapping="Wrap" />
                     </Border>
                     <TextBlock Grid.Column="2" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SizeText}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Name="EraseCopyWarning" Classes="warning" FontSize="12" Margin="0,3,0,0"
+                               Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

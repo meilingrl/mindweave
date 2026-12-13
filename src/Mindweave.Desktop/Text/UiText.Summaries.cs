@@ -208,32 +208,27 @@ public static partial class UiText
     }
 
     /// <summary>
-    /// The branches a version covers (§10.10.6): "含 3 个分支（1 个按总结或回顾读入，1 个已删除）".
+    /// The branches a version covers (§10.10.6): "含 3 个分支（1 个按总结或回顾读入，1 个已删除）", in the words an exported
+    /// file's source note uses too (<see cref="SummaryCoverageWords"/>).
     /// </summary>
     public static string CoveredBranches(IReadOnlyList<SummaryCoveredBranch> branches)
     {
         ArgumentNullException.ThrowIfNull(branches);
-        var shortened = branches.Count(b => b.Shortened);
-        var deleted = branches.Count(b => b.Deleted);
-        var parts = new List<string>();
-        if (shortened > 0)
-        {
-            parts.Add(T(string.Format(Culture, "{0} read as its summary or recap", shortened), string.Format(CultureInfo.CurrentCulture, "{0} 个按总结或回顾读入", shortened)));
-        }
-
-        if (deleted > 0)
-        {
-            parts.Add(T(string.Format(Culture, "{0} since deleted", deleted), string.Format(CultureInfo.CurrentCulture, "{0} 个已删除", deleted)));
-        }
-
-        var detail = parts.Count == 0 ? string.Empty : T(" (" + string.Join(", ", parts) + ")", "（" + string.Join("，", parts) + "）");
-        return T(
-            string.Format(Culture, branches.Count == 1 ? "with {0} branch{1}" : "with {0} branches{1}", branches.Count, detail),
-            string.Format(CultureInfo.CurrentCulture, "含 {0} 个分支{1}", branches.Count, detail));
+        return SummaryCoverageWords.CoveredBranches(branches.Count, branches.Count(b => b.Shortened), branches.Count(b => b.Deleted));
     }
 
-    /// <summary>The conversation was too long for the summary request: its earlier part was read as context summaries.</summary>
-    public static string SummaryFromContextSummaries => T("Earlier messages read as compressed summaries", "较早的对话按压缩摘要读入");
+    /// <summary>
+    /// The conversation was too long for the summary request: its earlier part was read as context summaries. The words of
+    /// an exported file's source note (<see cref="SummaryCoverageWords"/>); the label has always started them with a capital in English.
+    /// </summary>
+    public static string SummaryFromContextSummaries
+    {
+        get
+        {
+            var words = SummaryCoverageWords.FromContextSummaries;
+            return char.ToUpper(words[0], Culture) + words[1..];
+        }
+    }
 
     public static string VersionLabel(SummaryVersion version, bool isCurrent, bool isCandidate)
     {

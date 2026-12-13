@@ -100,6 +100,7 @@ public static class ContextPlanner
         ArgumentNullException.ThrowIfNull(knownSummaryTokens);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(phrases);
+        (ancestors, own) = BranchContext.Carry(ancestors, own);
         var items = BranchContext.Assemble(ancestors, own, phrases);
         var cost = items.ToDictionary(i => i, i => TokenEstimator.Message(i.Text));
         var layer = new ResourceLayer(items, resources, phrases);

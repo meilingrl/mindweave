@@ -31,6 +31,12 @@ public enum ModelSettingsProblem
 
     /// <summary>The connection or model being edited was removed meanwhile.</summary>
     MissingConnection,
+
+    /// <summary>
+    /// The model chosen for search by meaning is at a service elsewhere that no statement the user confirmed named
+    /// (requirements §10.11.3, item 2): its connection moved after the choice was shown (health check P8-3).
+    /// </summary>
+    MeaningSearchUnstated,
 }
 
 /// <param name="ContextWindowTokens">The model's context capacity as the user declared it; null when unknown (a default applies).</param>
@@ -63,6 +69,13 @@ public sealed record ModelSettingsInput(
     /// its kind, so no role ever points at a model of the wrong kind.
     /// </summary>
     public ModelKind Kind { get; init; } = ModelKind.Chat;
+
+    /// <summary>
+    /// The address whose statement (requirements §10.11.3, item 2) the user confirmed for this save. A save that moves the
+    /// connection of the model for search by meaning to another service elsewhere turns the setting off, unless this is that
+    /// service: the statement made when the model was chosen named the old address, or none (health check P8-3).
+    /// </summary>
+    public string? MeaningSearchStatedFor { get; init; }
 
     /// <summary>
     /// The smallest context window a chat model is saved with (owner's decision 2026-12-06, set at 4,096 on 2026-12-07):
@@ -105,11 +118,28 @@ public static class ServiceAddress
     /// </summary>
     public static bool IsOnThisMachine(string? baseUrl) =>
         Uri.TryCreate((baseUrl ?? string.Empty).Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback;
+
+    /// <summary>
+    /// Moving a connection from <paramref name="savedBaseUrl"/> to <paramref name="baseUrl"/> sends what went to it to another
+    /// service, not on this machine: one that a statement made for the saved address did not name.
+    /// </summary>
+    public static bool MovesElsewhere(string? savedBaseUrl, string? baseUrl) =>
+        !SameService(savedBaseUrl, baseUrl) && !IsOnThisMachine(baseUrl);
 }
 
-/// <summary>What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.</summary>
-public sealed record KeyRemoval(bool Removed, int RequestsUsingKey);
+/// <summary>
+/// What removing the model key did: removed, or not, because this many requests use it and the user was not asked yet.
+/// <paramref name="KeyLeft"/>: removed, but the system's key store did not delete the item (locked, or no answer); it is
+/// retired for a later cleanup (D2 §2.6).
+/// </summary>
+public sealed record KeyRemoval(bool Removed, int RequestsUsingKey, bool KeyLeft = false);
 
+/// <summary>
+/// What a save wrote, and whether it turned search by meaning off: the model chosen for it went with its connection to a
+/// service elsewhere that no statement the user confirmed named (health check P8-3). Decided where the setting is read, under
+/// the gate, so a choice made while the save waited counts.
+/// </summary>
+public sealed record ModelSave(ModelSettings Saved, bool MeaningSearchTurnedOff);
 
 /// <summary>The outcome of 测试连接; a failure carries its details (D2 §2.1): time, model, status, request ID, duration and text.</summary>
 public sealed record ConnectionTestResult(
@@ -152,7 +182,8 @@ public enum ConnectionRemovalOutcome
 }
 
 /// <summary>What removing a connection or a model did, and how many requests use the key when that is why not.</summary>
-public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int RequestsUsingKey = 0);
+/// <param name="KeyLeft">Removed, but the system's key store did not delete the connection's key; it is retired for a later cleanup.</param>
+public sealed record ConnectionRemoval(ConnectionRemovalOutcome Outcome, int RequestsUsingKey = 0, bool KeyLeft = false);
 
 /// <summary>
 /// The saved connections and their models, and which of them is the current model (requirements §10.11.2; architecture
@@ -178,8 +209,14 @@ public sealed partial class ModelSettingsService(
     Conversations.GenerationCoordinator generation,
     Diagnostics.KnownSecrets secrets,
     ModelSettingsOptions options,
-    ILogger<ModelSettingsService> logger) : IModelSettings
+    ILogger<ModelSettingsService> logger) : IModelSettings, IDisposable
 {
+    /// <summary>
+    /// The role of the model for search by meaning and the address of its connection change one at a time: a choice and the
+    /// part of a save that writes the address never interleave, so each sees where the other left the model (health check P8-3).
+    /// </summary>
+    private readonly SemaphoreSlim _meaningSearchGate = new(1, 1);
+
     public event EventHandler? Changed;
 
     public Task<ModelSettings?> GetAsync(CancellationToken cancellationToken) => store.GetActiveAsync(cancellationToken);
@@ -238,23 +275,44 @@ public sealed partial class ModelSettingsService(
 
     /// <summary>Chooses the model for background work, or null for "the same as the current model". Only a chat model can be it.</summary>
     public Task SetBackgroundAsync(string? modelConfigId, CancellationToken cancellationToken) =>
-        SetRoleAsync(ModelRole.Background, ModelKind.Chat, modelConfigId, cancellationToken);
+        SetRoleAsync(ModelRole.Background, ModelKind.Chat, modelConfigId, statedFor: null, cancellationToken);
 
     /// <summary>The model for search by meaning (requirements §10.11.3); null means none, and search is by keyword only.</summary>
     public Task<ModelSettings?> GetEmbeddingAsync(CancellationToken cancellationToken) => store.GetRoleAsync(ModelRole.Embedding, cancellationToken);
 
-    /// <summary>Chooses the model for search by meaning, or none (null). Only an embedding model can be it.</summary>
+    /// <summary>Chooses the model for search by meaning, or none (null), with no statement made: only a model on this computer.</summary>
     public Task SetEmbeddingAsync(string? modelConfigId, CancellationToken cancellationToken) =>
-        SetRoleAsync(ModelRole.Embedding, ModelKind.Embedding, modelConfigId, cancellationToken);
+        SetEmbeddingAsync(modelConfigId, statedFor: null, cancellationToken);
 
-    private async Task SetRoleAsync(ModelRole role, ModelKind kind, string? modelConfigId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Chooses the model for search by meaning, or none (null). Only an embedding model can be it. One at a service elsewhere
+    /// needs the user's yes to the statement for its address (<paramref name="statedFor"/>, requirements §10.11.3, item 2):
+    /// a choice made from a list that showed the model at another address, before a save moved its connection, is refused
+    /// (health check P8-3).
+    /// </summary>
+    public Task SetEmbeddingAsync(string? modelConfigId, string? statedFor, CancellationToken cancellationToken) =>
+        SetRoleAsync(ModelRole.Embedding, ModelKind.Embedding, modelConfigId, statedFor, cancellationToken);
+
+    private async Task SetRoleAsync(ModelRole role, ModelKind kind, string? modelConfigId, string? statedFor, CancellationToken cancellationToken)
     {
-        if (modelConfigId is not null && (await store.ListAsync(cancellationToken).ConfigureAwait(false)).All(m => m.ModelConfigId != modelConfigId || m.Kind != kind))
+        await _meaningSearchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+            var model = modelConfigId is null ? null
+                : (await store.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(m => m.ModelConfigId == modelConfigId && m.Kind == kind)
+                  ?? throw new ModelSettingsException(ModelSettingsProblem.MissingModel);
+            if (role == ModelRole.Embedding && model is not null && ServiceAddress.MovesElsewhere(statedFor, model.BaseUrl))
+            {
+                throw new ModelSettingsException(ModelSettingsProblem.MeaningSearchUnstated);
+            }
+
+            await store.SetRoleAsync(role, modelConfigId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _meaningSearchGate.Release();
         }
 
-        await store.SetRoleAsync(role, modelConfigId, cancellationToken).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
     }
 
@@ -299,7 +357,7 @@ public sealed partial class ModelSettingsService(
     /// Saves one model and the fields of its connection (<paramref name="target"/>). The first model saved, or any model
     /// saved while none is current, becomes the current model; otherwise the current model stays.
     /// </summary>
-    public async Task<ModelSettings> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken)
+    public async Task<ModelSave> SaveAsync(ModelSettingsInput input, ModelTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(target);
@@ -350,14 +408,13 @@ public sealed partial class ModelSettingsService(
 
         // A saved key belongs to the service it was saved for: another host needs its own key.
         var credentialRef = connection is not null && ServiceAddress.SameService(connection.BaseUrl, baseUrl) ? connection.CredentialRef : null;
-        string? replaced = null;
 
+        string? written = null;
         if (!string.IsNullOrWhiteSpace(input.NewApiKey))
         {
             var newRef = $"{connectionId}/{Guid.CreateVersion7():D}";
             await credentials.WriteAsync(newRef, input.NewApiKey.Trim(), cancellationToken).ConfigureAwait(false);
-            replaced = connection?.CredentialRef;
-            credentialRef = newRef;
+            credentialRef = written = newRef;
         }
 
         // A server on this machine needs no key (requirements §10.11.2, item 5): it is saved with an empty reference.
@@ -391,7 +448,29 @@ public sealed partial class ModelSettingsService(
             CacheLifetime = input.CacheLifetime,
             Kind = existing?.Kind ?? input.Kind,
         };
-        await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+
+        bool turnedOff;
+        try
+        {
+            // The address is a column of the connection, so this write moves every model of it.
+            turnedOff = await WriteMovingMeaningSearchAsync(saved, input.MeaningSearchStatedFor, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (written is not null)
+        {
+            // Not stored, so nothing names the key just written and no cleanup or sweep would ever delete it (health check P3-2).
+            await retired.DeleteUnstoredAsync(written).ConfigureAwait(false);
+            throw;
+        }
+
+        // The connection's key, when the save no longer names it: replaced by a typed key, or dropped for another service that
+        // needs none (a server on this machine). It is deleted at the cleanup below, or when the last task using it ends. No
+        // start-up sweep would delete it, since none may have seen it referred to (health check P3-2). The key is the
+        // connection's, so the write above already dropped it for every model of the connection: it is retired here, before the
+        // other models are written, and neither a failure there nor a cancellation skips it.
+        foreach (var replaced in siblings.Select(m => m.CredentialRef).Where(r => r.Length > 0 && r != credentialRef).Distinct(StringComparer.Ordinal))
+        {
+            await retired.RetireAsync(replaced).ConfigureAwait(false);
+        }
 
         // The connection's other models share its name, address and key: they are written with it.
         foreach (var sibling in siblings.Where(m => m.ModelConfigId != saved.ModelConfigId)
@@ -401,21 +480,50 @@ public sealed partial class ModelSettingsService(
                 .ConfigureAwait(false);
         }
 
-        if (!string.IsNullOrEmpty(replaced) && replaced != credentialRef)
-        {
-            await retired.RetireAsync(replaced, cancellationToken).ConfigureAwait(false);
-        }
-
         Notify.All(Changed, this, logger);
         await retired.CleanUpAsync(cancellationToken).ConfigureAwait(false);
-        return saved;
+        return new ModelSave(saved, turnedOff);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="saved"/> with its connection. The model for search by meaning goes where its connection goes,
+    /// whichever of its models is saved. Before text goes to a service elsewhere, Settings state it (requirements §10.11.3,
+    /// item 2); unless the user confirmed that statement for the new address (<paramref name="statedFor"/>), the setting is
+    /// turned off (health check P8-3). The setting is read here, after the key store has answered (which may take long), and
+    /// no choice comes between that read and the write. Returns whether it turned the setting off.
+    /// </summary>
+    private async Task<bool> WriteMovingMeaningSearchAsync(ModelSettings saved, string? statedFor, CancellationToken cancellationToken)
+    {
+        await _meaningSearchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var turnedOff = false;
+            if (await store.GetRoleAsync(ModelRole.Embedding, cancellationToken).ConfigureAwait(false) is { } embedding
+                && embedding.ConnectionId == saved.ConnectionId
+                && ServiceAddress.MovesElsewhere(embedding.BaseUrl, saved.BaseUrl)
+                && !ServiceAddress.SameService(statedFor, saved.BaseUrl))
+            {
+                // Off before the address is written, so no pass of the index reads the new address with the setting still on.
+                // A save that fails after this leaves it off, which sends nothing.
+                await store.SetRoleAsync(ModelRole.Embedding, null, cancellationToken).ConfigureAwait(false);
+                var host = Host(saved.BaseUrl);
+                LogMeaningSearchTurnedOff(logger, host);
+                turnedOff = true;
+            }
+
+            await store.SaveAsync(saved, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            return turnedOff;
+        }
+        finally
+        {
+            _meaningSearchGate.Release();
+        }
     }
 
     /// <summary>
     /// Removes a connection with its models and its key (requirements §10.11.2, item 9). It is refused while it holds the
     /// current model and another model is saved: that one is chosen first. While requests use its key nothing happens unless
-    /// <paramref name="stopRequests"/>, as with removing the key. A locked key store throws
-    /// <see cref="CredentialUnavailableException"/> before anything is deleted.
+    /// <paramref name="stopRequests"/>, as with removing the key. The key goes as with removing the key.
     /// </summary>
     public async Task<ConnectionRemoval> RemoveConnectionAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
@@ -434,31 +542,22 @@ public sealed partial class ModelSettingsService(
         }
 
         var reference = models[0].CredentialRef;
-        if (reference.Length > 0)
+        if (reference.Length > 0 && generation.CountUsing(reference) is var count && count > 0)
         {
-            if (generation.CountUsing(reference) is var count && count > 0)
+            if (!stopRequests)
             {
-                if (!stopRequests)
-                {
-                    return new ConnectionRemoval(ConnectionRemovalOutcome.KeyInUse, count);
-                }
-
-                await generation.StopUsingAsync(reference).ConfigureAwait(false);
+                return new ConnectionRemoval(ConnectionRemovalOutcome.KeyInUse, count);
             }
 
-            await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
+            await generation.StopUsingAsync(reference).ConfigureAwait(false);
         }
 
+        // Nothing names the key once the connection is gone, and only then is the key deleted (see RemoveKeyAsync).
         await store.DeleteConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
-        if (reference.Length > 0)
-        {
-            // A task accepted between the stop and the delete still names it; when it ends it finds no key and says so.
-            await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
-        }
-
+        var left = await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         LogConnectionRemoved(logger, models.Count);
         Notify.All(Changed, this, logger);
-        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed);
+        return new ConnectionRemoval(ConnectionRemovalOutcome.Removed, KeyLeft: left);
     }
 
     /// <summary>
@@ -512,9 +611,10 @@ public sealed partial class ModelSettingsService(
 
     /// <summary>
     /// Removes a connection's saved key (D2 §2.3). While requests use it nothing happens unless <paramref name="stopRequests"/>:
-    /// they are counted for the user to decide. Otherwise those requests are stopped, the item is deleted from the system's
-    /// key store, and only then are the connection's models marked as without a key: a store that is locked or does not
-    /// answer throws <see cref="CredentialUnavailableException"/> and leaves the key and the settings as they were.
+    /// they are counted for the user to decide. Otherwise those requests are stopped, the connection stops naming the key, and
+    /// only then is the item deleted from the system's key store, as for the web search key and an MCP server's secrets. A key
+    /// store that is locked or does not answer leaves the item retired, and the next cleanup deletes it (D2 §2.6); the
+    /// removal then says so (<see cref="KeyRemoval.KeyLeft"/>).
     /// </summary>
     public async Task<KeyRemoval> RemoveKeyAsync(string connectionId, bool stopRequests, CancellationToken cancellationToken)
     {
@@ -534,17 +634,14 @@ public sealed partial class ModelSettingsService(
             await generation.StopUsingAsync(reference).ConfigureAwait(false);
         }
 
-        await credentials.DeleteAsync(reference, cancellationToken).ConfigureAwait(false);
-        foreach (var model in models)
-        {
-            await store.SaveAsync(model with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        }
-
-        // A task accepted between the stop and the delete still names the reference; when it ends it finds no key and says
-        // so. Retired, the reference is deleted again then: harmless, as the item is gone.
-        await retired.RetireAsync(reference, cancellationToken).ConfigureAwait(false);
+        // The settings stop naming the key before it is deleted: a delete the key store finishes after the wait (a keychain
+        // prompt answered late) then cannot leave a connection naming a key that is gone. The key is a column of the
+        // connection, so this write drops it for every model of it. A task accepted between the stop and the write still names
+        // the reference; when it ends it finds no key and says so.
+        await store.SaveAsync(models[0] with { CredentialRef = string.Empty }, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        var left = await retired.DeleteDroppedAsync(reference).ConfigureAwait(false);
         Notify.All(Changed, this, logger);
-        return new KeyRemoval(Removed: true, RequestsUsingKey: 0);
+        return new KeyRemoval(Removed: true, RequestsUsingKey: 0, KeyLeft: left);
     }
 
     /// <summary>Lists models for the current model's connection; see the overload with a connection.</summary>
@@ -681,6 +778,8 @@ public sealed partial class ModelSettingsService(
             new(false, kind, detail, new Diagnostics.FailureDetails(started, name, status, requestId, clock.UtcNow - started, Diagnostics.Redaction.Scrub(detail)));
     }
 
+    public void Dispose() => _meaningSearchGate.Dispose();
+
     /// <summary>Only the host of a service address goes into the log.</summary>
     private static string Host(string normalizedBaseUrl) =>
         Uri.TryCreate(normalizedBaseUrl, UriKind.Absolute, out var uri) ? uri.Authority : "?";
@@ -724,6 +823,9 @@ public sealed partial class ModelSettingsService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A model connection was removed, with {Models} models")]
     private static partial void LogConnectionRemoved(ILogger logger, int models);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Search by meaning was turned off: its model's connection moved to {Host}, which no confirmed statement named")]
+    private static partial void LogMeaningSearchTurnedOff(ILogger logger, string host);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection test to {Host}, model {Model}: {Outcome}, status {Status}, {Milliseconds} ms")]
     private static partial void LogTested(ILogger logger, string host, string model, string outcome, int? status, long milliseconds);

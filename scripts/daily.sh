@@ -133,7 +133,8 @@ backup_db() {
   same_volume_warning
 }
 
-# Publishes an exact commit (git archive, so no uncommitted or untracked files) stamped with the daily channel.
+# Publishes an exact commit (git archive, so no uncommitted or untracked files) stamped with the daily channel, and
+# with MindweaveScriptKeepsCopies, so the Erase all data dialog names the copies this script keeps.
 build_release() {
   local sha="$1" out="$2" channel="${3:-$CHANNEL}" src
   # Physical path: /var and /tmp are symlinks on macOS, and the build mixes both spellings otherwise.
@@ -141,7 +142,7 @@ build_release() {
   git -C "$ROOT" archive "$sha" | tar -x -C "$src"
   note "building $(git -C "$ROOT" log -1 --format='%h %s' "$sha") for $RID ..."
   if ! dotnet publish "$src/src/Mindweave.Desktop" -c Release -r "$RID" --self-contained \
-      -p:MindweaveChannel="$channel" -p:SourceRevisionId="$(git -C "$ROOT" rev-parse "$sha")" \
+      -p:MindweaveChannel="$channel" -p:MindweaveScriptKeepsCopies=true -p:SourceRevisionId="$(git -C "$ROOT" rev-parse "$sha")" \
       -p:MindweaveCommitDate="$(git -C "$ROOT" log -1 --format=%cs "$sha")" -o "$out" -nologo -v quiet >"$src/publish.log" 2>&1; then
     tail -30 "$src/publish.log" >&2
     die "build failed (log: $src/publish.log)"

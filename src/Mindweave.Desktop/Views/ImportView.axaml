@@ -6,6 +6,9 @@
              xmlns:sys="using:System"
              x:Class="Mindweave.Desktop.Views.ImportView"
              x:DataType="vm:ImportViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- The import dialog (docs/design/sharing-import.md §5): the share, where it goes, what will happen; or why it is refused. -->
   <!-- Never taller than the window: what does not fit scrolls, and the buttons and a problem stay in sight. -->
   <Border Classes="dialog wide" Margin="24">

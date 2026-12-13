@@ -354,8 +354,8 @@ public class ExitSavingTests
         await writer.Started.Task;
 
         window.Close();
-        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
-        await export.WaitAsync(TestWaits.Seconds(5), TestContext.Current.CancellationToken);
+        await app.Root.Exit.Running.WithinAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
+        await export.WithinAsync(TestWaits.Seconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, app.Shell.ExitRequests);
         Assert.Equal(0, writer.Writes);
@@ -381,7 +381,7 @@ public class ExitSavingTests
         await writer.Started.Task;
 
         window.Close();
-        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
+        await app.Root.Exit.Running.WithinAsync(TestWaits.Seconds(10), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, app.Shell.ExitRequests);
         writer.Release.SetResult();

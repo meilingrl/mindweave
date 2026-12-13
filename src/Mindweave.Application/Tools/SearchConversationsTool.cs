@@ -78,7 +78,7 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
     {
         ArgumentNullException.ThrowIfNull(scope);
         var query = ToolArguments.Text(arguments, "query") ?? throw new ToolInputException(T("Give search terms in query.", "请给出检索词 query。"));
-        var terms = SearchTerms.QueryTerms(query);
+        var terms = SearchTerms.SubstringTerms(query);
         var known = await InContextAsync(scope.Conversation, cancellationToken).ConfigureAwait(false);
         var knownIds = known.Select(m => m.ToString()).ToHashSet(StringComparer.Ordinal);
 
@@ -94,7 +94,10 @@ public sealed class SearchConversationsTool(IPassageStore passages, IConversatio
         }
 
         var keywordIds = byKeyword.Select(m => m.ToString()).ToList();
-        var merged = RankFusion.Merge(keywordIds, [.. parts.Keys]).Take(MaxHits * 2).ToList();
+        var merged = RankFusion.Lead(
+                RankFusion.Merge(keywordIds, [.. parts.Keys]), [.. found.Hits.Select(h => (h.Owner, h.Score))], id => found.WasCompared(EmbeddedKind.Message, id))
+            .Take(MaxHits * 2)
+            .ToList();
         var texts = await passages.MessagesAsync([.. merged.Select(MessageId.Parse)], cancellationToken).ConfigureAwait(false);
         var keywordHits = keywordIds.ToHashSet(StringComparer.Ordinal);
         var shown = merged

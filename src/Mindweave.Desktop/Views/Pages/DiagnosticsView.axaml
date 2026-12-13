@@ -5,6 +5,10 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              x:Class="Mindweave.Desktop.Views.Pages.DiagnosticsView"
              x:DataType="vm:DiagnosticsViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+  </UserControl.Styles>
   <!-- 设置 › 诊断 (D2 §2.2): recent requests, failures only at first, each opening in place into the failure block; the log;
        the diagnostic package. The width and cards of 数据与存储. -->
   <ScrollViewer Classes="autohide" HorizontalScrollBarVisibility="Disabled">

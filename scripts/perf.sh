@@ -28,11 +28,15 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # One run of every case into $1; fails when a case is past its class or a test fails.
+# DOTNET_TC_CallCountingDelayMs=0: the runtime optimizes a method after 30 calls at once, instead of waiting until no new
+# code has been compiled for 100 ms. A case that keeps compiling new code (opening a page builds new views) otherwise
+# measures unoptimized code, unless a test that ran before it in the same process, in xUnit's random order, happened to
+# use the same code: the workspace cases took 1.5 to 3 times longer in one run than in the next (perf-wide-20261213).
 measure() {
   local results="$1" failed=0 project
   : > "$results"
   for project in Mindweave.Infrastructure.Tests Mindweave.Desktop.Tests; do
-    MINDWEAVE_PERF=1 MINDWEAVE_PERF_RESULTS="$results" dotnet test "$ROOT/tests/$project" -c Release \
+    DOTNET_TC_CallCountingDelayMs=0 MINDWEAVE_PERF=1 MINDWEAVE_PERF_RESULTS="$results" dotnet test "$ROOT/tests/$project" -c Release \
       --filter "Category=Performance" --logger "console;verbosity=detailed" \
       -- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1 || failed=1
   done

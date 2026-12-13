@@ -144,6 +144,8 @@ How an open question ends (writer's call, no objection from the owner):
 - the user marks it “不感兴趣” (not interested): it is removed and remembered;
 - the conversation gets a newer recap: that recap's questions replace the old ones.
 
+A question typed by hand in its conversation, rather than sent from the list, ends none of these ways, and a recap is not always replaced. So while the conversation has a complete answer that stands newer than its recap (the recap is older, as the details already say), its questions stay listed, each with the note “之后可能已经回答过” (may have been answered since): on the new exploration page, on the branch entry (R3) and in the network's details. Nothing guesses which was answered, and the dot keeps its mark, since the questions are still open (owner, 2026-12-11, question 20 (b); requirements v0.66 §10.10.3). "Older" is the store's own test, the one behind the details' line, read with each open question.
+
 Considered: a short open line leaving the dot (the owner: it would look ugly); a soft halo behind the dot (the writer's recommendation; no shape reused); each open question as a light dot of its own (more dots, room in the layout, and too close to recommended nodes); details only (the edge is invisible until a click).
 
 ### R6 Answers that build on the user's own material (2026-11-25)
@@ -177,15 +179,15 @@ Considered: dots with a summary only, as §10.2 is written (usable only where th
 - “总结” (Summarize) gets a second scope: the conversation alone, as today, or the conversation with all its branches. On a root conversation this is a summary of the whole exploration.
 - The result is the summary of that conversation's dot: the same summary node, ring, versions, candidates and read state. No new kind of node, and nothing new is drawn.
 - A version records that it covers branches, and up to where in each. This is a migration.
-- “有后续” (later content) then also reacts to finished answers in any covered branch, and to a branch created after the summary.
+- “有后续” (later content) then also reacts to finished answers that stand in any covered branch, and to a branch created after the summary.
 - When the exploration does not fit the model's context, branches that have a summary or a recap go in as that text and the rest in full. The summary states which branches it took in shortened form.
 - A summary with branches of an archived conversation follows the existing rule (D-021).
 - Writer's calls (2026-12-06, increment 5):
   - **Which branches.** Every branch below the conversation at any depth that is not hidden by an archive. Each is fixed at its last finished message when the summary starts; a branch with no finished answer yet goes in as "no answer yet". While an answer in any of them is still being written, “连同分支” is refused until it finishes or is stopped.
-  - **The request.** The conversation's own messages as for a summary of it alone, then one last message listing the branches in order (parent before child), each with its name, where it hangs and the passage it left from, then its questions and answers. Nothing in this scope is read as context summaries: the conversation and its branches go in whole or as the short texts below.
+  - **The request.** The conversation's own messages as for a summary of it alone, then one last message listing the branches in order (parent before child), each with its name, where it hangs and the whole passage it left from, then its questions and answers. The passage goes whole because the answer it is from may not be in the request: an attempt regenerated since, or a parent branch given as its short text. The messages are those the branch itself sends: each question with the latest attempt at answering it that has text, however it ended (D-051), never two attempts. Each message is written as the conversation's own are: a question with its quotes and notes, its attachments named with their digest or opening (§10.4.3), an answer with its sources list, and one that did not complete marked as cut off; a question of quotes or attachments alone is a question like any other. Nothing in this scope is read as context summaries: the conversation and its branches go in whole or as the short texts below.
   - **Shortening.** When it does not fit, branches go in as their short text one at a time, the one that saves most first, until it fits: a branch's own summary, or else its recap's key points, with its messages after what that text covers. The model is asked to name, at the end, the branches it read in short form. If it still does not fit, “总结” is refused, saying how many branches have neither a summary nor a recap.
   - **The look.** On a conversation with a branch that is not archived, “总结” opens a menu: “只总结这个会话” and “连同全部分支一起总结”. Without such a branch it summarizes at once, as before. The sidebar row menu adds “连同分支一起总结” on a row with branches. A version's coverage line adds “含 N 个分支”, with how many were read in short form and how many have since been deleted.
-  - **Later content.** “有后续” on such a version: any finished message in a covered branch after its fixed range, and any visible branch created under the conversation or a covered branch after the summary. The note under the title says the newer content may be in a branch.
+  - **Later content.** “有后续” on such a version: any finished message that stands in a covered branch after its fixed range (a question taken back and its attempts do not, requirements §7.1), and any visible branch created under the conversation or a covered branch after the summary. The note under the title says the newer content may be in a branch.
   - **Kept and carried.** A deleted branch stays named in the coverage as deleted. An edit of a version keeps its coverage. A device backup carries the coverage; a shared page does not, so a received summary covers its conversation alone.
 
 Considered: any selection of conversations (a summary that belongs to no dot needs a new kind of node and a place in the settled picture); no joint summary.
@@ -237,7 +239,7 @@ Writer's calls (agreed with the draft, 2026-11-26):
 | No model connected, or the credential is invalid | No recap is written and nothing is shown about it; the places of return look as they do today |
 | The recap request fails or returns something unusable | Nothing is saved; the conversation is tried again at a later check, within the daily cap |
 | The model finds nothing left open | The recap has key points only; the dot gets no dashed ring |
-| The conversation gets new answers after its recap | The recap stays, marked in the details as older than the conversation; a new one replaces it after the next rest |
+| The conversation gets new answers after its recap | The recap stays, marked in the details as older than the conversation; its open questions stay listed in all three places with the note “之后可能已经回答过” (may have been answered since); a new one replaces it after the next rest |
 | A conversation is opened while its recap is being written | The request finishes; the recap is saved only if the conversation still has no newer answer |
 | Recaps are switched off in Settings | No new recap is written; existing ones stay and still show |
 | A long absence, or the first run over old data | At most 3 recaps per check and 10 per day, the highest count of actions first; the rest follow on later days |

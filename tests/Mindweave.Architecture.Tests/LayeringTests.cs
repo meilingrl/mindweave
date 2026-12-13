@@ -34,7 +34,7 @@ public class LayeringTests
         // Architecture §15.14, decision M1: Core and Application see only IMcpConnector and their own types.
         Assert.DoesNotContain(References(Core).Concat(References(Application)), n => n.StartsWith("ModelContextProtocol", StringComparison.Ordinal));
         Assert.Contains(References(Infrastructure), n => n == "ModelContextProtocol.Core");
-        var desktop = Path.Combine(RepositoryRoot(), "src", "Mindweave.Desktop");
+        var desktop = Path.Combine(Repository.Root(), "src", "Mindweave.Desktop");
         Assert.DoesNotContain(
             Directory.EnumerateFiles(desktop, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)),
             f => File.ReadAllText(f).Contains("using ModelContextProtocol", StringComparison.Ordinal));
@@ -90,15 +90,4 @@ public class LayeringTests
 
     private static bool IsRuntime(string name) =>
         name is "System.Runtime" or "netstandard" or "mscorlib" || name.StartsWith("System.", StringComparison.Ordinal);
-
-    internal static string RepositoryRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Mindweave.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-    }
 }

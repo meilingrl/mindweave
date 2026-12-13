@@ -12,10 +12,10 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>
 /// Trial helper for “延伸” (Extend, requirements §10.10.5), for the owner to judge the look: a dot with a recap and no
 /// summary before 延伸, while it runs, after it with the three directions beside the dot, one of them selected, and a dot
-/// with neither summary nor recap (which offers no 延伸, the design's default). Light and dark. Returns at once unless
-/// <c>MINDWEAVE_SCREENSHOT_DIR</c> is set.
+/// with neither summary nor recap (which offers no 延伸, the design's default). Light and dark. Skipped unless
+/// <c>MINDWEAVE_SCREENSHOT_DIR</c> is set (<c>--filter Category=Gallery</c>).
 /// </summary>
-[Trait("Category", "Trial")]
+[Trait("Category", "Gallery")]
 public class ExtendShots
 {
     public static TheoryData<string> Themes => new() { "Light", "Dark" };
@@ -24,10 +24,7 @@ public class ExtendShots
     [MemberData(nameof(Themes))]
     public async Task Render_extend_before_during_and_after(string theme)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")), "Set MINDWEAVE_SCREENSHOT_DIR to render these shots.");
 
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1280, 820, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);

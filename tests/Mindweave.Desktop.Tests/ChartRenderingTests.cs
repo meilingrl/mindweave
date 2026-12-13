@@ -148,6 +148,27 @@ public class ChartRenderingTests
         }
     }
 
+    /// <summary>Requirements §10.4.7 rule 5, acceptance 11.9.10: relations, not pixels, so fonts may differ.</summary>
+    [AvaloniaFact]
+    public async Task A_chart_wider_than_the_answer_scrolls_sideways_inside_it_and_the_page_keeps_its_width()
+    {
+        await using var app = DesktopHarness.Create();
+        var wide = "flowchart LR\n" + string.Join('\n', Enumerable.Range(1, 19).Select(i => $"    N{i}[第{i}步] --> N{i + 1}[第{i + 1}步]"));
+        var window = await OpenAnswerAsync(app, "开头。\n\n" + Fence(wide) + "\n\n结尾。");
+        var chart = window.GetVisualDescendants().OfType<ChartView>().Single();
+        Assert.True(chart.ShowsChart);
+        var scroll = chart.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ChartScroll");
+        var answer = AnswerOf(window);
+        var page = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroller");
+
+        Assert.True(scroll.Extent.Width > scroll.Viewport.Width + 1, $"extent {scroll.Extent} in viewport {scroll.Viewport}");
+        var right = scroll.TranslatePoint(new Point(scroll.Bounds.Width, 0), answer);
+        Assert.NotNull(right);
+        Assert.True(right.Value.X <= answer.Bounds.Width + 0.5, $"right edge {right.Value.X} in an answer {answer.Bounds.Width} wide");
+        Assert.True(page.Extent.Width <= page.Viewport.Width + 0.5, $"page extent {page.Extent} in viewport {page.Viewport}");
+        window.Close();
+    }
+
     /// <summary>On the UI thread: the renderer is a control, and the first control made binds Avalonia's UI dispatcher to
     /// its thread. Made on a test thread, every later headless test in the process failed (2026-12-07).</summary>
     [AvaloniaFact]

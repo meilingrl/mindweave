@@ -84,15 +84,15 @@ public class ShareContentGalleryTests
                 var look = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
                 var scroller = Find<ScrollViewer>(window, "ShareScroller");
                 scroller.Offset = new Avalonia.Vector(0, 10_000);
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-structure-dialog-end-" + look);
                 scroller.Offset = default;
                 share.IncludesContent = true;
                 await share.Building;
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-" + look);
                 scroller.Offset = new Avalonia.Vector(0, 10_000);
-                await SettleAsync(window);
+                await UiWait.LayoutSettledAsync(window);
                 Screenshots.Capture(window, "share-content-dialog-end-" + look);
 
                 var target = Path.Combine(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")!, $"share-content-sample-{look}.html");
@@ -100,20 +100,20 @@ public class ShareContentGalleryTests
                 await share.SaveCommand.ExecuteAsync(null);
                 Assert.False(share.NoticeIsError, share.Notice);
                 Assert.True(File.Exists(target));
+
+                // S6: the root's summary was written with its branches, so it stays home once one of them is unticked.
+                share.Dots.Single(d => d.Name == "Standard gauge").IsTicked = false;
+                await share.Building;
+                // The line names it by both: its own title, then the summary's short name.
+                Assert.Equal(UiText.ShareContentLeavesOutWithSummaries([language == UiLanguage.English ? "When trains began (History of trains)" : "When trains began（History of trains）"]), share.LeavesOut);
+                scroller.Offset = new Avalonia.Vector(0, 10_000);
+                await UiWait.LayoutSettledAsync(window);
+                Screenshots.Capture(window, "share-content-dialog-summary-left-out-" + look);
             }
         }
         finally
         {
             CurrentLanguage.Set(before);
-        }
-    }
-
-    private static async Task SettleAsync(Window window)
-    {
-        for (var i = 0; i < 5; i++)
-        {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
-            window.UpdateLayout();
         }
     }
 
@@ -151,7 +151,7 @@ public class ShareContentGalleryTests
         var path = Path.Combine(Path.GetTempPath(), "gauge-table.txt");
         await File.WriteAllTextAsync(path, "1435 mm");
         var file = (await resources.AttachFileAsync(DraftSlot.NewExploration(workspace), path, CancellationToken.None)).Resource!.Resource.Id;
-        var (root, answer) = await AskAsync(null, "History of trains", "When did trains begin?\nI always assumed the steam engine came first.", RootAnswer, file);
+        var (root, answer) = await AskAsync(null, "When trains began", "When did trains begin?\nI always assumed the steam engine came first.", RootAnswer, file);
         var (_, second) = await AskAsync(root, null, "So who made it practical?", "George Stephenson, more than anyone. The moment usually taken as the start of the railway age is 1829: the Rainhill trials.");
         var rainhill = await BranchAsync(root, second, "the Rainhill trials");
         await AskAsync(rainhill, "The Rainhill trials", "What happened at Rainhill?", "Five entered. **Rocket** was the only one to complete the trial.");
@@ -170,7 +170,7 @@ public class ShareContentGalleryTests
         await AskAsync(gauge, "Standard gauge", "How far apart are the rails?", "On most railways **1,435 mm**.");
 
         app.Client.Knowledge.Replies.Enqueue("Title: How railways began\nShort name: History of trains\n\nRailways came before locomotives.\n\n- wooden wagonways\n- $F = ma$ and **steam**");
-        Assert.True((await app.Services.GetRequiredService<SummaryService>().SummarizeAsync(root, CancellationToken.None)).Accepted);
+        Assert.True((await app.Services.GetRequiredService<SummaryService>().SummarizeAsync(root, SummaryScope.WithBranches, CancellationToken.None)).Accepted);
         await UiWait.UntilAsync(() => app.Services.GetRequiredService<SummaryService>().ForConversationAsync(root, CancellationToken.None).Result is not null);
         return root;
     }

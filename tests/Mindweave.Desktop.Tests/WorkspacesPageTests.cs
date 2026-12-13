@@ -29,7 +29,7 @@ public class WorkspacesPageTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
-        var (city, photos) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, photos) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         app.Client.Reply("1863 年，伦敦。");
         var subway = await SummaryNetworkScenario.AskAsync(app, app.Services.GetRequiredService<ConversationService>(), null, city.Id, "第一条地铁在哪里？");
         // Seen, so its hint does not come up under the click into the workspaces page (SettingsInput.OpenAsync).
@@ -89,7 +89,7 @@ public class WorkspacesPageTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
-        var (city, _) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         var conversations = app.Services.GetRequiredService<ConversationService>();
         app.Client.Reply("1863 年，伦敦。");
         await SummaryNetworkScenario.SeeAsync(app, await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？"));
@@ -117,7 +117,7 @@ public class WorkspacesPageTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
         var trains = app.Workbench.CurrentWorkspace!;
-        var (city, _) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
 
         var page = await OpenPageAsync(app, window);
@@ -135,7 +135,7 @@ public class WorkspacesPageTests
         var window = app.ShowWindow(1100, 720);
         var trains = await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
-        var (city, _) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
 
         // News in 城市交通 (open: 火车), so its hint and the switcher's tooltip name it.
         var news = app.ShellPage.WorkspaceNews;
@@ -223,7 +223,7 @@ public class WorkspacesPageTests
         Assert.Same(before, app.Workbench.Workspaces[0]);
 
         // One row at a time: renaming another gives up the first.
-        var (_, other) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (_, other) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         page.Rows[0].BeginRenameCommand.Execute(null);
         page.Rows[2].BeginRenameCommand.Execute(null);
         Assert.Equal([false, false, true], page.Rows.Select(r => r.IsRenaming));
@@ -237,7 +237,7 @@ public class WorkspacesPageTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车");
-        await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        await app.AddWorkspacesAsync("城市交通", "摄影史");
         var page = await OpenPageAsync(app, window);
         var row = page.Rows[1];
         var service = app.Services.GetRequiredService<WorkspaceService>();
@@ -300,7 +300,7 @@ public class WorkspacesPageTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedSeenAsync(app);
         var trains = app.Workbench.CurrentWorkspace!;
-        var (city, photos) = await WorkspaceSwitcherTests.AddAsync(app, "城市交通", "摄影史");
+        var (city, photos) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         var conversations = app.Services.GetRequiredService<ConversationService>();
         // Seen, so no hint comes up under the clicks on the workspaces page.
         await SummaryNetworkScenario.SeeAsync(app, await SummaryNetworkScenario.AskAsync(app, conversations, null, city.Id, "第一条地铁在哪里？"));
@@ -337,7 +337,7 @@ public class WorkspacesPageTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         var trains = await app.StartWithWorkspaceAsync("火车");
-        var (older, recent) = await WorkspaceSwitcherTests.AddAsync(app, "摄影史", "天文");
+        var (older, recent) = await app.AddWorkspacesAsync("摄影史", "天文");
         app.ShellPage.SelectedWorkspace = older;
         app.ShellPage.SelectedWorkspace = recent;
         app.ShellPage.SelectedWorkspace = trains;

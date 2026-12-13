@@ -73,7 +73,7 @@ public class ConversationFlowTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("部分");
         var first = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var second = await h.Conversations.AskAsync(first.Conversation, "二", Ct);
 
@@ -87,7 +87,7 @@ public class ConversationFlowTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("蒸汽机", "最早");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         await h.Conversations.StopAsync(sent.Answer!.Value);
 
@@ -107,7 +107,7 @@ public class ConversationFlowTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("蒸汽机");
         var stopped = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.NotNull(h.Conversations.Observe(stopped.Answer!.Value));
         await h.Conversations.StopAsync(stopped.Answer!.Value);
 
@@ -125,7 +125,7 @@ public class ConversationFlowTests
         var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("…")).ToArray();
         var a = await h.Conversations.StartAsync(h.Workspace, "a", Ct);
         var b = await h.Conversations.StartAsync(h.Workspace, "b", Ct);
-        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WithinAsync(TestWaits.Seconds(5), Ct);
 
         var c = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
         await ChatHarness.StaysAsync(() => h.Client.StartedAnswers == 2, 150);
@@ -149,7 +149,7 @@ public class ConversationFlowTests
         var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("…")).ToArray();
         await h.Conversations.StartAsync(h.Workspace, "a", Ct);
         await h.Conversations.StartAsync(h.Workspace, "b", Ct);
-        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WithinAsync(TestWaits.Seconds(5), Ct);
         var c = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
 
         await h.Conversations.StopAsync(c.Answer!.Value);
@@ -215,7 +215,7 @@ public class ConversationFlowTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("…");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Conversations.RenameAsync(sent.Conversation, "  我的  名字 ", Ct);
 
         held.Finish("完");
@@ -263,7 +263,7 @@ public class ConversationFlowTests
         await using var h = await ChatHarness.StartAsync();
         var held = h.Client.Hold("第一段", "第二段");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var streaming = await h.WaitForAnswerAsync(sent.Answer!.Value, m => m.Text == "第一段第二段");
 
@@ -281,7 +281,7 @@ public class ConversationFlowTests
         var holds = Enumerable.Range(0, 2).Select(_ => h.Client.Hold("已收到")).ToArray();
         var a = await h.Conversations.StartAsync(h.Workspace, "a", Ct);
         var b = await h.Conversations.StartAsync(h.Workspace, "b", Ct);
-        await Task.WhenAll(holds.Select(x => x.Started.Task)).WaitAsync(TestWaits.Seconds(5), Ct);
+        await Task.WhenAll(holds.Select(x => x.Started.Task)).WithinAsync(TestWaits.Seconds(5), Ct);
         var c = await h.Conversations.StartAsync(h.Workspace, "c", Ct);
 
         await h.Generation.ShutdownAsync();

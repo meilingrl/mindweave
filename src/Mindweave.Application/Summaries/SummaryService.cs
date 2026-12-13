@@ -3,6 +3,7 @@ using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
 using Mindweave.Application.Languages;
 using Mindweave.Application.Models;
+using Mindweave.Application.Preferences;
 using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Branches;
@@ -226,8 +227,9 @@ public sealed partial class SummaryService : ISummaries
 
         var toSeq = messages.Where(m => m.IsFinished).Max(m => m.Seq);
         var covered = messages.Where(m => m.Seq <= toSeq).ToList();
-        // The personal note goes with every summary request too, marked as the user's own preferences (requirements §10.9).
-        var note = Conversations.AnswerPrompt.NotePart(await _personalNote.GetAsync(cancellationToken).ConfigureAwait(false));
+        // The personal note goes with every summary request too, marked as the user's own preferences (requirements §10.9);
+        // one that cannot be read is left out, as for an answer.
+        var note = Conversations.AnswerPrompt.NotePart(await _personalNote.ReadOrEmptyAsync(_logger, cancellationToken).ConfigureAwait(false));
         var system = new List<ChatTurn> { new(ChatRole.System, note.Length == 0 ? PromptLibrary.Get("summary") : PromptLibrary.Get("summary") + "\n\n" + note) };
         if (await BackgroundAsync(conversation, cancellationToken).ConfigureAwait(false) is { } background)
         {
@@ -540,10 +542,30 @@ public sealed partial class SummaryService : ISummaries
         return SummarySaveResult.Saved;
     }
 
-    /// <summary>For a branch that left from a sentence: the quote and the source answer, as background that is not to be summarized.</summary>
+    /// <summary>
+    /// For a branch that left from a sentence: the quote and the source answer, as background that is not to be summarized. A
+    /// branch above with nothing standing hands its quote on to the first question after it (<see cref="BranchContext.Carry"/>),
+    /// so a 新建分支 continuation of it has that quote and its answer, as the branch would.
+    /// </summary>
     private async Task<string?> BackgroundAsync(ConversationId conversation, CancellationToken cancellationToken)
     {
-        if (await _branches.GetSourceAsync(conversation, cancellationToken).ConfigureAwait(false) is not { Quote: { } quote } source)
+        var source = await _branches.GetSourceAsync(conversation, cancellationToken).ConfigureAwait(false);
+        if (source is { Quote: null })
+        {
+            var ancestors = await _branches.GetAncestorContextAsync(conversation, cancellationToken).ConfigureAwait(false);
+            if (BranchContext.Carry(ancestors, new ContextSegment(conversation, null, [])).Own.Quote is null)
+            {
+                return null;
+            }
+
+            // It came down through the levels above that have no quote of their own, from the nearest that has one.
+            while (source is { Quote: null })
+            {
+                source = await _branches.GetSourceAsync(source.Parent, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        if (source is not { Quote: { } quote })
         {
             return null;
         }
@@ -636,8 +658,10 @@ public sealed partial class SummaryService : ISummaries
                 shortCovers = recap.CoversSeq;
             }
 
+            // Its attachments as the conversation's own: named, with the digest or the opening (requirements §10.4.3).
+            var covered = await WithAttachmentNotesAsync(BranchedSummary.Covered(messages, toSeq), cancellationToken).ConfigureAwait(false);
             material.Add(new BranchMaterial(
-                branch, numbers[branch.Id], numbers.TryGetValue(branch.Parent, out var parent) ? parent : null, BranchedSummary.Covered(messages, toSeq), toSeq, shortText, shortCovers));
+                branch, numbers[branch.Id], numbers.TryGetValue(branch.Parent, out var parent) ? parent : null, covered, toSeq, shortText, shortCovers));
         }
 
         return (material, null);

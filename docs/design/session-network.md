@@ -70,7 +70,7 @@ Removed: the "探索 · XXX" group captions, the dashed "via N unsummarized conv
 
 ### 4.2 Labels
 
-A dot's label is its conversation title (an automatic or edited title), shortened to fit. The rule is the builder's, but a label must never cover another dot. The full first question and the title go in the details panel. Labels show when zoomed in, as today.
+A dot's label is the short title of its conversation's summary when there is one, and its conversation title (an automatic or edited title) when there is none (requirements §7.2). A label is whole, wrapped if long (§6.1 item 5), and never covers another dot. A candidate update adds “↻” after the label (requirements §7.1). The full first question and the title go in the details panel. Labels show when zoomed in, as today.
 
 ### 4.3 Size: how much was asked here
 

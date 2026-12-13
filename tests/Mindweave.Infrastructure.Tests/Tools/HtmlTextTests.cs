@@ -17,7 +17,17 @@ public class HtmlTextTests
         Assert.Equal("Steam & power", HtmlText.Extract("<title>\n Steam &amp; power </title><h1>Heading</h1>", Page).Title);
         Assert.Equal("OG title", HtmlText.Extract("<title> </title><meta property=\"og:title\" content=\"OG title\"><h1>Heading</h1>", Page).Title);
         Assert.Equal("The heading", HtmlText.Extract("<body><header><h1>The <em>heading</em></h1></header><p>x</p></body>", Page).Title);
+        Assert.Equal("Second", HtmlText.Extract("<h1><h1> </h1></h1><h1>Second</h1>", Page).Title);
+        var breaks = string.Concat(Enumerable.Repeat("<br>", 30)); // Unclosed h1s are read 50 tokens on: these windows overlap.
+        Assert.Equal("Late", HtmlText.Extract("<h1>" + breaks + "<h1>" + breaks + "Late", Page).Title);
         Assert.Equal("example.com", HtmlText.Extract("<p>no title at all</p>", Page).Title);
+        Assert.Equal("example.com", HtmlText.Extract("<h1>-</h1>", Page).Title); // Marks only.
+        Assert.Equal("Steam", HtmlText.Extract("<h1><pre><h2> </h2></pre>Steam</h1>", Page).Title); // The empty h2 writes no "##".
+        var bold = "\U0001D40D\U0001D404\U0001D416 \U0001D403\U0001D411\U0001D40E\U0001D40F"; // Mathematical bold, outside the BMP.
+        var og = "<meta property=\"og:title\" content=\"--\"><meta property=\"og:title\" content=\"" + bold + "\">";
+        Assert.Equal(bold, HtmlText.Extract("<title>-</title>" + og, Page).Title); // Marks only, then the next og:title.
+        var past = new string('a', 299) + "\U00020BB7"; // 𠮷 spans chars 299 and 300: the cut is not made inside it.
+        Assert.Equal(new string('a', 299) + "…", HtmlText.Extract("<title>" + past + "</title>", Page).Title);
     }
 
     [Fact]
@@ -43,6 +53,10 @@ public class HtmlTextTests
         var (_, text, _) = HtmlText.Extract(html, Page);
 
         Assert.Equal("Body text.", text);
+
+        // A dropped element that opens inside an article and closes after it still drops the article inside it.
+        var overlapping = $"<article>Short story.<aside>Related links</article><article>{LongParagraph("advert")}</article></aside><p>Page body</p>";
+        Assert.Equal("Short story.\n\nPage body", HtmlText.Extract(overlapping, Page).Text);
     }
 
     [Fact]
@@ -166,5 +180,20 @@ public class HtmlTextTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
         Assert.Contains("Paragraph text & more link", text, StringComparison.Ordinal);
         Assert.Single(links);
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData("article")]
+    [InlineData("h1")]
+    public void Deeply_nested_elements_finish_quickly(string name)
+    {
+        const int Depth = 30_000; // under 0.5 MB, a tenth of the size limit
+        var html = string.Concat(Enumerable.Repeat($"<{name}>", Depth)) + string.Concat(Enumerable.Repeat($"</{name}>", Depth));
+        var watch = Stopwatch.StartNew();
+
+        HtmlText.Extract(html, Page);
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
     }
 }

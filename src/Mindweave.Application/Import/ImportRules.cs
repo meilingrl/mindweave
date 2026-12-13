@@ -183,7 +183,7 @@ public static class ImportRules
             }
             else
             {
-                isNew.Add(conversation);
+                isNew.Add(Covered(conversation, []));
                 contents.Arrives(conversation);
             }
         }
@@ -197,6 +197,19 @@ public static class ImportRules
             Links = [.. contents.NewLinks(document.Links.Where(l => there.Contains(l.A) && there.Contains(l.B)))],
         };
     }
+
+    /// <summary>
+    /// The conversation with its summary's coverage within the messages known to be what it read (review of 2026-12-08,
+    /// import-0.6.18-7; <see cref="ExchangeRules.CoveredWithin"/>): the file's, and <paramref name="here"/>, the numbers a received
+    /// conversation holds. It holds only what files brought (I4), so up to the summary's end that is what the summary read,
+    /// also a question the sharer took back after it; what a newer file adds comes after. The user's own conversation keeps
+    /// the file's bound: what is here past it may be their own later questions.
+    /// </summary>
+    private static ExchangeConversation Covered(ExchangeConversation conversation, IEnumerable<int> here) =>
+        conversation.Content is { Summary: { } summary } content
+        && (ExchangeRules.CoveredWithin(summary.ToSeq, content.Messages.Select(m => m.Seq).Concat(here)) ?? 0) is var to && to != summary.ToSeq
+            ? conversation with { Content = content with { Summary = summary with { ToSeq = to } } }
+            : conversation;
 
     /// <summary>How the file's part of a conversation that is here compares with it.</summary>
     private enum Fit
@@ -256,7 +269,7 @@ public static class ImportRules
                 return Fit.Same;
             }
 
-            gain = new ImportGain(conversation, lacking, source, summary);
+            gain = new ImportGain(Covered(conversation, held.IsReceived ? held.Messages.Keys : []), lacking, source, summary);
             Arrive(conversation.Id, lacking, summary);
             return Fit.Gains;
         }

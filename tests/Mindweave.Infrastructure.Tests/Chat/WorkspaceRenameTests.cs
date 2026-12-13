@@ -17,9 +17,8 @@ public class WorkspaceRenameTests
     [Fact]
     public async Task Renaming_stores_the_new_name_and_keeps_its_identity_age_and_everything_in_it()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        await WorkspaceSeed.FillAsync(h, h.Workspace);
+        var (h, (_, other, _)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
         var listed = await h.Workspaces.ListAsync(Ct);
         var before = listed.Single(w => w.Id == h.Workspace);
         var contents = await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct);

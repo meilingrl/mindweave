@@ -454,6 +454,83 @@ public class SummaryUiTests
         Assert.False(Detail(app, summary.Node).ReadState(summary.Shown!.Id).IsRead);
     }
 
+    /// <summary>Requirements §4, reading position (ch04-06-G3): a summary opens again at the place last read.</summary>
+    [AvaloniaFact]
+    public async Task A_long_summary_opens_again_at_the_place_last_read()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow();
+        var page = await app.StartWithConversationAsync(waitForTitle: false);
+        var body = string.Join("\n\n", Enumerable.Range(1, 60).Select(i => $"第 {i} 段：缆索牵引适合陡坡，但缆绳易磨损，需要定期检查与更换。"));
+        app.Client.Knowledge.Replies.Enqueue($"标题：{FakeChatClient.DefaultSummaryTitle}\n\n{body}");
+        await page.Summary.SummarizeCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => page.Summary.HasSummary && page.Summary.RunningSummary is null);
+        var summary = await OpenSummaryAsync(app, page);
+        window.UpdateLayout();
+        var scroller = SummaryScroller(window);
+        Assert.True(scroller.Extent.Height > 3 * scroller.Viewport.Height, $"extent {scroller.Extent.Height}, viewport {scroller.Viewport.Height}");
+
+        // Scroll to about the middle and leave; the view reports the place as it is taken off screen.
+        var left = (scroller.Extent.Height - scroller.Viewport.Height) / 2;
+        scroller.Offset = new Vector(0, left);
+        window.UpdateLayout();
+        var version = summary.Shown!.Id;
+        summary.ReturnToConversationCommand.Execute(null);
+        await UiWait.UntilAsync(() => Detail(app, summary.Node).ReadState(version).Locator is { } l && double.Parse(l, System.Globalization.CultureInfo.InvariantCulture) > 0);
+
+        window.Close();
+
+        // Reopened after the app starts again (requirements §6.3: reading positions are restored after reopening).
+        await app.RestartAsync();
+        window = app.ShowWindow();
+        var conversation = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await conversation.Loaded;
+        var again = await OpenSummaryAsync(app, conversation);
+        Assert.NotSame(summary, again);
+        window.UpdateLayout();
+        scroller = SummaryScroller(window);
+        await UiWait.UntilAsync(() => scroller.Offset.Y > 0);
+        Assert.InRange(scroller.Offset.Y, left - scroller.Viewport.Height, left + scroller.Viewport.Height);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Requirements §10.12 item 1: at 200 percent on a small screen the page is 720 × 437.5, and the header (tags, a wrapped
+    /// action bar, links, the candidate) takes most of it. The open history still shows a whole row and the text keeps a few
+    /// lines; the page scrolls as a whole for the rest. It used to squeeze both to nothing (found on Linux, whose Chinese
+    /// lines are taller). At the window's first size the page fits and does not scroll.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task On_a_short_page_the_open_history_shows_a_whole_row_and_the_text_keeps_a_few_lines()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
+        await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
+        var view = window.GetVisualDescendants().OfType<SummaryView>().Single();
+        var panel = UiTree.Find<Avalonia.Controls.Expander>(view, "HistoryPanel");
+        panel.IsExpanded = true;
+        window.MinHeight = 0;
+        (window.Width, window.Height) = (720, 437.5);
+        await Scenes.SettleAsync(window);
+        Assert.Equal(437.5, window.ClientSize.Height, 0.5);
+        var history = panel.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
+        var row = history.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("history-row"));
+        Assert.True(history.Viewport.Height >= row.Bounds.Height, $"history {history.Viewport.Height}, row {row.Bounds.Height}");
+        Assert.True(SummaryScroller(window).Viewport.Height >= 100, $"text {SummaryScroller(window).Viewport.Height}");
+        var page = UiTree.Find<Avalonia.Controls.ScrollViewer>(view, "PageScroller");
+        Assert.True(page.Extent.Height > page.Viewport.Height, $"page {page.Extent.Height} in {page.Viewport.Height}");
+
+        (window.Width, window.Height) = (1100, 720);
+        await Scenes.SettleAsync(window);
+        Assert.Equal(page.Viewport.Height, page.Extent.Height, 0.5);
+        window.Close();
+    }
+
+    private static Avalonia.Controls.ScrollViewer SummaryScroller(Avalonia.Controls.Window window) =>
+        window.GetVisualDescendants().OfType<SummaryView>().Single().GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().Single(s => s.Name == "Scroller");
+
     private static async Task ReadToTheEndAsync(SummaryViewModel summary, ManualTime clock)
     {
         await summary.ReportProgressAsync(1.0, null);

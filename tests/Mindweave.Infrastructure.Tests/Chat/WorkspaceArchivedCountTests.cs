@@ -11,10 +11,8 @@ public class WorkspaceArchivedCountTests
     [Fact]
     public async Task Archived_counts_archived_conversations_and_the_branches_hidden_under_them()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var other = await WorkspaceSeed.AddWorkspaceAsync(h, "摄影史");
-        var root = await WorkspaceSeed.FillAsync(h, h.Workspace);
-        await WorkspaceSeed.FillAsync(h, other);
+        var (h, (_, other, root)) = await WorkspaceSeed.TwoWorkspaces.StartAsync();
+        await using var harness = h;
 
         // The seed's tree: a root, its branch, and an archived grandchild.
         var seeded = await h.WorkspaceDeletion.InspectAsync(h.Workspace, Ct);

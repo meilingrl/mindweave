@@ -1,3 +1,5 @@
+using System.Reflection;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,7 +7,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
 using Mindweave.Desktop.Navigation;
+using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
+using Mindweave.Desktop.Views;
 using Mindweave.Infrastructure.Hosting;
 using Mindweave.Infrastructure.Sqlite;
 using Mindweave.Testing;
@@ -106,6 +110,46 @@ public class AppHostLifecycleTests
         Assert.Equal(1, Volatile.Read(ref brought));
     }
 
+    /// <summary>
+    /// The real start path (P6-1): the application made over the host sets the main window over the session's root and
+    /// posts the start-up, which lands on onboarding with fresh data. Every other test makes its own window and starts by
+    /// hand, so only this one fails when the start path stops doing either.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_application_over_the_host_makes_the_main_window_and_starts()
+    {
+        await using var app = DesktopHarness.Create();
+        var instance = SingleInstance.TryAcquire(app.Paths);
+        Assert.NotNull(instance);
+        var host = app.HandOverToHost(instance);
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        try
+        {
+            new App(host) { ApplicationLifetime = lifetime }.OnFrameworkInitializationCompleted();
+
+            var window = Assert.IsType<MainWindow>(lifetime.MainWindow);
+            Assert.Same(app.Root, window.DataContext);
+            await UiWait.UntilAsync(() => app.Root.Current is OnboardingViewModel);
+        }
+        finally
+        {
+            // Undo what the start installed: its Exit handlers drop the exception guard (Shutdown would end the test
+            // dispatcher, so the event is raised directly), and the log goes back to none.
+            var exit = (EventHandler<ControlledApplicationLifetimeExitEventArgs>?)typeof(ClassicDesktopStyleApplicationLifetime)
+                .GetField(nameof(lifetime.Exit), BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lifetime);
+            exit?.Invoke(lifetime, new ControlledApplicationLifetimeExitEventArgs(0));
+            DesktopLog.Use(NullLogger.Instance);
+            if (lifetime.MainWindow is { } made)
+            {
+                made.Content = null;
+                made.DataContext = null;
+                made.Close();
+            }
+
+            await host.DisposeAsync();
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_host_does_not_wait_again_for_a_task_the_exit_already_gave_up_on()
     {
@@ -118,10 +162,10 @@ public class AppHostLifecycleTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await stubborn.Started.Task.WithinAsync(TestWaits.Seconds(5));
         Assert.True(app.Root.Exit.InterceptClose());
         app.Root.Exit.StopAndExitCommand.Execute(null);
-        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(6));
+        await app.Root.Exit.Running.WithinAsync(TestWaits.Seconds(6));
         Assert.Equal(ExitStage.Releasing, app.Root.Exit.Stage);
 
         var instance = SingleInstance.TryAcquire(app.Paths);
@@ -204,9 +248,10 @@ public class AppHostLifecycleTests
     /// <summary>Runs UI jobs synchronously until <paramref name="task"/> ends, as the lifetime's loop would before returning.</summary>
     private static void PumpUntil(Task task)
     {
-        var deadline = DateTime.UtcNow + TestWaits.Seconds(5);
-        while (!task.IsCompleted && DateTime.UtcNow < deadline)
+        var watch = new WaitWatch(TestWaits.Seconds(5));
+        while (!task.IsCompleted && !watch.IsOver)
         {
+            watch.Poll();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Thread.Sleep(5);
         }
@@ -224,11 +269,11 @@ public class AppHostLifecycleTests
         await app.StartWithWorkspaceAsync("火车");
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<ConversationService>().StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await stubborn.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await stubborn.Started.Task.WithinAsync(TestWaits.Seconds(5));
 
         Assert.True(app.Root.Exit.InterceptClose());
         app.Root.Exit.StopAndExitCommand.Execute(null);
-        await app.Root.Exit.Running.WaitAsync(TestWaits.Seconds(4));
+        await app.Root.Exit.Running.WithinAsync(TestWaits.Seconds(4));
 
         Assert.Equal(1, app.Shell.ExitRequests);
         stubborn.Release.TrySetResult();

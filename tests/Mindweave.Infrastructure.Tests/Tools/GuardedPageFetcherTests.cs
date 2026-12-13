@@ -346,6 +346,9 @@ public class GuardedPageFetcherTests
         Assert.Equal("readme.txt", page.Title);
         Assert.Equal("text/plain", page.MediaType);
         Assert.Empty(page.Links);
+
+        var marks = await Fetcher(new FakeHandler(_ => Responses.Text("x", "text/plain"))).FetchAsync(new Uri("https://example.com/notes/-"), Ct);
+        Assert.Equal("example.com", marks.Title); // A file name of marks only gives the host, as a page's title of marks does.
     }
 
     [Fact]
@@ -472,6 +475,13 @@ public class GuardedPageFetcherTests
         var page = await Fetcher(new FakeHandler(_ => Responses.Text(new string('x', 100), "text/plain")), limits: limits).FetchAsync(new Uri("https://example.com/"), Ct);
 
         Assert.Equal(10, page.Text.Length);
+
+        // Neither cut is made inside a surrogate pair: the fetcher's, nor the HTML reader's at HtmlText.MaxText.
+        var pair = await Fetcher(new FakeHandler(_ => Responses.Text(new string('x', 9) + "😀 more", "text/plain")), limits: limits).FetchAsync(new Uri("https://example.com/"), Ct);
+        Assert.Equal(new string('x', 9), pair.Text);
+        var html = "<p>" + new string('x', HtmlText.MaxText - 1) + "😀</p>";
+        var big = await Fetcher(new FakeHandler(_ => Responses.Text(html, "text/html"))).FetchAsync(new Uri("https://example.com/"), Ct);
+        Assert.Equal(HtmlText.MaxText - 1, big.Text.Length);
     }
 
     private static byte[] BuildPdf(params string[] lines)

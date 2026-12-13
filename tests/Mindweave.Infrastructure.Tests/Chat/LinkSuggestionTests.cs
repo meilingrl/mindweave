@@ -65,6 +65,62 @@ public class LinkSuggestionTests
         Assert.Null(LinkSuggestionPrompt.CleanNote(new string('例', 17)));
     }
 
+    /// <summary>
+    /// The labels are the prompt's, not the user's (real-service check F1, 2026-12-08): a reason or a note that names one
+    /// says the summary's name instead, in the quotes of the text's language. A label no listed summary has stays.
+    /// </summary>
+    [Fact]
+    public void A_label_in_a_reason_or_a_note_is_shown_as_the_summarys_name()
+    {
+        var output = """
+            [{"a":"S3","b":"S2","note":"S2的原因","reason":"S3把无砟轨道列为高铁快的原因，[S2]说明其稳定、少维护的优势。"},
+             {"a":"S1","b":"S4","note":"contrast","reason":"S1 explains the boiler that S4 and S9 leave out"}]
+            """;
+
+        var items = LinkSuggestionPrompt.Parse(output, Input(4), []);
+
+        Assert.Equal(
+            ["《总结3》把无砟轨道列为高铁快的原因，《总结2》说明其稳定、少维护的优势。", "“总结1” explains the boiler that “总结4” and S9 leave out"],
+            items.Select(i => i.Reason));
+        Assert.Equal(["《总结2》的原因", "contrast"], items.Select(i => i.Note));
+    }
+
+    /// <summary>
+    /// Review of U24: a label goes with its own marks only (【S1】, 《S4》), never with a mark that opens or closes more of
+    /// the text; a name inside marks of its own kind takes the inner ones (‘’, 〈〉); a lowercase label is a label; a name
+    /// never cuts an English reason; and a label the summaries' own text uses is content and stays.
+    /// </summary>
+    [Fact]
+    public void A_label_is_named_with_its_own_marks_only_never_cuts_a_reason_and_stays_when_the_summaries_use_it()
+    {
+        var input = new LinkSuggestionInput(
+        [
+            new RecommendationSource("S1", Node(1), Steam, Steam, "摘录"),
+            new RecommendationSource("S2", Node(2), "火车", "火车", "摘录"),
+            new RecommendationSource("S3", Node(3), "《红楼梦》人物", "《红楼梦》人物", "摘录"),
+            new RecommendationSource("S4", Node(4), "锅炉", "锅炉", "摘录"),
+            new RecommendationSource("S5", Node(5), "手机电池", "手机电池", "Galaxy S6 的电池为什么不耐用"),
+            new RecommendationSource("S6", Node(6), "快充", "快充", "摘录"),
+        ], 6, []);
+        var output = """
+            [{"a":"S1","b":"S2","note":"动力","reason":"正如“S2的说法”所述，【S1】是它的动力"},
+             {"a":"S3","b":"S4","note":"对照","reason":"S3里的贾府账目可与《S4》的耗煤对照"},
+             {"a":"S1","b":"S4","note":"contrast","reason":"“S1 and s4 differ” in scope: S1 describes the condenser that made the boilers in S4 practical for long hauls"},
+             {"a":"S5","b":"S6","note":"原因","reason":"Galaxy S6 的快充会缩短S5的寿命"}]
+            """;
+
+        var items = LinkSuggestionPrompt.Parse(output, input, []);
+
+        Assert.Equal(
+            [
+                "正如“《火车》的说法”所述，《蒸汽机》是它的动力",
+                "《〈红楼梦〉人物》里的贾府账目可与《锅炉》的耗煤对照",
+                "“‘蒸汽机’ and ‘锅炉’ differ” in scope: “蒸汽机” describes the condenser that made the boilers in “锅炉” practical for long hauls",
+                "Galaxy S6 的快充会缩短《手机电池》的寿命",
+            ],
+            items.Select(i => i.Reason));
+    }
+
     [Fact]
     public void A_summary_is_never_paired_with_one_on_its_own_line_of_descent_but_separate_branches_and_explorations_are()
     {
@@ -113,7 +169,7 @@ public class LinkSuggestionTests
         h.Client.Knowledge.Replies.Enqueue($"标题：{Steam}\n短名：{Steam}\n\n正文");
         var parent = await h.SummarizeAsync(root);
         var answer = (await h.Store.GetMessagesAsync(root, Ct)).Last(m => m.Role == MessageRole.Assistant);
-        var child = (await h.Conversations.CreateBranchAsync(root, BranchFlowTests.Selection(answer, "q"), Ct)).Child;
+        var child = (await h.Conversations.CreateBranchAsync(root, ChatFlow.Selection(answer, "q"), Ct)).Child;
         await h.Conversations.AskAsync(child, "效率呢？", Ct);
         await h.SettleAsync(child);
         h.Client.Knowledge.Replies.Enqueue("标题：效率\n短名：效率\n\n正文");
@@ -228,8 +284,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_new_request_replaces_the_pending_ones_only_once_it_stored_some_and_says_so_quietly_when_none_is_new()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"));
         Assert.Equal(new RecommendationOutcome(2), await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct));
         var first = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -263,8 +319,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Accepting_makes_a_confirmed_link_with_the_edited_note_and_an_ignored_or_unlinked_pair_is_never_suggested_again()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"), (Steam, Rocket, "原因", "三"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -300,8 +356,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Accepting_a_pair_linked_meanwhile_says_so_and_drops_the_suggestion_and_linking_by_hand_takes_it_along()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, _) = await FourAsync(h);
+        var (h, (steam, rails, rocket, _)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Steam, Rocket, "原因", "二"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -326,8 +382,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Suggesting_during_an_exit_is_unavailable()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         var asked = h.Client.Requests.Count;
 
         await h.Generation.StopForExitAsync(TimeSpan.FromSeconds(5));
@@ -342,8 +398,8 @@ public class LinkSuggestionTests
     public async Task Ignore_all_ignores_every_pending_one_and_a_paused_storage_changes_nothing()
     {
         // Recovery never probes during the test: with the harness's 50 ms a loaded machine saw storage recover before the last check.
-        await using var h = await ChatHarness.StartAsync(storageRetry: TimeSpan.FromHours(1));
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync(storageRetry: TimeSpan.FromHours(1));
+        await using var harness = h;
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var items = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
         Assert.Equal(2, items.Count);
@@ -357,25 +413,10 @@ public class LinkSuggestionTests
     }
 
     [Fact]
-    public async Task Ignore_all_ignores_every_pending_suggestion_at_once()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
-        await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
-        var asked = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items.Select(i => i.Id).ToList();
-
-        Assert.Equal(2, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, asked, Ct));
-
-        Assert.Empty((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
-        Assert.Equal(2, await IgnoredAsync(h));
-        Assert.Equal(0, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, asked, Ct));
-    }
-
-    [Fact]
     public async Task Ignore_all_ignores_only_the_suggestions_asked_about_not_ones_stored_after_or_of_another_workspace()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var asked = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items.Select(i => i.Id).ToList();
@@ -393,6 +434,10 @@ public class LinkSuggestionTests
         Assert.Equal(2, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, [.. pending.Select(i => i.Id)], Ct));
         Assert.Equal(2, await IgnoredAsync(h));
         Assert.True(pending.All(i => !i.Touches(steam)));
+
+        // Every pending one went at once, and asking again ignores nothing more.
+        Assert.Empty((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
+        Assert.Equal(0, await h.LinkSuggestions.IgnoreAllAsync(h.Workspace, [.. pending.Select(i => i.Id)], Ct));
     }
 
     [Fact]
@@ -420,15 +465,15 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_suggestion_never_starts_while_the_users_work_waits_and_is_not_interrupted_once_it_runs()
     {
-        await using var h = await ChatHarness.StartAsync(slots: 1);
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync(slots: 1);
+        await using var harness = h;
         var listed = await h.Conversations.ListAsync(h.Workspace, Ct);
         var (steam, rails) = (listed[0].Conversation.Id, listed[1].Conversation.Id);
 
         // The only slot answers: the suggestion waits.
         var held = h.Client.Hold("一");
         await h.Conversations.AskAsync(steam, "再问一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var suggest = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
         Assert.True((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).IsRunning);
@@ -439,7 +484,7 @@ public class LinkSuggestionTests
         await h.Conversations.AskAsync(rails, "后来的问题", Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 3);
         held.Finish("完");
-        await later.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await later.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.Equal(0, Requests(h));
         var gate = h.Client.LinkSuggestions.Hold();
         later.Finish("完");
@@ -452,15 +497,15 @@ public class LinkSuggestionTests
         h.Client.LinkSuggestions.Gate = null;
         gate.TrySetResult();
         Assert.Equal(new RecommendationOutcome(2), await suggest);
-        await waiting.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await waiting.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         waiting.Finish("完");
     }
 
     [Fact]
     public async Task One_request_per_workspace_a_second_click_joins_the_running_one()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         var gate = h.Client.LinkSuggestions.Hold();
         var first = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => Requests(h) == 1);
@@ -478,8 +523,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Deleting_the_workspace_stops_its_request_and_removes_every_suggestion_ignored_ones_included()
     {
-        await using var h = await ChatHarness.StartAsync();
-        await FourAsync(h);
+        var (h, _) = await Four.StartAsync();
+        await using var harness = h;
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await h.LinkSuggestions.IgnoreAsync((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items[0], Ct);
 
@@ -487,7 +532,7 @@ public class LinkSuggestionTests
         var running = h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => Requests(h) == 2);
         Assert.Equal(Application.Workspaces.WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct)).Status);
-        Assert.Equal(RecommendationProblem.Cancelled, (await running.WaitAsync(TestWaits.Seconds(10), Ct)).Problem);
+        Assert.Equal(RecommendationProblem.Cancelled, (await running.WithinAsync(TestWaits.Seconds(10), Ct)).Problem);
         gate.TrySetResult();
         await h.LinkSuggestions.SettledAsync();
         Assert.Equal(0, await h.CountAsync("link_suggestion"));
@@ -497,8 +542,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task A_late_result_leaves_out_pairs_whose_summaries_went_and_keeps_the_old_ones_when_nothing_is_left()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, _) = await FourAsync(h);
+        var (h, (steam, rails, rocket, _)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Rails, Gauge, "例子", "旧"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         Assert.Single((await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items);
@@ -530,8 +575,8 @@ public class LinkSuggestionTests
     [Fact]
     public async Task Suggestions_go_with_their_summary_on_every_deletion_path_stay_through_archive_and_restore_and_are_in_the_backup()
     {
-        await using var h = await ChatHarness.StartAsync();
-        var (steam, rails, rocket, gauge) = await FourAsync(h);
+        var (h, (steam, rails, rocket, gauge)) = await Four.StartAsync();
+        await using var harness = h;
         h.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, (Steam, Rails, "对比", "一"), (Rocket, Gauge, "例子", "二"), (Rails, Gauge, "前提", "三"));
         await h.LinkSuggestions.SuggestAsync(h.Workspace, Ct);
         var pending = (await h.LinkSuggestions.GetAsync(h.Workspace, Ct)).Items;
@@ -590,6 +635,12 @@ public class LinkSuggestionTests
             },
             Ct);
     }
+
+    /// <summary>
+    /// The four summaries of <see cref="FourAsync"/>, made once and copied for each test that starts from them (review
+    /// tests-20261208): they keep their names, bodies and order by age.
+    /// </summary>
+    private static readonly SeededFolder<(SummaryNodeId Steam, SummaryNodeId Rails, SummaryNodeId Rocket, SummaryNodeId Gauge)> Four = new("four summaries", (h, _) => FourAsync(h));
 
     /// <summary>Four summaries, oldest first: steam, rails, rocket, gauge.</summary>
     private static async Task<(SummaryNodeId Steam, SummaryNodeId Rails, SummaryNodeId Rocket, SummaryNodeId Gauge)> FourAsync(ChatHarness h) => (

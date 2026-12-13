@@ -20,7 +20,7 @@ public partial class ChangeLogRulesTests
             return;
         }
 
-        var props = File.ReadAllText(Path.Combine(LayeringTests.RepositoryRoot(), "Directory.Build.props"));
+        var props = File.ReadAllText(Path.Combine(Repository.Root(), "Directory.Build.props"));
         var build = BuildVersion().Match(props).Groups["version"].Value;
         var newest = VersionSections(lines).Select(s => s.Version).FirstOrDefault();
         Assert.True(newest is not null, "docs/changes.md has no version section (a heading like \"## 0.5.10 · 2026-11-23\")");
@@ -105,7 +105,7 @@ public partial class ChangeLogRulesTests
     /// <summary>The change log's lines with their ends trimmed, or null where the file is not present.</summary>
     private static string[]? ChangeLog()
     {
-        var path = Path.Combine(LayeringTests.RepositoryRoot(), "docs", "changes.md");
+        var path = Path.Combine(Repository.Root(), "docs", "changes.md");
         return File.Exists(path) ? File.ReadAllLines(path).Select(l => l.TrimEnd()).ToArray() : null;
     }
 

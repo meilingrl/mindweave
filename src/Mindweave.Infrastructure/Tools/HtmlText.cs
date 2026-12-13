@@ -337,7 +337,7 @@ internal static class HtmlText
             {
                 var raw = i + 1 < tokens.Count && tokens[i + 1].Kind == Kind.Text ? tokens[i + 1].Text : "";
                 var title = Collapse(WebUtility.HtmlDecode(raw));
-                if (title.Length > 0)
+                if (HasWords(title))
                 {
                     return Short(title);
                 }
@@ -351,29 +351,59 @@ internal static class HtmlText
             if (token.Kind == Kind.Start && token.Name == "meta"
                 && (token.Attribute("property") ?? token.Attribute("name")) is { } property
                 && property.Trim().Equals("og:title", StringComparison.OrdinalIgnoreCase)
-                && Collapse(token.Attribute("content") ?? "") is { Length: > 0 } og)
+                && Collapse(token.Attribute("content") ?? "") is var og && HasWords(og))
             {
                 return Short(og);
             }
         }
 
+        // The tokens from the last h1 tried up to blankTo hold no letter or digit. An h1 is tried only on the tokens after
+        // them, so nested h1s and the overlapping windows of unclosed ones cost one pass, not the square of their count.
+        var blankTo = 0;
         for (var i = 0; i < tokens.Count; i++)
         {
             if (tokens[i].Kind == Kind.Start && tokens[i].Name == "h1")
             {
                 var end = match[i] < 0 ? Math.Min(tokens.Count, i + 50) : match[i];
-                var heading = Collapse(Render(tokens, match, i + 1, end, skipRemoved: false));
-                if (heading.Length > 0)
+                var from = Math.Max(i + 1, blankTo);
+                if (from >= end)
                 {
-                    return Short(heading);
+                    continue;
                 }
+
+                if (HasWords(Render(tokens, match, from, end, skipRemoved: false)))
+                {
+                    return Short(Collapse(Render(tokens, match, i + 1, end, skipRemoved: false)));
+                }
+
+                blankTo = end;
             }
         }
 
         return "";
     }
 
-    private static string Short(string title) => title.Length > MaxTitle ? title[..MaxTitle] + "…" : title;
+    /// <summary>
+    /// Whether a title candidate holds a letter or digit: a page's title, og:title or h1, or a fetched file's name. One of
+    /// only marks, such as "##" or a lone "-", is passed over for the next source, as a blank one is. Read by code point,
+    /// so letters outside the BMP (Adlam, CJK Extension B, mathematical bold) count.
+    /// </summary>
+    internal static bool HasWords(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.IsLetterOrDigit(rune))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The title cut to <see cref="MaxTitle"/>, never between the two halves of a surrogate pair.</summary>
+    private static string Short(string title) =>
+        title.Length > MaxTitle ? title[..(char.IsHighSurrogate(title[MaxTitle - 1]) ? MaxTitle - 1 : MaxTitle)] + "…" : title;
 
     private static string Collapse(string text)
     {
@@ -399,7 +429,7 @@ internal static class HtmlText
         return builder.ToString();
     }
 
-    /// <summary>The longest <c>article</c> with enough text, else the longest such <c>main</c>, else the whole page.</summary>
+    /// <summary>The longest outermost <c>article</c> with enough text, else the longest such <c>main</c>, else the whole page.</summary>
     private static string MainText(List<Token> tokens, int[] match)
     {
         string? best = null;
@@ -423,10 +453,16 @@ internal static class HtmlText
         return Render(tokens, match, 0, tokens.Count, skipRemoved: true);
     }
 
-    /// <summary>Matched start tags of <paramref name="name"/> that are not inside a dropped element.</summary>
+    /// <summary>
+    /// Matched start tags of <paramref name="name"/> that are not inside a dropped element nor inside another of the same
+    /// name. The outer one holds all of the inner one's text, so the inner one would not be kept anyway, and nesting costs
+    /// one pass, not its square. The walk still goes token by token through a taken element: a dropped element may open
+    /// inside it and close after it, and what that one holds must stay dropped.
+    /// </summary>
     private static List<int> VisibleStarts(List<Token> tokens, int[] match, string name)
     {
         var starts = new List<int>();
+        var takenEnd = -1;
         for (var i = 0; i < tokens.Count; i++)
         {
             var token = tokens[i];
@@ -438,9 +474,10 @@ internal static class HtmlText
                     continue;
                 }
 
-                if (token.Name == name)
+                if (token.Name == name && i > takenEnd)
                 {
                     starts.Add(i);
+                    takenEnd = match[i];
                 }
             }
         }
@@ -584,6 +621,11 @@ internal static class HtmlText
                         continue;
                     }
 
+                    if (_prefix is not null && char.IsWhiteSpace(c))
+                    {
+                        continue; // A heading or list item inside a pre: its mark waits for text, as outside a pre.
+                    }
+
                     Flush();
                     _text.Append(c == ' ' ? ' ' : c);
                     continue;
@@ -627,6 +669,8 @@ internal static class HtmlText
             }
         }
 
-        public override string ToString() => _text.Length > MaxText ? _text.ToString(0, MaxText) : _text.ToString();
+        /// <summary>The text, cut to <see cref="MaxText"/> when longer, never between the two halves of a surrogate pair.</summary>
+        public override string ToString() =>
+            _text.Length > MaxText ? _text.ToString(0, char.IsHighSurrogate(_text[MaxText - 1]) ? MaxText - 1 : MaxText) : _text.ToString();
     }
 }

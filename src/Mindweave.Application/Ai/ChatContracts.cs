@@ -90,7 +90,8 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     public bool HasTools => Tools is { Count: > 0 };
 
     /// <summary>
-    /// The tools a request without <see cref="Tools"/> still carries calls of: the last request of a run (decision R8). None
+    /// The run's tools withheld from a request without <see cref="Tools"/>: every request of a run that offers no tool
+    /// while its history holds the run's calls, the last one (decision R8) and one after every tool was withdrawn. None
     /// may be called. A protocol that cannot read tool turns without their definitions sends them marked so (Messages,
     /// <c>tool_choice: none</c>); the others leave them out. Null: none.
     /// </summary>
@@ -102,6 +103,14 @@ public sealed record ChatRequest(ModelSnapshot Model, IReadOnlyList<ChatTurn> Tu
     /// the tools before them are included); others ignore them. Null or empty: none.
     /// </summary>
     public IReadOnlyList<int>? CachePoints { get; init; }
+
+    /// <summary>
+    /// The app's own request, not an answer: one of the purposes that go to the model for background work (architecture
+    /// §7.5: titles and names, compression, attachment digests, recommendations and extend, link suggestions, recaps). One
+    /// that a reasoning model cut off at its limit before writing anything is asked once more with more room (local
+    /// finding 1, 2026-12-10). False for an answer and a summary.
+    /// </summary>
+    public bool ForBackgroundWork { get; init; }
 }
 
 public abstract record ChatStreamEvent

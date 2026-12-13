@@ -17,6 +17,8 @@ public static class SelectionReaders
     {
         public bool IsAvailable => false;
 
+        public bool AsksPermission => false;
+
         public bool IsAllowed => false;
 
         public void AskToAllow()
@@ -79,6 +81,8 @@ internal sealed partial class MacSelectionReader(ILogger logger) : ISelectionRea
     private int _sourcePid;
 
     public bool IsAvailable => true;
+
+    public bool AsksPermission => true;
 
     public bool IsAllowed => MacNative.IsTrusted();
 

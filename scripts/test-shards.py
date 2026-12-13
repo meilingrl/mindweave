@@ -23,6 +23,12 @@ reports each test starting and finishing (`-reporter verbose`). Not the time one
 test classes at once, all waiting their turn on the one UI thread, so under load a test that is only waiting runs long
 while the others finish; ending the shard then (as `-longRunning` did, 2026-11-28) failed three healthy shards.
 
+Before it ends a hung shard it takes the stacks of the shard's process into `shard-I.stacks.txt` beside its log
+(`/usr/bin/sample` on macOS, `dotnet-stack` where installed; 30 s at most), prints the log's last 40 lines after the
+`HUNG:` lines, and keeps a copy of the log and the stacks in `mindweave-hung-shards` under the system's temporary folder,
+which outlives a worktree. Two full suites hung there in tests nobody could name a blocker for (timing puzzle SMOKE,
+docs/reviews/timing-20261208); the stacks say whether the UI thread waits on finalizers, runs jobs or sits idle.
+
 `record` sums the per-class durations of NAME's tests in the TRX files under TRX-DIR and writes them to FILE.
 """
 import argparse
@@ -30,9 +36,11 @@ import glob
 import json
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -46,6 +54,48 @@ TEST_STEP = re.compile(r"^\s*(?P<name>\S.*?) \[(?P<step>STARTING|FINISHED)\]", r
 
 def runner(dll):
     return ["dotnet", dll]
+
+
+# How many lines of a hung shard's log are printed, and how long taking its stacks may last.
+HUNG_LOG_LINES = 40
+STACK_LIMIT = 30
+
+
+def stack_command(pid):
+    """The command that writes the stacks of every thread of process `pid` to its output, or None where there is none.
+
+    `sample` gives native stacks (enough to tell a thread waiting on finalizers from one idle or busy) and is part of
+    macOS; `dotnet-stack` gives managed stacks where it is installed.
+    """
+    if os.path.exists("/usr/bin/sample"):
+        return ["/usr/bin/sample", str(pid), "3"]
+    tool = shutil.which("dotnet-stack")
+    return [tool, "report", "-p", str(pid)] if tool else None
+
+
+def take_stacks(pid, path):
+    """Writes the stacks of `pid` to `path`; returns what to print about them. Never takes longer than STACK_LIMIT."""
+    command = stack_command(pid)
+    if command is None:
+        return "no stacks: neither /usr/bin/sample nor dotnet-stack is here"
+    try:
+        with open(path, "w", encoding="utf-8") as out:
+            done = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, timeout=STACK_LIMIT)
+    except subprocess.TimeoutExpired:
+        return f"stacks: {path} (cut off after {STACK_LIMIT} s)"
+    except OSError as e:
+        return f"no stacks: {e}"
+    return f"stacks: {path}" + (f" (exit code {done.returncode})" if done.returncode else "")
+
+
+def keep(paths):
+    """Copies a hung shard's log and stacks outside the build folder, so they outlive a worktree; returns the folder."""
+    folder = os.path.join(tempfile.gettempdir(), "mindweave-hung-shards", time.strftime("%Y%m%d-%H%M%S"))
+    os.makedirs(folder, exist_ok=True)
+    for path in paths:
+        if os.path.exists(path):
+            shutil.copy(path, folder)
+    return folder
 
 
 def list_classes(dll, extra):
@@ -102,7 +152,7 @@ def run(args):
         log = open(os.path.join(logs, f"shard-{i}.log"), "w", encoding="utf-8")
         procs.append((i, shard, log, subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)))
 
-    hung = watch(procs, args.hang) if args.hang else {}
+    hung, stacks = watch(procs, args.hang) if args.hang else ({}, {})
     failed = 0
     for i, shard, log, proc in procs:
         code = proc.wait()
@@ -118,6 +168,12 @@ def run(args):
                 print(f"    HUNG: {name} (running for {seconds:.0f} s)")
                 if os.environ.get("GITHUB_ACTIONS") == "true":
                     print(f"::error title=Hung test::{name}: running for {seconds:.0f} s, and no test finished for {args.hang} s")
+            # What ran before the hung test, and where each test stood: the tests that finished last are its neighbours.
+            print(f"    HUNG: the log's last {HUNG_LOG_LINES} lines:")
+            for line in lines[-HUNG_LOG_LINES:]:
+                print("        " + line.rstrip())
+            print(f"    {stacks[i]}")
+            print(f"    kept: {keep([log.name, stacks_path(log.name)])}")
         if code != 0 or i in hung:
             failed += 1
             # The failure and the first lines of its message and stack: on CI the log file is gone after the job.
@@ -132,14 +188,20 @@ def run(args):
     sys.exit(1 if failed else 0)
 
 
+def stacks_path(log):
+    return os.path.splitext(log)[0] + ".stacks.txt"
+
+
 def watch(procs, limit):
     """Follows the shards' logs until they end; a shard in which no test finished for `limit` seconds is ended.
 
-    Returns, by shard, the tests it was running then, longest first with how long each had run (at most three). A
-    hanging test never ends on its own, so its process is killed; the other tests of that shard are not run, which the
-    shard's failure says. A shard that is only slow keeps finishing tests and is left alone.
+    Returns, by shard, the tests it was running then, longest first with how long each had run (at most three), and
+    what was said about its stacks, taken just before. A hanging test never ends on its own, so its process is killed;
+    the other tests of that shard are not run, which the shard's failure says. A shard that is only slow keeps finishing
+    tests and is left alone.
     """
     hung = {}
+    stacks = {}
     offsets = {i: 0 for i, _, _, _ in procs}
     running = {i: {} for i, _, _, _ in procs}
     progress = {i: time.monotonic() for i, _, _, _ in procs}
@@ -163,11 +225,12 @@ def watch(procs, limit):
             if not done and running[i] and now - progress[i] > limit:
                 longest = sorted(running[i].items(), key=lambda item: item[1])[:3]
                 hung[i] = [(name, now - since) for name, since in longest]
+                stacks[i] = take_stacks(proc.pid, stacks_path(log.name))
                 proc.kill()
                 done = True
             alive += not done
         if not alive:
-            return hung
+            return hung, stacks
         time.sleep(1)
 
 

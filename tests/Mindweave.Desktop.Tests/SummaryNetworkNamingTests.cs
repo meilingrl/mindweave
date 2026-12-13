@@ -24,7 +24,7 @@ public class SummaryNetworkNamingTests
         // Final review I1: four conversations, one summary. 建议关联 needs three summaries, so it stays unavailable.
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        await SummaryNetworkPageTests.SeedAsync(app);
+        await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         await SummaryNetworkScenario.AskAsync(app, conversations, null, app.Workbench.CurrentWorkspace!.Id, "咖啡怎么冲？");
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
@@ -44,7 +44,7 @@ public class SummaryNetworkNamingTests
         // the row stays narrower than the list. A row without a summary has no reading state, so it is not muted as read.
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (_, _, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (_, _, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var conversations = app.Services.GetRequiredService<ConversationService>();
         var question = string.Concat(Enumerable.Repeat("火车为什么这样跑？\n", 200));
         Assert.Equal(2000, question.Length);
@@ -78,7 +78,7 @@ public class SummaryNetworkNamingTests
         // one with neither by 新会话, the same on the dot, as the details heading and in the sidebar.
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (summarized, branch, plain) = await SummaryNetworkPageTests.SeedAsync(app);
+        var (summarized, branch, plain) = await SummaryNetworkScenario.SeedTwoRootsAsync(app);
         var bare = ConversationId.New();
         var workspace = app.Workbench.CurrentWorkspace!.Id;
         var generation = app.Services.GetRequiredService<GenerationCoordinator>();

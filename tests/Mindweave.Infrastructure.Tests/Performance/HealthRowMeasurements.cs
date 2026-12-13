@@ -9,9 +9,8 @@ using Mindweave.Infrastructure.Tests.Chat;
 namespace Mindweave.Infrastructure.Tests.Performance;
 
 /// <summary>
-/// The measurements behind the open performance rows of the health check (docs/reviews/claude-auto-health-20261112,
-/// performance-4, -7, -9), reported in docs/reviews/perf-20261207. Run by hand (MINDWEAVE_PERF_ROWS=1); they print numbers
-/// and check nothing about time.
+/// The measurements behind the open performance rows of the 2026-11-12 health check (performance-4, -7, -9), reported
+/// in docs/reviews/perf-20261207. Run by hand (MINDWEAVE_PERF_ROWS=1); they print numbers and check nothing about time.
 /// </summary>
 public class HealthRowMeasurements
 {

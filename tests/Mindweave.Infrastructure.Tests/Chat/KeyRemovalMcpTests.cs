@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mindweave.Application.Credentials;
+using Mindweave.Application.Diagnostics;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.FakeMcpServer;
 using Mindweave.Testing;
@@ -16,6 +17,9 @@ public class KeyRemovalMcpTests
 
     private static JsonElement NoArguments => JsonSerializer.SerializeToElement(new { });
 
+    /// <summary>The line of the env tool's result for a server that holds its TOKEN.</summary>
+    private static string HeldSecret => "TOKEN=" + Redaction.Mask;
+
     /// <summary>A local command started with a secret in its environment: after the removal it is not connected and a call is refused.</summary>
     [Fact]
     public async Task Removing_all_keys_ends_a_connected_local_server_that_holds_a_secret()
@@ -26,7 +30,9 @@ public class KeyRemovalMcpTests
         var env = await h.Mcp.EnableToolAsync(server.Id, tools.Single(t => t.Name == "env"), Ct);
         server = (await h.Mcp.GetAsync(server.Id, Ct))!;
         var before = await h.McpServers.CallAsync(server, env, NoArguments, Ct);
-        Assert.Contains("TOKEN=secret-value-123", ((McpContent.Text)before.Content[0]).Value, StringComparison.Ordinal);
+
+        // The process holds the secret: a result shows it masked (P3-1 of the 1.0 health check), so the mask is the proof.
+        Assert.Contains(HeldSecret, ((McpContent.Text)before.Content[0]).Value, StringComparison.Ordinal);
 
         var removed = await h.Get<KeyRemovalService>().RemoveAllAsync(Ct);
 
@@ -53,7 +59,7 @@ public class KeyRemovalMcpTests
             () => Assert.NotEqual(McpServerState.Connected, state),
             () => Assert.True(refused is not null, "A tool call after the removal succeeded."),
             () => Assert.False(
-                after?.Contains("TOKEN=secret-value-123", StringComparison.Ordinal) ?? false,
+                after?.Contains(HeldSecret, StringComparison.Ordinal) ?? false,
                 "The server process still has the removed secret in its environment and answered a call with it."));
     }
 

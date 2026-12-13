@@ -11,6 +11,9 @@ public interface IPendingQuoteStore
     /// <summary>The waiting quotes in their order, numbered from 1.</summary>
     Task<IReadOnlyList<QuoteBlock>> GetAsync(CancellationToken cancellationToken);
 
-    /// <summary>Replaces the waiting quotes with <paramref name="quotes"/>, in that order, in one transaction.</summary>
+    /// <summary>
+    /// Replaces the waiting quotes with <paramref name="quotes"/>, in that order, in one transaction. A quote whose picture is
+    /// gone (its workspace was deleted) is left out.
+    /// </summary>
     Task SaveAsync(IReadOnlyList<QuoteBlock> quotes, DateTimeOffset at, CancellationToken cancellationToken);
 }

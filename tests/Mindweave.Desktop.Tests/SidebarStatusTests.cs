@@ -80,7 +80,7 @@ public class SidebarStatusTests
         var held = app.Client.Hold("斯蒂芬森");
         page.Composer.Text = "再讲讲斯蒂芬森。";
         await page.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         held.Finish("是铁路之父。");
         await UiWait.UntilAsync(() => page.Messages.Count == 4 && page.Messages[3].State == MessageState.Complete);
         await UiWait.UntilAsync(() => Item(app, first).Mark == ConversationMark.None);
@@ -108,7 +108,7 @@ public class SidebarStatusTests
 
         var held = app.Client.Hold();
         Assert.Null((await conversations.AskAsync(first, "问", CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var empty = await RunningAnswerAsync(conversations, first);
         await conversations.StopAsync(empty);
         await UiWait.UntilAsync(() => finished.Any(f => f.MessageId == empty));
@@ -117,7 +117,7 @@ public class SidebarStatusTests
 
         held = app.Client.Hold("写了一半");
         Assert.Null((await conversations.AskAsync(first, "再问", CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var answer = await RunningAnswerAsync(conversations, first);
         await UiWait.UntilAsync(() => conversations.Observe(answer)?.Snapshot().Text.Length > 0);
         await conversations.StopAsync(answer);
@@ -158,7 +158,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         Assert.True(spinner.IsEffectivelyVisible);
         Assert.True(spinner.IsTurning);
@@ -189,7 +189,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         ActivitySpinner.Animates = true;
         try
@@ -253,7 +253,7 @@ public class SidebarStatusTests
         var held = app.Client.Hold("雨山");
         var failed = (await conversations.LoadAsync(first, CancellationToken.None))!.Messages.Last(m => m.Role == MessageRole.Assistant);
         Assert.Null((await conversations.RetryAsync(first, failed.Id, CancellationToken.None)).Rejection);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => Item(app, first).Mark == ConversationMark.Answering);
         window.UpdateLayout();
         Assert.True(Row(window, first).GetVisualDescendants().OfType<ActivitySpinner>().Single().IsEffectivelyVisible);
@@ -303,7 +303,7 @@ public class SidebarStatusTests
         var (first, _) = await TwoConversationsAsync(app);
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var spinner = await RunningSpinnerAsync(app, window, first);
         ActivitySpinner.Animates = true;
         try
@@ -367,7 +367,7 @@ public class SidebarStatusTests
         // An answer is running when storage pauses (a kept write holds the pause until it is resolved).
         var held = app.Client.Hold("斯蒂芬森");
         await app.Services.GetRequiredService<ConversationService>().AskAsync(first, "再讲讲斯蒂芬森。", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var kept = health.Retain(new StorageWriteException(StorageFailureKind.Full, "simulated full disk", null));
         Assert.True(health.IsBlocked);
         held.Finish("是铁路之父。");
@@ -386,28 +386,6 @@ public class SidebarStatusTests
     /// it: a restore keeps a copy of the current data right after that save, and the session ends only after the copy.
     /// </summary>
     [AvaloniaFact]
-    public async Task A_mark_whose_save_failed_is_written_before_the_window_closes()
-    {
-        var flaky = new FlakyPreferences();
-        await using var app = DesktopHarness.Create(flaky.Register);
-        app.ShowWindow(1100, 720);
-        var (first, _) = await TwoConversationsAsync(app);
-        flaky.FailWrites = true;
-        await AskElsewhereAsync(app, first, "再讲讲斯蒂芬森。");
-        await UiWait.UntilAsync(() => Item(app, first).IsUnread);
-        await app.Services.GetRequiredService<ConversationMarksService>().FlushAsync();
-        Assert.True(flaky.FailedWrites > 0);
-        flaky.FailWrites = false;
-
-        Assert.True(app.Root.Exit.InterceptClose());
-        await app.Root.Exit.Running;
-
-        Assert.Equal(1, app.Shell.ExitRequests);
-        var stored = await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(ConversationMarksService.UnreadKey, CancellationToken.None);
-        Assert.Contains(first.ToString(), stored ?? string.Empty, StringComparison.Ordinal);
-    }
-
-    [AvaloniaFact]
     public async Task A_mark_whose_save_failed_is_written_by_the_exit_and_comes_back()
     {
         var flaky = new FlakyPreferences();
@@ -424,6 +402,11 @@ public class SidebarStatusTests
         // Quit through the real host, which tries the pending marks once more before the database closes.
         Assert.True(app.Root.Exit.InterceptClose());
         await app.Root.Exit.Running;
+
+        Assert.Equal(1, app.Shell.ExitRequests);
+        var stored = await app.Services.GetRequiredService<IPreferenceStore>().GetAsync(ConversationMarksService.UnreadKey, CancellationToken.None);
+        Assert.Contains(first.ToString(), stored ?? string.Empty, StringComparison.Ordinal);
+
         var instance = SingleInstance.TryAcquire(app.Paths);
         Assert.NotNull(instance);
         await app.HandOverToHost(instance).DisposeAsync();

@@ -39,4 +39,25 @@ public class CitationLinksTests
         CitationLinks.Apply(document, new HashSet<int>());
         Assert.Empty(document.Descendants<LinkInline>());
     }
+
+    /// <summary>
+    /// A cell that leaves a "[" unmatched ("[26][27]", or an unclosed "[") must not move the cells of the rows after it:
+    /// Markdig 1.1.2 gave each of them an empty first cell.
+    /// </summary>
+    [Theory]
+    [InlineData("全覆盖[26][27]；社保账户")]
+    [InlineData("全覆盖[26][27][28]")]
+    [InlineData("全覆盖 [未闭合")]
+    public void A_table_keeps_its_cells_in_place_after_a_cell_with_an_unmatched_bracket(string cell)
+    {
+        var text = $"| 层次 | 措施 | 谁来做 |\n|---|---|---|\n| 立刻可做 | {cell} | 人社部 |\n| 短期 | 最低收入 | 平台 |\n| 中期 | 抽成透明[27] | 监管 |";
+        var document = Parse(text);
+        CitationLinks.Apply(document, new HashSet<int> { 26, 27 });
+
+        // An unmatched "[" that is no citation stays a link delimiter, which is shown as "[".
+        var rows = document.Descendants<Markdig.Extensions.Tables.TableRow>()
+            .Select(r => r.OfType<Markdig.Extensions.Tables.TableCell>().Select(c => string.Concat(c.Descendants<Inline>().Select(i => i switch { LiteralInline l => l.Content.ToString(), LinkDelimiterInline => "[", _ => string.Empty }))).ToList())
+            .ToList();
+        Assert.Equal([["层次", "措施", "谁来做"], ["立刻可做", cell, "人社部"], ["短期", "最低收入", "平台"], ["中期", "抽成透明[27]", "监管"]], rows);
+    }
 }

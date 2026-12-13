@@ -107,7 +107,7 @@ public class SummaryLinksUiTests
         var window = app.ShowWindow(1100, 720);
         await SeedAsync(app);
         var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-        await RecommendedNodesUiTests.PrepareAsync(app, network, window);
+        await SummaryNetworkScenario.PrepareRecommendedNodesAsync(app, network, window);
         var root = NodeOf(network, Root);
         var leaf = NodeOf(network, Leaf);
         var sibling = NodeOf(network, Sibling);

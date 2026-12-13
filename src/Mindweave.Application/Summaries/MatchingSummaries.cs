@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
@@ -26,6 +27,19 @@ namespace Mindweave.Application.Summaries;
 /// </summary>
 public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recaps)
 {
+    /// <summary>
+    /// The searched words of each summary body, by its version: a version's text never changes, so a body is read and split
+    /// once, not before every answer. Per workspace, only the current versions of its last search are kept.
+    /// </summary>
+    private readonly ConcurrentDictionary<WorkspaceId, IReadOnlyDictionary<SummaryVersionId, HashSet<string>>> _bodyTerms = new();
+
+    /// <summary>
+    /// Per workspace, one string for each word of the bodies split since the start, which the kept sets share (the same words
+    /// and pairs recur across bodies). It goes with the workspace's kept words; a word that only replaced versions had stays
+    /// in it until then. Locked while used.
+    /// </summary>
+    private readonly ConcurrentDictionary<WorkspaceId, HashSet<string>> _words = new();
+
     /// <summary>At most this many matches, summaries and recaps together, go with a question.</summary>
     public const int MaxTitles = 3;
 
@@ -62,18 +76,18 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             .ToList();
         var entries = all.Where(e => !excluded.Contains(e.Node.Conversation)).ToList();
         var recapEntries = written.Where(r => !excluded.Contains(r.Conversation)).ToList();
+
+        // Before the return below, so what is kept follows the summaries even when there is nothing to rank (no body is read then).
+        var bodyTerms = await BodyTermsAsync(workspace, all, entries, cancellationToken).ConfigureAwait(false);
         if (entries.Count == 0 && recapEntries.Count == 0)
         {
             return [];
         }
 
-        IReadOnlyDictionary<SummaryVersionId, string> bodies = entries.Count == 0
-            ? new Dictionary<SummaryVersionId, string>()
-            : await summaries.ExcerptsAsync([.. entries.Select(e => e.Current.Id)], MaxBody, cancellationToken).ConfigureAwait(false);
         var documents = entries.Select(e => new Document(
             e.Node.DisplayName,
             TermsOf(e.Node.DisplayName),
-            TermsOf(bodies.GetValueOrDefault(e.Current.Id) ?? string.Empty),
+            bodyTerms.GetValueOrDefault(e.Current.Id) ?? [],
             e.Node.UpdatedAt)).ToList();
         documents.AddRange(recapEntries.Select(r => new Document(
             r.ConversationTitle ?? string.Empty,
@@ -84,6 +98,83 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
             KeyPoints = r.KeyPoints,
         }));
         return [.. Rank(terms, documents, all.Count + written.Count).Select(d => new KnownMatch(d.Name, d.KeyPoints ?? []))];
+    }
+
+    /// <summary>How many summary bodies of <paramref name="workspace"/> have their words kept in memory.</summary>
+    public int KeptBodies(WorkspaceId workspace) => _bodyTerms.TryGetValue(workspace, out var kept) ? kept.Count : 0;
+
+    /// <summary>
+    /// The words kept of <paramref name="workspace"/>'s summary bodies go: it was deleted, so no later search of it would replace
+    /// them, or a search found it has no summaries.
+    /// </summary>
+    public void Forget(WorkspaceId workspace)
+    {
+        _bodyTerms.TryRemove(workspace, out _);
+        _words.TryRemove(workspace, out _);
+    }
+
+    /// <summary>
+    /// The searched words of the bodies of <paramref name="entries"/>: those already split are taken from memory, the rest are
+    /// read and split. What is kept for <paramref name="workspace"/> becomes the current versions of <paramref name="all"/>, so
+    /// a replaced or deleted version is let go.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<SummaryVersionId, HashSet<string>>> BodyTermsAsync(
+        WorkspaceId workspace, IReadOnlyList<SummaryEntry> all, IReadOnlyList<SummaryEntry> entries, CancellationToken cancellationToken)
+    {
+        var known = _bodyTerms.GetValueOrDefault(workspace) ?? new Dictionary<SummaryVersionId, HashSet<string>>();
+        var missing = entries.Select(e => e.Current.Id).Where(id => !known.ContainsKey(id)).ToList();
+        var bodies = missing.Count == 0
+            ? new Dictionary<SummaryVersionId, string>()
+            : await summaries.ExcerptsAsync(missing, MaxBody, cancellationToken).ConfigureAwait(false);
+        var words = bodies.Count == 0 ? null : _words.GetOrAdd(workspace, _ => new HashSet<string>(StringComparer.Ordinal));
+        var kept = new Dictionary<SummaryVersionId, HashSet<string>>();
+        foreach (var id in all.Select(e => e.Current.Id))
+        {
+            if (known.TryGetValue(id, out var terms))
+            {
+                kept[id] = terms;
+            }
+            else if (bodies.TryGetValue(id, out var body))
+            {
+                kept[id] = KeptTermsOf(body, words!);
+            }
+        }
+
+        if (kept.Count == 0)
+        {
+            Forget(workspace);
+        }
+        else
+        {
+            _bodyTerms[workspace] = kept;
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// <see cref="TermsOf"/> of a body that is kept: each word is the workspace's one string for it, from <paramref name="words"/>,
+    /// in a set sized to what it holds.
+    /// </summary>
+    private static HashSet<string> KeptTermsOf(string body, HashSet<string> words)
+    {
+        var terms = TermsOf(body);
+        var kept = new HashSet<string>(terms.Count, StringComparer.Ordinal);
+        lock (words)
+        {
+            foreach (var term in terms)
+            {
+                if (!words.TryGetValue(term, out var shared))
+                {
+                    shared = term;
+                    words.Add(shared);
+                }
+
+                kept.Add(shared);
+            }
+        }
+
+        return kept;
     }
 
     /// <summary>
@@ -138,11 +229,8 @@ public sealed class MatchingSummaries(ISummaryStore summaries, IRecapStore recap
         }
 
         return !(term.Length == 2 && char.GetUnicodeCategory(term[0]) == System.Globalization.UnicodeCategory.OtherLetter
-            && term.Any(c => Particles.Contains(c)));
+            && term.Any(c => SearchTerms.Particles.Contains(c)));
     }
-
-    /// <summary>Chinese particles and pronouns: a pair with one of them is no topic.</summary>
-    private const string Particles = "的了吗呢吧么着我你他她它们是也都就这那";
 
     /// <summary>Words of a question that name no topic: question words, auxiliaries and the like, in English and Chinese pairs.</summary>
     private static readonly HashSet<string> Common = new(StringComparer.Ordinal)

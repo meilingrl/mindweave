@@ -80,6 +80,60 @@ public class RecommendationTests
         Assert.Equal([reason, null], items.Select(i => i.Reason));
     }
 
+    /// <summary>
+    /// The labels are the prompt's, not the user's (real-service check F1, 2026-12-08): a reason or a question that names
+    /// one says the summary's name instead, in the quotes of the text's language. A label no listed summary has stays.
+    /// </summary>
+    [Fact]
+    public void A_label_in_a_reason_or_a_question_is_shown_as_the_summarys_name()
+    {
+        var input = Input(("S1", "蒸汽机"), ("S2", "锅炉"));
+        var output = """
+            [{"question":"S2里的火管为什么容易结垢？","reason":"延伸S2未展开的锅炉机制","basis":"S2"},
+             {"question":"How did the condenser change S1?","reason":"Builds on S1, unlike S7","basis":"S1"}]
+            """;
+
+        var items = RecommendationPrompt.Parse(output, input, new RecommendationAsk(RecommendationKind.Node, 2), new HashSet<string>());
+
+        Assert.Equal(["《锅炉》里的火管为什么容易结垢？", "How did the condenser change “蒸汽机”?"], items.Select(i => i.Question));
+        Assert.Equal(["延伸《锅炉》未展开的锅炉机制", "Builds on “蒸汽机”, unlike S7"], items.Select(i => i.Reason));
+        Assert.Equal([Node(2), Node(1)], items.Select(i => i.Basis));
+    }
+
+    /// <summary>
+    /// The limits are judged on the text as the model wrote it (review of U24): a name in the other script, or a long
+    /// one, neither drops a question nor cuts a reason. A label that the workspace's own titles use is content and stays.
+    /// </summary>
+    [Fact]
+    public void A_summarys_name_never_drops_a_question_or_cuts_a_reason_and_a_label_the_workspace_uses_stays()
+    {
+        var first = new string('甲', 28);
+        var second = new string('乙', 28);
+        var input = new RecommendationInput(
+            ["Galaxy S4 的电池为什么不耐用"],
+            1,
+            [
+                new RecommendationSource("S1", Node(1), "蒸汽机", "蒸汽机", "摘录"),
+                new RecommendationSource("S2", Node(2), first, first, "摘录"),
+                new RecommendationSource("S3", Node(3), second, second, "摘录"),
+                new RecommendationSource("S4", Node(4), "电池", "电池", "摘录"),
+            ],
+            4,
+            []);
+        var output = """
+            [{"question":"How did the separate condenser in S1 change the fuel efficiency of steam engines?","reason":"Extends S1 to explain why early boilers kept failing","basis":"S1"},
+             {"question":"S2和S3有什么不同？","reason":"对比","basis":"S3"},
+             {"question":"Galaxy S4 的快充会伤电池吗？","reason":"顺着电池往下问","basis":"S4"}]
+            """;
+
+        var items = RecommendationPrompt.Parse(output, input, new RecommendationAsk(RecommendationKind.Question, 3), new HashSet<string>());
+
+        Assert.Equal(
+            ["How did the separate condenser in “蒸汽机” change the fuel efficiency of steam engines?", $"《{first}》和《{second}》有什么不同？", "Galaxy S4 的快充会伤电池吗？"],
+            items.Select(i => i.Question));
+        Assert.Equal("Extends “蒸汽机” to explain why early boilers kept failing", items[0].Reason);
+    }
+
     [Fact]
     public void A_JSON_answer_with_unescaped_quotes_is_read_by_its_fields_and_never_as_lines_of_JSON()
     {
@@ -345,6 +399,33 @@ public class RecommendationTests
     }
 
     [Fact]
+    public async Task A_model_not_found_keeps_the_stored_recommendations_and_a_request_that_never_reached_the_service_keeps_them_hidden()
+    {
+        // Review of health check C4-3: §10.3's common rules hide them only with no model or an invalid credential, and a
+        // failure keeps the old ones (§11). A locked key store or no network says nothing about a key the service refused.
+        await using var h = await ChatHarness.StartAsync();
+        var steam = await TitledAsync(h, "蒸汽机是怎么工作的？", "蒸汽机原理");
+        await SummaryAsync(h, steam, "蒸汽机", "蒸汽推动活塞往复运动。");
+        Assert.Equal(3, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Added);
+        Assert.Equal(1, (await h.Recommendations.RefreshNodesAsync(h.Workspace, Ct)).Added);
+
+        h.Client.Recommendations.FailNext(GenerationErrorKind.ModelNotFound);
+        Assert.Equal(RecommendationOutcome.Refused(RecommendationProblem.Failed, GenerationErrorKind.ModelNotFound), await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct));
+        Assert.Equal(3, (await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Items.Count);
+        Assert.Single((await h.Recommendations.GetNodesAsync(h.Workspace, Ct)).Items);
+
+        h.Client.Recommendations.FailNext(GenerationErrorKind.Unauthorized);
+        Assert.Equal(RecommendationProblem.Credentials, (await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct)).Problem);
+        h.Credentials.Unavailable = true;
+        Assert.Equal(RecommendationOutcome.Refused(RecommendationProblem.Failed, GenerationErrorKind.CredentialUnavailable), await h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct));
+        h.Credentials.Unavailable = false;
+        Assert.Empty((await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Items);
+        h.Client.NodeRecommendations.FailNext(GenerationErrorKind.Network);
+        Assert.Equal(RecommendationProblem.Failed, (await h.Recommendations.RefreshNodesAsync(h.Workspace, Ct)).Problem);
+        Assert.Empty((await h.Recommendations.GetNodesAsync(h.Workspace, Ct)).Items);
+    }
+
+    [Fact]
     public async Task A_failure_keeps_the_shown_questions_and_says_why_and_a_refused_key_is_told_apart()
     {
         await using var h = await ChatHarness.StartAsync();
@@ -476,23 +557,6 @@ public class RecommendationTests
         Assert.Null((await service.GetQuestionsAsync(h.Workspace, Ct)).Failure);
     }
 
-    [Fact]
-    public async Task Without_a_model_the_background_asks_nothing_and_asks_once_a_model_is_there()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        await TitledAsync(h, "蒸汽机是怎么工作的？", "蒸汽机原理");
-        await h.Database.WriteAsync((c, t) => c.Execute(t, "DELETE FROM app_state WHERE key = 'active_model_config_id';"), Ct);
-        h.Recommendations.NewExplorationOpened(h.Workspace);
-        await AdvanceAsync(h, Delay);
-        Assert.Equal(0, Requests(h));
-        Assert.Null((await h.Recommendations.GetQuestionsAsync(h.Workspace, Ct)).Failure);
-
-        await h.Models.SaveAsync(new Application.Models.ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test"), Ct);
-        h.Recommendations.NewExplorationOpened(h.Workspace);
-        await AdvanceAsync(h, Delay);
-        Assert.Equal(1, Requests(h));
-    }
-
     // ── Priority, one at a time, deletions and late results ─────────────────────
 
     [Fact]
@@ -504,7 +568,7 @@ public class RecommendationTests
         // The only slot answers: the recommendation waits.
         var held = h.Client.Hold("一");
         await h.Conversations.AskAsync(steam, "再问一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         var refresh = h.Recommendations.RefreshQuestionsAsync(h.Workspace, Ct);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 2);
         Assert.Equal(0, Requests(h));
@@ -519,7 +583,7 @@ public class RecommendationTests
         h.Client.Recommendations.Gate = null;
         gate.TrySetResult();
         Assert.Equal(new RecommendationOutcome(3), await refresh);
-        await waiting.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await waiting.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         waiting.Finish("完");
     }
 
@@ -557,7 +621,7 @@ public class RecommendationTests
         await ChatHarness.UntilAsync(() => Requests(h) == 2);
         var deleted = await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct);
         Assert.Equal(Application.Workspaces.WorkspaceDeleteStatus.Deleted, deleted.Status);
-        Assert.Equal(RecommendationProblem.Cancelled, (await running.WaitAsync(TestWaits.Seconds(10), Ct)).Problem);
+        Assert.Equal(RecommendationProblem.Cancelled, (await running.WithinAsync(TestWaits.Seconds(10), Ct)).Problem);
         gate.TrySetResult();
         Assert.Equal(0, await h.CountAsync("recommendation"));
     }

@@ -5,6 +5,7 @@ using Mindweave.Application.Prompts;
 using Mindweave.Application.Storage;
 using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools;
+using Mindweave.Application.Workspaces;
 using Mindweave.Core.Context;
 using Mindweave.Core.Conversations;
 using Mindweave.Testing;
@@ -263,5 +264,79 @@ public class MatchingSummariesTests
         await h.SummarizeAsync(recapped);
         await h.AskAsync(other, "无砟轨道的轨道板为什么要用混凝土？");
         Assert.DoesNotContain(points[0], NoteOfLast(h), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The words of summary bodies kept in memory (V13) are those of the workspace's summaries at its last search, also when
+    /// that search has nothing to rank (only the asking conversation's summary is left), and none once the workspace is deleted.
+    /// </summary>
+    [Fact]
+    public async Task The_words_kept_of_summary_bodies_go_with_the_summaries_and_with_the_workspace()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var asking = await SummarizedAsync(h, "蒸汽机车", "斯蒂芬森的火箭号在雨山试验中胜出，证明蒸汽机车可以牵引列车。");
+        var second = await SummarizedAsync(h, "受电弓", "受电弓把碳滑板压在接触线上，从接触网取电。");
+        var third = await SummarizedAsync(h, "无砟轨道", "无砟轨道把钢轨固定在混凝土轨道板上，平顺性好，维护少。");
+        var matching = h.Get<MatchingSummaries>();
+        const string Question = "受电弓的碳滑板为什么会磨损？";
+        Assert.Equal(["受电弓"], (await matching.MatchesAsync(h.Workspace, Question, [], Ct)).Select(m => m.Title));
+        Assert.Equal(3, matching.KeptBodies(h.Workspace));
+
+        Assert.Equal(ConversationDeleteStatus.Deleted, (await h.DeleteAsync(second, third)).Status);
+        Assert.Empty(await matching.MatchesAsync(h.Workspace, Question, [asking], Ct));
+        Assert.Equal(1, matching.KeptBodies(h.Workspace));
+
+        Assert.Equal(WorkspaceDeleteStatus.Deleted, (await h.WorkspaceDeletion.DeleteAsync(h.Workspace, Ct)).Status);
+        Assert.Equal(0, matching.KeptBodies(h.Workspace));
+    }
+
+    /// <summary>
+    /// The words of summary bodies are kept by version (V13), so a summary edited after a search is searched by its new words,
+    /// not its old ones.
+    /// </summary>
+    [Fact]
+    public async Task A_summary_edited_after_a_search_is_searched_by_its_new_words()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var edited = await SummarizedAsync(h, "读书笔记", "斯蒂芬森的火箭号在雨山试验中胜出，证明蒸汽机车可以牵引列车。");
+        await SummarizedAsync(h, "受电弓", "受电弓把碳滑板压在接触线上，从接触网取电。");
+        await SummarizedAsync(h, "无砟轨道", "无砟轨道把钢轨固定在混凝土轨道板上，平顺性好，维护少。");
+        var matching = h.Get<MatchingSummaries>();
+        const string Old = "斯蒂芬森的火箭号为什么能赢？"; // three words of the first body
+        const string New = "牛顿三大定律是什么？"; // three words of the edited body
+        Assert.Equal(["读书笔记"], (await matching.MatchesAsync(h.Workspace, Old, [], Ct)).Select(m => m.Title));
+        Assert.Empty(await matching.MatchesAsync(h.Workspace, New, [], Ct));
+
+        var entry = (await h.SummaryService.ForConversationAsync(edited, Ct))!;
+        Assert.NotNull(await h.SummaryNodes.SaveEditAsync(entry.Node.Id, entry.Current.Id, "读书笔记", "牛顿的三大定律描述了力与运动的关系。", DateTimeOffset.UtcNow, Ct));
+
+        Assert.Equal(["读书笔记"], (await matching.MatchesAsync(h.Workspace, New, [], Ct)).Select(m => m.Title));
+        Assert.Empty(await matching.MatchesAsync(h.Workspace, Old, [], Ct));
+    }
+
+    /// <summary>
+    /// The words kept of summary bodies are shared within the workspace's own cache, not in the process's intern pool, so they
+    /// go when the cache lets them go (V13 after review).
+    /// </summary>
+    [Fact]
+    public async Task The_words_kept_of_summary_bodies_are_not_held_by_the_process()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var word = "zq" + Guid.NewGuid().ToString("N");
+        await SummarizedAsync(h, "受电弓", $"受电弓把碳滑板压在接触线上，型号 {word}。");
+        Assert.Equal(["受电弓"], (await h.Get<MatchingSummaries>().MatchesAsync(h.Workspace, "受电弓的碳滑板为什么会磨损？", [], Ct)).Select(m => m.Title));
+        Assert.Null(string.IsInterned(word));
+    }
+
+    /// <summary>A conversation in the harness's workspace with a summary titled <paramref name="title"/> of <paramref name="body"/>.</summary>
+    private static async Task<ConversationId> SummarizedAsync(ChatHarness h, string title, string body)
+    {
+        var sent = await h.Conversations.StartAsync(h.Workspace, title + "是什么？", Ct);
+        await h.WaitForAnswerAsync(sent.Answer!.Value);
+        await h.SettleAsync(sent.Conversation);
+        h.Client.Knowledge.Replies.Enqueue($"标题：{title}\n\n{body}");
+        await h.SummarizeAsync(sent.Conversation);
+        await h.SettleAsync(sent.Conversation);
+        return sent.Conversation;
     }
 }

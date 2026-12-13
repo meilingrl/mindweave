@@ -302,7 +302,7 @@ public sealed partial class EraseViewModel : ViewModelBase, IWindowDialog, IDisp
     }
 }
 
-/// <summary>One copy the erase deletes: its date, what it is, its size.</summary>
+/// <summary>One copy the erase deletes: its date, what it is, its size, and what may be lost with it.</summary>
 public sealed class ErasableCopyRowViewModel(ErasableCopy copy)
 {
     public ErasableCopy Copy { get; } = copy;
@@ -317,6 +317,15 @@ public sealed class ErasableCopyRowViewModel(ErasableCopy copy)
     public bool IsUnreadable => Copy.Unreadable;
 
     public string? Hint => Copy.Unreadable ? UiText.EraseUnreadableHint : null;
+
+    /// <summary>
+    /// Beside a "恢复前" backup or a replaced database: it holds the data from before a restore, so what it has beyond the
+    /// current data may be what was written then, not only what was deleted (health-1.0 P1-1). The backup list warns
+    /// before deleting these too. Null for other copies, and for one that cannot be read, which nothing can restore.
+    /// </summary>
+    public string? Warning => !Copy.Unreadable && (Copy.IsReplaced || Copy.Backup?.Reason == BackupReason.BeforeRestore)
+        ? UiText.EraseOnlyCopyBeforeRestore
+        : null;
 
     public string SizeText => UiText.FormatSize(Copy.SizeBytes);
 }

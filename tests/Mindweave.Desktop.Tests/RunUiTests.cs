@@ -29,7 +29,13 @@ public class RunUiTests
 {
     private const string Material = "第一段讲铁路的修建。\n\n第二段讲蒸汽机的发明：1769 年，瓦特改良了蒸汽机，使它能带动机器。\n\n第三段讲信号灯。";
 
-    public static TheoryData<string> Themes => new() { "Light", "Dark" };
+    /// <summary>
+    /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
+    /// repeat the light one; a key missing in one theme is caught by
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// </summary>
+    public static TheoryData<string> Themes =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
 
     [AvaloniaTheory]
     [MemberData(nameof(Themes))]

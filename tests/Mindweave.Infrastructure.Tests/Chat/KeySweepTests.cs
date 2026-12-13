@@ -6,6 +6,7 @@ using Mindweave.Application.Conversations;
 using Mindweave.Application.Credentials;
 using Mindweave.Application.Models;
 using Mindweave.Application.Startup;
+using Mindweave.Application.Storage;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Infrastructure.Sqlite;
@@ -46,36 +47,6 @@ public class KeySweepTests
         Assert.NotNull(await h.Models.GetActiveSnapshotAsync(Ct));
         Assert.True(await h.WebSearch.HasKeyAsync(Ct));
         Assert.Equal("secret-value-123", (await h.Mcp.ReadSecretsAsync(server, Ct)).Environment["TOKEN"]);
-    }
-
-    /// <summary>A key a running answer still uses stays, though the connection already has a newer one.</summary>
-    [Fact]
-    public async Task The_key_of_an_unfinished_task_stays()
-    {
-        await using var h = await ChatHarness.StartAsync();
-        var old = (await h.Models.GetAsync(Ct))!.CredentialRef;
-        var held = h.Client.Hold("一");
-        var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new"), Ct);
-        var current = (await h.Models.GetAsync(Ct))!.CredentialRef;
-        h.Credentials.Written.Clear();
-
-        Assert.Equal(0, await h.Get<KeySweep>().SweepAsync(Ct));
-        Assert.True(h.Credentials.Items.ContainsKey(old));
-        Assert.True(h.Credentials.Items.ContainsKey(current));
-
-        // When the task ends, the retired key goes (increment 2). The cleanup is scheduled just after the answer is stored, so
-        // the test waits for its result rather than for a particular cleanup.
-        held.Finish("完");
-        Assert.Equal(MessageState.Complete, (await h.WaitForAnswerAsync(sent.Answer!.Value)).State);
-        var until = DateTime.UtcNow + TestWaits.Seconds(10);
-        while (h.Credentials.Items.Count > 1 && DateTime.UtcNow < until)
-        {
-            await Task.Delay(20, Ct);
-        }
-
-        Assert.Equal(current, Assert.Single(h.Credentials.Items).Key);
     }
 
     /// <summary>
@@ -173,7 +144,7 @@ public class KeySweepTests
         h.Credentials.Items["c/left-behind"] = "sk-old";
         var held = h.Client.Hold("已经");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         var removed = await h.Get<KeyRemovalService>().RemoveAllAsync(Ct);
 
@@ -198,7 +169,7 @@ public class KeySweepTests
     public async Task Every_connection_counts_for_the_sweep_and_for_removing_all_keys()
     {
         await using var h = await ChatHarness.StartAsync();
-        var other = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
+        var (other, _) = await h.Models.SaveAsync(new ModelSettingsInput("Other", "https://other.example/v1", "big", "sk-other"), ModelTarget.NewConnection, Ct);
         Assert.NotEqual(other.ConnectionId, (await h.Models.GetAsync(Ct))!.ConnectionId);
         h.Credentials.Written.Clear();
 
@@ -276,6 +247,80 @@ public class KeySweepTests
     }
 
     /// <summary>
+    /// Health check P3-2: a web search key and an MCP server's secrets, dropped in the run they were saved in while the key
+    /// store does not answer, go at the next start. No sweep saw them referred to, so the retired list is what holds them.
+    /// </summary>
+    [Fact]
+    public async Task Keys_the_store_did_not_delete_when_they_were_dropped_go_at_the_next_start()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+        await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
+        var server = await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
+        Assert.Equal(3, h.Credentials.Items.Count);
+
+        h.Credentials.Unavailable = true;
+        Assert.True(await h.WebSearch.RemoveKeyAsync(Ct)); // The key store kept it, and the removal says so (V04 b).
+        Assert.True(await h.Mcp.RemoveAsync(server.Id, Ct));
+        h.Credentials.Unavailable = false;
+        h.Credentials.Written.Clear();
+
+        var sweep = h.Get<KeySweep>();
+        sweep.SweepSoon();
+        await sweep.Latest;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
+    /// Health check P3-2, after review: a key the key store took for a save that storage then refused (busy here; full,
+    /// read-only or a cancellation alike) leaves the key store. The save stored no reference, so nothing names the item and
+    /// no cleanup or sweep would ever delete it. One save of each writer: a typed model key, the web search key, an MCP
+    /// server's secrets.
+    /// </summary>
+    [Fact]
+    public async Task A_key_written_for_a_save_storage_refused_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+        var model = (await h.Models.GetAsync(Ct))!.CredentialRef;
+
+        h.Database.BeforeCommitForTests = (_, _) => throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.WebSearch.SetKeyAsync("tvly-new", Ct));
+        await Assert.ThrowsAsync<StorageWriteException>(() =>
+            h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct));
+        h.Database.BeforeCommitForTests = null;
+
+        Assert.Equal(model, Assert.Single(h.Credentials.Items).Key);
+    }
+
+    /// <summary>
+    /// U10's leftover: a key a save replaced leaves the key store though storage refused the write that retires it (busy here;
+    /// full or read-only alike). The reference is kept for the rest of the run, so a cleanup deletes the key.
+    /// </summary>
+    [Fact]
+    public async Task A_key_whose_retire_write_storage_refused_still_leaves_the_key_store()
+    {
+        await using var h = await ChatHarness.StartAsync();
+
+        // Storage takes the connection's write, which stops naming the old key, and refuses every write after it.
+        var commits = 0;
+        h.Database.BeforeCommitForTests = (_, _) =>
+        {
+            if (++commits > 1)
+            {
+                throw new Microsoft.Data.Sqlite.SqliteException("injected: database is locked", 5);
+            }
+        };
+        await Assert.ThrowsAsync<StorageWriteException>(() => h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-new-typed"), Ct));
+        h.Database.BeforeCommitForTests = null;
+
+        await h.RetiredKeys.CleanUpAsync(Ct);
+
+        Assert.Equal("sk-new-typed", Assert.Single(h.Credentials.Items).Value);
+    }
+
+    /// <summary>
     /// Health check C1-4: one key of each holder (a connection, web search, an MCP server, an unfinished task) is kept by the
     /// sweep and known to the scrub of the diagnostic package.
     /// </summary>
@@ -286,7 +331,7 @@ public class KeySweepTests
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-the-tasks-key"), Ct);
         var held = h.Client.Hold("一");
         var sent = await h.Conversations.StartAsync(h.Workspace, "问", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await h.Models.SaveAsync(new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-connection"), Ct);
         await h.WebSearch.SetKeyAsync("tvly-search-key", Ct);
         await h.Mcp.AddAsync(new McpServerDraft("文件", McpServerKind.Command, "npx", [], new Dictionary<string, string> { ["TOKEN"] = "secret-value-123" }), Ct);
@@ -332,35 +377,5 @@ public class KeySweepTests
             reference == refused ? Task.FromException(new CredentialUnavailableException("Keychain delete failed (OSStatus -25244).")) : inner.DeleteAsync(reference, cancellationToken);
 
         public Task<IReadOnlyList<StoredCredential>> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
-    }
-
-    /// <summary>Each entry as "Level message", with "[exception]" when one was given.</summary>
-    private sealed class ListLogger<T> : ILogger<T>
-    {
-        private readonly List<string> _lines = [];
-
-        public IReadOnlyList<string> Lines
-        {
-            get
-            {
-                lock (_lines)
-                {
-                    return [.. _lines];
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (_lines)
-            {
-                _lines.Add($"{logLevel} {formatter(state, exception)}{(exception is null ? "" : " [exception]")}");
-            }
-        }
     }
 }

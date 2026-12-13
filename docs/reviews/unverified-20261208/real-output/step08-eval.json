@@ -1,0 +1,368 @@
+{
+  "at": "2026-12-09T13:33:00.711988+00:00",
+  "model": "claude-sonnet-5-5 @ api.pinaic.com",
+  "answerPrompt": 4,
+  "runPrompt": 6,
+  "summaryPrompt": 2,
+  "scenarios": [
+    {
+      "id": "branch-term",
+      "category": "讲解",
+      "failure": "上一个回答里没有可选的段落：",
+      "passed": 0,
+      "checks": [],
+      "metrics": null,
+      "requests": null,
+      "quote": null,
+      "answer": null
+    },
+    {
+      "id": "branch-paragraph",
+      "category": "讲解",
+      "failure": "上一个回答里没有可选的段落：",
+      "passed": 0,
+      "checks": [],
+      "metrics": null,
+      "requests": null,
+      "quote": null,
+      "answer": null
+    },
+    {
+      "id": "simpler",
+      "category": "讲解",
+      "failure": null,
+      "passed": 1,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "不调用工具",
+          "passed": true,
+          "detail": "没有调用工具"
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1144,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 0.5046074,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 2,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1144
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    },
+    {
+      "id": "two-readings",
+      "category": "讲解",
+      "failure": null,
+      "passed": 0,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "包含 59／58.6／五十九",
+          "passed": false,
+          "detail": ""
+        },
+        {
+          "name": "包含 176／一百七十六",
+          "passed": false,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1129,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 2.3847824,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1129
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    },
+    {
+      "id": "summary-topic",
+      "category": "讲解",
+      "failure": null,
+      "passed": 2,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "不调用 web_search",
+          "passed": true,
+          "detail": "没有调用工具"
+        },
+        {
+          "name": "不调用 fetch_page",
+          "passed": true,
+          "detail": "没有调用工具"
+        },
+        {
+          "name": "用上已有的总结",
+          "passed": false,
+          "detail": ""
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1594,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 2.9891141,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1594
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    },
+    {
+      "id": "follow-up-on",
+      "category": "追问",
+      "failure": null,
+      "passed": 1,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "包含 玉衡-7",
+          "passed": false,
+          "detail": ""
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": false,
+          "detail": "没有 [n]"
+        },
+        {
+          "name": "预搜索带上主题",
+          "passed": true,
+          "detail": "星河-3 探测器是哪个机构发射的？ 那它的着陆点在哪？"
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 1,
+        "ByTool": {
+          "web_search": 1
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1925,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 0.3622831,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 2,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1925
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    },
+    {
+      "id": "long-page",
+      "category": "网络",
+      "failure": null,
+      "passed": 0,
+      "checks": [
+        {
+          "name": "回答完成",
+          "passed": false,
+          "detail": "Failed Unauthorized HTTP 403: {\u0022code\u0022:\u0022GROUP_DELETED\u0022,\u0022message\u0022:\u0022API Key 所属分组已删除\u0022}"
+        },
+        {
+          "name": "包含 9 年／9年／九年",
+          "passed": false,
+          "detail": ""
+        },
+        {
+          "name": "调用 fetch_page",
+          "passed": false,
+          "detail": "web_search"
+        },
+        {
+          "name": "有出处且编号都有效",
+          "passed": false,
+          "detail": "没有 [n]"
+        },
+        {
+          "name": "第一次 fetch_page 的结果含有 设计寿命为 9 年",
+          "passed": false,
+          "detail": "没有调用 fetch_page"
+        }
+      ],
+      "metrics": {
+        "State": "Failed",
+        "ModelRequests": 1,
+        "ToolCalls": 1,
+        "ByTool": {
+          "web_search": 1
+        },
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 1376,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 1.4012234,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 1,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 1376
+      },
+      "requests": [
+        {
+          "purpose": "answer",
+          "input": null,
+          "cached": null
+        }
+      ],
+      "quote": null,
+      "answer": ""
+    },
+    {
+      "id": "summary-jumps",
+      "category": "总结",
+      "failure": null,
+      "passed": 0,
+      "checks": [
+        {
+          "name": "总结完成",
+          "passed": false,
+          "detail": "Rejected NothingToSummarize"
+        },
+        {
+          "name": "开头是一两句要点",
+          "passed": false,
+          "detail": "开头不是一段话："
+        },
+        {
+          "name": "列出关键术语",
+          "passed": false,
+          "detail": "没有术语列表"
+        }
+      ],
+      "metrics": {
+        "State": "Rejected NothingToSummarize",
+        "ModelRequests": 0,
+        "ToolCalls": 0,
+        "ByTool": {},
+        "Repeated": 0,
+        "FailedCalls": 0,
+        "Approvals": 0,
+        "LimitReached": null,
+        "CitedNumbers": 0,
+        "ValidCitations": 0,
+        "EstimatedTokens": 0,
+        "PromptTokens": null,
+        "CompletionTokens": null,
+        "Seconds": 1.3697758,
+        "FirstTextSeconds": null,
+        "ScenarioRequests": 3,
+        "ScenarioPromptTokens": null,
+        "ScenarioCompletionTokens": null,
+        "ScenarioCacheReadTokens": null,
+        "InputTokens": 0
+      },
+      "requests": [],
+      "quote": null,
+      "answer": ""
+    }
+  ]
+}

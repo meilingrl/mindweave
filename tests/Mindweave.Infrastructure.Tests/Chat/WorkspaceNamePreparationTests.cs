@@ -263,13 +263,13 @@ public class WorkspaceNamePreparationTests
         var third = h.Client.Hold("三");
         await h.Conversations.AskAsync(roots[0], "再问一", Ct);
         await h.Conversations.AskAsync(roots[1], "再问二", Ct);
-        await first.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        await second.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await first.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
+        await second.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         h.PreparationTime.Advance(Wait);
         await ChatHarness.UntilAsync(() => h.Generation.UnfinishedCount == 3);
         await h.Conversations.AskAsync(roots[2], "再问三", Ct);
         first.Finish("完");
-        await third.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await third.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         Assert.DoesNotContain(h.Client.Requests, FakeChatClient.IsWorkspaceNaming);
 
         // Once a slot is free of the user's work, the names go.
@@ -290,14 +290,14 @@ public class WorkspaceNamePreparationTests
         var gate = h.Client.WorkspaceNames.Hold();
         var first = h.Client.Hold("一");
         await h.Conversations.AskAsync(roots[0], "再问一", Ct);
-        await first.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await first.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         h.PreparationTime.Advance(Wait);
         await ChatHarness.UntilAsync(() => h.Client.Requests.Any(FakeChatClient.IsWorkspaceNaming));
 
         // Every slot is taken (an answer and the names): a new answer does not wait for the names.
         var second = h.Client.Hold("二");
         await h.Conversations.AskAsync(roots[1], "再问二", Ct);
-        await second.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await second.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
         await preparer.SettledAsync();
         Assert.Null(await h.NameCache.GetAsync(h.Workspace, null, Ct));
         Assert.True(preparer.IsWaiting(h.Workspace));

@@ -399,8 +399,10 @@ public sealed record LiveAnswerSnapshot(string Text, long Revision, MessageState
 }
 
 /// <summary>
-/// A tool call waiting for approval: the call, the tool, and what is asked (for 取网页, the full address; for a third-party
-/// tool, its arguments as formatted JSON, with <see cref="Server"/> and the tool's own name in <see cref="ToolTitle"/>).
+/// A tool call waiting for approval: the call, the tool, and what is asked, whole (for 取网页, the full address; for a
+/// third-party tool, its arguments as formatted JSON, with <see cref="Server"/> and the tool's own name in
+/// <see cref="ToolTitle"/>). The card cuts long arguments as it shows them, in the language on screen (decision M16). Kept
+/// in memory only, as the card is.
 /// </summary>
 public sealed record PendingApproval(string CallId, string Tool, string Target)
 {

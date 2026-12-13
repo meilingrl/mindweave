@@ -10,27 +10,27 @@
     <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
     <Setter Property="Padding" Value="8,6,4,6" />
   </Style>
-  <Style Selector="Border.quote-item TextBlock.quote-number">
+  <Style Selector="TextBlock.quote-number">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Margin" Value="0,1,8,0" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
-  <Style Selector="Border.quote-item TextBlock.quote-text">
+  <Style Selector="TextBlock.quote-text">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="MaxLines" Value="3" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Border.quote-item TextBlock.quote-note">
+  <Style Selector="TextBlock.quote-note">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <!-- A picture taken from the screen: a small rounded thumbnail above its recognized text, never wider than the quote. -->
-  <Style Selector="Border.quote-item Border.quote-picture">
+  <Style Selector="Border.quote-picture">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -42,7 +42,7 @@
     <Setter Property="Stretch" Value="Uniform" />
   </Style>
   <!-- Where a quote from outside came from: quieter than its note, on one line. -->
-  <Style Selector="Border.quote-item TextBlock.quote-source">
+  <Style Selector="TextBlock.quote-source">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -58,7 +58,7 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Border.quote-item Button.quote-remove">
+  <Style Selector="Button.quote-remove">
     <Setter Property="Padding" Value="4" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="4,0,0,0" />
@@ -80,7 +80,7 @@
   <Style Selector="Button.quote-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Button.quote-link:pointerover Border.quote-item">
+  <Style Selector="Button.quote-link:pointerover > Border.quote-item">
     <Setter Property="Background" Value="{DynamicResource CardHover}" />
   </Style>
 </Styles>

@@ -38,10 +38,10 @@ public class EraseAllUiTests
         await File.WriteAllTextAsync(Path.Combine(app.Paths.DataDirectory, "mcp", "server-1", "state.json"), Marker, CancellationToken.None);
         Assert.True(await new FileLanguageChoice(app.Paths.DataDirectory).WriteAsync(CurrentLanguage.Value));
         var language = await File.ReadAllTextAsync(Path.Combine(app.Paths.DataDirectory, FileLanguageChoice.FileName), CancellationToken.None);
-        Assert.True(EraseUiTests.MarkerInDataFolder(app, Marker), "The marker is in the data before the reset, or the test proves nothing.");
+        Assert.True(DataFolder.MarkerInDataFolder(app, Marker), "The marker is in the data before the reset, or the test proves nothing.");
         var oldRoot = app.Root;
 
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         ClickEraseAll(window);
         var dialog = app.Root.EraseAll;
         Assert.True(dialog.IsOpen);
@@ -51,7 +51,7 @@ public class EraseAllUiTests
         Assert.Equal(1, dialog.Plan!.Keys);
         Assert.Equal(2, dialog.Plan.Contents.Backups);
         Assert.Contains(UiText.EraseAllKeys(1), dialog.Goes);
-        Assert.Equal(UiText.EraseAllNotReached, Find<TextBlock>(window, "EraseAllNotReached").Text);
+        Assert.Equal(UiText.EraseAllNotReached(scriptKeepsCopies: false), Find<TextBlock>(window, "EraseAllNotReached").Text);
         var cancel = Find<Button>(window, "EraseAllCancel");
         Assert.True(cancel.IsDefault && cancel.IsCancel);
         Dispatcher.UIThread.RunJobs();
@@ -72,7 +72,7 @@ public class EraseAllUiTests
         // When a file could not be moved aside, the data opens as before and the shell says which file (0.6.65, Windows).
         Assert.True(app.Root.Current is OnboardingViewModel, app.Root.Current is ShellViewModel shell ? $"The data opened as before: {shell.RestoreNotice}" : app.Root.Current?.GetType().Name);
         Assert.Empty(app.Credentials.Items);
-        Assert.False(EraseUiTests.MarkerInDataFolder(app, Marker));
+        Assert.False(DataFolder.MarkerInDataFolder(app, Marker));
         Assert.Empty(Directory.GetDirectories(app.Paths.DataDirectory, "erasing-*"));
         Assert.Empty(Directory.GetFiles(app.Paths.DataDirectory, "mindweave.db.replaced-*"));
         Assert.False(Directory.Exists(Path.Combine(app.Paths.DataDirectory, "mcp")));
@@ -86,7 +86,7 @@ public class EraseAllUiTests
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
-        var seed = await BackupRestoreUiTests.SeedAsync(app);
+        var seed = await BackupScenario.SeedAsync(app);
         var oldRoot = app.Root;
         var dialog = app.Root.EraseAll;
         dialog.Open();
@@ -159,13 +159,41 @@ public class EraseAllUiTests
         window.Close();
     }
 
+    /// <summary>
+    /// A build for others presents itself only as Mindweave (release item 6): the notice names the copies the daily build's
+    /// script keeps only in a build that script stamped; every other build's notice has no such clause.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Only_a_build_the_daily_script_stamped_names_its_copies()
+    {
+        Assert.False(NamesDailyBuild(await NoticeAsync(null)));
+        Assert.True(NamesDailyBuild(await NoticeAsync(s => s.AddSingleton(new EraseAllOptions { ScriptKeepsCopies = true }))));
+    }
+
+    private static bool NamesDailyBuild(string notice) =>
+        notice.Contains("the script that made this build", StringComparison.Ordinal) || notice.Contains("构建此程序的脚本", StringComparison.Ordinal);
+
+    private static async Task<string> NoticeAsync(Action<IServiceCollection>? overrides)
+    {
+        await using var app = DesktopHarness.Create(overrides);
+        var window = app.ShowWindow(1100, 1000);
+        await app.StartWithWorkspaceAsync("火车");
+        var dialog = app.Root.EraseAll;
+        dialog.Open();
+        await dialog.Loading;
+        window.UpdateLayout();
+        var notice = Find<TextBlock>(window, "EraseAllNotReached").Text ?? "";
+        window.Close();
+        return notice;
+    }
+
     [AvaloniaFact]
     public async Task Data_and_storage_holds_one_card_from_least_to_most_and_no_second_log_folder()
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 1000);
         await app.StartWithWorkspaceAsync("铁路史");
-        await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        await app.OpenStorageAsync(window);
         window.UpdateLayout();
         var view = window.GetVisualDescendants().OfType<Views.Pages.StorageDetailsView>().Single();
 
@@ -192,7 +220,7 @@ public class EraseAllUiTests
         await app.ConfigureModelAsync();
         await app.Services.GetRequiredService<Application.Preferences.IWebSearchSettings>().SetKeyAsync("tvly-search-key", CancellationToken.None);
         app.Credentials.Items["c/left-behind"] = "sk-old";
-        var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+        var storage = await app.OpenStorageAsync(window);
         window.UpdateLayout();
         var button = Find<Button>(window, "RemoveAllKeys");
         Assert.True(button.IsEffectivelyVisible);

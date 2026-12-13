@@ -64,6 +64,8 @@ internal sealed partial class WindowsSelectionReader(ILogger logger, IWindowsDes
 
     public bool IsAvailable => true;
 
+    public bool AsksPermission => false;
+
     public bool IsAllowed => true;
 
     public void AskToAllow()

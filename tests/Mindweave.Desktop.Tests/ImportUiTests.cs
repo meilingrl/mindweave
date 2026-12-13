@@ -13,14 +13,13 @@ using Mindweave.Application.Exchange;
 using Mindweave.Application.Import;
 using Mindweave.Application.Workspaces;
 using Mindweave.Core.Conversations;
-using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.ViewModels.Conversations;
-using Mindweave.Desktop.ViewModels.Pages;
 using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages;
 using Mindweave.Infrastructure.Share;
+using static Mindweave.Desktop.Tests.SampleShare;
 using static Mindweave.Desktop.Tests.UiTree;
 
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -33,21 +32,11 @@ namespace Mindweave.Desktop.Tests;
 /// </summary>
 public sealed class ImportUiTests : IDisposable
 {
-    internal static readonly ConversationId Root = ConversationId.Parse("0190f000-0000-7000-8000-000000000101");
-    internal static readonly ConversationId Gauge = ConversationId.Parse("0190f000-0000-7000-8000-000000000102");
-    internal static readonly ConversationId Unnamed = ConversationId.Parse("0190f000-0000-7000-8000-000000000103");
-
-    private static readonly DateTimeOffset Day = new(2026, 11, 18, 11, 42, 30, TimeSpan.Zero);
-
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mindweave-import-ui", Guid.NewGuid().ToString("N"));
 
     public ImportUiTests() => Directory.CreateDirectory(_dir);
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
-
-    internal static ExchangeDocument Share => new(
-        ExchangeDocument.StructureKind, "火车是怎么来的", Day.AddDays(7), "0.7.0",
-        [new(Root, null, "火车起源", Day, 3, true), new(Gauge, Root, "标准轨距", Day.AddMinutes(9), 1, false), new(Unnamed, Gauge, null, Day.AddMinutes(30), 2, false)], []);
 
     private string Save(ExchangeDocument? document = null)
     {

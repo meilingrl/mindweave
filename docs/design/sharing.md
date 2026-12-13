@@ -1,6 +1,6 @@
 # Sharing a thinking path (design)
 
-**Status:** approved by the owner on 2026-11-25 (D-039). Step 1 (§12) is built: 1a in 0.6.13, 1b in 0.6.15. Step 2 is built: 2a in 0.6.18, 2b in 0.6.19. Step 3 is not. Discussed with the owner on 2026-11-24 and 11-25; every decision in §4 is the owner's unless it says "writer's call". It carries out [evolution.md](../evolution.md) D8 in the 0.6.x cycle. The requirements and architecture text that follows from it is listed in §13; the owner confirmed it on 2026-11-25.
+**Status:** approved by the owner on 2026-11-25 (D-039). Step 1 (§12) is built: 1a in 0.6.13, 1b in 0.6.15. Step 2 is built: 2a in 0.6.18, 2b in 0.6.19. Step 3 is built: 3a in 0.6.26, 3b in 0.6.27 ([sharing-backup.md](sharing-backup.md)). Discussed with the owner on 2026-11-24 and 11-25; every decision in §4 is the owner's unless it says "writer's call". It carries out [evolution.md](../evolution.md) D8 in the 0.6.x cycle. The requirements and architecture text that follows from it is listed in §13; the owner confirmed it on 2026-11-25.
 
 **Terms (2026-11-27, D-047).** Where this document says "device copy", it means the manual backup: the owner settled that sharing and the manual backup are one operation, export to and import from a file, and that neither is sync ([sharing-backup.md](sharing-backup.md) V5). The dated decisions below keep their wording.
 
@@ -118,7 +118,7 @@ The user chooses when sharing whether the share carries the conversation content
 | Stopped answers | Kept, marked incomplete |
 | Failed answers with no text | Left out |
 | A question taken back (D-061) | Left out with its attempts; a branch that left from one of them starts after the message before |
-| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out |
+| Summary | The current version, shown as a layer on top of its conversation; history versions and candidates are left out. A version written with branches ([return-and-review.md](return-and-review.md) R8) was made from what was said in them, so it is left out while any of those branches that still exists is unticked (S7). Its conversation keeps the mark that it has a summary. It goes by its own title, or none (“未命名会话”, Untitled conversation), in a share with content and in a structure-only share alike, since the summary's short name was written from the branches too (requirements §10.7, v0.76). The name follows the ticks: the dialog's dots and its default share title until the user changes it use it. The line on what is not in it, which never leaves the app, names such a conversation by both: the name it leaves with, then the summary's short name in brackets (“未命名会话（火车全程）”, “Untitled conversation (Whole line)”), so two untitled ones read apart (agreed by the owner, 2026-12-12, X01 (c)); one name when the two are the same. A conversation that is not ticked keeps the summary's name in the dialog, since nothing of it leaves. The dialog names each summary left out under what is not in the file (health check P2-1, 2026-12-10) |
 
 A device copy always carries everything; this choice applies to shares.
 
@@ -144,7 +144,7 @@ Kept in a share with content:
 | --- | --- |
 | Web citations | Number, page title and real URL |
 | Citations of the user's own material | Only its kind ("an attachment", "a summary"); a title only if that summary is itself in the share |
-| Summary links between two shared conversations | The line always; the note only with content |
+| Summary links between two shared conversations | The line always; the note only with content, and only while both summaries are in the share: a note from an accepted link suggestion was written from them (S6) |
 | Dates and times | As the app shows them |
 
 The share dialog lists what will leave before the file is saved.
@@ -192,7 +192,7 @@ The owner accepted these together:
 | Unit of a share | One path (a root down to one conversation); a set of conversations in one workspace; the whole workspace | The set: the other two are its ends |
 | Form | One HTML file; PDF; Markdown or a zip; a hosted link | HTML. A PDF loses the branching; Markdown is not readable for most recipients; a link needs a server |
 | Import | Separate formats for sharing, import and device copies; one exchange format under all three | One format: one writer, one importer |
-| A conversation continued on both sides | Interleave the messages; keep only the newer; the other continuation as a separate marked conversation | The separate conversation: nothing is mixed and nothing is lost |
+| A conversation continued on both sides | Interleave the messages; keep only the newer; the other continuation as a separate marked conversation | The separate conversation: nothing is mixed and nothing is lost. *Replaced on 2026-11-26 ([sharing-backup.md](sharing-backup.md) V2): a received conversation is read-only, so between people each side's continuation is its own branch; between the user's devices the questions join into one line by time.* |
 | Default content | Everything open; answers folded; questions only; titles only | Titles only by default; folded answers when the user chooses content |
 | The page's picture | Timeline; spatial view; both with a switch | Timeline: it reads left to right for a stranger and needs no saved places |
 | Record of shares | A list of past shares; none | None: the file is the record |
@@ -205,8 +205,8 @@ One model, in Application, built from the stores and holding no stored record:
 
 - the share: format name and version (E5: `mindweave-export`, version 1), title, the time it was made, the app version, and its kind: `structure`, `content` or `device`;
 - conversations: identity, title, start time, parent identity, number of questions, whether it has a summary;
-- with content: per conversation, its messages in order (identity, role, time, state, text as Markdown, attachment names, the tool count line, citations as S7 allows), its branch source (the parent message's identity, the quoted text, and the position as block index and offset, per E5; a continuation of a received conversation has no quoted text, [sharing-import.md](sharing-import.md) I4), and its current summary version (identity, title, body, time). For import, each message also carries its stored sequence number, gaps included, and the summary the number it covers up to (owner, 2026-11-25);
-- summary links between two shared conversations (identities; the note only with content);
+- with content: per conversation, its messages in order (identity, role, time, state, text as Markdown, attachment names, the tool count line, citations as S7 allows), its branch source (the parent message's identity, the quoted text, and the position as block index and offset, per E5; a continuation of a received conversation has no quoted text, [sharing-import.md](sharing-import.md) I4), and its current summary version (identity, title, body, time), unless S6 leaves it out because it was written with a branch that is unticked. For import, each message also carries its stored sequence number, gaps included, and the summary the number it covers up to (owner, 2026-11-25);
+- summary links between two shared conversations (identities; the note only with content, and only while both summaries are in it, S7);
 - for a device copy only (step 3): everything S7 holds back from a share except keys, connections and addresses; the list of deleted identities.
 
 Filtering happens when the document is built, in one place. Writers and the page never see what was filtered out.
@@ -237,7 +237,7 @@ Opened from "Share…" on a conversation's menu in the sidebar and on a dot in t
 - the conversations of the workspace as the timeline's dots with ticks, starting with the exploration it was opened from (S1). Unticking a conversation unticks its branches; ticking a branch ticks its ancestors;
 - the choice "include conversation content", off unless chosen (S6);
 - the share's title, editable;
-- the list of what will leave: counts of conversations and questions, and with content, the attachment names and the number of web citations (S7);
+- the list of what will leave: counts of conversations and questions, and with content, the attachment names and the number of web citations (S7); with content, the line on what is not in it names first each conversation whose summary is left out, by the name it leaves with and the summary's short name (S6);
 - the line saying a saved file is a snapshot and cannot be called back (S10);
 - Save, which opens the save dialog with the suggested name.
 
@@ -267,8 +267,8 @@ The note for this step is [sharing-backup.md](sharing-backup.md) (approved 2026-
 
 A reviewer read this design against the code as a builder would. Its questions are settled here; each is easy to change.
 
-1. **A conversation with no title yet.** The app then shows the branch's quoted sentence or the start of the first question as its name, and both are message text. In a structure-only share such a conversation is named "Untitled conversation" (in the page's language). The share dialog shows the names exactly as they will leave, so the user can give a title first. With content, the app's name is used as it is.
-2. **A conversation with a summary.** Its dot carries the name the app shows for it in the Mindweave page (the summary's short name), in both kinds of share. That name is a title, not summary text; the user sees it in the dialog before saving.
+1. **A conversation with no title yet.** The app then shows the branch's quoted sentence or the start of the first question as its name, and both are message text. In a structure-only share such a conversation is named "Untitled conversation" (in the page's language). The share dialog shows the names exactly as they will leave, so the user can give a title first. With content, the app's name is used as it is, except while its summary stays home (point 2): then it has none.
+2. **A conversation with a summary.** Its dot carries the name the app shows for it in the Mindweave page (the summary's short name), in both kinds of share. That name is a title, not summary text; the user sees it in the dialog before saving. While the summary stays home (S6), the dot carries the conversation's own title instead, or none.
 3. **Where a branch left from.** With content, the format carries the source message's identity and the quoted sentence, and the position in the answer's Markdown when the app has it. The page marks the sentence by finding the quote in that answer; when the quote is not found, or to tell two occurrences apart without a position, the sentence is not marked, and the branch is still listed under the answer (S8). The app's own stored anchor travels too, with its version and render profile, when it holds no text beyond the quote, so that an importing app can highlight the sentence; otherwise the importing app finds the quote again.
 4. **A branch that left from an earlier attempt of an answer.** That attempt is included, although S6 leaves earlier attempts out, because a shared branch depends on it. It is shown folded and labelled as an earlier answer. The format carries which answer replaced which, so an importing app never shows two standing answers.
 5. **Where Markdown is turned into HTML** is not in Core or Application, which have no Markdown library; the exchange document carries Markdown.
@@ -281,7 +281,7 @@ A reviewer read this design against the code as a builder would. Its questions a
 1. **Markdown is read at export, by the app's own pipeline.** The formula delimiters come from a parser that depends on the UI library, so this is in Desktop, behind `IShareMarkdown` in Application. The result is not HTML but a tree of a few named elements. The file holds it as data beside the exchange document, and the page builds elements from it by name. The page has no Markdown of its own and never turns text into markup.
 2. **The file therefore holds each answer twice**: its Markdown, which an importing app reads, and its drawn form, made from that same document when the file is saved. This replaces "the page draws from the data block" of §6.2 for answers and summaries. Questions, names, citations and everything else are still drawn from the data block.
 3. **Where the app shows nothing** (a footnote's text, a custom container), the page shows nothing either. HTML is the exception: requirements §10.7 has it shown as text, and the app leaves it out.
-4. **Formulas are drawn by KaTeX 0.19.1** (MIT; its fonts SIL OFL 1.1), because the app's own formula library is a port of it. It is kept as published in `src/Mindweave.Infrastructure/Share/katex`, only a share with a formula carries it, and its notice is in that file and in `THIRD-PARTY-NOTICES.txt`. A formula it cannot read is shown as it was written. It takes about 640 KB of the file; without a formula the page itself is about 38 KB.
+4. **Formulas are drawn by KaTeX** (MIT; its fonts SIL OFL 1.1), because the app's own formula library is a port of it. It is kept as published in `src/Mindweave.Infrastructure/Share/katex`, only a share with a formula carries it, and its notice is in that file and in `THIRD-PARTY-NOTICES.txt`. Its version is the one `katex.min.js` states, which the notices test ties to the section head in `THIRD-PARTY-NOTICES.txt`. A formula it cannot read is shown as it was written. It takes about 640 KB of the file; without a formula the page itself is about 38 KB.
 5. **The page's policy with content is stricter than the structure-only one**: each script is named by its hash, so no other script and no event handler can run. Fonts may come only from inside the file. A structure-only file is unchanged.
 6. **The answer that stands** is the latest attempt that ended with any text. When a retry failed without text, the attempt before it is shared, rather than the question without an answer.
 7. **A summary citation's title** is the one its summary has in the share, not the one stored with the citation, which can be an earlier version's.
@@ -314,7 +314,7 @@ Following evolution.md §4: this document decides all three steps and details st
 | The file cannot be written | As the summary export: the reason is shown, and the target is left as it was |
 | The app's own import reader refuses the file just encoded | The file is still saved, and the dialog says it could not be read back; the log has the reason (D-050, health check C4-3) |
 | The imported file is damaged or not from Mindweave | Refused; nothing changes |
-| The file's format version is newer than the app knows | Refused, with "update Mindweave to open this" |
+| The file's format version is newer than the app knows, or it holds a kind of document, a role, a state or a kind of citation the app does not know (architecture §16.2) | Refused, with "update Mindweave to open this". A name the format has for another place (a cancelled answer) is damage, and so is a string not in a name's form (sharing-backup.md §9, 3a point 2) |
 | An import fails halfway | Nothing is imported |
 | A file made to cause harm | Only the data block is read; the page is never run; imported text is drawn like any answer and loads no images |
 | A device copy whose attachment original is missing | The attachment arrives as "original missing", as the app already shows it |
@@ -336,7 +336,7 @@ Step 2:
 8. A recipient imports a share with content into a new workspace and continues asking in one of its conversations.
 9. Importing the same file twice: the second time reports everything as already here and changes nothing.
 10. A newer share of the same exploration adds only the new conversations and messages.
-11. A conversation continued on both sides arrives once as a marked separate conversation; importing again adds nothing.
+11. Both sides continue a received conversation: the received conversation gains the sharer's messages, and the recipient's continuation is unchanged ([sharing-import.md](sharing-import.md) §9 item 9). Between the user's own devices the questions join into one line by time ([sharing-backup.md](sharing-backup.md) V2). Importing again adds nothing.
 12. A structure-only share arrives as an outline of directions.
 13. A damaged file, a file of another kind and a file of a newer format are each refused with nothing changed.
 

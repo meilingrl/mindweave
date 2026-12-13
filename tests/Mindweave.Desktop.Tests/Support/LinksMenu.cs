@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Mindweave.Desktop.ViewModels.Pages;
+using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -45,4 +47,27 @@ internal static class LinksMenu
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
     }
+
+    /// <summary>Asks through the toolbar's menu with the model naming these pairs (by short names), and waits for them on the network.</summary>
+    public static async Task SuggestAsync(DesktopHarness app, Window window, SummaryNetworkHomeViewModel network, params (string A, string B, string? Note, string? Reason)[] pairs)
+    {
+        await SettledAsync(network);
+        var named = pairs.Select(p => (NameOf(network, p.A), NameOf(network, p.B), p.Note, p.Reason)).ToArray();
+        app.Client.LinkSuggestionAnswer = r => FakeChatClient.PairsByName(r, named);
+        LinksMenu.Choose(window, "SuggestLinksMenuItem");
+        await UiWait.UntilAsync(() => network.Suggestions!.Items.Count == pairs.Length && !network.Suggestions.IsRunning);
+        await UiWait.UntilAsync(() => network.SuggestionsReloaded.IsCompleted && network.SuggestionEdges.Count == (network.LinksHidden ? 0 : pairs.Length));
+        window.UpdateLayout();
+    }
+
+    /// <summary>The network and its suggestions loaded, and their last reload done.</summary>
+    public static async Task SettledAsync(SummaryNetworkHomeViewModel network)
+    {
+        await network.Loaded;
+        await network.Suggestions!.Loaded;
+        await UiWait.UntilAsync(() => network.SuggestionsReloaded.IsCompleted);
+    }
+
+    /// <summary>The name the network shows for the summary with <paramref name="shortTitle"/>.</summary>
+    public static string NameOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).DisplayName;
 }

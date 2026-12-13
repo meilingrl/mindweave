@@ -97,7 +97,7 @@ public class ContextUiTests
         Assert.Equal(Views.WeavingMotion.Tightening, IndicatorMotion(window));
 
         app.Client.ContextSummaries.Gate.TrySetResult();
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => WaitingCaption(window) == UiText.ModelThinking);
         Assert.Equal(Views.WeavingMotion.Joining, IndicatorMotion(window));
 

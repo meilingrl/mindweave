@@ -341,21 +341,30 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         GenerationTaskRecord task, string instructions, string material, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
     {
         var turns = new[] { new ChatTurn(ChatRole.System, instructions), new ChatTurn(ChatRole.User, material) };
-        var request = new ChatRequest(task.Model with { MaxOutputTokens = SummaryOutputCap(task.Model, TokenEstimator.Request(turns.Select(t => t.Content))) }, turns);
+        var request = new ChatRequest(task.Model with { MaxOutputTokens = SummaryOutputCap(task.Model, TokenEstimator.Request(turns.Select(t => t.Content))) }, turns)
+        {
+            ForBackgroundWork = true,
+        };
 
         // A summary is used only when the service says it finished normally: a cut-off summary would silently stand in
         // for the conversation it was meant to keep. Such a result is requested once more; this re-sends an internal
-        // step of the running task, never the user's question.
+        // step of the running task, never the user's question. One that reasoning used up is asked with more room, when
+        // the window has it.
         string? problem = null;
         for (var attempt = 1; attempt <= SummaryAttempts; attempt++)
         {
-            var (summary, outcome) = await RequestSummaryAsync(task, request, apiKey, record, attribution, stop).ConfigureAwait(false);
+            var (summary, outcome, spentOnReasoning) = await RequestSummaryAsync(task, request, apiKey, record, attribution, stop).ConfigureAwait(false);
             if (summary is not null)
             {
                 return summary;
             }
 
             problem = outcome;
+            if (spentOnReasoning)
+            {
+                request = ReasoningRoom.WithMoreRoom(request) ?? request;
+            }
+
             if (outcome == FilteredProblem)
             {
                 // The same chunk would be filtered again: asking once more only costs another request.
@@ -382,8 +391,11 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         return Math.Clamp(room, MinimumSummaryOutputTokens, SummaryOutputTokens);
     }
 
-    /// <summary>One summary request; returns the summary, or null with the reason it cannot be used.</summary>
-    private async Task<(string? Summary, string Problem)> RequestSummaryAsync(
+    /// <summary>
+    /// One summary request; returns the summary, or null with the reason it cannot be used, and whether it was cut off with
+    /// nothing but reasoning.
+    /// </summary>
+    private async Task<(string? Summary, string Problem, bool SpentOnReasoning)> RequestSummaryAsync(
         GenerationTaskRecord task, ChatRequest request, string apiKey, Func<AiRequestRecord, Task> record, RequestAttribution? attribution, CancellationToken stop)
     {
         // Sent to the model for background work, a request is counted for that model, outside the task (architecture §7.5).
@@ -391,6 +403,7 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
             ? new RequestTrace(attribution, clock, request, RequestPurpose.Compression)
             : new RequestTrace(task.Id, clock, request, RequestPurpose.Compression);
         var text = new StringBuilder();
+        var reasoned = false;
         ChatStreamEvent.Completed? completed = null;
         try
         {
@@ -400,6 +413,10 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
                 if (item is ChatStreamEvent.TextDelta delta)
                 {
                     text.Append(delta.Text);
+                }
+                else if (item is ChatStreamEvent.ReasoningDelta)
+                {
+                    reasoned = true;
                 }
                 else if (item is ChatStreamEvent.Completed done)
                 {
@@ -420,13 +437,15 @@ public sealed partial class ContextCompressor(IContextSummaryStore summaries, IC
         }
 
         var summary = ConversationRules.WithoutInlineReasoning(text.ToString());
+        var spentOnReasoning = ReasoningRoom.SpentOnReasoning(completed, reasoned, text.ToString(), summary);
         var problem = completed is null ? T("the answer stream did not end normally", "回答流未正常结束")
             : completed.Filtered ? FilteredProblem
+            : spentOnReasoning ? T("the model spent the whole output limit on reasoning", "模型把输出上限全部用于思考")
             : completed.Truncated ? T("cut off at the output limit", "达到输出上限被截断")
             : summary.Length == 0 ? T("it was empty", "内容为空")
             : null;
         await record(trace.Finish(stopped: false, problem is null ? null : GenerationErrorKind.InvalidResponse, problem is null ? null : $"Summary unusable: {problem}."))
             .ConfigureAwait(false);
-        return problem is null ? (summary, string.Empty) : (null, problem);
+        return problem is null ? (summary, string.Empty, false) : (null, problem, spentOnReasoning);
     }
 }

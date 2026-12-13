@@ -5,6 +5,10 @@
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Conversations.AttachmentViewerView"
              x:DataType="vm:AttachmentViewer">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+    <StyleInclude Source="/Styles/Scoped/Attachments.axaml" />
+  </UserControl.Styles>
   <!-- The read-only viewer (requirements §10.4.3): the extracted text to read, select and copy, or the picture. -->
   <Border Name="ViewerScrim" Classes="dialog-scrim" IsVisible="{Binding IsOpen}">
     <Border Name="ViewerDialog" Classes="dialog attachment-viewer" Classes.address-only="{Binding IsAddressOnly}">

@@ -98,6 +98,7 @@ public static partial class UiText
         "This is the current model. Choose another model first, beside the input box or with Use in the list.",
         "这是当前模型。请先选择另一个模型（在输入框旁，或在列表中点“使用”）。");
     public static string ConnectionRemoved => T("Connection removed.", "连接已移除。");
+    public static string ConnectionRemovedKeyLeft => T("Connection removed. ", "连接已移除。") + KeyStoreKeptKey;
     public static string ModelRemoved => T("Model removed.", "模型已移除。");
     public static string ModelSaved => T(
         "Saved. It is listed beside the input box; the current model is unchanged.",

@@ -22,7 +22,11 @@ public enum RecommendationProblem
     /// <summary>No model is configured; nothing was sent.</summary>
     NotConfigured,
 
-    /// <summary>The key is missing, unreadable or refused by the service.</summary>
+    /// <summary>
+    /// The key is missing or refused by the service: an invalid credential, which hides what is stored (§10.3 common rules).
+    /// A locked key store and a model the service does not have are <see cref="Failed"/>; a page still offers 设置 for the
+    /// latter (<see cref="TransientResult.FixedInSettings"/>).
+    /// </summary>
     Credentials,
 
     /// <summary>Storage is paused, and with it every new AI request; nothing was sent.</summary>
@@ -125,11 +129,12 @@ public sealed class RecommendationOptions
 /// <summary>
 /// Makes and keeps recommendations (requirements §10.3; architecture "首版后的推荐"). Each request is workspace-level
 /// background work through the generation coordinator: idle priority, so it starts only when no answer, title or summary
-/// waits, and it is not interrupted once it runs; recorded for its workspace (<c>recommend-questions</c>,
-/// <c>recommend-nodes</c>). At most one request per workspace at a time (a second one waits for the first; the same kind
-/// joins it). Input is titles and short excerpts only (<see cref="RecommendationPrompt"/>). A result is written only if
-/// the workspace (and each item's basis summary) still exists; deleting the workspace stops its request. Nothing is
-/// re-sent after a restart; a failure is kept only in memory, to be mentioned quietly on the page.
+/// waits, and it is not interrupted once it runs, except a second request sent only for room (architecture §6); recorded
+/// for its workspace (<c>recommend-questions</c>, <c>recommend-nodes</c>). At most one request per workspace at a time (a
+/// second one waits for the first; the same kind joins it). Input is titles and short excerpts only
+/// (<see cref="RecommendationPrompt"/>). A result is written only if the workspace (and each item's basis summary) still
+/// exists; deleting the workspace stops its request. Nothing is re-sent after a restart; a failure is kept only in memory,
+/// to be mentioned quietly on the page.
 /// </summary>
 public sealed partial class RecommendationService : IRecommendations, IDisposable
 {
@@ -380,6 +385,24 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         return await HasModelAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// What a finished request says about the key; called under the gate. A missing or refused key hides what is stored
+    /// until a request reaches the service again or the model is saved (§10.3 common rules: no recommendations with an
+    /// invalid credential). Any other failure keeps them, a model the service does not have too. A request that never
+    /// reached the service (nothing sent, a locked key store, no network) says nothing about the key either way.
+    /// </summary>
+    private void NoteKey(RecommendationOutcome outcome)
+    {
+        if (outcome.Problem == RecommendationProblem.Credentials)
+        {
+            _credentialsRefused = true;
+        }
+        else if (!outcome.NothingSent && outcome.Error is not (GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.Network))
+        {
+            _credentialsRefused = false;
+        }
+    }
+
     /// <summary>The model or its key was saved: a refused key may work now, and pages showing none look again.</summary>
     private void OnModelsChanged(object? sender, EventArgs e)
     {
@@ -546,13 +569,15 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
 
             if (_running.TryGetValue((workspace, kind), out var existing))
             {
+                // 换一批 joining a request prepared in the background makes it one the user asked for.
+                existing.Asked |= manual;
                 return existing.Task;
             }
 
             previous = _tails.GetValueOrDefault(workspace) ?? Task.CompletedTask;
             var stop = CancellationTokenSource.CreateLinkedTokenSource(_work.Token);
             started = new TaskCompletionSource<RecommendationOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
-            run = new Run(started.Task, stop);
+            run = new Run(started.Task, stop) { Asked = manual };
             _running[(workspace, kind)] = run;
             _failures.Remove((workspace, kind));
             _tails[workspace] = run.Task;
@@ -578,7 +603,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             {
             }
 
-            outcome = await ExecuteAsync(workspace, kind, count, replace, planTier, run.Stop.Token).ConfigureAwait(false);
+            outcome = await ExecuteAsync(workspace, kind, count, replace, planTier, run, run.Stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -609,15 +634,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
                 _failures[(workspace, kind)] = outcome;
             }
 
-            // A refused key hides what is stored until a request gets through again or the model is saved.
-            if (outcome.Problem == RecommendationProblem.Credentials)
-            {
-                _credentialsRefused = true;
-            }
-            else if (!outcome.NothingSent)
-            {
-                _credentialsRefused = false;
-            }
+            NoteKey(outcome);
         }
 
         if (outcome.Problem is RecommendationProblem.Failed or RecommendationProblem.Credentials)
@@ -629,7 +646,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         Notify.All(Changed, this, workspace, _logger);
     }
 
-    private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, CancellationToken stop)
+    private async Task<RecommendationOutcome> ExecuteAsync(WorkspaceId workspace, RecommendationKind kind, int count, bool replace, int? planTier, Run run, CancellationToken stop)
     {
         var start = _clock.UtcNow;
         var model = await _models.GetSnapshotAsync(Models.ModelRole.Background, stop).ConfigureAwait(false);
@@ -661,7 +678,8 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
             stop,
             GenerationPriority.Idle,
             new RequestAttribution(workspace, kind == RecommendationKind.Question ? RequestAttribution.RecommendQuestions : RequestAttribution.RecommendNodes),
-            yields: false).ConfigureAwait(false);
+            yields: false,
+            stillWanted: s => StillWantedAsync(workspace, kind, run, s)).ConfigureAwait(false);
         if (result is not TransientResult.Done { Text: var output })
         {
             return Refusal(result);
@@ -716,7 +734,7 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
     {
         TransientResult.Refused { Reason: TransientRefusal.StoragePaused } => RecommendationOutcome.Refused(RecommendationProblem.StoragePaused),
         TransientResult.Refused => RecommendationOutcome.Refused(RecommendationProblem.Unavailable),
-        TransientResult.Failed { Kind: GenerationErrorKind.Unauthorized or GenerationErrorKind.CredentialUnavailable or GenerationErrorKind.NotConfigured } failed
+        TransientResult.Failed { Kind: GenerationErrorKind.Unauthorized or GenerationErrorKind.NotConfigured } failed
             => RecommendationOutcome.Refused(RecommendationProblem.Credentials, failed.Kind),
         TransientResult.Failed failed => RecommendationOutcome.Refused(RecommendationProblem.Failed, failed.Kind),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result, "Not a refusal."),
@@ -748,7 +766,47 @@ public sealed partial class RecommendationService : IRecommendations, IDisposabl
         _work.Stop();
     }
 
-    private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop);
+    /// <summary>
+    /// Read again once a request has its idle slot: one prepared in the background is not sent when its kind or 自动准备推荐
+    /// was turned off while it waited, or, for nodes, when 隐藏推荐 hid them (§10.3.2; health check P8-1): every choice that
+    /// keeps the background from asking. One the user asked for (换一批) is. The answer is settled under the gate with
+    /// <see cref="Run.Asked"/>: a 换一批 that joined before it is sent, and a 换一批 after a no no longer joins the request
+    /// (which ends with nothing sent) but starts its own behind it, rather than being told it was refused.
+    /// </summary>
+    private async Task<bool> StillWantedAsync(WorkspaceId workspace, RecommendationKind kind, Run run, CancellationToken stop)
+    {
+        lock (_gate)
+        {
+            if (run.Asked)
+            {
+                return true;
+            }
+        }
+
+        var wanted = await (kind == RecommendationKind.Question ? _settings.GetQuestionsAsync(stop) : _settings.GetNodesAsync(stop)).ConfigureAwait(false)
+            && await _settings.GetAutoPrepareAsync(stop).ConfigureAwait(false)
+            && (kind == RecommendationKind.Question || !await IsHiddenAsync(workspace, stop).ConfigureAwait(false));
+        lock (_gate)
+        {
+            if (wanted || run.Asked)
+            {
+                return true;
+            }
+
+            if (_running.TryGetValue((workspace, kind), out var current) && ReferenceEquals(current, run))
+            {
+                _running.Remove((workspace, kind));
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>A request of the workspace; <see cref="Asked"/> once the user asked for it, also by joining it (set and read under the gate).</summary>
+    private sealed record Run(Task<RecommendationOutcome> Task, CancellationTokenSource Stop)
+    {
+        public bool Asked { get; set; }
+    }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Recommendations ({Kind}) not made: {Problem} {Error}")]
     private static partial void LogFailed(ILogger logger, RecommendationKind kind, RecommendationProblem problem, GenerationErrorKind? error);

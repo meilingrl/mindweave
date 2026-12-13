@@ -4,9 +4,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
-using Mindweave.Application.Conversations;
 using Mindweave.Application.Export;
-using Mindweave.Application.Workspaces;
 using Mindweave.Core.Workspaces;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
@@ -32,7 +30,7 @@ public sealed class ManualBackupUiTests : IDisposable
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
-        var (first, second) = await SeedAsync(app);
+        var (first, second) = await ManualBackupScenario.SeedAsync(app);
 
         app.ShellPage.IsWorkspaceMenuOpen = true;
         window.UpdateLayout();
@@ -59,7 +57,7 @@ public sealed class ManualBackupUiTests : IDisposable
     {
         await using var app = DesktopHarness.Create();
         app.ShowWindow(1100, 720);
-        await SeedAsync(app);
+        await ManualBackupScenario.SeedAsync(app);
         var backup = await OpenAsync(app);
 
         foreach (var workspace in backup.Workspaces)
@@ -79,7 +77,7 @@ public sealed class ManualBackupUiTests : IDisposable
     {
         await using var app = DesktopHarness.Create();
         app.ShowWindow(1100, 720);
-        var (first, second) = await SeedAsync(app);
+        var (first, second) = await ManualBackupScenario.SeedAsync(app);
         var backup = await OpenAsync(app);
         backup.Workspaces.Single(w => w.Id == second.Id).IsTicked = false;
 
@@ -115,7 +113,7 @@ public sealed class ManualBackupUiTests : IDisposable
     {
         await using var app = DesktopHarness.Create();
         app.ShowWindow(1100, 720);
-        await SeedAsync(app);
+        await ManualBackupScenario.SeedAsync(app);
         var backup = await OpenAsync(app);
         var missing = Path.Combine(_dir, "none", "Mindweave.mwbackup");
         app.Shell.NextBackup = _ => new ExportDestination("Mindweave.mwbackup", missing, null);
@@ -133,7 +131,7 @@ public sealed class ManualBackupUiTests : IDisposable
         var held = new HeldFileWriter();
         await using var app = DesktopHarness.Create(s => s.AddSingleton<IExportFileWriter>(held));
         app.ShowWindow(1100, 720);
-        await SeedAsync(app);
+        await ManualBackupScenario.SeedAsync(app);
         var backup = await OpenAsync(app);
         app.Shell.NextBackup = _ => new ExportDestination("Mindweave.mwbackup", Target, null);
 
@@ -170,27 +168,5 @@ public sealed class ManualBackupUiTests : IDisposable
         app.ShellPage.BackUpCommand.Execute(null);
         await app.Root.ManualBackup.Loading;
         return app.Root.ManualBackup;
-    }
-
-    /// <summary>Two workspaces with an answered question each.</summary>
-    internal static async Task<(Workspace First, Workspace Second)> SeedAsync(DesktopHarness app, string firstName = "Trains", string secondName = "Cooking")
-    {
-        var first = await app.StartWithWorkspaceAsync(firstName);
-        await app.ConfigureModelAsync();
-        var second = await app.Services.GetRequiredService<IWorkspaces>().CreateAsync(WorkspaceName.FromStored(secondName), CancellationToken.None);
-        var conversations = app.Services.GetRequiredService<IConversations>();
-        foreach (var (workspace, question) in new[] { (first.Id, "A question in the first workspace?"), (second.Id, "A question in the second workspace?") })
-        {
-            var sent = await conversations.StartAsync(workspace, question, CancellationToken.None);
-            Assert.True(sent.Accepted);
-            var store = app.Services.GetRequiredService<Application.Storage.IConversationStore>();
-            for (var tries = 0; !(await store.GetMessagesAsync(sent.Conversation, CancellationToken.None)).Any(m => m.Id == sent.Answer && m.IsFinished); tries++)
-            {
-                Assert.True(tries < 500, "The answer did not finish.");
-                await Task.Delay(10, CancellationToken.None);
-            }
-        }
-
-        return (first, second);
     }
 }

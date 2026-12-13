@@ -55,7 +55,7 @@ public class WorkspaceSwitcherTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         var trains = await app.StartWithWorkspaceAsync("火车历史");
-        await AddAsync(app, "城市交通", "摄影史");
+        await app.AddWorkspacesAsync("城市交通", "摄影史");
 
         UiInput.Click(window, Part<Button>(window, "WorkspacePicker"));
         Assert.True(app.ShellPage.IsWorkspaceMenuOpen);
@@ -93,7 +93,7 @@ public class WorkspaceSwitcherTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车历史");
-        var (city, photos) = await AddAsync(app, "城市交通", "摄影史");
+        var (city, photos) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         window.UpdateLayout();
         var picker = Part<Button>(window, "WorkspacePicker");
 
@@ -161,7 +161,7 @@ public class WorkspaceSwitcherTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车历史");
-        await AddAsync(app, "城市交通", "摄影史");
+        await app.AddWorkspacesAsync("城市交通", "摄影史");
         window.UpdateLayout();
         var picker = Part<Button>(window, "WorkspacePicker");
 
@@ -191,7 +191,7 @@ public class WorkspaceSwitcherTests
         var window = app.ShowWindow(1100, 720);
         await SummaryNetworkScenario.SeedAsync(app);
         var trains = app.Workbench.CurrentWorkspace!;
-        var (other, _) = await AddAsync(app, "摄影", "天文");
+        var (other, _) = await app.AddWorkspacesAsync("摄影", "天文");
         await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
 
         UiInput.Click(window, Part<Button>(window, "WorkspacePicker"));
@@ -275,7 +275,7 @@ public class WorkspaceSwitcherTests
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车历史");
-        await AddAsync(app, "城市交通", "摄影史");
+        await app.AddWorkspacesAsync("城市交通", "摄影史");
 
         await OpenMenuAsync(app, window);
         UiInput.Click(window, Find<Button>(window, "ManageWorkspacesEntry"));
@@ -300,7 +300,7 @@ public class WorkspaceSwitcherTests
         var window = app.ShowWindow(1100, 720);
         await app.StartWithWorkspaceAsync("火车历史");
         await app.ConfigureModelAsync();
-        var (city, _) = await AddAsync(app, "城市交通", "摄影史");
+        var (city, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
         var news = app.ShellPage.WorkspaceNews;
         await OpenMenuAsync(app, window);
         var row = MenuRows(window).Single(r => Label(r) == "城市交通");
@@ -348,16 +348,6 @@ public class WorkspaceSwitcherTests
         var top = last.TranslatePoint(default, scroller)!.Value.Y;
         Assert.InRange(top, 0, scroller.Viewport.Height - last.Bounds.Height + 1);
         window.Close();
-    }
-
-    internal static async Task<(Workspace First, Workspace Second)> AddAsync(DesktopHarness app, string first, string second)
-    {
-        var service = app.Services.GetRequiredService<WorkspaceService>();
-        var a = await service.CreateAsync(WorkspaceName.FromStored(first), CancellationToken.None);
-        var b = await service.CreateAsync(WorkspaceName.FromStored(second), CancellationToken.None);
-        app.Workbench.Workspaces.Add(a);
-        app.Workbench.Workspaces.Add(b);
-        return (a, b);
     }
 
     private static async Task OpenMenuAsync(DesktopHarness app, MainWindow window)

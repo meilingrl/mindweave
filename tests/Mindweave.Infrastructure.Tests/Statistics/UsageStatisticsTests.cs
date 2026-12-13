@@ -17,24 +17,7 @@ public class UsageStatisticsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>
-    /// Central European time without depending on the machine's zone database: UTC+1, and UTC+2 from the last Sunday of
-    /// March 02:00 to the last Sunday of October 03:00 (in 2026: 29 March and 25 October).
-    /// </summary>
-    internal static readonly TimeZoneInfo Berlin = TimeZoneInfo.CreateCustomTimeZone(
-        "Test/Berlin",
-        TimeSpan.FromHours(1),
-        "Test Berlin",
-        "Test Berlin",
-        "Test Berlin Summer",
-        [
-            TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
-                DateTime.MinValue.Date,
-                DateTime.MaxValue.Date,
-                TimeSpan.FromHours(1),
-                TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 5, DayOfWeek.Sunday),
-                TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 3, 0, 0), 10, 5, DayOfWeek.Sunday)),
-        ]);
+    private static readonly TimeZoneInfo Berlin = TestZones.Berlin;
 
     /// <summary>A local time in <see cref="Berlin"/>.</summary>
     private static DateTimeOffset Local(int year, int month, int day, int hour, int minute = 0)

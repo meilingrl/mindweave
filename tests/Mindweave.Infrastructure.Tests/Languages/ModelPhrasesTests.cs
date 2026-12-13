@@ -83,6 +83,35 @@ public class ModelPhrasesTests
         }
     }
 
+    /// <summary>
+    /// Question 16 (b) of 2026-12-09: a picture kept as from the screen or the clipboard, in either language, is not said to
+    /// come from an application, also when a share carried it as its text alone; a pasted one is said to be pasted, as its
+    /// line in the app says; one kept with the window in front names it.
+    /// </summary>
+    [Fact]
+    public void A_picture_that_names_no_application_is_not_said_to_come_from_one()
+    {
+        var picture = new QuotePicture(Id, "image/png", 10, 4, 4);
+        foreach (var (name, chinese, english) in new[]
+                 {
+                     ("屏幕", "用户截取的屏幕图片", "A picture the user took of the screen"),
+                     ("the screen", "用户截取的屏幕图片", "A picture the user took of the screen"),
+                     ("剪贴板", "用户从剪贴板粘贴的屏幕图片", "A screen picture the user pasted from the clipboard"),
+                     ("the clipboard", "用户从剪贴板粘贴的屏幕图片", "A screen picture the user pasted from the clipboard"),
+                 })
+        {
+            var kept = new QuoteBlock(1, "1435 mm", null) { From = new QuoteSource(name, null), Picture = picture };
+            var shared = kept with { Picture = null };
+            Assert.StartsWith(chinese + "；", ModelPhrases.Chinese.QuoteOrigin(kept), StringComparison.Ordinal);
+            Assert.StartsWith(chinese + "，未包含在此。", ModelPhrases.Chinese.QuoteOrigin(shared), StringComparison.Ordinal);
+            Assert.StartsWith(english + ";", ModelPhrases.English.QuoteOrigin(kept), StringComparison.Ordinal);
+            Assert.StartsWith(english + ", not included here.", ModelPhrases.English.QuoteOrigin(shared), StringComparison.Ordinal);
+        }
+
+        var mail = new QuoteBlock(1, "1435 mm", null) { From = new QuoteSource("Mail", "Re: pay review"), Picture = picture };
+        Assert.StartsWith("用户在其他应用（Mail，“Re: pay review”）中截取的屏幕图片；", ModelPhrases.Chinese.QuoteOrigin(mail), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Current_follows_the_language()
     {

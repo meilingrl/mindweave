@@ -13,6 +13,16 @@ public static class SearchTerms
     /// <summary>At most this many distinct terms of a question are searched for.</summary>
     public const int MaxQueryTerms = 64;
 
+    /// <summary>Chinese particles and pronouns: alone, or in a pair, they say nothing of what a text is about.</summary>
+    public const string Particles = "的了吗呢吧么着我你他她它们是也都就这那";
+
+    /// <summary>English function words: as <see cref="Particles"/> in Chinese, they are in nearly every text and say nothing of it.</summary>
+    private static readonly HashSet<string> FunctionWords = new(StringComparer.Ordinal)
+    {
+        "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "into", "and", "or", "but", "is", "are", "was",
+        "were", "be", "been", "as", "this", "that", "i", "you", "he", "she", "we", "they",
+    };
+
     public static string Of(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -27,13 +37,35 @@ public static class SearchTerms
     }
 
     /// <summary>
-    /// The distinct terms of <paramref name="question"/> that are searched for, at most <see cref="MaxQueryTerms"/>: a lone CJK
-    /// character (a run of one) is left out, as it matches too much.
+    /// The distinct terms of <paramref name="question"/> that are searched for as words of the text (<see cref="Of"/>), at most
+    /// <see cref="MaxQueryTerms"/>. A word that is in nearly every text is left out: a lone Chinese particle or pronoun (的 of
+    /// "学习 的 方法"), or an English function word (a and of of "a history of rome"). Any other lone CJK character (a run of
+    /// one) is a word of its own and is kept: 猫 of "猫 疾病", 股 of "A股".
     /// </summary>
     public static IReadOnlyList<string> QueryTerms(string question)
     {
         ArgumentNullException.ThrowIfNull(question);
-        return Terms(question).Where(t => t.Length > 1 || !IsCjk(t[0])).Distinct(StringComparer.Ordinal).Take(MaxQueryTerms).ToList();
+        return Terms(question).Where(Tells).Distinct(StringComparer.Ordinal).Take(MaxQueryTerms).ToList();
+    }
+
+    /// <summary>
+    /// The terms of <paramref name="question"/> for a search that finds them anywhere in a text, inside words too (summaries
+    /// scored in memory, messages found by <c>instr</c>, and the excerpts cut around what was found): <see cref="QueryTerms"/>
+    /// without a term of one letter or digit. Inside words, the x of "x ray" is in many texts; as a word of the text it can tell
+    /// texts apart (the 7 of "青鸾-7").
+    /// </summary>
+    public static IReadOnlyList<string> SubstringTerms(string question) =>
+        [.. QueryTerms(question).Where(t => !IsOne(t, out var c) || IsCjk(c))];
+
+    /// <summary>A term that can tell texts apart: neither an English function word nor a lone Chinese particle or pronoun.</summary>
+    private static bool Tells(string term) =>
+        !FunctionWords.Contains(term) && !(IsOne(term, out var c) && IsCjk(c) && Particles.Contains(term, StringComparison.Ordinal));
+
+    /// <summary>A term of one character: a letter or digit, or a lone CJK character.</summary>
+    private static bool IsOne(string term, out Rune rune)
+    {
+        rune = Rune.GetRuneAt(term, 0);
+        return rune.Utf16SequenceLength == term.Length;
     }
 
     private static IEnumerable<string> Terms(string text)
@@ -105,8 +137,6 @@ public static class SearchTerms
         run.Clear();
         return pairs;
     }
-
-    private static bool IsCjk(char c) => IsCjk(new Rune(c));
 
     private static bool IsCjk(Rune rune)
     {

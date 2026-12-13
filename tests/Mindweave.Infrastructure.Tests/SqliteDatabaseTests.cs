@@ -168,7 +168,7 @@ public sealed class SqliteDatabaseTests : IDisposable
             Execute(raw, $"PRAGMA user_version = {Current + 5};");
         }
 
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
         await using var database = _dir.Database();
 
         var result = await database.OpenAsync(Ct);
@@ -176,7 +176,7 @@ public sealed class SqliteDatabaseTests : IDisposable
         Assert.Equal(DatabaseOpenStatus.TooNew, result.Status);
         Assert.Equal(Current + 5, result.FoundVersion);
         Assert.False(database.IsOpen);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
     }
 
     [Fact]
@@ -187,13 +187,13 @@ public sealed class SqliteDatabaseTests : IDisposable
             Execute(foreign, "CREATE TABLE theirs (x INTEGER);");
         }
 
-        var before = await HashAsync(_dir.Paths.DatabasePath);
+        var before = await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath);
         await using var database = _dir.Database();
 
         var result = await database.OpenAsync(Ct);
 
         Assert.Equal(DatabaseOpenStatus.ForeignDatabase, result.Status);
-        Assert.Equal(before, await HashAsync(_dir.Paths.DatabasePath));
+        Assert.Equal(before, await TempDataDirectory.HashAsync(_dir.Paths.DatabasePath));
     }
 
     /// <summary>
@@ -453,23 +453,6 @@ public sealed class SqliteDatabaseTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_newest_migration_backups_are_kept()
-    {
-        var time = new SteppingTime();
-        for (var round = 0; round < SqliteDatabase.MigrationBackupsKept + 2; round++)
-        {
-            await SeedCurrentAsync($"round {round}");
-            await using var database = _dir.Database(WithNext(Migration.Sql(Current + 1, "add note", "CREATE TABLE note (id TEXT PRIMARY KEY) STRICT;")), time);
-            Assert.True((await database.OpenAsync(Ct)).IsReady);
-            await database.CloseAsync();
-            File.Delete(_dir.Paths.DatabasePath);
-        }
-
-        await using var probe = _dir.Database();
-        Assert.Equal(SqliteDatabase.MigrationBackupsKept, probe.ListBackups().Count);
-    }
-
-    [Fact]
     public async Task Backups_made_before_a_workspace_delete_are_never_rotated_out_and_never_push_upgrade_backups_out()
     {
         // Older than every upgrade backup below, so a rotation over all backups would remove them first.
@@ -572,7 +555,7 @@ public sealed class SqliteDatabaseTests : IDisposable
 
         // The checkpoint waits for the reader only briefly (200 ms), not the connection's 5 s busy timeout.
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        await database.DrainAsync().WaitAsync(TestWaits.Seconds(10), Ct);
+        await database.DrainAsync().WithinAsync(TestWaits.Seconds(10), Ct);
         watch.Stop();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), $"Draining took {watch.Elapsed}.");
 
@@ -733,9 +716,6 @@ public sealed class SqliteDatabaseTests : IDisposable
 
         return list;
     }
-
-    private static async Task<string> HashAsync(string path) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(path)));
 
     /// <summary>
     /// Moves one second forward on every read, so each backup gets its own time stamp without the test moving it; kept

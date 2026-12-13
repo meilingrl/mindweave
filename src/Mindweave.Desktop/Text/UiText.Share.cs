@@ -124,6 +124,24 @@ public static partial class UiText
         "What is in the attachments, the saved text of web pages and search results, what tools were asked and returned, the model and its service, earlier versions of summaries, and the workspace’s name.",
         "附件的内容、网页和搜索结果的保存文本、工具的参数和结果、模型和服务、总结的其他版本，以及工作区名称。");
 
+    /// <summary>
+    /// S6: what a share with content leaves out when summaries written with branches stay home, since those branches aren't
+    /// all ticked. Those conversations come first: the ticks just held their summaries back.
+    /// </summary>
+    public static string ShareContentLeavesOutWithSummaries(IReadOnlyList<string> names) => T(
+        (names.Count == 1 ? "The summary of " + Names(names) + ", since it was" : "The summaries of " + Names(names) + ", since they were")
+            + " written with branches that aren’t all ticked. ",
+        Names(names) + "的总结，因为" + (names.Count == 1 ? "它" : "它们") + "是连同分支一起总结的，而那些分支没有全部勾选。")
+        + ShareContentLeavesOut;
+
+    /// <summary>
+    /// S6: in that line, a conversation whose summary stays home goes by both names: the one it leaves with and the summary's
+    /// short name, so two untitled ones read apart (the owner, 2026-12-12). One name when the two are the same, so it is not
+    /// said twice (an implementation choice, not the owner's).
+    /// </summary>
+    public static string ShareSummaryLeftOutName(string name, string summaryName) =>
+        name == summaryName ? name : T(name + " (" + summaryName + ")", name + "（" + summaryName + "）");
+
     public static string ShareContentAnswering(IReadOnlyList<string> names) => T(
         "An answer is still being generated in " + Names(names) + ". The share goes up to the last finished answer, so that answer isn’t in it, nor its question if it has no other answer.",
         "还有回答正在生成：" + Names(names) + "。分享只到最后一个已完成的回答，正在生成的回答不包含在内；还没有其他回答的提问也不包含。");

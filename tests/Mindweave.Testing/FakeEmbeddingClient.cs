@@ -50,6 +50,9 @@ public sealed class FakeEmbeddingClient : IEmbeddingClient
     public void RateLimited(TimeSpan? retryAfter = null) =>
         FailNext(new ChatClientException(Core.Conversations.GenerationErrorKind.QuotaOrRateLimited, "Too many requests", httpStatus: 429) { RetryAfter = retryAfter });
 
+    /// <summary>Set to refuse every request whose texts it returns a failure for (a service that refuses some text every time).</summary>
+    public Func<IReadOnlyList<string>, ChatClientException?>? Refuse { get; set; }
+
     /// <summary>Requests wait until the returned source is completed.</summary>
     public TaskCompletionSource Hold() => _gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -65,6 +68,11 @@ public sealed class FakeEmbeddingClient : IEmbeddingClient
         if (_failures.TryDequeue(out var failure))
         {
             throw failure;
+        }
+
+        if (Refuse?.Invoke(inputs) is { } refused)
+        {
+            throw refused;
         }
 
         return new EmbeddingResult([.. inputs.Select(Vector)], inputs.Sum(t => t.Length), 200, null);

@@ -350,7 +350,8 @@ public sealed partial class GuardedPageFetcher : IWebPageFetcher
 
         if (text.Length > _limits.MaxTextCharacters)
         {
-            text = text[.._limits.MaxTextCharacters];
+            var end = _limits.MaxTextCharacters;
+            text = text[..(end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end)]; // Never inside a surrogate pair.
         }
 
         return new FetchedPage(url, title, text, mediaType, links, bytes.Length);
@@ -410,11 +411,11 @@ public sealed partial class GuardedPageFetcher : IWebPageFetcher
         };
     }
 
-    /// <summary>The last part of the path, or the host.</summary>
+    /// <summary>The last part of the path, or the host when that holds no letter or digit, as for a page's title.</summary>
     private static string FileTitle(Uri url)
     {
         var last = url.Segments.Length > 0 ? Uri.UnescapeDataString(url.Segments[^1]).Trim('/') : "";
-        return last.Length > 0 ? last : AddressGuard.HostOf(url);
+        return HtmlText.HasWords(last) ? last : AddressGuard.HostOf(url);
     }
 
     /// <summary>The body, counted as it streams; more than the limit stops reading.</summary>

@@ -69,21 +69,27 @@ public sealed partial class ShareService(
         var questions = await network.QuestionCountsAsync(workspace, cancellationToken).ConfigureAwait(false);
         var linked = await links.ListAsync(workspace, cancellationToken).ConfigureAwait(false);
 
+        var existing = listed.Select(r => r.Conversation.Id).ToHashSet();
         var offered = new List<ShareableConversation>(listed.Count);
         foreach (var row in listed)
         {
             var id = row.Conversation.Id;
+            var summary = summarized.GetValueOrDefault(id);
             var answering = row.LastAnswerState is MessageState.Pending or MessageState.Streaming;
             offered.Add(new ShareableConversation(
                 id,
                 row.Parent,
-                NameOf(row.Conversation.Title, summarized.GetValueOrDefault(id)),
+                NameOf(row.Conversation.Title, summary),
                 row.Conversation.CreatedAt,
                 answering ? await AnsweredQuestionsAsync(id, cancellationToken).ConfigureAwait(false) : questions.GetValueOrDefault(id),
                 summarized.ContainsKey(id),
                 answering)
             {
-                ContentName = NameOf(row.Conversation.Title, summarized.GetValueOrDefault(id)) ?? ConversationNames.Of(null, row.Quote, row.FirstQuestion),
+                ContentName = NameOf(row.Conversation.Title, summary) ?? ConversationNames.Of(null, row.Quote, row.FirstQuestion),
+                Title = row.Conversation.Title,
+
+                // A branch deleted since is no one's to tick: it does not hold the summary back (S6).
+                SummaryBranches = [.. summary?.CoveredBranches.Where(existing.Contains) ?? []],
             });
         }
 
@@ -121,7 +127,8 @@ public sealed partial class ShareService(
 
     /// <summary>
     /// The name that leaves: the summary's, as the Mindweave page shows it, else the title. Never the quote or the first
-    /// question the app shows for a conversation without a title: both are message text (§6.6, points 1 and 2).
+    /// question the app shows for a conversation without a title: both are message text (§6.6, points 1 and 2). While the
+    /// summary stays home, the title alone (<see cref="ShareableConversation.NameWith"/>).
     /// </summary>
     private static string? NameOf(string? title, SummaryEntry? summary) =>
         summary is not null ? SummaryRules.ShortTitleOf(summary.Current.Title, summary.Current.ShortTitle) : title;

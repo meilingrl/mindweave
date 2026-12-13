@@ -44,7 +44,7 @@ public class TextContrastTests
                 foreach (var background in Boxes)
                 {
                     var under = ThemeColour(background, theme);
-                    var ratio = SourceHighlightThemeTests.Contrast(Over(ThemeColour(colour, theme), opacity, under), under);
+                    var ratio = Colours.Contrast(Over(ThemeColour(colour, theme), opacity, under), under);
                     if (ratio < 4.5)
                     {
                         short_.Add($"{theme}: {colour} at opacity {opacity:0.##} on {background} is {ratio:0.00}:1");
@@ -68,7 +68,7 @@ public class TextContrastTests
             {
                 foreach (var background in on)
                 {
-                    var ratio = SourceHighlightThemeTests.Contrast(ThemeColour(text, theme), ThemeColour(background, theme));
+                    var ratio = Colours.Contrast(ThemeColour(text, theme), ThemeColour(background, theme));
                     if (ratio < 4.5)
                     {
                         short_.Add($"{theme}: {text} on {background} is {ratio:0.00}:1");

@@ -8,6 +8,9 @@
              x:Class="Mindweave.Desktop.Views.Pages.Settings.ModelFormView"
              x:DataType="vm:ModelSettingsViewModel"
              ClipToBounds="False">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Connections.axaml" />
+  </UserControl.Styles>
   <!-- The model form under the connections, with its actions, removals and status (onboarding hosts the fields alone). Hosted by 设置 (health check C3-3, C4-5). -->
   <StackPanel Spacing="12">
     <!-- What the form below edits, under the list (onboarding shows the form alone, without this heading). -->
@@ -44,6 +47,17 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Name="ModelKeyRemovalYes" Classes="danger small" Content="{x:Static t:UiText.StopAndRemoveKey}" Command="{Binding ConfirmKeyRemovalCommand}" />
           <Button Classes="quiet small" Content="{x:Static t:UiText.KeepKey}" Command="{Binding CancelKeyRemovalCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <!-- Before a save that moves the model for search by meaning to another service elsewhere (requirements §10.11.3, item 2):
+         what will be sent there; the save waits for the answer. -->
+    <Border Name="MeaningMoveConfirm" Classes="notice warning" IsVisible="{Binding IsConfirmingMeaningMove}">
+      <StackPanel Spacing="8">
+        <TextBlock Name="MeaningMoveQuestion" TextWrapping="Wrap" Text="{Binding MeaningMoveQuestion}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="MeaningMoveKeep" Classes="primary small" Content="{x:Static t:UiText.SaveKeepingMeaningSearch}" Command="{Binding SaveKeepingMeaningSearchCommand}" />
+          <Button Name="MeaningMoveOff" Classes="quiet small" Content="{x:Static t:UiText.SaveTurningMeaningSearchOff}" Command="{Binding SaveTurningMeaningSearchOffCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>

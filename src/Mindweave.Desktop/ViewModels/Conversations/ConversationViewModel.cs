@@ -859,7 +859,9 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         CanReturnToSource = _source?.SourceMessage is not null;
         ReturnHint = _source is { IsContinuation: true } ? UiText.ReturnToEndHint : UiText.ReturnToSourceHint;
         Composer.Placeholder = IsUnexplored ? UiText.AskInReceivedPlaceholder : IsReceived ? UiText.ContinueReceivedPlaceholder : UiText.AskPlaceholder;
-        DisplayTitle = UiText.ConversationTitle(content.Conversation, content.Messages.FirstOrDefault(m => m.Role == MessageRole.User) is { } first ? ContentBlocks.BriefOf(first.Blocks, ModelPhrases.Current) : null, _source?.Quote);
+        // Named by the first question that stands, by one taken back only while none does, as the sidebar names it.
+        var naming = content.Messages.Where(m => m.Role == MessageRole.User).OrderBy(m => m.IsTakenBack).FirstOrDefault();
+        DisplayTitle = UiText.ConversationTitle(content.Conversation, naming is not null ? ContentBlocks.BriefOf(naming.Blocks, ModelPhrases.Current) : null, _source?.Quote);
         Lineage.Clear();
         foreach (var ancestor in lineage.Take(Math.Max(0, lineage.Count - 1)))
         {

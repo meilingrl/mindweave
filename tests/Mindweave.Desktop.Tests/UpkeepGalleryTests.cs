@@ -64,7 +64,7 @@ public class UpkeepGalleryTests
             File.Move(copy, replaced);
             await database.BackupAsync(BackupReason.BeforeConversationDelete, CancellationToken.None);
 
-            var storage = await BackupRestoreUiTests.OpenStorageAsync(app, window);
+            var storage = await app.OpenStorageAsync(window);
             storage.Refresh();
             window.UpdateLayout();
             Screenshots.Capture(window, $"upkeep-4-storage-{look}");

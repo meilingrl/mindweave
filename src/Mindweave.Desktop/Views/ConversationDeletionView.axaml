@@ -5,6 +5,9 @@
              xmlns:d="using:Mindweave.Desktop"
              x:Class="Mindweave.Desktop.Views.ConversationDeletionView"
              x:DataType="vm:ConversationDeletionViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Scoped/Dialogs.axaml" />
+  </UserControl.Styles>
   <!-- Deleting conversations with what goes along (requirements v0.12 §8.2): counts in one sentence, 改为归档 as the
        alternative, 删除 in the danger colour; 取消 is the default and the primary. -->
   <Border Classes="dialog">

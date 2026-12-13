@@ -1,0 +1,34 @@
+=== step step06, profile default, filter RealAnswerCaptureProbe, protocol from profile, 2026-12-09T13:28:35Z, exit 0, 68 s
+--- report lines
+[deepseek-flash] process: 1249 chars, mermaid blocks [flowchart], $ signs 0, \( or \[ 0, table rows 8
+[deepseek-flash] history: 2230 chars, mermaid blocks [timeline], $ signs 0, \( or \[ 0, table rows 0
+[deepseek-flash] exchange: 2450 chars, mermaid blocks [sequenceDiagram], $ signs 0, \( or \[ 0, table rows 0
+[deepseek-flash] schedule: 936 chars, mermaid blocks [timeline], $ signs 0, \( or \[ 0, table rows 8
+[deepseek-flash] formulas: 2217 chars, mermaid blocks [], $ signs 150, \( or \[ 0, table rows 5
+[deepseek-flash] table: 1185 chars, mermaid blocks [flowchart], $ signs 40, \( or \[ 0, table rows 5
+[deepseek-flash] USAGE answer capture: requests 14, in 13029, out 11940, cache read 5248, cache written 0, unreported 0; completed 14
+--- console (test lines)
+  All projects are up-to-date for restore.
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/real-checks/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.57]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.93]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:01.03]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:01:06.43]   Finished:    Mindweave.Infrastructure.Tests (ID = 'e51e6c1d2174f60775253645b2dbbf8d5d2fecd5cfce0f46fdc8949efb390b9f')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealAnswerCaptureProbe.Six_answers_are_saved_for_drawing [1 m 5 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 1.1104 Minutes
+
+=== step step06, Desktop headless RealAnswersDrawnProbe, no service, 2026-12-09T13:29:01Z
+--- report lines
+process: plain-text fallback False; charts 1 (drawn 1, as text 0: ); formulas 0, refused 0; escaped 0
+history: plain-text fallback False; charts 1 (drawn 1, as text 0: ); formulas 0, refused 0; escaped 0
+exchange: plain-text fallback False; charts 1 (drawn 1, as text 0: ); formulas 0, refused 0; escaped 0
+schedule: plain-text fallback False; charts 1 (drawn 1, as text 0: ); formulas 0, refused 0; escaped 0
+formulas: plain-text fallback False; charts 0 (drawn 0, as text 0: ); formulas 65, refused 0; escaped 0
+table: plain-text fallback False; charts 1 (drawn 1, as text 0: ); formulas 20, refused 0; escaped 0
+--- console
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 3 s - Mindweave.Desktop.Tests.dll (net10.0)

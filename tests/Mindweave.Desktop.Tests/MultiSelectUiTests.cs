@@ -258,7 +258,7 @@ public class MultiSelectUiTests
         // A running answer in the leaf: archiving the middle (which holds it) is refused, the sibling goes.
         var held = app.Client.Hold("半句");
         var running = await conversations.AskAsync(leaf, "再问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         ClickRow(window, middle, Toggle);
         ClickRow(window, leaf, Toggle);
         ClickRow(window, sibling, Toggle);
@@ -301,7 +301,7 @@ public class MultiSelectUiTests
 
         var held = app.Client.Hold("半句");
         await conversations.AskAsync(leaf, "再问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await UiWait.UntilAsync(() => dialog.Problem is not null);
         window.UpdateLayout();
         Assert.Contains(app.ShellPage.Conversations.Items.Single(i => i.Id == leaf).Title, dialog.Problem, StringComparison.Ordinal);
@@ -454,7 +454,7 @@ public class MultiSelectUiTests
 
         var held = app.Client.Hold("半句");
         await conversations.AskAsync(lone, "再问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         await page.Lifecycle.DeleteCommand.ExecuteAsync(null);
 
         Assert.Null(page.Lifecycle.Confirmation);

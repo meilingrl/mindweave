@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 
@@ -27,7 +26,7 @@ public class IconSheetGalleryTests
             ? ThemeVariant.Dark : ThemeVariant.Light;
 
         var sheet = new WrapPanel { Orientation = Orientation.Horizontal, Width = 1060, Margin = new Thickness(12) };
-        foreach (var key in IconResourceTests.IconKeys().Order(StringComparer.Ordinal))
+        foreach (var key in Icons.Keys().Order(StringComparer.Ordinal))
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Width = 345, Height = 30 };
             row.Children.Add(new TextBlock { Text = key[4..], Width = 128, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });

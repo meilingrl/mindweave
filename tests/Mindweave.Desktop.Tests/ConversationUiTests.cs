@@ -90,7 +90,7 @@ public class ConversationUiTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("第一段");
         var started = await app.Services.GetService<ConversationService>()!.StartAsync(app.Workbench.CurrentWorkspace!.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
 
         app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(started.Conversation)));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
@@ -151,34 +151,6 @@ public class ConversationUiTests
         Assert.Equal(page.Id, restored.Id);
         await restored.Loaded;
         Assert.Equal(2, restored.Messages.Count);
-    }
-
-    [AvaloniaFact]
-    public async Task Quitting_with_a_running_answer_asks_first_and_cancel_leaves_it_running()
-    {
-        await using var app = DesktopHarness.Create();
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var held = app.Client.Hold("进行中");
-        var page = await OpenConversationAsync(app, "问", held);
-        var exit = app.Root.Exit;
-
-        Assert.True(exit.InterceptClose());
-        Assert.True(exit.IsTaskPromptOpen);
-        Assert.Contains("1 个回答", exit.TaskMessage, StringComparison.Ordinal);
-        exit.KeepRunningCommand.Execute(null);
-        Assert.Equal(ExitStage.Idle, exit.Stage);
-        Assert.Equal(0, app.Shell.ExitRequests);
-        Assert.NotNull(page.RunningAnswer);
-
-        Assert.True(exit.InterceptClose());
-        exit.StopAndExitCommand.Execute(null);
-        await exit.Running;
-
-        Assert.Equal(1, app.Shell.ExitRequests);
-        Assert.False(exit.InterceptClose());
-        await UiWait.UntilAsync(() => page.Messages[1].State == MessageState.Stopped);
-        Assert.Equal("进行中", page.Messages[1].Body);
     }
 
     [AvaloniaFact]
@@ -261,7 +233,7 @@ public class ConversationUiTests
         await draft.Composer.SendCommand.ExecuteAsync(null);
         if (held is not null)
         {
-            await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+            await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         }
 
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);

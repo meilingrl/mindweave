@@ -175,9 +175,6 @@ internal static class EvalWorld
         }
     }
 
-    public static async Task<Core.Resources.ResourceId> PasteAsync(ChatHarness h, string text) =>
-        (await h.ResourceService.AttachPasteAsync(Application.Storage.DraftSlot.NewExploration(h.Workspace), text, CancellationToken.None)).Resource!.Resource.Id;
-
     private static string BuildAnnualReport()
     {
         string[] topics = ["月球探测", "空间天气", "深空通信", "材料试验", "人才培养", "国际合作", "地面设施", "科普活动"];

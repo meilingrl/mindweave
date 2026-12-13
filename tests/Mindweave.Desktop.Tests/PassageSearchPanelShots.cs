@@ -16,9 +16,9 @@ namespace Mindweave.Desktop.Tests;
 /// Trial helper for the user's search by meaning as built (direction A, the owner, 2026-12-06): the network page with
 /// real-looking questions, answers, summaries and an attachment, searched for "速度". The titles before Enter, the passages,
 /// the moment while meaning is still searched, and when it was not available; light and dark, Chinese and English.
-/// Returns at once unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set.
+/// Skipped unless <c>MINDWEAVE_SCREENSHOT_DIR</c> is set (<c>--filter Category=Gallery</c>).
 /// </summary>
-[Trait("Category", "Trial")]
+[Trait("Category", "Gallery")]
 [Collection(Text.LanguageTests.Name)]
 public class PassageSearchPanelShots
 {
@@ -36,10 +36,7 @@ public class PassageSearchPanelShots
     [MemberData(nameof(Looks))]
     public async Task Render_the_search_panel(string theme, UiLanguage language)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")))
-        {
-            return;
-        }
+        Assert.SkipWhen(string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")), "Set MINDWEAVE_SCREENSHOT_DIR to render these shots.");
 
         var before = CurrentLanguage.Value;
         CurrentLanguage.Set(language);
@@ -123,7 +120,7 @@ public class PassageSearchPanelShots
         await UiWait.UntilAsync(() => conversations.LoadAsync(sent.Conversation, CancellationToken.None).Result!.Messages.All(m => m.IsFinished));
 
         var models = app.Services.GetRequiredService<ModelSettingsService>();
-        var saved = await models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
+        var (saved, _) = await models.SaveAsync(new ModelSettingsInput("Embed", "http://localhost:11434/v1", "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, CancellationToken.None);
         await models.SetEmbeddingAsync(saved.ModelConfigId, CancellationToken.None);
         Assert.Null(await app.Services.GetRequiredService<MeaningIndex>().BuildAsync(CancellationToken.None));
 

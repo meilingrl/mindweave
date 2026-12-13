@@ -216,7 +216,7 @@ public class UnexpectedFailureTests
         h.AllowsSubscriberFailures = true;
         var held = h.Client.Hold("答");
         var sent = await h.Conversations.StartAsync(h.Workspace, "一", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
 
         // Attached now, so it fires from the generation worker when the answer finishes.
         h.Conversations.ConversationChanged += (_, _) => throw new InvalidOperationException("subscriber defect");
@@ -261,8 +261,8 @@ public class UnexpectedFailureTests
 
         var held = h.Client.Hold("答");
         var second = await h.Conversations.AskAsync(sent.Conversation, "二", Ct);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5), Ct);
-        await h.Generation.StopAsync(second.Answer!.Value).WaitAsync(TestWaits.Seconds(5), Ct);
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5), Ct);
+        await h.Generation.StopAsync(second.Answer!.Value).WithinAsync(TestWaits.Seconds(5), Ct);
 
         Assert.Equal(MessageState.Stopped, (await h.WaitForAnswerAsync(second.Answer!.Value, m => m.State == MessageState.Stopped)).State);
         Assert.True(Volatile.Read(ref told) > 0);

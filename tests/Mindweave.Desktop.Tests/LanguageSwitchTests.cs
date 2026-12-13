@@ -15,12 +15,11 @@ using Mindweave.Application.Summaries;
 using Mindweave.Application.Tools.Mcp;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Core.Summaries;
 using Mindweave.Desktop.Navigation;
-using Mindweave.Desktop.Services;
 using Mindweave.Desktop.SummaryNetwork;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.ViewModels.Pages;
-using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
@@ -41,28 +40,46 @@ public partial class LanguageSwitchTests
     private static readonly string LongAnswer = string.Join("\n\n", Enumerable.Range(1, 24).Select(i => $"第{i}段：{Pad}"));
 
     [AvaloniaFact]
-    public async Task Switch_keeps_a_streaming_answer()
+    public async Task Switch_keeps_a_streaming_answer_and_its_elapsed_time()
     {
         try
         {
-            await using var app = DesktopHarness.Create();
+            var clock = new ManualTime();
+            await using var app = DesktopHarness.Create(s =>
+            {
+                s.AddSingleton<TimeProvider>(clock);
+                s.AddSingleton<IClock>(clock);
+            });
             var window = app.ShowWindow();
             await app.StartWithWorkspaceAsync("火车");
             await app.ConfigureModelAsync();
             var held = app.Client.Hold("第一句。");
-            var page = await AskAsync(app, held, "火车是怎么发明的？");
+            var page = await app.AskHeldAsync(held, "火车是怎么发明的？");
             await UiWait.UntilAsync(() => page.Messages[1].IsStreaming);
+            clock.Advance(TimeSpan.FromSeconds(12));
+            await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
+            // The rebuilt page attaches to the running answer.
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
             Assert.Equal(page.Id, again.Id);
-            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1].IsStreaming);
+            window.UpdateLayout();
+            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1].IsStreaming && again.IsTicking);
+
+            // Its counter goes on from the send, not from the switch.
+            Assert.Equal("12 s", again.Messages[1].ElapsedText);
+            Assert.False(page.IsTicking);
+            clock.Advance(TimeSpan.FromSeconds(53));
+            await UiWait.UntilAsync(() => again.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(65)));
+
+            // The answer goes on streaming, completes once and is stored.
             held.Push("第二句。");
             held.Release.TrySetResult();
             await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.Messages[1] is { State: MessageState.Complete, IsLive: false });
             Assert.Equal("第一句。第二句。", again.Messages[1].Body);
+            Assert.Equal(UiText.AnswerDuration(TimeSpan.FromSeconds(65)), again.Messages[1].DurationText);
             var stored = (await app.Services.GetRequiredService<IConversations>().LoadAsync(page.Id, CancellationToken.None))!.Messages[1];
             Assert.Equal(MessageState.Complete, stored.State);
             window.UpdateLayout();
@@ -87,7 +104,8 @@ public partial class LanguageSwitchTests
             var added = await servers.AddAsync(FakeMcp.Command("notes"), CancellationToken.None);
             var tools = await app.Services.GetRequiredService<IMcpConnections>().StartAsync(added.Id, CancellationToken.None);
             await servers.EnableToolAsync(added.Id, tools.Single(t => t.Name == "write_note"), CancellationToken.None);
-            app.Client.CallTool("notes__write_note", JsonSerializer.Serialize(new { text = "周五前交报告" }));
+            // Long arguments: the card cuts them, and its note names "Copy arguments" (decision M16).
+            app.Client.CallTool("notes__write_note", JsonSerializer.Serialize(new { text = "周五前交报告" + new string('。', 5_000) }));
             app.ShellPage.Conversations.NewCommand.Execute(null);
             var fresh = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
             fresh.Composer.Text = "帮我记下：周五前交报告";
@@ -95,7 +113,7 @@ public partial class LanguageSwitchTests
             await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].HasApproval, timeoutMs: 20_000);
             var page = (ConversationViewModel)app.Workbench.CurrentPage!;
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -104,6 +122,10 @@ public partial class LanguageSwitchTests
             window.UpdateLayout();
             var allow = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApprovalAllow" && b.IsEffectivelyVisible);
             Assert.Equal("Allow", ButtonText(allow));
+            var arguments = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(t => t.Name == "McpApprovalArguments" && t.IsEffectivelyVisible).Text!;
+            var whole = again.Messages[1].PendingApproval!.Target;
+            Assert.EndsWith("\n" + UiText.McpArgumentsCut(whole.Length), arguments, StringComparison.Ordinal);
+            Assert.Contains("“Copy arguments”", arguments, StringComparison.Ordinal);
 
             app.Client.Reply("已经记下了。");
             allow.Command!.Execute(null);
@@ -132,7 +154,7 @@ public partial class LanguageSwitchTests
             var offset = await ScrollToAsync(window, 0.4);
             page.Composer.Text = "还没发出的追问";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -154,7 +176,7 @@ public partial class LanguageSwitchTests
             settings.ShowStorageDetailsCommand.Execute(null);
             Assert.IsType<StorageDetailsViewModel>(app.Workbench.CurrentPage);
 
-            await SwitchAsync(app, UiLanguage.Chinese);
+            await app.SwitchLanguageAsync(UiLanguage.Chinese);
 
             Assert.IsType<StorageDetailsViewModel>(app.Workbench.CurrentPage);
             Assert.Equal(MainSection.Settings, app.Workbench.CurrentSection);
@@ -201,7 +223,7 @@ public partial class LanguageSwitchTests
             summary.EditTitle = "改过的标题";
             summary.EditBody = "还没保存的修改";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SummaryViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(summary, again);
@@ -237,7 +259,7 @@ public partial class LanguageSwitchTests
             await page.Summary.SummarizeCommand.ExecuteAsync(null);
             await UiWait.UntilAsync(() => page.Summary.RunningSummary is not null);
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(page, again);
@@ -245,34 +267,6 @@ public partial class LanguageSwitchTests
             gate.TrySetResult();
             await UiWait.UntilAsync(() => again.Summary.HasSummary && again.Summary.RunningSummary is null);
             Assert.Equal(UiText.SummaryEntry(FakeChatClient.DefaultSummaryTitle), again.Summary.SummaryEntryText);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Switch_keeps_network_viewport()
-    {
-        try
-        {
-            await using var app = DesktopHarness.Create();
-            var window = app.ShowWindow(1100, 720);
-            await SummaryNetworkScenario.SeedAsync(app);
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
-            var viewport = new Viewport(40, -25, 1.5);
-            network.Session.Viewport = viewport;
-
-            await SwitchAsync(app, UiLanguage.English);
-
-            var again = Assert.IsType<SummaryNetworkHomeViewModel>(app.Workbench.CurrentPage);
-            Assert.NotSame(network, again);
-            Assert.Same(network.Session, again.Session);
-            await again.Loaded;
-            window.UpdateLayout();
-            Assert.Equal(viewport, CanvasOf(window).Current);
             window.Close();
         }
         finally
@@ -305,7 +299,7 @@ public partial class LanguageSwitchTests
             settings.Tools.Mcp.NewName = "笔记";
             settings.Tools.Mcp.NewCommand = "notes-server";
 
-            await SwitchAsync(app, UiLanguage.English);
+            await app.SwitchLanguageAsync(UiLanguage.English);
 
             var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
             Assert.NotSame(settings, again);
@@ -319,45 +313,6 @@ public partial class LanguageSwitchTests
             // Nothing was saved on the way.
             var saved = await app.Services.GetRequiredService<IModelSettings>().GetAsync(CancellationToken.None);
             Assert.Equal("fake-model", saved!.Model);
-            window.Close();
-        }
-        finally
-        {
-            CurrentLanguage.Set(UiLanguage.Chinese);
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Elapsed_time_continues_across_a_switch()
-    {
-        try
-        {
-            var clock = new ManualTime();
-            await using var app = DesktopHarness.Create(s =>
-            {
-                s.AddSingleton<TimeProvider>(clock);
-                s.AddSingleton<IClock>(clock);
-            });
-            var window = app.ShowWindow();
-            await app.StartWithWorkspaceAsync("火车");
-            await app.ConfigureModelAsync();
-            var held = app.Client.Hold("第一句。");
-            var page = await AskAsync(app, held, "问");
-            clock.Advance(TimeSpan.FromSeconds(12));
-            await UiWait.UntilAsync(() => page.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(12)));
-
-            await SwitchAsync(app, UiLanguage.English);
-
-            var again = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-            window.UpdateLayout();
-            await UiWait.UntilAsync(() => again.Messages.Count == 2 && again.IsTicking);
-            Assert.Equal("12 s", again.Messages[1].ElapsedText);
-            Assert.False(page.IsTicking);
-            clock.Advance(TimeSpan.FromSeconds(53));
-            await UiWait.UntilAsync(() => again.Messages[1].ElapsedText == UiText.Elapsed(TimeSpan.FromSeconds(65)));
-            held.Release.TrySetResult();
-            await UiWait.UntilAsync(() => again.Messages[1] is { State: MessageState.Complete, IsLive: false });
-            Assert.Equal(UiText.AnswerDuration(TimeSpan.FromSeconds(65)), again.Messages[1].DurationText);
             window.Close();
         }
         finally
@@ -384,7 +339,13 @@ public partial class LanguageSwitchTests
             await SettleAsync(window);
             Assert.NotEmpty(ChineseIn(window, "before", user));
 
-            await SwitchAsync(app, UiLanguage.English);
+            // A dot's details shown in Chinese: the network session keeps the dot across the switch, so they show again.
+            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            network.Select(network.Nodes.First(n => n.HasSummary).Id);
+            await network.LinksReloaded;
+            await SettleAsync(window);
+
+            await app.SwitchLanguageAsync(UiLanguage.English);
             var problems = new List<string>();
 
             // Explore: the home, then a conversation with its answer, branch entries and summary.
@@ -404,8 +365,13 @@ public partial class LanguageSwitchTests
             await SettleAsync(window);
             problems.AddRange(ChineseIn(window, "new exploration", user));
 
-            // The summary network and a summary.
-            var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            // The summary network, the dot still selected, then without it; and a summary.
+            network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+            Assert.NotNull(network.Selected);
+            await network.LinksReloaded;
+            await SettleAsync(window);
+            problems.AddRange(ChineseIn(window, "a dot's details", user));
+            network.Select(null);
             await SettleAsync(window);
             problems.AddRange(ChineseIn(window, "summary network", user));
             network.OpenCommand.Execute(network.Nodes[0].Id);
@@ -440,27 +406,12 @@ public partial class LanguageSwitchTests
         }
     }
 
-    internal static Task SwitchAsync(DesktopHarness app, UiLanguage language) =>
-        app.Services.GetRequiredService<LanguageSwitch>().SwitchAsync(language);
-
     private static async Task StartWithToolsAsync(DesktopHarness app)
     {
         await app.StartWithWorkspaceAsync("火车历史");
         var capabilities = ModelCapabilities.DefaultsFor(ChatProtocol.ChatCompletions) with { ToolCalls = true };
         await app.Services.GetRequiredService<ModelSettingsService>().SaveAsync(
             new ModelSettingsInput("fake", "https://fake.example/v1", "fake-model", "sk-test", null, capabilities), CancellationToken.None);
-    }
-
-    private static async Task<ConversationViewModel> AskAsync(DesktopHarness app, FakeChatClient.HeldReply held, string question)
-    {
-        app.ShellPage.Conversations.NewCommand.Execute(null);
-        var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
-        draft.Composer.Text = question;
-        await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
-        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
-        await UiWait.UntilAsync(() => page.Messages.Count == 2);
-        return page;
     }
 
     private static async Task<ConversationViewModel> ConversationAsync(DesktopHarness app, Window window, string question, string answer)
@@ -533,6 +484,7 @@ public partial class LanguageSwitchTests
         {
             var detail = await summaries.GetAsync(node.Node.Id, CancellationToken.None);
             texts.Add(detail!.Current.Title);
+            texts.Add(SummaryRules.ShortTitleOf(detail.Current));
             texts.Add(detail.Current.Body);
             texts.Add(detail.Node.BaseTitle);
             texts.Add(detail.Node.DisplayName);

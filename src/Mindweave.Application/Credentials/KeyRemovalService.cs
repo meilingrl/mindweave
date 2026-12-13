@@ -39,14 +39,8 @@ public sealed class KeyRemovalService(IModelSettings models, IWebSearchSettings 
             .Distinct(StringComparer.Ordinal);
         foreach (var connection in connections)
         {
-            try
-            {
-                await models.RemoveKeyAsync(connection, stopRequests: true, cancellationToken).ConfigureAwait(false);
-            }
-            catch (CredentialUnavailableException)
-            {
-                // The store would not delete this key: the connection keeps it, and the count below says one is left.
-            }
+            // A key the store will not delete is retired; the last pass tries it again and counts it as left if it stays.
+            await models.RemoveKeyAsync(connection, stopRequests: true, cancellationToken).ConfigureAwait(false);
         }
 
         await webSearch.RemoveKeyAsync(cancellationToken).ConfigureAwait(false);

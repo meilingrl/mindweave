@@ -78,6 +78,10 @@ internal sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspace
                     Archived = conversations.Count(id => SqliteArchive.IsHidden(connection, null, id)),
                     Links = (int)connection.Scalar<long>(null, "SELECT count(*) FROM summary_link WHERE workspace_id = $ws;", ws),
                     Attachments = SqliteResourceScope.Attachments(connection, null, "SELECT id FROM conversation WHERE workspace_id = $ws", ws),
+                    WaitingPictures = (int)connection.Scalar<long>(null, """
+                        SELECT count(*) FROM pending_quote q JOIN resource r ON r.id = q.resource_id
+                        WHERE r.workspace_id = $ws AND (q.conversation_id IS NULL OR q.conversation_id NOT IN (SELECT id FROM conversation WHERE workspace_id = $ws));
+                        """, ws),
                     ResourceHashes = SqliteResourceScope.Hashes(connection, null, "r.workspace_id = $ws", ws),
                 };
             },

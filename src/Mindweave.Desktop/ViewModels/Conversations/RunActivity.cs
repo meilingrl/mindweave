@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Mindweave.Application.Storage;
+using Mindweave.Application.Tools;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Resources;
 using Mindweave.Core.Runs;
@@ -16,6 +17,14 @@ public sealed record RunStepLink(string Label, IRelayCommand Open);
 /// </summary>
 public sealed record RunStepItem(string Title, string Outcome, string Meta, bool IsProblem, IReadOnlyList<RunStepLink> Links)
 {
+    /// <summary>
+    /// The longest step title shown; a longer one is cut here, as a title is laid out whole and a very long one could
+    /// freeze the window. 取网页 already cuts its address at <see cref="FetchPageTool.MaxAddress"/> when the call is made
+    /// (requirements §10.4.5), and this leaves room for the tool's name, so such a title is never cut twice; this catches a
+    /// title stored before that cut, one brought in by a backup or an exchange file, and a search tool's long query.
+    /// </summary>
+    internal const int MaxTitle = FetchPageTool.MaxAddress + 100;
+
     public bool HasLinks => Links.Count > 0;
 
     /// <summary>A failed step as the failure block (D2 §2.1): its error, then when, how long and where, to copy.</summary>
@@ -46,6 +55,7 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
         for (var i = 0; i < calls.Count; i++)
         {
             var call = calls[i];
+            var title = Shown(call.Summary);
             var result = results.GetValueOrDefault(call.CallId);
             var step = steps?.GetValueOrDefault(call.CallId);
             var running = result is null && activeTool is not null && i == calls.Count - 1;
@@ -73,7 +83,7 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
             var links = new List<RunStepLink>();
             if (result?.Resource is { } stored && openResult is not null)
             {
-                links.Add(new RunStepLink(UiText.OpenToolResult, new RelayCommand(() => openResult(stored, call.Summary))));
+                links.Add(new RunStepLink(UiText.OpenToolResult, new RelayCommand(() => openResult(stored, title))));
             }
 
             foreach (var finding in result?.Findings ?? [])
@@ -85,7 +95,7 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
                 else if (finding.Kind == ToolFindingKind.WebSource && result?.Resource is { } source && openResult is not null)
                 {
                     // A search result or page: its number and title open the stored result.
-                    links.Add(new RunStepLink($"[{finding.Part}] {finding.Title}", new RelayCommand(() => openResult(source, call.Summary))));
+                    links.Add(new RunStepLink($"[{finding.Part}] {finding.Title}", new RelayCommand(() => openResult(source, title))));
                 }
                 else if (finding.Kind == ToolFindingKind.ResourcePart && openPlace is not null && MessagePlace.Parse(finding.Id) is { } place)
                 {
@@ -94,7 +104,7 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
                 }
             }
 
-            items.Add(new RunStepItem(call.Summary, outcome, meta, result?.Status is ToolResultStatus.Failed or ToolResultStatus.Denied, links)
+            items.Add(new RunStepItem(title, outcome, meta, result?.Status is ToolResultStatus.Failed or ToolResultStatus.Denied, links)
             {
                 Failure = result?.Status == ToolResultStatus.Failed ? StepFailure(outcome, step) : null,
             });
@@ -102,6 +112,10 @@ public sealed record RunStepItem(string Title, string Outcome, string Meta, bool
 
         return items;
     }
+
+    /// <summary>The title as shown: its first <see cref="MaxTitle"/> characters and "…" when longer, never half a character.</summary>
+    internal static string Shown(string title) =>
+        title.Length <= MaxTitle ? title : title[..(char.IsHighSurrogate(title[MaxTitle - 1]) ? MaxTitle - 1 : MaxTitle)] + "…";
 
     private static FailureViewModel StepFailure(string outcome, RunStepRecord? step)
     {

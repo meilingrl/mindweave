@@ -65,6 +65,28 @@ public class ModelKeyRemovalTests
         await UiWait.UntilAsync(() => !draft.ModelNote.IsShown);
     }
 
+    /// <summary>
+    /// V04 (b): with the key store locked the connection still stops naming the key, and the page says the key store kept it
+    /// and that it goes once unlocked, not "Key removed." (D2 §2.6).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Removing_the_key_while_the_key_store_is_locked_says_the_key_store_still_has_it()
+    {
+        await using var app = DesktopHarness.Create();
+        await app.StartWithWorkspaceAsync("火车");
+        await app.ConfigureModelAsync();
+        var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
+        await settings.Loaded;
+        app.Credentials.Unavailable = true;
+
+        await settings.RemoveKeyCommand.ExecuteAsync(null);
+
+        Assert.Equal((UiText.ModelKeyLeft, false), (settings.Status, settings.StatusIsError));
+        Assert.False(settings.CanRemoveKey);
+        Assert.Single(app.Credentials.Items);
+        Assert.All(await app.Services.GetRequiredService<IModelSettings>().ListAsync(CancellationToken.None), m => Assert.Equal(string.Empty, m.CredentialRef));
+    }
+
     [AvaloniaFact]
     public async Task A_key_in_use_is_removed_only_after_the_user_agrees_to_stop_its_requests()
     {
@@ -73,7 +95,7 @@ public class ModelKeyRemovalTests
         await app.ConfigureModelAsync();
         var held = app.Client.Hold("蒸汽");
         var sent = await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "火车是怎么来的？", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
         await settings.Loaded;
 
@@ -101,27 +123,6 @@ public class ModelKeyRemovalTests
         Assert.Equal(Core.Conversations.MessageState.Stopped, answer.State);
     }
 
-    /// <summary>§2.6: a locked store keeps the key; the page says to unlock and retry, not that it will not save in plain text.</summary>
-    [AvaloniaFact]
-    public async Task A_locked_key_store_keeps_the_key_and_says_so()
-    {
-        await using var app = DesktopHarness.Create();
-        await app.StartWithWorkspaceAsync("火车");
-        await app.ConfigureModelAsync();
-        var settings = new ModelSettingsViewModel(app.Services.GetRequiredService<IModelSettings>());
-        await settings.Loaded;
-        app.Credentials.Unavailable = true;
-
-        await settings.RemoveKeyCommand.ExecuteAsync(null);
-
-        Assert.Equal(UiText.ModelKeyRemoveFailed("simulated: keychain locked"), settings.Status);
-        Assert.True(settings.StatusIsError);
-        Assert.True(settings.CanRemoveKey);
-        app.Credentials.Unavailable = false;
-        Assert.Single(app.Credentials.Items);
-        Assert.NotNull(await app.Services.GetRequiredService<ModelSettingsService>().GetActiveSnapshotAsync(CancellationToken.None));
-    }
-
     /// <summary>The button stands beside 测试连接 only while a key is saved; the question shows only while it is asked.</summary>
     [AvaloniaFact]
     public async Task The_settings_page_shows_the_button_and_the_question_when_they_apply()
@@ -145,7 +146,7 @@ public class ModelKeyRemovalTests
 
         var held = app.Client.Hold("蒸汽");
         await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "问", CancellationToken.None);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         SettingsInput.Click(window, Find<Button>(view, "RemoveModelKey"));
         await UiWait.UntilAsync(() => settings.Model.IsConfirmingKeyRemoval);
         window.UpdateLayout();
@@ -224,7 +225,7 @@ public class ModelKeyRemovalTests
 
             var held = app.Client.Hold("…");
             await app.Services.GetRequiredService<IConversations>().StartAsync(workspace.Id, "?", CancellationToken.None);
-            await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+            await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
             await settings.Model.RemoveKeyCommand.ExecuteAsync(null);
             ShowModel();
             Screenshots.Capture(window, $"key-2-asked-{look}");

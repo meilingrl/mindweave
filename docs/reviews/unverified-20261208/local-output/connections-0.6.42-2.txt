@@ -1,0 +1,43 @@
+# connections-0.6.42-2, 2026-12-10 00:19:39 +0800, ollama 0.40.21, commit 0bb7a90 + working tree
+# env: MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_URL=http://localhost:11434/v1 MINDWEAVE_REAL_API_MODEL=qwen3:4b MINDWEAVE_REAL_API_PROTOCOL=
+# dotnet test tests/Mindweave.Infrastructure.Tests -m:4 --filter "Category=RealApi&FullyQualifiedName~RealLocalServerTests.A_connection"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Mindweave.FakeMcpServer -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.FakeMcpServer/bin/Debug/net10.0/Mindweave.FakeMcpServer.dll
+  Mindweave.Core -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Core/bin/Debug/net10.0/Mindweave.Core.dll
+  Mindweave.Application -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Application/bin/Debug/net10.0/Mindweave.Application.dll
+  Mindweave.Testing -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Testing/bin/Debug/net10.0/Mindweave.Testing.dll
+  Mindweave.Infrastructure -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/src/Mindweave.Infrastructure/bin/Debug/net10.0/Mindweave.Infrastructure.dll
+  Mindweave.TestHost -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.TestHost/bin/Debug/net10.0/Mindweave.TestHost.dll
+  Mindweave.Infrastructure.Tests -> /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll
+Test run for /Users/meilingluo/Developer/Projects/mindweave.worktrees/local-servers/tests/Mindweave.Infrastructure.Tests/bin/Debug/net10.0/Mindweave.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 10.0.13)
+[xUnit.net 00:00:00.18]   Discovering: Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.57]   Discovered:  Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:00.67]   Starting:    Mindweave.Infrastructure.Tests
+[xUnit.net 00:00:45.98]   Finished:    Mindweave.Infrastructure.Tests (ID = 'd22dad73a7dce691df3efd8893215eb9cf5abe4a33d8d3ad06ffddf9890f820b')
+  Passed Mindweave.Infrastructure.Tests.Chat.RealLocalServerTests.A_connection_to_the_local_server_lists_describes_and_answers_with_a_tool_step [45 s]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 46.1629 Seconds
+# exit 0 after 47 s
+# --- what the checks reported (MINDWEAVE_REAL_REPORT)
+[qwen3:4b] listed 1 models: qwen3:4b
+[qwen3:4b] described: ModelCapabilities { Streaming = True, ToolCalls = True, ImageInput = False, ReasoningOutput = True, PromptCaching = False, ContextWindowTokens =  }, context 4096
+[qwen3:4b] run: Complete, 2 answer requests, tool calls 1, key sent False; '1804'  
+# --- ollama server log: the context the model was loaded with
+slot   operator(): id  0 | task 731 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 804
+slot   operator(): id  0 | task 997 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 699
+slot   operator(): id  0 | task 2463 | new prompt, n_ctx_slot = 4096, n_keep = 4, task.n_tokens = 804
+# --- ollama show qwen3:4b (capabilities)
+  Capabilities
+    completion     
+    tools          
+    thinking       
+        levels     true    
+        default    true    
+
+  Parameters

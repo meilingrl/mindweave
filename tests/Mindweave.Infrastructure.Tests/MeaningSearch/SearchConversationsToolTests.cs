@@ -91,7 +91,7 @@ public class SearchConversationsToolTests
 
         // A branch of the first conversation carries its question and answer: they are not found again from there.
         var source = (await h.GetMessageAsync(firstAnswer))!;
-        var branch = (await h.Conversations.CreateBranchAsync(first, BranchFlowTests.Selection(source, source.Text[..2]), Ct)).Child;
+        var branch = (await h.Conversations.CreateBranchAsync(first, ChatFlow.Selection(source, source.Text[..2]), Ct)).Child;
         var (_, fromBranch) = await SearchAsync(h, "火箭号这么快吗？", "时速", "是的。", into: branch);
         Assert.DoesNotContain($"（会话 {first}）", fromBranch, StringComparison.Ordinal);
         Assert.Contains($"（会话 {other}）", fromBranch, StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public class SearchConversationsToolTests
         await using var h = await ChatHarness.StartAsync(model: ToolModel);
         var (earlier, cat) = await AskAsync(h, "说说生活", "小猫在窗台上晒太阳。");
         await AskAsync(h, "明天会怎样？", "明天会下雨。");
-        var saved = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
+        var (saved, _) = await h.Models.SaveAsync(new ModelSettingsInput("Embed", Local, "bge-m3", null) { Kind = ModelKind.Embedding }, ModelTarget.NewConnection, Ct);
         await h.Models.SetEmbeddingAsync(saved.ModelConfigId, Ct);
         Assert.Null(await h.MeaningIndex.BuildAsync(Ct));
 

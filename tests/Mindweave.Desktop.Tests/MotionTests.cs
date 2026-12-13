@@ -101,7 +101,7 @@ public class MotionTests
         panel.Children.AddRange([segment, scroller]);
 
         // Without Motion.axaml (as in every other test): nothing is animated.
-        var plain = new Window { Width = 400, Height = 700, Content = panel };
+        var plain = new Window { Width = 400, Height = 700, Content = panel }.With("Sidebar", "Settings");
         plain.Show();
         plain.UpdateLayout();
         Assert.All(buttons, b => Assert.Null(BrushTransition(Presenter(b), ContentPresenter.BackgroundProperty)));
@@ -110,7 +110,7 @@ public class MotionTests
 
         // With it, as the app loads it: hover, press and selection colours still switch at once (a fade from
         // Transparent flashed pale grey on the way in and out, user feedback 2026-11-10); auto-hiding scroll bars fade.
-        var window = new Window { Width = 400, Height = 700 };
+        var window = new Window { Width = 400, Height = 700 }.With("Sidebar", "Settings");
         window.Styles.Add(Motion.LoadStyles());
         window.Content = panel;
         window.Show();
@@ -169,7 +169,7 @@ public class MotionTests
     {
         var dialog = new Border { Width = 200, Height = 100, Background = Brushes.White };
         var scrim = new Border { IsVisible = false, Child = dialog, Classes = { "dialog-scrim" } };
-        var toasts = new StackPanel();
+        var toasts = new StackPanel().With("Sidebar"); // as the shell's toast list includes them
         var window = new Window { Width = 400, Height = 300, Content = new Panel { Children = { scrim, toasts } } };
         window.Show();
         window.UpdateLayout();
@@ -252,8 +252,8 @@ public class MotionTests
         // The ring stands out on both themes' surfaces (non-text contrast ≥ 3:1).
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
-            Assert.True(Contrast(ThemeColour("FocusRing", theme), ThemeColour("WindowBackground", theme)) >= 3, theme.ToString());
-            Assert.True(Contrast(ThemeColour("FocusRing", theme), ThemeColour("SidebarBackground", theme)) >= 3, theme.ToString());
+            Assert.True(Colours.Contrast(ThemeColour("FocusRing", theme), ThemeColour("WindowBackground", theme)) >= 3, theme.ToString());
+            Assert.True(Colours.Contrast(ThemeColour("FocusRing", theme), ThemeColour("SidebarBackground", theme)) >= 3, theme.ToString());
         }
 
         window.Close();
@@ -313,7 +313,7 @@ public class MotionTests
         }).ToArray();
         var panel = new StackPanel();
         panel.Children.AddRange(buttons);
-        var window = new Window { Width = 300, Height = 400, Content = panel };
+        var window = new Window { Width = 300, Height = 400, Content = panel }.With("Sidebar");
         window.Show();
         window.UpdateLayout();
         var pressed = Colour(window, "SelectedRow");
@@ -342,7 +342,7 @@ public class MotionTests
         var draft = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
         draft.Composer.Text = "问";
         await draft.Composer.SendCommand.ExecuteAsync(null);
-        await held.Started.Task.WaitAsync(TestWaits.Seconds(5));
+        await held.Started.Task.WithinAsync(TestWaits.Seconds(5));
         var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         // The context ring arrives with the page's context usage, read in the background: measured once it is there, so
         // only stop and send differ between the two measurements.
@@ -428,12 +428,4 @@ public class MotionTests
 
     private static Color Colour(Control control, string key) =>
         Assert.IsAssignableFrom<ISolidColorBrush>(control.FindResource(control.ActualThemeVariant, key)).Color;
-
-    private static double Contrast(Color a, Color b)
-    {
-        static double Channel(byte c) => c / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
-        var (high, low) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
-        return (high + 0.05) / (low + 0.05);
-    }
 }

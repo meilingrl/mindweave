@@ -23,7 +23,7 @@ public class TransportTests
     [MemberData(nameof(Protocols))]
     public async Task A_refused_request_names_its_status_and_reason_without_the_key(ChatProtocol protocol)
     {
-        var handler = new Recorder(_ => Json(HttpStatusCode.Unauthorized, "{\"error\":{\"message\":\"Incorrect API key provided: " + Key + "\"}}"));
+        var handler = new FakeHandler(_ => Json(HttpStatusCode.Unauthorized, "{\"error\":{\"message\":\"Incorrect API key provided: " + Key + "\"}}"));
 
         var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
 
@@ -37,13 +37,13 @@ public class TransportTests
     [MemberData(nameof(Protocols))]
     public async Task A_redirect_is_not_followed(ChatProtocol protocol)
     {
-        var handler = new Recorder(_ => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("https://elsewhere.example/v1") } });
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("https://elsewhere.example/v1") } });
 
         var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
 
         Assert.Equal(GenerationErrorKind.InvalidResponse, failure.Kind);
         Assert.Contains("redirects are not followed", failure.Message, StringComparison.Ordinal);
-        Assert.Single(handler.Bodies);
+        Assert.Single(handler.Requests);
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public class TransportTests
     [MemberData(nameof(Protocols))]
     public async Task A_stream_that_stalls_times_out(ChatProtocol protocol)
     {
-        var handler = new Recorder(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Endless()) { Headers = { ContentType = new("text/event-stream") } } });
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Endless()) { Headers = { ContentType = new("text/event-stream") } } });
         var client = Client(protocol, handler, new ChatClientOptions { IdleTimeout = TimeSpan.FromMilliseconds(200) });
 
         var failure = await FailureAsync(client, Request(protocol));
@@ -85,7 +85,7 @@ public class TransportTests
     {
         // C2-3, the first gap: the Messages and Responses adapters read such a body as a stream, found no event, and ended
         // as a stream closed without finishing, with the relay's message lost.
-        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"error":{"message":"上游暂时不可用","type":"upstream_error"}}"""));
+        var handler = new FakeHandler(_ => Json(HttpStatusCode.OK, """{"error":{"message":"上游暂时不可用","type":"upstream_error"}}"""));
 
         var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
 
@@ -98,7 +98,7 @@ public class TransportTests
     [InlineData(ChatProtocol.Responses)]
     public async Task A_whole_body_without_an_error_where_a_stream_was_asked_for_fails_and_shows_what_came(ChatProtocol protocol)
     {
-        var handler = new Recorder(_ => Json(HttpStatusCode.OK, """{"id":"x","note":"streaming is off on this relay"}"""));
+        var handler = new FakeHandler(_ => Json(HttpStatusCode.OK, """{"id":"x","note":"streaming is off on this relay"}"""));
 
         var failure = await FailureAsync(Client(protocol, handler), Request(protocol));
 
@@ -118,9 +118,9 @@ public class TransportTests
 
         await AnswerAsync(Client(protocol, handler), Request(protocol, maxOutputTokens: 65_536));
 
-        Assert.Equal(2, handler.Bodies.Count);
-        Assert.Equal(65_536, System.Text.Json.Nodes.JsonNode.Parse(handler.Bodies[0])![field]!.GetValue<int>());
-        Assert.Equal(expected, System.Text.Json.Nodes.JsonNode.Parse(handler.Bodies[1])![field]!.GetValue<int>());
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(65_536, System.Text.Json.Nodes.JsonNode.Parse(handler.Requests[0].Body)![field]!.GetValue<int>());
+        Assert.Equal(expected, System.Text.Json.Nodes.JsonNode.Parse(handler.Requests[1].Body)![field]!.GetValue<int>());
     }
 
     [Fact]
@@ -133,17 +133,17 @@ public class TransportTests
         var messages = Refusing("max_tokens: Input should be a valid integer");
         var failure = await FailureAsync(Client(ChatProtocol.Messages, messages), Request(ChatProtocol.Messages, maxOutputTokens: 65_536));
 
-        Assert.Equal(2, responses.Bodies.Count);
-        Assert.Null(System.Text.Json.Nodes.JsonNode.Parse(responses.Bodies[1])!["max_output_tokens"]);
+        Assert.Equal(2, responses.Requests.Count);
+        Assert.Null(System.Text.Json.Nodes.JsonNode.Parse(responses.Requests[1].Body)!["max_output_tokens"]);
         Assert.Equal(400, failure.HttpStatus);
-        Assert.Single(messages.Bodies);
+        Assert.Single(messages.Requests);
     }
 
     /// <summary>Refuses the first request with <paramref name="message"/>, then answers with an empty stream.</summary>
-    private static Recorder Refusing(string message)
+    private static FakeHandler Refusing(string message)
     {
         var sent = 0;
-        return new Recorder(_ => sent++ == 0
+        return new FakeHandler(_ => sent++ == 0
             ? Json(HttpStatusCode.BadRequest, new System.Text.Json.Nodes.JsonObject { ["error"] = new System.Text.Json.Nodes.JsonObject { ["message"] = message } }.ToJsonString())
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Empty, Encoding.UTF8, "text/event-stream") });
     }
@@ -184,17 +184,6 @@ public class TransportTests
 
     internal static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-
-    internal sealed class Recorder(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-    {
-        public List<string> Bodies { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Bodies.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
-            return respond(request);
-        }
-    }
 
     /// <summary>Never sends the response headers.</summary>
     private sealed class Silent : HttpMessageHandler

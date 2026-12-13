@@ -41,7 +41,10 @@
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://LiveMarkdown.Avalonia/Styles.axaml" />
-    <!-- Shared control classes first: the area files after them refine those classes, and a later style wins. -->
+    <!-- Shared control classes first: the area files after them refine those classes, and a later style wins.
+         Each style here is tried on every control of its type in every window, an answer's thousands of text blocks
+         included. A style for one view's own classes goes in Styles/Scoped/<Area>.axaml, which only the views using it
+         include; it stays here when a conversation or a template in these files uses its class (perf-wide-20261213). -->
     <StyleInclude Source="/Styles/Controls.axaml" />
     <StyleInclude Source="/Styles/Conversation.axaml" />
     <StyleInclude Source="/Styles/Sidebar.axaml" />

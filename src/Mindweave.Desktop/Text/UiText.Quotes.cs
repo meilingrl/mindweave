@@ -17,6 +17,24 @@ public static partial class UiText
     public static string QuoteListFull => T(
         "20 quotes are already waiting. Send or remove some first.",
         "已有 20 条引用在等待，请先发送或移除一些。");
+    /// <summary>
+    /// What keeping cuts, said in the box before Return: the selection or a picture's recognized text over a quote's limit,
+    /// the note over a note's; null when nothing is cut. What is kept ends with a line saying it was cut
+    /// (<see cref="Application.Quotes.PendingQuotes.CutLine"/>), within the limit.
+    /// </summary>
+    public static string? QuoteCut(bool textCut, bool picture, bool noteCut)
+    {
+        var text = Limit(Core.Conversations.QuoteBlock.MaxText);
+        var note = Limit(Core.Conversations.QuoteBlock.MaxNote);
+        var textLine = !textCut ? null
+            : picture ? T($"The recognized text is over {text} characters: only its first part is kept, ending with a line that says it was cut.", $"识别出的文字超过 {text} 字：只保留前一部分，末尾注明已截断。")
+            : T($"The selection is over {text} characters: only its first part is kept, ending with a line that says it was cut.", $"选中的文字超过 {text} 字：只保留前一部分，末尾注明已截断。");
+        var noteLine = noteCut ? T($"The note is over {note} characters: only its first part is kept, ending with a line that says it was cut.", $"批注超过 {note} 字：只保留前一部分，末尾注明已截断。") : null;
+        return textLine is null ? noteLine : noteLine is null ? textLine : textLine + T(" ", "") + noteLine;
+
+        static string Limit(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
     public static string NothingSelected(string application) => T(
         $"No selected text could be read from {application}. Select some text and press the shortcut again.",
         $"没能从 {application} 读到选中的文字。请选中文字后再按快捷键。");
@@ -27,11 +45,19 @@ public static partial class UiText
     // A picture of the screen (when no selected text could be read)
     public static string PictureRecognizing => T("Recognizing text…", "正在识别文字…");
     public static string PictureNoText => T("No text was recognized in the picture.", "图片中没有识别出文字。");
-    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => from.Window is { } window
-        ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
+    /// <summary>
+    /// Where a picture came from: the application and window that were in front, unless it names none (the screen, or the
+    /// clipboard for a pasted one; <see cref="QuoteSources"/>), in the language of the moment whatever it was kept in.
+    /// </summary>
+    public static string PictureSourceLine(Core.Conversations.QuoteSource from) => QuoteSources.IsScreen(from) ? T("Screen picture", "屏幕图片")
+        : QuoteSources.IsClipboard(from) ? T("Screen picture from the clipboard", "屏幕图片，来自 剪贴板")
+        : from.Window is { } window ? T($"Screen picture from {from.Application}, “{window}”", $"屏幕图片，来自 {from.Application}，“{window}”")
         : T($"Screen picture from {from.Application}", $"屏幕图片，来自 {from.Application}");
     public static string PictureChipName(int number) => T($"Screen picture [{number}]", $"屏幕图片 [{number}]");
-    public static string ScreenSourceName => T("the screen", "屏幕");
+    public static string ClearPictureSource => T("Clear app and window", "清除应用和窗口");
+    public static string ClearPictureSourceHint => T(
+        "The rectangle may not be over the window named above. Cleared, the picture is kept as a screen picture.",
+        "截取的区域不一定在上面所列的窗口上。清除后，图片作为屏幕图片保留。");
     public static string PictureNotSaved => T(
         "This picture couldn’t be saved, so it isn’t kept.",
         "这张图片无法保存，没有保留。");
@@ -92,8 +118,6 @@ public static partial class UiText
     public static string QuotePanelEmpty(Shortcut shortcut) => T(
         $"No quotes are waiting. Select text in any app and press {ShortcutText(shortcut)}, or paste a screenshot here.",
         $"没有等待中的引用。在任意应用中选中文字后按 {ShortcutText(shortcut)}，或在这里粘贴截图。");
-    /// <summary>Where a pasted screenshot came from, as its source line reads it: "Screen picture from the clipboard".</summary>
-    public static string PastedSourceName => T("the clipboard", "剪贴板");
     public static string QuoteTargetLabel => T("Ask in", "提问到");
     public static string QuoteTargetNew(string workspace) => T($"A new exploration in {workspace}", $"“{workspace}”中的新探索");
     public static string QuoteTargetOpen(string conversation) => T($"The open conversation: {conversation}", $"当前打开的会话：{conversation}");
@@ -102,6 +126,10 @@ public static partial class UiText
         "该会话已不在，提问将进入新探索。");
     public static string QuoteSendFailed => T("Couldn’t send.", "无法发送。");
     public static string QuotePanelQuestionName => T("Question about the quotes", "关于引用的问题");
+    // Under a note in the panel that is as long as a note may be: its field takes no more, so a longer paste lost its end.
+    public static string QuoteNoteFull => T(
+        $"The note is at its limit of {Core.Conversations.QuoteBlock.MaxNote.ToString("N0", CultureInfo.InvariantCulture)} characters; any more is not kept.",
+        $"批注已到 {Core.Conversations.QuoteBlock.MaxNote.ToString("N0", CultureInfo.InvariantCulture)} 字上限，多出的文字不会保留。");
 
     // The composer
     public static string AddWaitingQuotes(int count) => T(
@@ -166,22 +194,18 @@ public static partial class UiText
         : T(
             "macOS waits for you to allow it in System Settings › General › Login Items.",
             "需要在系统设置 › 通用 › 登录项中允许。");
+
+    /// <summary>The button beside starting at login while the system waits: Windows calls its app Settings.</summary>
+    public static string OpenLoginItems => OperatingSystem.IsWindows() ? T("Open Settings", "打开设置") : AccessOpenSettings;
     public static string PermissionReading => T("Read selected text", "读取选中的文字");
     public static string PermissionScreen => T("Take pictures of the screen", "截取屏幕区域");
-    public static string PermissionReadingInfo => OperatingSystem.IsWindows()
-        ? T(
-            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your PC until you send a question.",
-            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台电脑。")
-        : T(
-            "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
-            "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
-    public static string PermissionScreenInfo => OperatingSystem.IsWindows()
-        ? T(
-            "Mindweave takes only the rectangle you drag, and nothing leaves your PC until you send a question.",
-            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台电脑。")
-        : T(
-            "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
-            "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
+    // The two permission rows show only where the system asks for the permission (macOS).
+    public static string PermissionReadingInfo => T(
+        "Mindweave reads the selection only when you press the shortcut, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只在你按下快捷键时读取选中的文字，发送提问之前，任何内容都不会离开这台 Mac。");
+    public static string PermissionScreenInfo => T(
+        "Mindweave takes only the rectangle you drag, and nothing leaves your Mac until you send a question.",
+        "Mindweave 只截取你拖出的区域，发送提问之前，任何内容都不会离开这台 Mac。");
     public static string PermissionAllowed => T("Allowed", "已允许");
     public static string PermissionNotAllowed => T("Not allowed", "未允许");
     public static string ReadingNotAllowedCaption => T(

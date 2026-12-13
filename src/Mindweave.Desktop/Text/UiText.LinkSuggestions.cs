@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mindweave.Application.Conversations;
 using Mindweave.Application.Recommendations;
 using Mindweave.Application.SummaryLinks;
 using Mindweave.Core.Conversations;
@@ -96,9 +97,9 @@ public static partial class UiText
     public static string LinkSuggestionsProblemText(RecommendationProblem problem, GenerationErrorKind? error) => problem switch
     {
         RecommendationProblem.NotConfigured => T("No model is set up yet. Connect a model to suggest links.", "还没有配置模型，连接模型后才能建议关联。"),
-        RecommendationProblem.Credentials => error is { } k
-            ? T($"Couldn’t suggest links: {ErrorKind(k)}. Check the API key in Settings.", $"没能建议关联：{ErrorKind(k)}，请在设置中检查 API 密钥。")
-            : T("The API key can’t be used. Check it in Settings.", "API 密钥无法使用，请在设置中检查。"),
+        RecommendationProblem.Credentials or RecommendationProblem.Failed when error is { } k && TransientResult.FixedInSettings(k)
+            => T($"Couldn’t suggest links: {ErrorKind(k)}. {FailureAdvice(k)}", $"没能建议关联：{ErrorKind(k)}。{FailureAdvice(k)}"),
+        RecommendationProblem.Credentials => T("The API key can’t be used. Check it in Settings.", "API 密钥无法使用，请在设置中检查。"),
         RecommendationProblem.NoContent => T(SuggestLinksNeedsSummaries + ".", SuggestLinksNeedsSummaries + "。"),
         RecommendationProblem.StoragePaused => SuggestionsStoragePaused,
         RecommendationProblem.Unavailable => T("Mindweave is quitting, so links can’t be suggested right now.", "正在退出，暂时不能建议关联。"),

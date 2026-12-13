@@ -332,7 +332,7 @@ public class SummaryNetworkProjectionTests
     private static async Task<ConversationId> BranchAsync(ChatHarness h, ConversationId parent, string question)
     {
         var source = (await h.Conversations.LoadAsync(parent, Ct))!.Messages.Last(m => m.Role == MessageRole.Assistant);
-        var branch = await h.Conversations.CreateBranchAsync(parent, BranchFlowTests.Selection(source, source.Text[..2]), Ct);
+        var branch = await h.Conversations.CreateBranchAsync(parent, ChatFlow.Selection(source, source.Text[..2]), Ct);
         Assert.True(branch.Accepted, branch.Rejection?.ToString());
         var asked = await h.Conversations.AskAsync(branch.Child, question, Ct);
         await h.WaitForAnswerAsync(asked.Answer!.Value);

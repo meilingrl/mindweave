@@ -1,5 +1,4 @@
 using Avalonia;
-using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -41,7 +40,7 @@ public class SourceHighlightThemeTests
         var block = Highlighted(window);
         Assert.Equal(ThemeVariant.Dark, block.ActualThemeVariant);
         AssertPaint(block, ThemeVariant.Dark);
-        Assert.True(Contrast(TextColour(block), HighlightColour(block)) >= 7, $"Text {TextColour(block)} on {HighlightColour(block)}");
+        Assert.True(Colours.Contrast(TextColour(block), HighlightColour(block)) >= 7, $"Text {TextColour(block)} on {HighlightColour(block)}");
         Screenshots.Capture(window, "r4-source-highlight-dark");
         window.Close();
     }
@@ -69,19 +68,19 @@ public class SourceHighlightThemeTests
         {
             var markColour = ThemeColour("SourceHighlightMark", ThemeVariant.Dark);
             var tint = Expected(ThemeVariant.Dark);
-            var onLine = Pixel(frame, block, line.Center);
-            Assert.True(Near(onLine, markColour), $"{onLine} is not the line colour {markColour}");
+            var onLine = Colours.Pixel(frame, block, line.Center);
+            Assert.True(Colours.Near(onLine, markColour), $"{onLine} is not the line colour {markColour}");
             var above = Enumerable.Range(0, (int)Math.Floor(line.Width) - 2)
-                .Select(dx => Pixel(frame, block, new Point(line.Left + 1 + dx, line.Top - 2)))
+                .Select(dx => Colours.Pixel(frame, block, new Point(line.Left + 1 + dx, line.Top - 2)))
                 .ToList();
-            Assert.DoesNotContain(above, p => Near(p, markColour));
+            Assert.DoesNotContain(above, p => Colours.Near(p, markColour));
 
             // How much tint shows between the strokes depends on the CJK font. Linux CI's fallback font fills that row
             // almost entirely (4 of 54 pixels tinted, every run since 2026-11-10); Linux is not a supported platform, so
             // there only the geometry above and the absence of line colour are checked (health check 2026-11-12, item 7).
             if (!OperatingSystem.IsLinux())
             {
-                var tinted = above.Count(p => Near(p, tint));
+                var tinted = above.Count(p => Colours.Near(p, tint));
                 Assert.True(tinted * 4 >= above.Count, $"only {tinted} of {above.Count} pixels above the line are the tint {tint}");
             }
         }
@@ -106,7 +105,7 @@ public class SourceHighlightThemeTests
         var markColour = ThemeColour("SourceHighlightMark", ThemeVariant.Dark);
         using (var frame = window.CaptureRenderedFrame()!)
         {
-            Assert.True(Near(Pixel(frame, block, Assert.Single(Mark(block).LineRects()).Center), markColour));
+            Assert.True(Colours.Near(Colours.Pixel(frame, block, Assert.Single(Mark(block).LineRects()).Center), markColour));
         }
 
         // Narrow enough that "铁路随后" is split over two lines, after three characters, then after one: the second
@@ -130,8 +129,8 @@ public class SourceHighlightThemeTests
         {
             foreach (var line in lines)
             {
-                var onLine = Pixel(frame, block, line.Center);
-                Assert.True(Near(onLine, markColour), $"{onLine} at {line} is not the line colour {markColour}");
+                var onLine = Colours.Pixel(frame, block, line.Center);
+                Assert.True(Colours.Near(onLine, markColour), $"{onLine} at {line} is not the line colour {markColour}");
             }
         }
 
@@ -168,15 +167,15 @@ public class SourceHighlightThemeTests
         Assert.True(block.TranslatePoint(line.Center, scroller)!.Value.Y < 0, $"offset {scroller.Offset}, extent {scroller.Extent}, viewport {scroller.Viewport}");
         using (var frame = window.CaptureRenderedFrame()!)
         {
-            var outside = Pixel(frame, block, line.Center);
-            Assert.False(Near(outside, markColour), $"{outside} outside the list is the line colour");
+            var outside = Colours.Pixel(frame, block, line.Center);
+            Assert.False(Colours.Near(outside, markColour), $"{outside} outside the list is the line colour");
         }
 
         scroller.Offset = visible;
         window.UpdateLayout();
         using (var frame = window.CaptureRenderedFrame()!)
         {
-            Assert.True(Near(Pixel(frame, block, line.Center), markColour));
+            Assert.True(Colours.Near(Colours.Pixel(frame, block, line.Center), markColour));
         }
 
         window.Close();
@@ -189,13 +188,13 @@ public class SourceHighlightThemeTests
         var window = await ReturnToSourceAsync(app, ThemeVariant.Light);
         var block = Highlighted(window);
         AssertPaint(block, ThemeVariant.Light);
-        Assert.True(Contrast(TextColour(block), HighlightColour(block)) >= 7);
+        Assert.True(Colours.Contrast(TextColour(block), HighlightColour(block)) >= 7);
         Screenshots.Capture(window, "r4-source-highlight-light");
 
         window.RequestedThemeVariant = ThemeVariant.Dark;
         window.UpdateLayout();
         AssertPaint(Highlighted(window), ThemeVariant.Dark);
-        Assert.True(Contrast(TextColour(Highlighted(window)), HighlightColour(Highlighted(window))) >= 7);
+        Assert.True(Colours.Contrast(TextColour(Highlighted(window)), HighlightColour(Highlighted(window))) >= 7);
 
         window.RequestedThemeVariant = ThemeVariant.Light;
         window.UpdateLayout();
@@ -226,7 +225,7 @@ public class SourceHighlightThemeTests
     }
 
     private static void AssertAtLeast(Color a, Color b, double ratio, string what) =>
-        Assert.True(Contrast(a, b) >= ratio, $"{what}: {a} on {b} is {Contrast(a, b):0.00}:1, below {ratio}:1");
+        Assert.True(Colours.Contrast(a, b) >= ratio, $"{what}: {a} on {b} is {Colours.Contrast(a, b):0.00}:1, below {ratio}:1");
 
     /// <summary>The highlight on <paramref name="block"/> uses all three colours of <paramref name="theme"/>.</summary>
     private static void AssertPaint(MarkdownTextBlock block, ThemeVariant theme)
@@ -237,22 +236,6 @@ public class SourceHighlightThemeTests
     }
 
     private static SourceHighlightMark Mark(MarkdownTextBlock block) => Assert.IsType<SourceHighlightMark>(AdornerLayer.GetAdorner(block));
-
-    private static Color Pixel(Avalonia.Media.Imaging.WriteableBitmap frame, Visual visual, Point point)
-    {
-        var at = visual.TranslatePoint(point, TopLevel.GetTopLevel(visual)!)!.Value;
-        using var buffer = frame.Lock();
-        var x = (int)Math.Round(at.X * frame.Dpi.X / 96);
-        var y = (int)Math.Round(at.Y * frame.Dpi.Y / 96);
-        var value = Marshal.ReadInt32(buffer.Address, (y * buffer.RowBytes) + (x * 4));
-        var b = (byte)(value & 0xFF);
-        var g = (byte)((value >> 8) & 0xFF);
-        var r = (byte)((value >> 16) & 0xFF);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? Color.FromRgb(b, g, r) : Color.FromRgb(r, g, b);
-    }
-
-    private static bool Near(Color a, Color b, int tolerance = 12) =>
-        Math.Abs(a.R - b.R) <= tolerance && Math.Abs(a.G - b.G) <= tolerance && Math.Abs(a.B - b.B) <= tolerance;
 
     private static async Task<MainWindow> ReturnToSourceAsync(DesktopHarness app, ThemeVariant theme)
     {
@@ -325,18 +308,4 @@ public class SourceHighlightThemeTests
 
     private static AnswerView? Answer(Window window) =>
         CurrentView(window).GetVisualDescendants().OfType<AnswerView>().LastOrDefault(a => a.DataContext is MessageItemViewModel { IsAnswer: true });
-
-    /// <summary>WCAG contrast ratio of two opaque colours.</summary>
-    internal static double Contrast(Color a, Color b)
-    {
-        static double Channel(byte c)
-        {
-            var v = c / 255.0;
-            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        }
-
-        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
-        var (high, low) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
-        return (high + 0.05) / (low + 0.05);
-    }
 }

@@ -15,9 +15,9 @@ using Mindweave.Application.Resources;
 using Mindweave.Application.Storage;
 using Mindweave.Core.Conversations;
 using Mindweave.Core.Models;
+using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
-using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
 namespace Mindweave.Desktop.Tests;
@@ -44,7 +44,7 @@ public class AttachmentUiTests
 
         Assert.True(composer.TryTakePaste(LongArticle, 0));
         await composer.AttachFilesAsync([Write(dir, "火车史笔记.md", "# 火车\n\n蒸汽机车的诞生。"), WriteBytes(dir, "铁路年表.docx", Docx("1825 年 斯托克顿—达灵顿铁路通车")), WriteBytes(dir, "资料.zip", [1, 2, 3])]);
-        await composer.AttachImageAsync(Png(), "机车照片.png");
+        await composer.AttachImageAsync(SamplePicture.Png(), "机车照片.png");
         await UiWait.UntilAsync(() => composer.Attachments.All(c => !c.IsWorking));
         composer.Text = "这几份材料里，蒸汽机车是哪年出现的？";
         window.UpdateLayout();
@@ -112,7 +112,7 @@ public class AttachmentUiTests
 
         Assert.False(composer.CanAttachImages);
         Assert.Equal(UiText.ImagesUnavailable, composer.ImageUnavailableReason);
-        await composer.AttachImageAsync(Png(), null);
+        await composer.AttachImageAsync(SamplePicture.Png(), null);
         Assert.Empty(composer.Attachments);
         Assert.Equal(UiText.PastedImageRefused, composer.AttachmentNotice);
         window.UpdateLayout();
@@ -187,6 +187,35 @@ public class AttachmentUiTests
         window.UpdateLayout();
         Screenshots.Capture(window, $"attachments-06-sent-question-{theme.ToLowerInvariant()}");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_sent_attachment_whose_original_is_gone_shows_original_missing_when_the_page_opens_again()
+    {
+        // §10.4.3: the chip of a sent attachment says 原件缺失 once its original is gone. The page marks it after it loads.
+        await using var app = DesktopHarness.Create();
+        await OpenNewExplorationAsync(app, "Light", images: false);
+        var composer = Composer(app);
+        Assert.True(composer.TryTakePaste(LongArticle, 0));
+        await UiWait.UntilAsync(() => composer.Attachments is [{ IsReady: true }]);
+        composer.Text = "讲讲";
+        await composer.SendCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel { Messages.Count: 2 } p && p.Messages[1].State == MessageState.Complete);
+        var sent = (ConversationViewModel)app.Workbench.CurrentPage!;
+        var chip = Assert.Single(sent.Messages[0].Attachments);
+        Assert.False(chip.IsOriginalMissing);
+
+        var stored = await app.Services.GetRequiredService<IResources>().GetAsync(chip.Resource!.Value, CancellationToken.None);
+        var path = app.Services.GetRequiredService<Infrastructure.Resources.FileResourceBlobStore>().PathOf(stored!.Resource.Hash);
+        var bytes = File.ReadAllBytes(path);
+        bytes[^1] ^= 0xFF;
+        File.WriteAllBytes(path, bytes);
+
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        app.Workbench.Navigate(new NavigationRequest(MainSection.Explore, new ConversationRoute(sent.Id)));
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await UiWait.UntilAsync(() => page.Messages.Count == 2 && page.Messages[0].Attachments is [{ IsOriginalMissing: true }]);
+        Assert.Contains(UiText.OriginalMissing, page.Messages[0].Attachments[0].Detail, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -361,23 +390,5 @@ public class AttachmentUiTests
         }
 
         return stream.ToArray();
-    }
-
-    /// <summary>A small picture: a sky, a hill and a sun.</summary>
-    internal static byte[] Png()
-    {
-        using var bitmap = new SkiaSharp.SKBitmap(240, 160);
-        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
-        {
-            canvas.Clear(new SkiaSharp.SKColor(0x9C, 0xC9, 0xF0));
-            using var hill = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0x5E, 0x9E, 0x6B), IsAntialias = true };
-            canvas.DrawOval(new SkiaSharp.SKRect(-40, 100, 280, 260), hill);
-            using var sun = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0xF6, 0xC2, 0x4A), IsAntialias = true };
-            canvas.DrawCircle(180, 45, 22, sun);
-        }
-
-        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
     }
 }
