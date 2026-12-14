@@ -20,6 +20,15 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 0.9.25 · 2026-12-14
+
+- Added the 1.0.0 release material: the release notes ([release-notes-1.0.0.md](release-notes-1.0.0.md)), the install page ([install.md](install.md)), the user guide ([user-guide.md](user-guide.md)) and the Chinese README ([README.zh-CN.md](../README.zh-CN.md)), as of 0.9.24
+- Changed README.md to catch up with README.zh-CN.md and link the install page and the user guide; both READMEs and the run guide name SDK 10.0.405 or a later 10.0.4xx patch; evolution.md drops the development agent and the old parallel tracks
+- Changed the source package to carry the install page and the user guide, so README's links to them work there (`.gitattributes`)
+- Documents: [release-material-20261209](reviews/release-material-20261209/README.md), the review of the material with the owner's answers and the refresh for 0.9.22 and the second pass after 0.9.23; item 14, the README drafts, is done by your condition of 2026-12-14
+- Try: read README.md, then follow the install page and the user guide
+- Not verified: the steps of the install page against the real 1.0.0 downloads, which do not exist yet; Windows and Linux, until CI runs on this push
+
 ## 0.9.24 · 2026-12-14
 
 - Changed the connection check's advice (test connection and the model list, every protocol, onboarding too): when it gets HTTP 404 from an address whose last segment is not a version, the advice adds "Many services need the address to end in /v1." (很多服务要求地址以 /v1 结尾。); the address is never changed (F12, agreed by you on 2026-12-14)

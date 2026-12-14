@@ -1,11 +1,11 @@
 # Run guide
 
-How to build, run and test Mindweave.
+How to build, run and test Mindweave. To install a release instead, see [Installing Mindweave](../install.md). How to use the app is in the [user guide](../user-guide.md).
 
 ## Requirements
 
-- .NET SDK 10 (`global.json` names the 10.0.4xx feature band and allows only newer patches; packages come from nuget.org only, `nuget.config`). macOS (Apple silicon or Intel) or Windows 11 x64.
-- The URL, model name and API key of a service compatible with OpenAI Chat Completions (for example DeepSeek). Without one, the app still opens and existing content can be browsed; only asking questions does not work.
+- .NET SDK 10.0.405 or a later 10.0.4xx patch (`global.json` names 10.0.405 and allows only newer patches of the same band; packages come from nuget.org only, `nuget.config`). macOS (Apple silicon or Intel) or Windows 11 x64.
+- To ask questions: the URL, model name and API key of a service that speaks Chat Completions, Messages or Responses (for example DeepSeek), or a model server on this computer, such as Ollama, which needs no key. Without one, the app still opens and existing content can be browsed; only asking questions does not work.
 
 ## Build and test
 
@@ -35,12 +35,13 @@ dotnet run --project src/Mindweave.Desktop -c Release
   ```
 
 - **First launch**: a short guide explains the product, connects a model (service URL, model and API key; this can be left for later) and creates the first workspace. The key is stored only in the system credential store (macOS Keychain, Windows Credential Manager); the database holds only a reference. When the credential service is unavailable, asking fails with a clear error; the key is never stored in plain text instead.
-- **Upgrades**: before the database version is upgraded, the database is backed up automatically to `backups/` under the data directory, keeping at most 5 such copies; backups made before a deletion or a restore are kept until the user deletes them. Backups are listed, restored and deleted in Settings › Data and storage. If an upgrade fails, the app shows a recovery page; it never overwrites the data with a backup automatically.
+- **Upgrades**: before the database version is upgraded, the database is backed up automatically to `backups/` under the data directory, keeping at most 5 such copies; backups made before a deletion or a restore are kept until the user deletes them. Backups are listed, restored and deleted in Settings › Data and workspaces › Data and storage. If an upgrade fails, the app shows a recovery page; it never overwrites the data with a backup automatically.
 - **Only one instance at a time**: a second launch brings the already open window to the front.
+- **Not an installed app on macOS**: a run from source is not an application bundle, so it cannot start at login, and Settings › Quoting says so. To install Mindweave, use a download ([Installing Mindweave](../install.md)).
 
-## Windows release
+## A Windows build of your own
 
-On Windows:
+The downloads are made by `scripts/release.sh` (below). To build the Windows app yourself, on Windows:
 
 ```bash
 dotnet publish src/Mindweave.Desktop -c Release -r win-x64 --self-contained -o publish/win-x64

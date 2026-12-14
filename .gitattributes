@@ -22,3 +22,5 @@ docs/requirements.md -export-ignore
 docs/architecture.md -export-ignore
 docs/philosophy.md -export-ignore
 docs/design/run-guide.md -export-ignore
+docs/install.md -export-ignore
+docs/user-guide.md -export-ignore
