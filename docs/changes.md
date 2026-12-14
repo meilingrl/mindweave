@@ -8,6 +8,7 @@ The second number rises when a capability is finished and on by default, and the
 
 | Version | Dates | What the phase delivered | Where to read |
 | --- | --- | --- | --- |
+| 1.0.0 | 2026-12-08 to 12-14 | The first release given to other people: 0.9.x built and released only, kept clean for it (the release script and the source package, the tests, performance, the SDK patch, the release material) | The sections below and the [release notes](release-notes-1.0.0.md) |
 | 0.9.0 | 2026-12-06 to 12-08 | The first stable, complete and optimized version: search by meaning; ask from anywhere on Windows; return and review increments 4 and 5 (Extend, a summary with branches); charts drawn from Mermaid; zoom and text size; tuning with measured performance, the agent with real services, contrast, the interface's Chinese font and dialogs as views of their own | The sections below |
 | 0.8.0 | 2026-12-03 to 12-06 | Ask from anywhere on macOS: quotes in the input box, quoting from other applications with ⌃⌥Q, pictures of the screen with recognized text; return and review increments 1 to 3 and recaps for the conversations you acted on; collapsing branches in the sidebar; taking a question back; the details of a dot; message actions on hover | The sections below |
 | 0.7.0 | 2026-11-23 to 12-03 | Sharing a thinking path: shares with structure only or with content, importing them, the manual backup that joins two folders by time; security, diagnostics and upkeep; reply quality; several connections and prompt caching; the health check before 0.7.0 | The sections below |
@@ -19,6 +20,14 @@ The second number rises when a capability is finished and on by default, and the
 | 0.1.0 | 2026-10-25 to 10-28 | The core product, stages S0–S6: storage, real chat, branching and return, context budget and compression, summaries and versions, the summary network | [Stage reports](history/design/stage-reports.md) |
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
+
+## 1.0.0 · 2026-12-14
+
+Mindweave 1.0.0 is the first release given to other people, called by you on 2026-12-14 after the trial packages passed; what it holds is in the [release notes](release-notes-1.0.0.md), and its code is that of 0.9.25.
+
+- Documents: the version is 1.0.0, called by you; STATUS.md's roadmap reaches its fifth stage, and the trial packaging is a Last verified row
+- Try: the downloads on the GitHub release, macOS 15 on Apple silicon and Windows 11 x64, by the [install page](install.md)
+- Not verified: the signed macOS build across two releases (permissions kept, the keychain asking); the full suite was not run again, since only the version and documents changed (0.9.24's full run and 0.9.25's CI cover the same code); the not-verified lines in STATUS.md
 
 ## 0.9.25 · 2026-12-14
 
