@@ -70,6 +70,14 @@ Both builds are self-contained, on the channel `release`. The bundle id is `io.g
 
 The macOS signature of the .NET libraries is kept in extended attributes, so unpack the zip with Finder or `ditto -x -k`; `unzip` drops them and the app no longer verifies. `scripts/release.sh check` unpacks both zips again and checks the Info.plist, that the app holds the commit tagged `v<version>`, the signature and its certificate, the channel, that both builds carry their own .NET runtime, that the Windows program is x64 with a window, that no development names are in file names, text files or Mindweave's UI text, and the checksums. The build prints the `gh release create … --draft` command for the upload and does not run it. `build --unsigned` tries the script without the certificate, from any commit (an untagged one with `--version <version>`): the app is signed ad hoc and every file is named as not for release.
 
+If `gh` times out uploading a large zip (HTTP 408, "Upload body timed out due to inactivity"), as it can behind a local proxy, upload that file with curl over HTTP/1.1 instead:
+
+```bash
+curl --http1.1 -H "Authorization: Bearer $(gh auth token)" -H "Content-Type: application/zip" \
+  --data-binary @Mindweave-<version>-macos-arm64.zip \
+  "https://uploads.github.com/repos/<owner>/<repo>/releases/<release id>/assets?name=Mindweave-<version>-macos-arm64.zip"
+```
+
 ## Source package
 
 ```bash

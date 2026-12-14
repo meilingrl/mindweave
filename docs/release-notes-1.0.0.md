@@ -1,7 +1,5 @@
 # Mindweave 1.0.0 release notes
 
-> **Draft.** The owner sets the final version number and the release date. Until then this text is a draft and may change.
-
 Mindweave is a desktop app for asking an AI about one topic at a time and keeping what you learn. You ask and read. Where you want to dig in, you branch off from a sentence. When it is clear, you go back. At any time you can turn a conversation into a summary. The summary network shows how all your conversations connect.
 
 Answers come from your own model service. Mindweave has no account and no server of its own. Your conversations, summaries and attachments are stored in one data folder on your computer. Your keys stay in the system key store.
