@@ -21,6 +21,12 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 1.0.2 · 2026-12-14
+
+- Documents: STATUS.md names the daily build e4f1ece (1.0.1), published by you on 2026-12-14 after a trial on a copy, schema v32 with no data upgrade, and its backup
+- Try: nothing on screen changed
+- Not verified: Windows and Linux, until CI runs on this push
+
 ## 1.0.1 · 2026-12-14
 
 - Documents: 1.0.0 is published on GitHub; the release notes lose their draft note; run-guide.md, "Release downloads", and workstation.md say how to upload a large release zip with curl over HTTP/1.1 when `gh` times out behind a proxy (HTTP 408)
