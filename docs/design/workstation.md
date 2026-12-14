@@ -8,6 +8,7 @@
 - The daily build opens from `~/Applications/Mindweave.app`. `publish` and `rollback` replace only its contents, so the Dock icon keeps working. See [daily build](daily-build.md).
 - When a task worktree runs the app, set `MINDWEAVE_DATA_DIR` to that worktree's own folder.
 - The .NET SDKs are in `~/.dotnet`, installed with Microsoft's `dotnet-install.sh`. When that script replaces the `dotnet` host in place, macOS kills every later `dotnet` call (exit 137). Copy the host to a new file and move it back over itself: `cp -p ~/.dotnet/dotnet ~/.dotnet/dotnet.fresh && mv -f ~/.dotnet/dotnet.fresh ~/.dotnet/dotnet`.
+- Release assets through the local HTTP proxy (`HTTPS_PROXY` 127.0.0.1:7897): on 2026-12-14, `gh release upload` failed three times on the 56 MB macOS zip with "HTTP 408: Upload body timed out due to inactivity". `curl --http1.1 --data-binary` to `uploads.github.com` through the same proxy uploaded it in 50 s, about 1.1 MB/s.
 
 ## Windows 11, real hardware
 
