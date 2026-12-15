@@ -298,8 +298,16 @@ public static class SourceAnchors
     /// <inheritdoc cref="Restore(SelectionAnchor, string, Visual, IBrush)"/>
     public static IReadOnlyList<ResolvedSegment> Restore(SelectionAnchor anchor, string markdown, Visual renderer, SourceHighlightPaint paint)
     {
-        ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(paint);
+        var resolved = Resolve(anchor, markdown, renderer);
+        Paint(renderer, resolved, paint);
+        return resolved;
+    }
+
+    /// <summary>Verify a stored anchor without changing the user's selection or an existing return highlight.</summary>
+    internal static IReadOnlyList<ResolvedSegment> Resolve(SelectionAnchor anchor, string markdown, Visual renderer)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(markdown);
         if (anchor.Version != FormatVersion || anchor.SourceLength < 0 || markdown.Length < anchor.SourceLength ||
             Hash(markdown[..anchor.SourceLength]) != anchor.SourceHash || anchor.Segments is not { Count: > 0 })
@@ -322,7 +330,6 @@ public static class SourceAnchors
             resolved.Add(new(block, start, length));
         }
 
-        Paint(renderer, resolved, paint);
         return resolved;
     }
 

@@ -204,7 +204,10 @@ public sealed partial class AnswerView : UserControl
     }
 
     /// <summary>Highlights a branch's source (it does not select it); returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
-    internal double? RevealSource(BranchSource source, Visual relativeTo)
+    internal double? RevealSource(BranchSource source, Visual relativeTo) =>
+        LocateSource(source, highlight: true) is { } segment ? SourceAnchors.TopOf(segment, relativeTo) : null;
+
+    internal ResolvedSegment? LocateSource(BranchSource source, bool highlight = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (source is not { AnchorFormatVersion: SourceAnchors.FormatVersion, RenderProfile: { } profile, SourceBlock: 0 or null, AnchorJson: { } anchor } || !SourceAnchors.CompatibleProfiles.Contains(profile))
@@ -214,8 +217,11 @@ public sealed partial class AnswerView : UserControl
 
         try
         {
-            var resolved = SourceAnchors.Restore(SourceAnchors.Deserialize(anchor), _shown, _renderer, HighlightPaint());
-            return SourceAnchors.TopOf(resolved[0], relativeTo);
+            var stored = SourceAnchors.Deserialize(anchor);
+            var resolved = highlight
+                ? SourceAnchors.Restore(stored, _shown, _renderer, HighlightPaint())
+                : SourceAnchors.Resolve(stored, _shown, _renderer);
+            return resolved[0];
         }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
         {

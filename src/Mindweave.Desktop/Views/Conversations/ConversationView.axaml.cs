@@ -89,6 +89,14 @@ public sealed partial class ConversationView : UserControl
         ComposerHost.SettingsRequested += (_, _) => (DataContext as ConversationViewModel)?.OpenSettingsCommand.Execute(null);
     }
 
+    private void OnBranchEmphasis(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: BranchEntry entry } button)
+        {
+            button.FindAncestorOfType<BranchLayout>()?.Emphasize(entry, button.IsPointerOver || button.IsKeyboardFocusWithin);
+        }
+    }
+
     private void OnRenameKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {
         if (e.Key == Avalonia.Input.Key.Escape && DataContext is ConversationViewModel page)

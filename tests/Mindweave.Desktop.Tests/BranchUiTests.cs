@@ -408,6 +408,54 @@ public class BranchUiTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task A_branch_sits_beside_its_passage_when_space_allows_and_moves_below_it_in_a_narrow_pane()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1520;
+        window.Height = 820;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, Scenes.RootAnswer);
+        const string quote = "斯托克顿—达灵顿铁路";
+        var child = await BranchAsync(app, window, root, quote);
+        var back = await PageAsync(app, window, root.Id, () => OpenFromSidebar(app, root.Id));
+        var second = await BranchAsync(app, window, back, "1435 毫米");
+        await PageAsync(app, window, root.Id, () => OpenFromSidebar(app, root.Id));
+        await UiWait.LayoutSettledAsync(window);
+        var answer = Answer(window);
+        var block = SourceAnchors.Blocks(answer.Renderer).Single(b => b.LayoutText.Contains(quote, StringComparison.Ordinal));
+        var line = block.GetTextRangeBoundsInControl(block.LayoutText.IndexOf(quote, StringComparison.Ordinal), quote.Length)[0];
+        var note = Entry(child.Id);
+        Assert.True(note.TranslatePoint(default, window)!.Value.X > answer.TranslatePoint(new Point(answer.Bounds.Width, 0), window)!.Value.X);
+        var distance = Math.Abs(block.TranslatePoint(line.Center, window)!.Value.Y - note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value.Y);
+        Assert.InRange(distance, 0, 8);
+        Assert.True(Entry(second.Id).TranslatePoint(default, window)!.Value.Y > note.TranslatePoint(new Point(0, note.Bounds.Height), window)!.Value.Y);
+        Assert.Empty(HighlightedBlocks(window));
+        Assert.False(SourceAnchors.HasSelection(answer.Renderer));
+        Screenshots.Capture(window, "reading-margin");
+        window.MouseMove(note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(note.IsPointerOver);
+        Assert.Empty(HighlightedBlocks(window));
+        Screenshots.Capture(window, "reading-margin-hover");
+
+        window.Width = 960;
+        await UiWait.LayoutSettledAsync(window);
+        var compact = Entry(child.Id);
+        Assert.True(compact.TranslatePoint(default, window)!.Value.Y >= answer.TranslatePoint(new Point(0, answer.Bounds.Height), window)!.Value.Y);
+        Assert.True(compact.TranslatePoint(new Point(compact.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
+        Screenshots.Capture(window, "reading-inline");
+
+        window.Width = 1520;
+        await UiWait.LayoutSettledAsync(window);
+        UiInput.Click(window, Entry(child.Id));
+        await PageAsync(app, window, child.Id);
+        window.Close();
+
+        Button Entry(ConversationId id) => CurrentView(window).GetVisualDescendants().OfType<Button>()
+            .Single(b => b.DataContext is BranchEntry entry && entry.Child == id && b.IsEffectivelyVisible);
+    }
+
     private static async Task<MainWindow> OpenAsync(DesktopHarness app, bool started = false)
     {
         var window = app.ShowWindow();

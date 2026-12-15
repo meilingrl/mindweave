@@ -1,0 +1,191 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Mindweave.Desktop.Markdown;
+using Mindweave.Desktop.ViewModels.Conversations;
+
+namespace Mindweave.Desktop.Views.Conversations;
+
+/// <summary>
+/// One set of branch links. Keep them under the answer when text fills the pane. In the space beyond the
+/// right-hand grip, line them up with their source passages without changing the width given to the answer.
+/// </summary>
+public sealed class BranchLayout : Panel
+{
+    private const double Gutter = 20;
+
+    private Dictionary<BranchEntry, ResolvedSegment>? _positions;
+    private BranchEntry? _active;
+
+    private Underlines? _underlines;
+
+    public BranchLayout() => ActualThemeVariantChanged += (_, _) => _underlines?.InvalidateVisual();
+
+    internal bool InMargin { get; private set; }
+
+    internal double ArrangedHeight { get; private set; }
+
+    internal void Emphasize(BranchEntry entry, bool active)
+    {
+        if (active || _active == entry)
+        {
+            _active = active ? entry : null;
+            _underlines?.InvalidateVisual();
+        }
+    }
+
+    private sealed class Underlines(BranchLayout owner) : Control
+    {
+        public override void Render(DrawingContext context) => owner.DrawLines(context);
+    }
+
+    private void DrawLines(DrawingContext context)
+    {
+        if (!InMargin || _positions is null || !this.TryFindResource("BranchMark", ActualThemeVariant, out var resource) || resource is not IBrush ink)
+        {
+            return;
+        }
+
+        // An independent stroke leaves return highlights and mouse selections intact.
+        var fine = new Pen(ink, 1, DashStyle.Dot);
+        var strong = new Pen(ink, 1.5);
+        foreach (var (entry, segment) in _positions)
+        {
+            if (segment.Block.TranslatePoint(default, this) is not { } origin)
+            {
+                continue;
+            }
+
+            foreach (var rect in segment.Block.GetTextRangeBoundsInControl(segment.Start, segment.Length))
+            {
+                var y = Math.Round(origin.Y + rect.Bottom) - 1.5;
+                context.DrawLine(_active == entry ? strong : fine, new Point(origin.X + rect.Left, y), new Point(origin.X + rect.Right, y));
+            }
+        }
+    }
+
+    // Relative to the common parent: during arrange, the branch panel's old position may still be below the answer.
+    internal double? TopOf(BranchEntry entry) =>
+        _positions is not null && _positions.TryGetValue(entry, out var position) ? SourceAnchors.TopOf(position, this) : null;
+
+    private bool LocatePassages()
+    {
+        _positions ??= [];
+        _positions.Clear();
+        if (Children[0] is not StackPanel body || body.Children.OfType<AnswerView>().FirstOrDefault() is not { IsLayoutCurrent: true } answer ||
+            DataContext is not MessageItemViewModel item)
+        {
+            return false;
+        }
+
+        foreach (var entry in item.Branches)
+        {
+            if (entry.Source is not { Quote: not null } source || answer.LocateSource(source) is not { } segment)
+            {
+                return false;
+            }
+
+            _positions[entry] = segment;
+        }
+
+        return _positions.Count > 0;
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var body = Children[0];
+        var notes = Children[1];
+        var width = Math.Max(0, availableSize.Width + Margin.Right);
+        body.Measure(availableSize.WithWidth(width));
+        InMargin = notes.IsVisible && Margin.Right < -Gutter && double.IsFinite(width) && LocatePassages();
+        if (!InMargin)
+        {
+            _positions = null;
+        }
+        notes.Measure(availableSize.WithWidth(InMargin ? -Margin.Right - Gutter : width));
+        var height = InMargin
+            ? Math.Max(body.DesiredSize.Height, notes.DesiredSize.Height)
+            : body.DesiredSize.Height + notes.DesiredSize.Height;
+        var wanted = InMargin ? availableSize.Width : Math.Max(body.DesiredSize.Width, notes.DesiredSize.Width) - Margin.Right;
+        return new Size(wanted, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var body = Children[0];
+        var notes = Children[1];
+        var width = Math.Max(0, finalSize.Width + Margin.Right);
+        body.Arrange(new Rect(0, 0, width, body.DesiredSize.Height));
+        ArrangedHeight = finalSize.Height;
+        if (InMargin && _underlines is null)
+        {
+            _underlines = new Underlines(this) { IsHitTestVisible = false };
+            AdornerLayer.SetAdorner(this, _underlines);
+        }
+        else if (!InMargin && _underlines is not null)
+        {
+            AdornerLayer.SetAdorner(this, null);
+            _underlines = null;
+        }
+
+        _underlines?.InvalidateVisual();
+        notes.Arrange(InMargin
+            ? new Rect(width + Gutter, 0, -Margin.Right - Gutter, finalSize.Height)
+            : new Rect(0, body.DesiredSize.Height, width, notes.DesiredSize.Height));
+        return finalSize;
+    }
+}
+
+/// <summary>Wrap short links at the foot of the answer. Margin notes follow reading order with room for recaps.</summary>
+public sealed class BranchEntriesPanel : WrapPanel
+{
+    private const double Gap = 6;
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        if (this.FindAncestorOfType<BranchLayout>() is not { InMargin: true })
+        {
+            return base.MeasureOverride(constraint);
+        }
+
+        var height = 0d;
+        foreach (var child in Children)
+        {
+            child.Measure(constraint.WithHeight(double.PositiveInfinity));
+            height += child.DesiredSize.Height + Gap;
+        }
+
+        return new Size(constraint.Width, Math.Max(0, height - Gap));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (this.FindAncestorOfType<BranchLayout>() is not { InMargin: true } layout)
+        {
+            return base.ArrangeOverride(finalSize);
+        }
+
+        var inset = layout.ArrangedHeight - finalSize.Height;
+        var rows = Children.Select(child =>
+        {
+            var top = child.DataContext is BranchEntry entry ? layout.TopOf(entry) : null;
+            return (Child: child, Wanted: top - inset ?? finalSize.Height);
+        }).OrderBy(row => row.Wanted).ToList();
+
+        // Start each note on its line where possible. Reserve room for all later notes before moving this one down.
+        var remaining = rows.Sum(row => row.Child.DesiredSize.Height + Gap) - Gap;
+        var next = 0d;
+        foreach (var (child, wanted) in rows)
+        {
+            var height = child.DesiredSize.Height;
+            var y = Math.Max(next, Math.Min(wanted - 4, finalSize.Height - remaining));
+            child.Arrange(new Rect(0, y, finalSize.Width, height));
+            next = y + height + Gap;
+            remaining -= height + Gap;
+        }
+
+        return finalSize;
+    }
+}

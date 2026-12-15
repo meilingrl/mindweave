@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Mindweave.Application.Conversations;
+using Mindweave.Core.Branches;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Services;
 
@@ -12,7 +13,8 @@ namespace Mindweave.Desktop.ViewModels.Conversations;
 /// </summary>
 /// <param name="Text">The sentence it left from; the title of a continuation, which left from none.</param>
 /// <param name="Recap">The branch's recap once it has one (R3): its key points, then its questions left open.</param>
-public sealed record BranchEntry(ConversationId Child, string Text, bool Archived = false, bool IsContinuation = false, BranchRecap? Recap = null)
+/// <param name="Source">The original anchor, if present, for placing a margin note beside the selected text.</param>
+public sealed record BranchEntry(ConversationId Child, string Text, bool Archived = false, bool IsContinuation = false, BranchRecap? Recap = null, BranchSource? Source = null)
 {
     /// <summary>A sentence in quotation marks, a title without.</summary>
     public string Named => IsContinuation ? Text : UiText.Quoted(Text);
