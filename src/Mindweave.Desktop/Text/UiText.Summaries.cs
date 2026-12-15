@@ -37,6 +37,8 @@ public static partial class UiText
     public static string MarkerLater => T("Newer content", "有后续内容");
     public static string CompareCandidate => T("Compare", "查看变化");
     public static string CloseComparison => T("Close comparison", "收起对比");
+    public static string ComparingVersions => T("Current and candidate", "当前版与候选版");
+    public static string ComparisonHint => T("Only changes are shown. Press Esc to return.", "仅显示有变化的部分。按 Esc 返回。");
     public static string CurrentTitle => T("Current title", "当前标题");
     public static string CandidateTitle => T("Candidate title", "候选标题");
     public static string CurrentPassage => T("Current text", "当前正文");

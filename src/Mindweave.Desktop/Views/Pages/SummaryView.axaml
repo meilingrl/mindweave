@@ -109,140 +109,144 @@
       <ColumnDefinition Width="*" MaxWidth="800" />
     </Grid.ColumnDefinitions>
     <StackPanel Name="Header" Spacing="10" Margin="0,0,0,14" IsVisible="{Binding !IsMissing}">
-      <!-- Markers are words, not only colour (MW-C07): the same tags as the network's details and list (S7). -->
-      <!-- The read tag is about the version on screen and says so on any version but the current one (S7 r1 fix #8). -->
-      <WrapPanel Name="HeaderLine" Orientation="Horizontal" IsVisible="{Binding !IsEditing}">
-        <WrapPanel Name="Markers" Orientation="Horizontal" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShownMarkersText}">
-          <Border Name="UnreadBadge" Classes="badge accent" Margin="0,0,6,0" IsVisible="{Binding !ShownIsRead}">
-            <TextBlock Text="{Binding ShownReadMarker}" />
-          </Border>
-          <Border Name="ReadBadge" Classes="badge" Margin="0,0,6,0" IsVisible="{Binding ShownIsRead}">
-            <TextBlock Text="{Binding ShownReadMarker}" />
-          </Border>
-          <Border Name="CandidateBadge" Classes="badge warning" Margin="0,0,6,0" IsVisible="{Binding HasCandidate}">
-            <TextBlock Text="{x:Static t:UiText.MarkerCandidate}" />
-          </Border>
-          <Border Name="LaterBadge" Classes="badge" Margin="0,0,6,0" IsVisible="{Binding HasLaterContent}">
-            <TextBlock Text="{x:Static t:UiText.MarkerLater}" />
-          </Border>
+      <!-- Keep the reader's edits and picker state in place behind the comparison. Notices and
+           confirmations stay with the candidate actions in both views. -->
+      <StackPanel Spacing="10" IsVisible="{Binding !IsComparing}">
+        <!-- Markers are words, not only colour (MW-C07): the same tags as the network's details and list (S7). -->
+        <!-- The read tag is about the version on screen and says so on any version but the current one (S7 r1 fix #8). -->
+        <WrapPanel Name="HeaderLine" Orientation="Horizontal" IsVisible="{Binding !IsEditing}">
+          <WrapPanel Name="Markers" Orientation="Horizontal" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShownMarkersText}">
+            <Border Name="UnreadBadge" Classes="badge accent" Margin="0,0,6,0" IsVisible="{Binding !ShownIsRead}">
+              <TextBlock Text="{Binding ShownReadMarker}" />
+            </Border>
+            <Border Name="ReadBadge" Classes="badge" Margin="0,0,6,0" IsVisible="{Binding ShownIsRead}">
+              <TextBlock Text="{Binding ShownReadMarker}" />
+            </Border>
+            <Border Name="CandidateBadge" Classes="badge warning" Margin="0,0,6,0" IsVisible="{Binding HasCandidate}">
+              <TextBlock Text="{x:Static t:UiText.MarkerCandidate}" />
+            </Border>
+            <Border Name="LaterBadge" Classes="badge" Margin="0,0,6,0" IsVisible="{Binding HasLaterContent}">
+              <TextBlock Text="{x:Static t:UiText.MarkerLater}" />
+            </Border>
+          </WrapPanel>
+          <TextBlock Name="ShownLabel" Classes="meta" Margin="4,0,0,0" Text="{Binding ShownLabel}" TextWrapping="Wrap" />
         </WrapPanel>
-        <TextBlock Name="ShownLabel" Classes="meta" Margin="4,0,0,0" Text="{Binding ShownLabel}" TextWrapping="Wrap" />
-      </WrapPanel>
-      <!-- The badge is the node's mark (§7.1); the note says "since this version", so it is about the version on screen (P9-4). -->
-      <TextBlock Name="LaterContentNote" Classes="meta" Margin="0,-4,0,0" Text="{Binding LaterContentNote}" TextWrapping="Wrap"
-                 IsVisible="{Binding ShownHasLaterContent}" />
+        <!-- The badge is the node's mark (§7.1); the note says "since this version", so it is about the version on screen (P9-4). -->
+        <TextBlock Name="LaterContentNote" Classes="meta" Margin="0,-4,0,0" Text="{Binding LaterContentNote}" TextWrapping="Wrap"
+                   IsVisible="{Binding ShownHasLaterContent}" />
 
-      <!-- One action bar: exactly one primary (back to the source conversation, or 采用 while the candidate is on screen), the rest quiet. -->
-      <WrapPanel Name="ActionBar" Orientation="Horizontal">
-        <WrapPanel.IsVisible>
-          <MultiBinding Converter="{x:Static BoolConverters.And}">
-            <Binding Path="!IsEditing" />
-            <Binding Path="!IsRenaming" />
-          </MultiBinding>
-        </WrapPanel.IsVisible>
-        <Button Name="ReturnButton" Content="{x:Static t:UiText.ReturnToConversationButton}" Command="{Binding ReturnToConversationCommand}"
-                AutomationProperties.Name="{x:Static t:UiText.ReturnToConversation}"
-                Classes.primary="{Binding !ShownIsCandidate}" Classes.secondary="{Binding ShownIsCandidate}" VerticalAlignment="Center" />
-        <Rectangle Classes="bar-divider" />
-        <Button Name="ShowCurrentButton" Classes="quiet" Command="{Binding ShowCurrentCommand}">
-          <Button.IsVisible>
+        <!-- One action bar: exactly one primary (back to the source conversation, or 采用 while the candidate is on screen), the rest quiet. -->
+        <WrapPanel Name="ActionBar" Orientation="Horizontal">
+          <WrapPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="!ShownIsCurrent" />
-              <Binding Path="!ShownIsCandidate" />
+              <Binding Path="!IsEditing" />
+              <Binding Path="!IsRenaming" />
             </MultiBinding>
-          </Button.IsVisible>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="12" Height="12" Data="{StaticResource IconChevronLeft}" />
-            <TextBlock Text="{x:Static t:UiText.ViewCurrent}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Name="ReadToggle" Classes="quiet" Command="{Binding ToggleReadCommand}"
-                AutomationProperties.Name="{Binding ShownIsRead, Converter={x:Static d:Converters.ReadToggleLabel}}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <!-- The icon is the state the button sets: a hollow ring for read, a filled dot for unread. -->
-            <PathIcon Width="12" Height="12" IsVisible="{Binding !ShownIsRead}" Data="{StaticResource IconRead}" />
-            <PathIcon Width="12" Height="12" IsVisible="{Binding ShownIsRead}" Data="{StaticResource IconUnread}" />
-            <TextBlock Text="{Binding ShownIsRead, Converter={x:Static d:Converters.ReadToggleLabel}}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Name="EditButton" Classes="quiet" Command="{Binding BeginEditCommand}" IsVisible="{Binding ShownIsCurrent}" IsEnabled="{Binding !IsEditing}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="13" Height="13" Data="{StaticResource IconEdit}" />
-            <TextBlock Text="{x:Static t:UiText.Edit}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Name="RenameButton" Classes="quiet" Command="{Binding BeginRenameCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="13" Height="13" Data="{StaticResource IconRename}" />
-            <TextBlock Text="{x:Static t:UiText.Rename}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- 关联到… (§10.3.3): the keyboard picker opens below the bar. -->
-        <Button Name="LinkToButton" Classes="quiet" Command="{Binding Links.OpenPickerCommand, FallbackValue={x:Null}}"
-                views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
-                ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="13" Height="13" Data="{StaticResource IconLink}" />
-            <TextBlock Text="{x:Static t:UiText.LinkTo}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- Export opens its options (§8.3): the source-note choice and what is exported sit with the action itself. -->
-        <Button Name="ExportButton" Classes="quiet" Content="{x:Static t:UiText.ExportMarkdownButton}" AutomationProperties.Name="{x:Static t:UiText.ExportMarkdown}">
-          <Button.ContentTemplate>
-            <DataTemplate x:DataType="x:String">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource IconDownload}" />
-                <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-              </StackPanel>
-            </DataTemplate>
-          </Button.ContentTemplate>
-          <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="export-options">
-              <StackPanel Name="ExportOptions" Width="300" Spacing="10">
-                <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.ExportOptionsHeading}" />
-                <CheckBox Name="ExportOmitSource" Content="{x:Static t:UiText.ExportOmitSource}" IsChecked="{Binding ExportOmitSource}" />
-                <TextBlock Name="ExportDraftNote" Classes="muted" FontSize="12" Text="{x:Static t:UiText.ExportDraftNote}" TextWrapping="Wrap" />
-                <!-- Secondary: the page keeps its one primary (back to the conversation) while the options are open. -->
-                <!-- Export takes the shown saved version only: never the candidate, never an unsaved edit (§8.3). -->
-                <TextBlock Name="ExportHint" Classes="warning" FontSize="12" Text="{Binding ExportHint}" TextWrapping="Wrap"
-                           IsVisible="{Binding ExportHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <Button Name="ExportRunButton" Classes="secondary" HorizontalAlignment="Right" Content="{x:Static t:UiText.ExportRun}"
-                        Command="{Binding ExportCommand}" />
-              </StackPanel>
-            </Flyout>
-          </Button.Flyout>
-        </Button>
-      </WrapPanel>
+          </WrapPanel.IsVisible>
+          <Button Name="ReturnButton" Content="{x:Static t:UiText.ReturnToConversationButton}" Command="{Binding ReturnToConversationCommand}"
+                  AutomationProperties.Name="{x:Static t:UiText.ReturnToConversation}"
+                  Classes.primary="{Binding !ShownIsCandidate}" Classes.secondary="{Binding ShownIsCandidate}" VerticalAlignment="Center" />
+          <Rectangle Classes="bar-divider" />
+          <Button Name="ShowCurrentButton" Classes="quiet" Command="{Binding ShowCurrentCommand}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="!ShownIsCurrent" />
+                <Binding Path="!ShownIsCandidate" />
+              </MultiBinding>
+            </Button.IsVisible>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="12" Height="12" Data="{StaticResource IconChevronLeft}" />
+              <TextBlock Text="{x:Static t:UiText.ViewCurrent}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="ReadToggle" Classes="quiet" Command="{Binding ToggleReadCommand}"
+                  AutomationProperties.Name="{Binding ShownIsRead, Converter={x:Static d:Converters.ReadToggleLabel}}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <!-- The icon is the state the button sets: a hollow ring for read, a filled dot for unread. -->
+              <PathIcon Width="12" Height="12" IsVisible="{Binding !ShownIsRead}" Data="{StaticResource IconRead}" />
+              <PathIcon Width="12" Height="12" IsVisible="{Binding ShownIsRead}" Data="{StaticResource IconUnread}" />
+              <TextBlock Text="{Binding ShownIsRead, Converter={x:Static d:Converters.ReadToggleLabel}}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="EditButton" Classes="quiet" Command="{Binding BeginEditCommand}" IsVisible="{Binding ShownIsCurrent}" IsEnabled="{Binding !IsEditing}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconEdit}" />
+              <TextBlock Text="{x:Static t:UiText.Edit}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="RenameButton" Classes="quiet" Command="{Binding BeginRenameCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconRename}" />
+              <TextBlock Text="{x:Static t:UiText.Rename}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- 关联到… (§10.3.3): the keyboard picker opens below the bar. -->
+          <Button Name="LinkToButton" Classes="quiet" Command="{Binding Links.OpenPickerCommand, FallbackValue={x:Null}}"
+                  views:FocusRequest.When="{Binding Links.ReturnsFocus, FallbackValue=False}"
+                  ToolTip.Tip="{x:Static t:UiText.LinkToTip}" AutomationProperties.HelpText="{x:Static t:UiText.LinkToTip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconLink}" />
+              <TextBlock Text="{x:Static t:UiText.LinkTo}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- Export opens its options (§8.3): the source-note choice and what is exported sit with the action itself. -->
+          <Button Name="ExportButton" Classes="quiet" Content="{x:Static t:UiText.ExportMarkdownButton}" AutomationProperties.Name="{x:Static t:UiText.ExportMarkdown}">
+            <Button.ContentTemplate>
+              <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="13" Height="13" Data="{StaticResource IconDownload}" />
+                  <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </Button.ContentTemplate>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="export-options">
+                <StackPanel Name="ExportOptions" Width="300" Spacing="10">
+                  <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.ExportOptionsHeading}" />
+                  <CheckBox Name="ExportOmitSource" Content="{x:Static t:UiText.ExportOmitSource}" IsChecked="{Binding ExportOmitSource}" />
+                  <TextBlock Name="ExportDraftNote" Classes="muted" FontSize="12" Text="{x:Static t:UiText.ExportDraftNote}" TextWrapping="Wrap" />
+                  <!-- Secondary: the page keeps its one primary (back to the conversation) while the options are open. -->
+                  <!-- Export takes the shown saved version only: never the candidate, never an unsaved edit (§8.3). -->
+                  <TextBlock Name="ExportHint" Classes="warning" FontSize="12" Text="{Binding ExportHint}" TextWrapping="Wrap"
+                             IsVisible="{Binding ExportHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Button Name="ExportRunButton" Classes="secondary" HorizontalAlignment="Right" Content="{x:Static t:UiText.ExportRun}"
+                          Command="{Binding ExportCommand}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </WrapPanel>
 
-      <!-- "关联到…": the searchable list of this workspace's other summaries, until one is picked or it is closed. -->
-      <Border Name="LinkPickerPanel" Background="{DynamicResource PanelBackground}" CornerRadius="{StaticResource RadiusCard}" Padding="14,12" MaxWidth="420" HorizontalAlignment="Left"
-              IsVisible="{Binding Links.IsPickerOpen, FallbackValue=False}">
-        <v:SummaryLinkPickerView Name="LinkPicker" DataContext="{Binding Links}" />
-      </Border>
+        <!-- "关联到…": the searchable list of this workspace's other summaries, until one is picked or it is closed. -->
+        <Border Name="LinkPickerPanel" Background="{DynamicResource PanelBackground}" CornerRadius="{StaticResource RadiusCard}" Padding="14,12" MaxWidth="420" HorizontalAlignment="Left"
+                IsVisible="{Binding Links.IsPickerOpen, FallbackValue=False}">
+          <v:SummaryLinkPickerView Name="LinkPicker" DataContext="{Binding Links}" />
+        </Border>
 
-      <!-- This summary's content links, quiet: nothing at all when there are none (the action stays in the bar). -->
-      <StackPanel Name="LinksArea" Spacing="2" MaxWidth="420" HorizontalAlignment="Left">
-        <StackPanel.IsVisible>
-          <MultiBinding Converter="{x:Static BoolConverters.And}">
-            <Binding Path="Links.HasItems" FallbackValue="False" />
-            <Binding Path="!IsEditing" />
-          </MultiBinding>
-        </StackPanel.IsVisible>
-        <TextBlock Classes="meta" Text="{x:Static t:UiText.LinksHeading}" />
-        <v:SummaryLinksView Name="SummaryLinks" DataContext="{Binding Links}" />
-      </StackPanel>
+        <!-- This summary's content links, quiet: nothing at all when there are none (the action stays in the bar). -->
+        <StackPanel Name="LinksArea" Spacing="2" MaxWidth="420" HorizontalAlignment="Left">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="Links.HasItems" FallbackValue="False" />
+              <Binding Path="!IsEditing" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <TextBlock Classes="meta" Text="{x:Static t:UiText.LinksHeading}" />
+          <v:SummaryLinksView Name="SummaryLinks" DataContext="{Binding Links}" />
+        </StackPanel>
 
-      <!-- Renaming takes the bar's place: a name field, save, cancel. -->
-      <StackPanel Name="RenameRow" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRenaming}">
-        <TextBox Name="RenameBox" Text="{Binding RenameText}" Width="340" PlaceholderText="{x:Static t:UiText.RenameWatermark}" VerticalAlignment="Center" />
-        <Button Name="CommitRenameButton" Classes="primary" Content="{x:Static t:UiText.Save}" Command="{Binding CommitRenameCommand}" IsDefault="True" VerticalAlignment="Center" />
-        <Button Classes="quiet" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRenameCommand}" />
-      </StackPanel>
+        <!-- Renaming takes the bar's place: a name field, save, cancel. -->
+        <StackPanel Name="RenameRow" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRenaming}">
+          <TextBox Name="RenameBox" Text="{Binding RenameText}" Width="340" PlaceholderText="{x:Static t:UiText.RenameWatermark}" VerticalAlignment="Center" />
+          <Button Name="CommitRenameButton" Classes="primary" Content="{x:Static t:UiText.Save}" Command="{Binding CommitRenameCommand}" IsDefault="True" VerticalAlignment="Center" />
+          <Button Classes="quiet" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRenameCommand}" />
+        </StackPanel>
 
-      <!-- Editing: a heading in place of the tags and the bar, which are hidden while the edit is open. -->
-      <StackPanel Name="EditHeader" Spacing="2" IsVisible="{Binding IsEditing}">
-        <TextBlock FontWeight="SemiBold" Text="{Binding EditingHeading}" />
-        <TextBlock Classes="meta" Text="{x:Static t:UiText.EditNote}" TextWrapping="Wrap" />
+        <!-- Editing: a heading in place of the tags and the bar, which are hidden while the edit is open. -->
+        <StackPanel Name="EditHeader" Spacing="2" IsVisible="{Binding IsEditing}">
+          <TextBlock FontWeight="SemiBold" Text="{Binding EditingHeading}" />
+          <TextBlock Classes="meta" Text="{x:Static t:UiText.EditNote}" TextWrapping="Wrap" />
+        </StackPanel>
       </StackPanel>
 
       <Border Name="NoticePanel" Classes="notice" Classes.error="{Binding NoticeIsError}" Classes.info="{Binding !NoticeIsError}"
@@ -282,8 +286,8 @@
         </Border.IsVisible>
         <views:ReflowRow LineSpacing="8">
           <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0">
-            <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.CandidateHeading}" />
-            <TextBlock Name="CandidateNote" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.CandidateNote}" />
+            <TextBlock FontWeight="SemiBold" Text="{Binding CandidateHeading}" TextWrapping="Wrap" />
+            <TextBlock Name="CandidateNote" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding CandidateNote}" />
           </StackPanel>
           <WrapPanel ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Left">
             <Button Name="ViewCandidateButton" Classes="secondary" Content="{x:Static t:UiText.ViewCandidate}" Command="{Binding ShowCandidateCommand}" IsVisible="{Binding !ShownIsCandidate}" />
@@ -304,7 +308,7 @@
     <!-- ── Version history: aligned columns, tick to delete, quiet row actions ── -->
     <!-- Hidden while editing: "set current", delete and view would change the version under the open edit. -->
     <!-- Open, it keeps its header and about a row and a half (a row takes three lines on a narrow page) at least. -->
-    <Grid Name="HistoryColumn" DockPanel.Dock="Bottom" views:FitOrScroll.Least="180">
+    <Grid Name="HistoryColumn" DockPanel.Dock="Bottom" views:FitOrScroll.Least="180" IsVisible="{Binding !IsComparing}">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*" MaxWidth="800" />
     </Grid.ColumnDefinitions>

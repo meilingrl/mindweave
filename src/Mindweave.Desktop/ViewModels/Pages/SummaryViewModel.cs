@@ -186,7 +186,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     public partial bool HasCandidate { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ComparisonLabel), nameof(SameText))]
+    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ComparisonLabel), nameof(SameText), nameof(CandidateHeading), nameof(CandidateNote))]
     public partial IReadOnlyList<SummaryChange>? Changes { get; private set; }
 
     public bool IsComparing => Changes is not null;
@@ -194,6 +194,10 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     public bool SameText => Changes is { Count: 0 };
 
     public string ComparisonLabel => IsComparing ? UiText.CloseComparison : UiText.CompareCandidate;
+
+    public string CandidateHeading => IsComparing ? UiText.ComparingVersions : UiText.CandidateHeading;
+
+    public string CandidateNote => IsComparing ? UiText.ComparisonHint : UiText.CandidateNote;
 
     [RelayCommand]
     private void ToggleComparison()

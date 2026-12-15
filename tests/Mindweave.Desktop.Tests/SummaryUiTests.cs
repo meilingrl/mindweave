@@ -69,14 +69,25 @@ public class SummaryUiTests
         await using var app = DesktopHarness.Create(s => s.AddSingleton<TimeProvider>(clock));
         var window = app.ShowWindow(1100, 720);
         var seed = await Scenes.SeedAsync(app, summaries: true);
+        await Scenes.LinkGalleryAsync(app, seed);
         var page = await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
+        await page.Links!.Loaded;
         var original = page.Shown!;
         Assert.Equal(SummaryOrigin.Edited, original.Origin);
         var compare = UiTree.Find<Avalonia.Controls.Button>(window, "CompareCandidate");
+        var history = UiTree.Find<Avalonia.Controls.Expander>(window, "HistoryPanel");
+        var links = UiTree.Find<Avalonia.Controls.StackPanel>(window, "LinksArea");
+        var edit = UiTree.Find<Avalonia.Controls.Button>(window, "EditButton");
+        Assert.True(links.IsEffectivelyVisible && edit.IsEffectivelyVisible);
+        history.IsExpanded = true;
+        await UiWait.LayoutSettledAsync(window);
         UiInput.Click(window, compare);
         await UiWait.LayoutSettledAsync(window);
         var changes = UiTree.Find<Avalonia.Controls.ScrollViewer>(window, "ComparisonScroll");
         Assert.True(changes.IsEffectivelyVisible);
+        Assert.False(links.IsEffectivelyVisible);
+        Assert.False(edit.IsEffectivelyVisible);
+        Assert.False(history.IsEffectivelyVisible);
         Assert.False(UiTree.Find<Avalonia.Controls.ContentControl>(window, "BodyHost").IsEffectivelyVisible);
         var labels = changes.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
             .Select(row => row.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Run>().Select(r => r.Text)) : row.Text ?? string.Empty).ToList();
@@ -86,7 +97,9 @@ public class SummaryUiTests
         Assert.True(page.HasCandidate);
         Screenshots.Capture(window, "summary-changes");
         window.Width = 720;
+        window.Height = 480;
         await UiWait.LayoutSettledAsync(window);
+        Assert.True(changes.Viewport.Height > window.Bounds.Height / 2);
         var old = changes.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("before"));
         var updated = changes.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("after"));
         Assert.True(old.Bounds.Bottom <= updated.Bounds.Top);
@@ -96,6 +109,9 @@ public class SummaryUiTests
         window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Assert.False(changes.IsEffectivelyVisible);
         Assert.Equal(original.Id, page.Shown!.Id);
+        Assert.True(history.IsEffectivelyVisible && history.IsExpanded);
+        Assert.True(links.IsEffectivelyVisible && edit.IsEffectivelyVisible);
+        history.IsExpanded = false;
         UiInput.Click(window, compare);
         UiInput.Click(window, UiTree.Find<Avalonia.Controls.Button>(window, "ViewCandidateButton"));
         Assert.False(changes.IsEffectivelyVisible);
