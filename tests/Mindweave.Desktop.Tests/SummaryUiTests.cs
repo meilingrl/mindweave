@@ -40,6 +40,18 @@ public class SummaryUiTests
         Assert.Equal("e\u0301", combining.Before.Changed);
     }
 
+    [Theory]
+    [InlineData("one\n\ntwo", "one\ntwo")]
+    [InlineData("one\ntwo", "one\n\n\ntwo")]
+    [InlineData("one\n  \ntwo", "one\n\t\ntwo")]
+    public void Blank_lines_have_a_visible_label_in_a_comparison(string before, string after)
+    {
+        var change = Assert.Single(SummaryComparison.Between("A", "A", before, after));
+        Assert.True(change.IsSpacingChange);
+        Assert.False(change.HasBefore);
+        Assert.False(change.HasAfter);
+    }
+
     [Fact]
     public void Large_rewrites_are_shown_in_full_without_a_quadratic_alignment_table()
     {

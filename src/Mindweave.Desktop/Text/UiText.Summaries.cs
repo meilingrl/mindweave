@@ -44,7 +44,7 @@ public static partial class UiText
     public static string CurrentOnly => T("Only in the current version", "仅当前版本保留");
     public static string CandidateOnly => T("Added in the candidate", "候选版新增");
     public static string SameSummaryText => T("The titles and text are identical.", "两版的标题与正文完全相同。");
-    public static string LineBreakChanged => T("Line break changed", "换行有变化");
+    public static string LineBreakChanged => T("Spacing or line breaks changed", "空格或换行有变化");
     public static string CandidateHeading => T("Newly generated (candidate)", "新生成（候选）");
     public static string CandidateNote => T("The current version stays as it is until you adopt this one.", "采用之前，当前版本保持不变。");
     public static string ViewCandidate => T("View candidate", "查看候选");

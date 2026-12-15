@@ -138,5 +138,5 @@ public sealed record SummaryChange(bool IsTitle, PassageText Before, PassageText
 
 public sealed record PassageText(string Prefix, string Changed, string Suffix)
 {
-    public bool HasText => Prefix.Length + Changed.Length + Suffix.Length > 0;
+    public bool HasText => !string.IsNullOrWhiteSpace(Prefix) || !string.IsNullOrWhiteSpace(Changed) || !string.IsNullOrWhiteSpace(Suffix);
 }
