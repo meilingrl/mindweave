@@ -9,6 +9,16 @@
              x:Class="Mindweave.Desktop.Views.Conversations.ConversationView"
              x:DataType="vm:ConversationViewModel"
              ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="FlyoutPresenter.source-preview">
+      <Setter Property="Background" Value="{DynamicResource DialogBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+      <Setter Property="Padding" Value="18,10,12,16" />
+      <Setter Property="MaxWidth" Value="720" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,6">
       <!-- Renaming: save is secondary (still the default for Enter); send stays the page's one primary button. -->
@@ -21,17 +31,18 @@
       </Grid>
 
       <!-- Where this branch sits: its ancestors (each opens normally) and the passage it was created from, read as a quotation. -->
-      <Border Name="BranchHeader" Classes="card" Padding="12,9,8,10" IsVisible="{Binding IsBranch}">
-        <DockPanel>
-          <Button Name="ReturnButton" DockPanel.Dock="Right" Classes="quiet" Command="{Binding ReturnToSourceCommand}" VerticalAlignment="Top" IsVisible="{Binding CanReturnToSource}"
-                  Margin="12,0,0,0" ToolTip.Tip="{Binding ReturnHint}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconReturn}" />
-              <TextBlock Text="{x:Static t:UiText.ReturnToSource}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <StackPanel Spacing="6">
-            <WrapPanel Orientation="Horizontal">
+      <Border Name="BranchHeader" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+              Padding="0,0,0,8" IsVisible="{Binding IsBranch}">
+        <StackPanel Spacing="2">
+          <DockPanel>
+            <Button Name="ReturnButton" DockPanel.Dock="Right" Classes="quiet small" Command="{Binding ReturnToSourceCommand}"
+                    VerticalAlignment="Top" IsVisible="{Binding CanReturnToSource}" Margin="8,0,0,0" ToolTip.Tip="{Binding ReturnHint}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconReturn}" />
+                <TextBlock Text="{x:Static t:UiText.ReturnToSource}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Classes="caption" Text="{x:Static t:UiText.BranchFrom}" VerticalAlignment="Center" Margin="0,0,3,0" />
               <ItemsControl Name="LineagePath" ItemsSource="{Binding Lineage}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
@@ -53,12 +64,36 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </WrapPanel>
-            <Border Classes="quote" IsVisible="{Binding SourceQuote, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <TextBlock Name="QuoteText" Text="{Binding SourceQuote}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource PrimaryText}" />
+          </DockPanel>
+          <DockPanel IsVisible="{Binding SourceQuote, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Name="PreviewSource" DockPanel.Dock="Right" Classes="quiet small" Margin="8,0,0,0"
+                    AutomationProperties.Name="{x:Static t:UiText.PreviewSource}" IsVisible="{Binding CanPreviewSource}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconEye}" />
+                <TextBlock Text="{x:Static t:UiText.PreviewSource}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="source-preview">
+                  <StackPanel Name="SourcePreviewPanel" Spacing="8">
+                    <DockPanel>
+                      <Button Name="CloseSourcePreview" Classes="quiet bar-icon" DockPanel.Dock="Right"
+                              AutomationProperties.Name="{x:Static t:UiText.CloseSourcePreview}" ToolTip.Tip="{x:Static t:UiText.CloseSourcePreview}">
+                        <PathIcon Data="{StaticResource IconClose}" />
+                      </Button>
+                      <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static t:UiText.SourceAnswer}" />
+                    </DockPanel>
+                    <ScrollViewer Name="SourcePreviewScroll" HorizontalScrollBarVisibility="Disabled" Classes="autohide"
+                                  Padding="0,0,12,0" AutomationProperties.Name="{x:Static t:UiText.SourceAnswer}" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Border Classes="quote" VerticalAlignment="Center">
+              <TextBlock Name="QuoteText" Text="{Binding SourceQuote}" TextWrapping="Wrap" MaxLines="3"
+                         TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryText}" />
             </Border>
-          </StackPanel>
-        </DockPanel>
+          </DockPanel>
+        </StackPanel>
       </Border>
 
       <!-- Notices: one per matter, with the action next to its reason. -->

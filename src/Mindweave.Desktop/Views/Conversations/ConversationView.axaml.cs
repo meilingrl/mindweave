@@ -71,6 +71,7 @@ public sealed partial class ConversationView : UserControl
         MessageList.LayoutUpdated += (_, _) => OnListLaidOut();
         BranchMarks.Attach(Scroller, MessageList);
         AttachTextColumn();
+        AttachSourcePreview();
         RenameForm.PropertyChanged += (_, change) =>
         {
             if (change.Property == IsVisibleProperty && RenameForm.IsVisible)
@@ -221,6 +222,7 @@ public sealed partial class ConversationView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        PreviewSource.Flyout?.Hide();
         // Leaving the page (another page opens, the window closes) within the capture delay of a scroll: record where
         // the reader is now instead of dropping it, or the page reopens where it was before that scroll. The rows are
         // still laid out here (BranchUiTests.A_page_left_right_after_a_scroll_reopens_where_it_was_left).

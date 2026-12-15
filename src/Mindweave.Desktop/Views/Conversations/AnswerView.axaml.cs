@@ -207,27 +207,8 @@ public sealed partial class AnswerView : UserControl
     internal double? RevealSource(BranchSource source, Visual relativeTo) =>
         LocateSource(source, highlight: true) is { } segment ? SourceAnchors.TopOf(segment, relativeTo) : null;
 
-    internal ResolvedSegment? LocateSource(BranchSource source, bool highlight = false)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source is not { AnchorFormatVersion: SourceAnchors.FormatVersion, RenderProfile: { } profile, SourceBlock: 0 or null, AnchorJson: { } anchor } || !SourceAnchors.CompatibleProfiles.Contains(profile))
-        {
-            return null;
-        }
-
-        try
-        {
-            var stored = SourceAnchors.Deserialize(anchor);
-            var resolved = highlight
-                ? SourceAnchors.Restore(stored, _shown, _renderer, HighlightPaint())
-                : SourceAnchors.Resolve(stored, _shown, _renderer);
-            return resolved[0];
-        }
-        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
-        {
-            return null;
-        }
-    }
+    internal ResolvedSegment? LocateSource(BranchSource source, bool highlight = false) =>
+        SourceAnchors.LocateSource(source, _shown, _renderer, highlight ? HighlightPaint() : null);
 
     /// <summary>
     /// Highlights the paragraphs holding characters <paramref name="start"/> to <paramref name="end"/> of this answer's text (a

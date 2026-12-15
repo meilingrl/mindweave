@@ -456,6 +456,57 @@ public class BranchUiTests
             .Single(b => b.DataContext is BranchEntry entry && entry.Child == id && b.IsEffectivelyVisible);
     }
 
+    [AvaloniaFact]
+    public async Task Peeking_at_the_source_highlights_the_passage_without_leaving_the_branch_or_changing_the_draft()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1100;
+        window.Height = 720;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, Scenes.RootAnswer);
+        var child = await BranchAsync(app, window, root, "1435 毫米");
+        child.Composer.Text = "这和轮距有什么关系？";
+        await UiWait.LayoutSettledAsync(window);
+        var preview = Find<Button>(window, "PreviewSource");
+        Assert.True(preview.IsEffectivelyVisible);
+        UiInput.Click(window, preview);
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<SourceHighlightMark>().Any());
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        var excerpt = Find<ScrollViewer>(window, "SourcePreviewScroll");
+        var shown = SourceAnchors.Blocks(excerpt).Single(b => b.LayoutText.Contains("1435", StringComparison.Ordinal));
+        var line = shown.TranslatePoint(default, excerpt)!.Value.Y;
+        Assert.InRange(line, -1, excerpt.Viewport.Height - 1);
+        Assert.False(SourceAnchors.HasSelection(excerpt));
+        Screenshots.Capture(window, "reading-source");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        await UiWait.UntilAsync(() => !preview.Flyout!.IsOpen);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        Assert.Equal("这和轮距有什么关系？", child.Composer.Text);
+
+        // At the minimum window width the flyout remains within the page. Closing it immediately is also safe.
+        window.Width = 720;
+        window.Height = 480;
+        await UiWait.LayoutSettledAsync(window);
+        UiInput.Click(window, preview);
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<SourceHighlightMark>().Any());
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(excerpt.TranslatePoint(default, window)!.Value.X >= CurrentView(window).TranslatePoint(default, window)!.Value.X);
+        Assert.True(excerpt.TranslatePoint(new Point(excerpt.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
+        Screenshots.Capture(window, "reading-source-narrow");
+        UiInput.Click(window, Find<Button>(window, "CloseSourcePreview"));
+        preview.Flyout!.ShowAt(preview);
+        preview.Flyout.Hide();
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Null(excerpt.Content);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        UiInput.Click(window, Find<Button>(window, "ReturnButton"));
+        await PageAsync(app, window, root.Id);
+        AssertSourceShown(window, "1435 毫米");
+        window.Close();
+    }
+
     private static async Task<MainWindow> OpenAsync(DesktopHarness app, bool started = false)
     {
         var window = app.ShowWindow();

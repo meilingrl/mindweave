@@ -87,6 +87,13 @@ public static partial class UiText
     public static string CreateBranchTip => T(CreateBranch + " (" + BranchShortcut + ")", CreateBranch + "（" + BranchShortcut + "）");
     public static string ReturnToSource => T("Back to source answer", "返回来源");
     public static string ReturnToSourceHint => T("Go back to the source answer and highlight this passage", "回到来源回答，并标出这段原文");
+    public static string CloseSourcePreview => T("Close preview", "关闭预览");
+    public static string PreviewSource => T("See in context", "看上下文");
+    public static string SourceAnswer => T("Source answer", "来源回答");
+    public static string ReadingSource => T("Opening the source…", "正在读取原文…");
+    public static string SourcePreviewUnavailable => T(
+        "This passage could not be matched. Open the source answer to read it in full.",
+        "没有找到完全匹配的原句。可通过「返回来源」阅读完整回答。");
     public static string BranchFrom => T("From", "来自");
     public static string BranchesHeading => T("Explorations branched from here", "从这里分出的探索");
 

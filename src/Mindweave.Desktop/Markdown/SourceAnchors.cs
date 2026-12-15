@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
+using Mindweave.Core.Branches;
 
 namespace Mindweave.Desktop.Markdown;
 
@@ -302,6 +303,28 @@ public static class SourceAnchors
         var resolved = Resolve(anchor, markdown, renderer);
         Paint(renderer, resolved, paint);
         return resolved;
+    }
+
+    internal static ResolvedSegment? LocateSource(BranchSource source, string markdown, Visual renderer, SourceHighlightPaint? highlight)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source is not { AnchorFormatVersion: FormatVersion, RenderProfile: { } profile, SourceBlock: 0 or null, AnchorJson: { } anchor } || !CompatibleProfiles.Contains(profile))
+        {
+            return null;
+        }
+
+        try
+        {
+            var stored = Deserialize(anchor);
+            var resolved = highlight is not null
+                ? Restore(stored, markdown, renderer, highlight)
+                : Resolve(stored, markdown, renderer);
+            return resolved[0];
+        }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Verify a stored anchor without changing the user's selection or an existing return highlight.</summary>
