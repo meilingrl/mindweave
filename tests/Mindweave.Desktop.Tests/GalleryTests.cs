@@ -127,7 +127,7 @@ public partial class GalleryTests
     {
         await using var scene = Scene.Create("g04");
         var window = scene.App.ShowWindow(1100, 720, Theme);
-        var seed = await SeedAsync(scene.App);
+        var seed = await SeedAsync(scene.App, anchored: true);
         var page = await OpenConversationAsync(scene.App, window, seed.Root);
         Assert.Equal(3, page.Messages[1].Branches.Count);
         Assert.True(page.Messages[1].CanRetry);
@@ -136,6 +136,12 @@ public partial class GalleryTests
         Scroller(window).ScrollToEnd();
         await SettleAsync(window);
         Capture(window, "g04-conversation");
+
+        window.Width = 1520;
+        window.Height = 820;
+        await SettleAsync(window);
+        Assert.Contains(window.GetVisualDescendants().OfType<BranchLayout>(), panel => panel.InMargin);
+        Capture(window, "g04d-conversation-margin");
         window.Close();
     }
 
@@ -184,11 +190,15 @@ public partial class GalleryTests
     {
         await using var scene = Scene.Create("g05");
         var window = scene.App.ShowWindow(1100, 720, Theme);
-        var seed = await SeedAsync(scene.App);
+        var seed = await SeedAsync(scene.App, anchored: true);
         var page = await OpenConversationAsync(scene.App, window, seed.Cable);
         Assert.Equal(2, page.Lineage.Count);
         Assert.NotNull(page.SourceQuote);
         Capture(window, "g05-branch-page");
+        UiInput.Click(window, Find<Button>(window, "PreviewSource"));
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<Markdown.SourceHighlightMark>().Any());
+        await SettleAsync(window);
+        Capture(window, "g05a-branch-context");
         window.Close();
     }
 
