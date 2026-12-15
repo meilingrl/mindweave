@@ -3,6 +3,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using Mindweave.Application.Conversations;
+using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels;
 using Mindweave.Desktop.Views;
@@ -66,6 +69,44 @@ public class ViewTests
         Assert.IsType<Views.Conversations.NewConversationView>(Find<ContentControl>(window, "PageHost").GetVisualDescendants().OfType<Views.Conversations.NewConversationView>().Single());
         Screenshots.Capture(window, "01-new-exploration");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_home_index_returns_to_the_latest_branch_per_tree_and_leaves_archived_trees_out()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var seed = await Scenes.SeedAsync(app);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Explore);
+        await UiWait.LayoutSettledAsync(window);
+        var list = Find<ItemsControl>(window, "RecentExplorations");
+        Assert.Equal(3, list.ItemCount);
+        var service = app.Services.GetRequiredService<ConversationService>();
+        await service.RenameAsync(seed.Gauge, "这条轨距", CancellationToken.None);
+        await UiWait.UntilAsync(() => Entries().FirstOrDefault()?.CommandParameter is ConversationId id && id == seed.Gauge);
+        UiInput.Click(window, Entries().First());
+        var page = Assert.IsType<ViewModels.Conversations.ConversationViewModel>(app.Workbench.CurrentPage);
+        Assert.Equal(seed.Gauge, page.Id);
+        await page.Loaded;
+        app.Workbench.GoBack();
+        await UiWait.LayoutSettledAsync(window);
+        list = Find<ItemsControl>(window, "RecentExplorations");
+        await service.ArchiveAsync(seed.Root, CancellationToken.None);
+        await UiWait.UntilAsync(() => list.ItemCount == 2);
+        Assert.DoesNotContain(Entries(), button => Equals(button.CommandParameter, seed.Gauge));
+        app.ShellPage.BeginCreateWorkspaceCommand.Execute(null);
+        app.ShellPage.NewWorkspace.Name = "音乐";
+        await app.ShellPage.NewWorkspace.SubmitCommand.ExecuteAsync(null);
+        await app.ShellPage.Conversations.Loaded;
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Empty(Entries());
+        Assert.True(Find<Button>(window, "StartConversation").IsEffectivelyVisible);
+        UiInput.Click(window, Find<Button>(window, "StartConversation"));
+        Assert.IsType<ViewModels.Conversations.NewConversationViewModel>(app.Workbench.CurrentPage);
+        window.Close();
+
+        IEnumerable<Button> Entries() => window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Name == "ResumeConversation" && b.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]

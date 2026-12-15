@@ -20,6 +20,27 @@ public static partial class UiText
     public static string Cancel => T("Cancel", "取消");
     public static string SectionExplore => T("Explore", "探索");
     public static string SectionSettings => T("Settings", "设置");
+    public static string RecentExplorations => T("Recently updated", "最近更新");
+
+    public static string? RecentContext(string? root, int branches)
+    {
+        if (branches == 0)
+        {
+            return null;
+        }
+
+        var total = T(Plural(branches, "branch", "branches"), $"{branches} 个分支");
+        return root is null ? total : root + " · " + total;
+    }
+
+    public static string RecentTime(DateTimeOffset updated)
+    {
+        var local = updated.ToLocalTime();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var day = DateOnly.FromDateTime(local.DateTime);
+        return day == today ? local.ToString("HH:mm", CultureInfo.InvariantCulture) : DayLabel(day, today);
+    }
+
     public static string ConversationsHeading => T("Conversations", "会话");
     public static string Back => T("Back", "后退");
 
