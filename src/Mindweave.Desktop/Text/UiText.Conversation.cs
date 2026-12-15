@@ -95,7 +95,7 @@ public static partial class UiText
         "This passage could not be matched. Open the source answer to read it in full.",
         "没有找到完全匹配的原句。可通过「返回来源」阅读完整回答。");
     public static string BranchFrom => T("From", "来自");
-    public static string BranchesHeading => T("Explorations branched from here", "从这里分出的探索");
+    public static string BranchesHeading => T("Branches from here", "从这里分出的探索");
 
     /// <summary>A mark in the conversation's margin for an answer with branches: "2 个分支 · 「蒸汽机车」".</summary>
     /// <param name="count">How many.</param>

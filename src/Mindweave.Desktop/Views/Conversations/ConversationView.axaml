@@ -552,7 +552,7 @@
                       <Border Name="BranchSection" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,7,0,0" Margin="0,6,0,0"
                               IsVisible="{Binding Branches.Count, Converter={x:Static d:Converters.IsPositive}}">
                         <DockPanel>
-                          <TextBlock DockPanel.Dock="Top" Classes="caption" Text="{x:Static t:UiText.BranchesHeading}" Margin="0,0,0,4" />
+                          <TextBlock DockPanel.Dock="Top" Classes="caption" Text="{x:Static t:UiText.BranchesHeading}" TextWrapping="Wrap" Margin="0,0,0,4" />
                           <ItemsControl Name="BranchEntries" ItemsSource="{Binding Branches}" ClipToBounds="False">
                             <ItemsControl.ItemsPanel>
                               <ItemsPanelTemplate>

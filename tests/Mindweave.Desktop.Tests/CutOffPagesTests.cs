@@ -86,8 +86,23 @@ public class CutOffPagesTests
     {
         await Scenes.OpenRecommendationsAsync(app, window, LongName(RecommendationPrompt.MaxQuestionLength));
         await whole("new-conversation");
-        app.Workbench.Navigate(new NavigationRequest(MainSection.Explore));
+        app.ShellPage.GoBackCommand.Execute(null);
+        Assert.True(Assert.IsType<ExploreHomeViewModel>(app.Workbench.CurrentPage).HasRecent);
         await whole("explore-home");
+    });
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Looks))]
+    public Task Reading_branches(Look language) => InAsync(language, async (app, window, whole) =>
+    {
+        var seed = await Scenes.SeedAsync(app, summaries: true, anchored: true);
+        await Scenes.OpenConversationAsync(app, window, seed.Root);
+        await ResizeAsync(window, 1520, 820);
+        Assert.Contains(window.GetVisualDescendants().OfType<Views.Conversations.BranchLayout>(), panel => panel.InMargin);
+        await whole("margin-notes", false);
+        await whole("inline-notes");
+        await Scenes.OpenConversationAsync(app, window, seed.Gauge);
+        await whole("branch-with-candidate");
     });
 
     [AvaloniaTheory]
@@ -103,6 +118,10 @@ public class CutOffPagesTests
         Find<Expander>(window, "HistoryPanel").IsExpanded = true;
         await whole("summary-history");
         Find<Expander>(window, "HistoryPanel").IsExpanded = false;
+        summary.ToggleComparisonCommand.Execute(null);
+        Assert.True(summary.IsComparing);
+        await whole("summary-comparison");
+        summary.ToggleComparisonCommand.Execute(null);
         await summary.BeginEditCommand.ExecuteAsync(null);
         await whole("summary-edit");
     });
