@@ -442,6 +442,24 @@ public class BranchUiTests
         Assert.True(MarkedPixels(window, block, line) > line.Width * 0.9);
         Screenshots.Capture(window, "reading-margin-hover");
 
+        // Trace the connection the other way without turning the text into a button.
+        window.MouseMove(block.TranslatePoint(line.Center, window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.False(note.IsPointerOver);
+        Assert.True(MarkedPixels(window, block, line) > line.Width * 0.9);
+        using (var frame = window.CaptureRenderedFrame()!)
+        {
+            Assert.True(Colours.Near(Colours.Pixel(frame, note, new Point(7, 5)), ThemeColour("CardHover", window.ActualThemeVariant), 4));
+        }
+
+        Screenshots.Capture(window, "reading-passage-hover");
+        window.MouseMove(block.TranslatePoint(new Point(line.Left - 10, line.Center.Y), window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Equal(dotted, MarkedPixels(window, block, line));
+        Select(window, answer, quote);
+        Assert.Equal(quote, answer.CaptureSelection()!.Quote);
+        answer.ClearSelection();
+
         window.Width = 960;
         await UiWait.LayoutSettledAsync(window);
         var compact = Entry(child.Id);

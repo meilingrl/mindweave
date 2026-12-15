@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
@@ -20,6 +21,7 @@ public sealed class BranchLayout : Panel
     private Dictionary<BranchEntry, IReadOnlyList<ResolvedSegment>>? _positions;
     private MarkdownDocumentUpdate? _document;
     private BranchEntry? _active;
+    private Button? _relatedNote;
 
     private Underlines? _underlines;
 
@@ -36,6 +38,54 @@ public sealed class BranchLayout : Panel
             _active = active ? entry : null;
             _underlines?.InvalidateVisual();
         }
+    }
+
+    // Pointing to the sentence also identifies its note. Leave presses, drags and the text cursor
+    // entirely to the Markdown renderer, including when a selection starts inside a marked sentence.
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_positions is null)
+        {
+            return;
+        }
+
+        if ((e.Source as Visual)?.FindAncestorOfType<MarkdownTextBlock>(includeSelf: true) is { } block &&
+            e.GetCurrentPoint(block) is { Properties.IsLeftButtonPressed: false } pointer)
+        {
+            foreach (var (entry, segments) in _positions)
+            {
+                foreach (var part in segments)
+                {
+                    if (part.Block == block && block.GetTextRangeBoundsInControl(part.Start, part.Length).Any(rect => rect.Contains(pointer.Position)))
+                    {
+                        ShowRelatedNote(entry);
+                        return;
+                    }
+                }
+            }
+        }
+
+        ShowRelatedNote(null);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        ShowRelatedNote(null);
+    }
+
+    private void ShowRelatedNote(BranchEntry? entry)
+    {
+        if (entry is null ? _relatedNote is null : entry.Equals(_relatedNote?.DataContext))
+        {
+            return;
+        }
+
+        _relatedNote?.Classes.Remove("source-over");
+        _relatedNote = entry is null ? null : Children[1].GetVisualDescendants().OfType<Button>().FirstOrDefault(b => entry.Equals(b.DataContext));
+        _relatedNote?.Classes.Add("source-over");
+        _underlines?.InvalidateVisual();
     }
 
     private sealed class Underlines(BranchLayout owner) : Control
@@ -55,7 +105,7 @@ public sealed class BranchLayout : Panel
         var strong = new Pen(ink, 1.5);
         foreach (var (entry, segments) in _positions)
         {
-            var pen = _active == entry ? strong : fine;
+            var pen = _active == entry || entry.Equals(_relatedNote?.DataContext) ? strong : fine;
             foreach (var segment in segments)
             {
                 if (segment.Block.TranslatePoint(default, this) is not { } origin)
@@ -93,6 +143,7 @@ public sealed class BranchLayout : Panel
             return true;
         }
 
+        ShowRelatedNote(null);
         _document = answer.Renderer.DocumentUpdate;
         _positions ??= [];
         _positions.Clear();
@@ -144,6 +195,7 @@ public sealed class BranchLayout : Panel
         }
         else if (!InMargin && _underlines is not null)
         {
+            ShowRelatedNote(null);
             AdornerLayer.SetAdorner(this, null);
             _underlines = null;
         }

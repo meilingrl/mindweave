@@ -103,7 +103,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
-  <Style Selector="Button.entry:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.entry:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.entry.source-over /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CardHover}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
