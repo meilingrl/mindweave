@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels.Conversations"
+             xmlns:vv="using:Mindweave.Desktop.Views"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             x:Class="Mindweave.Desktop.Views.Conversations.ConversationToolbar"
+             x:DataType="vm:ConversationViewModel"
+             ClipToBounds="False">
+  <WrapPanel Orientation="Horizontal" IsVisible="{Binding !IsMissing}">
+    <!-- Summary at any stage (§6.4): its entry and markers, generation progress, the last failure. -->
+    <Button Name="SummaryEntry" Classes="quiet" Command="{Binding Summary.OpenSummaryCommand}" IsVisible="{Binding Summary.HasSummary}" Margin="0,0,2,0"
+            ToolTip.Tip="{Binding Summary.SummaryEntryText}" AutomationProperties.Name="{Binding Summary.SummaryEntryText}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Data="{StaticResource IconSummary}" />
+        <TextBlock Text="{Binding Summary.SummaryEntryText}" VerticalAlignment="Center" MaxWidth="190" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Button>
+    <Border Name="SummaryMarkersBadge" Classes="badge warning" Margin="0,0,8,0"
+            IsVisible="{Binding Summary.SummaryMarkersText, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Name="SummaryMarkers" Text="{Binding Summary.SummaryMarkersText}" />
+    </Border>
+    <Panel IsVisible="{Binding IsOpen}" VerticalAlignment="Center" Margin="0,0,2,0">
+      <Button Name="SummarizeButton" Classes="quiet" Command="{Binding Summary.SummarizeCommand}"
+              ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
+        <Button.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
+            <Binding Path="!Summary.HasBranchesToCover" />
+          </MultiBinding>
+        </Button.IsVisible>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconSummarize}" />
+          <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <!-- With a branch that is not archived, “总结” asks what to cover: this conversation, or it with all its branches
+           (requirements §10.10.6). The items carry the commands, so a storage pause greys them out. -->
+      <Button Name="SummarizeScopeButton" Classes="quiet" IsEnabled="{Binding !IsStorageBlocked}"
+              ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
+        <Button.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
+            <Binding Path="Summary.HasBranchesToCover" />
+          </MultiBinding>
+        </Button.IsVisible>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconSummarize}" />
+          <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
+          <PathIcon Data="{StaticResource IconChevronDown}" Width="10" Height="10" />
+        </StackPanel>
+        <Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+            <MenuItem Name="SummarizeConversationOnlyItem" Header="{x:Static t:UiText.SummarizeConversationOnly}" Command="{Binding Summary.SummarizeCommand}" />
+            <MenuItem Name="SummarizeWithBranchesItem" Header="{x:Static t:UiText.SummarizeWithBranches}" Command="{Binding Summary.SummarizeWithBranchesCommand}">
+              <MenuItem.Icon>
+                <PathIcon Data="{StaticResource IconBranch}" Width="13" Height="13" />
+              </MenuItem.Icon>
+            </MenuItem>
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+    </Panel>
+    <!-- 新建分支: a branch that goes on from the end, with no passage to pick (a received empty one is continued by asking). -->
+    <Button Name="ContinueInBranchButton" Classes="quiet" Command="{Binding ContinueInBranchCommand}" Margin="0,0,2,0"
+            ToolTip.Tip="{x:Static t:UiText.ContinueInBranchTip}">
+      <Button.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="IsOpen" />
+          <Binding Path="!IsUnexplored" />
+        </MultiBinding>
+      </Button.IsVisible>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Data="{StaticResource IconBranch}" />
+        <TextBlock Text="{x:Static t:UiText.ContinueInBranch}" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <!-- An archived conversation is never summarized directly (D-021). -->
+    <Button Name="RestoreAndSummarizeButton" Classes="quiet" Command="{Binding Lifecycle.RestoreAndSummarizeCommand}" IsVisible="{Binding IsArchived}" Margin="0,0,2,0">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Data="{StaticResource IconSummarize}" />
+        <TextBlock Text="{x:Static t:UiText.RestoreAndSummarize}" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,2,0"
+                IsVisible="{Binding Summary.RunningSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <vv:WeavingIndicator Name="SummaryIndicator" Classes="generating" />
+      <TextBlock Classes="caption" Text="{x:Static t:UiText.SummaryGenerating}" VerticalAlignment="Center" />
+      <Button Name="StopSummaryButton" Classes="quiet" Command="{Binding Summary.StopSummaryCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Width="13" Height="13" Data="{StaticResource IconStop}" />
+          <TextBlock Text="{x:Static t:UiText.SummaryStop}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+    <!-- Keep the reading tools in sight and group occasional actions at the end. -->
+    <Button Name="ConversationActions" Classes="quiet" Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center"
+            ToolTip.Tip="{x:Static t:UiText.ConversationActions}" AutomationProperties.Name="{x:Static t:UiText.ConversationActions}">
+      <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+        <Ellipse Fill="{DynamicResource PrimaryText}" Width="3" Height="3" />
+        <Ellipse Fill="{DynamicResource PrimaryText}" Width="3" Height="3" />
+        <Ellipse Fill="{DynamicResource PrimaryText}" Width="3" Height="3" />
+      </StackPanel>
+      <Button.Flyout>
+        <MenuFlyout Placement="BottomEdgeAlignedRight">
+          <MenuItem Name="RenameConversationItem" Header="{x:Static t:UiText.Rename}" Command="{Binding BeginRenameCommand}" IsVisible="{Binding !IsRenaming}">
+            <MenuItem.Icon><PathIcon Data="{StaticResource IconRename}" Width="13" Height="13" /></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Name="ArchiveConversationItem" Header="{x:Static t:UiText.Archive}" Command="{Binding Lifecycle.ArchiveCommand}" IsVisible="{Binding ShowArchiveInToolbar}">
+            <MenuItem.Icon><PathIcon Data="{StaticResource IconArchive}" Width="13" Height="13" /></MenuItem.Icon>
+          </MenuItem>
+          <MenuItem Name="DeleteConversationItem" Classes="danger" Header="{x:Static t:UiText.RowDelete}" Command="{Binding Lifecycle.DeleteCommand}">
+            <MenuItem.Icon><PathIcon Data="{StaticResource IconDelete}" Width="13" Height="13" /></MenuItem.Icon>
+          </MenuItem>
+        </MenuFlyout>
+      </Button.Flyout>
+    </Button>
+  </WrapPanel>
+</UserControl>

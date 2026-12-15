@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -135,13 +136,60 @@ public class ConversationPolishTests
     }
 
     [AvaloniaFact]
+    public async Task The_reading_header_keeps_management_in_one_menu_and_rename_does_not_touch_the_draft()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var page = await app.StartWithConversationAsync(waitForTitle: true);
+        page.Composer.Text = "draft";
+        var title = page.DisplayTitle;
+        window.UpdateLayout();
+
+        var more = Find<Button>(window, "ConversationActions");
+        var heading = Find<TextBlock>(window, "PageTitle");
+        var branch = Find<Button>(window, "ContinueInBranchButton");
+        Assert.True(more.IsEffectivelyVisible && branch.IsEffectivelyVisible);
+        Assert.False(string.IsNullOrWhiteSpace(Avalonia.Automation.AutomationProperties.GetName(more)));
+        Assert.True(heading.TranslatePoint(default, window)!.Value.Y < more.TranslatePoint(new Point(0, more.Bounds.Height), window)!.Value.Y);
+        Assert.True(heading.TranslatePoint(new Point(heading.Bounds.Width, 0), window)!.Value.X <=
+            Find<Button>(window, "SummarizeButton").TranslatePoint(default, window)!.Value.X);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name is "ArchiveButton" or "DeleteButton");
+
+        UiInput.Click(window, more);
+        var rename = Find<MenuItem>(window, "RenameConversationItem");
+        Assert.Equal(UiText.Rename, rename.Header);
+        Assert.Equal(UiText.Archive, Find<MenuItem>(window, "ArchiveConversationItem").Header);
+        Assert.Equal(UiText.RowDelete, Find<MenuItem>(window, "DeleteConversationItem").Header);
+        UiInput.Click(window, rename);
+        var box = Find<TextBox>(window, "RenameBox");
+        await UiWait.UntilAsync(() => box.IsKeyboardFocusWithin);
+        Assert.Equal(title, box.SelectedText);
+        box.Text = "other";
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.False(page.IsRenaming);
+        Assert.Equal(title, page.DisplayTitle);
+        Assert.Equal("draft", page.Composer.Text);
+
+        window.Width = 720;
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(more.TranslatePoint(default, window)!.Value.Y >= heading.TranslatePoint(new Point(0, heading.Bounds.Height), window)!.Value.Y);
+        Assert.True(more.TranslatePoint(new Point(more.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
+        UiInput.Click(window, more);
+        UiInput.Click(window, Find<MenuItem>(window, "DeleteConversationItem"));
+        await UiWait.UntilAsync(() => page.Lifecycle.Confirmation is not null);
+        Assert.Equal(UiText.DeleteConfirm, page.Lifecycle.Confirmation!.Message);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Disabled_quiet_buttons_keep_the_quiet_look()
     {
         await using var app = DesktopHarness.Create();
         var window = app.ShowWindow();
         var page = await app.StartWithConversationAsync(waitForTitle: true);
         window.UpdateLayout();
-        var summarize = Find<Button>(CurrentView(window), "SummarizeButton");
+        var summarize = Find<Button>(window, "SummarizeButton");
         Assert.True(summarize.IsEffectivelyEnabled);
 
         summarize.IsEnabled = false;
@@ -178,7 +226,12 @@ public class ConversationPolishTests
         Assert.NotNull(root.Lifecycle.ArchiveNotice);
         Assert.Contains(root.DisplayTitle, root.Lifecycle.ArchiveNotice, StringComparison.Ordinal);
         Assert.True(Find<Control>(view, "ArchiveNoticePanel").IsEffectivelyVisible);
-        Assert.True(Find<Button>(view, "ArchiveButton").IsEffectivelyVisible);
+        var more = Find<Button>(window, "ConversationActions");
+        UiInput.Click(window, more);
+        var archive = Find<MenuItem>(window, "ArchiveConversationItem");
+        Assert.True(archive.IsEffectivelyVisible);
+        Assert.Same(root.Lifecycle.ArchiveCommand, archive.Command);
+        more.Flyout!.Hide();
         Assert.Same(root, app.Workbench.CurrentPage);
         held.Finish();
         await UiWait.UntilAsync(() => root.RunningAnswer is null);

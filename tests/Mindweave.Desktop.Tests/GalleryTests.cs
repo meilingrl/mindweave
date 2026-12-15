@@ -1077,7 +1077,7 @@ public partial class GalleryTests
         await SettleAsync(window);
         Capture(window, "g47-focus-ring-sidebar-row");
 
-        Find<Button>(window, "RenameButton").Focus(NavigationMethod.Tab);
+        Find<Button>(window, "ConversationActions").Focus(NavigationMethod.Tab);
         await SettleAsync(window);
         Capture(window, "g47a-focus-ring-toolbar-button");
 

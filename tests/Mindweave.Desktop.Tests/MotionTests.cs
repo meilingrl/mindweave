@@ -363,15 +363,13 @@ public class MotionTests
         Assert.Equal(running, Find<TextBox>(window, "Input").Bounds.Width);
         Assert.Equal(slot.Bounds.Width, send.Bounds.Width, 0.5);
 
-        // The toolbar's first button and an answer's copy hang left of the text edge; nothing cuts their tint or ring.
+        // The copy action hangs left. At the opposite edge, the menu and its focus ring have room too.
         await UiWait.UntilAsync(() => { window.UpdateLayout(); return window.GetVisualDescendants().OfType<Control>().Any(c => c.Name == "AnswerCopy" && c.IsEffectivelyVisible); });
         var copy = window.GetVisualDescendants().OfType<Control>().Last(c => c.Name == "AnswerCopy" && c.IsEffectivelyVisible);
-        foreach (var hanging in new Control[] { Find<Button>(window, "RenameButton"), copy })
-        {
-            var text = Find<ContentControl>(window, "PageHost").TranslatePoint(default, window)!.Value.X;
-            Assert.True(hanging.TranslatePoint(default, window)!.Value.X < text, hanging.Name);
-            AssertNotClipped(hanging, window);
-        }
+        var text = Find<ContentControl>(window, "PageHost").TranslatePoint(default, window)!.Value.X;
+        Assert.True(copy.TranslatePoint(default, window)!.Value.X < text, copy.Name);
+        AssertNotClipped(copy, window);
+        AssertNotClipped(Find<Button>(window, "ConversationActions"), window);
 
         window.Close();
     }

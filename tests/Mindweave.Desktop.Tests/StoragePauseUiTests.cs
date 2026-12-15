@@ -63,7 +63,7 @@ public class StoragePauseUiTests
         // Said once (S7): the page's notice explains the pause; the composer does not repeat it.
         Assert.False(Find<Avalonia.Controls.Border>(view, "NoticePanel").IsEffectivelyVisible);
         Assert.Single(view.GetVisualDescendants().OfType<Avalonia.Controls.Border>(), b => b.Classes.Contains("notice") && b.IsEffectivelyVisible);
-        Assert.False(Find<Button>(view, "SummarizeButton").IsEffectivelyEnabled);
+        Assert.False(Find<Button>(window, "SummarizeButton").IsEffectivelyEnabled);
         var retry = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RetryButton" && b.IsVisible);
         Assert.False(retry.IsEffectivelyEnabled);
 
@@ -92,7 +92,7 @@ public class StoragePauseUiTests
         window.UpdateLayout();
         Assert.False(notice.IsEffectivelyVisible);
         Assert.True(Find<Button>(view, "SendButton").IsEffectivelyEnabled);
-        Assert.True(Find<Button>(view, "SummarizeButton").IsEffectivelyEnabled);
+        Assert.True(Find<Button>(window, "SummarizeButton").IsEffectivelyEnabled);
         Assert.True(branch.IsEffectivelyEnabled);
         Assert.Equal(UiText.CreateBranchTip, ToolTip.GetTip(branch));
         Assert.Null(page.Composer.Notice);

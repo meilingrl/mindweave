@@ -11,118 +11,14 @@
              ClipToBounds="False">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,6">
-      <!-- Page toolbar: quiet icon-and-text buttons in one row (S7); delete in the danger colour. -->
-      <WrapPanel Name="PageToolbar" Orientation="Horizontal" Margin="-8,0,0,0" IsVisible="{Binding !IsMissing}">
-        <Button Name="RenameButton" Classes="quiet" Command="{Binding BeginRenameCommand}" IsVisible="{Binding !IsRenaming}" Margin="0,0,2,0">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconRename}" />
-            <TextBlock Text="{x:Static t:UiText.Rename}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- Summary at any stage (§6.4): its entry and markers, generation progress, the last failure. -->
-        <Button Name="SummaryEntry" Classes="quiet" Command="{Binding Summary.OpenSummaryCommand}" IsVisible="{Binding Summary.HasSummary}" Margin="0,0,2,0"
-                AutomationProperties.Name="{Binding Summary.SummaryEntryText}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconSummary}" />
-            <TextBlock Text="{Binding Summary.SummaryEntryText}" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-        </Button>
-        <Border Name="SummaryMarkersBadge" Classes="badge warning" Margin="0,0,8,0"
-                IsVisible="{Binding Summary.SummaryMarkersText, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Name="SummaryMarkers" Text="{Binding Summary.SummaryMarkersText}" />
-        </Border>
-        <Panel IsVisible="{Binding IsOpen}" VerticalAlignment="Center" Margin="0,0,2,0">
-          <Button Name="SummarizeButton" Classes="quiet" Command="{Binding Summary.SummarizeCommand}"
-                  ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
-            <Button.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
-                <Binding Path="!Summary.HasBranchesToCover" />
-              </MultiBinding>
-            </Button.IsVisible>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconSummarize}" />
-              <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <!-- With a branch that is not archived, “总结” asks what to cover: this conversation, or it with all its branches
-               (requirements §10.10.6). The items carry the commands, so a storage pause greys them out. -->
-          <Button Name="SummarizeScopeButton" Classes="quiet" IsEnabled="{Binding !IsStorageBlocked}"
-                  ToolTip.Tip="{Binding StorageNotice}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Summary.SummarizeLabel}">
-            <Button.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="Summary.RunningSummary" Converter="{x:Static ObjectConverters.IsNull}" />
-                <Binding Path="Summary.HasBranchesToCover" />
-              </MultiBinding>
-            </Button.IsVisible>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconSummarize}" />
-              <TextBlock Text="{Binding Summary.SummarizeLabel}" VerticalAlignment="Center" />
-              <PathIcon Data="{StaticResource IconChevronDown}" Width="10" Height="10" />
-            </StackPanel>
-            <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Name="SummarizeConversationOnlyItem" Header="{x:Static t:UiText.SummarizeConversationOnly}" Command="{Binding Summary.SummarizeCommand}" />
-                <MenuItem Name="SummarizeWithBranchesItem" Header="{x:Static t:UiText.SummarizeWithBranches}" Command="{Binding Summary.SummarizeWithBranchesCommand}">
-                  <MenuItem.Icon>
-                    <PathIcon Data="{StaticResource IconBranch}" Width="13" Height="13" />
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-        </Panel>
-        <!-- 新建分支: a branch that goes on from the end, with no passage to pick (a received empty one is continued by asking). -->
-        <Button Name="ContinueInBranchButton" Classes="quiet" Command="{Binding ContinueInBranchCommand}" Margin="0,0,2,0"
-                ToolTip.Tip="{x:Static t:UiText.ContinueInBranchTip}">
-          <Button.IsVisible>
-            <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="IsOpen" />
-              <Binding Path="!IsUnexplored" />
-            </MultiBinding>
-          </Button.IsVisible>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconBranch}" />
-            <TextBlock Text="{x:Static t:UiText.ContinueInBranch}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- An archived conversation is never summarized directly (D-021). -->
-        <Button Name="RestoreAndSummarizeButton" Classes="quiet" Command="{Binding Lifecycle.RestoreAndSummarizeCommand}" IsVisible="{Binding IsArchived}" Margin="0,0,2,0">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconSummarize}" />
-            <TextBlock Text="{x:Static t:UiText.RestoreAndSummarize}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,2,0"
-                    IsVisible="{Binding Summary.RunningSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <vv:WeavingIndicator Name="SummaryIndicator" Classes="generating" />
-          <TextBlock Classes="caption" Text="{x:Static t:UiText.SummaryGenerating}" VerticalAlignment="Center" />
-          <Button Name="StopSummaryButton" Classes="quiet" Command="{Binding Summary.StopSummaryCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Width="13" Height="13" Data="{StaticResource IconStop}" />
-              <TextBlock Text="{x:Static t:UiText.SummaryStop}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-        <Button Name="ArchiveButton" Classes="quiet" Command="{Binding Lifecycle.ArchiveCommand}" IsVisible="{Binding ShowArchiveInToolbar}" Margin="0,0,2,0">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconArchive}" />
-            <TextBlock Text="{x:Static t:UiText.Archive}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Name="DeleteButton" Classes="quiet danger" Command="{Binding Lifecycle.DeleteCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconDelete}" />
-            <TextBlock Text="{x:Static t:UiText.Delete}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </WrapPanel>
       <!-- Renaming: save is secondary (still the default for Enter); send stays the page's one primary button. -->
-      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsRenaming}" vv:Motion.Appear="Fade">
-        <TextBox Name="RenameBox" Text="{Binding RenameText}" Width="320" />
-        <Button Name="SaveRenameButton" Classes="secondary" Content="{x:Static t:UiText.Save}" Command="{Binding CommitRenameCommand}" IsDefault="True" />
-        <Button Classes="quiet" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRenameCommand}" />
-      </StackPanel>
+      <Grid Name="RenameForm" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" MaxWidth="470" HorizontalAlignment="Left"
+            IsVisible="{Binding IsRenaming}" vv:Motion.Appear="Fade">
+        <TextBox Name="RenameBox" Text="{Binding RenameText}" MinWidth="140" MaxWidth="320"
+                 AutomationProperties.Name="{x:Static t:UiText.RowRenameBox}" KeyDown="OnRenameKeyDown" />
+        <Button Grid.Column="1" Name="SaveRenameButton" Classes="secondary" Content="{x:Static t:UiText.Save}" Command="{Binding CommitRenameCommand}" IsDefault="True" />
+        <Button Grid.Column="2" Classes="quiet" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelRenameCommand}" />
+      </Grid>
 
       <!-- Where this branch sits: its ancestors (each opens normally) and the passage it was created from, read as a quotation. -->
       <Border Name="BranchHeader" Classes="card" Padding="12,9,8,10" IsVisible="{Binding IsBranch}">

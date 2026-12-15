@@ -71,7 +71,31 @@ public sealed partial class ConversationView : UserControl
         MessageList.LayoutUpdated += (_, _) => OnListLaidOut();
         BranchMarks.Attach(Scroller, MessageList);
         AttachTextColumn();
+        RenameForm.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty && RenameForm.IsVisible)
+            {
+                // Let the menu close before moving focus into the name.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (RenameBox.IsEffectivelyVisible)
+                    {
+                        RenameBox.Focus();
+                        RenameBox.SelectAll();
+                    }
+                }, DispatcherPriority.Input);
+            }
+        };
         ComposerHost.SettingsRequested += (_, _) => (DataContext as ConversationViewModel)?.OpenSettingsCommand.Execute(null);
+    }
+
+    private void OnRenameKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key == Avalonia.Input.Key.Escape && DataContext is ConversationViewModel page)
+        {
+            page.CancelRenameCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     /// <summary>The page's own modifier for shortcuts: ⌘ on macOS, Ctrl elsewhere.</summary>

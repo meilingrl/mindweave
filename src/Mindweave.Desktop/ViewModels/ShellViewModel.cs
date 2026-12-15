@@ -82,6 +82,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
     public PageViewModel? CurrentPage => Workbench.CurrentPage;
 
+    public Conversations.ConversationViewModel? ConversationPage => CurrentPage as Conversations.ConversationViewModel;
+
     public string Title => CurrentPage?.Title ?? string.Empty;
 
     public bool IsExplore => Workbench.CurrentSection == MainSection.Explore;
@@ -423,6 +425,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             case nameof(Workbench.CurrentPage):
                 ObservePage(Workbench.CurrentPage);
                 OnPropertyChanged(nameof(CurrentPage));
+                OnPropertyChanged(nameof(ConversationPage));
                 OnPropertyChanged(nameof(Title));
                 break;
             case nameof(Workbench.CurrentSection):

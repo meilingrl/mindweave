@@ -64,23 +64,33 @@
     </Panel>
 
     <DockPanel Name="ContentArea" Grid.Column="1">
-      <DockPanel DockPanel.Dock="Top" Margin="24,16,24,6">
-        <!-- Only while the sidebar is collapsed; a small dot when a hidden conversation needs attention (error colour) or has a new answer (accent). -->
-        <Button Name="ExpandSidebar" Classes="quiet sidebar-toggle" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarCollapsed}"
-                Margin="-8,0,6,0" ToolTip.Tip="{Binding ExpandSidebarHint}" AutomationProperties.Name="{Binding ExpandSidebarName}">
-          <Panel>
-            <PathIcon Data="{StaticResource IconSidebar}" />
-            <Ellipse Name="ExpandSidebarAttention" Classes="sidebar-attention" IsVisible="{Binding Conversations.HasAttention}" />
-            <Ellipse Name="ExpandSidebarUnread" Classes="sidebar-attention unread" IsVisible="{Binding Conversations.ShowsUnread}" />
-          </Panel>
-        </Button>
-        <Button Name="BackButton" Classes="quiet" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}"
-                Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center" Margin="-6,0,6,0"
-                ToolTip.Tip="{x:Static t:UiText.Back}" AutomationProperties.Name="{x:Static t:UiText.Back}">
-          <PathIcon Width="15" Height="15" Data="{StaticResource IconBack}" />
-        </Button>
-        <TextBlock Classes="h1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      </DockPanel>
+      <v:ReflowRow LabelReserve="256" DockPanel.Dock="Top" Margin="24,16,24,6">
+        <DockPanel VerticalAlignment="Center" Margin="0,0,12,0">
+          <!-- Only while the sidebar is collapsed; a small dot when a hidden conversation needs attention (error colour) or has a new answer (accent). -->
+          <Button Name="ExpandSidebar" Classes="quiet sidebar-toggle" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarCollapsed}"
+                  Margin="-8,0,6,0" ToolTip.Tip="{Binding ExpandSidebarHint}" AutomationProperties.Name="{Binding ExpandSidebarName}">
+            <Panel>
+              <PathIcon Data="{StaticResource IconSidebar}" />
+              <Ellipse Name="ExpandSidebarAttention" Classes="sidebar-attention" IsVisible="{Binding Conversations.HasAttention}" />
+              <Ellipse Name="ExpandSidebarUnread" Classes="sidebar-attention unread" IsVisible="{Binding Conversations.ShowsUnread}" />
+            </Panel>
+          </Button>
+          <Button Name="BackButton" Classes="quiet" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}"
+                  Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center" Margin="-6,0,6,0"
+                  ToolTip.Tip="{x:Static t:UiText.Back}" AutomationProperties.Name="{x:Static t:UiText.Back}">
+            <PathIcon Width="15" Height="15" Data="{StaticResource IconBack}" />
+          </Button>
+          <TextBlock Name="PageTitle" Classes="h1" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ContentControl HorizontalAlignment="Left" Content="{Binding ConversationPage}" IsVisible="{Binding ConversationPage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ClipToBounds="False" VerticalAlignment="Center">
+          <ContentControl.ContentTemplate>
+            <DataTemplate>
+              <c:ConversationToolbar />
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </v:ReflowRow>
       <!-- After a restore in the app (2026-11-12): what was restored, or why not; above every page until closed, never a dialog. -->
       <Border Name="RestoreNoticePanel" DockPanel.Dock="Top" Classes="notice" Classes.error="{Binding RestoreNoticeIsError}" Classes.info="{Binding !RestoreNoticeIsError}"
               Margin="24,4,24,4" IsVisible="{Binding RestoreNotice, Converter={x:Static ObjectConverters.IsNotNull}}">

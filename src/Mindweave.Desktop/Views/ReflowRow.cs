@@ -13,15 +13,25 @@ public sealed class ReflowRow : Panel
     public static readonly StyledProperty<double> LineSpacingProperty =
         AvaloniaProperty.Register<ReflowRow, double>(nameof(LineSpacing), 4);
 
+    public static readonly StyledProperty<double> LabelReserveProperty =
+        AvaloniaProperty.Register<ReflowRow, double>(nameof(LabelReserve), double.NaN);
+
     private bool _stacked;
 
-    static ReflowRow() => AffectsMeasure<ReflowRow>(LineSpacingProperty);
+    static ReflowRow() => AffectsMeasure<ReflowRow>(LineSpacingProperty, LabelReserveProperty);
 
     /// <summary>The gap between the label's line and the actions' line once they are stacked.</summary>
     public double LineSpacing
     {
         get => GetValue(LineSpacingProperty);
         set => SetValue(LineSpacingProperty, value);
+    }
+
+    /// <summary>Reserve this much room for a title that can truncate. By default the whole label must fit.</summary>
+    public double LabelReserve
+    {
+        get => GetValue(LabelReserveProperty);
+        set => SetValue(LabelReserveProperty, value);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -35,10 +45,14 @@ public sealed class ReflowRow : Panel
         var actions = Children[1];
         actions.Measure(availableSize.WithWidth(double.PositiveInfinity));
         var actionsSize = actions.DesiredSize;
-        label.Measure(availableSize.WithWidth(double.PositiveInfinity));
-        var labelWidth = label.DesiredSize.Width;
+        var labelWidth = LabelReserve;
+        if (double.IsNaN(labelWidth))
+        {
+            label.Measure(availableSize.WithWidth(double.PositiveInfinity));
+            labelWidth = label.DesiredSize.Width;
+        }
 
-        _stacked = labelWidth + actionsSize.Width > availableSize.Width;
+        _stacked = actionsSize.Width > 0 && labelWidth + actionsSize.Width > availableSize.Width;
         if (!_stacked)
         {
             label.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - actionsSize.Width)));
@@ -46,6 +60,9 @@ public sealed class ReflowRow : Panel
         }
 
         label.Measure(availableSize);
+        // A toolbar with long labels can itself wrap below the title.
+        actions.Measure(availableSize);
+        actionsSize = actions.DesiredSize;
         return new Size(
             Math.Max(label.DesiredSize.Width, actionsSize.Width),
             label.DesiredSize.Height + LineSpacing + actionsSize.Height);
@@ -70,7 +87,8 @@ public sealed class ReflowRow : Panel
 
         var labelHeight = label.DesiredSize.Height;
         label.Arrange(new Rect(0, 0, finalSize.Width, labelHeight));
-        actions.Arrange(new Rect(finalSize.Width - actionsWidth, labelHeight + LineSpacing, actionsWidth, actions.DesiredSize.Height));
+        var x = actions.HorizontalAlignment == Avalonia.Layout.HorizontalAlignment.Left ? 0 : finalSize.Width - actionsWidth;
+        actions.Arrange(new Rect(x, labelHeight + LineSpacing, actionsWidth, actions.DesiredSize.Height));
         return finalSize;
     }
 }

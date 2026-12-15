@@ -42,8 +42,8 @@ public class ArchiveUiTests
         var view = window.GetVisualDescendants().OfType<ConversationView>().Single();
         Assert.True(Find<Control>(view, "ArchivedPanel").IsEffectivelyVisible);
         Assert.False(Find<Control>(view, "ComposerHost").IsEffectivelyVisible);
-        Assert.False(Find<Control>(view, "SummarizeButton").IsEffectivelyVisible);
-        Assert.True(Find<Control>(view, "RestoreAndSummarizeButton").IsEffectivelyVisible);
+        Assert.False(Find<Control>(window, "SummarizeButton").IsEffectivelyVisible);
+        Assert.True(Find<Control>(window, "RestoreAndSummarizeButton").IsEffectivelyVisible);
         Assert.All(root.Messages, m => Assert.False(m.CanBranch || m.CanRetry));
         Assert.True(Find<Control>(window.GetVisualDescendants().OfType<ShellView>().Single(), "ArchivedEntry").IsEffectivelyVisible);
 
