@@ -35,6 +35,61 @@ public partial class ConversationActionsTests
             .Append("- 多管锅炉\n- 鼓风管")
             .Concat(Enumerable.Range(5, 3).Select(i => $"第{i}段：{Pad}")));
 
+    [AvaloniaFact]
+    public async Task The_question_has_its_own_line_in_narrow_windows_and_new_explorations_without_replacing_the_editor()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var page = await ConversationAsync(app, window);
+        const string draft = "这两种方案在不同地形下各有什么优势？";
+        page.Composer.Text = draft;
+        var input = Find<TextBox>(window, "Input");
+        Assert.True(input.Focus());
+        input.SelectionStart = 2;
+        input.SelectionEnd = 6;
+        await UiWait.LayoutSettledAsync(window);
+        var width = input.Bounds.Width;
+        Assert.True(Top(Find<Button>(window, "SendButton")) < Top(input) + input.Bounds.Height);
+
+        window.Width = 720;
+        window.Height = 480;
+        await UiWait.LayoutSettledAsync(window);
+        AssertWritingLine(input);
+        Assert.Same(input, Find<TextBox>(window, "Input"));
+        Assert.True(input.IsFocused);
+        Assert.Equal(draft[2..6], input.SelectedText);
+        Screenshots.Capture(window, "reading-question-narrow");
+        window.Width = 1100;
+        window.Height = 720;
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Equal(width, input.Bounds.Width, 0.5);
+        Assert.Equal(draft, input.Text);
+        Assert.Equal(draft[2..6], input.SelectedText);
+
+        app.ShellPage.Conversations.NewCommand.Execute(null);
+        var fresh = Assert.IsType<NewConversationViewModel>(app.Workbench.CurrentPage);
+        fresh.Composer.Text = draft;
+        await UiWait.LayoutSettledAsync(window);
+        AssertWritingLine(Find<TextBox>(window, "Input"));
+        window.Close();
+
+        double Top(Control control) => control.TranslatePoint(default, window)!.Value.Y;
+
+        void AssertWritingLine(TextBox editor)
+        {
+            var box = Find<Border>(window, "ComposerBox");
+            Assert.True(editor.Bounds.Width >= box.Bounds.Width - 24, $"Editor {editor.Bounds}, frame {box.Bounds}");
+            foreach (var name in new[] { "AttachButton", "WebSearchSwitchButton", "ModelPickerButton", "ContextRingButton", "SendButton" })
+            {
+                var button = Find<Button>(window, name);
+                if (button.IsEffectivelyVisible)
+                {
+                    Assert.True(Top(button) >= Top(editor) + editor.Bounds.Height, name);
+                }
+            }
+        }
+    }
+
     [Fact]
     public void Message_times_show_only_the_clock_today_and_the_full_date_otherwise()
     {

@@ -22,6 +22,7 @@ public class TextContrastTests
     private static readonly (string Text, string[] On)[] Pairs =
     [
         ("SuggestionGhostText", Boxes),
+        ("ReadingSelectionText", ["ReadingSelection"]),
         ("OnAccentText", ["AccentBrush", "AccentHoverBrush", "AccentPressedBrush"]),
         ("TimestampText", ["WindowBackground", "QuestionBubbleBackground"]),
         ("MutedText", ["WindowBackground", "SidebarBackground", "PanelBackground", "CardBackground"]),

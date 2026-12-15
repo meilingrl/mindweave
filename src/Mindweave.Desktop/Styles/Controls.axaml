@@ -360,6 +360,15 @@
     </Setter>
   </Style>
   <!-- Text fields and drop-downs take the controls' corner everywhere (Fluent's own is 3 px); areas may refine it. -->
+  <!-- A text selection is independent of the amber passage marked on return from a branch. -->
+  <Style Selector=":is(SelectableTextBlock)">
+    <Setter Property="SelectionBrush" Value="{DynamicResource ReadingSelection}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource ReadingSelectionText}" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="SelectionBrush" Value="{DynamicResource ReadingSelection}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource ReadingSelectionText}" />
+  </Style>
   <Style Selector="TextBox, ComboBox">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>

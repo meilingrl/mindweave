@@ -31,6 +31,8 @@
       <SolidColorBrush x:Key="DangerText">#B91C1C</SolidColorBrush>
       <SolidColorBrush x:Key="LinkText">#315D52</SolidColorBrush>
       <SolidColorBrush x:Key="SelectedRow">#E3E4DE</SolidColorBrush>
+      <SolidColorBrush x:Key="ReadingSelection">#BED6C8</SolidColorBrush>
+      <SolidColorBrush x:Key="ReadingSelectionText">#1B2820</SolidColorBrush>
       <SolidColorBrush x:Key="HoverRow">#ECECE6</SolidColorBrush>
       <SolidColorBrush x:Key="CheckedRow">#DCE8DE</SolidColorBrush>
       <SolidColorBrush x:Key="CheckedRowHover">#D2E0D7</SolidColorBrush>
@@ -207,6 +209,8 @@
       <SolidColorBrush x:Key="DangerText">#F2A0A0</SolidColorBrush>
       <SolidColorBrush x:Key="LinkText">#B6D5C6</SolidColorBrush>
       <SolidColorBrush x:Key="SelectedRow">#373B36</SolidColorBrush>
+      <SolidColorBrush x:Key="ReadingSelection">#3C5B4D</SolidColorBrush>
+      <SolidColorBrush x:Key="ReadingSelectionText">#F1F5EF</SolidColorBrush>
       <SolidColorBrush x:Key="HoverRow">#2F322E</SolidColorBrush>
       <SolidColorBrush x:Key="CheckedRow">#303F39</SolidColorBrush>
       <SolidColorBrush x:Key="CheckedRowHover">#3A4941</SolidColorBrush>
