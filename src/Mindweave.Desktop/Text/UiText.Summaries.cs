@@ -35,6 +35,16 @@ public static partial class UiText
     public static string MarkerUnread => T("Unread", "未读");
     public static string MarkerCandidate => T("Candidate update", "有候选更新");
     public static string MarkerLater => T("Newer content", "有后续内容");
+    public static string CompareCandidate => T("Compare", "查看变化");
+    public static string CloseComparison => T("Close comparison", "收起对比");
+    public static string CurrentTitle => T("Current title", "当前标题");
+    public static string CandidateTitle => T("Candidate title", "候选标题");
+    public static string CurrentPassage => T("Current text", "当前正文");
+    public static string CandidatePassage => T("Candidate text", "候选正文");
+    public static string CurrentOnly => T("Only in the current version", "仅当前版本保留");
+    public static string CandidateOnly => T("Added in the candidate", "候选版新增");
+    public static string SameSummaryText => T("The titles and text are identical.", "两版的标题与正文完全相同。");
+    public static string LineBreakChanged => T("Line break changed", "换行有变化");
     public static string CandidateHeading => T("Newly generated (candidate)", "新生成（候选）");
     public static string CandidateNote => T("The current version stays as it is until you adopt this one.", "采用之前，当前版本保持不变。");
     public static string ViewCandidate => T("View candidate", "查看候选");

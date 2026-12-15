@@ -65,6 +65,23 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="6,0,6,1" />
     </Style>
+    <!-- Two passages share a row on a broad page. Stack the same pair when the reader narrows the text. -->
+    <Style Selector="Grid#ComparisonColumn Border.after">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="Grid#ComparisonColumn.compact Border.before, Grid#ComparisonColumn.compact Border.after">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid#ComparisonColumn.compact Border.after">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.Row" Value="1" />
+    </Style>
+    <Style Selector="SelectableTextBlock.passage">
+      <Setter Property="FontSize" Value="{DynamicResource ReadingFontSize}" />
+      <Setter Property="LineHeight" Value="{DynamicResource AnswerLineHeight}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+    </Style>
     <!-- The editor: a title field and a Markdown source field with room to breathe. -->
     <Style Selector="TextBox.edit-title">
       <Setter Property="FontSize" Value="16" />
@@ -254,7 +271,8 @@
 
       <!-- The candidate is shown beside the current version, never in its place, until it is adopted. It steps aside while
            editing or renaming, so the open task's save stays the one primary. -->
-      <Border Name="CandidatePanel" Classes="notice info">
+      <Border Name="CandidatePanel" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1"
+              Padding="0,10" Margin="0,2,0,0">
         <Border.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="HasCandidate" />
@@ -262,23 +280,21 @@
             <Binding Path="!IsRenaming" />
           </MultiBinding>
         </Border.IsVisible>
-        <DockPanel>
-          <TextBlock Classes="notice-icon" Text="↻" />
-          <StackPanel Spacing="8">
-            <StackPanel Spacing="2">
-              <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.CandidateHeading}" />
-              <TextBlock Name="CandidateNote" Classes="muted" FontSize="12" Text="{x:Static t:UiText.CandidateNote}" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Button Name="ViewCandidateButton" Classes="secondary" Content="{x:Static t:UiText.ViewCandidate}" Command="{Binding ShowCandidateCommand}" IsVisible="{Binding !ShownIsCandidate}" />
-              <Button Name="ViewCurrentButton" Classes="secondary" Content="{x:Static t:UiText.ViewCurrent}" Command="{Binding ShowCurrentCommand}" IsVisible="{Binding ShownIsCandidate}" />
-              <!-- 采用 is the page's primary only while the candidate itself is on screen. -->
-              <Button Name="AdoptButton" Content="{x:Static t:UiText.Adopt}" Command="{Binding AdoptCommand}"
-                      Classes.primary="{Binding ShownIsCandidate}" Classes.secondary="{Binding !ShownIsCandidate}" />
-              <Button Name="DiscardButton" Classes="quiet danger" Content="{x:Static t:UiText.Discard}" Command="{Binding DiscardCommand}" />
-            </StackPanel>
+        <views:ReflowRow LineSpacing="8">
+          <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0">
+            <TextBlock FontWeight="SemiBold" Text="{x:Static t:UiText.CandidateHeading}" />
+            <TextBlock Name="CandidateNote" Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{x:Static t:UiText.CandidateNote}" />
           </StackPanel>
-        </DockPanel>
+          <WrapPanel ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Left">
+            <Button Name="ViewCandidateButton" Classes="secondary" Content="{x:Static t:UiText.ViewCandidate}" Command="{Binding ShowCandidateCommand}" IsVisible="{Binding !ShownIsCandidate}" />
+            <Button Name="ViewCurrentButton" Classes="secondary" Content="{x:Static t:UiText.ViewCurrent}" Command="{Binding ShowCurrentCommand}" IsVisible="{Binding ShownIsCandidate}" />
+            <Button Name="CompareCandidate" Classes="quiet" Content="{Binding ComparisonLabel}" Command="{Binding ToggleComparisonCommand}" />
+            <!-- Adopt is the page's primary action only while the candidate is on screen. -->
+            <Button Name="AdoptButton" Content="{x:Static t:UiText.Adopt}" Command="{Binding AdoptCommand}"
+                    Classes.primary="{Binding ShownIsCandidate}" Classes.secondary="{Binding !ShownIsCandidate}" />
+            <Button Name="DiscardButton" Classes="quiet danger" Content="{x:Static t:UiText.Discard}" Command="{Binding DiscardCommand}" />
+          </WrapPanel>
+        </views:ReflowRow>
       </Border>
     </StackPanel>
     </Grid>
@@ -374,12 +390,48 @@
     </Grid>
     <!-- Reading: the answer typography in a left column of the text width, so lines stay a comfortable length; the
          scroll bar stays at the page's edge. -->
-    <ScrollViewer Name="Scroller" Classes="autohide" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditing}">
+    <ScrollViewer Name="Scroller" Classes="autohide" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!IsEditing" />
+          <Binding Path="!IsComparing" />
+        </MultiBinding>
+      </ScrollViewer.IsVisible>
       <Grid Name="BodyColumn" Margin="0,0,12,16">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MaxWidth="800" />
         </Grid.ColumnDefinitions>
         <ContentControl Name="BodyHost" />
+      </Grid>
+    </ScrollViewer>
+    <!-- Read-only comparison. This separate scroll position never enters the reading history of either version. -->
+    <ScrollViewer Name="ComparisonScroll" Classes="autohide" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsComparing}">
+      <Grid Name="ComparisonColumn" Margin="0,0,12,16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="800" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Classes="muted" Text="{x:Static t:UiText.SameSummaryText}" TextWrapping="Wrap" IsVisible="{Binding SameText}" />
+        <ItemsControl ItemsSource="{Binding Changes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SummaryChange">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="22" RowDefinitions="Auto,Auto" RowSpacing="10" Margin="0,4,0,16">
+                <TextBlock Classes="caption" Text="{x:Static t:UiText.LineBreakChanged}" IsVisible="{Binding IsSpacingChange}" />
+                <Border Classes="before" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource QuoteBar}" Padding="12,0,0,0" IsVisible="{Binding HasBefore}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="caption" Text="{Binding CurrentLabel}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="passage"><Run Text="{Binding Before.Prefix}" /><Run Text="{Binding Before.Changed}" Foreground="{DynamicResource QuietActionText}" /><Run Text="{Binding Before.Suffix}" /></SelectableTextBlock>
+                  </StackPanel>
+                </Border>
+                <Border Classes="after" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource BranchMark}" Padding="12,0,0,0" IsVisible="{Binding HasAfter}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="caption" Text="{Binding CandidateLabel}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="passage"><Run Text="{Binding After.Prefix}" /><Run Text="{Binding After.Changed}" Foreground="{DynamicResource LinkText}" /><Run Text="{Binding After.Suffix}" /></SelectableTextBlock>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </Grid>
     </ScrollViewer>
     <!-- The text's right edge: dragged to change how wide the text is, as on a conversation page. -->

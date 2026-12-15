@@ -289,6 +289,9 @@ public partial class GalleryTests
         Assert.True(summary.HasCandidate);
         Assert.Equal(SummaryOrigin.Edited, summary.Shown!.Origin);
         Capture(window, "g10-summary-candidate");
+        UiInput.Click(window, Find<Button>(window, "CompareCandidate"));
+        await SettleAsync(window);
+        Capture(window, "g10c-summary-changes");
 
         // Viewing the candidate itself: 采用 becomes the page's one primary action.
         summary.ShowCandidateCommand.Execute(null);

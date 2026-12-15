@@ -1,5 +1,8 @@
 using Avalonia;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +20,88 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>S4 as the reader sees it: summarize from the conversation, read, candidates, edits, history and deletion.</summary>
 public class SummaryUiTests
 {
+    [Fact]
+    public void Comparing_lines_keeps_the_readers_words_and_highlights_whole_text_elements()
+    {
+        var changes = SummaryComparison.Between("Train", "New train", "A\n新车🚉运行。\nB\n我的笔记", "A\n新车🚂运行。\nB");
+        Assert.Equal(3, changes.Count);
+        Assert.True(changes[0].IsTitle);
+        Assert.Equal("🚉", changes[1].Before.Changed);
+        Assert.Equal("🚂", changes[1].After.Changed);
+        Assert.Equal("新车", changes[1].Before.Prefix);
+        Assert.Equal("运行。", changes[1].After.Suffix);
+        Assert.Equal("我的笔记", changes[2].Before.Changed);
+        Assert.False(changes[2].HasAfter);
+        Assert.Empty(SummaryComparison.Between("A", "A", "one\r\ntwo", "one\ntwo"));
+        var added = Assert.Single(SummaryComparison.Between("A", "A", string.Empty, "新增"));
+        Assert.False(added.HasBefore);
+        Assert.Equal("新增", added.After.Changed);
+        var combining = Assert.Single(SummaryComparison.Between("", "", "Cafe\u0301", "Cafe\u0300"));
+        Assert.Equal("e\u0301", combining.Before.Changed);
+    }
+
+    [Fact]
+    public void Large_rewrites_are_shown_in_full_without_a_quadratic_alignment_table()
+    {
+        var existing = string.Join('\n', Enumerable.Range(0, 2000).Select(i => $"old {i}"));
+        var candidate = string.Join('\n', Enumerable.Range(0, 2000).Select(i => $"new {i}"));
+        var change = Assert.Single(SummaryComparison.Between("A", "A", existing, candidate));
+        Assert.Equal(existing, change.Before.Prefix + change.Before.Changed + change.Before.Suffix);
+        Assert.Equal(candidate, change.After.Prefix + change.After.Changed + change.After.Suffix);
+    }
+
+    [AvaloniaFact]
+    public async Task Comparing_a_candidate_preserves_the_handwritten_version_and_does_not_read_the_other_one()
+    {
+        var clock = ManualTime.Running();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<TimeProvider>(clock));
+        var window = app.ShowWindow(1100, 720);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        var page = await Scenes.OpenSummaryAsync(app, window, seed.Nodes[seed.Gauge]);
+        var original = page.Shown!;
+        Assert.Equal(SummaryOrigin.Edited, original.Origin);
+        var compare = UiTree.Find<Avalonia.Controls.Button>(window, "CompareCandidate");
+        UiInput.Click(window, compare);
+        await UiWait.LayoutSettledAsync(window);
+        var changes = UiTree.Find<Avalonia.Controls.ScrollViewer>(window, "ComparisonScroll");
+        Assert.True(changes.IsEffectivelyVisible);
+        Assert.False(UiTree.Find<Avalonia.Controls.ContentControl>(window, "BodyHost").IsEffectivelyVisible);
+        var labels = changes.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+            .Select(row => row.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Run>().Select(r => r.Text)) : row.Text ?? string.Empty).ToList();
+        Assert.Contains(labels, label => label.Contains("我的笔记", StringComparison.Ordinal));
+        Assert.Contains(labels, label => label.Contains("俄罗斯", StringComparison.Ordinal));
+        Assert.Same(original, page.Shown);
+        Assert.True(page.HasCandidate);
+        Screenshots.Capture(window, "summary-changes");
+        window.Width = 720;
+        await UiWait.LayoutSettledAsync(window);
+        var old = changes.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("before"));
+        var updated = changes.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("after"));
+        Assert.True(old.Bounds.Bottom <= updated.Bounds.Top);
+        Assert.Equal(old.Bounds.Width, updated.Bounds.Width, 0.5);
+        Screenshots.Capture(window, "summary-changes-narrow");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.False(changes.IsEffectivelyVisible);
+        Assert.Equal(original.Id, page.Shown!.Id);
+        UiInput.Click(window, compare);
+        UiInput.Click(window, UiTree.Find<Avalonia.Controls.Button>(window, "ViewCandidateButton"));
+        Assert.False(changes.IsEffectivelyVisible);
+        Assert.True(page.ShownIsCandidate);
+        Assert.False(page.ShownIsRead);
+        Assert.Contains("俄罗斯", page.Shown.Body, StringComparison.Ordinal);
+        UiInput.Click(window, compare);
+        clock.Advance(SummaryRules.MinimumReadTime + TimeSpan.FromSeconds(2));
+        await page.ReportProgressAsync(1, "50");
+        Assert.False(page.ShownIsRead);
+        UiInput.Click(window, compare);
+        await page.ReportProgressAsync(1, null);
+        Assert.False(page.ShownIsRead);
+        page.ShowCurrentCommand.Execute(null);
+        Assert.Equal(original.Body, page.Shown.Body);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task A_summary_made_midway_is_listed_unread_and_reading_it_long_enough_marks_it_read()
     {

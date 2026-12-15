@@ -51,6 +51,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     /// <summary>Marked unread by the reader in this opening: progress no longer marks it read until another version is shown (requirements-2).</summary>
     private bool _keptUnread;
     private long _shownSince;
+    private long _comparisonSince;
     private double _reportedProgress;
     private bool _readCheckScheduled;
     private bool _loadingEdit;
@@ -185,6 +186,40 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     public partial bool HasCandidate { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ComparisonLabel), nameof(SameText))]
+    public partial IReadOnlyList<SummaryChange>? Changes { get; private set; }
+
+    public bool IsComparing => Changes is not null;
+
+    public bool SameText => Changes is { Count: 0 };
+
+    public string ComparisonLabel => IsComparing ? UiText.CloseComparison : UiText.CompareCandidate;
+
+    [RelayCommand]
+    private void ToggleComparison()
+    {
+        if (IsComparing)
+        {
+            CloseComparison();
+        }
+        else if (!IsEditing && !IsRenaming && _detail is { Current: { } current, Pending: { } candidate })
+        {
+            _comparisonSince = _time.GetTimestamp();
+            Changes = SummaryComparison.Between(current.Title, candidate.Title, current.Body, candidate.Body);
+        }
+    }
+
+    internal void CloseComparison()
+    {
+        if (IsComparing)
+        {
+            // Elapsed time in the comparison is not time spent reading either complete version.
+            _shownSince += _time.GetTimestamp() - _comparisonSince;
+            Changes = null;
+        }
+    }
+
+    [ObservableProperty]
     public partial string? Notice { get; private set; }
 
     /// <summary>Notices are problems unless they report a finished export.</summary>
@@ -229,7 +264,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     /// </summary>
     public async Task ReportProgressAsync(double progress, string? locator)
     {
-        if (Shown is not { } version || _disposed)
+        if (Shown is not { } version || _disposed || IsComparing)
         {
             return;
         }
@@ -287,11 +322,16 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     }
 
     [RelayCommand]
-    private void ShowVersion(SummaryVersionId version) => Show(version);
+    private void ShowVersion(SummaryVersionId version)
+    {
+        CloseComparison();
+        Show(version);
+    }
 
     [RelayCommand]
     private void ShowCurrent()
     {
+        CloseComparison();
         if (_detail is { } detail)
         {
             Show(detail.Node.Current);
@@ -301,6 +341,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     [RelayCommand]
     private void ShowCandidate()
     {
+        CloseComparison();
         if (_detail?.Node.Pending is { } pending)
         {
             Show(pending);
@@ -480,6 +521,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
             Notice = UiText.DraftConflict;
         }
 
+        CloseComparison();
         Show(detail.Node.Current);
         EditingHeading = UiText.EditingVersion(detail.Current.Seq);
         IsEditing = true;
@@ -507,6 +549,7 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
     [RelayCommand]
     private void BeginRename()
     {
+        CloseComparison();
         RenameText = DisplayName;
         IsRenaming = true;
     }
@@ -654,6 +697,11 @@ public sealed partial class SummaryViewModel : PageViewModel, IDisposable, ICarr
         if (_disposed)
         {
             return;
+        }
+
+        if (_detail?.Node.Current != detail?.Node.Current || _detail?.Node.Pending != detail?.Node.Pending)
+        {
+            CloseComparison();
         }
 
         _detail = detail;
