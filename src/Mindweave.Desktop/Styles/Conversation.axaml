@@ -9,7 +9,7 @@
     <Setter Property="Background" Value="{DynamicResource SidebarBackground}" />
   </Style>
   <Style Selector="StackPanel.MarkdownDocument">
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="14" />
   </Style>
   <!--
     The reading text follows 设置 › 外观 › 正文字号 (requirements §10.12): answers and summaries take it from their
@@ -72,7 +72,7 @@
   <!-- Conversation page: question bubble, cards (source, branches), composer. -->
   <Style Selector="Border.question">
     <Setter Property="Background" Value="{DynamicResource QuestionBubbleBackground}" />
-    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
     <Setter Property="Padding" Value="14,9" />
   </Style>
   <Style Selector="Border.question SelectableTextBlock">

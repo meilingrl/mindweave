@@ -102,7 +102,7 @@ public class ThemeTests
     }
 
     [AvaloniaFact]
-    public void Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette()
+    public void Light_and_dark_define_the_same_keys_and_the_network_switches_ink_and_paper_together()
     {
         var themes = Avalonia.Application.Current!.Resources.ThemeDictionaries;
         var light = Assert.IsType<ResourceDictionary>(themes[ThemeVariant.Light]);
@@ -111,10 +111,11 @@ public class ThemeTests
 
         var window = new Window { RequestedThemeVariant = ThemeVariant.Dark };
         window.Show();
-        Assert.Equal(Color.Parse("#18191B"), Brush(window, "SummaryNetworkBackground"));
-        Assert.Equal(Color.Parse("#B4BACD"), Brush(window, "SummaryNetworkNode"));
+        Assert.Equal(Color.Parse("#1C1D1B"), Brush(window, "SummaryNetworkBackground"));
+        Assert.Equal(Color.Parse("#C0C8BF"), Brush(window, "SummaryNetworkNode"));
         window.RequestedThemeVariant = ThemeVariant.Light;
-        Assert.Equal(Color.Parse("#4B6BFB"), Brush(window, "SummaryNetworkNode"));
+        Assert.Equal(Color.Parse("#FBFBF8"), Brush(window, "SummaryNetworkBackground"));
+        Assert.Equal(Color.Parse("#55645B"), Brush(window, "SummaryNetworkNode"));
         window.Close();
     }
 

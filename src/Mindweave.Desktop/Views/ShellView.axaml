@@ -7,6 +7,7 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              xmlns:c="using:Mindweave.Desktop.Views.Conversations"
              x:Class="Mindweave.Desktop.Views.ShellView"
+             Foreground="{DynamicResource PrimaryText}"
              x:DataType="vm:ShellViewModel">
   <Grid ColumnDefinitions="Auto,*">
     <!-- The sidebar: resizable by its right edge, collapsible from its header or with the shortcut (S7 round 3). -->

@@ -21,6 +21,7 @@
   </Style>
   <!-- Shared control classes: text levels, links and list names, navigation rows, the three button levels, notices, badges, disabled states, breadcrumbs, auto-hiding scroll bars and destructive menu entries. -->
   <Style Selector="TextBlock.h1">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="FontSize" Value="22" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
