@@ -61,7 +61,7 @@ public sealed partial class ConversationView
             // Use exactly the same validation and ink as returning to the source. A similar sentence is never a match.
             var paint = new SourceHighlightPaint(BrushFor("SourceHighlight") ?? Brushes.Transparent,
                 BrushFor("SourceHighlightText"), BrushFor("SourceHighlightMark"));
-            if (guard.IsPlain || SourceAnchors.LocateSource(preview.Source, preview.Markdown, renderer, paint) is not { } first ||
+            if (guard.IsPlain || SourceAnchors.LocateSource(preview.Source, preview.Markdown, renderer, paint) is not [var first, ..] ||
                 SourceAnchors.TopOf(first, SourcePreviewScroll) is not { } top)
             {
                 ShowNote(UiText.SourcePreviewUnavailable);

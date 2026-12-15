@@ -205,9 +205,9 @@ public sealed partial class AnswerView : UserControl
 
     /// <summary>Highlights a branch's source (it does not select it); returns its top relative to <paramref name="relativeTo"/>, or null if it cannot be located exactly.</summary>
     internal double? RevealSource(BranchSource source, Visual relativeTo) =>
-        LocateSource(source, highlight: true) is { } segment ? SourceAnchors.TopOf(segment, relativeTo) : null;
+        LocateSource(source, highlight: true) is [var segment, ..] ? SourceAnchors.TopOf(segment, relativeTo) : null;
 
-    internal ResolvedSegment? LocateSource(BranchSource source, bool highlight = false) =>
+    internal IReadOnlyList<ResolvedSegment> LocateSource(BranchSource source, bool highlight = false) =>
         SourceAnchors.LocateSource(source, _shown, _renderer, highlight ? HighlightPaint() : null);
 
     /// <summary>

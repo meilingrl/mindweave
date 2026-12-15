@@ -305,25 +305,24 @@ public static class SourceAnchors
         return resolved;
     }
 
-    internal static ResolvedSegment? LocateSource(BranchSource source, string markdown, Visual renderer, SourceHighlightPaint? highlight)
+    internal static IReadOnlyList<ResolvedSegment> LocateSource(BranchSource source, string markdown, Visual renderer, SourceHighlightPaint? highlight)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (source is not { AnchorFormatVersion: FormatVersion, RenderProfile: { } profile, SourceBlock: 0 or null, AnchorJson: { } anchor } || !CompatibleProfiles.Contains(profile))
         {
-            return null;
+            return [];
         }
 
         try
         {
             var stored = Deserialize(anchor);
-            var resolved = highlight is not null
+            return highlight is not null
                 ? Restore(stored, markdown, renderer, highlight)
                 : Resolve(stored, markdown, renderer);
-            return resolved[0];
         }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
         {
-            return null;
+            return [];
         }
     }
 

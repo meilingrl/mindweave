@@ -432,11 +432,14 @@ public class BranchUiTests
         Assert.True(Entry(second.Id).TranslatePoint(default, window)!.Value.Y > note.TranslatePoint(new Point(0, note.Bounds.Height), window)!.Value.Y);
         Assert.Empty(HighlightedBlocks(window));
         Assert.False(SourceAnchors.HasSelection(answer.Renderer));
+        var dotted = MarkedPixels(window, block, line);
+        Assert.InRange(dotted, line.Width * 0.12, line.Width * 0.85);
         Screenshots.Capture(window, "reading-margin");
         window.MouseMove(note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value);
         await UiWait.LayoutSettledAsync(window);
         Assert.True(note.IsPointerOver);
         Assert.Empty(HighlightedBlocks(window));
+        Assert.True(MarkedPixels(window, block, line) > line.Width * 0.9);
         Screenshots.Capture(window, "reading-margin-hover");
 
         window.Width = 960;
@@ -454,6 +457,48 @@ public class BranchUiTests
 
         Button Entry(ConversationId id) => CurrentView(window).GetVisualDescendants().OfType<Button>()
             .Single(b => b.DataContext is BranchEntry entry && entry.Child == id && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task A_note_underlines_all_the_paragraphs_in_its_selection_and_none_outside_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1520;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, "最早的蒸汽机车。\n\n英国的第一条铁路。\n\n后来的电力机车。");
+        await UiWait.LayoutSettledAsync(window);
+        var answer = Answer(window);
+        foreach (var block in SourceAnchors.Blocks(answer.Renderer).Take(2))
+        {
+            block.SelectionStart = 0;
+            block.SelectionEnd = block.LayoutText.Length;
+        }
+
+        var selection = Assert.IsType<Mindweave.Core.Branches.BranchSelection>(answer.CaptureSelection());
+        Assert.Equal(2, SourceAnchors.Deserialize(selection.AnchorJson).Segments.Count);
+        Assert.True(await root.CreateBranchAsync(selection));
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel page && page.Id != root.Id);
+        await ((ConversationViewModel)app.Workbench.CurrentPage!).Loaded;
+        await CurrentView(window).Restored;
+        await Scenes.OpenConversationAsync(app, window, root.Id);
+        var blocks = SourceAnchors.Blocks(Answer(window).Renderer);
+        Assert.Equal(3, blocks.Count);
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            var block = blocks[i];
+            var line = Assert.Single(block.GetTextRangeBoundsInControl(0, block.LayoutText.Length));
+            Assert.Equal(i < 2, MarkedPixels(window, block, line) > line.Width * 0.12);
+        }
+
+        window.Close();
+    }
+
+    private static int MarkedPixels(Window window, MarkdownTextBlock block, Rect line)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        var ink = ThemeColour("BranchMark", window.ActualThemeVariant);
+        return Enumerable.Range(0, (int)line.Width).Count(x =>
+            Enumerable.Range(1, 3).Any(dy => Colours.Near(Colours.Pixel(frame, block, new Point(line.Left + x, line.Bottom - dy)), ink, 36)));
     }
 
     [AvaloniaFact]

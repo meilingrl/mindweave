@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using LiveMarkdown.Avalonia;
 using Mindweave.Desktop.Markdown;
 using Mindweave.Desktop.ViewModels.Conversations;
 
@@ -16,7 +17,8 @@ public sealed class BranchLayout : Panel
 {
     private const double Gutter = 20;
 
-    private Dictionary<BranchEntry, ResolvedSegment>? _positions;
+    private Dictionary<BranchEntry, IReadOnlyList<ResolvedSegment>>? _positions;
+    private MarkdownDocumentUpdate? _document;
     private BranchEntry? _active;
 
     private Underlines? _underlines;
@@ -49,45 +51,59 @@ public sealed class BranchLayout : Panel
         }
 
         // An independent stroke leaves return highlights and mouse selections intact.
-        var fine = new Pen(ink, 1, DashStyle.Dot);
+        var fine = new Pen(ink, 1, new DashStyle([2, 2], 0));
         var strong = new Pen(ink, 1.5);
-        foreach (var (entry, segment) in _positions)
+        foreach (var (entry, segments) in _positions)
         {
-            if (segment.Block.TranslatePoint(default, this) is not { } origin)
+            var pen = _active == entry ? strong : fine;
+            foreach (var segment in segments)
             {
-                continue;
-            }
+                if (segment.Block.TranslatePoint(default, this) is not { } origin)
+                {
+                    continue;
+                }
 
-            foreach (var rect in segment.Block.GetTextRangeBoundsInControl(segment.Start, segment.Length))
-            {
-                var y = Math.Round(origin.Y + rect.Bottom) - 1.5;
-                context.DrawLine(_active == entry ? strong : fine, new Point(origin.X + rect.Left, y), new Point(origin.X + rect.Right, y));
+                foreach (var rect in segment.Block.GetTextRangeBoundsInControl(segment.Start, segment.Length))
+                {
+                    var y = Math.Round(origin.Y + rect.Bottom) - 1.5;
+                    context.DrawLine(pen, new Point(origin.X + rect.Left, y), new Point(origin.X + rect.Right, y));
+                }
             }
         }
     }
 
     // Relative to the common parent: during arrange, the branch panel's old position may still be below the answer.
     internal double? TopOf(BranchEntry entry) =>
-        _positions is not null && _positions.TryGetValue(entry, out var position) ? SourceAnchors.TopOf(position, this) : null;
+        _positions is not null && _positions.TryGetValue(entry, out var segments) ? SourceAnchors.TopOf(segments[0], this) : null;
 
     private bool LocatePassages()
     {
-        _positions ??= [];
-        _positions.Clear();
         if (Children[0] is not StackPanel body || body.Children.OfType<AnswerView>().FirstOrDefault() is not { IsLayoutCurrent: true } answer ||
             DataContext is not MessageItemViewModel item)
         {
             return false;
         }
 
+        // Rewrapping changes the line boxes, not the text. Reuse validated ranges while the document,
+        // its controls and the set of branches are the same. Always measure the boxes again after layout.
+        if (_document is not null && ReferenceEquals(_document, answer.Renderer.DocumentUpdate) &&
+            _positions is { Count: > 0 } known && item.Branches.Count == known.Count && item.Branches.All(known.ContainsKey) &&
+            known.Values.All(parts => parts.All(part => part.Block.IsEffectivelyVisible && answer.Renderer.IsVisualAncestorOf(part.Block))))
+        {
+            return true;
+        }
+
+        _document = answer.Renderer.DocumentUpdate;
+        _positions ??= [];
+        _positions.Clear();
         foreach (var entry in item.Branches)
         {
-            if (entry.Source is not { Quote: not null } source || answer.LocateSource(source) is not { } segment)
+            if (entry.Source is not { Quote: not null } source || answer.LocateSource(source) is not { Count: > 0 } segments)
             {
                 return false;
             }
 
-            _positions[entry] = segment;
+            _positions[entry] = segments;
         }
 
         return _positions.Count > 0;
@@ -103,7 +119,9 @@ public sealed class BranchLayout : Panel
         if (!InMargin)
         {
             _positions = null;
+            _document = null;
         }
+
         notes.Measure(availableSize.WithWidth(InMargin ? -Margin.Right - Gutter : width));
         var height = InMargin
             ? Math.Max(body.DesiredSize.Height, notes.DesiredSize.Height)
