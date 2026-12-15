@@ -346,6 +346,13 @@ public partial class GalleryTests
         var gauge = canvas.PaintNodes().Single(p => p.Node.Id == network.DotOf(seed.Nodes[seed.Gauge]));
         Assert.All(canvas.PaintEdges(), e => Assert.False(SummaryNetworkGeometry.Crosses(e.From, e.To, gauge.LabelBounds), $"{gauge.LabelBounds} {e.From} {e.To}"));
         Capture(window, "g13-network");
+        UiInput.Click(window, Find<Button>(window, "ShowAllButton"));
+        await SettleAsync(window);
+        Capture(window, "g13a-network-fit");
+        window.Width = 720;
+        window.Height = 480;
+        await SettleAsync(window);
+        Capture(window, "g13b-network-narrow");
         window.Close();
     }
 

@@ -170,6 +170,12 @@
   <icon key="IconZoomIn">
     <path d="M8 3V13M3 8H13"/>
   </icon>
+  <!-- Find the same conversation on the current canvas. -->
+  <icon key="IconLocate">
+    <circle cx="8" cy="8" r="4.75"/>
+    <path d="M8 1.5V3.25M8 12.75V14.5M1.5 8H3.25M12.75 8H14.5"/>
+    <circle class="solid" cx="8" cy="8" r="1.5"/>
+  </icon>
   <icon key="IconListView">
     <circle class="solid" cx="2.5" cy="3.5" r="1"/>
     <circle class="solid" cx="2.5" cy="8" r="1"/>

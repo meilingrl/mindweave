@@ -13,6 +13,11 @@ namespace Mindweave.Desktop.ViewModels.Pages;
 /// </summary>
 public sealed record SummaryListItem(ConversationId Node, bool HasSummary, string DisplayName, string Markers, bool HasMarkers, bool Unread = false, bool HasCandidate = false, string Other = "")
 {
+    /// <summary>The first conversation of each local day carries that day's heading.</summary>
+    public string? Day { get; init; }
+
+    public string ShowOnCanvasName => UiText.ShowOnCanvas(DisplayName);
+
     public bool HasOther => Other.Length > 0;
 
     public bool ShowsUnread => HasSummary && Unread;

@@ -424,7 +424,7 @@ public class SummaryLinksUiTests
         var lines = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "SummaryRowLinks" && t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 
         // A screen reader tabbing through the rows hears each summary's links with its name.
-        var rowButtons = Find<ItemsControl>(window, "SummaryList").GetVisualDescendants().OfType<Button>().Where(b => ((SummaryListItem)b.DataContext!).HasSummary).ToList();
+        var rowButtons = Find<ItemsControl>(window, "SummaryList").GetVisualDescendants().OfType<Button>().Where(b => b.IsTabStop && ((SummaryListItem)b.DataContext!).HasSummary).ToList();
         Assert.Equal(3, rowButtons.Count);
         Assert.All(rowButtons, b => Assert.Equal(((SummaryListItem)b.DataContext!).Links, AutomationProperties.GetHelpText(b)));
         Assert.All(rowButtons, b => Assert.StartsWith("关联：", AutomationProperties.GetHelpText(b), StringComparison.Ordinal));
