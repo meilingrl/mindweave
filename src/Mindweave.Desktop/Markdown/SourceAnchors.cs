@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using LiveMarkdown.Avalonia;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
+using Mindweave.Core.Branches;
 
 namespace Mindweave.Desktop.Markdown;
 
@@ -298,8 +299,37 @@ public static class SourceAnchors
     /// <inheritdoc cref="Restore(SelectionAnchor, string, Visual, IBrush)"/>
     public static IReadOnlyList<ResolvedSegment> Restore(SelectionAnchor anchor, string markdown, Visual renderer, SourceHighlightPaint paint)
     {
-        ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(paint);
+        var resolved = Resolve(anchor, markdown, renderer);
+        Paint(renderer, resolved, paint);
+        return resolved;
+    }
+
+    internal static IReadOnlyList<ResolvedSegment> LocateSource(BranchSource source, string markdown, Visual renderer, SourceHighlightPaint? highlight)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source is not { AnchorFormatVersion: FormatVersion, RenderProfile: { } profile, SourceBlock: 0 or null, AnchorJson: { } anchor } || !CompatibleProfiles.Contains(profile))
+        {
+            return [];
+        }
+
+        try
+        {
+            var stored = Deserialize(anchor);
+            return highlight is not null
+                ? Restore(stored, markdown, renderer, highlight)
+                : Resolve(stored, markdown, renderer);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Verify a stored anchor without changing the user's selection or an existing return highlight.</summary>
+    internal static IReadOnlyList<ResolvedSegment> Resolve(SelectionAnchor anchor, string markdown, Visual renderer)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(markdown);
         if (anchor.Version != FormatVersion || anchor.SourceLength < 0 || markdown.Length < anchor.SourceLength ||
             Hash(markdown[..anchor.SourceLength]) != anchor.SourceHash || anchor.Segments is not { Count: > 0 })
@@ -322,7 +352,6 @@ public static class SourceAnchors
             resolved.Add(new(block, start, length));
         }
 
-        Paint(renderer, resolved, paint);
         return resolved;
     }
 

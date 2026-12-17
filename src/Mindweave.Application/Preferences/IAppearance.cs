@@ -7,6 +7,10 @@ public interface IAppearance
 
     Task SetAsync(Appearance appearance, CancellationToken cancellationToken);
 
+    Task<AccentChoice> GetAccentAsync(CancellationToken cancellationToken);
+
+    Task SetAccentAsync(AccentChoice choice, CancellationToken cancellationToken);
+
     Task<BoldColour> GetBoldColourAsync(CancellationToken cancellationToken);
 
     Task SetBoldColourAsync(BoldColour colour, CancellationToken cancellationToken);

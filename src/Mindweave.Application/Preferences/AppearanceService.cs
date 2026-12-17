@@ -11,7 +11,7 @@ public enum Appearance
 }
 
 /// <summary>
-/// Reads and keeps the appearance choices: the theme (unknown or missing means "follow the system", the default) and the
+/// Reads and keeps the appearance choices: the theme (the default follows the system), the accent and the
 /// bold colour (D-027).
 /// </summary>
 public sealed class AppearanceService(IPreferenceStore store) : IAppearance
@@ -37,6 +37,14 @@ public sealed class AppearanceService(IPreferenceStore store) : IAppearance
         Appearance.Dark => "dark",
         _ => "system",
     };
+
+    public const string AccentKey = "accent-colour";
+
+    public async Task<AccentChoice> GetAccentAsync(CancellationToken cancellationToken) =>
+        AccentChoice.Parse(await store.GetAsync(AccentKey, cancellationToken).ConfigureAwait(false));
+
+    public Task SetAccentAsync(AccentChoice choice, CancellationToken cancellationToken) =>
+        store.SetAsync(AccentKey, choice.Format(), cancellationToken);
 
     /// <summary>The bold colour (D-027); a missing or unknown value means Brown, the default.</summary>
     public const string BoldColourKey = "bold-colour";

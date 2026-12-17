@@ -83,6 +83,7 @@
             </StackPanel>
           </Border>
         </p:SettingRow>
+        <s:AccentView DataContext="{Binding Accent}" />
         <!-- The interface language (bilingual-ui.md §7): each language by its own name; choosing switches in place. -->
         <p:SettingRow Label="{x:Static t:UiText.LanguageLabel}">
           <Border Name="LanguagePicker" Classes="segmented">

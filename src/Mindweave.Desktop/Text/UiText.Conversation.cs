@@ -15,6 +15,15 @@ public static partial class UiText
     /// <summary>The action and the page that start a root conversation (glossary: new exploration); an untitled conversation is still <see cref="NewConversation"/>.</summary>
     public static string NewExploration => T("New exploration", "新探索");
     public static string ConversationMissing => T("Conversation not found", "会话不存在");
+    public static string FocusedReading => T("Focus on reading", "专注阅读");
+    public static string FocusedReadingTip => OperatingSystem.IsMacOS()
+        ? T("Focus on reading (⌘⇧R)", "专注阅读（⌘⇧R）")
+        : T("Focus on reading (Ctrl+Shift+R)", "专注阅读（Ctrl+Shift+R）");
+    public static string ExitFocusedReading => T("Exit focus", "退出专注");
+    public static string ExitFocusedReadingTip => T("Exit focus (Esc)", "退出专注（Esc）");
+    public static string ReadingReply => T("Ask a follow-up", "继续提问");
+    public static string FoldReadingReply => T("Hide the editor and keep the draft", "收起输入框并保留草稿");
+    public static string ReadingDraft => T("Edit draft", "编辑草稿");
     public static string AskPlaceholder => T("Ask a question…", "提问…");
     public static string Send => T("Send", "发送");
     public static string Stop => T("Stop", "停止");
@@ -87,8 +96,15 @@ public static partial class UiText
     public static string CreateBranchTip => T(CreateBranch + " (" + BranchShortcut + ")", CreateBranch + "（" + BranchShortcut + "）");
     public static string ReturnToSource => T("Back to source answer", "返回来源");
     public static string ReturnToSourceHint => T("Go back to the source answer and highlight this passage", "回到来源回答，并标出这段原文");
+    public static string CloseSourcePreview => T("Close preview", "关闭预览");
+    public static string PreviewSource => T("See in context", "看上下文");
+    public static string SourceAnswer => T("Source answer", "来源回答");
+    public static string ReadingSource => T("Opening the source…", "正在读取原文…");
+    public static string SourcePreviewUnavailable => T(
+        "This passage could not be matched. Open the source answer to read it in full.",
+        "没有找到完全匹配的原句。可通过「返回来源」阅读完整回答。");
     public static string BranchFrom => T("From", "来自");
-    public static string BranchesHeading => T("Explorations branched from here", "从这里分出的探索");
+    public static string BranchesHeading => T("Branches from here", "从这里分出的探索");
 
     /// <summary>A mark in the conversation's margin for an answer with branches: "2 个分支 · 「蒸汽机车」".</summary>
     /// <param name="count">How many.</param>

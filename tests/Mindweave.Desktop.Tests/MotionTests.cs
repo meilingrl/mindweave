@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
+using Mindweave.Desktop.Views.Conversations;
 using Mindweave.Testing;
 using static Mindweave.Desktop.Tests.UiTree;
 
@@ -363,15 +364,13 @@ public class MotionTests
         Assert.Equal(running, Find<TextBox>(window, "Input").Bounds.Width);
         Assert.Equal(slot.Bounds.Width, send.Bounds.Width, 0.5);
 
-        // The toolbar's first button and an answer's copy hang left of the text edge; nothing cuts their tint or ring.
+        // The copy action hangs left. At the opposite edge, the menu and its focus ring have room too.
         await UiWait.UntilAsync(() => { window.UpdateLayout(); return window.GetVisualDescendants().OfType<Control>().Any(c => c.Name == "AnswerCopy" && c.IsEffectivelyVisible); });
         var copy = window.GetVisualDescendants().OfType<Control>().Last(c => c.Name == "AnswerCopy" && c.IsEffectivelyVisible);
-        foreach (var hanging in new Control[] { Find<Button>(window, "RenameButton"), copy })
-        {
-            var text = Find<ContentControl>(window, "PageHost").TranslatePoint(default, window)!.Value.X;
-            Assert.True(hanging.TranslatePoint(default, window)!.Value.X < text, hanging.Name);
-            AssertNotClipped(hanging, window);
-        }
+        var text = Find<ContentControl>(window, "PageHost").TranslatePoint(default, window)!.Value.X;
+        Assert.True(copy.TranslatePoint(default, window)!.Value.X < text, copy.Name);
+        AssertNotClipped(copy, window);
+        AssertNotClipped(Find<Button>(window, "ConversationActions"), window);
 
         window.Close();
     }
@@ -389,6 +388,119 @@ public class MotionTests
             var topLeft = control.TranslatePoint(default, ancestor)!.Value;
             var area = new Rect(topLeft, control.Bounds.Size);
             Assert.True(new Rect(ancestor.Bounds.Size).Contains(area), $"{control.Name} cut by {ancestor.GetType().Name} {(ancestor as Control)?.Name}");
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_active_conversation_fades_only_its_fill_and_keeps_the_text_and_check_instant()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        window.Styles.Add(Motion.LoadStyles());
+        var seed = await Scenes.SeedAsync(app);
+        await UiWait.LayoutSettledAsync(window);
+        var item = app.ShellPage.Conversations.Items.Single(i => i.Id == seed.Root);
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter == item && b.Classes.Contains("nav"));
+        var fill = button.GetVisualParent()!.GetVisualChildren().OfType<Border>().Single(b => b.Classes.Contains("conversation-fill"));
+        item.IsSelected = false;
+        UnderWay(() =>
+        {
+            item.IsSelected = true;
+            FirstFrames();
+            Assert.True(fill.IsEffectivelyVisible);
+            Assert.True(fill.Opacity < 0.9);
+            Assert.Equal(0, Background(button).A);
+            Assert.Equal(1, Presenter(button).Opacity);
+            Assert.Equal(ThemeColour("SelectedRow", window.ActualThemeVariant), Assert.IsAssignableFrom<ISolidColorBrush>(fill.Background).Color);
+            return true;
+        });
+
+        item.IsChecked = true;
+        FirstFrames();
+        Assert.Equal(ThemeColour("CheckedRow", window.ActualThemeVariant), Background(button));
+        Assert.False(fill.IsEffectivelyVisible);
+        item.IsSelected = false;
+        item.IsChecked = false;
+        item.IsSelected = true;
+        FirstFrames();
+        Assert.Equal(1, fill.Opacity);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Hovering_a_note_fades_only_its_solid_underline_and_withdraws_it_immediately()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1560, 820);
+        window.Styles.Add(Motion.LoadStyles());
+        var seed = await Scenes.SeedAsync(app, anchored: true);
+        await Scenes.OpenConversationAsync(app, window, seed.Root);
+        var layout = CurrentView(window).GetVisualDescendants().OfType<BranchLayout>().Single(l => l.InMargin);
+        var note = layout.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is BranchEntry && b.IsEffectivelyVisible);
+        var icon = note.GetVisualDescendants().OfType<PathIcon>().Single(i => i.Classes.Contains("entry-icon"));
+        var marks = AdornerLayer.GetAdorner(layout)!;
+        var strong = Find<Control>(marks, "BranchEmphasis");
+        Assert.False(strong.IsVisible);
+        var point = note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value;
+        UnderWay(() =>
+        {
+            window.MouseMove(point);
+            FirstFrames();
+            Assert.True(strong.IsEffectivelyVisible);
+            Assert.InRange(strong.Opacity, 0, 0.9);
+            Assert.Equal(1, marks.Opacity);
+            Assert.Equal(1, note.Opacity);
+            Assert.Contains(icon.Transitions!, t => t is TransformOperationsTransition);
+            return true;
+        });
+        window.MouseMove(new Point(10, 10));
+        FirstFrames();
+        Assert.False(strong.IsEffectivelyVisible);
+        Assert.False(marks.IsHitTestVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Returning_with_reduced_motion_finishes_active_fades_and_colour_changes_and_disables_future_ones()
+    {
+        var application = Assert.IsType<App>(Avalonia.Application.Current);
+        var note = new Border { Width = 100, Height = 50, IsVisible = false };
+        Motion.SetAppear(note, AppearMotion.Fade);
+        var window = new Window { Width = 300, Height = 200, Content = new Panel { Children = { note } } };
+        using var applier = new Services.AvaloniaThemeApplier();
+        var wine = new Application.Preferences.AccentChoice(Application.Preferences.AccentColour.Wine);
+        var target = Themes.AccentPalette.Create(wine, ThemeVariant.Light, null)["AccentBrush"];
+        window.Show();
+        try
+        {
+            application.SetMotionEnabled(true);
+            application.SetMotionEnabled(true);
+            Assert.Single(application.Styles.OfType<StyleInclude>(), style => style.Source == Motion.StylesUri);
+            Motion.DurationScale = 100;
+            note.IsVisible = true;
+            applier.ApplyAccent(wine, animate: true);
+            FirstFrames();
+            Assert.True(note.Opacity < 0.9);
+            Assert.NotEqual(target, ThemeColour("AccentBrush", ThemeVariant.Light));
+            application.SetMotionEnabled(false);
+            FirstFrames();
+            Assert.Equal(1, note.Opacity);
+            Assert.Equal(target, ThemeColour("AccentBrush", ThemeVariant.Light));
+            Assert.DoesNotContain(application.Styles.OfType<StyleInclude>(), style => style.Source == Motion.StylesUri);
+
+            note.IsVisible = false;
+            note.IsVisible = true;
+            applier.ApplyAccent(Application.Preferences.AccentChoice.Default, animate: true);
+            FirstFrames();
+            Assert.Equal(1, note.Opacity);
+            Assert.Equal(ThemeColour("AccentBlueSample", ThemeVariant.Light), ThemeColour("AccentBrush", ThemeVariant.Light));
+        }
+        finally
+        {
+            Motion.DurationScale = 1;
+            application.SetMotionEnabled(false);
+            applier.ApplyAccent(Application.Preferences.AccentChoice.Default);
+            window.Close();
         }
     }
 

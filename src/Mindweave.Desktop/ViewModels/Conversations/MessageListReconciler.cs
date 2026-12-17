@@ -109,7 +109,8 @@ internal static class MessageListReconciler
                     b.Quote ?? continuations?.GetValueOrDefault(b.Child) ?? UiText.NewConversation,
                     archivedBranches.Contains(b.Child),
                     b.IsContinuation,
-                    BranchRecap.Of(recaps?.GetValueOrDefault(b.Child))))
+                    BranchRecap.Of(recaps?.GetValueOrDefault(b.Child)),
+                    b))
                 .ToList();
             if (!entries.SequenceEqual(item.Branches))
             {

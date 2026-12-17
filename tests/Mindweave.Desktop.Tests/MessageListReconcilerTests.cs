@@ -79,13 +79,13 @@ public class MessageListReconcilerTests
         MessageListReconciler.Reconcile(items, content, [open, archived], new HashSet<ConversationId> { archived.Child }, false, Create);
 
         Assert.Empty(items[0].Branches);
-        Assert.Equal([new BranchEntry(open.Child, "甲"), new BranchEntry(archived.Child, "乙", Archived: true)], items[1].Branches);
+        Assert.Equal([new BranchEntry(open.Child, "甲", Source: open), new BranchEntry(archived.Child, "乙", Archived: true, Source: archived)], items[1].Branches);
 
         // Unchanged entries are left alone; a branch gone is dropped.
         var entries = items[1].Branches;
         MessageListReconciler.Reconcile(items, content, [open], new HashSet<ConversationId>(), false, Create);
         Assert.Same(entries, items[1].Branches);
-        Assert.Equal([new BranchEntry(open.Child, "甲")], items[1].Branches);
+        Assert.Equal([new BranchEntry(open.Child, "甲", Source: open)], items[1].Branches);
     }
 
     /// <summary>

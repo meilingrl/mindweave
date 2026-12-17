@@ -248,7 +248,7 @@ public class RowMenuUiTests
         var siblingPage = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
         await siblingPage.Loaded;
         window.UpdateLayout();
-        var button = Find<Button>(CurrentView(window), "ContinueInBranchButton");
+        var button = Find<Button>(window, "ContinueInBranchButton");
         Assert.True(button.IsEffectivelyVisible);
         Assert.Equal(UiText.ContinueInBranchTip, ToolTip.GetTip(button));
         UiInput.Click(window, button);

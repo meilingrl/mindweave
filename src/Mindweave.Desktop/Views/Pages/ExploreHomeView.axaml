@@ -1,25 +1,61 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Mindweave.Desktop.ViewModels.Pages"
+             xmlns:v="using:Mindweave.Desktop.Views.Pages"
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Pages.ExploreHomeView"
              x:DataType="vm:ExploreHomeViewModel">
   <UserControl.Styles>
     <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
+    <Style Selector="Button#StartConversation">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button#StartConversation.recent">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
   </UserControl.Styles>
-  <!-- The workspace's starting point: a quiet mark and the page's one primary action; the button says what to do. -->
-  <Grid RowDefinitions="2*,Auto,3*">
-    <StackPanel Grid.Row="1" Spacing="18" HorizontalAlignment="Center">
-      <Border Classes="home-mark" HorizontalAlignment="Center">
+  <ScrollViewer Classes="autohide" HorizontalScrollBarVisibility="Disabled">
+    <Grid MaxWidth="608" Margin="14,20" RowDefinitions="Auto,Auto,Auto" RowSpacing="18" VerticalAlignment="Center">
+      <Border Grid.Row="0" Classes="home-mark" HorizontalAlignment="Center" IsVisible="{Binding !HasRecent}">
         <PathIcon Data="{StaticResource IconExploreLarge}" />
       </Border>
-      <Button Name="StartConversation" Classes="primary" Command="{Binding NewConversationCommand}" HorizontalAlignment="Center"
-              Padding="18,8" AutomationProperties.Name="{x:Static t:UiText.NewExploration}">
-        <StackPanel Orientation="Horizontal" Spacing="7">
-          <PathIcon Width="12" Height="12" Data="{StaticResource IconPlus}" />
-          <TextBlock Text="{x:Static t:UiText.NewExploration}" VerticalAlignment="Center" />
-        </StackPanel>
-      </Button>
-    </StackPanel>
-  </Grid>
+      <!-- A new workspace keeps one place to begin. Returning readers get a short index of the same workspace. -->
+      <Panel Grid.Row="1" Margin="12,0">
+        <TextBlock Text="{x:Static t:UiText.RecentExplorations}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Foreground="{DynamicResource PrimaryText}" IsVisible="{Binding HasRecent}" />
+        <Button Name="StartConversation" Classes="primary" Classes.recent="{Binding HasRecent}" Command="{Binding NewConversationCommand}"
+                Padding="16,8" AutomationProperties.Name="{x:Static t:UiText.NewExploration}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <PathIcon Width="12" Height="12" Data="{StaticResource IconPlus}" />
+            <TextBlock Text="{x:Static t:UiText.NewExploration}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Panel>
+      <ItemsControl Grid.Row="2" Name="RecentExplorations" ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}"
+                    AutomationProperties.Name="{x:Static t:UiText.RecentExplorations}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RecentExploration">
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}" Padding="0,3">
+              <Button Name="ResumeConversation" Classes="entry" Padding="12" MinHeight="62"
+                      AutomationProperties.Name="{Binding Label}" CommandParameter="{Binding Id}"
+                      Command="{Binding $parent[v:ExploreHomeView].((vm:ExploreHomeViewModel)DataContext).ResumeCommand}">
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Right" Classes="entry-chevron" Data="{StaticResource IconChevron}" />
+                  <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Time}" ToolTip.Tip="{Binding Updated}"
+                             VerticalAlignment="Center" Margin="16,0,4,0" />
+                  <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding Title}" FontWeight="Medium" FontSize="16" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding Context, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <PathIcon Width="12" Height="12" Foreground="{DynamicResource NavIcon}" Data="{StaticResource IconBranch}" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Context}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
+  </ScrollViewer>
 </UserControl>

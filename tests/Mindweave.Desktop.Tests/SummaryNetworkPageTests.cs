@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +34,7 @@ public class SummaryNetworkPageTests
     /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
     /// repeat the light one; a canvas colour missing or not a brush in either theme is caught by
     /// <see cref="SummaryNetworkCanvasTests.Every_canvas_colour_is_defined_as_a_brush_in_both_themes"/>, any other key by
-    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_the_network_switches_ink_and_paper_together"/>.
     /// </summary>
     public static TheoryData<string> Themes =>
         string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };
@@ -77,6 +79,101 @@ public class SummaryNetworkPageTests
         window.UpdateLayout();
         Assert.False(network.IsTimeline);
         Assert.DoesNotContain(network.Edges, e => e.Curved);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_list_is_a_peer_of_the_two_canvas_views_and_returning_keeps_the_viewport()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        var view = PageView(window);
+        network.Select(network.DotOf(seed.Nodes[seed.Gauge]));
+        await UiWait.LayoutSettledAsync(window);
+        var timeline = Find<RadioButton>(view, "TimelineViewButton");
+        var spatial = Find<RadioButton>(view, "SpatialViewButton");
+        var list = Find<RadioButton>(view, "ListViewToggle");
+        var fit = Find<Button>(view, "ShowAllButton");
+        var zoom = Find<Button>(view, "ZoomInButton");
+        UiInput.Click(window, timeline);
+        window.UpdateLayout();
+        var before = CanvasOf(window).Current;
+        UiInput.Click(window, zoom);
+        var changed = CanvasOf(window).Current;
+        Assert.True(changed.Zoom > before.Zoom);
+        UiInput.Click(window, list);
+        window.UpdateLayout();
+        Assert.True(network.IsListView);
+        Assert.True(list.IsChecked);
+        Assert.False(timeline.IsChecked);
+        Assert.False(spatial.IsChecked);
+        Assert.False(fit.IsEffectivelyVisible);
+        Assert.False(zoom.IsEffectivelyVisible);
+
+        UiInput.Click(window, timeline);
+        window.UpdateLayout();
+        Assert.True(timeline.IsChecked);
+        Assert.False(network.IsListView);
+        Assert.Equal(changed, CanvasOf(window).Current);
+        Assert.True(fit.IsEffectivelyVisible);
+        Assert.Equal(seed.Gauge, network.Selected?.Conversation);
+
+        UiInput.Click(window, list);
+        UiInput.Click(window, spatial);
+        window.UpdateLayout();
+        Assert.False(network.IsListView);
+        Assert.False(network.IsTimeline);
+        Assert.True(spatial.IsChecked);
+        Assert.False(list.IsChecked);
+        UiInput.Click(window, fit);
+        Assert.NotNull(CanvasOf(window).PaintNodes().Single(p => p.Node.Id == seed.Gauge).Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_dated_list_can_reveal_a_title_on_the_last_canvas_without_opening_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1100, 720);
+        var seed = await Scenes.SeedAsync(app, summaries: true);
+        var network = await SummaryNetworkScenario.OpenSummaryNetworkAsync(app, window);
+        var view = PageView(window);
+        await UiWait.LayoutSettledAsync(window);
+        UiInput.Click(window, Find<RadioButton>(view, "TimelineViewButton"));
+        var before = CanvasOf(window).Current.Zoom;
+        UiInput.Click(window, Find<RadioButton>(view, "ListViewToggle"));
+        await UiWait.LayoutSettledAsync(window);
+        Assert.False(Find<Grid>(view, "DetailsArea").IsEffectivelyVisible);
+        Assert.False(Find<Button>(view, "ExpandDetailsButton").IsEffectivelyVisible);
+        var list = Find<ItemsControl>(view, "SummaryList");
+        var days = list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "Day" && t.IsEffectivelyVisible);
+        Assert.Equal(network.Nodes.Select(n => n.CreatedAt.LocalDateTime.Date).Distinct().Count(), days.Count());
+        var button = list.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "ShowOnCanvasButton" && Equals(b.CommandParameter, seed.Gauge));
+        UiInput.Click(window, button);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Same(network, app.Workbench.CurrentPage);
+        Assert.False(network.IsListView);
+        Assert.True(network.IsTimeline);
+        Assert.True(Find<Grid>(view, "DetailsArea").IsEffectivelyVisible);
+        Assert.Equal(seed.Gauge, network.Selected?.Conversation);
+        var node = network.Nodes.Single(n => n.Id == seed.Gauge);
+        Assert.Equal(new Viewport(node.X, node.Y, before), CanvasOf(window).Current);
+
+        // One Tab stop per row. Right reveals it on the canvas, Enter still opens its text.
+        UiInput.Click(window, Find<RadioButton>(view, "ListViewToggle"));
+        await UiWait.LayoutSettledAsync(window);
+        var title = list.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("list-name") && Equals(b.CommandParameter, seed.Root));
+        Assert.True(title.Focus(NavigationMethod.Tab));
+        window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.False(network.IsListView);
+        Assert.Equal(seed.Root, network.Selected?.Conversation);
+        Assert.True(CanvasOf(window).IsFocused);
         window.Close();
     }
 

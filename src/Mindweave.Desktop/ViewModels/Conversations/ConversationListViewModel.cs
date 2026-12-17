@@ -595,6 +595,7 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
             RevealOpened();
             UpdateSelection();
             UpdateMarks();
+            UpdateHome();
         }
     }
 
@@ -667,6 +668,17 @@ public sealed partial class ConversationListViewModel : ViewModelBase, IDisposab
         RevealOpened();
         UpdateMarks();
         UpdateSelection();
+        UpdateHome();
+    }
+
+    private void UpdateHome()
+    {
+        if (_workbench.CurrentPage is Pages.ExploreHomeViewModel home)
+        {
+            // Workspace changes and list loads can finish in either order. Never offer the previous workspace's rows.
+            var ready = home.Workspace.Id == _foldsOf && _workbench.CurrentWorkspace?.Id == home.Workspace.Id;
+            home.ShowRecent(ready ? _tree.Rows : []);
+        }
     }
 
     /// <summary>Every row's marker from what is running now, its last answer's stored state and the unread marks.</summary>

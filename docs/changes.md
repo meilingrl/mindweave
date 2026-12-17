@@ -21,6 +21,20 @@ The second number rises when a capability is finished and on by default, and the
 
 The nine merges after 0.5.0, on 2026-11-22 and 2026-11-23, are 0.5.1 to 0.5.9 in order. They keep their dated entries below.
 
+## 1.0.3 · 2026-12-17
+
+- Added focused reading in conversations. Following a branch keeps the layout, and folding the editor keeps the draft
+- Added margin links beside the passages that started a branch and a source preview inside a branch. Narrow windows keep branch links below the answer
+- Added a comparison of the current summary and its candidate. Readers can inspect title and text changes without adopting the candidate or changing their reading position
+- Added an accent colour for all workspaces, with four presets, the system accent and a custom colour picker with light and dark previews
+- Added up to five recently updated topics to the workspace start page
+- Changed the list in the summary network to group conversations by date. Each title can reveal its dot on the last canvas the reader used
+- Changed the conversation toolbar to group Rename, Archive and Delete under More conversation actions. The sidebar highlights the open conversation
+- Changed the light and dark reading surfaces and the input area. The interface follows the desktop preference for reduced motion on macOS and Windows
+- Changed the [user guide](user-guide.md) to cover the new controls and shortcuts
+- Try: in a conversation, press ⌘⇧R on macOS or Ctrl+Shift+R on Windows, follow a branch created from a passage, choose See in context and press Esc twice. Try a custom colour in Settings › Appearance and choose Compare on a summary with a candidate
+- Not verified: the new controls on physical Windows hardware, changes to the operating system's accessibility setting during a session, and live model services for this update
+
 ## 1.0.2 · 2026-12-14
 
 - Documents: STATUS.md names the daily build e4f1ece (1.0.1), published by you on 2026-12-14 after a trial on a copy, schema v32 with no data upgrade, and its backup

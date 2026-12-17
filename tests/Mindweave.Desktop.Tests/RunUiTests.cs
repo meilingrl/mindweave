@@ -32,7 +32,7 @@ public class RunUiTests
     /// <summary>
     /// Light always; dark only when screenshots are asked for. No assertion here reads a colour, so a dark row would only
     /// repeat the light one; a key missing in one theme is caught by
-    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_dark_is_the_network_sample_palette"/>.
+    /// <see cref="ThemeTests.Light_and_dark_define_the_same_keys_and_the_network_switches_ink_and_paper_together"/>.
     /// </summary>
     public static TheoryData<string> Themes =>
         string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MINDWEAVE_SCREENSHOT_DIR")) ? new() { "Light" } : new() { "Light", "Dark" };

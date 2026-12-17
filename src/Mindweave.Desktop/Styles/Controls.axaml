@@ -21,6 +21,7 @@
   </Style>
   <!-- Shared control classes: text levels, links and list names, navigation rows, the three button levels, notices, badges, disabled states, breadcrumbs, auto-hiding scroll bars and destructive menu entries. -->
   <Style Selector="TextBlock.h1">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="FontSize" Value="22" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
@@ -71,11 +72,14 @@
   <Style Selector="Button.nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
   </Style>
+  <!-- Keep the filled row for the open conversation. Its section still has a stronger label and icon. -->
   <Style Selector="Button.nav.selected">
-    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="Button.nav.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.nav.selected:not(.section)">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+  </Style>
+  <Style Selector="Button.nav.selected:not(.section):pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
   </Style>
   <Style Selector="Button.nav PathIcon.nav-icon">
@@ -359,6 +363,15 @@
     </Setter>
   </Style>
   <!-- Text fields and drop-downs take the controls' corner everywhere (Fluent's own is 3 px); areas may refine it. -->
+  <!-- A text selection is independent of the amber passage marked on return from a branch. -->
+  <Style Selector=":is(SelectableTextBlock)">
+    <Setter Property="SelectionBrush" Value="{DynamicResource ReadingSelection}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource ReadingSelectionText}" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="SelectionBrush" Value="{DynamicResource ReadingSelection}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource ReadingSelectionText}" />
+  </Style>
   <Style Selector="TextBox, ComboBox">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>

@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:q="using:Mindweave.Desktop.Views.Quotes"
+             xmlns:q="using:Mindweave.Desktop.Views.Quotes"
              xmlns:vm="using:Mindweave.Desktop.ViewModels.Conversations"
              xmlns:t="using:Mindweave.Desktop.Text"
              xmlns:rt="using:Mindweave.Core.Runs"
@@ -8,6 +8,27 @@
              xmlns:c="using:Mindweave.Desktop.Views.Conversations"
              x:Class="Mindweave.Desktop.Views.Conversations.ComposerView"
              x:DataType="vm:Composer">
+  <UserControl.Styles>
+    <!-- Keep one text editor alive through every resize, including its caret, selection and IME composition.
+         Row zero has no height on a wide conversation. The first question always gets the full writing line. -->
+    <Style Selector="Grid#ComposerLine > TextBox#Input">
+      <Setter Property="Grid.Column" Value="3" />
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="MaxHeight" Value="220" />
+    </Style>
+    <Style Selector="Grid#ComposerLine.narrow > TextBox#Input, c|ComposerView.first-question Grid#ComposerLine > TextBox#Input">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="6" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Grid#ComposerLine.narrow > TextBox#Input">
+      <Setter Property="MaxHeight" Value="136" />
+    </Style>
+    <Style Selector="c|ComposerView.first-question Grid#ComposerLine > TextBox#Input">
+      <Setter Property="Padding" Value="10,10,10,12" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="8">
     <!-- Why the last send was refused (or why sending is paused, on a page without its own notice). -->
     <Border Name="NoticePanel" Classes="notice warning" HorizontalAlignment="Left" IsVisible="{Binding ShowNotice}">
@@ -82,93 +103,95 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <!-- "+": files, and images when the model can see them (greyed out with the reason otherwise). -->
-        <Button Name="AttachButton" DockPanel.Dock="Left" Classes="attach" VerticalAlignment="Bottom" Margin="0,0,4,1"
-                IsVisible="{Binding CanAttach}" ToolTip.Tip="{x:Static t:UiText.AttachMenu}" AutomationProperties.Name="{x:Static t:UiText.AttachMenu}">
-          <PathIcon Data="{StaticResource IconPlus}" />
-          <Button.Flyout>
-            <MenuFlyout Placement="TopEdgeAlignedLeft">
-              <MenuItem Name="AttachFileItem" Header="{x:Static t:UiText.AttachFile}">
-                <MenuItem.Icon>
-                  <PathIcon Data="{StaticResource IconAttachmentFile}" Width="13" Height="13" />
-                </MenuItem.Icon>
-              </MenuItem>
-              <MenuItem Name="AttachImageItem" Header="{x:Static t:UiText.AttachImage}" IsEnabled="{Binding CanAttachImages}"
-                        ToolTip.Tip="{Binding ImageUnavailableReason}" ToolTip.ShowOnDisabled="True">
-                <MenuItem.Icon>
-                  <PathIcon Data="{StaticResource IconAttachmentImage}" Width="13" Height="13" />
-                </MenuItem.Icon>
-              </MenuItem>
-              <MenuItem Name="ImageReasonItem" Header="{Binding ImageUnavailableReason}" IsEnabled="False" FontSize="12"
-                        IsVisible="{Binding !CanAttachImages}" />
-            </MenuFlyout>
-          </Button.Flyout>
-        </Button>
-        <!-- The web search switch (requirements §10.4.5): only the globe, its colour telling 关 (muted), 自动 (normal) and 开
-             (accent on a soft accent ground); the tooltip and accessible name say the state in words, or why it is greyed out. -->
-        <Button Name="WebSearchSwitchButton" DockPanel.Dock="Left" Classes="attach web-search" VerticalAlignment="Bottom" Margin="0,0,4,1"
-                DataContext="{Binding WebSearch}" x:DataType="vm:WebSearchSwitch" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-                IsEnabled="{Binding IsAvailable, FallbackValue=False}" Classes.on="{Binding IsOn}" Classes.off="{Binding ShowsOff}"
-                ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tip}">
-          <PathIcon Data="{StaticResource IconGlobe}" />
-          <Button.Flyout>
-            <MenuFlyout Placement="TopEdgeAlignedLeft">
-              <MenuItem Name="WebSearchAutoItem" Header="{x:Static t:UiText.WebSearchAuto}" Command="{Binding ChooseCommand}"
-                        CommandParameter="{x:Static rt:WebSearchMode.Auto}" ToolTip.Tip="{x:Static t:UiText.WebSearchAutoTip}" />
-              <MenuItem Name="WebSearchOnItem" Header="{x:Static t:UiText.WebSearchOn}" Command="{Binding ChooseCommand}"
-                        CommandParameter="{x:Static rt:WebSearchMode.On}" ToolTip.Tip="{x:Static t:UiText.WebSearchOnTip}" />
-              <MenuItem Name="WebSearchOffItem" Header="{x:Static t:UiText.WebSearchOff}" Command="{Binding ChooseCommand}"
-                        CommandParameter="{x:Static rt:WebSearchMode.Off}" />
-            </MenuFlyout>
-          </Button.Flyout>
-        </Button>
-        <!-- The current model (requirements §10.11.2): its name in a quiet pill; the menu lists the saved models by connection,
-             and choosing one makes it the current model for every new question. The tooltip says where the question goes. -->
-        <Button Name="ModelPickerButton" DockPanel.Dock="Left" Classes="attach model-picker" VerticalAlignment="Bottom" Margin="0,0,4,1"
-                DataContext="{Binding ModelPicker}" x:DataType="vm:ModelPicker" IsVisible="{Binding HasModels, FallbackValue=False}"
-                ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Tip}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <TextBlock Name="ModelPickerName" Classes="model-name" Text="{Binding CurrentName}" />
-            <PathIcon Data="{StaticResource IconChevronDown}" VerticalAlignment="Center" />
-          </StackPanel>
-          <Button.Flyout>
-            <!-- Filled from the picker's entries each time it opens (ComposerView.axaml.cs). -->
-            <MenuFlyout Placement="TopEdgeAlignedLeft" />
-          </Button.Flyout>
-        </Button>
-        <!-- Send is the page's one primary button; while an answer runs, stop takes its place. The slot keeps send's
-             width while stop shows (an unseen copy of its label holds it), so the input does not widen and rewrap when
-             an answer starts or ends (2026-11-10). -->
-        <Panel Name="SendSlot" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="8,0,0,0">
-          <TextBlock Name="SendWidthHolder" Text="{x:Static t:UiText.Send}" FontWeight="SemiBold" Margin="14,0" Opacity="0"
-                     IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
-          <Button Name="SendButton" Classes="primary" Content="{x:Static t:UiText.Send}" Command="{Binding SendCommand}"
-                  IsVisible="{Binding !IsAnswerRunning}" MinHeight="34" />
-          <!-- Stop is the familiar round button with a square, no label (S7 round 3); its name and tooltip say 停止. -->
-          <Button Name="StopButton" Classes="secondary stop" HorizontalAlignment="Right" Command="{Binding StopCommand}" IsVisible="{Binding IsAnswerRunning}"
-                  ToolTip.Tip="{x:Static t:UiText.Stop}" AutomationProperties.Name="{x:Static t:UiText.Stop}">
-            <PathIcon Data="{StaticResource IconStop}" />
+        <Grid Name="ComposerLine" views:Narrow.Below="600" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+          <!-- "+": files, and images when the model can see them (greyed out with the reason otherwise). -->
+          <Button Name="AttachButton" Grid.Row="1" Grid.Column="0" Classes="attach" VerticalAlignment="Bottom" Margin="0,0,4,1"
+                  IsVisible="{Binding CanAttach}" ToolTip.Tip="{x:Static t:UiText.AttachMenu}" AutomationProperties.Name="{x:Static t:UiText.AttachMenu}">
+            <PathIcon Data="{StaticResource IconPlus}" />
+            <Button.Flyout>
+              <MenuFlyout Placement="TopEdgeAlignedLeft">
+                <MenuItem Name="AttachFileItem" Header="{x:Static t:UiText.AttachFile}">
+                  <MenuItem.Icon>
+                    <PathIcon Data="{StaticResource IconAttachmentFile}" Width="13" Height="13" />
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Name="AttachImageItem" Header="{x:Static t:UiText.AttachImage}" IsEnabled="{Binding CanAttachImages}"
+                          ToolTip.Tip="{Binding ImageUnavailableReason}" ToolTip.ShowOnDisabled="True">
+                  <MenuItem.Icon>
+                    <PathIcon Data="{StaticResource IconAttachmentImage}" Width="13" Height="13" />
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Name="ImageReasonItem" Header="{Binding ImageUnavailableReason}" IsEnabled="False" FontSize="12"
+                          IsVisible="{Binding !CanAttachImages}" />
+              </MenuFlyout>
+            </Button.Flyout>
           </Button>
-        </Panel>
-        <!-- The context ring (2026-11-17; three levels, 2026-11-23): how full the model's context is at a glance, the figures on
-             hover, what they are made of on a press. -->
-        <Button Name="ContextRingButton" Classes="attach context" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="4,0,-4,1" IsVisible="{Binding ShowsContextRing}"
-                ToolTip.Tip="{Binding ContextUsageTip}" ToolTip.Placement="Top" AutomationProperties.Name="{Binding ContextUsageName}">
-          <c:ContextRing Name="ContextRing" Width="18" Height="18" Usage="{Binding ContextUsage}" />
-          <Button.Flyout>
-            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="context-usage">
-              <c:ContextUsageView Name="ContextUsageView" DataContext="{Binding ContextUsageDetails}" />
-            </Flyout>
-          </Button.Flyout>
-        </Button>
-        <!-- On 新探索 the first recommended question shows in the empty input as a dim placeholder (requirements §10.3.1):
-             Tab puts it in once, typing hides it; elsewhere nothing is offered and this is a plain text box. -->
-        <views:GhostTextBox Name="Input" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="34"
-                            VerticalContentAlignment="Center" PlaceholderText="{Binding Placeholder}"
-                            Suggestions="{Binding GhostSuggestions}" OffersOnlyWhenEmpty="True"
-                            OfferHelpFormat="{x:Static t:UiText.RecommendedQuestionHelpFormat}"
-                            GhostForeground="{DynamicResource SuggestionGhostText}" KeyHintBorderBrush="{DynamicResource OutlineBrush}"
-                            AutomationProperties.Name="{x:Static t:UiText.AskAccessibleName}" />
+          <!-- The web search switch (requirements §10.4.5): only the globe, its colour telling 关 (muted), 自动 (normal) and 开
+               (accent on a soft accent ground); the tooltip and accessible name say the state in words, or why it is greyed out. -->
+          <Button Name="WebSearchSwitchButton" Grid.Row="1" Grid.Column="1" Classes="attach web-search" VerticalAlignment="Bottom" Margin="0,0,4,1"
+                  DataContext="{Binding WebSearch}" x:DataType="vm:WebSearchSwitch" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  IsEnabled="{Binding IsAvailable, FallbackValue=False}" Classes.on="{Binding IsOn}" Classes.off="{Binding ShowsOff}"
+                  ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Tip}">
+            <PathIcon Data="{StaticResource IconGlobe}" />
+            <Button.Flyout>
+              <MenuFlyout Placement="TopEdgeAlignedLeft">
+                <MenuItem Name="WebSearchAutoItem" Header="{x:Static t:UiText.WebSearchAuto}" Command="{Binding ChooseCommand}"
+                          CommandParameter="{x:Static rt:WebSearchMode.Auto}" ToolTip.Tip="{x:Static t:UiText.WebSearchAutoTip}" />
+                <MenuItem Name="WebSearchOnItem" Header="{x:Static t:UiText.WebSearchOn}" Command="{Binding ChooseCommand}"
+                          CommandParameter="{x:Static rt:WebSearchMode.On}" ToolTip.Tip="{x:Static t:UiText.WebSearchOnTip}" />
+                <MenuItem Name="WebSearchOffItem" Header="{x:Static t:UiText.WebSearchOff}" Command="{Binding ChooseCommand}"
+                          CommandParameter="{x:Static rt:WebSearchMode.Off}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <!-- The current model (requirements §10.11.2): its name in a quiet pill; the menu lists the saved models by connection,
+               and choosing one makes it the current model for every new question. The tooltip says where the question goes. -->
+          <Button Name="ModelPickerButton" Grid.Row="1" Grid.Column="2" Classes="attach model-picker" VerticalAlignment="Bottom" Margin="0,0,4,1"
+                  DataContext="{Binding ModelPicker}" x:DataType="vm:ModelPicker" IsVisible="{Binding HasModels, FallbackValue=False}"
+                  ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Tip}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronDown}" VerticalAlignment="Center" Margin="4,0,0,0" />
+              <TextBlock Name="ModelPickerName" Classes="model-name" Text="{Binding CurrentName}" />
+            </DockPanel>
+            <Button.Flyout>
+              <!-- Filled from the picker's entries each time it opens (ComposerView.axaml.cs). -->
+              <MenuFlyout Placement="TopEdgeAlignedLeft" />
+            </Button.Flyout>
+          </Button>
+          <!-- Send is the page's one primary button; while an answer runs, stop takes its place. The slot keeps send's
+               width while stop shows (an unseen copy of its label holds it), so the input does not widen and rewrap when
+               an answer starts or ends (2026-11-10). -->
+          <Panel Name="SendSlot" Grid.Row="1" Grid.Column="5" VerticalAlignment="Bottom" Margin="8,0,0,0">
+            <TextBlock Name="SendWidthHolder" Text="{x:Static t:UiText.Send}" FontWeight="SemiBold" Margin="14,0" Opacity="0"
+                       IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+            <Button Name="SendButton" Classes="primary" Content="{x:Static t:UiText.Send}" Command="{Binding SendCommand}"
+                    IsVisible="{Binding !IsAnswerRunning}" MinHeight="34" />
+            <!-- Stop is the familiar round button with a square, no label (S7 round 3); its name and tooltip say 停止. -->
+            <Button Name="StopButton" Classes="secondary stop" HorizontalAlignment="Right" Command="{Binding StopCommand}" IsVisible="{Binding IsAnswerRunning}"
+                    ToolTip.Tip="{x:Static t:UiText.Stop}" AutomationProperties.Name="{x:Static t:UiText.Stop}">
+              <PathIcon Data="{StaticResource IconStop}" />
+            </Button>
+          </Panel>
+          <!-- The context ring (2026-11-17; three levels, 2026-11-23): how full the model's context is at a glance, the figures on
+               hover, what they are made of on a press. -->
+          <Button Name="ContextRingButton" Classes="attach context" Grid.Row="1" Grid.Column="4" VerticalAlignment="Bottom" Margin="4,0,-4,1" IsVisible="{Binding ShowsContextRing}"
+                  ToolTip.Tip="{Binding ContextUsageTip}" ToolTip.Placement="Top" AutomationProperties.Name="{Binding ContextUsageName}">
+            <c:ContextRing Name="ContextRing" Width="18" Height="18" Usage="{Binding ContextUsage}" />
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="context-usage">
+                <c:ContextUsageView Name="ContextUsageView" DataContext="{Binding ContextUsageDetails}" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <!-- On 新探索 the first recommended question shows in the empty input as a dim placeholder (requirements §10.3.1):
+               Tab puts it in once, typing hides it; elsewhere nothing is offered and this is a plain text box. -->
+          <views:GhostTextBox Name="Input" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="34"
+                              VerticalContentAlignment="Center" PlaceholderText="{Binding Placeholder}"
+                              Suggestions="{Binding GhostSuggestions}" OffersOnlyWhenEmpty="True"
+                              OfferHelpFormat="{x:Static t:UiText.RecommendedQuestionHelpFormat}"
+                              GhostForeground="{DynamicResource SuggestionGhostText}" KeyHintBorderBrush="{DynamicResource OutlineBrush}"
+                              AutomationProperties.Name="{x:Static t:UiText.AskAccessibleName}" />
+        </Grid>
       </DockPanel>
     </Border>
   </StackPanel>

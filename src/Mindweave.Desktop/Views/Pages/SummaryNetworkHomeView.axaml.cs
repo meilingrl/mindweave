@@ -106,6 +106,18 @@ public sealed partial class SummaryNetworkHomeView : UserControl
 
     private SummaryNetworkHomeViewModel? Page => DataContext as SummaryNetworkHomeViewModel;
 
+    // One Tab stop per list row. Enter opens the text and Right reveals the node on its last canvas.
+    private void OnListTitleKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Right, KeyModifiers: KeyModifiers.None } &&
+            sender is Button { DataContext: SummaryListItem item } && Page is { IsListView: true } page)
+        {
+            e.Handled = true;
+            page.ShowOnCanvasCommand.Execute(item.Node);
+            Canvas.Focus(NavigationMethod.Directional);
+        }
+    }
+
     private void ClearPickLineLater() => Dispatcher.UIThread.Post(ClearPickLine, DispatcherPriority.Loaded);
 
     /// <summary>While "关联到…" waits for a click, no dot stays hidden under its line: the picture moves down just enough.</summary>

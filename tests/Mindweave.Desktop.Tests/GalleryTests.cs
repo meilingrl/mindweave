@@ -127,7 +127,7 @@ public partial class GalleryTests
     {
         await using var scene = Scene.Create("g04");
         var window = scene.App.ShowWindow(1100, 720, Theme);
-        var seed = await SeedAsync(scene.App);
+        var seed = await SeedAsync(scene.App, anchored: true);
         var page = await OpenConversationAsync(scene.App, window, seed.Root);
         Assert.Equal(3, page.Messages[1].Branches.Count);
         Assert.True(page.Messages[1].CanRetry);
@@ -136,6 +136,12 @@ public partial class GalleryTests
         Scroller(window).ScrollToEnd();
         await SettleAsync(window);
         Capture(window, "g04-conversation");
+
+        window.Width = 1520;
+        window.Height = 820;
+        await SettleAsync(window);
+        Assert.Contains(window.GetVisualDescendants().OfType<BranchLayout>(), panel => panel.InMargin);
+        Capture(window, "g04d-conversation-margin");
         window.Close();
     }
 
@@ -184,11 +190,15 @@ public partial class GalleryTests
     {
         await using var scene = Scene.Create("g05");
         var window = scene.App.ShowWindow(1100, 720, Theme);
-        var seed = await SeedAsync(scene.App);
+        var seed = await SeedAsync(scene.App, anchored: true);
         var page = await OpenConversationAsync(scene.App, window, seed.Cable);
         Assert.Equal(2, page.Lineage.Count);
         Assert.NotNull(page.SourceQuote);
         Capture(window, "g05-branch-page");
+        UiInput.Click(window, Find<Button>(window, "PreviewSource"));
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<Markdown.SourceHighlightMark>().Any());
+        await SettleAsync(window);
+        Capture(window, "g05a-branch-context");
         window.Close();
     }
 
@@ -289,6 +299,9 @@ public partial class GalleryTests
         Assert.True(summary.HasCandidate);
         Assert.Equal(SummaryOrigin.Edited, summary.Shown!.Origin);
         Capture(window, "g10-summary-candidate");
+        UiInput.Click(window, Find<Button>(window, "CompareCandidate"));
+        await SettleAsync(window);
+        Capture(window, "g10c-summary-changes");
 
         // Viewing the candidate itself: 采用 becomes the page's one primary action.
         summary.ShowCandidateCommand.Execute(null);
@@ -343,6 +356,13 @@ public partial class GalleryTests
         var gauge = canvas.PaintNodes().Single(p => p.Node.Id == network.DotOf(seed.Nodes[seed.Gauge]));
         Assert.All(canvas.PaintEdges(), e => Assert.False(SummaryNetworkGeometry.Crosses(e.From, e.To, gauge.LabelBounds), $"{gauge.LabelBounds} {e.From} {e.To}"));
         Capture(window, "g13-network");
+        UiInput.Click(window, Find<Button>(window, "ShowAllButton"));
+        await SettleAsync(window);
+        Capture(window, "g13a-network-fit");
+        window.Width = 720;
+        window.Height = 480;
+        await SettleAsync(window);
+        Capture(window, "g13b-network-narrow");
         window.Close();
     }
 
@@ -1077,7 +1097,7 @@ public partial class GalleryTests
         await SettleAsync(window);
         Capture(window, "g47-focus-ring-sidebar-row");
 
-        Find<Button>(window, "RenameButton").Focus(NavigationMethod.Tab);
+        Find<Button>(window, "ConversationActions").Focus(NavigationMethod.Tab);
         await SettleAsync(window);
         Capture(window, "g47a-focus-ring-toolbar-button");
 

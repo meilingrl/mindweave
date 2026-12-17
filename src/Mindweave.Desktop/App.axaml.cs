@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Desktop.Services;
@@ -15,6 +16,7 @@ namespace Mindweave.Desktop;
 public sealed partial class App : Avalonia.Application
 {
     private readonly AppHost? _host;
+    private IStyle? _motionStyles;
 
     /// <summary>Used by the XAML loader and by headless tests, which create their own windows.</summary>
     public App()
@@ -35,11 +37,26 @@ public sealed partial class App : Avalonia.Application
         ComposingOverSelection.EnsureRegistered();
         PlaceholderOpacity.EnsureRegistered();
         AvaloniaXamlLoader.Load(this);
+        Themes.AccentPalette.Apply(this, Application.Preferences.AccentChoice.Default, null);
 
-        // Hover, press and selection transitions (s7-ui-polish.md, 2026-11-10); left out of headless tests and screenshots.
-        if (Motion.Enabled)
+        // The headless app supplies its own choice for settled screenshots and motion tests.
+        SetMotionEnabled(_host is null ? Motion.Enabled : SystemMotion.IsEnabled());
+    }
+
+    internal void SetMotionEnabled(bool enabled)
+    {
+        Motion.Enabled = enabled;
+        if (enabled && _motionStyles is null)
         {
-            Styles.Add(Motion.LoadStyles());
+            _motionStyles = Motion.LoadStyles();
+            Styles.Add(_motionStyles);
+        }
+        else if (!enabled && _motionStyles is not null)
+        {
+            Styles.Remove(_motionStyles);
+            _motionStyles = null;
+            Motion.FinishAll();
+            Themes.AccentPalette.FinishTransitions(this);
         }
     }
 
@@ -61,6 +78,7 @@ public sealed partial class App : Avalonia.Application
             ViewSizesInEffect.Apply(session.Root);
             var window = new MainWindow { DataContext = session.RootViewModel };
             window.Follow(session);
+            window.Activated += (_, _) => SetMotionEnabled(SystemMotion.IsEnabled());
             desktop.MainWindow = window;
 
             // Before anything runs on the dispatcher: an exception a command does not handle is reported, not fatal.

@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiveMarkdown.Avalonia;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application;
@@ -26,6 +27,7 @@ using Mindweave.Core.Models;
 using Mindweave.Core.Reading;
 using Mindweave.Core.Summaries;
 using Mindweave.Core.Workspaces;
+using Mindweave.Desktop.Markdown;
 using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels;
@@ -299,7 +301,7 @@ internal static class Scenes
     /// eight summaries across the two explorations (the first branch has none, so its child links to the root by a
     /// "via" edge), some read, one with an edited current version and a waiting candidate.
     /// </summary>
-    internal static async Task<Seed> SeedAsync(DesktopHarness app, bool summaries = false)
+    internal static async Task<Seed> SeedAsync(DesktopHarness app, bool summaries = false, bool anchored = false)
     {
         await app.StartWithWorkspaceAsync("火车历史");
         await app.ConfigureModelAsync();
@@ -307,14 +309,14 @@ internal static class Scenes
         var workspace = app.Workbench.CurrentWorkspace!.Id;
 
         var root = await StartAsync(conversations, workspace, "火车的发明", RootQuestion, RootAnswer, app);
-        var rainhill = await BranchAsync(conversations, root, "雨山试验", "雨山试验的比赛规则", "雨山试验具体比了什么？", RainhillAnswer, app);
-        var cable = await BranchAsync(conversations, rainhill, "用固定蒸汽机拉缆绳的方案", "缆索牵引", "固定蒸汽机拉缆绳是怎样运作的？", CableAnswer, app);
-        var gauge = await BranchAsync(conversations, root, "1435 毫米的轨距", "标准轨距的由来", "为什么偏偏是 1435 毫米？", GaugeAnswer, app);
-        var wheels = await BranchAsync(conversations, root, "缩小动轮会限制速度", "动轮与速度", "动轮大小和速度有什么关系？", WheelAnswer, app);
+        var rainhill = await BranchAsync(conversations, root, "雨山试验", "雨山试验的比赛规则", "雨山试验具体比了什么？", RainhillAnswer, app, anchored);
+        var cable = await BranchAsync(conversations, rainhill, "用固定蒸汽机拉缆绳的方案", "缆索牵引", "固定蒸汽机拉缆绳是怎样运作的？", CableAnswer, app, anchored);
+        var gauge = await BranchAsync(conversations, root, "1435 毫米的轨距", "标准轨距的由来", "为什么偏偏是 1435 毫米？", GaugeAnswer, app, anchored);
+        var wheels = await BranchAsync(conversations, root, "缩小动轮会限制速度", "动轮与速度", "动轮大小和速度有什么关系？", WheelAnswer, app, anchored);
         var highSpeed = await StartAsync(conversations, workspace, "高铁为什么快", HighSpeedQuestion, HighSpeedAnswer, app);
-        var ballastless = await BranchAsync(conversations, highSpeed, "无砟轨道", "无砟轨道", "无砟轨道是什么结构？", BallastlessAnswer, app);
-        var distributed = await BranchAsync(conversations, highSpeed, "动力分散", "动力分散与集中", "动力分散和动力集中有什么区别？", DistributedAnswer, app);
-        var pantograph = await BranchAsync(conversations, highSpeed, "受电弓与接触网", "受电弓", "受电弓怎么保证高速下不断电？", PantographAnswer, app);
+        var ballastless = await BranchAsync(conversations, highSpeed, "无砟轨道", "无砟轨道", "无砟轨道是什么结构？", BallastlessAnswer, app, anchored);
+        var distributed = await BranchAsync(conversations, highSpeed, "动力分散", "动力分散与集中", "动力分散和动力集中有什么区别？", DistributedAnswer, app, anchored);
+        var pantograph = await BranchAsync(conversations, highSpeed, "受电弓与接触网", "受电弓", "受电弓怎么保证高速下不断电？", PantographAnswer, app, anchored);
         var first = await StartAsync(conversations, workspace, "中国第一条铁路", FirstRailwayQuestion, FirstRailwayAnswer, app);
         await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Count == 10);
 
@@ -382,11 +384,14 @@ internal static class Scenes
         return sent.Conversation;
     }
 
-    private static async Task<ConversationId> BranchAsync(ConversationService conversations, ConversationId parent, string quote, string title, string question, string answer, DesktopHarness app)
+    private static async Task<ConversationId> BranchAsync(ConversationService conversations, ConversationId parent, string quote, string title, string question, string answer, DesktopHarness app, bool anchored)
     {
         var source = (await conversations.LoadAsync(parent, CancellationToken.None))!.Messages.Last(m => m.Role == MessageRole.Assistant);
         Assert.True(source.Text.Contains(quote, StringComparison.Ordinal), $"Quote not in its source: {quote}");
-        var branch = await conversations.CreateBranchAsync(parent, new BranchSelection(source.Id, 0, quote, "{\"v\":1}", 1, "gallery"), CancellationToken.None);
+        var selection = anchored
+            ? Passage(source.Id, source.Text, quote)
+            : new BranchSelection(source.Id, 0, quote, "{\"v\":1}", 1, "gallery");
+        var branch = await conversations.CreateBranchAsync(parent, selection, CancellationToken.None);
         Assert.True(branch.Accepted, branch.Rejection?.ToString());
         var child = branch.Child;
         await conversations.RenameAsync(child, title, CancellationToken.None);
@@ -395,6 +400,29 @@ internal static class Scenes
         Assert.Null(sent.Rejection);
         await FinishedAsync(conversations, child);
         return child;
+    }
+
+    /// <summary>Only scenes showing the source need to render the texts and capture real selections.</summary>
+    private static BranchSelection Passage(MessageId message, string markdown, string quote)
+    {
+        MarkdownSetup.EnsureRegistered();
+        var renderer = new MarkdownRenderer { DocumentUpdate = new MarkdownDocumentUpdate.Full(AnswerMarkdown.Parse(markdown)) };
+        var window = new Window { Content = renderer, Width = 800, Height = 700 };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            var block = SourceAnchors.Blocks(renderer).Single(b => b.LayoutText.Contains(quote, StringComparison.Ordinal));
+            block.SelectionStart = block.LayoutText.IndexOf(quote, StringComparison.Ordinal);
+            block.SelectionEnd = block.SelectionStart + quote.Length;
+            var anchor = SourceAnchors.Capture(markdown, renderer);
+            Assert.Equal(quote, SourceAnchors.QuoteOf(anchor));
+            return new BranchSelection(message, 0, quote, SourceAnchors.Serialize(anchor), SourceAnchors.FormatVersion, SourceAnchors.RenderProfile);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     /// <summary>The answers as stored are final: one ends on screen a moment before its last write, and archiving is refused until then.</summary>

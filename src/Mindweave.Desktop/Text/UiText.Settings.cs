@@ -14,6 +14,28 @@ public static partial class UiText
     public static string AppearanceLight => T("Light", "浅色");
     public static string AppearanceDark => T("Dark", "深色");
 
+    public static string AccentLabel => T("Accent colour", "强调色");
+    public static string AccentBlue => T("Ink blue", "墨蓝");
+    public static string AccentGraphite => T("Graphite", "石墨灰");
+    public static string AccentPine => T("Pine", "松绿");
+    public static string AccentWine => T("Wine", "酒红");
+    public static string AccentSystem => T("System", "系统");
+    public static string AccentCustom => T("Custom", "自定义");
+    public static string AccentReset => T("Reset accent to ink blue", "将强调色恢复为墨蓝");
+    public static string AccentInfo => T(
+        "Buttons, selections and branch marks use this colour. Mindweave adjusts it for light and dark backgrounds. Choose System to follow your device’s accent colour.",
+        "用于按钮、选区和分支标记。明暗会随背景调整。选择“系统”可跟随设备的强调色。");
+    public static string AccentSaveFailed => T(
+        "The accent could not be saved. It still applies until Mindweave closes.",
+        "强调色未能保存，本次运行中仍然有效。");
+    public static string AccentEditor => T("Custom accent", "自定义强调色");
+    public static string AccentHue => T("Hue. Use the left and right arrows.", "色相，用左右方向键调整");
+    public static string AccentField => T("Use left and right for saturation, up and down for brightness.", "用左右方向键调整饱和度，上下方向键调整亮度");
+    public static string AccentHex => T("Hex colour", "HEX 色值");
+    public static string AccentShadeHint => T("Each button adapts to its background.", "保存原色，按钮明暗随背景调整。");
+    public static string AccentInvalid => T("Use 3 or 6 hex digits, e.g. #376AAB.", "输入 3 或 6 位十六进制色值，如 #376AAB。");
+    public static string AccentApply => T("Apply", "应用");
+
     // The bold colour in answers (D-027).
     public static string FindSettings => T("Find a setting", "查找设置");
     public static string NoSettingFound(string text) => T($"No setting matches “{text}”.", $"没有找到与“{text}”有关的设置。");

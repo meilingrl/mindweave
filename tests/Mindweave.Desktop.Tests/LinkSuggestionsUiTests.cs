@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -46,7 +47,7 @@ public class LinkSuggestionsUiTests
         await UiWait.UntilAsync(() => network.LinkEdges.Count == 1);
         window.UpdateLayout();
 
-        // Every tool there: the two views, find, show all, zoom, list, 换一批推荐, 隐藏推荐, 关联 — on one row.
+        // Navigation, search and actions share one row. The scale controls share a separate row below the canvas.
         Assert.True(network.ShowsRecommendationTools && network.ShowsLinkTools);
         AssertOneRow(window);
 
@@ -608,16 +609,24 @@ public class LinkSuggestionsUiTests
         return distance < 0.5 && t is > 0 and < 1;
     }
 
-    /// <summary>The toolbar's tools all sit on one row: the same top for each one shown.</summary>
+    /// <summary>Compare in window coordinates so a wrap in either group, or between the groups, is caught.</summary>
     private static void AssertOneRow(Window window)
     {
-        var toolbar = Assert.IsType<WrapPanel>(Find<TextBox>(window, "FindBox").GetVisualParent());
-        var shown = toolbar.Children.Where(c => c.IsVisible).ToList();
-        Assert.True(shown.Count >= 8);
-        var row = shown.Max(c => c.Bounds.Height);
-        Assert.True(
-            shown.All(c => c.Bounds.Top < row / 2) && toolbar.Bounds.Height <= row,
-            "Toolbar wraps: " + string.Join(", ", shown.Select(c => $"{c.Name}@{c.Bounds}")) + $" in {toolbar.Bounds}");
+        var top = Centers("SpatialViewButton", "TimelineViewButton", "ListViewToggle", "FindBox",
+            "RefreshRecommendedNodesButton", "ToggleRecommendedNodesButton", "LinksMenuButton");
+        var foot = Centers("LegendButton", "ShowAllButton", "ZoomOutButton", "ZoomInButton");
+        Assert.True(top.Max() - top.Min() < 4, $"Toolbar centers: {string.Join(", ", top)}");
+        Assert.True(foot.Max() - foot.Min() < 4, $"Scale controls: {string.Join(", ", foot)}");
+        var canvas = CanvasOf(window);
+        var y = canvas.TranslatePoint(default, window)!.Value.Y;
+        Assert.True(top.Max() < y && foot.Min() > y + canvas.Bounds.Height);
+
+        double[] Centers(params string[] names) => [.. names.Select(name =>
+        {
+            var control = Find<Control>(window, name);
+            Assert.True(control.IsEffectivelyVisible, name);
+            return control.TranslatePoint(new Avalonia.Point(0, control.Bounds.Height / 2), window)!.Value.Y;
+        })];
     }
 
     private static ConversationId NodeOf(SummaryNetworkHomeViewModel network, string shortTitle) => network.Nodes.Single(n => n.ShortTitle == shortTitle).Id;

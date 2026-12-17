@@ -16,6 +16,8 @@ public static partial class UiText
     public static string ZoomOut => T("Zoom out", "缩小");
     public static string FindWatermark => T("Find a title", "查找标题");
     public static string ListView => T("List", "列表");
+    public static string ShowOnCanvas(string name) => T($"Show “{name}” on the canvas", $"在图中查看「{name}」");
+    public static string ListTitleKeys => T("Enter to open · → to show on the canvas", "回车打开 · → 在图中查看");
     public static string WheelZooms => T("Zoom with the mouse wheel", "鼠标滚轮直接缩放");
     public static string OpenSummary => T("Open summary", "打开总结");
     public static string SummaryNetworkSelectHint => T(

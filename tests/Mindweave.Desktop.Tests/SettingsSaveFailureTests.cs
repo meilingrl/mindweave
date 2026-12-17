@@ -27,6 +27,7 @@ public class SettingsSaveFailureTests
         preferences.FailWrites = true;
         settings.IsDark = true;
         settings.IsBoldSlate = true;
+        settings.Accent.IsPine = true;
         settings.Hints.Sound.Value = !settings.Hints.Sound.Value;
         settings.Hints.InWorkspace.Value = !settings.Hints.InWorkspace.Value;
         settings.Hints.PrepareNames.Value = !settings.Hints.PrepareNames.Value;
@@ -35,6 +36,8 @@ public class SettingsSaveFailureTests
 
         Assert.Equal(UiText.AppearanceSaveFailed, settings.Theme.Status);
         Assert.Equal(UiText.BoldColourSaveFailed, settings.Bold.Status);
+        Assert.Equal(UiText.AccentSaveFailed, settings.Accent.Choice.Status);
+        Assert.True(settings.Accent.IsPine);
         Assert.Equal(UiText.NewsSoundSaveFailed, settings.Hints.Sound.Status);
         Assert.Equal(UiText.NewsInWorkspaceSaveFailed, settings.Hints.InWorkspace.Status);
         Assert.Equal(UiText.PrepareNamesSaveFailed, settings.Hints.PrepareNames.Status);
@@ -47,6 +50,7 @@ public class SettingsSaveFailureTests
         preferences.FailWrites = false;
         settings.IsLight = true;
         settings.IsBoldPlum = true;
+        settings.Accent.IsWine = true;
         settings.Hints.Sound.Value = !settings.Hints.Sound.Value;
         settings.Hints.InWorkspace.Value = !settings.Hints.InWorkspace.Value;
         settings.Hints.PrepareNames.Value = !settings.Hints.PrepareNames.Value;
@@ -55,10 +59,40 @@ public class SettingsSaveFailureTests
 
         Assert.Null(settings.Theme.Status);
         Assert.Null(settings.Bold.Status);
+        Assert.Null(settings.Accent.Choice.Status);
         Assert.Null(settings.Hints.Sound.Status);
         Assert.Null(settings.Hints.InWorkspace.Status);
         Assert.Null(settings.Hints.PrepareNames.Status);
         Assert.Null(settings.Hints.RecommendationsStatus);
+    }
+
+    [AvaloniaFact]
+    public async Task Reopening_settings_keeps_an_unsaved_accent_until_the_next_choice()
+    {
+        var preferences = new SwitchablePreferences();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IPreferenceStore>(preferences));
+        await app.StartWithWorkspaceAsync("火车");
+        var (other, _) = await app.AddWorkspacesAsync("城市交通", "摄影史");
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var settings = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await settings.Loaded;
+        preferences.FailWrites = true;
+        settings.Accent.IsWine = true;
+        await settings.Saving;
+        app.Workbench.SwitchWorkspace(other.Id);
+        app.ShellPage.ShowSectionCommand.Execute(MainSection.Settings);
+        var again = Assert.IsType<SettingsHomeViewModel>(app.Workbench.CurrentPage);
+        await again.Loaded;
+        Assert.NotSame(settings, again);
+        Assert.Same(settings.Accent, again.Accent);
+        Assert.True(again.Accent.IsWine);
+        Assert.Equal(UiText.AccentSaveFailed, again.Accent.Choice.Status);
+
+        preferences.FailWrites = false;
+        again.Accent.IsBlue = true;
+        await again.Saving;
+        Assert.Null(again.Accent.Choice.Status);
+        Assert.Equal("blue", await preferences.GetAsync(AppearanceService.AccentKey, CancellationToken.None));
     }
 
     [AvaloniaFact]

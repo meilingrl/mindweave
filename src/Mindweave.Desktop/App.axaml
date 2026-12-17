@@ -36,8 +36,8 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#4B6BFB" />
-        <ColorPaletteResources x:Key="Dark" Accent="#6C83F2" RegionColor="#18191B" />
+        <ColorPaletteResources x:Key="Light" />
+        <ColorPaletteResources x:Key="Dark" RegionColor="#1C1D1B" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://LiveMarkdown.Avalonia/Styles.axaml" />

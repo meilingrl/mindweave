@@ -5,6 +5,8 @@ namespace Mindweave.Desktop.Text;
 // The sidebar conversation row's context menu (2026-11-10): the page toolbar's actions, one right click away.
 public static partial class UiText
 {
+    public static string ConversationActions => T("More conversation actions", "更多会话操作");
+
     public static string RowOpen => T("Open", "打开");
 
     /// <summary>The menu's delete entry ends in "…": a confirmation that states the scope follows.</summary>

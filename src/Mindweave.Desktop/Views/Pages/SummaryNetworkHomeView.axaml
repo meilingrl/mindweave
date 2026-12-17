@@ -12,6 +12,12 @@
   <UserControl.Styles>
     <StyleInclude Source="/Styles/Scoped/Pages.axaml" />
     <StyleInclude Source="/Styles/Scoped/Settings.axaml" />
+    <Style Selector="UniformGrid#DetailActions">
+      <Setter Property="Rows" Value="1" />
+    </Style>
+    <Style Selector="UniformGrid#DetailActions.paired.narrow">
+      <Setter Property="Rows" Value="2" />
+    </Style>
   </UserControl.Styles>
   <UserControl.KeyBindings>
     <!-- "关联到…" waiting for a click: Esc leaves it (only while it waits). -->
@@ -19,48 +25,46 @@
   </UserControl.KeyBindings>
   <!-- On a narrow page (a small window) the details stay as narrow as they once opened, so the canvas keeps its room. -->
   <DockPanel Classes="network-page" views:Narrow.Below="640">
-    <!-- Toolbar: one quiet style throughout (S7): the 空间 | 时间线 switch, find, show all, zoom. Nothing to arrange or save
-         (layouts are computed). -->
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" IsVisible="{Binding !IsEmpty}">
-      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <!-- Each view is its own tab stop, so the keyboard reaches both (Space or Enter switches). -->
-        <Border Name="ViewModePicker" Classes="segmented" Margin="0,0,8,0" VerticalAlignment="Center">
+    <!-- Navigation at the left, workspace actions at the right. Both groups can wrap on a small screen. -->
+    <views:ReflowRow DockPanel.Dock="Top" Margin="0,0,0,12" IsVisible="{Binding !IsEmpty}">
+      <WrapPanel VerticalAlignment="Center" LineSpacing="4">
+        <Border Name="ViewModePicker" Classes="segmented" Margin="0,0,12,0" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="2">
-            <RadioButton Name="SpatialViewButton" Classes="segment" GroupName="SummaryNetworkView" Padding="12,3" IsChecked="{Binding !IsTimeline, Mode=OneWay}"
+            <RadioButton Name="SpatialViewButton" Classes="segment" GroupName="SummaryNetworkView" Padding="10,4"
                          Content="{x:Static t:UiText.ViewSpatial}" AutomationProperties.Name="{x:Static t:UiText.ViewSpatial}"
-                         Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static sn:SummaryNetworkViewMode.Spatial}" />
-            <RadioButton Name="TimelineViewButton" Classes="segment" GroupName="SummaryNetworkView" Padding="12,3" IsChecked="{Binding IsTimeline, Mode=OneWay}"
+                         Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static sn:SummaryNetworkViewMode.Spatial}">
+              <RadioButton.IsChecked>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!IsListView" />
+                  <Binding Path="!IsTimeline" />
+                </MultiBinding>
+              </RadioButton.IsChecked>
+            </RadioButton>
+            <RadioButton Name="TimelineViewButton" Classes="segment" GroupName="SummaryNetworkView" Padding="10,4"
                          Content="{x:Static t:UiText.ViewTimeline}" AutomationProperties.Name="{x:Static t:UiText.ViewTimeline}"
-                         Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static sn:SummaryNetworkViewMode.Timeline}" />
+                         Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static sn:SummaryNetworkViewMode.Timeline}">
+              <RadioButton.IsChecked>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!IsListView" />
+                  <Binding Path="IsTimeline" />
+                </MultiBinding>
+              </RadioButton.IsChecked>
+            </RadioButton>
+            <RadioButton Name="ListViewToggle" Classes="segment" GroupName="SummaryNetworkView" Padding="10,4"
+                         Content="{x:Static t:UiText.ListView}" AutomationProperties.Name="{x:Static t:UiText.ListView}"
+                         Command="{Binding ShowListCommand}" IsChecked="{Binding IsListView, Mode=OneWay}" />
           </StackPanel>
         </Border>
         <!-- With a model for search by meaning chosen it finds passages too (§10.11.3, item 6), and is wider for it. -->
-        <TextBox Name="FindBox" Text="{Binding SearchText}" PlaceholderText="{Binding Search.Watermark}" Width="{Binding Search.BoxWidth}" Margin="0,0,6,0" VerticalAlignment="Center"
+        <TextBox Name="FindBox" Text="{Binding SearchText}" PlaceholderText="{Binding Search.Watermark}" Width="{Binding Search.BoxWidth}" Margin="0,0,8,0" VerticalAlignment="Center"
                  AutomationProperties.Name="{Binding Search.Watermark}">
           <TextBox.KeyBindings>
             <KeyBinding Gesture="Enter" Command="{Binding FindCommand}" />
             <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}" />
           </TextBox.KeyBindings>
         </TextBox>
-        <Button Name="ShowAllButton" Classes="quiet" Command="{Binding ShowAllCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="13" Height="13" Data="{StaticResource IconShowAll}" />
-            <TextBlock Text="{x:Static t:UiText.ShowAll}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- The same drawn glyph for both, so − and ＋ match in weight and width on every font. -->
-        <Button Name="ZoomOutButton" Classes="quiet" Command="{Binding ZoomOutCommand}" ToolTip.Tip="{x:Static t:UiText.ZoomOut}" AutomationProperties.Name="{x:Static t:UiText.ZoomOut}" MinWidth="30">
-          <PathIcon Width="12" Height="12" Data="{StaticResource IconZoomOut}" />
-        </Button>
-        <Button Name="ZoomInButton" Classes="quiet" Command="{Binding ZoomInCommand}" ToolTip.Tip="{x:Static t:UiText.ZoomIn}" AutomationProperties.Name="{x:Static t:UiText.ZoomIn}" MinWidth="30">
-          <PathIcon Width="12" Height="12" Data="{StaticResource IconZoomIn}" />
-        </Button>
-        <ToggleButton Name="ListViewToggle" Classes="quiet" IsChecked="{Binding IsListView}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Width="13" Height="13" Data="{StaticResource IconListView}" />
-            <TextBlock Text="{x:Static t:UiText.ListView}" VerticalAlignment="Center" />
-          </StackPanel>
-        </ToggleButton>
+      </WrapPanel>
+      <WrapPanel VerticalAlignment="Center" LineSpacing="4">
         <!-- Recommended nodes (§10.3.2): only when they are on and a summary exists to extend. -->
         <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowsRecommendationTools}">
           <Button Name="RefreshRecommendedNodesButton" Classes="quiet" Command="{Binding RefreshRecommendationsCommand}"
@@ -112,7 +116,7 @@
           </Button.Flyout>
         </Button>
       </WrapPanel>
-    </DockPanel>
+    </views:ReflowRow>
     <!-- 换一批推荐 running, or the background preparing while none is drawn; then a quiet line when it did not work. -->
     <views:HintRequestView DockPanel.Dock="Top" Name="RecommendedNodesHints" Margin="2,0,0,8" DataContext="{Binding RecommendationHints}"
                            IsVisible="{Binding ShowsAny, FallbackValue=False}" />
@@ -130,6 +134,39 @@
               Command="{Binding Suggestions.OpenSettingsCommand, FallbackValue={x:Null}}" IsVisible="{Binding Suggestions.NoteNeedsSettings, FallbackValue=False}" />
     </WrapPanel>
     <TextBlock Name="EmptyText" DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Text="{x:Static t:UiText.SummaryNetworkEmpty}" IsVisible="{Binding IsEmpty}" />
+
+    <!-- Only the canvas has a scale. Keep its controls together at the foot, even with the details open. -->
+    <views:ReflowRow DockPanel.Dock="Bottom" Margin="0,6,0,0" IsVisible="{Binding ShowsCanvas}">
+      <WrapPanel VerticalAlignment="Center">
+        <Button Name="LegendButton" Classes="quiet small" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="{x:Static t:UiText.SummaryNetworkLegend}"
+                AutomationProperties.HelpText="{x:Static t:UiText.SummaryNetworkLegendHelp}">
+          <PathIcon Width="15" Height="15" Data="{StaticResource IconInfo}" />
+        </Button>
+        <!-- The 有回顾 filter (§10.10.4), beside the legend that explains the recap mark: while any dot has a recap; on, the others
+             fade and nothing moves. -->
+        <ToggleButton Name="RecapFilterToggle" Classes="quiet small" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"
+                      IsChecked="{Binding IsRecapFilterOn}" IsVisible="{Binding ShowsRecapFilter}"
+                      Content="{Binding RecapFilterText}" ToolTip.Tip="{x:Static t:UiText.RecapFilterTip}"
+                      AutomationProperties.Name="{Binding RecapFilterText}" AutomationProperties.HelpText="{x:Static t:UiText.RecapFilterTip}" />
+        <Border Width="1" Height="14" Margin="6,0" VerticalAlignment="Center" Background="{DynamicResource DividerBrush}" />
+        <Button Name="ShowAllButton" Classes="quiet small" FontSize="12" AutomationProperties.Name="{x:Static t:UiText.ShowAll}" Command="{Binding ShowAllCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Width="13" Height="13" Data="{StaticResource IconShowAll}" />
+            <TextBlock Text="{x:Static t:UiText.ShowAll}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <!-- The same drawn glyph for both, so − and ＋ match in weight and width on every font. -->
+        <Button Name="ZoomOutButton" Classes="quiet small" Command="{Binding ZoomOutCommand}" ToolTip.Tip="{x:Static t:UiText.ZoomOut}" AutomationProperties.Name="{x:Static t:UiText.ZoomOut}" MinWidth="28">
+          <PathIcon Width="12" Height="12" Data="{StaticResource IconZoomOut}" />
+        </Button>
+        <Button Name="ZoomInButton" Classes="quiet small" Command="{Binding ZoomInCommand}" ToolTip.Tip="{x:Static t:UiText.ZoomIn}" AutomationProperties.Name="{x:Static t:UiText.ZoomIn}" MinWidth="28">
+          <PathIcon Width="12" Height="12" Data="{StaticResource IconZoomIn}" />
+        </Button>
+      </WrapPanel>
+      <CheckBox IsChecked="{Binding WheelZooms}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="0" AutomationProperties.Name="{x:Static t:UiText.WheelZooms}">
+        <TextBlock Text="{x:Static t:UiText.WheelZooms}" TextWrapping="Wrap" />
+      </CheckBox>
+    </views:ReflowRow>
 
     <!-- Details of the selected node: never the body, never counted as reading. Only as tall as what they say; their left
          edge is dragged to resize them, and they fold away (both remembered; the owner, 2026-11-23). -->
@@ -257,19 +294,20 @@
             </Border>
             <Button Name="ToggleQuestionButton" Classes="quiet small" HorizontalAlignment="Left" Margin="2,0,0,0" IsVisible="False" Content="{x:Static t:UiText.ShowWholeQuestion}" />
           </StackPanel>
-          <!-- The two ways on, side by side; a dot without a summary has none to open, so 回到会话 is its primary and takes the row. -->
-          <UniformGrid Name="DetailActions" Rows="1" ColumnSpacing="8" Margin="0,14,0,0">
-            <Button Name="OpenSelectedButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+          <!-- Use two full rows in a narrow pane. Without a summary, the conversation takes the whole row. -->
+          <UniformGrid Name="DetailActions" views:Narrow.Below="224" Classes.paired="{Binding Selected.HasSummary, FallbackValue=False}"
+                       ColumnSpacing="8" RowSpacing="6" Margin="0,14,0,0">
+            <Button Name="OpenSelectedButton" Classes="primary" FontSize="13" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     IsVisible="{Binding Selected.HasSummary, FallbackValue=True}"
                     Command="{Binding OpenSelectedCommand}"
                     AutomationProperties.Name="{x:Static t:UiText.OpenSummary}">
-              <TextBlock TextTrimming="CharacterEllipsis" TextAlignment="Center" Text="{x:Static t:UiText.OpenSummary}" />
+              <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static t:UiText.OpenSummary}" />
             </Button>
-            <Button Name="ReturnSelectedButton" Classes.primary="{Binding !Selected.HasSummary, FallbackValue=False}" Classes.secondary="{Binding Selected.HasSummary, FallbackValue=True}"
+            <Button Name="ReturnSelectedButton" FontSize="13" Padding="4,6" Classes.primary="{Binding !Selected.HasSummary, FallbackValue=False}" Classes.secondary="{Binding Selected.HasSummary, FallbackValue=True}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding ReturnToConversationCommand}" ToolTip.Tip="{x:Static t:UiText.ReturnToConversation}"
                     AutomationProperties.Name="{x:Static t:UiText.ReturnToConversation}">
-              <TextBlock TextTrimming="CharacterEllipsis" TextAlignment="Center" Text="{x:Static t:UiText.ReturnToConversationShort}" />
+              <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static t:UiText.ReturnToConversationShort}" />
             </Button>
           </UniformGrid>
 
@@ -463,24 +501,6 @@
     </Border>
     </Grid>
 
-    <!-- The legend is an icon (the owner, 2026-11-23: it is read the first few times): pointing at it shows the card, a click or
-         the keyboard keeps it open. Beside it, the wheel option. -->
-    <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0" IsVisible="{Binding ShowsCanvas}">
-      <Button Name="LegendButton" DockPanel.Dock="Left" Classes="quiet small" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="{x:Static t:UiText.SummaryNetworkLegend}"
-              AutomationProperties.HelpText="{x:Static t:UiText.SummaryNetworkLegendHelp}">
-        <PathIcon Width="15" Height="15" Data="{StaticResource IconInfo}" />
-      </Button>
-      <!-- The 有回顾 filter (§10.10.4), beside the legend that explains the recap mark: while any dot has a recap; on, the others
-           fade and nothing moves. The toolbar has no room left at the default window width. -->
-      <ToggleButton Name="RecapFilterToggle" DockPanel.Dock="Left" Classes="quiet small" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"
-                    IsChecked="{Binding IsRecapFilterOn}" IsVisible="{Binding ShowsRecapFilter}"
-                    Content="{Binding RecapFilterText}" ToolTip.Tip="{x:Static t:UiText.RecapFilterTip}"
-                    AutomationProperties.Name="{Binding RecapFilterText}" AutomationProperties.HelpText="{x:Static t:UiText.RecapFilterTip}" />
-      <CheckBox IsChecked="{Binding WheelZooms}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="0" AutomationProperties.Name="{x:Static t:UiText.WheelZooms}">
-        <TextBlock Text="{x:Static t:UiText.WheelZooms}" TextWrapping="Wrap" />
-      </CheckBox>
-    </DockPanel>
-
     <Panel>
       <!-- Folded away: the way back to the details, over the canvas's corner. -->
       <Button Name="ExpandDetailsButton" Classes="quiet small icon" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" ZIndex="1" IsVisible="{Binding ShowsDetailsButton}"
@@ -633,8 +653,8 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <!-- Frameless in dark, as in the sample; a faint edge in light, where the canvas is close to the page colour. -->
-      <Border Name="CanvasFrame" BorderBrush="{DynamicResource SummaryNetworkFrame}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" ClipToBounds="True" IsVisible="{Binding !IsListView}">
+      <!-- A light outline separates the scrollable canvas from the page in both themes. -->
+      <Border Name="CanvasFrame" BorderBrush="{DynamicResource SummaryNetworkFrame}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" ClipToBounds="True" IsVisible="{Binding !IsListView}">
         <v:SummaryNetworkCanvas Name="Canvas" />
       </Border>
       <!-- "关联到…" waiting for a click on another summary: what to do (or why the last click did not link), the keyboard way, 取消.
@@ -643,8 +663,13 @@
       <Border Name="LinkPickLine" Classes="notice info link-pick-line" views:Narrow.Below="420" Margin="10,10,10,0" VerticalAlignment="Top" IsVisible="{Binding IsPicking}">
         <DockPanel>
           <WrapPanel Classes="link-pick-actions" ItemSpacing="4" VerticalAlignment="Center">
-            <Button Name="PickFromListButton" Classes="quiet" Content="{x:Static t:UiText.LinkPickFromList}" Command="{Binding PickFromListCommand}"
-                    AutomationProperties.Name="{x:Static t:UiText.LinkPickFromListName}" views:FocusRequest.When="{Binding IsPicking}" />
+            <Button Name="PickFromListButton" Classes="quiet" Command="{Binding PickFromListCommand}"
+                    AutomationProperties.Name="{x:Static t:UiText.LinkPickFromListName}" views:FocusRequest.When="{Binding IsPicking}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Width="13" Height="13" Data="{StaticResource IconListView}" />
+                <TextBlock Text="{x:Static t:UiText.LinkPickFromList}" />
+              </StackPanel>
+            </Button>
             <Button Name="CancelPickButton" Classes="quiet" Content="{x:Static t:UiText.Cancel}" Command="{Binding CancelPickCommand}"
                     AutomationProperties.Name="{x:Static t:UiText.LinkPickCancelName}" />
           </WrapPanel>
@@ -653,32 +678,50 @@
           <TextBlock Name="LinkPickHint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding PickHint}" Classes.warning="{Binding HasPickRefusal}" />
         </DockPanel>
       </Border>
-      <ScrollViewer Classes="autohide" IsVisible="{Binding IsListView}">
-        <StackPanel Spacing="8">
+      <ScrollViewer Classes="autohide" IsVisible="{Binding IsListView}" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="768" Margin="0,0,10,0" Spacing="8">
           <ItemsControl Name="SummaryList" ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SummaryListItem">
-                <WrapPanel ItemSpacing="6" LineSpacing="2" Margin="0,2">
-                  <!-- Unread: bold, primary colour; read: regular, secondary colour (S7 已读／未读约定); a dot without a summary has neither. -->
-                  <Button Classes="list-name wraps" Classes.read="{Binding ShowsRead}" Content="{Binding DisplayName}" FontWeight="{Binding Unread, Converter={x:Static d:Converters.BoldWhen}}"
-                          AutomationProperties.HelpText="{Binding Links}"
-                          Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Node}" />
-                  <Border Classes="badge accent" IsVisible="{Binding ShowsUnread}">
-                    <TextBlock Text="{x:Static t:UiText.MarkerUnread}" />
+                <StackPanel>
+                  <TextBlock Name="Day" Text="{Binding Day}" Classes="caption" FontWeight="Medium" Margin="6,14,0,8"
+                             IsVisible="{Binding Day, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <StackPanel VerticalAlignment="Center">
+                        <views:ReflowRow>
+                          <Button Classes="list-name wraps" Classes.read="{Binding ShowsRead}" Content="{Binding DisplayName}" Margin="0,0,8,0"
+                                  FontWeight="{Binding Unread, Converter={x:Static d:Converters.BoldWhen}}" HorizontalAlignment="Left"
+                                  KeyDown="OnListTitleKeyDown" AutomationProperties.HelpText="{Binding Links}"
+                                  ToolTip.Tip="{x:Static t:UiText.ListTitleKeys}" CommandParameter="{Binding Node}"
+                                  Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).OpenCommand}" />
+                          <WrapPanel ItemSpacing="6" LineSpacing="4" VerticalAlignment="Center">
+                            <Border Classes="badge accent" IsVisible="{Binding ShowsUnread}">
+                              <TextBlock Text="{x:Static t:UiText.MarkerUnread}" />
+                            </Border>
+                            <Border Classes="badge" IsVisible="{Binding ShowsRead}">
+                              <TextBlock Text="{x:Static t:UiText.MarkerRead}" />
+                            </Border>
+                            <Border Classes="badge warning" IsVisible="{Binding HasCandidate}">
+                              <TextBlock Text="{x:Static t:UiText.MarkerCandidate}" />
+                            </Border>
+                            <Border Classes="badge" IsVisible="{Binding HasOther}">
+                              <TextBlock Text="{Binding Other}" TextWrapping="Wrap" />
+                            </Border>
+                          </WrapPanel>
+                        </views:ReflowRow>
+                        <!-- Content links in words, for the keyboard and screen readers (D-018). -->
+                        <TextBlock Name="SummaryRowLinks" Classes="caption" Margin="6,2,0,0" Text="{Binding Links}"
+                                   TextWrapping="Wrap" IsVisible="{Binding HasLinks}" />
+                      </StackPanel>
+                      <Button Name="ShowOnCanvasButton" Grid.Column="1" IsTabStop="False" Classes="quiet small icon" VerticalAlignment="Center"
+                              ToolTip.Tip="{Binding ShowOnCanvasName}" AutomationProperties.Name="{Binding ShowOnCanvasName}"
+                              Command="{Binding $parent[v:SummaryNetworkHomeView].((vm:SummaryNetworkHomeViewModel)DataContext).ShowOnCanvasCommand}" CommandParameter="{Binding Node}">
+                        <PathIcon Width="14" Height="14" Data="{StaticResource IconLocate}" />
+                      </Button>
+                    </Grid>
                   </Border>
-                  <Border Classes="badge" IsVisible="{Binding ShowsRead}">
-                    <TextBlock Text="{x:Static t:UiText.MarkerRead}" />
-                  </Border>
-                  <Border Classes="badge warning" IsVisible="{Binding HasCandidate}">
-                    <TextBlock Text="{x:Static t:UiText.MarkerCandidate}" />
-                  </Border>
-                  <Border Classes="badge" IsVisible="{Binding HasOther}">
-                    <TextBlock Text="{Binding Other}" />
-                  </Border>
-                  <!-- Its content links in words, for the keyboard and screen readers (D-018). -->
-                  <TextBlock Name="SummaryRowLinks" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0" Text="{Binding Links}"
-                             TextWrapping="Wrap" IsVisible="{Binding HasLinks}" />
-                </WrapPanel>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

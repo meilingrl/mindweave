@@ -428,7 +428,7 @@ public class SummaryNetworkCanvasTests
             Assert.Equal(ResourceColor(window, "TextControlBackground"), Assert.IsAssignableFrom<ISolidColorBrush>(find.Background).Color);
         }
 
-        Assert.Equal(Color.Parse("#222327"), ResourceColor(window, "TextControlBackground"));
+        Assert.Equal(Color.Parse("#272926"), ResourceColor(window, "TextControlBackground"));
         window.Close();
     }
 

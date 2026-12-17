@@ -82,6 +82,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
     public PageViewModel? CurrentPage => Workbench.CurrentPage;
 
+    public Conversations.ConversationViewModel? ConversationPage => CurrentPage as Conversations.ConversationViewModel;
+
     public string Title => CurrentPage?.Title ?? string.Empty;
 
     public bool IsExplore => Workbench.CurrentSection == MainSection.Explore;
@@ -129,7 +131,24 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
     /// <summary>Collapsed, the content takes the whole window and an expand button sits in the page header.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar))]
     public partial bool IsSidebarCollapsed { get; private set; }
+
+    /// <summary>A temporary reading layout shared by conversations in this workspace. The stored sidebar is untouched.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar))]
+    public partial bool IsFocusedReading { get; private set; }
+
+    public bool ShowsSidebar => !IsSidebarCollapsed && !IsFocusedReading;
+
+    [RelayCommand]
+    private void ToggleFocusedReading()
+    {
+        if (IsFocusedReading || ConversationPage is { IsMissing: false, IsRenaming: false, AttachmentViewer.IsOpen: false })
+        {
+            IsFocusedReading = !IsFocusedReading;
+        }
+    }
 
     /// <summary>The expand button's tooltip also says when a conversation needs attention or has a new answer, since the tree is out of sight.</summary>
     public string ExpandSidebarHint =>
@@ -166,6 +185,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleSidebar()
     {
+        if (IsFocusedReading)
+        {
+            IsFocusedReading = false;
+            return;
+        }
+
         IsSidebarCollapsed = !IsSidebarCollapsed;
         SaveSidebar();
     }
@@ -421,8 +446,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         switch (e.PropertyName)
         {
             case nameof(Workbench.CurrentPage):
+                if (ConversationPage is null)
+                {
+                    IsFocusedReading = false;
+                }
+
                 ObservePage(Workbench.CurrentPage);
                 OnPropertyChanged(nameof(CurrentPage));
+                OnPropertyChanged(nameof(ConversationPage));
                 OnPropertyChanged(nameof(Title));
                 break;
             case nameof(Workbench.CurrentSection):
@@ -435,6 +466,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
                 GoBackCommand.NotifyCanExecuteChanged();
                 break;
             case nameof(Workbench.CurrentWorkspace):
+                IsFocusedReading = false;
                 OnPropertyChanged(nameof(SelectedWorkspace));
                 OnPropertyChanged(nameof(SwitcherName));
                 RefreshChoices();

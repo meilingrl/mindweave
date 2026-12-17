@@ -9,8 +9,10 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Markdown;
+using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Conversations;
@@ -23,7 +25,7 @@ namespace Mindweave.Desktop.Tests;
 /// Requirements §11, first four rows, through the real window: native mouse selection in rendered Markdown,
 /// real layout (Skia), real navigation and storage. Only the AI service is faked.
 /// </summary>
-public class BranchUiTests
+public partial class BranchUiTests
 {
     private const string Pad = "这一段只是为了让回答足够长，需要滚动才能读完，以便检验阅读位置与来源定位是否真的生效。";
 
@@ -408,6 +410,182 @@ public class BranchUiTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task A_branch_sits_beside_its_passage_when_space_allows_and_moves_below_it_in_a_narrow_pane()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1520;
+        window.Height = 820;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, Scenes.RootAnswer);
+        const string quote = "斯托克顿—达灵顿铁路";
+        var child = await BranchAsync(app, window, root, quote);
+        var back = await OpenListedAsync(app, window, root.Id);
+        var second = await BranchAsync(app, window, back, "1435 毫米");
+        await OpenListedAsync(app, window, root.Id);
+        await UiWait.LayoutSettledAsync(window);
+        var answer = Answer(window);
+        var block = SourceAnchors.Blocks(answer.Renderer).Single(b => b.LayoutText.Contains(quote, StringComparison.Ordinal));
+        var line = block.GetTextRangeBoundsInControl(block.LayoutText.IndexOf(quote, StringComparison.Ordinal), quote.Length)[0];
+        var note = Entry(child.Id);
+        Assert.True(note.TranslatePoint(default, window)!.Value.X > answer.TranslatePoint(new Point(answer.Bounds.Width, 0), window)!.Value.X);
+        var distance = Math.Abs(block.TranslatePoint(line.Center, window)!.Value.Y - note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value.Y);
+        Assert.InRange(distance, 0, 8);
+        Assert.True(Entry(second.Id).TranslatePoint(default, window)!.Value.Y > note.TranslatePoint(new Point(0, note.Bounds.Height), window)!.Value.Y);
+        Assert.Empty(HighlightedBlocks(window));
+        Assert.False(SourceAnchors.HasSelection(answer.Renderer));
+        var dotted = MarkedPixels(window, block, line);
+        Assert.InRange(dotted, line.Width * 0.12, line.Width * 0.85);
+        Screenshots.Capture(window, "reading-margin");
+
+        // A system accent can change while an answer is still in view.
+        using var applier = new AvaloniaThemeApplier();
+        try
+        {
+            applier.ApplyAccent(new AccentChoice(AccentColour.Wine));
+            await UiWait.LayoutSettledAsync(window);
+            Assert.InRange(MarkedPixels(window, block, line), line.Width * 0.12, line.Width * 0.85);
+        }
+        finally
+        {
+            applier.ApplyAccent(AccentChoice.Default);
+        }
+        window.MouseMove(note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(note.IsPointerOver);
+        Assert.Empty(HighlightedBlocks(window));
+        Assert.True(MarkedPixels(window, block, line) > line.Width * 0.9);
+        Screenshots.Capture(window, "reading-margin-hover");
+
+        // Trace the connection the other way without turning the text into a button.
+        window.MouseMove(block.TranslatePoint(line.Center, window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.False(note.IsPointerOver);
+        Assert.True(MarkedPixels(window, block, line) > line.Width * 0.9);
+        using (var frame = window.CaptureRenderedFrame()!)
+        {
+            Assert.True(Colours.Near(Colours.Pixel(frame, note, new Point(7, 5)), ThemeColour("CardHover", window.ActualThemeVariant), 4));
+        }
+
+        Screenshots.Capture(window, "reading-passage-hover");
+        window.MouseMove(block.TranslatePoint(new Point(line.Left - 10, line.Center.Y), window)!.Value);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Equal(dotted, MarkedPixels(window, block, line));
+        Select(window, answer, quote);
+        Assert.Equal(quote, answer.CaptureSelection()!.Quote);
+        answer.ClearSelection();
+
+        window.Width = 960;
+        await UiWait.LayoutSettledAsync(window);
+        var compact = Entry(child.Id);
+        Assert.True(compact.TranslatePoint(default, window)!.Value.Y >= answer.TranslatePoint(new Point(0, answer.Bounds.Height), window)!.Value.Y);
+        Assert.True(compact.TranslatePoint(new Point(compact.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
+        Screenshots.Capture(window, "reading-inline");
+
+        window.Width = 1520;
+        await UiWait.LayoutSettledAsync(window);
+        UiInput.Click(window, Entry(child.Id));
+        await PageAsync(app, window, child.Id);
+        window.Close();
+
+        Button Entry(ConversationId id) => CurrentView(window).GetVisualDescendants().OfType<Button>()
+            .Single(b => b.DataContext is BranchEntry entry && entry.Child == id && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task A_note_underlines_all_the_paragraphs_in_its_selection_and_none_outside_it()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1520;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, "最早的蒸汽机车。\n\n英国的第一条铁路。\n\n后来的电力机车。");
+        await UiWait.LayoutSettledAsync(window);
+        var answer = Answer(window);
+        foreach (var block in SourceAnchors.Blocks(answer.Renderer).Take(2))
+        {
+            block.SelectionStart = 0;
+            block.SelectionEnd = block.LayoutText.Length;
+        }
+
+        var selection = Assert.IsType<Mindweave.Core.Branches.BranchSelection>(answer.CaptureSelection());
+        Assert.Equal(2, SourceAnchors.Deserialize(selection.AnchorJson).Segments.Count);
+        Assert.True(await root.CreateBranchAsync(selection));
+        await UiWait.UntilAsync(() => app.Workbench.CurrentPage is ConversationViewModel page && page.Id != root.Id);
+        await ((ConversationViewModel)app.Workbench.CurrentPage!).Loaded;
+        await CurrentView(window).Restored;
+        await Scenes.OpenConversationAsync(app, window, root.Id);
+        var blocks = SourceAnchors.Blocks(Answer(window).Renderer);
+        Assert.Equal(3, blocks.Count);
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            var block = blocks[i];
+            var line = Assert.Single(block.GetTextRangeBoundsInControl(0, block.LayoutText.Length));
+            Assert.Equal(i < 2, MarkedPixels(window, block, line) > line.Width * 0.12);
+        }
+
+        window.Close();
+    }
+
+    private static int MarkedPixels(Window window, MarkdownTextBlock block, Rect line)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        var ink = ThemeColour("BranchMark", window.ActualThemeVariant);
+        return Enumerable.Range(0, (int)line.Width).Count(x =>
+            Enumerable.Range(1, 3).Any(dy => Colours.Near(Colours.Pixel(frame, block, new Point(line.Left + x, line.Bottom - dy)), ink, 36)));
+    }
+
+    [AvaloniaFact]
+    public async Task Peeking_at_the_source_highlights_the_passage_without_leaving_the_branch_or_changing_the_draft()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = await OpenAsync(app);
+        window.Width = 1100;
+        window.Height = 720;
+        var root = await StartConversationAsync(app, window, Scenes.RootQuestion, Scenes.RootAnswer);
+        var child = await BranchAsync(app, window, root, "1435 毫米");
+        child.Composer.Text = "这和轮距有什么关系？";
+        await UiWait.LayoutSettledAsync(window);
+        var preview = Find<Button>(window, "PreviewSource");
+        Assert.True(preview.IsEffectivelyVisible);
+        UiInput.Click(window, preview);
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<SourceHighlightMark>().Any());
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        Assert.Equal(AppearMotion.Popup, Motion.GetAppear(Find<StackPanel>(window, "SourcePreviewPanel")));
+        var excerpt = Find<ScrollViewer>(window, "SourcePreviewScroll");
+        var shown = SourceAnchors.Blocks(excerpt).Single(b => b.LayoutText.Contains("1435", StringComparison.Ordinal));
+        var line = shown.TranslatePoint(default, excerpt)!.Value.Y;
+        Assert.InRange(line, -1, excerpt.Viewport.Height - 1);
+        Assert.False(SourceAnchors.HasSelection(excerpt));
+        Screenshots.Capture(window, "reading-source");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        await UiWait.UntilAsync(() => !preview.Flyout!.IsOpen);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        Assert.Equal("这和轮距有什么关系？", child.Composer.Text);
+
+        // At the minimum window width the flyout remains within the page. Closing it immediately is also safe.
+        window.Width = 720;
+        window.Height = 480;
+        await UiWait.LayoutSettledAsync(window);
+        UiInput.Click(window, preview);
+        await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<SourceHighlightMark>().Any());
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(excerpt.TranslatePoint(default, window)!.Value.X >= CurrentView(window).TranslatePoint(default, window)!.Value.X);
+        Assert.True(excerpt.TranslatePoint(new Point(excerpt.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width);
+        Screenshots.Capture(window, "reading-source-narrow");
+        UiInput.Click(window, Find<Button>(window, "CloseSourcePreview"));
+        preview.Flyout!.ShowAt(preview);
+        preview.Flyout.Hide();
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Null(excerpt.Content);
+        Assert.Same(child, app.Workbench.CurrentPage);
+        UiInput.Click(window, Find<Button>(window, "ReturnButton"));
+        await PageAsync(app, window, root.Id);
+        AssertSourceShown(window, "1435 毫米");
+        window.Close();
+    }
+
     private static async Task<MainWindow> OpenAsync(DesktopHarness app, bool started = false)
     {
         var window = app.ShowWindow();
@@ -489,6 +667,13 @@ public class BranchUiTests
         await UiWait.UntilAsync(() => CurrentView(window).DataContext == current && CurrentView(window).Restored.IsCompleted);
         window.UpdateLayout();
         return current;
+    }
+
+    private static async Task<ConversationViewModel> OpenListedAsync(DesktopHarness app, Window window, ConversationId id)
+    {
+        // The new branch and the refreshed sidebar arrive independently.
+        await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Any(item => item.Id == id));
+        return await PageAsync(app, window, id, () => OpenFromSidebar(app, id));
     }
 
     private static void OpenFromSidebar(DesktopHarness app, ConversationId id) =>

@@ -9,7 +9,7 @@
     <Setter Property="Background" Value="{DynamicResource SidebarBackground}" />
   </Style>
   <Style Selector="StackPanel.MarkdownDocument">
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="14" />
   </Style>
   <!--
     The reading text follows 设置 › 外观 › 正文字号 (requirements §10.12): answers and summaries take it from their
@@ -72,7 +72,7 @@
   <!-- Conversation page: question bubble, cards (source, branches), composer. -->
   <Style Selector="Border.question">
     <Setter Property="Background" Value="{DynamicResource QuestionBubbleBackground}" />
-    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
     <Setter Property="Padding" Value="14,9" />
   </Style>
   <Style Selector="Border.question SelectableTextBlock">
@@ -103,7 +103,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
-  <Style Selector="Button.entry:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.entry:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.entry.source-over /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CardHover}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
@@ -276,10 +276,9 @@
   <Style Selector="ItemsControl.messages.with-branch-marks">
     <Setter Property="Margin" Value="8,0,28,0" />
   </Style>
-  <!-- Recommended questions under the input on 新探索 (2026-11-12): entry rows in a card, as the settings' entries; the
-       question in the body size, its basis as a caption; the cross (不感兴趣) muted until hovered. -->
+  <!-- Recommended questions continue the writing column. The basis of a question is a caption. -->
   <Style Selector="TextBlock.recommended-question">
-    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontSize" Value="{DynamicResource ReadingFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
   <Style Selector="Button.recommendation-ignore PathIcon">

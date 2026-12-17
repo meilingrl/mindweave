@@ -60,6 +60,7 @@ Later, with no stage yet: the free trial ([free-trial.md](docs/design/free-trial
 
 None of these blocks anything (you, 2026-12-06); you look for problems in daily use.
 
+- Reading and appearance (1.0.3) still need a check on Windows hardware and with the desktop's reduced motion setting changed while the app is open. The local preview used synthetic conversations.
 - The connection check's /v1 suggestion (0.9.24): the English look, the dark theme, the running app; Windows.
 - The wider Desktop slowdown (0.9.22): the timings on Windows; `FoldGalleryTests` failed once on `main` and passed after.
 - The 100k answer's opening and the global styles (0.9.21): two pop-ups that no screenshot shows (the sidebar row notice's close tooltip now at 12 px instead of 12.5 px; the Copy menu's shortcut colour in a notice); the look in the running app; Windows.
@@ -137,7 +138,8 @@ None of these blocks anything (you, 2026-12-06); you look for problems in daily 
 
 | What | Commit | Date | Result |
 | --- | --- | --- | --- |
-| macOS full run | 8a29d10 (0.9.24, before its merge, SDK 10.0.405) | 2026-12-14 | Core 976, Architecture 60, Infrastructure 2124 + 75 skipped, Desktop 2 shards 1557 with 190 skipped (227 s at load about 5), the script checks, the format check; 0 failed. On 0.9.9 a run at load 6 to 8 failed one wait in `AttachmentUiTests` (long paste, Dark), which passed 5 of 5 alone and in the next full run |
+| macOS full run | d10cda1 (before the 1.0.3 merge, SDK 10.0.405) | 2026-12-17 | Release passed 4,568 .NET tests with 265 skipped and 0 failed. All 32 script checks and formatting passed. |
+| Reading and appearance | [PR #1](https://github.com/meilingrl/mindweave/pull/1) | 2026-12-17 | The [Windows and Linux checks](https://github.com/meilingrl/mindweave/actions/runs/50052872351) passed on d10cda1. On macOS the preview at 7e26dd2 covered both themes, branch navigation, drafts and large text. All 46 performance comparisons passed after the automatic repeat. |
 | Release 1.0.0 on GitHub | 5f21adc (v1.0.0) | 2026-12-14 | [published](https://github.com/meilingrl/mindweave/releases/tag/v1.0.0) at 09:29 UTC, marked latest; built by `scripts/release.sh build` from the tag, every check passed; `Mindweave-1.0.0-macos-arm64.zip` (56,405,517 bytes, signed by "Mindweave Release Signing"), `Mindweave-1.0.0-windows-x64.zip` (84,947,461 bytes) and `SHA256SUMS.txt`; both zips downloaded back from GitHub, checksums matching |
 | Release packages, trial | 741de56 (0.9.25) | 2026-12-14 | `scripts/release.sh build --unsigned` passed its checks; the macOS app started on a scratch data folder at schema 32; the Windows zip, copied to the laptop with a matching checksum, started in the signed-in session at schema 32 and showed its window (you) |
 | Recaps with a real model | RecapRealCheck, cd13c1e | 2026-12-04 | deepseek-flash, your five trial conversations: the first way offered 6 open questions (at least 5 already answered), the current way none; key points state content |

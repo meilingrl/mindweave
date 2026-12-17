@@ -215,6 +215,7 @@ public sealed class ImportContentUiTests : IDisposable
         Assert.True(Find<Button>(window, "ReturnButton").IsEffectivelyVisible);
         Assert.Equal(UiText.ReturnToEndHint, own.ReturnHint);
         Assert.False(Find<TextBlock>(window, "QuoteText").IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "PreviewSource").IsEffectivelyVisible);
 
         own.ReturnToSourceCommand.Execute(null);
         var back = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);

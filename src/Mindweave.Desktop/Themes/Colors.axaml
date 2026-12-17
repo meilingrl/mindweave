@@ -3,12 +3,12 @@
   <!--
     Every colour is a theme resource (D-022): the light and dark dictionaries define the same keys, pages and the
     network canvas only refer to them (DynamicResource / FindResource), so switching the theme needs no restart.
-    Light keeps the warm greys of S1–S6; dark is the network sample's palette (s7-prototype-visual-language.md).
+    The reading surface is slightly warm. AccentPalette supplies the action, selection and focus brushes before the first window.
   -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <!-- Pages -->
-      <SolidColorBrush x:Key="WindowBackground">#FFFFFF</SolidColorBrush>
+      <SolidColorBrush x:Key="WindowBackground">#FFFEFB</SolidColorBrush>
       <!-- Bold in answers (D-027): Medium weight in a muted colour chosen in Settings › Appearance. BoldText is the one in
            use (Brown until the setting is read); SameAsText is the answer text colour, the theme's window foreground. -->
       <SolidColorBrush x:Key="BoldText">#6B4A33</SolidColorBrush>
@@ -16,43 +16,36 @@
       <SolidColorBrush x:Key="BoldTextSlate">#3D4F6B</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextSage">#3F5E55</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextPlum">#5E4560</SolidColorBrush>
-      <SolidColorBrush x:Key="BoldTextSameAsText">#000000</SolidColorBrush>
-      <SolidColorBrush x:Key="SidebarBackground">#F5F5F4</SolidColorBrush>
-      <SolidColorBrush x:Key="PanelBackground">#F5F5F4</SolidColorBrush>
+      <SolidColorBrush x:Key="BoldTextSameAsText">#262825</SolidColorBrush>
+      <SolidColorBrush x:Key="SidebarBackground">#F4F3EF</SolidColorBrush>
+      <SolidColorBrush x:Key="PanelBackground">#F5F4F0</SolidColorBrush>
       <SolidColorBrush x:Key="DialogBackground">#FFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="ScrimBrush">#66000000</SolidColorBrush>
       <BoxShadows x:Key="DialogShadow">0 12 32 0 #33000000</BoxShadows>
-      <SolidColorBrush x:Key="DividerBrush">#E7E5E4</SolidColorBrush>
-      <SolidColorBrush x:Key="OutlineBrush">#D6D3D1</SolidColorBrush>
-      <SolidColorBrush x:Key="PrimaryText">#1C1917</SolidColorBrush>
-      <SolidColorBrush x:Key="MutedText">#78716C</SolidColorBrush>
+      <SolidColorBrush x:Key="DividerBrush">#E5E3DC</SolidColorBrush>
+      <SolidColorBrush x:Key="OutlineBrush">#D3D3CB</SolidColorBrush>
+      <SolidColorBrush x:Key="PrimaryText">#262825</SolidColorBrush>
+      <SolidColorBrush x:Key="MutedText">#676A62</SolidColorBrush>
       <SolidColorBrush x:Key="ErrorText">#B91C1C</SolidColorBrush>
       <SolidColorBrush x:Key="WarningText">#B45309</SolidColorBrush>
       <SolidColorBrush x:Key="DangerText">#B91C1C</SolidColorBrush>
-      <SolidColorBrush x:Key="LinkText">#2563EB</SolidColorBrush>
-      <SolidColorBrush x:Key="SelectedRow">#E7E5E4</SolidColorBrush>
-      <SolidColorBrush x:Key="HoverRow">#EFEEEC</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRow">#E3E8FD</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRowHover">#D9E0FC</SolidColorBrush>
+      <SolidColorBrush x:Key="HoverRow">#ECECE6</SolidColorBrush>
       <!-- Source passage after 返回来源: tint, the text on it, and the line along its bottom (contrast in s7-ui-polish.md) -->
-      <SolidColorBrush x:Key="SourceHighlight">#FDE68A</SolidColorBrush>
+      <SolidColorBrush x:Key="SourceHighlight">#F7E5AB</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightText">#1C1917</SolidColorBrush>
-      <SolidColorBrush x:Key="SourceHighlightMark">#B45309</SolidColorBrush>
-      <SolidColorBrush x:Key="QuoteBar">#D6D3D1</SolidColorBrush>
+      <SolidColorBrush x:Key="SourceHighlightMark">#9F6818</SolidColorBrush>
+      <SolidColorBrush x:Key="QuoteBar">#C5C9BD</SolidColorBrush>
+      <!-- A candidate change keeps its own ink even if the reader chooses a red accent. -->
+      <SolidColorBrush x:Key="SummaryChangeText">#244F89</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryChangeLine">#466DA2</SolidColorBrush>
       <!-- Shared styles -->
-      <SolidColorBrush x:Key="AccentBrush">#4B6BFB</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentHoverBrush">#3756E8</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentPressedBrush">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="OnAccentText">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentBackground">#E2E8FF</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentText">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeNeutralBackground">#EEEDEB</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeNeutralText">#57534E</SolidColorBrush>
+      <SolidColorBrush x:Key="BadgeNeutralBackground">#EDECE7</SolidColorBrush>
+      <SolidColorBrush x:Key="BadgeNeutralText">#555952</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningBackground">#FDF0D5</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningText">#92400E</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoBackground">#EEF2FF</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoBorder">#C7D2FE</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoIcon">#4B6BFB</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoBackground">#F1F5F0</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoBorder">#D6DFD6</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoIcon">#3F6653</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningBackground">#FEF6E4</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningBorder">#F5D9A3</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningIcon">#B45309</SolidColorBrush>
@@ -60,26 +53,24 @@
       <SolidColorBrush x:Key="NoticeErrorBorder">#F5C2C2</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeErrorIcon">#B91C1C</SolidColorBrush>
       <!-- Conversation page and sidebar -->
-      <SolidColorBrush x:Key="QuestionBubbleBackground">#F0EFED</SolidColorBrush>
-      <SolidColorBrush x:Key="CardBackground">#F7F7F6</SolidColorBrush>
-      <SolidColorBrush x:Key="CardBorder">#ECEAE8</SolidColorBrush>
-      <SolidColorBrush x:Key="CardHover">#EDECEA</SolidColorBrush>
-      <SolidColorBrush x:Key="NavIcon">#8A847F</SolidColorBrush>
-      <SolidColorBrush x:Key="TreeGuide">#C4C0BC</SolidColorBrush>
-      <SolidColorBrush x:Key="QuietActionText">#57534E</SolidColorBrush>
-      <SolidColorBrush x:Key="DisabledButtonBackground">#EEEDEB</SolidColorBrush>
+      <SolidColorBrush x:Key="QuestionBubbleBackground">#EEEFEA</SolidColorBrush>
+      <SolidColorBrush x:Key="CardBackground">#F7F7F3</SolidColorBrush>
+      <SolidColorBrush x:Key="CardBorder">#E7E7E0</SolidColorBrush>
+      <SolidColorBrush x:Key="CardHover">#EFEFE9</SolidColorBrush>
+      <SolidColorBrush x:Key="NavIcon">#73776D</SolidColorBrush>
+      <SolidColorBrush x:Key="TreeGuide">#BDC1B8</SolidColorBrush>
+      <SolidColorBrush x:Key="QuietActionText">#595D55</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledButtonBackground">#EDEEEA</SolidColorBrush>
       <!-- Conversation: the selection's floating action and message timestamps -->
       <SolidColorBrush x:Key="FloatingBackground">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="FloatingBorder">#E2DFDC</SolidColorBrush>
+      <SolidColorBrush x:Key="FloatingBorder">#DEDFD6</SolidColorBrush>
       <BoxShadows x:Key="FloatingShadow">0 4 14 0 #1F000000</BoxShadows>
-      <SolidColorBrush x:Key="TimestampText">#857F79</SolidColorBrush>
+      <SolidColorBrush x:Key="TimestampText">#656961</SolidColorBrush>
       <!-- A suggestion drawn after typed text (ghost text, 2026-11-11): legible, clearly secondary to the text itself; at
            least 4.5:1 on a text box at rest, under the pointer and focused, as the placeholder (a11y-i18n-5, 2026-12-07). -->
-      <SolidColorBrush x:Key="SuggestionGhostText">#75706B</SolidColorBrush>
+      <SolidColorBrush x:Key="SuggestionGhostText">#6E726A</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
-      <SolidColorBrush x:Key="BranchMark">#6A83F6</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkHover">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkRail">#EEECEA</SolidColorBrush>
+      <SolidColorBrush x:Key="BranchMarkRail">#EDEDE7</SolidColorBrush>
       <!-- Scroll bars: a faint thin thumb at rest, a little stronger when hovered (Fluent's own keys) -->
       <Color x:Key="ScrollBarPanningThumbBackgroundColor">#33000000</Color>
       <SolidColorBrush x:Key="ScrollBarPanningThumbBackground">#2E1C1917</SolidColorBrush>
@@ -90,162 +81,149 @@
       <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver">#0A000000</SolidColorBrush>
       <SolidColorBrush x:Key="ScrollBarButtonArrowForeground">#A8A29E</SolidColorBrush>
       <!-- Summary network canvas: the sample's behaviour in light colours -->
-      <SolidColorBrush x:Key="SummaryNetworkBackground">#FCFCFB</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkGridDot">#E2E0DD</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNode">#4B6BFB</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNodeHover">#6F89FF</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#8C2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloHover">#E9EDFB</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkRingSelected">#2B47CC</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkRingMatch">#D97706</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabel">#1F2430</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabelRead">#6B7280</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabelActive">#0B1020</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkCaption">#8A8F99</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdge">#A1A9B7</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdgeNear">#6A7387</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdgeTrail">#5B78F5</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkFrame">#E7E5E4</SolidColorBrush>
-      <!-- Summary network: recommended nodes (§10.3.2), a pale violet apart from the summaries' blue; dashed ring, dotted line, the word "推荐" -->
-      <SolidColorBrush x:Key="SummaryNetworkRecommendation">#6B50BD</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkRecommendationFill">#F3F0FB</SolidColorBrush>
-      <!-- Summary network: content links (§10.3.3), a teal apart from the blue selection trail and the violet recommendations;
-           the line while it is active, and its note, in this colour (about 4.6:1 on the fill and the panel) -->
-      <SolidColorBrush x:Key="SummaryNetworkLink">#0E7C70</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLinkFill">#EBF6F3</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkBackground">#FBFBF8</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkGridDot">#E6E6DF</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNode">#55645B</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#243D32</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNodeHover">#385646</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#2F5342</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#DCE6DD</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloHover">#E9EEE9</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRingSelected">#304D3C</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRingMatch">#A66C21</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabel">#31362F</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabelRead">#61695F</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabelActive">#1A251C</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkCaption">#686C64</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdge">#ACADA4</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdgeNear">#7C8578</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdgeTrail">#4C6353</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkFrame">#E3E4DC</SolidColorBrush>
+      <!-- Summary network: recommended nodes (§10.3.2), umber apart from the summaries; dashed ring, dotted line, the word "推荐" -->
+      <SolidColorBrush x:Key="SummaryNetworkRecommendation">#895931</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRecommendationFill">#F8F2E8</SolidColorBrush>
+      <!-- Summary network: content links (§10.3.3), a teal apart from the trail and the recommendations;
+           the line while it is active, and its note, in this colour -->
+      <SolidColorBrush x:Key="SummaryNetworkLink">#2F6669</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLinkFill">#EBF3F2</SolidColorBrush>
       <!-- Summary network: pending link suggestions (§10.3.4), a lighter tone of the link teal, drawn dash-dotted with the
            word "建议"; the words themselves are in the link colour, which stays readable -->
-      <SolidColorBrush x:Key="SummaryNetworkLinkSuggestion">#7CBDB3</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLinkSuggestion">#81A4A4</SolidColorBrush>
       <!-- Text fields (Fluent's own keys), so inputs match the page in both themes -->
       <SolidColorBrush x:Key="TextControlBackground">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#FAFAF9</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#FAFAF7</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlBackgroundFocused">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackgroundDisabled">#F5F5F4</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrush">#D6D3D1</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#A8A29E</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused">#4B6BFB</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForeground">#1C1917</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForegroundPointerOver">#1C1917</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForegroundFocused">#1C1917</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackgroundDisabled">#F4F3EF</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrush">#D3D3CB</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#A4A99E</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForeground">#262825</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver">#262825</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundFocused">#262825</SolidColorBrush>
       <!-- The placeholder, 4.5:1 or more on the box in each state (TextContrastTests) -->
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#75706B</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#75706B</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#75706B</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#6E726A</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#6E726A</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#6E726A</SolidColorBrush>
       <!-- LiveMarkdown's own keys (its defaults assume a dark surface) -->
-      <Color x:Key="ForegroundColor">#1C1917</Color>
-      <Color x:Key="BorderColor">#E7E5E4</Color>
-      <Color x:Key="CardBackgroundColor">#FAFAF9</Color>
-      <Color x:Key="SecondaryCardBackgroundColor">#F3F2F0</Color>
-      <Color x:Key="CodeInlineColor">#9D174D</Color>
-      <Color x:Key="QuoteBorderColor">#D6D3D1</Color>
+      <Color x:Key="ForegroundColor">#262825</Color>
+      <Color x:Key="BorderColor">#E5E3DC</Color>
+      <Color x:Key="CardBackgroundColor">#F9F9F6</Color>
+      <Color x:Key="SecondaryCardBackgroundColor">#F3F3F0</Color>
+      <Color x:Key="CodeInlineColor">#78452D</Color>
+      <Color x:Key="QuoteBorderColor">#C5C9BD</Color>
       <!-- Settings: segmented control, suggestion list -->
-      <SolidColorBrush x:Key="SegmentedTrack">#EFEEEC</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedTrack">#EFEFEA</SolidColorBrush>
       <SolidColorBrush x:Key="SegmentedSelected">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="SegmentedSelectedBorder">#DDDAD6</SolidColorBrush>
-      <SolidColorBrush x:Key="SegmentedHover">#E6E4E1</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedSelectedBorder">#DDDDD5</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedHover">#E6E6E0</SolidColorBrush>
       <BoxShadows x:Key="SegmentedShadow">0 1 2 0 #1F000000</BoxShadows>
       <BoxShadows x:Key="PopupShadow">0 8 24 0 #24000000</BoxShadows>
       <!-- The workspace menu (2026-11-10): falls downwards only, so the popup that clips it shows no hard edge -->
       <BoxShadows x:Key="MenuShadow">0 8 16 -6 #33000000</BoxShadows>
-      <!-- Keyboard focus ring on buttons and rows (2026-11-10): the accent, 4.4:1 on the window, 4.0:1 on the sidebar -->
-      <SolidColorBrush x:Key="FocusRing">#4B6BFB</SolidColorBrush>
       <!-- Statistics chart (2026-11-12): input in the accent, output a lighter shade stacked on it; an empty day a flat mark -->
-      <SolidColorBrush x:Key="UsageChartInput">#4B6BFB</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartOutput">#A3B3FC</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartBaseline">#D6D3D1</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartGrid">#EFEEEC</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartEmpty">#CFCBC7</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartActive">#F3F2F0</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageShareTrack">#EEEDEB</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartInput">#455B4E</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartOutput">#ADC4B5</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartBaseline">#D3D3CB</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartGrid">#EFEFEA</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartEmpty">#CFCFC7</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartActive">#F3F3F0</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageShareTrack">#EDEEEA</SolidColorBrush>
       <!-- Usage calendar (2026-11-17): an empty day a quiet square, then four steps from a pale tint to the accent -->
-      <SolidColorBrush x:Key="UsageCalendarEmpty">#ECEAE7</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel1">#D3DBFE</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel2">#A3B3FC</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel3">#7189FA</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel4">#3F5CE0</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarEmpty">#ECECE6</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel1">#D3E2D8</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel2">#ADC4B5</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel3">#779785</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel4">#455B4E</SolidColorBrush>
       <SolidColorBrush x:Key="UsageCalendarActive">#44403C</SolidColorBrush>
       <!-- Context ring (2026-11-17): a quiet grey arc on a faint track; amber near the limit, red when it no longer fits -->
-      <SolidColorBrush x:Key="ContextRingTrack">#E7E5E4</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextRingNormal">#8A847F</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextRingTrack">#E5E3DC</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextRingNormal">#81857C</SolidColorBrush>
       <SolidColorBrush x:Key="ContextRingNear">#D97706</SolidColorBrush>
       <SolidColorBrush x:Key="ContextRingTooLong">#B91C1C</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartConversation">#3E6AE1</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartAncestors">#1B8A7C</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartContextSummaries">#B4690E</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartAttachments">#B23A6B</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartInstructions">#8A8F99</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartTools">#7C5CD6</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartConversation">#3A6250</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartAncestors">#477A84</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartContextSummaries">#A8722F</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartAttachments">#9D5851</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartInstructions">#86867D</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartTools">#766786</SolidColorBrush>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="WindowBackground">#18191B</SolidColorBrush>
+      <SolidColorBrush x:Key="WindowBackground">#1C1D1B</SolidColorBrush>
       <SolidColorBrush x:Key="BoldText">#E6D2BC</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextBrown">#E6D2BC</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextSlate">#C3CEE3</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextSage">#BFD6CC</SolidColorBrush>
       <SolidColorBrush x:Key="BoldTextPlum">#DCC8DC</SolidColorBrush>
-      <SolidColorBrush x:Key="BoldTextSameAsText">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="SidebarBackground">#1D1E22</SolidColorBrush>
-      <SolidColorBrush x:Key="PanelBackground">#1D1E22</SolidColorBrush>
-      <SolidColorBrush x:Key="DialogBackground">#222327</SolidColorBrush>
+      <SolidColorBrush x:Key="BoldTextSameAsText">#E8E8E3</SolidColorBrush>
+      <SolidColorBrush x:Key="SidebarBackground">#232422</SolidColorBrush>
+      <SolidColorBrush x:Key="PanelBackground">#242523</SolidColorBrush>
+      <SolidColorBrush x:Key="DialogBackground">#282927</SolidColorBrush>
       <SolidColorBrush x:Key="ScrimBrush">#99000000</SolidColorBrush>
       <BoxShadows x:Key="DialogShadow">0 16 40 0 #8C000000</BoxShadows>
-      <SolidColorBrush x:Key="DividerBrush">#2C2E33</SolidColorBrush>
-      <SolidColorBrush x:Key="OutlineBrush">#3A3D45</SolidColorBrush>
-      <SolidColorBrush x:Key="PrimaryText">#E6E8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="MutedText">#9299A6</SolidColorBrush>
+      <SolidColorBrush x:Key="DividerBrush">#383A36</SolidColorBrush>
+      <SolidColorBrush x:Key="OutlineBrush">#4B4E48</SolidColorBrush>
+      <SolidColorBrush x:Key="PrimaryText">#E8E8E3</SolidColorBrush>
+      <SolidColorBrush x:Key="MutedText">#A9ADA5</SolidColorBrush>
       <SolidColorBrush x:Key="ErrorText">#F2A0A0</SolidColorBrush>
       <SolidColorBrush x:Key="WarningText">#DFB87C</SolidColorBrush>
       <SolidColorBrush x:Key="DangerText">#F2A0A0</SolidColorBrush>
-      <SolidColorBrush x:Key="LinkText">#A9B8F5</SolidColorBrush>
-      <SolidColorBrush x:Key="SelectedRow">#2A2D35</SolidColorBrush>
-      <SolidColorBrush x:Key="HoverRow">#24262C</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRow">#263459</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRowHover">#2C3B64</SolidColorBrush>
+      <SolidColorBrush x:Key="HoverRow">#2F322E</SolidColorBrush>
       <!-- A clearer amber than before (#5A4A1E read as muddy brown); white text keeps 7:1 on it, the gold line marks the edge -->
-      <SolidColorBrush x:Key="SourceHighlight">#6E5210</SolidColorBrush>
+      <SolidColorBrush x:Key="SourceHighlight">#6E5417</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightText">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="SourceHighlightMark">#F5C451</SolidColorBrush>
-      <SolidColorBrush x:Key="QuoteBar">#3A3D45</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentBrush">#5A72E6</SolidColorBrush>
-      <!-- Hover and press darken the fill, as in the light theme, so the white label keeps 4.5:1 or more (a11y-i18n-5) -->
-      <SolidColorBrush x:Key="AccentHoverBrush">#4F67D9</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentPressedBrush">#4458C6</SolidColorBrush>
-      <SolidColorBrush x:Key="OnAccentText">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentBackground">#26324D</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentText">#C1C6FA</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeNeutralBackground">#2A2C31</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeNeutralText">#A3A9B5</SolidColorBrush>
+      <SolidColorBrush x:Key="SourceHighlightMark">#E7C166</SolidColorBrush>
+      <SolidColorBrush x:Key="QuoteBar">#5B6259</SolidColorBrush>
+      <!-- A candidate change keeps its own ink even if the reader chooses a red accent. -->
+      <SolidColorBrush x:Key="SummaryChangeText">#A4CAFB</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryChangeLine">#89B2EB</SolidColorBrush>
+      <SolidColorBrush x:Key="BadgeNeutralBackground">#343632</SolidColorBrush>
+      <SolidColorBrush x:Key="BadgeNeutralText">#BFC2BC</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningBackground">#3A2F17</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningText">#DFB87C</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoBackground">#1F2638</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoBorder">#2F3A57</SolidColorBrush>
-      <SolidColorBrush x:Key="NoticeInfoIcon">#A9B8F5</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoBackground">#282F29</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoBorder">#414E43</SolidColorBrush>
+      <SolidColorBrush x:Key="NoticeInfoIcon">#B4CEBA</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningBackground">#2E2717</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningBorder">#4A3C1E</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeWarningIcon">#DFB87C</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeErrorBackground">#33201F</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeErrorBorder">#55302F</SolidColorBrush>
       <SolidColorBrush x:Key="NoticeErrorIcon">#F2A0A0</SolidColorBrush>
-      <SolidColorBrush x:Key="QuestionBubbleBackground">#26282E</SolidColorBrush>
-      <SolidColorBrush x:Key="CardBackground">#1E1F23</SolidColorBrush>
-      <SolidColorBrush x:Key="CardBorder">#2A2C31</SolidColorBrush>
-      <SolidColorBrush x:Key="CardHover">#272A31</SolidColorBrush>
-      <SolidColorBrush x:Key="NavIcon">#7E8594</SolidColorBrush>
-      <SolidColorBrush x:Key="TreeGuide">#4A4E57</SolidColorBrush>
-      <SolidColorBrush x:Key="QuietActionText">#B4BAC6</SolidColorBrush>
-      <SolidColorBrush x:Key="DisabledButtonBackground">#2A2C31</SolidColorBrush>
+      <SolidColorBrush x:Key="QuestionBubbleBackground">#2C302B</SolidColorBrush>
+      <SolidColorBrush x:Key="CardBackground">#242623</SolidColorBrush>
+      <SolidColorBrush x:Key="CardBorder">#393B37</SolidColorBrush>
+      <SolidColorBrush x:Key="CardHover">#30332F</SolidColorBrush>
+      <SolidColorBrush x:Key="NavIcon">#A0A49C</SolidColorBrush>
+      <SolidColorBrush x:Key="TreeGuide">#555950</SolidColorBrush>
+      <SolidColorBrush x:Key="QuietActionText">#B4B8AF</SolidColorBrush>
+      <SolidColorBrush x:Key="DisabledButtonBackground">#32342F</SolidColorBrush>
       <!-- Conversation: the selection's floating action and message timestamps -->
-      <SolidColorBrush x:Key="FloatingBackground">#2A2C31</SolidColorBrush>
-      <SolidColorBrush x:Key="FloatingBorder">#3A3D45</SolidColorBrush>
+      <SolidColorBrush x:Key="FloatingBackground">#2C2E2A</SolidColorBrush>
+      <SolidColorBrush x:Key="FloatingBorder">#474B43</SolidColorBrush>
       <BoxShadows x:Key="FloatingShadow">0 6 18 0 #73000000</BoxShadows>
-      <SolidColorBrush x:Key="TimestampText">#7E8492</SolidColorBrush>
-      <SolidColorBrush x:Key="SuggestionGhostText">#8A93A3</SolidColorBrush>
+      <SolidColorBrush x:Key="TimestampText">#A5A99F</SolidColorBrush>
+      <SolidColorBrush x:Key="SuggestionGhostText">#A3A89E</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
-      <SolidColorBrush x:Key="BranchMark">#7286E6</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkHover">#BDC9F2</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkRail">#26282D</SolidColorBrush>
+      <SolidColorBrush x:Key="BranchMarkRail">#2A2C28</SolidColorBrush>
       <Color x:Key="ScrollBarPanningThumbBackgroundColor">#38FFFFFF</Color>
       <SolidColorBrush x:Key="ScrollBarPanningThumbBackground">#2EFFFFFF</SolidColorBrush>
       <Color x:Key="ScrollBarThumbBackgroundColor">#66FFFFFF</Color>
@@ -254,86 +232,83 @@
       <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver">#0DFFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver">#0DFFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="ScrollBarButtonArrowForeground">#737985</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkBackground">#18191B</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkGridDot">#292B30</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNode">#B4BACD</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#BDC9F2</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkNodeHover">#E2E8FF</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#A3B8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#B8A9B2FF</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkHaloHover">#282E3C</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkRingSelected">#C1C6FA</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkBackground">#1C1D1B</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkGridDot">#343631</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNode">#C0C8BF</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNodeTrail">#E0EBDD</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkNodeHover">#D6E3D8</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkUnreadDot">#D1E6D5</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloSelected">#3A493F</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkHaloHover">#303A33</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRingSelected">#D6E9DB</SolidColorBrush>
       <SolidColorBrush x:Key="SummaryNetworkRingMatch">#DFB87C</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabel">#CBD0DA</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabelRead">#8B919C</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLabelActive">#F0F2FF</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkCaption">#858B97</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdge">#5A616C</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdgeNear">#98A3B8</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkEdgeTrail">#AAB8F5</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkFrame">Transparent</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabel">#D6D8D1</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabelRead">#A8AEA5</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLabelActive">#EFF5ED</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkCaption">#A9AEA4</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdge">#656C62</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdgeNear">#9DA895</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkEdgeTrail">#C2D5C5</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkFrame">#3A3C37</SolidColorBrush>
       <!-- Summary network: recommended nodes (§10.3.2) -->
-      <SolidColorBrush x:Key="SummaryNetworkRecommendation">#A893EA</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkRecommendationFill">#221F2E</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRecommendation">#DAB488</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkRecommendationFill">#352C22</SolidColorBrush>
       <!-- Summary network: content links (§10.3.3) -->
-      <SolidColorBrush x:Key="SummaryNetworkLink">#4FBFB1</SolidColorBrush>
-      <SolidColorBrush x:Key="SummaryNetworkLinkFill">#16302C</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLink">#A3D1D2</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryNetworkLinkFill">#223435</SolidColorBrush>
       <!-- Summary network: pending link suggestions (§10.3.4), a dimmer teal than the links -->
-      <SolidColorBrush x:Key="SummaryNetworkLinkSuggestion">#3F857C</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackground">#222327</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#26282D</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackgroundFocused">#1D1E22</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBackgroundDisabled">#1D1E22</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrush">#3A3D45</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#4A4E58</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused">#6C83F2</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForeground">#E6E8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForegroundPointerOver">#E6E8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlForegroundFocused">#E6E8EE</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#8A93A3</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#8A93A3</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#8A93A3</SolidColorBrush>
-      <Color x:Key="ForegroundColor">#E6E8EE</Color>
-      <Color x:Key="BorderColor">#2C2E33</Color>
-      <Color x:Key="CardBackgroundColor">#1D1E22</Color>
-      <Color x:Key="SecondaryCardBackgroundColor">#25272C</Color>
-      <Color x:Key="CodeInlineColor">#F0A6C8</Color>
-      <Color x:Key="QuoteBorderColor">#3A3D45</Color>
+      <SolidColorBrush x:Key="SummaryNetworkLinkSuggestion">#668D8E</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackground">#272926</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#2D302C</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackgroundFocused">#222421</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBackgroundDisabled">#232422</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrush">#4B4E48</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#656960</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForeground">#E8E8E3</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver">#E8E8E3</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlForegroundFocused">#E8E8E3</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground">#A3A89E</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#A3A89E</SolidColorBrush>
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#A3A89E</SolidColorBrush>
+      <Color x:Key="ForegroundColor">#E8E8E3</Color>
+      <Color x:Key="BorderColor">#383A36</Color>
+      <Color x:Key="CardBackgroundColor">#242523</Color>
+      <Color x:Key="SecondaryCardBackgroundColor">#2D302B</Color>
+      <Color x:Key="CodeInlineColor">#E6BE9C</Color>
+      <Color x:Key="QuoteBorderColor">#5B6259</Color>
       <!-- Settings -->
-      <SolidColorBrush x:Key="SegmentedTrack">#141517</SolidColorBrush>
-      <SolidColorBrush x:Key="SegmentedSelected">#2E3138</SolidColorBrush>
-      <SolidColorBrush x:Key="SegmentedSelectedBorder">#3A3D45</SolidColorBrush>
-      <SolidColorBrush x:Key="SegmentedHover">#202227</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedTrack">#1C1D1B</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedSelected">#393B36</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedSelectedBorder">#4A4C46</SolidColorBrush>
+      <SolidColorBrush x:Key="SegmentedHover">#30332F</SolidColorBrush>
       <BoxShadows x:Key="SegmentedShadow">0 1 2 0 #66000000</BoxShadows>
       <BoxShadows x:Key="PopupShadow">0 8 24 0 #80000000</BoxShadows>
       <BoxShadows x:Key="MenuShadow">0 8 16 -6 #B3000000</BoxShadows>
-      <!-- A lighter accent than the fill colour, 7.2:1 on the window, 6.8:1 on the sidebar -->
-      <SolidColorBrush x:Key="FocusRing">#8EA2F5</SolidColorBrush>
-      <!-- Statistics chart: the light accent for input, a deep blue for output, both clear of the window background -->
-      <SolidColorBrush x:Key="UsageChartInput">#7D93F5</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartOutput">#46579E</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartBaseline">#3A3D45</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartGrid">#24262B</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartEmpty">#4A4E57</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageChartActive">#202227</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageShareTrack">#2A2C31</SolidColorBrush>
-      <!-- Usage calendar: the empty square just off the card, the steps rising from a deep blue to the light accent -->
-      <SolidColorBrush x:Key="UsageCalendarEmpty">#2A2C31</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel1">#2B3768</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel2">#3D51A8</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel3">#5A72E6</SolidColorBrush>
-      <SolidColorBrush x:Key="UsageCalendarLevel4">#94A8F7</SolidColorBrush>
+      <!-- Statistics chart: the light accent for input, a darker shade for output, both clear of the window background -->
+      <SolidColorBrush x:Key="UsageChartInput">#AEC6B7</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartOutput">#5D7F6A</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartBaseline">#4B4E48</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartGrid">#30332F</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartEmpty">#555950</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageChartActive">#30332F</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageShareTrack">#32342F</SolidColorBrush>
+      <!-- Usage calendar: the empty square just off the card, the steps rising from a deep green to the light accent -->
+      <SolidColorBrush x:Key="UsageCalendarEmpty">#32342F</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel1">#394C40</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel2">#55725F</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel3">#7A9C85</SolidColorBrush>
+      <SolidColorBrush x:Key="UsageCalendarLevel4">#AEC6B7</SolidColorBrush>
       <SolidColorBrush x:Key="UsageCalendarActive">#E7E5E4</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextRingTrack">#33363D</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextRingNormal">#9299A6</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextRingTrack">#383A36</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextRingNormal">#A3A79F</SolidColorBrush>
       <SolidColorBrush x:Key="ContextRingNear">#E8A94F</SolidColorBrush>
       <SolidColorBrush x:Key="ContextRingTooLong">#F2A0A0</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartConversation">#7D93F5</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartAncestors">#4FBFB1</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartConversation">#ACCAB7</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartAncestors">#8CC0C7</SolidColorBrush>
       <SolidColorBrush x:Key="ContextPartContextSummaries">#DFB87C</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartAttachments">#E58FB2</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartInstructions">#8B919C</SolidColorBrush>
-      <SolidColorBrush x:Key="ContextPartTools">#A893EA</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartAttachments">#DC9B94</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartInstructions">#B8B6AE</SolidColorBrush>
+      <SolidColorBrush x:Key="ContextPartTools">#B9A9C6</SolidColorBrush>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

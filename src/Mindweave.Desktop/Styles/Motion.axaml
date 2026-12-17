@@ -15,6 +15,13 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- Keep text, menu targets and the hit surface still. The selected fill appears behind the presenter. -->
+  <Style Selector="Border.conversation-fill">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+  </Style>
+  <Style Selector="Button.nav.conversation.selected:not(.checked):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <!-- A row's chevron brightens and moves 2 px towards where it leads. -->
   <Style Selector="Button.entry PathIcon.entry-chevron">
     <Setter Property="Transitions">
@@ -23,6 +30,18 @@
         <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
       </Transitions>
     </Setter>
+  </Style>
+  <!-- A branch's glyph leans two pixels towards its source. No change to text layout or hit targets. -->
+  <Style Selector="Button.branch-link PathIcon.entry-icon">
+    <Setter Property="RenderTransform" Value="none" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.branch-link:pointerover PathIcon.entry-icon, Button.branch-link.source-over PathIcon.entry-icon, Button.branch-link:focus-visible PathIcon.entry-icon">
+    <Setter Property="RenderTransform" Value="translateX(-2px)" />
   </Style>
   <!-- A message's actions fade in and out with the pointer. Their rows by name, as in Conversation.axaml. -->
   <Style Selector="StackPanel.message StackPanel#QuestionMeta, StackPanel.message StackPanel#AnswerActions">

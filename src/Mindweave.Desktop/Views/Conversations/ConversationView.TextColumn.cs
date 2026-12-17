@@ -18,6 +18,16 @@ public sealed partial class ConversationView
 
     private const double GripGap = 5;
 
+    public static readonly StyledProperty<Thickness> BranchMarginProperty =
+        AvaloniaProperty.Register<ConversationView, Thickness>(nameof(BranchMargin));
+
+    /// <summary>Only extend into space beyond the chosen text width. Never narrow the text for notes.</summary>
+    public Thickness BranchMargin
+    {
+        get => GetValue(BranchMarginProperty);
+        private set => SetValue(BranchMarginProperty, value);
+    }
+
     private TextWidth? _textWidth;
     private double _widthAtStart;
 
@@ -102,7 +112,13 @@ public sealed partial class ConversationView
     private (double Left, double Width) TextColumn()
     {
         var whole = WholeWidth();
-        if (_textWidth?.Pixels is not { } chosen || chosen >= whole)
+        var preferred = _textWidth?.Pixels;
+        if (IsFocusedReading)
+        {
+            preferred = Math.Min(preferred ?? TextWidthService.Default, TextWidthService.Default);
+        }
+
+        if (preferred is not { } chosen || chosen >= whole)
         {
             return (0, whole);
         }
@@ -119,6 +135,8 @@ public sealed partial class ConversationView
 
         var (left, width) = TextColumn();
         var isWhole = width >= WholeWidth();
+        var spare = Bounds.Width - left - width - RightInset;
+        BranchMargin = spare >= 148 ? new Thickness(0, 0, -Math.Min(240, spare), 0) : default;
         if (isWhole)
         {
             // The styles' own margins (the branch marks' gutter follows the page's branches).
@@ -132,10 +150,13 @@ public sealed partial class ConversationView
             ComposerColumn.Margin = new Thickness(left, 10, right, 0);
         }
 
+        ReadingHeader.Margin = new Thickness(left, 0, Math.Max(0, Bounds.Width - left - width), 0);
+        BranchHeader.Margin = IsFocusedReading ? ReadingHeader.Margin : default;
+        LeftTextGrip.IsVisible = !IsFocusedReading;
         LeftTextGrip.Margin = new Thickness(left - GripGap - GripWidth, 0, 0, 0);
         RightTextGrip.Margin = new Thickness(left + width + GripGap, 0, 0, 0);
 
         // At the whole width the right edge is the scroll bar's; the left one is there to drag.
-        RightTextGrip.IsVisible = !isWhole;
+        RightTextGrip.IsVisible = !isWhole && !IsFocusedReading;
     }
 }

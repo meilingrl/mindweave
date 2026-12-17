@@ -10,8 +10,7 @@ namespace Mindweave.Desktop.Tests;
 /// <summary>
 /// Text that has to be read reaches WCAG AA, 4.5:1, in both themes (low finding a11y-i18n-5, raised 2026-12-07): the
 /// placeholder in every text box as it is drawn, with the template's opacity, on the box at rest, under the pointer and
-/// with the focus; the recommended question drawn in an empty input; and the primary button's label while the pointer
-/// is over it or it is pressed.
+/// with the focus, the suggested question, primary actions and secondary reading text.
 /// </summary>
 public class TextContrastTests
 {
@@ -23,7 +22,13 @@ public class TextContrastTests
     private static readonly (string Text, string[] On)[] Pairs =
     [
         ("SuggestionGhostText", Boxes),
-        ("OnAccentText", ["AccentHoverBrush", "AccentPressedBrush"]),
+        ("ReadingSelectionText", ["ReadingSelection"]),
+        ("OnAccentText", ["AccentBrush", "AccentHoverBrush", "AccentPressedBrush"]),
+        ("TimestampText", ["WindowBackground", "QuestionBubbleBackground"]),
+        ("MutedText", ["WindowBackground", "SidebarBackground", "PanelBackground", "CardBackground"]),
+        ("LinkText", ["WindowBackground", "PanelBackground", "NoticeInfoBackground"]),
+        ("SummaryNetworkCaption", ["SummaryNetworkBackground"]),
+        ("SummaryNetworkLabelRead", ["SummaryNetworkBackground"]),
     ];
 
     [AvaloniaFact]
@@ -59,7 +64,7 @@ public class TextContrastTests
     }
 
     [AvaloniaFact]
-    public void Suggestions_and_the_primary_buttons_label_reach_four_and_a_half_to_one()
+    public void Suggestions_actions_and_reading_text_reach_four_and_a_half_to_one()
     {
         var short_ = new List<string>();
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

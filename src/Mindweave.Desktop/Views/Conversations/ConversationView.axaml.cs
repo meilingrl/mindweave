@@ -71,7 +71,41 @@ public sealed partial class ConversationView : UserControl
         MessageList.LayoutUpdated += (_, _) => OnListLaidOut();
         BranchMarks.Attach(Scroller, MessageList);
         AttachTextColumn();
+        AttachSourcePreview();
+        AttachFocusedReading();
+        RenameForm.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty && RenameForm.IsVisible)
+            {
+                // Let the menu close before moving focus into the name.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (RenameBox.IsEffectivelyVisible)
+                    {
+                        RenameBox.Focus();
+                        RenameBox.SelectAll();
+                    }
+                }, DispatcherPriority.Input);
+            }
+        };
         ComposerHost.SettingsRequested += (_, _) => (DataContext as ConversationViewModel)?.OpenSettingsCommand.Execute(null);
+    }
+
+    private void OnBranchEmphasis(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: BranchEntry entry } button)
+        {
+            button.FindAncestorOfType<BranchLayout>()?.Emphasize(entry, button.IsPointerOver || button.IsKeyboardFocusWithin);
+        }
+    }
+
+    private void OnRenameKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key == Avalonia.Input.Key.Escape && DataContext is ConversationViewModel page)
+        {
+            page.CancelRenameCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     /// <summary>The page's own modifier for shortcuts: ⌘ on macOS, Ctrl elsewhere.</summary>
@@ -145,6 +179,7 @@ public sealed partial class ConversationView : UserControl
             _page.RevealRequested += OnRevealRequested;
         }
 
+        IsWriting = false;
         FollowTextWidth(_page?.TextWidth);
         _turn = null;
         _held = null;
@@ -189,6 +224,7 @@ public sealed partial class ConversationView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        PreviewSource.Flyout?.Hide();
         // Leaving the page (another page opens, the window closes) within the capture delay of a scroll: record where
         // the reader is now instead of dropping it, or the page reopens where it was before that scroll. The rows are
         // still laid out here (BranchUiTests.A_page_left_right_after_a_scroll_reopens_where_it_was_left).
@@ -497,6 +533,7 @@ public sealed partial class ConversationView : UserControl
 
         if (e.PropertyName == nameof(ConversationViewModel.RunningAnswer) && !_restoring && _page is { RunningAnswer: { } running } page && running.Id != _turn)
         {
+            IsWriting = false;
             PlaceTurn(page, running.Id);
         }
     }

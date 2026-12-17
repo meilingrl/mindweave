@@ -2,6 +2,8 @@
 
 This guide is for someone who has never used Mindweave. Each section starts with what you want to do, then gives the steps. Control names are written as the English interface shows them.
 
+This guide follows the current source code. If you installed version 1.0.0, see the [guide for 1.0.0](https://github.com/meilingrl/mindweave/blob/v1.0.0/docs/user-guide.md).
+
 Keyboard shortcuts are written for macOS first, then Windows: ⌘ on macOS is Ctrl on Windows.
 
 ## Contents
@@ -111,6 +113,8 @@ A saved model is listed beside the input box. The first model you save becomes t
 
 The answer streams in below your question. Your question moves to the top of the view once; after that, only you scroll.
 
+**Focus on reading.** Click the book icon in the toolbar or press ⌘⇧R (Ctrl+Shift+R on Windows). The sidebar folds away and your place in the answer stays in view. Choose **Ask a follow-up** or **Edit draft** to write. The down arrow in the editor folds it away and keeps the draft. You can follow a branch in this view. Press Esc or click **Exit focus** to return to your usual layout.
+
 <!-- Screenshot: a conversation page with a question and a streaming answer. -->
 
 The new conversation page may also show:
@@ -148,7 +152,7 @@ The new conversation page may also show:
 2. A small card appears beside the selection. Click **Create branch**, or press ⌘⇧B (Ctrl+Shift+B on Windows).
 3. A branch conversation opens. Its header shows where it came from and the passage you selected. Ask your question.
 
-When you are done, click **Back to source answer** in the branch's header. The source answer opens at the passage, highlighted.
+To check the passage while staying in the branch, click **See in context** when available. Esc closes the preview. To go back to the highlighted passage, click **Back to source answer** in the branch's header.
 
 <!-- Screenshot: an answer with a selection and the Create branch card; the branch page with its header. -->
 
@@ -156,7 +160,7 @@ Things to know:
 
 - You can create a branch only after the answer finishes or is stopped.
 - A branch's background is the conversation above it, up to the answer it came from. Later questions in that conversation do not change it.
-- In the source answer, a mark in the margin shows that branches start there. **Explorations branched from here** lists them.
+- **Branches from here** lists the branches beside the passages they came from when there is room. Point to an underlined passage to find its branch. If the window is narrow or a passage cannot be located, the links appear below the answer.
 - Each conversation keeps its own reading position and its unsent draft. Ordinary switching brings you back to where you last read. **Back to source answer** brings you to the passage instead.
 
 **Continue the whole conversation in a branch.** Click **New branch** in the conversation's toolbar. It starts a branch from the end, with everything so far as its context.
@@ -178,6 +182,8 @@ The sidebar has, from the top:
 - **Settings** at the very bottom.
 
 Press ⌘B (Ctrl+B on Windows) to collapse or expand the sidebar. Drag its right edge to change its width.
+
+On the workspace's start page, **Recently updated** shows up to five topics. Select one to return to the most recently updated conversation in that topic, even if it is a branch.
 
 <!-- Screenshot: the sidebar with a workspace, a few conversations, branches and one folded row. -->
 
@@ -217,7 +223,7 @@ You can also start a summary from a row's menu in the sidebar.
 - **Link to…** links this summary to another summary in the same workspace (see [section 8](#8-the-summary-network)).
 - **Continue the conversation** goes back to the source conversation.
 
-**When the conversation grows.** A summary whose conversation has newer content shows **Newer content**. Click **Summarize again** in the conversation. The new text arrives as a **Candidate update**. The current version stays as it is until you click **Adopt**. **Discard** throws the candidate away.
+**When the conversation grows.** A summary whose conversation has newer content shows **Newer content**. Click **Summarize again** in the conversation. The new text arrives as a **Candidate update**. Click **Compare** to see changes to the title and text. Press Esc to return to your place without choosing a version. **Adopt** makes the candidate current. **Discard** throws the candidate away.
 
 ## 8. The summary network
 
@@ -241,14 +247,14 @@ Click **Mindweave** in the sidebar. Every conversation of the workspace is a dot
 - **Dashed ring** (or a small open circle): the conversation's recap has questions left open. The ring sits around the conversation's own dot. Choose this mark in the legend: **Dashed ring**, **Small open circle** or **Don’t show**.
 - **Recommended (dashed ring)**: a suggested direction. It is a separate dot with a dashed ring, joined by a **dotted line** to the summary or conversation it extends.
 
-**Two views.** **Spatial** gives each exploration a stable place, so the workspace stays recognizable. **Timeline** lines explorations up in the order they started, newest on the right. Nothing is arranged or saved by hand.
+**Three views.** **Spatial** gives each exploration a stable place, so the workspace stays recognizable. **Timeline** lines explorations up in the order they started, newest on the right. **List** groups conversations by date and works with the keyboard and screen readers.
 
 **Moving around.**
 
 - Click a dot for its details on the right. Double-click to open the conversation, or its summary if it has one.
 - Scroll with two fingers or the wheel to pan. Hold ⌘ (Ctrl on Windows) and scroll to zoom, or turn on **Zoom with the mouse wheel**.
 - **Zoom in**, **Zoom out** and **Show all** are in the toolbar.
-- **List** shows the same content as a list, for the keyboard and screen readers.
+- In **List**, press Enter on a title to open it. Press → or click the target beside the title to find it on the last canvas you used.
 
 **The details panel.** It shows the dot's tags, its first question, its recap and questions left open, where it came from, and its summary links. Its buttons include **Open summary**, **Continue** (back to the conversation), **Write a recap**, **Extend**, **Link to…** and **Share…**. **Hide details** folds the panel away.
 
@@ -460,13 +466,15 @@ Click **Settings** at the bottom of the sidebar. **Find a setting** at the top s
 
 | Section | What is there |
 | --- | --- |
-| **Appearance** | **Theme** (**Follow system**, **Light**, **Dark**), **Language**, **Bold colour**, **Zoom**, **Text size**, **Text width** |
+| **Appearance** | **Theme** (**Follow system**, **Light**, **Dark**), **Accent colour**, **Language**, **Bold colour**, **Zoom**, **Text size**, **Text width** |
 | **Notifications and suggestions** | **Also notify in the current workspace**, **Play a sound for new answers**, **Prepare workspace name suggestions automatically**, **Recommended questions in New exploration**, **Recommended nodes in Mindweave**, **Prepare recommendations automatically**, **Write recaps automatically**. The automatic ones may cost a little. |
 | **Model connection** | Saved connections and models, **Add connection**, **Add a server on this computer**, **Background work**, **Search by meaning** |
 | **Personal note** | About you and how you like answers |
 | **Tools** | **Use tools**, **Limits**, **Web search**, **MCP servers** |
 | **Quoting** | **Shortcut**, start at login, and the macOS permissions |
 | **Data and workspaces** | **Data and storage**, **Usage statistics**, **Diagnostics**, **Manage workspaces** |
+
+**Accent colour** sets the colour of buttons, selections and branch marks across workspaces. Choose a preset, **System** to follow your device, or **Custom** to pick a colour or enter a hex value. Check the light and dark previews, then choose **Apply** to keep the colour or **Cancel** to go back. The reset arrow restores ink blue.
 
 **Usage statistics** shows the tokens each request used, as the service reported them, by day or month, by model and by purpose. **Set prices…** lets you estimate cost; prices are used only on that page and never sent.
 
@@ -478,7 +486,7 @@ The bottom of the Settings page shows the app's name and version.
 
 **Archive** hides a conversation from the sidebar. It and its summaries stay in Mindweave, and it can only be read. To find it, click **Archived (n)** at the bottom of the conversation list. **Restore** brings it back; **Restore and continue** and **Restore and summarize** do that and go on.
 
-**Delete** removes a conversation for good, with its messages, generation records and unsent drafts. Choose **Delete** in the conversation's toolbar, or **Delete…** in its row menu. The confirmation lists everything that goes. You can't delete while an answer or summary in it is running.
+**Delete** removes a conversation for good, with its messages, generation records and unsent drafts. Open **…** (**More conversation actions**) in the toolbar or right-click the conversation in the sidebar, then choose **Delete…**. The confirmation lists everything that goes. You can't delete while an answer or summary in it is running.
 
 If the conversation has branches, summaries or attachments, all of its branches go too, with their summaries and attachments, and their summary links are removed. Mindweave then makes a backup first, listed in **Data and storage**. The confirmation also offers **Archive instead**.
 
@@ -549,6 +557,7 @@ To quit, choose **Quit** from that item (right-click it on Windows). On macOS, �
 | ⌘Q (macOS) | Quit Mindweave |
 | ⌘B | Collapse or expand the sidebar |
 | ⌘⇧B | Create a branch from the text selected in an answer |
+| ⌘⇧R | Enter or leave focused reading in a conversation |
 | ⌘+ (or ⌘=) | Zoom in |
 | ⌘− | Zoom out |
 | ⌘0 | Back to 100% |
@@ -566,4 +575,4 @@ To quit, choose **Quit** from that item (right-click it on Windows). On macOS, �
 | Double-click a sidebar row | Rename it; Enter saves, Esc cancels |
 | ⌘ + scroll on the summary network | Zoom the network |
 | Enter in **Find titles and passages** | Find passages (with search by meaning) |
-| Esc | Clear the search box, close the legend or the attachment viewer, or cancel linking a summary |
+| Esc | Close the source preview, leave focused reading, close a summary comparison, clear the search box, close the legend or the attachment viewer, or cancel linking a summary |

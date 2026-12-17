@@ -221,10 +221,13 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     /// Folded away they stay hidden, except for what can be done nowhere else and was just asked for: the keyboard picker,
     /// a recommended node clicked, a link suggestion clicked.
     /// </summary>
-    public bool ShowsDetails => !IsEmpty && (!Details.IsCollapsed || ShowsLinkPicker || SelectedRecommendation is not null || HighlightedSuggestion is not null || ShowsSearch);
+    public bool ShowsDetails => HasDetailsArea && (!Details.IsCollapsed || ShowsLinkPicker || SelectedRecommendation is not null || HighlightedSuggestion is not null || ShowsSearch);
 
     /// <summary>Folded away: a button at the canvas's corner brings the details back.</summary>
-    public bool ShowsDetailsButton => !IsEmpty && !ShowsDetails;
+    public bool ShowsDetailsButton => HasDetailsArea && !ShowsDetails;
+
+    // An unselected list needs the whole width. The overview explains only the canvas.
+    private bool HasDetailsArea => !IsEmpty && !(IsListView && ShowsOverview);
 
     /// <summary>The network is drawn (not empty, not the list): its legend and the wheel option are offered.</summary>
     public bool ShowsCanvas => !IsEmpty && !IsListView;
@@ -289,7 +292,7 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     private Dictionary<SummaryNodeId, ConversationId> _dotOf = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsCanvas))]
+    [NotifyPropertyChangedFor(nameof(ShowsCanvas), nameof(ShowsDetails), nameof(ShowsDetailsButton))]
     public partial bool IsListView { get; set; }
 
     [ObservableProperty]
@@ -856,6 +859,17 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private void ZoomOut() => ZoomRequested?.Invoke(this, 0.8);
 
+    [RelayCommand]
+    private void ShowList() => IsListView = true;
+
+    /// <summary>Reveal the row on the last canvas. Its title still opens the conversation or summary directly.</summary>
+    [RelayCommand]
+    private void ShowOnCanvas(ConversationId id)
+    {
+        SelectTitle(id);
+        IsListView = false;
+    }
+
     /// <summary>
     /// 空间 | 时间线: the session recomputes every position, the page rebuilds what it draws and fits it into view. The view
     /// already shown is left alone, so clicking its segment again keeps the reader's pan and zoom.
@@ -863,6 +877,8 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
     [RelayCommand]
     private void SetViewMode(SummaryNetworkViewMode mode)
     {
+        // Returning from the list to the same canvas keeps the reader's pan, zoom and selection.
+        IsListView = false;
         if (mode == Session.ViewMode)
         {
             return;
@@ -1244,18 +1260,24 @@ public sealed partial class SummaryNetworkHomeViewModel : PageViewModel, IDispos
         RaiseLinkState();
         Items.Clear();
         var names = SummaryNames();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        DateOnly? previous = null;
         foreach (var node in Session.Projection.Nodes)
         {
+            var day = DateOnly.FromDateTime(node.CreatedAt.LocalDateTime);
+            var heading = day == previous ? null : UiText.DayLabel(day, today);
+            previous = day;
+
             // A dot without a summary has no markers: it is a conversation, never read or unread.
             if (!node.HasSummary)
             {
-                Items.Add(new SummaryListItem(node.Conversation, false, node.DisplayName, string.Empty, false, Other: node.IsUnexplored ? UiText.NotExplored : string.Empty));
+                Items.Add(new SummaryListItem(node.Conversation, false, node.DisplayName, string.Empty, false, Other: node.IsUnexplored ? UiText.NotExplored : string.Empty) { Day = heading });
                 continue;
             }
 
             var markers = string.Join(" · ", new[] { UiText.Markers(node.Markers), node.SourceArchived ? UiText.SourceArchived : string.Empty }.Where(m => m.Length > 0));
             var other = string.Join(" · ", new[] { node.Markers.HasLaterContent ? UiText.MarkerLater : string.Empty, node.SourceArchived ? UiText.SourceArchived : string.Empty }.Where(m => m.Length > 0));
-            Items.Add(new SummaryListItem(node.Conversation, true, node.DisplayName, markers, markers.Length > 0, node.Markers.Unread, node.Markers.HasCandidate, other) { Links = LinksLineOf(node.Summary, names) });
+            Items.Add(new SummaryListItem(node.Conversation, true, node.DisplayName, markers, markers.Length > 0, node.Markers.Unread, node.Markers.HasCandidate, other) { Day = heading, Links = LinksLineOf(node.Summary, names) });
         }
 
         OnPropertyChanged(nameof(IsEmpty));

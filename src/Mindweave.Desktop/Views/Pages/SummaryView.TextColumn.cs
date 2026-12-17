@@ -104,7 +104,7 @@ public sealed partial class SummaryView
     {
         // Without the preference (a page made for a test) the width is the default.
         var width = _textWidth is null ? TextWidthService.Default : _textWidth.Pixels ?? double.PositiveInfinity;
-        foreach (var grid in (Grid[])[HeaderColumn, HistoryColumn, EditorColumn, BodyColumn])
+        foreach (var grid in (Grid[])[HeaderColumn, HistoryColumn, EditorColumn, BodyColumn, ComparisonColumn])
         {
             grid.ColumnDefinitions[0].MaxWidth = width;
         }

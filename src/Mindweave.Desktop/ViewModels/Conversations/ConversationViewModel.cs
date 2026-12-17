@@ -186,6 +186,27 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
     [ObservableProperty]
     public partial bool CanReturnToSource { get; private set; }
 
+    [ObservableProperty]
+    public partial bool CanPreviewSource { get; private set; }
+
+    /// <summary>Read the source only while the preview is open. This leaves both conversations' reading positions alone.</summary>
+    internal async Task<(BranchSource Source, string Markdown)?> ReadSourceAsync(CancellationToken cancellationToken)
+    {
+        if (!CanPreviewSource || _source is not { SourceMessage: { } id } source)
+        {
+            return null;
+        }
+
+        var parent = await _conversations.LoadAsync(source.Parent, cancellationToken);
+        if (_disposed || _source != source || parent?.Conversation.WorkspaceId != _workspace)
+        {
+            return null;
+        }
+
+        var answer = parent.Messages.FirstOrDefault(m => m.Id == id && m.Role == MessageRole.Assistant);
+        return answer is null ? null : (source, answer.Text);
+    }
+
     /// <summary>The tip of the way back: to the passage, or to the end of what this continues.</summary>
     [ObservableProperty]
     public partial string ReturnHint { get; private set; } = UiText.ReturnToSourceHint;
@@ -857,6 +878,7 @@ public sealed partial class ConversationViewModel : PageViewModel, IDisposable, 
         IsUnexplored = IsReceived && content.Messages.Count == 0;
         IsBranch = _source is not null;
         CanReturnToSource = _source?.SourceMessage is not null;
+        CanPreviewSource = _source is { SourceMessage: not null, Quote.Length: > 0, AnchorJson: not null, RenderProfile: not null };
         ReturnHint = _source is { IsContinuation: true } ? UiText.ReturnToEndHint : UiText.ReturnToSourceHint;
         Composer.Placeholder = IsUnexplored ? UiText.AskInReceivedPlaceholder : IsReceived ? UiText.ContinueReceivedPlaceholder : UiText.AskPlaceholder;
         // Named by the first question that stands, by one taken back only while none does, as the sidebar names it.

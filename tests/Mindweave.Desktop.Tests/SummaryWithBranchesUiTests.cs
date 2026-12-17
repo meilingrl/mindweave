@@ -31,14 +31,14 @@ public class SummaryWithBranchesUiTests
         // Without a branch the button summarizes at once, as before.
         window.UpdateLayout();
         Assert.False(root.Summary.HasBranchesToCover);
-        Assert.True(Find<Control>(CurrentView(window), "SummarizeButton").IsEffectivelyVisible);
-        Assert.False(Find<Control>(CurrentView(window), "SummarizeScopeButton").IsEffectivelyVisible);
+        Assert.True(Find<Control>(window, "SummarizeButton").IsEffectivelyVisible);
+        Assert.False(Find<Control>(window, "SummarizeScopeButton").IsEffectivelyVisible);
 
         root = await WithBranchAsync(app, root);
         window.UpdateLayout();
         Assert.True(root.Summary.HasBranchesToCover, "scope");
-        Assert.False(Find<Control>(CurrentView(window), "SummarizeButton").IsEffectivelyVisible);
-        var scope = Find<Button>(CurrentView(window), "SummarizeScopeButton");
+        Assert.False(Find<Control>(window, "SummarizeButton").IsEffectivelyVisible);
+        var scope = Find<Button>(window, "SummarizeScopeButton");
         Assert.True(scope.IsEffectivelyVisible);
         Assert.Equal(UiText.Summarize, Avalonia.Automation.AutomationProperties.GetName(scope));
 
@@ -234,7 +234,7 @@ public class SummaryWithBranchesUiTests
             var root = await WithBranchAsync(app, await app.StartWithConversationAsync(waitForTitle: true));
             var suffix = $"{theme.ToLowerInvariant()}-{(language == UiLanguage.English ? "en" : "zh")}";
             window.UpdateLayout();
-            var scope = Find<Button>(CurrentView(window), "SummarizeScopeButton");
+            var scope = Find<Button>(window, "SummarizeScopeButton");
             scope.Flyout!.ShowAt(scope);
             window.UpdateLayout();
             Screenshots.Capture(window, $"summary-with-branches-menu-{suffix}");

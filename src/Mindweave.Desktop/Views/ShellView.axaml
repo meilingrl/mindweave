@@ -7,10 +7,11 @@
              xmlns:v="using:Mindweave.Desktop.Views"
              xmlns:c="using:Mindweave.Desktop.Views.Conversations"
              x:Class="Mindweave.Desktop.Views.ShellView"
+             Foreground="{DynamicResource PrimaryText}"
              x:DataType="vm:ShellViewModel">
   <Grid ColumnDefinitions="Auto,*">
     <!-- The sidebar: resizable by its right edge, collapsible from its header or with the shortcut (S7 round 3). -->
-    <Panel Name="SidebarColumn" ZIndex="1" IsVisible="{Binding !IsSidebarCollapsed}" v:Motion.Appear="SlideIn">
+    <Panel Name="SidebarColumn" ZIndex="1" IsVisible="{Binding ShowsSidebar}" v:Motion.Appear="SlideIn">
       <Panel.Styles>
         <StyleInclude Source="/Styles/Scoped/Sidebar.axaml" />
       </Panel.Styles>
@@ -27,14 +28,14 @@
             </StackPanel>
           </Button>
           <!-- The text takes the rest of the line, so a chosen entry's bold text always has room. -->
-          <Button Name="NavExplore" HorizontalContentAlignment="Stretch" Classes="nav" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="{x:Static t:UiText.SectionExplore}"
+          <Button Name="NavExplore" HorizontalContentAlignment="Stretch" Classes="nav section" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="{x:Static t:UiText.SectionExplore}"
                   Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.Explore}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconExplore}" />
               <TextBlock Grid.Column="1" Text="{x:Static t:UiText.SectionExplore}" VerticalAlignment="Center" />
             </Grid>
           </Button>
-          <Button Name="NavSummaryNetwork" HorizontalContentAlignment="Stretch" Classes="nav" Classes.selected="{Binding IsSummaryNetwork}" AutomationProperties.Name="{Binding SummaryNetworkLabel}"
+          <Button Name="NavSummaryNetwork" HorizontalContentAlignment="Stretch" Classes="nav section" Classes.selected="{Binding IsSummaryNetwork}" AutomationProperties.Name="{Binding SummaryNetworkLabel}"
                   Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.SummaryNetwork}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconSummaryNetwork}" />
@@ -42,7 +43,7 @@
             </Grid>
           </Button>
         </StackPanel>
-        <Button Name="NavSettings" HorizontalContentAlignment="Stretch" DockPanel.Dock="Bottom" Classes="nav" Classes.selected="{Binding IsSettings}" AutomationProperties.Name="{x:Static t:UiText.SectionSettings}"
+        <Button Name="NavSettings" HorizontalContentAlignment="Stretch" DockPanel.Dock="Bottom" Classes="nav section" Classes.selected="{Binding IsSettings}" AutomationProperties.Name="{x:Static t:UiText.SectionSettings}"
                 Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.Settings}" VerticalAlignment="Bottom">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
             <PathIcon Classes="nav-icon" Data="{StaticResource IconSettings}" />
@@ -63,23 +64,33 @@
     </Panel>
 
     <DockPanel Name="ContentArea" Grid.Column="1">
-      <DockPanel DockPanel.Dock="Top" Margin="24,16,24,6">
-        <!-- Only while the sidebar is collapsed; a small dot when a hidden conversation needs attention (error colour) or has a new answer (accent). -->
-        <Button Name="ExpandSidebar" Classes="quiet sidebar-toggle" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarCollapsed}"
-                Margin="-8,0,6,0" ToolTip.Tip="{Binding ExpandSidebarHint}" AutomationProperties.Name="{Binding ExpandSidebarName}">
-          <Panel>
-            <PathIcon Data="{StaticResource IconSidebar}" />
-            <Ellipse Name="ExpandSidebarAttention" Classes="sidebar-attention" IsVisible="{Binding Conversations.HasAttention}" />
-            <Ellipse Name="ExpandSidebarUnread" Classes="sidebar-attention unread" IsVisible="{Binding Conversations.ShowsUnread}" />
-          </Panel>
-        </Button>
-        <Button Name="BackButton" Classes="quiet" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}"
-                Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center" Margin="-6,0,6,0"
-                ToolTip.Tip="{x:Static t:UiText.Back}" AutomationProperties.Name="{x:Static t:UiText.Back}">
-          <PathIcon Width="15" Height="15" Data="{StaticResource IconBack}" />
-        </Button>
-        <TextBlock Classes="h1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      </DockPanel>
+      <v:ReflowRow IsVisible="{Binding !IsFocusedReading}" LabelReserve="256" DockPanel.Dock="Top" Margin="24,16,24,6">
+        <DockPanel VerticalAlignment="Center" Margin="0,0,12,0">
+          <!-- Only while the sidebar is collapsed; a small dot when a hidden conversation needs attention (error colour) or has a new answer (accent). -->
+          <Button Name="ExpandSidebar" Classes="quiet sidebar-toggle" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarCollapsed}"
+                  Margin="-8,0,6,0" ToolTip.Tip="{Binding ExpandSidebarHint}" AutomationProperties.Name="{Binding ExpandSidebarName}">
+            <Panel>
+              <PathIcon Data="{StaticResource IconSidebar}" />
+              <Ellipse Name="ExpandSidebarAttention" Classes="sidebar-attention" IsVisible="{Binding Conversations.HasAttention}" />
+              <Ellipse Name="ExpandSidebarUnread" Classes="sidebar-attention unread" IsVisible="{Binding Conversations.ShowsUnread}" />
+            </Panel>
+          </Button>
+          <Button Name="BackButton" Classes="quiet" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}"
+                  Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center" Margin="-6,0,6,0"
+                  ToolTip.Tip="{x:Static t:UiText.Back}" AutomationProperties.Name="{x:Static t:UiText.Back}">
+            <PathIcon Width="15" Height="15" Data="{StaticResource IconBack}" />
+          </Button>
+          <TextBlock Name="PageTitle" Classes="h1" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ContentControl HorizontalAlignment="Left" Content="{Binding ConversationPage}" IsVisible="{Binding ConversationPage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ClipToBounds="False" VerticalAlignment="Center">
+          <ContentControl.ContentTemplate>
+            <DataTemplate>
+              <c:ConversationToolbar />
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </v:ReflowRow>
       <!-- After a restore in the app (2026-11-12): what was restored, or why not; above every page until closed, never a dialog. -->
       <Border Name="RestoreNoticePanel" DockPanel.Dock="Top" Classes="notice" Classes.error="{Binding RestoreNoticeIsError}" Classes.info="{Binding !RestoreNoticeIsError}"
               Margin="24,4,24,4" IsVisible="{Binding RestoreNotice, Converter={x:Static ObjectConverters.IsNotNull}}">

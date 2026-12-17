@@ -31,6 +31,16 @@ public sealed partial class SummaryView : UserControl
         _guard = new RenderGuard(_renderer);
         BodyHost.Content = _guard;
         AttachTextColumn();
+        ComparisonColumn.SizeChanged += (_, e) => ComparisonColumn.Classes.Set("compact", e.NewSize.Width < 620);
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape && _page is { IsComparing: true, Confirmation: null } page)
+            {
+                page.CloseComparison();
+                CompareCandidate.Focus();
+                e.Handled = true;
+            }
+        };
         _renderer.LinkClick += (_, e) => e.Handled = true;
         _report = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) => Report());
         Scroller.ScrollChanged += (_, _) => _report.Start();
@@ -79,6 +89,23 @@ public sealed partial class SummaryView : UserControl
         if (e.PropertyName == nameof(SummaryViewModel.Shown))
         {
             Render();
+        }
+        else if (e.PropertyName == nameof(SummaryViewModel.Changes))
+        {
+            ComparisonScroll.Offset = default;
+            if (_page?.IsComparing == true)
+            {
+                _report.Stop();
+            }
+            else
+            {
+                if (Motion.Enabled)
+                {
+                    _ = Motion.Play(Scroller, AppearMotion.Fade);
+                }
+
+                _report.Start();
+            }
         }
         else if (e.PropertyName == nameof(SummaryViewModel.IsEditing) && _page is { IsEditing: false })
         {
@@ -137,7 +164,7 @@ public sealed partial class SummaryView : UserControl
     private void Report()
     {
         _report.Stop();
-        if (_page is { IsEditing: false, Shown: not null } page && IsVisible)
+        if (_page is { IsEditing: false, IsComparing: false, Shown: not null } page && IsVisible)
         {
             _ = page.ReportProgressAsync(Progress, Scroller.Offset.Y.ToString("0.#", CultureInfo.InvariantCulture));
         }
