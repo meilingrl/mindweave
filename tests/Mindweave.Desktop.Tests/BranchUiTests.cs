@@ -420,9 +420,9 @@ public partial class BranchUiTests
         var root = await StartConversationAsync(app, window, Scenes.RootQuestion, Scenes.RootAnswer);
         const string quote = "斯托克顿—达灵顿铁路";
         var child = await BranchAsync(app, window, root, quote);
-        var back = await PageAsync(app, window, root.Id, () => OpenFromSidebar(app, root.Id));
+        var back = await OpenListedAsync(app, window, root.Id);
         var second = await BranchAsync(app, window, back, "1435 毫米");
-        await PageAsync(app, window, root.Id, () => OpenFromSidebar(app, root.Id));
+        await OpenListedAsync(app, window, root.Id);
         await UiWait.LayoutSettledAsync(window);
         var answer = Answer(window);
         var block = SourceAnchors.Blocks(answer.Renderer).Single(b => b.LayoutText.Contains(quote, StringComparison.Ordinal));
@@ -666,6 +666,13 @@ public partial class BranchUiTests
         await UiWait.UntilAsync(() => CurrentView(window).DataContext == current && CurrentView(window).Restored.IsCompleted);
         window.UpdateLayout();
         return current;
+    }
+
+    private static async Task<ConversationViewModel> OpenListedAsync(DesktopHarness app, Window window, ConversationId id)
+    {
+        // The new branch and the refreshed sidebar arrive independently.
+        await UiWait.UntilAsync(() => app.ShellPage.Conversations.Items.Any(item => item.Id == id));
+        return await PageAsync(app, window, id, () => OpenFromSidebar(app, id));
     }
 
     private static void OpenFromSidebar(DesktopHarness app, ConversationId id) =>

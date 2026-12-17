@@ -108,10 +108,18 @@ public sealed partial class ComposerView : UserControl
         }
     }
 
+    internal event EventHandler? EditingRequested;
+
+    internal void FocusInput()
+    {
+        EditingRequested?.Invoke(this, EventArgs.Empty);
+        Input.Focus(NavigationMethod.Pointer);
+    }
+
     /// <summary>A recommended question was put in: the input takes the focus, the caret after the text, nothing selected.</summary>
     private void OnFillRequested(object? sender, EventArgs e)
     {
-        Input.Focus(NavigationMethod.Pointer);
+        FocusInput();
         Input.ClearSelection();
         Input.CaretIndex = Input.Text?.Length ?? 0;
     }
@@ -119,7 +127,7 @@ public sealed partial class ComposerView : UserControl
     /// <summary>转为文字 put the paste back: the caret goes after it.</summary>
     private void OnTextInserted(object? sender, int caret)
     {
-        Input.Focus(NavigationMethod.Pointer);
+        FocusInput();
         Input.ClearSelection();
         Input.CaretIndex = Math.Min(caret, Input.Text?.Length ?? 0);
     }

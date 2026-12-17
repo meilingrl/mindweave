@@ -8,7 +8,20 @@
              xmlns:dvm="using:Mindweave.Desktop.ViewModels"
              x:Class="Mindweave.Desktop.Views.Conversations.ConversationView"
              x:DataType="vm:ConversationViewModel"
+             IsFocusedReading="{Binding $parent[vv:ShellView].((dvm:ShellViewModel)DataContext).IsFocusedReading, FallbackValue=False}"
              ClipToBounds="False">
+  <v:ConversationView.CanFoldComposer>
+    <MultiBinding Converter="{x:Static BoolConverters.And}">
+      <Binding Path="$self.IsFocusedReading" />
+      <Binding Path="Messages.Count" Converter="{x:Static d:Converters.IsPositive}" />
+      <Binding Path="!Composer.IsAnswerRunning" />
+      <Binding Path="!Composer.ShowNotice" />
+      <Binding Path="!Composer.HasAttachmentNotice" />
+      <Binding Path="!Composer.HasAttachments" />
+      <Binding Path="!Composer.HasQuotes" />
+      <Binding Path="!Composer.Waiting.IsShown" FallbackValue="True" />
+    </MultiBinding>
+  </v:ConversationView.CanFoldComposer>
   <UserControl.Styles>
     <Style Selector="FlyoutPresenter.source-preview">
       <Setter Property="Background" Value="{DynamicResource DialogBackground}" />
@@ -21,6 +34,35 @@
   </UserControl.Styles>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,6">
+      <Border Name="ReadingHeader" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+              IsVisible="{Binding $parent[v:ConversationView].IsFocusedReading}" Padding="0,8,0,8">
+        <DockPanel>
+          <Button Name="ExitFocusedReading" DockPanel.Dock="Right" Classes="quiet small" Margin="10,0,-6,0"
+                  Command="{Binding $parent[vv:ShellView].((dvm:ShellViewModel)DataContext).ToggleFocusedReadingCommand}"
+                  ToolTip.Tip="{x:Static t:UiText.ExitFocusedReadingTip}" AutomationProperties.Name="{x:Static t:UiText.ExitFocusedReading}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconReading}" Foreground="{DynamicResource AccentBrush}" Width="16" Height="16" />
+              <TextBlock Text="{x:Static t:UiText.ExitFocusedReading}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="ReadingStopSummary" DockPanel.Dock="Right" Classes="quiet small" Command="{Binding Summary.StopSummaryCommand}"
+                  ToolTip.Tip="{x:Static t:UiText.SummaryGenerating}" IsVisible="{Binding Summary.RunningSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <vv:WeavingIndicator Classes="generating" />
+              <PathIcon Width="13" Height="13" Data="{StaticResource IconStop}" />
+              <TextBlock Text="{x:Static t:UiText.SummaryStop}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="ReadingBack" DockPanel.Dock="Left" Classes="quiet bar-icon" Margin="-7,0,6,0"
+                  Command="{Binding $parent[vv:ShellView].((dvm:ShellViewModel)DataContext).GoBackCommand}"
+                  IsVisible="{Binding $parent[vv:ShellView].((dvm:ShellViewModel)DataContext).CanGoBack}"
+                  ToolTip.Tip="{x:Static t:UiText.Back}" AutomationProperties.Name="{x:Static t:UiText.Back}">
+            <PathIcon Data="{StaticResource IconBack}" />
+          </Button>
+          <TextBlock Name="ReadingTitle" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis"
+                     FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
       <!-- Renaming: save is secondary (still the default for Enter); send stays the page's one primary button. -->
       <Grid Name="RenameForm" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" MaxWidth="470" HorizontalAlignment="Left"
             IsVisible="{Binding IsRenaming}" vv:Motion.Appear="Fade">
@@ -156,7 +198,29 @@
 
     <StackPanel Name="ComposerColumn" DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0" IsVisible="{Binding !IsMissing}">
       <Panel IsVisible="{Binding IsOpen}">
-        <v:ComposerView Name="ComposerHost" DataContext="{Binding Composer}" />
+        <!-- Retain the same editor and draft. Sending, attachments and notices keep the full set of actions. -->
+        <Button Name="ReadingReply" Classes="quiet" HorizontalAlignment="Center" Click="OnReadingReply"
+                IsVisible="{Binding !#ReadingComposer.IsVisible}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <PathIcon Data="{StaticResource IconEdit}" Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock Text="{x:Static t:UiText.ReadingReply}" IsVisible="{Binding Composer.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            <TextBlock Text="{x:Static t:UiText.ReadingDraft}" IsVisible="{Binding Composer.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Button>
+        <DockPanel Name="ReadingComposer">
+          <DockPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="!$parent[v:ConversationView].CanFoldComposer" />
+              <Binding Path="$parent[v:ConversationView].IsWriting" />
+            </MultiBinding>
+          </DockPanel.IsVisible>
+          <Button Name="FoldReadingReply" DockPanel.Dock="Right" Classes="quiet bar-icon" Margin="4,0,0,0" VerticalAlignment="Center"
+                  IsVisible="{Binding $parent[v:ConversationView].CanFoldComposer}" Click="OnFoldReadingReply"
+                  ToolTip.Tip="{x:Static t:UiText.FoldReadingReply}" AutomationProperties.Name="{x:Static t:UiText.FoldReadingReply}">
+            <PathIcon Data="{StaticResource IconChevronDown}" />
+          </Button>
+          <v:ComposerView Name="ComposerHost" DataContext="{Binding Composer}" />
+        </DockPanel>
       </Panel>
       <!-- Read-only while archived: the way back is a restore, never an answer in the hidden subtree (D-021). -->
       <Border Name="ArchivedPanel" Classes="notice info" IsVisible="{Binding IsArchived}">
@@ -176,7 +240,7 @@
     <Panel>
     <!-- Starts 8 px left of the page's text edge and the list puts the 8 px back (Conversation.axaml), so the answer's quiet
          actions, which hang 7 px left to line their icons up with the text, keep their whole hover tint and focus ring. -->
-    <ScrollViewer Name="Scroller" Classes="autohide" Margin="-8,0,0,0" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Name="Scroller" Focusable="{Binding $parent[v:ConversationView].IsFocusedReading}" Classes="autohide" Margin="-8,0,0,0" HorizontalScrollBarVisibility="Disabled">
       <!-- Right margin (App.axaml, Round 4 · conversation): room for the scroll bar, and for the marks' gutter only on a page with branches. -->
       <ItemsControl Name="MessageList" Classes="messages" Classes.with-branch-marks="{Binding HasBranches}" ItemsSource="{Binding Messages}">
         <ItemsControl.ItemTemplate>

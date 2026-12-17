@@ -72,6 +72,7 @@ public sealed partial class ConversationView : UserControl
         BranchMarks.Attach(Scroller, MessageList);
         AttachTextColumn();
         AttachSourcePreview();
+        AttachFocusedReading();
         RenameForm.PropertyChanged += (_, change) =>
         {
             if (change.Property == IsVisibleProperty && RenameForm.IsVisible)
@@ -178,6 +179,7 @@ public sealed partial class ConversationView : UserControl
             _page.RevealRequested += OnRevealRequested;
         }
 
+        IsWriting = false;
         FollowTextWidth(_page?.TextWidth);
         _turn = null;
         _held = null;
@@ -531,6 +533,7 @@ public sealed partial class ConversationView : UserControl
 
         if (e.PropertyName == nameof(ConversationViewModel.RunningAnswer) && !_restoring && _page is { RunningAnswer: { } running } page && running.Id != _turn)
         {
+            IsWriting = false;
             PlaceTurn(page, running.Id);
         }
     }

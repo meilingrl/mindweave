@@ -69,21 +69,32 @@ public sealed partial class ShellView : UserControl
     }
 
     /// <summary>
-    /// Esc clears the sidebar's selection wherever the focus is in the shell, or when nothing has it (a Ctrl/Cmd click
-    /// does not move the focus). Focus in a window dialog (the delete confirmation) leaves Esc to that dialog's 取消.
+    /// Cmd/Ctrl+Shift+R toggles focused reading. Esc leaves it, then clears a sidebar selection on the
+    /// next press. Let dialogs, previews and the attachment viewer take their own shortcuts first.
     /// </summary>
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || !IsEffectivelyVisible
-            || ViewModel?.Conversations is not { ShowsSelectionBar: true } list)
+        var shortcut = e.Key == Key.R && e.KeyModifiers == (KeyModifiers.Shift | (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control));
+        if ((!shortcut && (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None)) || !IsEffectivelyVisible || ViewModel is not { } shell)
         {
             return;
         }
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
-        if (focused is null || ReferenceEquals(focused, TopLevel.GetTopLevel(this)) || this.IsVisualAncestorOf(focused))
+        var top = TopLevel.GetTopLevel(this);
+        var focused = top?.FocusManager?.GetFocusedElement() as Visual;
+        if ((focused is not null && focused != top && !this.IsVisualAncestorOf(focused)) || shell.ConversationPage?.AttachmentViewer.IsOpen == true)
         {
-            list.ClearSelection();
+            return;
+        }
+
+        if (shell.IsFocusedReading || (shortcut && shell.ConversationPage is { IsMissing: false, IsRenaming: false }))
+        {
+            shell.ToggleFocusedReadingCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (!shortcut && shell.Conversations.ShowsSelectionBar)
+        {
+            shell.Conversations.ClearSelection();
             e.Handled = true;
         }
     }

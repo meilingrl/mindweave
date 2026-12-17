@@ -15,6 +15,15 @@ public static partial class UiText
     /// <summary>The action and the page that start a root conversation (glossary: new exploration); an untitled conversation is still <see cref="NewConversation"/>.</summary>
     public static string NewExploration => T("New exploration", "新探索");
     public static string ConversationMissing => T("Conversation not found", "会话不存在");
+    public static string FocusedReading => T("Focus on reading", "专注阅读");
+    public static string FocusedReadingTip => OperatingSystem.IsMacOS()
+        ? T("Focus on reading (⌘⇧R)", "专注阅读（⌘⇧R）")
+        : T("Focus on reading (Ctrl+Shift+R)", "专注阅读（Ctrl+Shift+R）");
+    public static string ExitFocusedReading => T("Exit focus", "退出专注");
+    public static string ExitFocusedReadingTip => T("Exit focus (Esc)", "退出专注（Esc）");
+    public static string ReadingReply => T("Ask a follow-up", "继续提问");
+    public static string FoldReadingReply => T("Hide the editor and keep the draft", "收起输入框并保留草稿");
+    public static string ReadingDraft => T("Edit draft", "编辑草稿");
     public static string AskPlaceholder => T("Ask a question…", "提问…");
     public static string Send => T("Send", "发送");
     public static string Stop => T("Stop", "停止");

@@ -28,6 +28,9 @@
     <path d="M2.5 13.5 3 10.75 10.75 3a1.6 1.6 0 0 1 2.25 2.25L5.25 13Z"/>
     <path d="M9.25 4.5 11.5 6.75"/>
   </icon>
+  <icon key="IconReading" stroke="1.5">
+    <path d="M8 4Q5 2 1.5 3V13Q5 12 8 14Q11 12 14.5 13V3Q11 2 8 4ZM8 4V14"/>
+  </icon>
   <icon key="IconSummary">
     <rect x="3" y="1.75" width="10" height="12.5" rx="2"/>
     <path d="M5.75 5.5H10.25M5.75 8H10.25M5.75 10.5H8.25"/>

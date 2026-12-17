@@ -112,7 +112,13 @@ public sealed partial class ConversationView
     private (double Left, double Width) TextColumn()
     {
         var whole = WholeWidth();
-        if (_textWidth?.Pixels is not { } chosen || chosen >= whole)
+        var preferred = _textWidth?.Pixels;
+        if (IsFocusedReading)
+        {
+            preferred = Math.Min(preferred ?? TextWidthService.Default, TextWidthService.Default);
+        }
+
+        if (preferred is not { } chosen || chosen >= whole)
         {
             return (0, whole);
         }
@@ -144,10 +150,13 @@ public sealed partial class ConversationView
             ComposerColumn.Margin = new Thickness(left, 10, right, 0);
         }
 
+        ReadingHeader.Margin = new Thickness(left, 0, Math.Max(0, Bounds.Width - left - width), 0);
+        BranchHeader.Margin = IsFocusedReading ? ReadingHeader.Margin : default;
+        LeftTextGrip.IsVisible = !IsFocusedReading;
         LeftTextGrip.Margin = new Thickness(left - GripGap - GripWidth, 0, 0, 0);
         RightTextGrip.Margin = new Thickness(left + width + GripGap, 0, 0, 0);
 
         // At the whole width the right edge is the scroll bar's; the left one is there to drag.
-        RightTextGrip.IsVisible = !isWhole;
+        RightTextGrip.IsVisible = !isWhole && !IsFocusedReading;
     }
 }

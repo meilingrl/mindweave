@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Mindweave.Desktop.ViewModels.Conversations"
+             xmlns:shell="using:Mindweave.Desktop.ViewModels"
              xmlns:vv="using:Mindweave.Desktop.Views"
              xmlns:t="using:Mindweave.Desktop.Text"
              x:Class="Mindweave.Desktop.Views.Conversations.ConversationToolbar"
@@ -92,6 +93,12 @@
         </StackPanel>
       </Button>
     </StackPanel>
+    <Button Name="EnterFocusedReading" Classes="quiet" Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center"
+            ToolTip.Tip="{x:Static t:UiText.FocusedReadingTip}" AutomationProperties.Name="{x:Static t:UiText.FocusedReading}"
+            Command="{Binding $parent[vv:ShellView].((shell:ShellViewModel)DataContext).ToggleFocusedReadingCommand}"
+            IsVisible="{Binding !IsRenaming}">
+      <PathIcon Data="{StaticResource IconReading}" Width="16" Height="16" />
+    </Button>
     <!-- Keep the reading tools in sight and group occasional actions at the end. -->
     <Button Name="ConversationActions" Classes="quiet" Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center"
             ToolTip.Tip="{x:Static t:UiText.ConversationActions}" AutomationProperties.Name="{x:Static t:UiText.ConversationActions}">
