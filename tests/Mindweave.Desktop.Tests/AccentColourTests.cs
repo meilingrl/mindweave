@@ -369,8 +369,15 @@ public class AccentColourTests
             Assert.Equal(expected, Assert.IsAssignableFrom<ISolidColorBrush>(confirm.Background).Color);
             foreach (var (sample, variant) in new[] { ("AccentOnLight", ThemeVariant.Light), ("AccentOnDark", ThemeVariant.Dark) })
             {
-                var brush = Find<Border>(window, sample).Background;
-                Assert.Equal(ThemeColour("AccentBrush", variant), Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color);
+                var button = Find<Border>(window, sample);
+                var selection = Find<Border>(window, sample + "Row");
+                var paper = Find<Border>(window, sample + "Paper");
+                Assert.Equal(ThemeColour("AccentBrush", variant), Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
+                Assert.Equal(ThemeColour("SelectedRow", variant), Assert.IsAssignableFrom<ISolidColorBrush>(selection.Background).Color);
+                Assert.Equal(ThemeColour("WindowBackground", variant), Assert.IsAssignableFrom<ISolidColorBrush>(paper.Background).Color);
+                Assert.True(selection.IsEffectivelyVisible && button.IsEffectivelyVisible);
+                Assert.False(paper.IsHitTestVisible);
+                Assert.True(paper.IsVisualAncestorOf(button) && paper.IsVisualAncestorOf(selection));
             }
 
             Assert.Equal(AccentColour.Blue, settings.Accent.Choice.Value.Colour);

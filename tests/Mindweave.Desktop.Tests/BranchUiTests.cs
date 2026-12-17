@@ -25,7 +25,7 @@ namespace Mindweave.Desktop.Tests;
 /// Requirements §11, first four rows, through the real window: native mouse selection in rendered Markdown,
 /// real layout (Skia), real navigation and storage. Only the AI service is faked.
 /// </summary>
-public class BranchUiTests
+public partial class BranchUiTests
 {
     private const string Pad = "这一段只是为了让回答足够长，需要滚动才能读完，以便检验阅读位置与来源定位是否真的生效。";
 

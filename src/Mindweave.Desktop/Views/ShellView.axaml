@@ -28,14 +28,14 @@
             </StackPanel>
           </Button>
           <!-- The text takes the rest of the line, so a chosen entry's bold text always has room. -->
-          <Button Name="NavExplore" HorizontalContentAlignment="Stretch" Classes="nav" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="{x:Static t:UiText.SectionExplore}"
+          <Button Name="NavExplore" HorizontalContentAlignment="Stretch" Classes="nav section" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="{x:Static t:UiText.SectionExplore}"
                   Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.Explore}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconExplore}" />
               <TextBlock Grid.Column="1" Text="{x:Static t:UiText.SectionExplore}" VerticalAlignment="Center" />
             </Grid>
           </Button>
-          <Button Name="NavSummaryNetwork" HorizontalContentAlignment="Stretch" Classes="nav" Classes.selected="{Binding IsSummaryNetwork}" AutomationProperties.Name="{Binding SummaryNetworkLabel}"
+          <Button Name="NavSummaryNetwork" HorizontalContentAlignment="Stretch" Classes="nav section" Classes.selected="{Binding IsSummaryNetwork}" AutomationProperties.Name="{Binding SummaryNetworkLabel}"
                   Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.SummaryNetwork}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
               <PathIcon Classes="nav-icon" Data="{StaticResource IconSummaryNetwork}" />
@@ -43,7 +43,7 @@
             </Grid>
           </Button>
         </StackPanel>
-        <Button Name="NavSettings" HorizontalContentAlignment="Stretch" DockPanel.Dock="Bottom" Classes="nav" Classes.selected="{Binding IsSettings}" AutomationProperties.Name="{x:Static t:UiText.SectionSettings}"
+        <Button Name="NavSettings" HorizontalContentAlignment="Stretch" DockPanel.Dock="Bottom" Classes="nav section" Classes.selected="{Binding IsSettings}" AutomationProperties.Name="{x:Static t:UiText.SectionSettings}"
                 Command="{Binding ShowSectionCommand}" CommandParameter="{x:Static nav:MainSection.Settings}" VerticalAlignment="Bottom">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
             <PathIcon Classes="nav-icon" Data="{StaticResource IconSettings}" />
