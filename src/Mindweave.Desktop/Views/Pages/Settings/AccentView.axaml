@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mindweave.Desktop.ViewModels.Pages"
+             xmlns:t="using:Mindweave.Desktop.Text"
+             xmlns:p="using:Mindweave.Desktop.Views.Pages"
+             xmlns:s="using:Mindweave.Desktop.Views.Pages.Settings"
+             x:Class="Mindweave.Desktop.Views.Pages.Settings.AccentView"
+             x:DataType="vm:AccentPanel">
+  <UserControl.Styles>
+    <Style Selector="RadioButton.ink">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="{StaticResource RadiusPill}" />
+        </FocusAdornerTemplate>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="3">
+            <Border Name="PART_Ring" CornerRadius="{StaticResource RadiusPill}" BorderThickness="1.5"
+                    BorderBrush="Transparent" Padding="2.5">
+              <Grid Width="23" Height="23">
+                <Ellipse Fill="{TemplateBinding Background}" />
+                <PathIcon Name="PART_Tick" Data="{StaticResource IconCheck}" Width="13" Height="13"
+                          Foreground="{DynamicResource OnAccentText}" IsVisible="False" />
+              </Grid>
+            </Border>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.ink:pointerover /template/ Border#PART_Ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+    </Style>
+    <Style Selector="RadioButton.ink:checked /template/ Border#PART_Ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="RadioButton.ink:checked /template/ PathIcon#PART_Tick">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="RadioButton.system">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              VerticalAlignment="Center" HorizontalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.system:pointerover">
+      <Setter Property="Background" Value="{DynamicResource HoverRow}" />
+    </Style>
+    <Style Selector="RadioButton.system:checked, Button.custom-active">
+      <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}" />
+    </Style>
+    <Style Selector="s|ColourSurface, RadioButton.system">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="{StaticResource RadiusControl}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+  <p:SettingRow Name="AccentRow" Label="{x:Static t:UiText.AccentLabel}" Caption="{Binding Label}"
+                Info="{x:Static t:UiText.AccentInfo}" Status="{Binding Status}">
+    <WrapPanel ItemSpacing="6" LineSpacing="4" HorizontalAlignment="Left">
+      <StackPanel Name="AccentPicker" Orientation="Horizontal" Spacing="1" KeyboardNavigation.TabNavigation="Once">
+        <RadioButton Name="AccentGraphite" Classes="ink" GroupName="Accent" IsChecked="{Binding IsGraphite}"
+                     Background="{DynamicResource AccentGraphiteSample}"
+                     ToolTip.Tip="{x:Static t:UiText.AccentGraphite}" AutomationProperties.Name="{x:Static t:UiText.AccentGraphite}" />
+        <RadioButton Name="AccentBlue" Classes="ink" GroupName="Accent" IsChecked="{Binding IsBlue}"
+                     Background="{DynamicResource AccentBlueSample}"
+                     ToolTip.Tip="{x:Static t:UiText.AccentBlue}" AutomationProperties.Name="{x:Static t:UiText.AccentBlue}" />
+        <RadioButton Name="AccentPine" Classes="ink" GroupName="Accent" IsChecked="{Binding IsPine}"
+                     Background="{DynamicResource AccentPineSample}"
+                     ToolTip.Tip="{x:Static t:UiText.AccentPine}" AutomationProperties.Name="{x:Static t:UiText.AccentPine}" />
+        <RadioButton Name="AccentWine" Classes="ink" GroupName="Accent" IsChecked="{Binding IsWine}"
+                     Background="{DynamicResource AccentWineSample}"
+                     ToolTip.Tip="{x:Static t:UiText.AccentWine}" AutomationProperties.Name="{x:Static t:UiText.AccentWine}" />
+        <RadioButton Name="AccentSystem" Classes="system"
+                     GroupName="Accent" IsChecked="{Binding IsSystem}"
+                     ToolTip.Tip="{x:Static t:UiText.AppearanceFollowSystem}" AutomationProperties.Name="{x:Static t:UiText.AppearanceFollowSystem}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconMonitor}" Width="14" Height="14" IsVisible="{Binding !IsSystem}" />
+            <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" IsVisible="{Binding IsSystem}" />
+            <TextBlock Text="{x:Static t:UiText.AccentSystem}" VerticalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+        <Button Name="AccentCustom" Classes="secondary" Classes.custom-active="{Binding IsCustom}"
+                Padding="10,5" AutomationProperties.Name="{x:Static t:UiText.AccentEditor}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Width="14" Height="14" Data="{StaticResource IconPlus}" IsVisible="{Binding !IsCustom}" />
+            <Ellipse Width="14" Height="14" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding IsCustom}" />
+            <TextBlock Text="{x:Static t:UiText.AccentCustom}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="accent-editor">
+              <StackPanel Name="AccentEditor" Width="288" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{x:Static t:UiText.AccentEditor}" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" IsHitTestVisible="False">
+                    <ThemeVariantScope RequestedThemeVariant="Light">
+                      <Border Name="AccentOnLight" Background="{DynamicResource AccentBrush}" Padding="10,4" CornerRadius="6,0,0,6">
+                        <TextBlock FontSize="12" Foreground="{DynamicResource OnAccentText}" Text="{x:Static t:UiText.AppearanceLight}" />
+                      </Border>
+                    </ThemeVariantScope>
+                    <ThemeVariantScope RequestedThemeVariant="Dark">
+                      <Border Name="AccentOnDark" Background="{DynamicResource AccentBrush}" Padding="10,4" CornerRadius="0,6,6,0">
+                        <TextBlock FontSize="12" Foreground="{DynamicResource OnAccentText}" Text="{x:Static t:UiText.AppearanceDark}" />
+                      </Border>
+                    </ThemeVariantScope>
+                  </StackPanel>
+                </Grid>
+                <s:ColourSurface Name="AccentField" Height="124" AutomationProperties.Name="{x:Static t:UiText.AccentField}" />
+                <s:ColourSurface Name="AccentHue" Height="24" HueOnly="True" AutomationProperties.Name="{x:Static t:UiText.AccentHue}" />
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <Border Name="AccentSeed" Width="32" Height="32" BorderBrush="{DynamicResource OutlineBrush}"
+                          BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" />
+                  <TextBox Name="AccentHex" Grid.Column="1" VerticalContentAlignment="Center"
+                           AutomationProperties.Name="{x:Static t:UiText.AccentHex}" />
+                  <TextBlock Grid.Column="2" Classes="caption" Text="{x:Static t:UiText.AccentHex}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid>
+                  <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !#AccentError.IsVisible}"
+                             Text="{x:Static t:UiText.AccentShadeHint}" />
+                  <TextBlock Name="AccentError" Classes="error" FontSize="12" TextWrapping="Wrap"
+                             IsVisible="False" Text="{x:Static t:UiText.AccentInvalid}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Name="AccentCancel" Classes="quiet" Content="{x:Static t:UiText.Cancel}" />
+                  <Button Name="AccentConfirm" Classes="primary" Content="{x:Static t:UiText.AccentApply}" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button Name="AccentReset" Classes="quiet small icon" IsEnabled="{Binding !IsBlue}"
+                ToolTip.Tip="{x:Static t:UiText.AccentReset}" AutomationProperties.Name="{x:Static t:UiText.AccentReset}">
+          <PathIcon Width="14" Height="14" Data="{StaticResource IconRegenerate}" />
+        </Button>
+      </StackPanel>
+    </WrapPanel>
+  </p:SettingRow>
+</UserControl>

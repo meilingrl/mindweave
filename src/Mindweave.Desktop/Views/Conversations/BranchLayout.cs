@@ -25,7 +25,11 @@ public sealed class BranchLayout : Panel
 
     private Underlines? _underlines;
 
-    public BranchLayout() => ActualThemeVariantChanged += (_, _) => _underlines?.InvalidateVisual();
+    public BranchLayout()
+    {
+        ActualThemeVariantChanged += (_, _) => _underlines?.InvalidateVisual();
+        ResourcesChanged += (_, _) => _underlines?.InvalidateVisual();
+    }
 
     internal bool InMargin { get; private set; }
 

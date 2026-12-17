@@ -9,8 +9,10 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Mindweave.Application.Ai;
 using Mindweave.Application.Conversations;
+using Mindweave.Application.Preferences;
 using Mindweave.Core.Conversations;
 using Mindweave.Desktop.Markdown;
+using Mindweave.Desktop.Services;
 using Mindweave.Desktop.ViewModels.Conversations;
 using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Conversations;
@@ -435,6 +437,19 @@ public class BranchUiTests
         var dotted = MarkedPixels(window, block, line);
         Assert.InRange(dotted, line.Width * 0.12, line.Width * 0.85);
         Screenshots.Capture(window, "reading-margin");
+
+        // A system accent can change while an answer is still in view.
+        using var applier = new AvaloniaThemeApplier();
+        try
+        {
+            applier.ApplyAccent(new AccentChoice(AccentColour.Wine));
+            await UiWait.LayoutSettledAsync(window);
+            Assert.InRange(MarkedPixels(window, block, line), line.Width * 0.12, line.Width * 0.85);
+        }
+        finally
+        {
+            applier.ApplyAccent(AccentChoice.Default);
+        }
         window.MouseMove(note.TranslatePoint(new Rect(note.Bounds.Size).Center, window)!.Value);
         await UiWait.LayoutSettledAsync(window);
         Assert.True(note.IsPointerOver);

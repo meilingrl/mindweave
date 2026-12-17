@@ -426,10 +426,10 @@
                     <SelectableTextBlock Classes="passage"><Run Text="{Binding Before.Prefix}" /><Run Text="{Binding Before.Changed}" Foreground="{DynamicResource QuietActionText}" /><Run Text="{Binding Before.Suffix}" /></SelectableTextBlock>
                   </StackPanel>
                 </Border>
-                <Border Classes="after" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource BranchMark}" Padding="12,0,0,0" IsVisible="{Binding HasAfter}">
+                <Border Classes="after" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource SummaryChangeLine}" Padding="12,0,0,0" IsVisible="{Binding HasAfter}">
                   <StackPanel Spacing="6">
                     <TextBlock Classes="caption" Text="{Binding CandidateLabel}" TextWrapping="Wrap" />
-                    <SelectableTextBlock Classes="passage"><Run Text="{Binding After.Prefix}" /><Run Text="{Binding After.Changed}" Foreground="{DynamicResource LinkText}" /><Run Text="{Binding After.Suffix}" /></SelectableTextBlock>
+                    <SelectableTextBlock Classes="passage"><Run Text="{Binding After.Prefix}" /><Run Text="{Binding After.Changed}" Foreground="{DynamicResource SummaryChangeText}" FontWeight="Medium" /><Run Text="{Binding After.Suffix}" /></SelectableTextBlock>
                   </StackPanel>
                 </Border>
               </Grid>

@@ -22,6 +22,7 @@ public sealed partial class AppStartup : IDisposable
     private readonly ExitCoordinator _exit;
     private readonly IAppearance _appearance;
     private readonly IThemeApplier _theme;
+    private readonly AccentPanel _accent;
     private readonly WorkspaceDeletionViewModel _workspaceDeletion;
     private readonly IOnboardingProgress _onboarding;
     private readonly Application.Models.IModelSettings _models;
@@ -48,6 +49,7 @@ public sealed partial class AppStartup : IDisposable
         ExitCoordinator exit,
         IAppearance appearance,
         IThemeApplier theme,
+        AccentPanel accent,
         WorkspaceDeletionViewModel workspaceDeletion,
         IOnboardingProgress onboarding,
         Application.Models.IModelSettings models,
@@ -79,6 +81,7 @@ public sealed partial class AppStartup : IDisposable
         _exit = exit;
         _appearance = appearance;
         _theme = theme;
+        _accent = accent;
 
         ArgumentNullException.ThrowIfNull(workspaceDeletion);
         _workspaceDeletion = workspaceDeletion;
@@ -296,6 +299,8 @@ public sealed partial class AppStartup : IDisposable
             DesktopLog.Swallowed(swallowed);
             _theme.Apply(Appearance.FollowSystem);
         }
+
+        await _accent.RestoreAsync();
 
         try
         {

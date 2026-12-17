@@ -29,6 +29,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
         PageContext context,
         IAppearance appearance,
         IThemeApplier theme,
+        AccentPanel accent,
         INewsAlerts newsAlerts,
         IRecommendationSettings recommendationSettings,
         IRecapSettings recapSettings,
@@ -72,6 +73,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
             OnPropertyChanged(nameof(IsLight));
             OnPropertyChanged(nameof(IsDark));
         };
+        Accent = accent;
         Bold = new(nameof(Bold), BoldColour.Brown, appearance.GetBoldColourAsync, appearance.SetBoldColourAsync, UiText.BoldColourSaveFailed, _saves);
         Bold.Chosen += (_, value) => theme.ApplyBoldColour(value);
         Bold.PropertyChanged += (_, _) =>
@@ -169,6 +171,8 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
 
     /// <summary>The theme (D-022); a choice applies at once.</summary>
     public SettingChoice<Appearance> Theme { get; }
+
+    public AccentPanel Accent { get; }
 
     /// <summary>The colour of bold text in answers (D-027); a choice applies at once.</summary>
     public SettingChoice<BoldColour> Bold { get; }
@@ -275,7 +279,7 @@ public sealed partial class SettingsHomeViewModel : PageViewModel, IDisposable, 
     }
 
     /// <summary>Completes when the last choice made on this page has been written (or failed).</summary>
-    internal Task Saving => _saves.Last;
+    internal Task Saving => Task.WhenAll(_saves.Last, Accent.Choice.Saving);
 
     /// <summary>
     /// The interface language (bilingual-ui.md §7). Choosing saves the choice and switches in place: this page is

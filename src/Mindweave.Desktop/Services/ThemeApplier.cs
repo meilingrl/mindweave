@@ -1,6 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Mindweave.Application.Preferences;
+using Mindweave.Desktop.Themes;
 
 namespace Mindweave.Desktop.Services;
 
@@ -10,14 +14,83 @@ public interface IThemeApplier
     void Apply(Appearance appearance);
 
     void ApplyBoldColour(BoldColour colour);
+
+    void ApplyAccent(AccentChoice choice);
 }
 
 /// <summary>
-/// Sets the application's requested theme variant ("follow the system" is Avalonia's default variant), and points the
-/// bold colour resource at the chosen colour in both themes.
+/// Applies the theme, accent and bold ink independently. Subscribes to platform colours only while
+/// the accent follows the system, even if the reader has fixed the theme to light or dark.
 /// </summary>
-internal sealed class AvaloniaThemeApplier : IThemeApplier
+internal sealed class AvaloniaThemeApplier : IThemeApplier, IDisposable
 {
+    private IPlatformSettings? _platform;
+    private bool _disposed;
+    private int _revision;
+
+    public void ApplyAccent(AccentChoice choice)
+    {
+        if (_disposed || Avalonia.Application.Current is not { } app)
+        {
+            return;
+        }
+
+        _revision++;
+        var settings = choice.Colour == AccentColour.System ? app.PlatformSettings : null;
+        if (!ReferenceEquals(settings, _platform))
+        {
+            StopWatching();
+            _platform = settings;
+            if (_platform is not null)
+            {
+                _platform.ColorValuesChanged += OnColoursChanged;
+            }
+        }
+
+        AccentPalette.Apply(app, choice, SystemColour(settings));
+    }
+
+    private static Color? SystemColour(IPlatformSettings? settings)
+    {
+        try
+        {
+            return settings?.GetColorValues().AccentColor1;
+        }
+        catch (Exception ex) when (!UiExceptionGuard.IsFatal(ex))
+        {
+            DesktopLog.Swallowed(ex);
+            return null;
+        }
+    }
+
+    internal void OnColoursChanged(object? sender, PlatformColorValues e)
+    {
+        var revision = _revision;
+        Dispatcher.UIThread.Post(() =>
+        {
+            // A notification can arrive after a restore, a new choice, or the end of this session.
+            if (_platform is not null && revision == _revision && Avalonia.Application.Current is { } app)
+            {
+                AccentPalette.Apply(app, new AccentChoice(AccentColour.System), e.AccentColor1);
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        StopWatching();
+    }
+
+    private void StopWatching()
+    {
+        if (_platform is not null)
+        {
+            _platform.ColorValuesChanged -= OnColoursChanged;
+            _platform = null;
+        }
+    }
+
     /// <summary>The resource bold text in answers is drawn with (Styles/Conversation.axaml).</summary>
     public const string BoldTextKey = "BoldText";
 

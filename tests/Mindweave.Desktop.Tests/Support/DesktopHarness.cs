@@ -260,6 +260,10 @@ public sealed class DesktopHarness : IAsyncDisposable
         public List<Application.Preferences.BoldColour> BoldColours { get; } = [];
 
         public void ApplyBoldColour(Application.Preferences.BoldColour colour) => BoldColours.Add(colour);
+
+        public List<Application.Preferences.AccentChoice> Accents { get; } = [];
+
+        public void ApplyAccent(Application.Preferences.AccentChoice choice) => Accents.Add(choice);
     }
 
     public sealed class RecordingShell : ISystemShell

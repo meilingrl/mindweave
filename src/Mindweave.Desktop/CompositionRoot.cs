@@ -74,6 +74,7 @@ public static class CompositionRoot
         services.TryAddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<SummaryNetwork.SummaryNetworkDetails>();
         services.AddSingleton<TextWidth>();
+        services.AddSingleton<ViewModels.Pages.AccentPanel>();
         services.AddSingleton<Zoom>(); // Zoom and text size are read from their files when made, before the first window (architecture §3.6).
         services.AddSingleton<TextSize>();
         services.AddSingleton(shell ?? new SystemShell());

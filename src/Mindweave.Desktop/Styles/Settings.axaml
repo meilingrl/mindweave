@@ -68,6 +68,12 @@
   <Style Selector="Button.setting-info">
     <Setter Property="Margin" Value="4,-4,0,-4" />
   </Style>
+  <Style Selector="FlyoutPresenter.accent-editor">
+    <Setter Property="Background" Value="{DynamicResource FloatingBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FloatingBorder}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+    <Setter Property="Padding" Value="16,14" />
+  </Style>
   <Style Selector="FlyoutPresenter.setting-info">
     <Setter Property="Background" Value="{DynamicResource FloatingBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource FloatingBorder}" />

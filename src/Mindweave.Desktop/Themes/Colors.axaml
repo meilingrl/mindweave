@@ -3,7 +3,7 @@
   <!--
     Every colour is a theme resource (D-022): the light and dark dictionaries define the same keys, pages and the
     network canvas only refer to them (DynamicResource / FindResource), so switching the theme needs no restart.
-    The reading surface is slightly warm. Ink, paper and a muted green distinguish actions in both themes.
+    The reading surface is slightly warm. AccentPalette supplies the action, selection and focus brushes before the first window.
   -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
@@ -29,32 +29,16 @@
       <SolidColorBrush x:Key="ErrorText">#B91C1C</SolidColorBrush>
       <SolidColorBrush x:Key="WarningText">#B45309</SolidColorBrush>
       <SolidColorBrush x:Key="DangerText">#B91C1C</SolidColorBrush>
-      <SolidColorBrush x:Key="LinkText">#315D52</SolidColorBrush>
-      <SolidColorBrush x:Key="SelectedRow">#E3E4DE</SolidColorBrush>
-      <SolidColorBrush x:Key="ReadingSelection">#BED6C8</SolidColorBrush>
-      <SolidColorBrush x:Key="ReadingSelectionText">#1B2820</SolidColorBrush>
       <SolidColorBrush x:Key="HoverRow">#ECECE6</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRow">#DCE8DE</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRowHover">#D2E0D7</SolidColorBrush>
       <!-- Source passage after 返回来源: tint, the text on it, and the line along its bottom (contrast in s7-ui-polish.md) -->
       <SolidColorBrush x:Key="SourceHighlight">#F7E5AB</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightText">#1C1917</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightMark">#9F6818</SolidColorBrush>
       <SolidColorBrush x:Key="QuoteBar">#C5C9BD</SolidColorBrush>
+      <!-- A candidate change keeps its own ink even if the reader chooses a red accent. -->
+      <SolidColorBrush x:Key="SummaryChangeText">#244F89</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryChangeLine">#466DA2</SolidColorBrush>
       <!-- Shared styles -->
-      <SolidColorBrush x:Key="AccentBrush">#25332D</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentHoverBrush">#374A40</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentPressedBrush">#17241D</SolidColorBrush>
-      <SolidColorBrush x:Key="OnAccentText">#FFFFFF</SolidColorBrush>
-      <!-- Fluent draws the mark over the system accent, which is light in the dark theme. -->
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed">#FFFFFF</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentBackground">#E4ECE5</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentText">#355B48</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeNeutralBackground">#EDECE7</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeNeutralText">#555952</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningBackground">#FDF0D5</SolidColorBrush>
@@ -86,8 +70,6 @@
            least 4.5:1 on a text box at rest, under the pointer and focused, as the placeholder (a11y-i18n-5, 2026-12-07). -->
       <SolidColorBrush x:Key="SuggestionGhostText">#6E726A</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
-      <SolidColorBrush x:Key="BranchMark">#557564</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkHover">#233C30</SolidColorBrush>
       <SolidColorBrush x:Key="BranchMarkRail">#EDEDE7</SolidColorBrush>
       <!-- Scroll bars: a faint thin thumb at rest, a little stronger when hovered (Fluent's own keys) -->
       <Color x:Key="ScrollBarPanningThumbBackgroundColor">#33000000</Color>
@@ -134,7 +116,6 @@
       <SolidColorBrush x:Key="TextControlBackgroundDisabled">#F4F3EF</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlBorderBrush">#D3D3CB</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#A4A99E</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused">#476553</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForeground">#262825</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundPointerOver">#262825</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundFocused">#262825</SolidColorBrush>
@@ -158,8 +139,6 @@
       <BoxShadows x:Key="PopupShadow">0 8 24 0 #24000000</BoxShadows>
       <!-- The workspace menu (2026-11-10): falls downwards only, so the popup that clips it shows no hard edge -->
       <BoxShadows x:Key="MenuShadow">0 8 16 -6 #33000000</BoxShadows>
-      <!-- Keyboard focus ring on buttons and rows (2026-11-10): distinct from the window and sidebar -->
-      <SolidColorBrush x:Key="FocusRing">#416453</SolidColorBrush>
       <!-- Statistics chart (2026-11-12): input in the accent, output a lighter shade stacked on it; an empty day a flat mark -->
       <SolidColorBrush x:Key="UsageChartInput">#455B4E</SolidColorBrush>
       <SolidColorBrush x:Key="UsageChartOutput">#ADC4B5</SolidColorBrush>
@@ -207,32 +186,15 @@
       <SolidColorBrush x:Key="ErrorText">#F2A0A0</SolidColorBrush>
       <SolidColorBrush x:Key="WarningText">#DFB87C</SolidColorBrush>
       <SolidColorBrush x:Key="DangerText">#F2A0A0</SolidColorBrush>
-      <SolidColorBrush x:Key="LinkText">#B6D5C6</SolidColorBrush>
-      <SolidColorBrush x:Key="SelectedRow">#373B36</SolidColorBrush>
-      <SolidColorBrush x:Key="ReadingSelection">#3C5B4D</SolidColorBrush>
-      <SolidColorBrush x:Key="ReadingSelectionText">#F1F5EF</SolidColorBrush>
       <SolidColorBrush x:Key="HoverRow">#2F322E</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRow">#303F39</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckedRowHover">#3A4941</SolidColorBrush>
       <!-- A clearer amber than before (#5A4A1E read as muddy brown); white text keeps 7:1 on it, the gold line marks the edge -->
       <SolidColorBrush x:Key="SourceHighlight">#6E5417</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightText">#FFFFFF</SolidColorBrush>
       <SolidColorBrush x:Key="SourceHighlightMark">#E7C166</SolidColorBrush>
       <SolidColorBrush x:Key="QuoteBar">#5B6259</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentBrush">#DCE6DE</SolidColorBrush>
-      <!-- A dark label stays legible on the light fill through hover and press -->
-      <SolidColorBrush x:Key="AccentHoverBrush">#C6D6C9</SolidColorBrush>
-      <SolidColorBrush x:Key="AccentPressedBrush">#ACC4B3</SolidColorBrush>
-      <SolidColorBrush x:Key="OnAccentText">#1C2A22</SolidColorBrush>
-      <!-- Fluent draws the mark over the system accent, which is light in the dark theme. -->
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed">#1C2A22</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentBackground">#303E35</SolidColorBrush>
-      <SolidColorBrush x:Key="BadgeAccentText">#BFDAC7</SolidColorBrush>
+      <!-- A candidate change keeps its own ink even if the reader chooses a red accent. -->
+      <SolidColorBrush x:Key="SummaryChangeText">#A4CAFB</SolidColorBrush>
+      <SolidColorBrush x:Key="SummaryChangeLine">#89B2EB</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeNeutralBackground">#343632</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeNeutralText">#BFC2BC</SolidColorBrush>
       <SolidColorBrush x:Key="BadgeWarningBackground">#3A2F17</SolidColorBrush>
@@ -261,8 +223,6 @@
       <SolidColorBrush x:Key="TimestampText">#A5A99F</SolidColorBrush>
       <SolidColorBrush x:Key="SuggestionGhostText">#A3A89E</SolidColorBrush>
       <!-- Conversation: marks in the margin for answers with branches -->
-      <SolidColorBrush x:Key="BranchMark">#9CB8A7</SolidColorBrush>
-      <SolidColorBrush x:Key="BranchMarkHover">#D0E5D6</SolidColorBrush>
       <SolidColorBrush x:Key="BranchMarkRail">#2A2C28</SolidColorBrush>
       <Color x:Key="ScrollBarPanningThumbBackgroundColor">#38FFFFFF</Color>
       <SolidColorBrush x:Key="ScrollBarPanningThumbBackground">#2EFFFFFF</SolidColorBrush>
@@ -304,7 +264,6 @@
       <SolidColorBrush x:Key="TextControlBackgroundDisabled">#232422</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlBorderBrush">#4B4E48</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#656960</SolidColorBrush>
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused">#ABC8B6</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForeground">#E8E8E3</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundPointerOver">#E8E8E3</SolidColorBrush>
       <SolidColorBrush x:Key="TextControlForegroundFocused">#E8E8E3</SolidColorBrush>
@@ -325,8 +284,6 @@
       <BoxShadows x:Key="SegmentedShadow">0 1 2 0 #66000000</BoxShadows>
       <BoxShadows x:Key="PopupShadow">0 8 24 0 #80000000</BoxShadows>
       <BoxShadows x:Key="MenuShadow">0 8 16 -6 #B3000000</BoxShadows>
-      <!-- Keep the keyboard focus ring visible on both surfaces -->
-      <SolidColorBrush x:Key="FocusRing">#B1D4BE</SolidColorBrush>
       <!-- Statistics chart: the light accent for input, a darker shade for output, both clear of the window background -->
       <SolidColorBrush x:Key="UsageChartInput">#AEC6B7</SolidColorBrush>
       <SolidColorBrush x:Key="UsageChartOutput">#5D7F6A</SolidColorBrush>

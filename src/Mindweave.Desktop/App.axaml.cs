@@ -35,6 +35,7 @@ public sealed partial class App : Avalonia.Application
         ComposingOverSelection.EnsureRegistered();
         PlaceholderOpacity.EnsureRegistered();
         AvaloniaXamlLoader.Load(this);
+        Themes.AccentPalette.Apply(this, Application.Preferences.AccentChoice.Default, null);
 
         // Hover, press and selection transitions (s7-ui-polish.md, 2026-11-10); left out of headless tests and screenshots.
         if (Motion.Enabled)
