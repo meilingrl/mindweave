@@ -411,6 +411,7 @@ json ToolResultData.call_id
 json ToolResultData.detail
 json ToolResultData.findings
 json ToolResultData.status
+key accent-colour
 key active_model_config_id
 key appearance
 key background_model_config_id
