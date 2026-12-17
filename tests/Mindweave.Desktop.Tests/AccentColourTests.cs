@@ -131,7 +131,14 @@ public class AccentColourTests
     [AvaloniaFact]
     public void The_button_preserves_a_readable_custom_or_system_colour_and_only_lightens_or_darkens_when_needed()
     {
-        foreach (var (theme, rgb) in new[] { (ThemeVariant.Light, 0x235688), (ThemeVariant.Dark, 0xFDCD61) })
+        foreach (var (theme, rgb) in new[]
+        {
+            (ThemeVariant.Light, 0x235688),
+            (ThemeVariant.Dark, 0xFDCD61),
+            (ThemeVariant.Light, 0x0000FF),
+            (ThemeVariant.Dark, 0xFFD600),
+            (ThemeVariant.Dark, 0x00FF00),
+        })
         {
             var seed = AccentPalette.Rgb(rgb);
             var custom = AccentPalette.Create(new AccentChoice(AccentColour.Custom, rgb), theme, null);

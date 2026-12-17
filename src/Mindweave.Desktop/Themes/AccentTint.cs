@@ -8,6 +8,7 @@ namespace Mindweave.Desktop.Themes;
 /// </summary>
 internal readonly struct AccentTint
 {
+    private readonly Color _seed;
     private readonly double _a;
     private readonly double _b;
     private readonly double _chroma;
@@ -15,6 +16,7 @@ internal readonly struct AccentTint
 
     public AccentTint(Color colour)
     {
+        _seed = Color.FromRgb(colour.R, colour.G, colour.B);
         var r = Linear(colour.R);
         var g = Linear(colour.G);
         var b = Linear(colour.B);
@@ -32,7 +34,8 @@ internal readonly struct AccentTint
     public (Color Normal, Color Hover, Color Pressed) Button(bool dark)
     {
         var lightness = _lightness;
-        var rest = At(lightness);
+        // An sRGB colour already fits. A round trip at the gamut boundary can lose a few RGB levels.
+        var rest = _seed;
         if (!Readable(rest, dark))
         {
             var safe = dark ? 1d : 0d;
