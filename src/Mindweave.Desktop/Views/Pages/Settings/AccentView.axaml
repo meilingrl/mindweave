@@ -124,10 +124,10 @@
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsHitTestVisible="False">
                   <ThemeVariantScope Grid.Column="0" RequestedThemeVariant="Light">
                     <Border Name="AccentOnLightPaper" BorderThickness="1" BorderBrush="{DynamicResource OutlineBrush}"
-                            Background="{DynamicResource WindowBackground}" CornerRadius="7" ClipToBounds="True" IsHitTestVisible="False">
+                            Background="{DynamicResource WindowBackground}" CornerRadius="{StaticResource RadiusControl}" ClipToBounds="True" IsHitTestVisible="False">
                       <Grid ColumnDefinitions="Auto,*">
                         <Border Background="{DynamicResource SidebarBackground}" Padding="5,10">
-                          <Border Name="AccentOnLightRow" Background="{DynamicResource SelectedRow}" Padding="6,4" CornerRadius="4">
+                          <Border Name="AccentOnLightRow" Background="{DynamicResource SelectedRow}" Padding="6,4" CornerRadius="{StaticResource RadiusSmall}">
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                               <PathIcon Data="{StaticResource IconSun}" Width="12" Height="12" Foreground="{DynamicResource AccentBrush}" />
                               <TextBlock FontSize="12" Foreground="{DynamicResource PrimaryText}" Text="{x:Static t:UiText.AppearanceLight}" />
@@ -135,20 +135,20 @@
                           </Border>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0" Spacing="4" VerticalAlignment="Center">
-                          <Border Height="3" CornerRadius="2" Background="{DynamicResource PrimaryText}" Opacity="0.52" />
-                          <Border Height="3" CornerRadius="2" Background="{DynamicResource MutedText}" Opacity="0.65" Margin="0,0,12,0" />
+                          <Border Height="3" CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource PrimaryText}" Opacity="0.52" />
+                          <Border Height="3" CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource MutedText}" Opacity="0.65" Margin="0,0,12,0" />
                           <Border Name="AccentOnLight" Height="10" Width="24" HorizontalAlignment="Right" Margin="0,3,0,0"
-                                  CornerRadius="3" Background="{DynamicResource AccentBrush}" />
+                                  CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource AccentBrush}" />
                         </StackPanel>
                       </Grid>
                     </Border>
                   </ThemeVariantScope>
                   <ThemeVariantScope Grid.Column="1" RequestedThemeVariant="Dark">
                     <Border Name="AccentOnDarkPaper" BorderThickness="1" BorderBrush="{DynamicResource OutlineBrush}"
-                            Background="{DynamicResource WindowBackground}" CornerRadius="7" ClipToBounds="True" IsHitTestVisible="False">
+                            Background="{DynamicResource WindowBackground}" CornerRadius="{StaticResource RadiusControl}" ClipToBounds="True" IsHitTestVisible="False">
                       <Grid ColumnDefinitions="Auto,*">
                         <Border Background="{DynamicResource SidebarBackground}" Padding="5,10">
-                          <Border Name="AccentOnDarkRow" Background="{DynamicResource SelectedRow}" Padding="6,4" CornerRadius="4">
+                          <Border Name="AccentOnDarkRow" Background="{DynamicResource SelectedRow}" Padding="6,4" CornerRadius="{StaticResource RadiusSmall}">
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                               <PathIcon Data="{StaticResource IconMoon}" Width="12" Height="12" Foreground="{DynamicResource AccentBrush}" />
                               <TextBlock FontSize="12" Foreground="{DynamicResource PrimaryText}" Text="{x:Static t:UiText.AppearanceDark}" />
@@ -156,10 +156,10 @@
                           </Border>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="9,0" Spacing="4" VerticalAlignment="Center">
-                          <Border Height="3" CornerRadius="2" Background="{DynamicResource PrimaryText}" Opacity="0.52" />
-                          <Border Height="3" CornerRadius="2" Background="{DynamicResource MutedText}" Opacity="0.65" Margin="0,0,12,0" />
+                          <Border Height="3" CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource PrimaryText}" Opacity="0.52" />
+                          <Border Height="3" CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource MutedText}" Opacity="0.65" Margin="0,0,12,0" />
                           <Border Name="AccentOnDark" Height="10" Width="24" HorizontalAlignment="Right" Margin="0,3,0,0"
-                                  CornerRadius="3" Background="{DynamicResource AccentBrush}" />
+                                  CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource AccentBrush}" />
                         </StackPanel>
                       </Grid>
                     </Border>
