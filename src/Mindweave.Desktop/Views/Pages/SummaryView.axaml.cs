@@ -99,6 +99,11 @@ public sealed partial class SummaryView : UserControl
             }
             else
             {
+                if (Motion.Enabled)
+                {
+                    _ = Motion.Play(Scroller, AppearMotion.Fade);
+                }
+
                 _report.Start();
             }
         }
@@ -159,7 +164,7 @@ public sealed partial class SummaryView : UserControl
     private void Report()
     {
         _report.Stop();
-        if (_page is { IsEditing: false, Shown: not null } page && IsVisible)
+        if (_page is { IsEditing: false, IsComparing: false, Shown: not null } page && IsVisible)
         {
             _ = page.ReportProgressAsync(Progress, Scroller.Offset.Y.ToString("0.#", CultureInfo.InvariantCulture));
         }

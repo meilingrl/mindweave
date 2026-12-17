@@ -116,7 +116,7 @@
               </StackPanel>
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="source-preview">
-                  <StackPanel Name="SourcePreviewPanel" Spacing="8">
+                  <StackPanel Name="SourcePreviewPanel" Spacing="8" vv:Motion.Appear="Popup">
                     <DockPanel>
                       <Button Name="CloseSourcePreview" Classes="quiet bar-icon" DockPanel.Dock="Right"
                               AutomationProperties.Name="{x:Static t:UiText.CloseSourcePreview}" ToolTip.Tip="{x:Static t:UiText.CloseSourcePreview}">
@@ -625,7 +625,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:BranchEntry">
-                                <Button Classes="entry" Padding="4,5" MaxWidth="440" FontSize="13"
+                                <Button Classes="entry branch-link" Padding="4,5" MaxWidth="440" FontSize="13"
                                         PointerEntered="OnBranchEmphasis" PointerExited="OnBranchEmphasis"
                                         GotFocus="OnBranchEmphasis" LostFocus="OnBranchEmphasis"
                                         ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}"

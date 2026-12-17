@@ -15,7 +15,7 @@ public interface IThemeApplier
 
     void ApplyBoldColour(BoldColour colour);
 
-    void ApplyAccent(AccentChoice choice);
+    void ApplyAccent(AccentChoice choice, bool animate = false);
 }
 
 /// <summary>
@@ -28,7 +28,7 @@ internal sealed class AvaloniaThemeApplier : IThemeApplier, IDisposable
     private bool _disposed;
     private int _revision;
 
-    public void ApplyAccent(AccentChoice choice)
+    public void ApplyAccent(AccentChoice choice, bool animate = false)
     {
         if (_disposed || Avalonia.Application.Current is not { } app)
         {
@@ -47,7 +47,8 @@ internal sealed class AvaloniaThemeApplier : IThemeApplier, IDisposable
             }
         }
 
-        AccentPalette.Apply(app, choice, SystemColour(settings));
+        var duration = animate && Views.Motion.Enabled ? Views.Motion.Base * Views.Motion.DurationScale : TimeSpan.Zero;
+        AccentPalette.Apply(app, choice, SystemColour(settings), duration);
     }
 
     private static Color? SystemColour(IPlatformSettings? settings)

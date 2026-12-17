@@ -551,6 +551,7 @@ public partial class BranchUiTests
         await UiWait.UntilAsync(() => window.GetVisualDescendants().OfType<SourceHighlightMark>().Any());
         await UiWait.LayoutSettledAsync(window);
         Assert.Same(child, app.Workbench.CurrentPage);
+        Assert.Equal(AppearMotion.Popup, Motion.GetAppear(Find<StackPanel>(window, "SourcePreviewPanel")));
         var excerpt = Find<ScrollViewer>(window, "SourcePreviewScroll");
         var shown = SourceAnchors.Blocks(excerpt).Single(b => b.LayoutText.Contains("1435", StringComparison.Ordinal));
         var line = shown.TranslatePoint(default, excerpt)!.Value.Y;

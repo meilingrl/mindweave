@@ -409,7 +409,7 @@
       </Grid>
     </ScrollViewer>
     <!-- Read-only comparison. This separate scroll position never enters the reading history of either version. -->
-    <ScrollViewer Name="ComparisonScroll" Classes="autohide" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsComparing}">
+    <ScrollViewer Name="ComparisonScroll" Classes="autohide" views:Motion.Appear="Fade" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsComparing}">
       <Grid Name="ComparisonColumn" Margin="0,0,12,16">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MaxWidth="800" />

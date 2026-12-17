@@ -86,7 +86,18 @@
           <DataTemplate x:DataType="cv:ConversationItemViewModel">
             <!-- A row a fold above it hides is not drawn (requirements §6.1 folding). -->
             <Panel IsVisible="{Binding !IsHiddenByFold}">
-            <Button Classes="nav" Classes.selected="{Binding IsSelected}" Classes.checked="{Binding IsChecked}" Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" Padding="10,5" HorizontalContentAlignment="Stretch"
+            <!-- The selection paints behind the label. Only that paint fades, and checked rows keep their own fill. -->
+            <Border Classes="conversation-fill" IsHitTestVisible="False" CornerRadius="{StaticResource RadiusControl}"
+                    Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" v:Motion.Appear="Fade">
+              <Border.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="IsSelected" />
+                  <Binding Path="!IsChecked" />
+                  <Binding Path="!IsRenaming" />
+                </MultiBinding>
+              </Border.IsVisible>
+            </Border>
+            <Button Classes="nav conversation" Classes.selected="{Binding IsSelected}" Classes.checked="{Binding IsChecked}" Margin="{Binding Depth, Converter={x:Static v:TreeIndent.Margin}}" Padding="10,5" HorizontalContentAlignment="Stretch"
                     AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.HelpText="{Binding HelpText}" IsVisible="{Binding !IsRenaming}"
                     ToolTip.Tip="{Binding UnexploredHint}"
                     Command="{Binding $parent[ItemsControl].((cv:ConversationListViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">

@@ -18,7 +18,7 @@ public sealed class AccentPanel : ViewModelBase
         ArgumentNullException.ThrowIfNull(theme);
         _theme = theme;
         Choice = new(nameof(AccentPanel), AccentChoice.Default, appearance.GetAccentAsync, appearance.SetAccentAsync, UiText.AccentSaveFailed);
-        Choice.Chosen += (_, value) => _theme.ApplyAccent(value);
+        Choice.Chosen += (_, value) => _theme.ApplyAccent(value, animate: value.Colour != AccentColour.Custom);
         Choice.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Choice.Value))

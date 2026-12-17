@@ -24,11 +24,12 @@ public sealed class BranchLayout : Panel
     private Button? _relatedNote;
 
     private Underlines? _underlines;
+    private Underlines? _emphasis;
 
     public BranchLayout()
     {
-        ActualThemeVariantChanged += (_, _) => _underlines?.InvalidateVisual();
-        ResourcesChanged += (_, _) => _underlines?.InvalidateVisual();
+        ActualThemeVariantChanged += (_, _) => RefreshMarks();
+        ResourcesChanged += (_, _) => RefreshMarks();
     }
 
     internal bool InMargin { get; private set; }
@@ -40,7 +41,7 @@ public sealed class BranchLayout : Panel
         if (active || _active == entry)
         {
             _active = active ? entry : null;
-            _underlines?.InvalidateVisual();
+            RefreshEmphasis();
         }
     }
 
@@ -89,15 +90,30 @@ public sealed class BranchLayout : Panel
         _relatedNote?.Classes.Remove("source-over");
         _relatedNote = entry is null ? null : Children[1].GetVisualDescendants().OfType<Button>().FirstOrDefault(b => entry.Equals(b.DataContext));
         _relatedNote?.Classes.Add("source-over");
-        _underlines?.InvalidateVisual();
+        RefreshEmphasis();
     }
 
-    private sealed class Underlines(BranchLayout owner) : Control
+    private void RefreshMarks()
     {
-        public override void Render(DrawingContext context) => owner.DrawLines(context);
+        _underlines?.InvalidateVisual();
+        _emphasis?.InvalidateVisual();
     }
 
-    private void DrawLines(DrawingContext context)
+    private void RefreshEmphasis()
+    {
+        if (_emphasis is not null)
+        {
+            _emphasis.IsVisible = _active is not null || _relatedNote is not null;
+            _emphasis.InvalidateVisual();
+        }
+    }
+
+    private sealed class Underlines(BranchLayout owner, bool emphasis) : Control
+    {
+        public override void Render(DrawingContext context) => owner.DrawLines(context, emphasis);
+    }
+
+    private void DrawLines(DrawingContext context, bool emphasis)
     {
         if (!InMargin || _positions is null || !this.TryFindResource("BranchMark", ActualThemeVariant, out var resource) || resource is not IBrush ink)
         {
@@ -105,11 +121,14 @@ public sealed class BranchLayout : Panel
         }
 
         // An independent stroke leaves return highlights and mouse selections intact.
-        var fine = new Pen(ink, 1, new DashStyle([2, 2], 0));
-        var strong = new Pen(ink, 1.5);
+        var pen = emphasis ? new Pen(ink, 1.5) : new Pen(ink, 1, new DashStyle([2, 2], 0));
         foreach (var (entry, segments) in _positions)
         {
-            var pen = _active == entry || entry.Equals(_relatedNote?.DataContext) ? strong : fine;
+            if (emphasis && _active != entry && !entry.Equals(_relatedNote?.DataContext))
+            {
+                continue;
+            }
+
             foreach (var segment in segments)
             {
                 if (segment.Block.TranslatePoint(default, this) is not { } origin)
@@ -194,17 +213,22 @@ public sealed class BranchLayout : Panel
         ArrangedHeight = finalSize.Height;
         if (InMargin && _underlines is null)
         {
-            _underlines = new Underlines(this) { IsHitTestVisible = false };
-            AdornerLayer.SetAdorner(this, _underlines);
+            // Keep the resting dashes still and readable while just the traced sentence fills in.
+            _underlines = new Underlines(this, emphasis: false);
+            _emphasis = new Underlines(this, emphasis: true) { Name = "BranchEmphasis", IsVisible = false };
+            Motion.SetAppear(_emphasis, AppearMotion.Fade);
+            AdornerLayer.SetAdorner(this, new Panel { IsHitTestVisible = false, Children = { _underlines, _emphasis } });
+            RefreshEmphasis();
         }
         else if (!InMargin && _underlines is not null)
         {
             ShowRelatedNote(null);
             AdornerLayer.SetAdorner(this, null);
             _underlines = null;
+            _emphasis = null;
         }
 
-        _underlines?.InvalidateVisual();
+        RefreshMarks();
         notes.Arrange(InMargin
             ? new Rect(width + Gutter, 0, -Margin.Right - Gutter, finalSize.Height)
             : new Rect(0, body.DesiredSize.Height, width, notes.DesiredSize.Height));

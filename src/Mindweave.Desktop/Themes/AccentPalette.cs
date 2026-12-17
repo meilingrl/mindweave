@@ -1,3 +1,5 @@
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -12,7 +14,7 @@ namespace Mindweave.Desktop.Themes;
 /// </summary>
 internal static class AccentPalette
 {
-    internal static void Apply(Avalonia.Application app, AccentChoice choice, Color? system)
+    internal static void Apply(Avalonia.Application app, AccentChoice choice, Color? system, TimeSpan duration = default)
     {
         var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -25,6 +27,23 @@ internal static class AccentPalette
             {
                 if (resources.TryGetValue(key, out var existing) && existing is SolidColorBrush brush)
                 {
+                    // Only interpolate between opaque theme colours. Dragging, restoring or cancelling
+                    // drops a pending transition immediately, even when it was heading for this same value.
+                    if (duration == TimeSpan.Zero)
+                    {
+                        if (brush.Transitions is not null)
+                        {
+                            brush.Transitions = null;
+                        }
+                    }
+                    else if (brush.Color != value)
+                    {
+                        brush.Transitions ??= new Transitions
+                        {
+                            new ColorTransition { Property = SolidColorBrush.ColorProperty, Duration = duration, Easing = new CubicEaseOut() },
+                        };
+                    }
+
                     brush.Color = value;
                 }
                 else
@@ -36,6 +55,21 @@ internal static class AccentPalette
             if (fluent is not null && fluent.Palettes.TryGetValue(theme, out var palette))
             {
                 palette.Accent = colours["LinkText"];
+            }
+        }
+    }
+
+    internal static void FinishTransitions(Avalonia.Application app)
+    {
+        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            var resources = (ResourceDictionary)app.Resources.ThemeDictionaries[theme];
+            foreach (var key in Create(AccentChoice.Default, theme, null).Keys)
+            {
+                if (resources.TryGetValue(key, out var value) && value is SolidColorBrush { Transitions: not null } brush)
+                {
+                    brush.Transitions = null;
+                }
             }
         }
     }

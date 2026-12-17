@@ -85,6 +85,7 @@ public class SummaryUiTests
         await UiWait.LayoutSettledAsync(window);
         var changes = UiTree.Find<Avalonia.Controls.ScrollViewer>(window, "ComparisonScroll");
         Assert.True(changes.IsEffectivelyVisible);
+        Assert.Equal(AppearMotion.Fade, Motion.GetAppear(changes));
         Assert.False(links.IsEffectivelyVisible);
         Assert.False(edit.IsEffectivelyVisible);
         Assert.False(history.IsEffectivelyVisible);
@@ -127,6 +128,46 @@ public class SummaryUiTests
         Assert.False(page.ShownIsRead);
         page.ShowCurrentCommand.Execute(null);
         Assert.Equal(original.Body, page.Shown.Body);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Comparing_long_summaries_keeps_the_original_scroll_position_and_the_two_scrolls_independent()
+    {
+        await using var app = DesktopHarness.Create();
+        var window = app.ShowWindow(1024, 640);
+        var (summary, _, _) = await OpenSummaryWithHistoryAsync(app, window);
+        await summary.BeginEditCommand.ExecuteAsync(null);
+        var text = string.Join("\n\n", Enumerable.Range(1, 64).Select(i => $"第 {i} 段 缆索牵引适合陡坡，但缆绳易磨损，需要定期检查与更换。"));
+        summary.EditBody = text;
+        await summary.SaveEditCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => summary.Shown?.Origin == SummaryOrigin.Edited);
+        app.Client.Knowledge.Replies.Enqueue($"标题：{FakeChatClient.DefaultSummaryTitle}\n\n{text.Replace("陡坡", "坡道", StringComparison.Ordinal)}");
+        summary.ReturnToConversationCommand.Execute(null);
+        var page = Assert.IsType<ConversationViewModel>(app.Workbench.CurrentPage);
+        await page.Summary.SummarizeCommand.ExecuteAsync(null);
+        await UiWait.UntilAsync(() => page.Summary.SummaryMarkersText?.Contains(UiText.MarkerCandidate, StringComparison.Ordinal) == true);
+        summary = await OpenSummaryAsync(app, page);
+        await UiWait.UntilAsync(() => summary.HasCandidate);
+        await UiWait.LayoutSettledAsync(window);
+
+        var body = SummaryScroller(window);
+        body.Offset = new Vector(0, (body.Extent.Height - body.Viewport.Height) / 2);
+        await UiWait.LayoutSettledAsync(window);
+        var place = body.Offset.Y;
+        Assert.True(place > 200);
+        var compare = UiTree.Find<Avalonia.Controls.Button>(window, "CompareCandidate");
+        UiInput.Click(window, compare);
+        await UiWait.LayoutSettledAsync(window);
+        var differences = UiTree.Find<Avalonia.Controls.ScrollViewer>(window, "ComparisonScroll");
+        differences.Offset = new Vector(0, 150);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.Equal(150, differences.Offset.Y, 1);
+        UiInput.Click(window, compare);
+        await UiWait.LayoutSettledAsync(window);
+        Assert.True(body.IsEffectivelyVisible);
+        Assert.Equal(place, body.Offset.Y, 1);
+        Assert.Equal(text, summary.Shown!.Body);
         window.Close();
     }
 

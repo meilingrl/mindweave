@@ -16,6 +16,7 @@ using Mindweave.Desktop.Navigation;
 using Mindweave.Desktop.Services;
 using Mindweave.Desktop.Themes;
 using Mindweave.Desktop.ViewModels.Pages;
+using Mindweave.Desktop.Views;
 using Mindweave.Desktop.Views.Pages.Settings;
 using static Mindweave.Desktop.Tests.UiTree;
 
@@ -419,6 +420,63 @@ public class AccentColourTests
             applier.ApplyAccent(AccentChoice.Default);
             Avalonia.Application.Current.RequestedThemeVariant = original;
             CurrentLanguage.Set(language);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Discrete_accent_choices_blend_but_live_picking_immediately_replaces_the_transition()
+    {
+        using var applier = new AvaloniaThemeApplier();
+        await using var app = DesktopHarness.Create(s => s.AddSingleton<IThemeApplier>(applier));
+        var window = app.ShowWindow(1100, 720);
+        await app.StartWithWorkspaceAsync("火车历史");
+        var settings = await OpenAsync(app, window);
+        var light = ThemeVariant.Light;
+        var dark = ThemeVariant.Dark;
+        var wine = new AccentChoice(AccentColour.Wine);
+        var custom = new AccentChoice(AccentColour.Custom, 0xFA8925);
+        try
+        {
+            Motion.Enabled = true;
+            Motion.DurationScale = 100;
+            settings.Accent.IsWine = true;
+            Tick();
+            Assert.True(settings.Accent.IsWine);
+            Assert.NotEqual(AccentPalette.Create(wine, light, null)["SelectedRow"], ThemeColour("SelectedRow", light));
+            Assert.NotEqual(AccentPalette.Create(wine, dark, null)["AccentBrush"], ThemeColour("AccentBrush", dark));
+            settings.Accent.IsPine = true;
+            settings.Accent.Preview(custom.CustomRgb!.Value);
+            foreach (var theme in new[] { light, dark })
+            {
+                Assert.Equal(AccentPalette.Create(custom, theme, null)["AccentBrush"], ThemeColour("AccentBrush", theme));
+            }
+
+            Tick();
+            Assert.Equal(AccentPalette.Create(custom, dark, null)["SelectedRow"], ThemeColour("SelectedRow", dark));
+            settings.Accent.Cancel();
+            Motion.DurationScale = 1;
+            settings.Accent.IsWine = true;
+            await UiWait.UntilAsync(() =>
+            {
+                Tick();
+                return ThemeColour("AccentBrush", light) == AccentPalette.Create(wine, light, null)["AccentBrush"];
+            });
+            await settings.Saving;
+            Assert.Equal(AccentPalette.Create(wine, dark, null)["AccentBrush"], ThemeColour("AccentBrush", dark));
+        }
+        finally
+        {
+            Motion.Enabled = false;
+            Motion.DurationScale = 1;
+            applier.ApplyAccent(AccentChoice.Default);
+            window.Close();
+        }
+
+        static void Tick()
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
     }
 

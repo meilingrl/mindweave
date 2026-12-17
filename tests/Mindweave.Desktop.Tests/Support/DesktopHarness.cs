@@ -263,7 +263,7 @@ public sealed class DesktopHarness : IAsyncDisposable
 
         public List<Application.Preferences.AccentChoice> Accents { get; } = [];
 
-        public void ApplyAccent(Application.Preferences.AccentChoice choice) => Accents.Add(choice);
+        public void ApplyAccent(Application.Preferences.AccentChoice choice, bool animate = false) => Accents.Add(choice);
     }
 
     public sealed class RecordingShell : ISystemShell

@@ -41,11 +41,9 @@ public enum AppearMotion
 }
 
 /// <summary>
-/// The app's small motion system (s7-ui-polish.md, 2026-11-10): hover and press colours fade over 120 ms
-/// (the transitions live in Styles/Motion.axaml), panels and cards appear over <see cref="Base"/>, prompts over
-/// <see cref="Slow"/>, all easing out. Disappearing is instant, and nothing waits for motion: input goes through at once.
-/// With <see cref="Enabled"/> off (headless tests and screenshots) Motion.axaml is not loaded and nothing animates, so
-/// every captured frame shows a settled state.
+/// Hover and press colours change immediately. Small opacity and position transitions live in Styles/Motion.axaml.
+/// Panels and cards appear over <see cref="Base"/>, prompts over <see cref="Slow"/>. Disappearing is instant.
+/// Reduced motion and the headless test app leave these transitions out and use the settled appearance.
 /// </summary>
 public static class Motion
 {
@@ -78,8 +76,16 @@ public static class Motion
         AppearProperty.Changed.AddClassHandler<Visual>(OnAppearChanged);
     }
 
-    /// <summary>On in the app; the headless test app turns it off before the application starts.</summary>
+    /// <summary>Follows the desktop preference in the app. Headless tests choose explicitly.</summary>
     public static bool Enabled { get; set; } = true;
+
+    internal static void FinishAll()
+    {
+        foreach (var (element, _) in Running.ToArray())
+        {
+            _ = Play(element, AppearMotion.None);
+        }
+    }
 
     public static AppearMotion GetAppear(Visual element) => element.GetValue(AppearProperty);
 
@@ -195,9 +201,17 @@ public static class Motion
 
     private static void OnElementPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty && e.NewValue is true && sender is Visual element && TopLevel.GetTopLevel(element) is not null)
+        if (e.Property == Visual.IsVisibleProperty && sender is Visual element)
         {
-            PlayIfEnabled(element);
+            if (e.NewValue is true && TopLevel.GetTopLevel(element) is not null)
+            {
+                PlayIfEnabled(element);
+            }
+            else if (Running.TryGetValue(element, out _))
+            {
+                // Hiding is instant, including a quick change of selection during an entrance.
+                _ = Play(element, AppearMotion.None);
+            }
         }
     }
 
